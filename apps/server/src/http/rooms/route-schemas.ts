@@ -63,6 +63,8 @@ export const StepParamsSchema = ParamsSchema.extend({
 export const QuerySchema = z
   .object({
     before: z.string().min(1).max(2048).optional(),
+    /** This message and what came after it, up to `before` (RT.U1-33). */
+    from: z.string().min(1).max(200).optional(),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     jobId: z.string().min(1).max(64).optional(),
     /** 3.22.0: `all=1` reads every non-deleted job of the room in one ordered, paged read (not with `jobId`). */

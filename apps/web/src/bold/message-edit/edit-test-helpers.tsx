@@ -3,7 +3,7 @@ import { act, fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { vi } from 'vitest'
 import { Composer } from '../../routes/chat/Composer.tsx'
-import { roomChatMessagesQuery } from '../room/room-queries.ts'
+import { roomChatMessagesQuery } from '../room/chat-page-queries.ts'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import {
   agents,

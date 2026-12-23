@@ -50,6 +50,8 @@ export const MessagePageSchema = z.object({
   nextCursor: z.string().nullable(),
   /** PLAN 11.2: the job these messages are from (the room's default job when none was asked for). */
   jobId: z.string().min(1).nullish(),
+  /** A read `from` a message: the newest of them are left out. */
+  later: z.boolean().optional(),
 })
 
 // §6 Approvals

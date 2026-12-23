@@ -111,11 +111,11 @@ function PauseEveryone() {
       data-decision
       data-protected="flex"
     >
-      <span className="grow">
-        <b id="system-pause">Pause everyone</b>{' '}
-        <span className="muted">
-          · agents finish their current step, then wait until you resume. Apps ask no model and get
-          no new data.
+      <span className="setrow-text">
+        <b id="system-pause">Pause everyone</b>
+        <span className="small muted">
+          Agents finish their current step, then wait until you resume. Apps ask no model and get no
+          new data.
         </span>
       </span>
       <button

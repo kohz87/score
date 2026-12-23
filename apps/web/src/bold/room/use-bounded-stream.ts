@@ -1,13 +1,13 @@
-import type { Message } from '@score/contract'
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import type { StreamQueryDefinition, StreamSnapshot } from '../../data/resync.ts'
 import { useStreamQueryRefetch } from '../../data/query-client.ts'
-import type { StreamSnapshot } from '../../data/resync.ts'
-import { PAGE_KEEP, PAGE_TRIM, trimPage } from '../../routes/chat/page-bound.ts'
+import { PAGE_KEEP, PAGE_TRIM, edgeOf, placeOf, trimPage } from '../../routes/chat/page-bound.ts'
 import type { MessagePageData } from '../../routes/chat/queries.ts'
+import { roomChatMessagesQuery } from './chat-page-queries.ts'
 import { FOLLOW_SLACK } from './follow-end.ts'
+import { keepPlace } from './kept-place.ts'
 import type { PageState } from './room-message-pages.tsx'
-import { roomChatMessagesQuery } from './room-queries.ts'
 
 /** This close to the top, what a trim gave back is read again. */
 const NEAR_TOP = 300
@@ -15,58 +15,71 @@ const NEAR_TOP = 300
 const atEnd = (scroller: HTMLElement) =>
   scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < FOLLOW_SLACK
 
-const firstMessage = (scroller: HTMLElement) =>
-  scroller.querySelector<HTMLElement>('[id^="message-"]')
-
 /**
  * NT-7: an open chat holds a bounded number of messages. Only at its end does it give the oldest back, so nobody loses
- * their place; scrolling up reads them again, with the message under the reader's eyes held where it is.
+ * their place; scrolling up reads them again. A reader who is further up keeps what they hold through a lost connection.
  */
 export function useBoundedStream({
   roomId,
-  defaultJobId,
+  definition,
   newest,
-  older,
-  setOlder,
-  items,
-  historyCursor,
+  count,
+  broken,
+  letGo,
+  loadEarlier,
   seeking,
 }: {
   roomId: string
-  defaultJobId: string | null
+  /** The query of the newest page. */
+  definition: StreamQueryDefinition<MessagePageData>
   newest: PageState | undefined
-  older: readonly string[]
-  setOlder: (older: string[]) => void
-  items: readonly Message[]
-  /** Where "Load earlier" goes on; null while a page is on its way. */
-  historyCursor: string | null
+  /** How many messages are on the screen. */
+  count: number
+  /** Messages are missing in between: at the end the older pages are let go as well. */
+  broken: boolean
+  /** Forgets every page but the newest. */
+  letGo: () => void
+  /** Null while there is nothing more to read, or a page is on its way. */
+  loadEarlier: (() => void) | null
   seeking: boolean
 }) {
   const root = useRef<HTMLDivElement>(null)
   const queryClient = useQueryClient()
-  const definition = useMemo(
-    () => roomChatMessagesQuery(roomId, null, defaultJobId),
-    [defaultJobId, roomId],
-  )
   const refetch = useStreamQueryRefetch(definition)
   const [trimmed, setTrimmed] = useState(false)
-  const later = newest?.data?.later === true
+  const later = newest?.data?.later !== undefined
   const sentLater = newest?.data?.sentLater === true
-  // A page read anew after a lost connection no longer reaches the older ones: at the end they are let go as well.
-  const cursor = newest?.status === 'success' ? newest.data?.nextCursor : undefined
-  const broken = older.length > 0 && cursor !== undefined && cursor !== older[0]
-  const tooMany = items.length > PAGE_TRIM || broken
+  const tooMany = count > PAGE_TRIM || broken
 
   const scrollerOf = () => root.current?.closest<HTMLElement>('.stream') ?? null
 
+  // The way to the end: what is held isn't kept then.
+  const leaving = useRef(false)
+  useEffect(
+    () =>
+      keepPlace(roomId, (ref) => {
+        const scroller = scrollerOf()
+        if (!scroller || leaving.current) return null
+        if (!seeking && atEnd(scroller) && !scroller.querySelector('.bold-edit')) return null
+        const data = queryClient.getQueryData<StreamSnapshot<MessagePageData>>(
+          roomChatMessagesQuery(roomId, ref).key,
+        )?.data
+        const oldest = data && (data.start ?? edgeOf(data.items, true))
+        return oldest ? { start: placeOf(oldest), cursor: data.nextCursor } : null
+      }),
+    [queryClient, roomId, seeking],
+  )
+
   const showNewest = useCallback(() => {
-    setOlder([])
+    letGo()
     setTrimmed(true)
+    leaving.current = true
     void refetch().then(() => {
+      leaving.current = false
       const scroller = scrollerOf()
       if (scroller) scroller.scrollTop = scroller.scrollHeight
     })
-  }, [refetch, setOlder])
+  }, [letGo, refetch])
 
   useEffect(() => {
     if (seeking || newest?.status !== 'success' || !(tooMany || later)) return
@@ -79,7 +92,7 @@ export function useBoundedStream({
         showNewest()
         return
       }
-      setOlder([])
+      letGo()
       setTrimmed(true)
       queryClient.setQueryData<StreamSnapshot<MessagePageData>>(definition.key, (snapshot) =>
         snapshot ? { ...snapshot, data: trimPage(snapshot.data, PAGE_KEEP) } : snapshot,
@@ -94,42 +107,27 @@ export function useBoundedStream({
       scroller?.removeEventListener('scroll', settle)
     }
   }, [
+    count,
     definition,
-    items,
     later,
+    letGo,
     newest?.status,
     queryClient,
     seeking,
     sentLater,
-    setOlder,
     showNewest,
     tooMany,
   ])
 
-  // The first message on screen and where it stood, while the page before it is on its way.
-  const held = useRef<{ element: HTMLElement; top: number } | null>(null)
   useEffect(() => {
     const scroller = scrollerOf()
-    if (!scroller || !trimmed || seeking) return
+    if (!scroller || !trimmed || seeking || !loadEarlier) return
     const onScroll = () => {
-      if (held.current) held.current.top = held.current.element.getBoundingClientRect().top
-      else if (historyCursor && scroller.scrollTop < NEAR_TOP && !atEnd(scroller)) {
-        const element = firstMessage(scroller)
-        if (element) held.current = { element, top: element.getBoundingClientRect().top }
-        setOlder([...older, historyCursor])
-      }
+      if (scroller.scrollTop < NEAR_TOP && !atEnd(scroller)) loadEarlier()
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => scroller.removeEventListener('scroll', onScroll)
-  }, [historyCursor, older, seeking, setOlder, trimmed])
-  useLayoutEffect(() => {
-    const place = held.current
-    const scroller = scrollerOf()
-    if (!place || !scroller || firstMessage(scroller) === place.element) return
-    held.current = null
-    if (place.element.isConnected)
-      scroller.scrollTop += place.element.getBoundingClientRect().top - place.top
-  }, [items])
+  }, [loadEarlier, seeking, trimmed])
 
-  return { root, later, showNewest }
+  return { root, later: newest?.data?.later, showNewest }
 }

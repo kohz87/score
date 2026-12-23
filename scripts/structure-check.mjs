@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Enforces the 450-line limit's exception list and keeps every source folder named in docs/CODEMAP.md.
+// Enforces the 450-line limit's exception list and keeps every source folder named, once, in docs/CODEMAP.md.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -86,10 +86,27 @@ function readExceptions(root, errors) {
   }
 }
 
+/**
+ * Paths with more than one entry of their own: list items that begin with that path and name no other before the dash. Joins
+ * leave two, and then nobody knows which is true.
+ */
+export function doubleEntries(map) {
+  const lines = new Map()
+  map.split(/\r?\n/).forEach((line, index) => {
+    const path = /^\s*[-*+]\s+`([^`]+)`\s*(?:[—–:-]|$)/.exec(line)?.[1].trim().replace(/\/+$/, '')
+    if (path) lines.set(path, [...(lines.get(path) ?? []), index + 1])
+  })
+  return [...lines].filter(([, at]) => at.length > 1)
+}
+
 function mappedPaths(root, errors) {
   const path = join(root, CODEMAP_PATH)
   try {
     const map = readFileSync(path, 'utf8')
+    for (const [entry, at] of doubleEntries(map))
+      errors.push(
+        `${entry} has ${at.length} entries in ${CODEMAP_PATH} (lines ${at.join(', ')}). Keep the one that is true.`,
+      )
     return new Set(
       [...map.matchAll(/`([^`\n]+)`/g)].map((match) => match[1].trim().replace(/\/+$/, '')),
     )

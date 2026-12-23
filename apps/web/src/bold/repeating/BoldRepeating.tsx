@@ -7,6 +7,7 @@ import { useMediaQuery } from '../../data/use-media.ts'
 import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName, onTeam } from '../bold-agents.ts'
 import { Sheet } from '../BoldTasksSheet.tsx'
+import { boldAddAgentLink } from '../bold-links.ts'
 import { agentCan } from '../agent-page/engine-sections.ts'
 import { RepeatingList } from './RepeatingList.tsx'
 import { RepeatingPanel } from './RepeatingPanel.tsx'
@@ -136,6 +137,23 @@ export function BoldRepeatingPage() {
       onClose={close}
     />
   )
+  // Nothing on the page but the panel counts as something: the button goes to the head then.
+  const empty = !loading && !failed && rows.length === 0 && !(opened && wide)
+  // At the head of the list; in the middle of the page when there is no schedule. Nowhere until that is known.
+  const newSchedule = (
+    <button
+      type="button"
+      className="btn primary"
+      aria-label="New schedule"
+      disabled={workers.length === 0 || readOnly}
+      onClick={() => {
+        setWantsNew(false)
+        setOpen({ job: null })
+      }}
+    >
+      + New schedule
+    </button>
+  )
   const list = {
     rows: shown,
     agents,
@@ -174,18 +192,7 @@ export function BoldRepeatingPage() {
               </select>
             </label>
           )}
-          <button
-            type="button"
-            className="btn primary"
-            aria-label="New schedule"
-            disabled={workers.length === 0 || readOnly}
-            onClick={() => {
-              setWantsNew(false)
-              setOpen({ job: null })
-            }}
-          >
-            + New schedule
-          </button>
+          {!loading && !empty && newSchedule}
         </div>
         {loading && <p role="status">Reading schedules…</p>}
         {failed && <p role="alert">Couldn’t read the schedules. Try again in a moment.</p>}
@@ -214,21 +221,22 @@ export function BoldRepeatingPage() {
         )}
         {schedules.isError && <p role="alert">Couldn’t read the workflow schedules.</p>}
         {notice && <p role="status">{notice}</p>}
-        {!loading && !failed && rows.length === 0 && (
-          <p className="page-empty">
-            No schedules yet.{' '}
+        {empty && (
+          <div className="page-empty">
             {agentsState.data && workers.length === 0 ? (
               <>
-                An agent runs them:{' '}
-                <Link className="link" to="/b/agents?add=agent">
-                  add your first agent
+                <p>No schedules yet. An agent runs them.</p>
+                <Link className="btn primary" to={boldAddAgentLink()}>
+                  Add your first agent
                 </Link>
-                .
               </>
             ) : (
-              'Add one, and it runs on its schedule.'
+              <>
+                <p>No schedules yet. Add one, and it runs on its schedule.</p>
+                {newSchedule}
+              </>
             )}
-          </p>
+          </div>
         )}
         {(rows.length > 0 || (opened && wide)) && (
           <div className={`bold-rj-layout${opened && wide ? ' has-panel' : ''}`}>

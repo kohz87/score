@@ -58,7 +58,8 @@ export function BoldTeamRoom({
         teamRooms.find((item) => item.id === override) ??
         null))
   const jobsDefinition = useMemo(() => roomJobsQuery(current?.id ?? null), [current?.id])
-  const { data: jobs, status: jobsStatus } = useStreamQuery(jobsDefinition)
+  const { data: jobs, status: jobsRead } = useStreamQuery(jobsDefinition)
+  const jobsStatus = jobs ? 'success' : jobsRead
   const allJobs = useMemo(() => jobs ?? [], [jobs])
   const [sharing, setSharing] = useState<{ room: Room; job?: Job } | null>(null)
   const [deleting, setDeleting] = useState<Room | null>(null)
@@ -155,9 +156,10 @@ export function BoldTeamRoom({
         }}
         onDelete={setDeleting}
       />
-      {status === 'pending' ? (
+      {/* Read again after a lost connection, a chat that is open stays as it is, with its reader's place. */}
+      {!room && status === 'pending' ? (
         <RoomWaiting />
-      ) : status === 'error' || !room ? (
+      ) : !room ? (
         <RoomUnavailable error={status === 'error'} />
       ) : (
         <LoadedTeamRoom
