@@ -38,8 +38,14 @@
   --card-y: calc(20px * var(--bold-d, 1));
   --card-x: var(--s5);
   --btn-h: 40px;
-  /* A page's title is centred on the line the chat's head is centred on. */
-  --page-top: calc((var(--head-h) - var(--btn-h)) / 2);
+  /* The air over a page's title (owner, 2026-12-23); the bar over a tool stays low, what it holds in its middle. */
+  --page-top: 44px;
+  --bar-y: calc((var(--head-h) - var(--btn-h)) / 2);
+  /* The frame of a page: 1200px on a window of 1440px, 1640px on 1920px, never over 1760px. */
+  --frame: clamp(1200px, calc(1200px + (100vw - 1440px) * 11 / 12), 1760px);
+  /* The least width of a card in a grid, and the longest line of running text (about 75 letters). */
+  --card-w: 300px;
+  --measure: 54ch;
   --box-pad: 20px;
   --box-y: var(--s5);
   --text: 16px;
@@ -63,8 +69,17 @@
   }
 }
 
+@media (max-width: 899px) {
+  [data-ui='bold'] {
+    --page-top: 28px;
+    /* The buttons beside a title are for a finger here; the title keeps their middle. */
+    --btn-h: 44px;
+  }
+}
+
 @media (max-width: 600px) {
   [data-ui='bold'] {
+    --page-top: 20px;
     --head-h: 60px;
     --head-x: var(--s4);
     --col-x: var(--s2);

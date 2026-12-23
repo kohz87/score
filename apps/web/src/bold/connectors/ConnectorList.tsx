@@ -49,13 +49,34 @@ export function ConnectorList({
   }
   const empty =
     servers.data?.length === 0 && hermes.data?.toolServers.length === 0 && adding === null
+  const problems = (
+    <>
+      {servers.isError && (
+        <p role="alert">
+          Couldn’t load the connectors of Score’s own agents. Check that the Score server is
+          running.{' '}
+          <button type="button" className="link" onClick={() => void servers.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+      {hermes.isError && (
+        <p role="alert">
+          Couldn’t load the tool servers of Hermes agents.{' '}
+          <button type="button" className="link" onClick={() => void hermes.refetch()}>
+            Try again
+          </button>
+        </p>
+      )}
+    </>
+  )
   return (
     <section className="bold-connector-list" aria-labelledby="connectors-title">
       <div className="bold-connector-head">
         <h1 id="connectors-title" ref={title} tabIndex={-1}>
           Connectors
         </h1>
-        {adding === null && (
+        {adding === null && !empty && (
           <button
             type="button"
             className="btn ghost bold-connector-acts"
@@ -98,24 +119,20 @@ export function ConnectorList({
         </>
       )}
       {(servers.isPending || hermes.isPending) && <p role="status">Loading connectors…</p>}
-      {servers.isError && (
-        <p role="alert">
-          Couldn’t load the connectors of Score’s own agents. Check that the Score server is
-          running.{' '}
-          <button type="button" className="link" onClick={() => void servers.refetch()}>
-            Try again
+      {servers.isError && hermes.isError ? <div className="page-empty">{problems}</div> : problems}
+      {empty && (
+        <div className="page-empty">
+          <p>None yet. Add one by its address.</p>
+          <button
+            type="button"
+            className="btn primary"
+            id="connector-add"
+            onClick={() => setAdding('score')}
+          >
+            <span aria-hidden="true">+</span> Add your own
           </button>
-        </p>
+        </div>
       )}
-      {hermes.isError && (
-        <p role="alert">
-          Couldn’t load the tool servers of Hermes agents.{' '}
-          <button type="button" className="link" onClick={() => void hermes.refetch()}>
-            Try again
-          </button>
-        </p>
-      )}
-      {empty && <p className="card muted">None yet. Add one by its address.</p>}
       <div className="bold-connector-grid">
         {servers.data?.map((server) => (
           <ScoreCard key={server.id} server={server} agents={own} onOpen={onOpen} />

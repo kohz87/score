@@ -70,7 +70,14 @@ export function WorkflowRuns() {
       </p>
     )
   } else if (rows.length === 0) {
-    body = <p className="bold-wfp-note">No runs yet. Start one with Run now in Designer.</p>
+    body = (
+      <div className="page-empty">
+        <p>No runs yet. Start one with Run now in Designer.</p>
+        <Link className="btn primary" to="/b/workflows">
+          Open Designer
+        </Link>
+      </div>
+    )
   } else {
     body = (
       <div className="bold-wfp-scroll">

@@ -248,9 +248,8 @@ export function BoldUsage() {
           <div className="grid2 usage-charts">
             <DaySpendFigure report={report} money={money} />
             <SpendFigure report={report} agents={agents} money={money} />
+            <TaskFigure report={report} agents={agents} />
           </div>
-
-          <TaskFigure report={report} agents={agents} />
 
           <ByAgentTable report={report} agents={agents} money={money} />
 

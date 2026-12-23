@@ -52,6 +52,14 @@ test('Team says so when there are no agents and when the list cannot load', asyn
   teamState.watchReply = () => Response.json({ items: [] })
   open('/b/agents')
   expect(await screen.findByText('No agents yet')).toBeDefined()
+  // NEW U1-31c: one button, in the middle of the page; none beside the title.
+  const add = screen.getByRole('link', { name: 'Add your first agent' })
+  expect(add.closest('.page-empty')).not.toBeNull()
+  expect(screen.queryByRole('button', { name: /Add an agent/ })).toBeNull()
+  fireEvent.click(add)
+  const dialog = await screen.findByRole('dialog', { name: 'Add an agent' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(document.activeElement).toBe(add))
   cleanup()
   disposers.splice(0).forEach((dispose) => dispose())
 
