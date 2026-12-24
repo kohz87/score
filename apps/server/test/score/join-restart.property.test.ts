@@ -12,6 +12,8 @@ import {
   calls,
   databaseFiles,
   newChat,
+  openCallsOf,
+  runsIn,
   say,
   settled,
   shown,
@@ -62,13 +64,14 @@ test('13 #29, #5, R2-12a: the server stops or crashes anywhere in a turn, and th
           copyFileSync(saved, join(home, 'score.db'))
         }
 
+        const before = runsIn(home)
         current = await start(home)
         const { db } = current.server
         // Nothing that was open stays open, and only a turn that had no run yet gets one now.
         const run = await until(() => read(db)?.['run_id'] as string | null)
         if (runBefore) expect(run).toBe(runBefore)
         const row = await settled(current, run)
-        expect(rows(db, "SELECT 1 FROM model_calls WHERE outcome = 'started'")).toEqual([])
+        expect(openCallsOf(current, before)).toEqual([])
         expect(
           rows(db, 'SELECT 1 FROM runs WHERE score_turn_id = ?', turnOf(db, run)),
         ).toHaveLength(1)
