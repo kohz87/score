@@ -979,7 +979,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
-- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
+- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
 - `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
 - `apps/web/src/routes/chat/markdown-code.ts` — numbers the code blocks of a text and marks the one still being written.
@@ -1232,6 +1232,7 @@ likely to be the entry point for a change.
 - `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
+- `apps/server/src/engines/price-names.ts` — under which vendor and names the price list has a coding agent’s model.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.

@@ -1,5 +1,6 @@
 import type { CodingRuntime } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
+import { priceNames, vendorOf } from '../../engines/price-names.ts'
 import type { TokenCount } from '../coding-count.ts'
 import type { PriceRow } from './parse.ts'
 import { createPriceStore } from './store.ts'
@@ -49,22 +50,6 @@ export function atApiPrice(use: Omit<TokenCount, 'model'>, rates: Rates | null):
     ),
     atMost: cached > 0 && cacheReadUsd === null,
   }
-}
-
-/** The vendor's name in the price list. Antigravity runs models of several. */
-function vendorOf(runtime: CodingRuntime, model: string): string | null {
-  if (runtime === 'claude-code') return 'anthropic'
-  if (runtime === 'codex') return 'openai'
-  if (runtime !== 'antigravity') return null
-  return model.startsWith('claude-') ? 'anthropic' : model.startsWith('gpt-') ? 'openai' : 'google'
-}
-
-/** The names a price may stand under: as said, without "[1m]", without its date, and without the effort Antigravity adds. */
-export function priceNames(runtime: CodingRuntime, model: string): string[] {
-  const plain = model.replace(/\[\w+\]$/, '')
-  const undated = plain.replace(/-\d{8}$/, '')
-  const name = runtime === 'antigravity' ? undated.replace(/-(?:low|medium|high)$/, '') : undated
-  return [...new Set([model, plain, undated, name])].filter(Boolean)
 }
 
 export type ApiPriceOf = (

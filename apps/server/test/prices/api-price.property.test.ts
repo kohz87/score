@@ -5,8 +5,8 @@ import {
   atApiPrice,
   createApiPriceOf,
   NO_PRICE,
-  priceNames,
 } from '../../src/domain/prices/api-price.ts'
+import { priceNames } from '../../src/engines/price-names.ts'
 import { createPriceStore } from '../../src/domain/prices/store.ts'
 import '../helpers/fast-check-seed.ts'
 import { addProvider, database, iso, NOW, row } from './prices-helpers.ts'
