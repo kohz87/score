@@ -9,9 +9,11 @@ import type { ModelRequest, ToolCall } from './types.ts'
 // (`[fake:delegate-asks 3]`: the first of them has to ask the person; `[fake:delegate-save 3]`: each saves a page).
 // `[fake:save coffee.html]` saves made-up files with a command, `[fake:write notes.md page.md]` reads, writes and then edits
 // each with the file tools (`[fake:write-key …]`: writes something shaped like a key). Like a real model it knows only what is in the request.
+// `[fake:search words]` searches the web for them (`nothing` finds nothing, `busy` fails).
 
 const WORDS = [
   ...(['tool', 'save', 'write', 'write-key'] as const),
+  ...(['search'] as const),
   ...(['dangerous', 'lead', 'lead-asks', 'handoff', 'ask'] as const),
   ...(['remember', 'recall', 'skill', 'delegate', 'delegate-asks', 'delegate-save'] as const),
 ] as const
@@ -105,7 +107,8 @@ function writeReply(
   return call ? { call } : { say: `I wrote ${paths.join(' and ')}.` }
 }
 
-type OwnWord = 'remember' | 'recall' | 'skill' | 'delegate' | 'delegate-asks' | 'delegate-save'
+type OwnWord =
+  'search' | 'remember' | 'recall' | 'skill' | 'delegate' | 'delegate-asks' | 'delegate-save'
 
 /** What it does with its notes, its skills and its helpers. */
 function ownReply(
@@ -123,6 +126,7 @@ function ownReply(
     goal: `Part ${i + 1} [fake:${word === 'delegate-save' ? `save part-${i + 1}.html` : word === 'delegate-asks' && i === 0 ? 'dangerous' : 'tool'}]`,
   }))
   const calls = {
+    search: { name: 'web_search', args: { query: given, need: 'What it is and since when' } },
     remember: { name: 'remember', args: { text: given, about: 'work' } },
     skill: { name: 'load_skill', args: { name: given } },
     delegate: { name: 'delegate', args: { tasks } },

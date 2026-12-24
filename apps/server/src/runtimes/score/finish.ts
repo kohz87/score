@@ -66,7 +66,9 @@ function shownText(
 /** Whether the run's newest call was never committed: then the chat may show words that the transcript doesn't have. */
 const lastCallCut = (sqlite: DatabaseSync, runId: string): boolean => {
   const last = sqlite
-    .prepare('SELECT outcome FROM model_calls WHERE run_id = ? ORDER BY n DESC LIMIT 1')
+    .prepare(
+      "SELECT outcome FROM model_calls WHERE run_id = ? AND purpose != 'search' ORDER BY n DESC LIMIT 1",
+    )
     .get(runId)
   return last !== undefined && last['outcome'] !== 'ok'
 }

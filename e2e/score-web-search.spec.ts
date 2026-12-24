@@ -1,0 +1,139 @@
+import { expect, test, type Page } from '@playwright/test'
+import { streamOf } from './bold-chat-helpers.ts'
+import { makeWorker, openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
+
+// Web search of Score's own agents in fake mode (RT.R3-13): what is found is made up, with pages of example.com. The model
+// does what `[fake:search …]` says. SCORE_WEB_SEARCH_SHOTS=<folder> also takes the pictures of the plan.
+test.use({ reducedMotion: 'reduce' })
+// One setting for the whole server.
+test.describe.configure({ mode: 'serial' })
+const web = { 'x-score-client': 'web' }
+const shots = process.env.SCORE_WEB_SEARCH_SHOTS
+
+async function connect(page: Page) {
+  await setScorePassword(page)
+  const ask = async (method: 'post' | 'put', url: string, data: object) => {
+    const response = await page.request[method](url, { headers: web, data })
+    expect(response.ok(), await response.text()).toBe(true)
+  }
+  const { items } = (await (await page.request.get('/api/model-providers')).json()) as {
+    items: { id: string }[]
+  }
+  if (!items.some(({ id }) => id === 'searches'))
+    await ask('post', '/api/model-providers', {
+      ...{ id: 'searches', kind: 'anthropic', label: 'Anthropic', local: false },
+      ...{ baseUrl: 'https://api.anthropic.com/v1', pricing: 'person' },
+    })
+  // Another spec may add a program that could read the key, at any moment: the list is that of now.
+  await expect(async () => {
+    const readers = await page.request.get('/api/model-providers/key-readers')
+    const { items: all } = (await readers.json()) as { items: { agentId: string }[] }
+    const acceptReaders = all.map(({ agentId }) => agentId)
+    await ask('put', '/api/model-providers/searches/key', {
+      ...{ key: 'made-up-key-of-nobody', password: SCORE_PASSWORD, acceptReaders },
+    })
+  }).toPass({ timeout: 10_000 })
+  await ask('put', '/api/model-providers/searches/prices', {
+    ...{ model: 'fake-small', inputUsd: 1, outputUsd: 5, cacheReadUsd: null, cacheWriteUsd: null },
+  })
+  await ask('put', '/api/settings/web-search', { use: 'on', providerId: 'searches', model: null })
+}
+const noSideways = async (page: Page) =>
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0)
+
+for (const width of [1440, 390])
+  for (const colorScheme of ['dark', 'light'] as const)
+    test(`the setting, a card, and the steps of a search at ${width}px, ${colorScheme}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ colorScheme })
+      const shot = async (name: string) => {
+        await noSideways(page)
+        if (shots) await page.screenshot({ path: `${shots}/${name}-${width}-${colorScheme}.png` })
+      }
+      await openWorker(page)
+      const chat = page.url()
+      await connect(page)
+
+      await page.goto('/b/settings/connections')
+      const setting = page.getByRole('region', { name: 'Web search' })
+      await expect(setting.getByLabel('Search through')).toHaveValue('searches')
+      await expect(setting).toContainText('About 1 cent for each search, plus the model.')
+      await expect(setting).toContainText('The cheapest: fake-small')
+      await setting.evaluate((card) => card.scrollIntoView({ block: 'center' }))
+      await shot('setting')
+
+      await page.goto(chat)
+      await send(page, 'When is high tide? [fake:search tide tables]')
+      const card = page
+        .locator('[data-protected]')
+        .filter({ hasText: 'Search the web' })
+        .filter({ has: page.getByRole('button', { name: 'Approve', exact: true }) })
+        .first()
+      await expect(card).toContainText('tide tables', { timeout: 15_000 })
+      await expect(card).toContainText('About 1 cent')
+      await card.scrollIntoViewIfNeeded()
+      await shot('card')
+      await card.getByRole('button', { name: 'Approve', exact: true }).click()
+
+      const stream = streamOf(page)
+      await expect(stream).toContainText('made-up answer about', { timeout: 20_000 })
+      const step = stream.locator('details.chat-step').first()
+      await openRun(page, 0)
+      await expect(step).toBeVisible()
+      await expect(step).toContainText('tide tables')
+      await shot('step-folded')
+      await step.locator('summary').click()
+      const link = step.getByRole('link', { name: 'The made-up guide' })
+      await expect(link).toHaveAttribute('href', 'https://example.com/guide')
+      await expect(link).toHaveAttribute('target', '_blank')
+      const sources = step.getByRole('list', { name: 'Sources' })
+      await sources.evaluate((list) => list.scrollIntoView({ block: 'center' }))
+      await shot('step-open')
+
+      await send(page, 'And now? [fake:search busy]')
+      // A yes covers one search: this one asks again.
+      const again = page.getByRole('button', { name: 'Approve', exact: true }).first()
+      await again.click({ timeout: 15_000 })
+      await expect(stream).toContainText('limiting searches', { timeout: 20_000 })
+      await openRun(page, 1)
+      const failed = stream.locator('details.chat-step').last()
+      await failed.locator('summary').click()
+      await expect(failed).toContainText('Try again later')
+      await failed.scrollIntoViewIfNeeded()
+      await shot('step-failed')
+
+      // Stored: read anew, the pages are links still.
+      await page.reload()
+      await openRun(page, 0)
+      await stream.locator('details.chat-step').first().locator('summary').click()
+      await expect(stream.getByRole('link', { name: 'The made-up guide' })).toBeVisible()
+    })
+
+/** Unfolds the steps of the n-th reply, when they are folded. */
+async function openRun(page: Page, n: number) {
+  const head = streamOf(page).locator('.chat-step-head').nth(n)
+  await expect(head).toBeVisible({ timeout: 15_000 })
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+}
+
+test('an agent has its own switch, and without it no such tool', async ({ page }) => {
+  const id = await makeWorker(page)
+  await connect(page)
+  await page.goto(`/b/agents/${id}`)
+  const box = page.getByRole('switch', { name: 'Web search' })
+  await box.scrollIntoViewIfNeeded()
+  await expect(box).toBeChecked()
+  await expect(page.getByText(/They go to Anthropic\. About 1 cent/)).toBeVisible()
+  if (shots) await page.screenshot({ path: `${shots}/agent-switch-1280-light.png` })
+  await box.click()
+  await expect(box).not.toBeChecked()
+  await page.reload()
+  await expect(box).not.toBeChecked()
+})

@@ -16,6 +16,7 @@ const MAKERS = {
   createShellTool: ['runtimes/score/tools/shell-tool.ts', { [JOIN]: 'makes the runner' }],
   createFileTools: ['runtimes/score/tools/file-tools.ts', { [JOIN]: 'makes the runner' }],
   createWebFetch: ['runtimes/score/tools/web-fetch.ts', { [JOIN]: 'makes the runner' }],
+  createWebSearch: ['runtimes/score/tools/web-search.ts', { [JOIN]: 'makes the runner' }],
   createBrowserTool: ['runtimes/score/tools/browser.ts', { [JOIN]: 'makes the runner' }],
   createBrowserDesks: [
     'runtimes/score/browser-desks.ts',

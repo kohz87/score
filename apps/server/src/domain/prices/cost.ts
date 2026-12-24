@@ -3,6 +3,7 @@ import type { ScoreDb } from '../../db/index.ts'
 import type { CallCost, PriceCall, Usage } from '../../runtimes/score/types.ts'
 import { providerRef } from '../model-provider-ref.ts'
 import type { PriceRow } from './parse.ts'
+import { searchFeeOf } from './search-fee.ts'
 import { createPriceStore, priceListOf } from './store.ts'
 
 /** What one model call cost: the first rule of RT-runtime.md 6.1 that fits. Not known is never a number. */
@@ -38,15 +39,22 @@ export function costOfCall(input: {
   return { kind: 'estimated', usd: perMillion / 1_000_000, priceVersion: version }
 }
 
+/** The tokens and what the provider takes for its searches. One of the two not known: the whole isn't. */
+export function withSearchFee(cost: CallCost, searches: number, feeUsd: number | null): CallCost {
+  if (cost.kind === 'unknown' || searches === 0) return cost
+  return feeUsd === null ? { kind: 'unknown' } : { ...cost, usd: cost.usd + searches * feeUsd }
+}
+
 /** Prices a call with what is stored now. It opens no transaction of its own: the engine asks inside the one of its step. */
 export function createPriceCall(db: ScoreDb): PriceCall {
   const store = createPriceStore(db)
-  return ({ providerId, model, usage }) => {
+  return ({ providerId, model, usage, searches = 0 }) => {
     // Removed while the call ran: the call still cost what it cost.
     const provider = providerRef(db.sqlite, providerId, { removed: true })
     if (!provider) return costOfCall({ usage, pricing: 'none', price: null })
     const { pricing } = provider
     const listName = pricing === 'list' ? priceListOf(provider) : null
-    return costOfCall({ usage, pricing, price: store.currentPrice(providerId, listName, model) })
+    const price = store.currentPrice(providerId, listName, model)
+    return withSearchFee(costOfCall({ usage, pricing, price }), searches, searchFeeOf(provider))
   }
 }

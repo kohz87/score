@@ -9,6 +9,7 @@ import { useProfile } from './profile-queries.ts'
 import { RunsOnScoreCard } from './RunsOnScoreCard.tsx'
 import { ScoreProfileCard } from './ScoreProfileCard.tsx'
 import { ScreenSwitch } from './ScreenSwitch.tsx'
+import { WebSearchSwitch } from './WebSearchSwitch.tsx'
 import { ScoreSafetySection } from './ScoreSafetySection.tsx'
 import { SectionGap } from './SectionGap.tsx'
 import { SubagentsRow } from './SubagentsRow.tsx'
@@ -89,6 +90,7 @@ export function ScoreSections({
         {profile.data && agentCan(agent, 'screen') && (
           <ScreenSwitch agent={agent} profile={profile.data} />
         )}
+        {profile.data && <WebSearchSwitch agent={agent} profile={profile.data} />}
       </AgentConnectorsSection>
       {sectionGap(agent, 'agent-memory-skills') === null ? (
         <MemorySection agent={agent} initialOpen={initialOpen} />

@@ -40,6 +40,7 @@ const profile = {
   network: false,
   workspace: null,
   screen: false,
+  webSearch: true,
 }
 const price = {
   model: 'example/large',
@@ -53,7 +54,24 @@ const codingRow = {
   ...{ agentId: 'builder', runtime: 'codex', runs: 2, usd: 1.5, atMost: true },
   ...{ tokensIn: 2400, tokensCached: null, tokensOut: 150 },
 }
+const searches = { id: 'anthropic', label: 'Anthropic', cost: 'About 1 cent for each search.' }
 export const scoreAgentCases = [
+  [
+    'WebSourceSchema',
+    { url: 'https://example.com/a', title: 'A page', age: null },
+    { url: 'javascript:alert(1)', title: 'A page', age: null },
+  ],
+  [
+    'WebSearchChoiceSchema',
+    { use: 'on', providerId: 'anthropic', model: null },
+    { use: 'on', providerId: 'anthropic' },
+  ],
+  ['WebSearchConnectionSchema', searches, { ...searches, cost: 1 }],
+  [
+    'WebSearchSettingSchema',
+    { choice: { use: 'auto' }, now: searches, model: null, connections: [searches] },
+    { choice: { use: 'yes' }, now: null, model: null, connections: [] },
+  ],
   ['ModelProviderIdSchema', 'local-models', 'local-origin'],
   ['ModelProviderKindSchema', 'google', 'xai'],
   ['ModelPricingSchema', 'person', 'unknown'],

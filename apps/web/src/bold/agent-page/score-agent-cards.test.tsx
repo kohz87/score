@@ -27,6 +27,7 @@ const profile = (over: Partial<AgentProfile> = {}): AgentProfile => ({
   network: false,
   workspace: null,
   screen: false,
+  webSearch: true,
   ...over,
 })
 const LISTED = [
