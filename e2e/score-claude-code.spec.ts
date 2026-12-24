@@ -54,7 +54,7 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
     expect(answer.ok(), await answer.text()).toBe(true)
   }
 
-  test(`${label}: off at first; turned on, given work, waiting for its turn, and turned off again`, async ({
+  test(`${label}: there from the start; turned off, on again with the password, given work, waiting for its turn`, async ({
     page,
   }) => {
     test.setTimeout(150_000)
@@ -65,11 +65,20 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
       const dialog = page.getByRole('dialog', { name: 'Add an agent' })
       const engines = dialog.getByLabel('Engine').getByRole('option')
       await expect(engines.filter({ hasText: 'Codex' })).toHaveCount(1)
+      await expect(engines.filter({ hasText: label })).toHaveCount(1)
+
+      // Nobody touched the switch of this home (RT.CC-5). Off counts at once.
+      await page.goto(CONNECTIONS)
+      await expect(theSwitch(page)).toBeChecked()
+      await expect(row(page)).toContainText(signedIn)
+      await theSwitch(page).click()
+      await expect(theSwitch(page)).not.toBeChecked()
+      await expect(row(page)).toHaveCount(0)
+      await page.goto('/b/agents?add=agent')
+      await expect(engines.filter({ hasText: 'Codex' })).toHaveCount(1)
       await expect(engines.filter({ hasText: label })).toHaveCount(0)
 
       await page.goto(CONNECTIONS)
-      await expect(theSwitch(page)).not.toBeChecked()
-      await expect(row(page)).toHaveCount(0)
       await theSwitch(page).click()
       await panel(page).getByLabel('Security password').fill('not-the-password')
       await panel(page).getByRole('button', { name: 'Turn on' }).click()
@@ -132,7 +141,7 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
           `${label} is turned off. You can turn it on in Settings › Connections.`,
         )
       } finally {
-        await set(page, { on: false })
+        await set(page, { on: true, password: SCORE_PASSWORD })
         for (const id of [one, two]) await removeCodingAgent(page, id)
       }
     })
@@ -152,6 +161,10 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await page.goto(CONNECTIONS)
               await panel(page).scrollIntoViewIfNeeded()
               await noSideScroll(page)
+              await shot(page, name('switch-on'))
+              await theSwitch(page).click()
+              await expect(panel(page)).toContainText('Score doesn’t start it while this is off.')
+              await noSideScroll(page)
               await shot(page, name('switch-off'))
               await theSwitch(page).click()
               await panel(page).getByRole('button', { name: 'Not now' }).scrollIntoViewIfNeeded()
@@ -160,10 +173,6 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await set(page, { on: true, password: SCORE_PASSWORD })
               await page.reload()
               await expect(row(page)).toContainText(signedIn)
-              await panel(page).scrollIntoViewIfNeeded()
-              await noSideScroll(page)
-              await shot(page, name('switch-on'))
-
               await page.goto('/b/agents?add=agent')
               const dialog = page.getByRole('dialog', { name: 'Add an agent' })
               await dialog.getByLabel('Engine').selectOption(runtime)
@@ -192,10 +201,64 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await access.getByRole('button', { name: 'Save' }).click()
               await expect(access).toContainText('May work on schedules.')
             } finally {
-              await set(page, { on: false })
+              await set(page, { on: true, password: SCORE_PASSWORD })
               await removeCodingAgent(page, id)
             }
           })
         })
       })
 }
+
+for (const colorScheme of ['dark', 'light'] as const)
+  for (const width of [1440, 390])
+    test.describe(`not installed ${colorScheme} ${width}px`, () => {
+      test.use({ colorScheme, viewport: { width, height: width === 390 ? 844 : 900 } })
+
+      test('a program that isn’t there says so and is no engine to pick (RT.CC-5)', async ({
+        page,
+      }) => {
+        const missing = (label: string, program: string) => ({
+          ...{ state: 'not_installed', version: null },
+          message: `${label} (${program}) is not installed or not on PATH.`,
+        })
+        const gone = {
+          'claude-code': missing('Claude Code', 'claude'),
+          antigravity: missing('Antigravity', 'agy'),
+        }
+        // The server's own answers, but for the two programs.
+        for (const [path, inner] of [
+          ['switches', 'program'],
+          ['runtimes', null],
+        ] as const)
+          await page.route(`**/api/coding-agents/${path}`, async (route) => {
+            const response = await route.fetch()
+            const { items } = (await response.json()) as { items: { runtime: string }[] }
+            const json = {
+              items: items.map((item) => {
+                const over = gone[item.runtime as keyof typeof gone]
+                if (!over) return item
+                return inner
+                  ? { ...item, program: { ...over, signedIn: 'unknown' } }
+                  : { ...item, ...over }
+              }),
+            }
+            await route.fulfill({ response, json })
+          })
+        await page.goto(CONNECTIONS)
+        for (const { label } of PROGRAMS)
+          await expect(page.getByRole('row', { name: new RegExp(`^${label}`) })).toContainText(
+            /Not installed/,
+          )
+        await expect(page.getByRole('row', { name: /^Claude Code/ })).toContainText(
+          'You get it at claude.com/claude-code.',
+        )
+        await page.getByRole('heading', { name: 'Engines' }).scrollIntoViewIfNeeded()
+        await noSideScroll(page)
+        await shot(page, `not-installed-${width}-${colorScheme}`)
+        await page.goto('/b/agents?add=agent')
+        const dialog = page.getByRole('dialog', { name: 'Add an agent' })
+        await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
+          ...['Score runtime', 'Codex', 'Hermes'],
+        ])
+      })
+    })

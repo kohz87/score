@@ -253,7 +253,7 @@ test('any order of create, remove and create again: one engine serves the id, th
       )
       const score = recordingScore(live === 'score' ? [detail(ID, live)] : [])
       const port = registryOver(world, hermes.port, coding.coding, score.score)
-      const engine = ['hermes', 'codex', 'score'].includes(owner) ? owner : null
+      const engine = owner === 'opencode' ? null : owner
       expect(engineOf(sqlite, ID)).toBe(engine)
       expect(isIdTaken(sqlite, ID)).toBe(codingRow !== null || moved !== null)
       const shown = (await port.engines.listAgentDetails()).filter((agent) => agent.id === ID)

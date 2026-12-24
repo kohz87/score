@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
+import { trappedStarts } from '../apps/server/test/helpers/no-real-programs.ts'
 
 // The agents the fake scenario starts with. Specs share one server and count its team, so a spec that adds an agent
 // must remove it again (in `finally`, see long-description.spec.ts).
@@ -29,13 +30,18 @@ async function leftoverAgents(dir: string): Promise<string[]> {
   }
 }
 
-// Fails the run when a spec left an agent behind, then removes the run folder (server homes, logs, temp folders)
+// Fails the run when a spec left an agent behind or a server looked for a real coding program, then removes the run folder (server homes, logs, temp folders)
 // that playwright.config.ts created under /tmp.
 export default async function globalTeardown(): Promise<void> {
   const dir = process.env.SCORE_E2E_HOME
   if (!dir) return
   const left = await leftoverAgents(dir)
+  const real = trappedStarts(join(dir, 'no-real-programs'))
   rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  if (real.length > 0)
+    throw new Error(
+      `A server of this run would have started a real coding program: ${[...new Set(real)].join('; ')}.`,
+    )
   if (left.length > 0)
     throw new Error(
       `Specs left agents on the shared e2e server: ${left.join(', ')}. Remove what a spec adds in a finally block.`,

@@ -56,7 +56,8 @@ test('engineOf says what the stored row says, removed or not; an id without a ro
       const { db, port } = world(rows)
       rows.forEach((stored, at) => {
         const id = IDS[at]!
-        const expected = !stored ? 'hermes' : stored.runtime === 'codex' ? 'codex' : null
+        // Nobody turned a program off here (RT.CC-5).
+        const expected = !stored ? 'hermes' : stored.runtime === 'opencode' ? null : stored.runtime
         expect(engineOf(db.sqlite, id)).toBe(expected)
         expect(port.engines.engineOf(id)).toBe(expected)
         expect(runtimeOfAgent(db.sqlite, id)).toBe(stored?.runtime ?? 'hermes')

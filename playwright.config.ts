@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+import { trapRealPrograms } from './apps/server/test/helpers/no-real-programs.ts'
 
 // Tests and the e2e server read times as UTC whatever zone the machine is set to (the VM moved to GMT+8 on 2026-10-28,
 // and times rendered in the local zone broke tests written against UTC). Workers and the web server inherit it.
@@ -47,6 +48,8 @@ const fakeCodingCli = resolve('apps/server/test/fixtures/coding/fake-cli.mjs')
 // Workers inherit this, so specs that need a paired browser can read the pairing link the server logs.
 process.env.SCORE_E2E_HOME = runDir
 process.env.TMPDIR = scratch
+// So do the web servers: neither finds the real claude, agy or codex. e2e/global-teardown.ts fails a run that tried.
+trapRealPrograms(join(runDir, 'no-real-programs'))
 
 export default defineConfig({
   testDir: './e2e',

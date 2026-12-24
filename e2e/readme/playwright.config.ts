@@ -2,6 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
+import { trapRealPrograms } from '../../apps/server/test/helpers/no-real-programs.ts'
 
 // Regenerates the README screenshots (`pnpm screenshots`). It is not part of `pnpm e2e` (the main config ignores
 // e2e/readme). It starts its own fake-mode Score (the neutral demo team, no Hermes, no model calls) in a throwaway home
@@ -17,6 +18,8 @@ const scratch = join(runDir, 'tmp')
 for (const dir of [runDir, scratch]) mkdirSync(dir, { recursive: true })
 // The pairing helper in e2e/pair.ts reads the link from here.
 process.env.SCORE_E2E_HOME = runDir
+// No server here finds the real claude, agy or codex.
+trapRealPrograms(join(runDir, 'no-real-programs'))
 
 const env = {
   TMPDIR: scratch,

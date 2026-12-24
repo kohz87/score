@@ -7,8 +7,8 @@ import { SWITCH_WORDS } from './switch-model.ts'
 import './coding-switch.css'
 
 /**
- * The switch of a coding program that uses the person's own sign-in and plan (RT.CC-1). On takes the security password; off
- * never does and counts at once.
+ * The switch of a coding program that uses the person's own sign-in and plan (RT.CC-1). It is on until
+ * somebody turns it off, which counts at once; on again takes the security password (RT.CC-5).
  */
 export function CodingSwitchPanel({ program }: { program: CodingSwitch }) {
   const { runtime, on, atOnce } = program
@@ -61,7 +61,7 @@ export function CodingSwitchPanel({ program }: { program: CodingSwitch }) {
         Use {label} on this computer
       </label>
       <p className="small muted" id={id}>
-        {about}
+        {on ? about : `Score doesn’t start it while this is off. ${about}`}
       </p>
       {asking && !on && (
         <>
