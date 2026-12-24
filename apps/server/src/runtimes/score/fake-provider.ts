@@ -3,6 +3,7 @@ import { appReply } from './fake-app-words.ts'
 import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
+import { homeReply } from './fake-home-words.ts'
 import { taskReply } from './fake-task-tools.ts'
 import { madeUpSearch } from './fake-search.ts'
 import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
@@ -163,6 +164,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const word = toolWord(input, request)
   const reply =
     appReply(input, request) ??
+    homeReply(input, request) ??
     taskReply(input, request) ??
     browserReply(input, request) ??
     boardReply(input, request) ??

@@ -14,6 +14,7 @@ import { LookChangedSchema } from './themes.ts'
 import { AppDataChangedSchema, AppUpsertedSchema } from './apps.ts'
 import { ConnectorUpdatedSchema } from './connector-sign-in.ts'
 import { CodeFolderChangedSchema, CodeThingChangedSchema } from './code.ts'
+import { HomeChangedSchema } from './home.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
@@ -208,6 +209,8 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   StreamEnvelopeSchema.extend({ type: z.literal('memory.saved'), data: MemorySavedSchema }),
   // Themes (PLAN 9.1): the shared look changed, so other open devices switch.
   StreamEnvelopeSchema.extend({ type: z.literal('look.changed'), data: LookChangedSchema }),
+  // Home (RT.U5, section 31).
+  StreamEnvelopeSchema.extend({ type: z.literal('home.changed'), data: HomeChangedSchema }),
   // Boards (RT.U2, section 28).
   StreamEnvelopeSchema.extend({ type: z.literal('board.changed'), data: BoardChangedSchema }),
   StreamEnvelopeSchema.extend({ type: z.literal('board.upserted'), data: BoardUpsertedSchema }),

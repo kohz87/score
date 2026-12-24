@@ -60,6 +60,21 @@ export function assertStillIn(
     )
 }
 
+/**
+ * The person starts what they read (RT.U5-1). Somebody may have changed it since; one that was started meanwhile, by another
+ * window, is started already and needs no second look.
+ */
+function assertAsRead(
+  sqlite: DatabaseSync,
+  { taskId, action, seen }: { taskId: string; action: TaskActionName; seen?: string | undefined },
+): void {
+  const row = seen === undefined ? undefined : readTaskRow(sqlite, taskId)
+  if (!row || row.updated_at === seen || (action === 'start' && row.wanted)) return
+  throw new HttpError(409, 'conflict', 'This task was changed since you read it. Read it again.', {
+    hermesStatus: row.status,
+  })
+}
+
 export function taskAction(
   sqlite: DatabaseSync,
   req: {
@@ -68,11 +83,13 @@ export function taskAction(
     text?: string | undefined
     author?: string | undefined
     from?: TaskColumn | undefined
+    seen?: string | undefined
   },
   now: string,
 ): { answer: TaskActionAnswer; drafts: DomainEventDraft[] } {
   const { taskId, action, text, author = 'you' } = req
   assertStillIn(sqlite, taskId, req.from, now)
+  assertAsRead(sqlite, req)
   const answer = ({ task, drafts }: ReturnType<typeof moveTask>) => ({
     // The state of the row, not the column: a task with an open card is in Needs you and still running.
     answer: { taskId, action, hermesStatus: taskStatus(task) },

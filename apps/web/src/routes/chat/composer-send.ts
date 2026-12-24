@@ -11,7 +11,14 @@ import {
   withoutMessage,
   type SlashCommand,
 } from './composer-model.ts'
-import type { GoesAlong, LiveDraft, Notice, Snapshot, TopicCommands } from './composer-types.ts'
+import type {
+  GoesAlong,
+  LiveDraft,
+  Notice,
+  Reach,
+  Snapshot,
+  TopicCommands,
+} from './composer-types.ts'
 import { localCommandMenu, parseLocalCommand } from './context-meter.ts'
 import type { MessagePageData } from './queries.ts'
 import { sendFailure } from './send-failure.ts'
@@ -25,6 +32,7 @@ export type SentOnce = { signature: string; key: string; along: GoesAlong | null
 
 export type ComposerSendInput = {
   goesAlong?: () => GoesAlong | null
+  reach?: (text: string) => Reach
   roomId: string
   roomMode: boolean
   draftScope?: string
@@ -83,6 +91,7 @@ export function useComposerSend({
   orchestrate,
   topicCommands,
   goesAlong,
+  reach,
   addressee,
   codingAgent,
   references,
@@ -113,12 +122,26 @@ export function useComposerSend({
   textarea,
 }: ComposerSendInput) {
   return async function send(force = false, words?: string) {
-    const body = (words ?? text).trim()
+    const written = (words ?? text).trim()
+    const reached = reach?.(written)
+    const other = reached?.elsewhere ?? null
+    const body = (reached?.text ?? written).trim()
     // Reopen resends through the closure captured before the failed send; only that retry may bypass its stale
     // `pending` flag (the request it belonged to has already failed).
     if (!body || hold || (pending && !force) || uploading) return
     // Now, before anything is waited for: the person may look at another file meanwhile.
     const along = force ? (sendKey.current?.along ?? null) : (goesAlong?.() ?? null)
+    if (other && (other.roomId === null || body.startsWith('/'))) {
+      setNotice({
+        kind: 'error',
+        text:
+          other.roomId === null
+            ? `Couldn’t find your chat with ${other.name}. Open it from Chats.`
+            : `Commands work in your own chat with ${other.name}.`,
+      })
+      return
+    }
+    const into = other?.roomId ?? roomId
     const orchestration = orchestrate ? /^\/orchestrate(?:\s+([\s\S]*))?$/i.exec(body) : null
     if (orchestrate && orchestration) {
       setText('')
@@ -176,7 +199,7 @@ export function useComposerSend({
       }
     }
     const sent = words === undefined ? attachments : []
-    let sentJobId = jobId
+    let sentJobId = other ? null : jobId
     if (resolveJob) {
       setPending(true)
       setNotice(null)
@@ -198,15 +221,18 @@ export function useComposerSend({
         ? { refs: references.map((reference) => ({ jobId: reference.jobId })) }
         : {}),
       ...(along ? { code: along.request } : {}),
+      ...(reach ? { home: true } : {}),
     }
     // A retry of the same payload reuses its key, so a lost response cannot post twice.
-    const signature = JSON.stringify(payload)
+    const signature = JSON.stringify([into, payload])
     if (sendKey.current?.signature !== signature)
       sendKey.current = { signature, key: newId(), along }
     const key = sendKey.current.key
     const temporary = `pending-${key}`
     const queryKey = roomMessagesKey
     const update = (change: (data: MessagePageData) => MessagePageData) => {
+      // It stands in the other chat, not in this one.
+      if (other) return
       const snapshot = queryClient.getQueryData<Snapshot>(queryKey)
       if (snapshot) queryClient.setQueryData(queryKey, { ...snapshot, data: change(snapshot.data) })
     }
@@ -228,7 +254,7 @@ export function useComposerSend({
     )
     try {
       const result = parseSendResult(
-        await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages`, {
+        await apiFetch(`rooms/${encodeURIComponent(into)}/messages`, {
           method: 'POST',
           headers: { 'Idempotency-Key': key },
           body: JSON.stringify(payload),
@@ -240,11 +266,11 @@ export function useComposerSend({
       onSent?.()
       if (!mounted.current && words === undefined) {
         // The composer moved to another conversation mid-send: only drop the stored draft if it is still what we sent.
-        if (loadDraft(draftScope ?? roomId).trim() === body) saveDraft(draftScope ?? roomId, '')
+        if (loadDraft(draftScope ?? roomId).trim() === written) saveDraft(draftScope ?? roomId, '')
         return
       }
       // Keep whatever was typed or attached while the request was in flight.
-      if (words === undefined && live.current.text.trim() === body) {
+      if (words === undefined && live.current.text.trim() === written) {
         setText('')
         setCaret(0)
       } else if (onItsWay.current !== null) {

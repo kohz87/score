@@ -109,6 +109,7 @@ async function keyboard(page: Page, width: number) {
     // The bell says its number and no word (RT.U1-30).
     await tabsThrough(page, '.bold-rail .word', [
       '',
+      'Home',
       'Chats',
       'Tasks',
       'Workflows',
@@ -139,6 +140,7 @@ async function keyboard(page: Page, width: number) {
   // Every destination is reachable inside the sheet, in reading order, with the ring drawn.
   const names = [
     'Close',
+    'Home',
     'Chats',
     'Tasks',
     'Workflows',

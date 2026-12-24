@@ -121,7 +121,9 @@ export async function workOnce(
   if (next.text.trim() === '') return answer(OWN_WORDS)
   if (tooMany(next)) return answer('That is more than 10 files. Send fewer at once.')
   // After a yes it goes where the question said, whatever was picked since.
-  const place = first!.place ?? db.read((sqlite) => placeFor(sqlite, bot, first!.what.replyTo))
+  const place =
+    first!.place ??
+    db.read((sqlite) => placeFor(sqlite, bot, { replyTo: first!.what.replyTo, text: next.text }))
   if (!place) return answer(PICK_FIRST)
   if (next.files.some(({ size }) => size !== null && size > DOWNLOAD_MAX))
     return answer('A file is over 20 MB. Telegram doesn’t give it to Score.')
@@ -205,7 +207,9 @@ async function stopThere(
   downloads: Downloads,
 ): Promise<void> {
   const { db, stop, onError } = deps
-  const place = db.read((sqlite) => placeFor(sqlite, bot, control.what.replyTo))
+  const place = db.read((sqlite) =>
+    placeFor(sqlite, bot, { replyTo: control.what.replyTo, text: '' }),
+  )
   if (!place) return say(deps, [control], { text: PICK_FIRST }, true)
   const running = db.read((sqlite) => runningIn(sqlite, place))
   const ends = await Promise.allSettled(
@@ -216,8 +220,7 @@ async function stopThere(
   const words = (sqlite: DatabaseSync): TextToSend => {
     const chat = chatName(sqlite, place.roomId)
     const isThere = ({ rows: [first], text }: Bundle) => {
-      const to =
-        first!.place ?? downloads.placeOf(first!.n) ?? placeFor(sqlite, bot, first!.what.replyTo)
+      const to = first!.place ?? downloads.placeOf(first!.n) ?? placeFor(sqlite, bot, first!.what)
       const same = to?.roomId === place.roomId && (place.jobId === null || to.jobId === place.jobId)
       return same && commandOf(text) === null
     }

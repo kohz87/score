@@ -1,0 +1,120 @@
+import type { AgentSummary, TaskSummary } from '@score/contract'
+import { useQuery } from '@tanstack/react-query'
+import { useId, useState } from 'react'
+import { Link } from 'react-router'
+import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { useStreamQuery } from '../../data/query-client.ts'
+import { roomsQuery } from '../../routes/chat/queries.ts'
+import { agentDisplayName } from '../bold-agents.ts'
+import { unseen } from '../code/code-words.ts'
+import { readTask, taskDetailKey } from '../room/task-queries.ts'
+import { useStartWork } from './use-start-work.ts'
+import './waiting-work.css'
+
+/** Work that the main agent gave out and that only the person starts: whom it is for, all that they get, and Start. */
+export function WaitingWork({
+  task,
+  held,
+  agents,
+  say,
+  onStarted,
+}: {
+  task: TaskSummary
+  /** Words from outside were in the chat; else the person put it back themselves. */
+  held: boolean
+  agents: AgentSummary[]
+  say: (text: string) => void
+  onStarted: () => void
+}) {
+  const ids = useId()
+  const [open, setOpen] = useState(false)
+  // The version whose text the person last had before them.
+  const [read, setRead] = useState<string | null>(null)
+  const { start, busy, error } = useStartWork(task, say, () => setOpen(true))
+  const detail = useQuery({
+    queryKey: [...taskDetailKey(task.id), task.updatedAt],
+    queryFn: ({ signal }) => readTask(task.id, signal),
+    enabled: open,
+    retry: false,
+  })
+  const whole = open ? detail.data : undefined
+  if (whole && whole.updatedAt !== read) setRead(whole.updatedAt)
+  const rooms = useStreamQuery(roomsQuery).data?.rooms
+  const agent = agents.find(({ id }) => id === task.assignee)
+  const name = agent ? agentDisplayName(agent) : (task.assignee ?? 'Nobody')
+  const room = task.roomId ? rooms?.find(({ id }) => id === task.roomId)?.name : undefined
+  const title = unseen((whole ?? task).title)
+  return (
+    <section
+      className="bold-home-ask"
+      data-protected="block"
+      data-task={task.id}
+      aria-labelledby={`${ids}-title`}
+    >
+      <div className="bold-home-ask-head">
+        {agent && <AgentGlyph agent={agent} size="xs" bare decorative />}
+        <span className="bold-home-ask-who">
+          For {name}
+          {room && `, in ${unseen(room)}`}
+        </span>
+        <span className="bold-chat-needs" data-protected="inline-flex">
+          Waits for you
+        </span>
+      </div>
+      <p className="bold-home-ask-title" id={`${ids}-title`}>
+        {title}
+      </p>
+      {held && (
+        <p className="bold-home-quiet">
+          This chat holds words from the web, mail or other people, so nothing starts by itself.
+        </p>
+      )}
+      {open && (
+        <div
+          className="bold-home-ask-words"
+          id={`${ids}-words`}
+          role="region"
+          aria-label={`All that ${name} gets`}
+          tabIndex={0}
+        >
+          {whole
+            ? unseen(whole.body.trim() || 'Only the title. There is no more text.')
+            : detail.isError
+              ? 'Couldn’t load the text. Fold it and open it again.'
+              : 'Loading the text…'}
+        </div>
+      )}
+      {error && (
+        <p className="bold-home-ask-error" role="alert">
+          {error}
+        </p>
+      )}
+      <div className="bold-home-ask-do">
+        <button
+          type="button"
+          className="btn primary"
+          aria-label={`Start “${title}”`}
+          // Open but not read yet: nobody starts a text they can't see.
+          disabled={busy || (open && !whole)}
+          onClick={() =>
+            void start(whole?.updatedAt ?? read ?? task.updatedAt).then((ok) => ok && onStarted())
+          }
+        >
+          {busy ? 'Starting…' : 'Start'}
+        </button>
+        <button
+          type="button"
+          className="btn ghost"
+          aria-expanded={open}
+          aria-controls={open ? `${ids}-words` : undefined}
+          onClick={() => setOpen((value) => !value)}
+        >
+          {open ? 'Hide the text' : 'Show the text'}
+        </button>
+        <Link className="bold-home-open" to="/b/tasks">
+          Open Tasks
+        </Link>
+      </div>
+    </section>
+  )
+}

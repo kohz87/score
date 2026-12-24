@@ -4,6 +4,7 @@ import { runDraft } from '../../domain/engine/run-records.ts'
 import { sessionFor } from '../../domain/job-sessions.ts'
 import { attachRunMessage } from '../../domain/message-runs.ts'
 import type { ReadMemory } from '../../knowledge/memory/agent-memory.ts'
+import { mainSection } from '../../domain/main-agent/team-text.ts'
 import { getScoreAgent, profileTexts, type ScoreAgentRow } from '../../domain/score-agents/store.ts'
 import { skillsSection } from '../../domain/skills/store.ts'
 import { subagentRule } from '../../domain/subagents.ts'
@@ -109,11 +110,14 @@ export function agentTexts(
   /** Whose limits hold for its helpers. */
   jobId: string | null,
   memory: ReadMemory | undefined,
-): Required<Pick<TurnSpec, 'persona' | 'instructions' | 'skills' | 'memory' | 'helpers'>> {
+  /** The chat's thread: only on Home is the main agent told that it is one. */
+  threadId: string,
+): Required<Pick<TurnSpec, 'persona' | 'instructions' | 'home' | 'skills' | 'memory' | 'helpers'>> {
   const { persona, instructions } = profileTexts(sqlite, agentId)
   return {
     persona: redactKeys(persona.text),
     instructions: redactKeys(instructions.text),
+    home: redactKeys(mainSection(sqlite, agentId, threadId)),
     skills: redactKeys(skillsSection(sqlite, agentId)),
     memory: memory?.(sqlite, agentId) ?? '',
     helpers: subagentRule(sqlite, agentId, jobId),
@@ -135,7 +139,7 @@ export function planTurn(
       runId: run.runId,
       turnId: req.turnId,
       input: redactKeys(req.input),
-      ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId), models.memory),
+      ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId), models.memory, jobId),
       targets: targetsOf(agent, req, models),
       effort: req.effort ?? agent.effort,
       signal: run.signal,

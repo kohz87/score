@@ -69,10 +69,11 @@ export function installGeometry(exceptions: Exception[]) {
   }
 
   const shown = (el: Element) => {
+    // It has no box of its own, so `checkVisibility` calls it hidden; what is in it says for itself.
+    if (style(el).display === 'contents') return true
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false
     if (isClipped(el)) return false
     const { width, height } = el.getBoundingClientRect()
-    if (style(el).display === 'contents') return true
     return !(width <= 1.5 && height <= 1.5 && style(el).overflow !== 'visible')
   }
 

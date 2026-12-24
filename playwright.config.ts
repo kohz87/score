@@ -36,6 +36,8 @@ const samplesURL = `http://127.0.0.1:${samplesPort}`
 const samplesSpec = /v2-code-asks\.spec\.ts$/
 // It writes into the same made-up project, so it comes after (RT.U4-13).
 const codeAgentSpec = /v2-code-agent\.spec\.ts$/
+// It chooses a main agent, and then every bare address opens Home (RT.U5-1): last on that server.
+const homeSpec = /v2-home\.spec\.ts$/
 // E2E never touches the developer's real Score home (~/.score): each run gets a throwaway one. Everything a run creates
 // (server homes, logs, and the temp folders specs and servers make) lives under one folder in /tmp that globalTeardown
 // removes, so a run leaves nothing behind. The name is fixed per web port because Playwright evaluates this config in
@@ -109,6 +111,12 @@ export default defineConfig({
             dependencies: ['v2-code-samples'],
             use: { ...devices['Desktop Chrome'], baseURL: samplesURL },
           },
+          {
+            name: 'v2-home',
+            testMatch: homeSpec,
+            dependencies: ['v2-code-agent'],
+            use: { ...devices['Desktop Chrome'], baseURL: samplesURL },
+          },
         ]),
     // A project's testIgnore replaces the top-level one, so the README screenshot generator (its own config,
     // `pnpm screenshots`) is excluded here.
@@ -122,6 +130,7 @@ export default defineConfig({
         providersSpec,
         samplesSpec,
         codeAgentSpec,
+        homeSpec,
         /e2e\/readme\//,
       ],
       // Paired, as a person's browser is: an unpaired one gets no live events (RT.U1-30; e2e/global-setup.ts).

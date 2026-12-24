@@ -4,7 +4,7 @@ import { EDITED } from '../../src/telegram/take.ts'
 import { OWN_WORDS, UNREAD } from '../../src/telegram/work.ts'
 import { chatName } from '../../src/telegram/names.ts'
 import { addAgent, REPLY, rowsOf, start, stop, until } from '../score/join-helpers.ts'
-import { ME, OTHER, ready, said, setting, there } from './telegram-helpers.ts'
+import { ME, OTHER, ready, ROOT, said, setting, there } from './telegram-helpers.ts'
 
 type Joined = Awaited<ReturnType<typeof ready>>['joined']
 const HOUR = 60 * 60_000
@@ -217,4 +217,30 @@ test('what came while Score was off is done at the next start; after an hour onl
   expect(rowsOf(again, 'SELECT 1 FROM telegram_asked WHERE telegram_id = 901')).toEqual([])
   telegram.press(ME, ask.id, ask.buttons[0]!.data)
   await became(again, 901)
+})
+
+test('without a pick it goes to the main agent, a name in front goes to that agent, and passed work comes back', async () => {
+  const { joined, roomId } = await ready()
+  await addAgent(joined, 'second')
+  await joined.api('GET', '/api/rooms')
+  await joined.api('PUT', '/api/home/main', { agentId: 'helper' })
+  await joined.api('PUT', ROOT, { roomId: null })
+  expect(await setting(joined)).toMatchObject({ roomId: null, goesTo: roomId })
+  const telegram = there(joined)
+  const home = await became(
+    joined,
+    telegram.write(ME, 'Look at this [fake:give second Slow search]'),
+  )
+  expect(home).toMatchObject({ room_id: roomId })
+  // What came of it is told in the same chat, and so there as well, once.
+  await said(joined, ({ text }) => text.startsWith('It came back:'))
+  expect(telegram.sent.filter(({ text }) => text.startsWith('It came back:'))).toHaveLength(1)
+  const called = await became(joined, telegram.write(ME, '@second Are you there?'))
+  const [other] = rowsOf(
+    joined,
+    "SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = 'second'",
+  )
+  expect(called).toMatchObject({ room_id: other!['id'] })
+  const spokenOf = await became(joined, telegram.write(ME, 'Ask @second about it'))
+  expect(spokenOf).toMatchObject({ room_id: roomId })
 })

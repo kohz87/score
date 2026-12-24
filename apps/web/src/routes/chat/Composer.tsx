@@ -43,6 +43,7 @@ export function Composer({
   onClosedJob,
   topicCommands,
   goesAlong,
+  reach,
   footer,
 }: ComposerProps) {
   const queryClient = useQueryClient()
@@ -163,6 +164,7 @@ export function Composer({
     orchestrate,
     topicCommands,
     goesAlong,
+    reach,
     references,
     resolveJob,
     onSent,
@@ -372,7 +374,7 @@ export function Composer({
       {roomMode &&
         footer &&
         footer({
-          ...{ to, subject, finishedReplies, compactSignal, compactSubject, head },
+          ...{ text, to, subject, finishedReplies, compactSignal, compactSubject, head },
           say: (words) => void send(false, words),
         })}
     </div>

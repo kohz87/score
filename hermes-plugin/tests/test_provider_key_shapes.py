@@ -29,3 +29,11 @@ def test_google_and_xai_keys_are_redacted_wherever_they_sit(prefix, chars, lengt
 def test_words_with_the_prefix_stay():
     for text in ("xai-grok and AIza are names", "the xai-provider-adapters-and-their-prices"):
         assert local_redact(text) == text
+
+
+@pytest.mark.parametrize("before", ["Use this:\n", "Settings: ", "a: b:\r\n  ", "note =\n\n", '{"cmd": "'])
+@pytest.mark.parametrize("name", ["API_KEY=", "export SECRET = ", "password: "])
+def test_a_key_under_a_line_that_ends_with_a_colon_is_redacted(before, name):
+    clean = local_redact(before + name + "Zq7Rt2Lm9\nNext line")
+    assert ("Zq7Rt2Lm9" in clean) is False
+    assert clean.startswith(before[:4]) and "Next line" in clean

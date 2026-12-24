@@ -117,43 +117,68 @@ const PATH = new RegExp(
 const isPath = (value: string): boolean =>
   PATH.test(value) && !hasKeyBody(value) && !/(?=[\w-]{16})[\w-]*\d/.test(value)
 
+/**
+ * The value after a name such as `API_KEY`. The value after any other name is read again: in "Use this: API_KEY=…", on one line
+ * or two, the assignment is itself the value of "Use this" (U5-2v).
+ */
+function withoutAssigned(text: string): string {
+  const assignment =
+    /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi
+  let result = ''
+  let copied = 0
+  for (let match = assignment.exec(text); match; match = assignment.exec(text)) {
+    const [whole, prefix = '', key = '', value = ''] = match
+    const start = match.index + prefix.length
+    const quoted = /^(["']).*\1$/.test(value) && value.length > 1
+    if (credentialKey(key) && !isPath(value)) result += `${text.slice(copied, start)}[redacted]`
+    else if (quoted)
+      result += `${text.slice(copied, start + 1)}${withoutAssigned(value.slice(1, -1))}${value.at(-1)}`
+    else {
+      assignment.lastIndex = start
+      continue
+    }
+    copied = match.index + whole.length
+  }
+  return result + text.slice(copied)
+}
+
 /** Scrub before cutting: a truncated secret must never become an unrecognizable prefix. */
 export function redact(text: string): string {
   return (
-    withoutKnownSecrets(text)
-      // Score's MCP bearer tokens (scm_ + base64url): distinctive, so recognised bare and embedded, even when cut short.
-      .replace(/(?<![A-Za-z0-9])scm_[A-Za-z0-9_-]{8,}/g, '[redacted]')
-      // Orchestration capabilities (orc_ + base64url, 7.5): bearer authority for one lead attempt.
-      .replace(/orc_[A-Za-z0-9_-]{8,}/g, '[redacted]')
-      // Exchange capabilities (xtc_ + base64url, 11.1b): bearer authority for one agent turn.
-      .replace(/xtc_[A-Za-z0-9_-]{8,}/g, '[redacted]')
-      // One-time pairing links (/pair#<token>) work for whoever holds them: never let one reach a log or a page.
-      .replace(/(\/pair#)[A-Za-z0-9_-]{16,}/g, '$1[redacted]')
-      // URL query secrets and userinfo: the assignment pass below would otherwise swallow "https:" + the whole URL.
-      .replace(
-        /([?&;][\w.-]*?(?:token|ticket|key|secret|passw(?:or)?d|auth|sig|signature|credential|session|cookie)[\w.-]*=)[^&\s#"'<>]+/gi,
-        '$1[redacted]',
-      )
-      .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)[^\s/@]+@/gi, '$1[redacted]@')
-      .replace(
-        /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|$)/g,
-        '[redacted]',
-      )
-      // An END left after that has lost its BEGIN (a tail window cut through the key): what precedes it is key body.
-      .replace(/^[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/, '[redacted]')
-      .replace(/(\bAuthorization\s*:\s*)(?:Basic|Bearer)\s+[A-Za-z0-9._~+/-]+=*/gi, '$1[redacted]')
-      .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
-      .replace(/\bsk-(?:or-)?[A-Za-z0-9_-]{8,}/g, '[redacted]')
-      .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}/g, '[redacted]')
-      // A key glued to text before it (`xsk-…`, `my_ghp_…`): with no boundary only full-length key shapes count. An sk-
-      // key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
-      .replace(/sk-[A-Za-z0-9_-]{32,}/g, (match) => (hasKeyBody(match) ? '[redacted]' : match))
-      .replace(/ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}/g, '[redacted]')
-      .replace(
-        /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/gi,
-        (match: string, prefix: string, key: string, value: string) =>
-          credentialKey(key) && !isPath(value) ? `${prefix}[redacted]` : match,
-      )
+    withoutAssigned(
+      withoutKnownSecrets(text)
+        // Score's MCP bearer tokens (scm_ + base64url): distinctive, so recognised bare and embedded, even when cut short.
+        .replace(/(?<![A-Za-z0-9])scm_[A-Za-z0-9_-]{8,}/g, '[redacted]')
+        // Orchestration capabilities (orc_ + base64url, 7.5): bearer authority for one lead attempt.
+        .replace(/orc_[A-Za-z0-9_-]{8,}/g, '[redacted]')
+        // Exchange capabilities (xtc_ + base64url, 11.1b): bearer authority for one agent turn.
+        .replace(/xtc_[A-Za-z0-9_-]{8,}/g, '[redacted]')
+        // One-time pairing links (/pair#<token>) work for whoever holds them: never let one reach a log or a page.
+        .replace(/(\/pair#)[A-Za-z0-9_-]{16,}/g, '$1[redacted]')
+        // URL query secrets and userinfo: the assignment pass below would otherwise swallow "https:" + the whole URL.
+        .replace(
+          /([?&;][\w.-]*?(?:token|ticket|key|secret|passw(?:or)?d|auth|sig|signature|credential|session|cookie)[\w.-]*=)[^&\s#"'<>]+/gi,
+          '$1[redacted]',
+        )
+        .replace(/(\b[a-z][a-z0-9+.-]*:\/\/[^\s/:@]+:)[^\s/@]+@/gi, '$1[redacted]@')
+        .replace(
+          /-----BEGIN (?:[A-Z]+ )?PRIVATE KEY-----[\s\S]*?(?:-----END (?:[A-Z]+ )?PRIVATE KEY-----|$)/g,
+          '[redacted]',
+        )
+        // An END left after that has lost its BEGIN (a tail window cut through the key): what precedes it is key body.
+        .replace(/^[\s\S]*?-----END (?:[A-Z]+ )?PRIVATE KEY-----/, '[redacted]')
+        .replace(
+          /(\bAuthorization\s*:\s*)(?:Basic|Bearer)\s+[A-Za-z0-9._~+/-]+=*/gi,
+          '$1[redacted]',
+        )
+        .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, 'Bearer [redacted]')
+        .replace(/\bsk-(?:or-)?[A-Za-z0-9_-]{8,}/g, '[redacted]')
+        .replace(/\b(?:ghp_|github_pat_)[A-Za-z0-9_]{8,}/g, '[redacted]')
+        // A key glued to text before it (`xsk-…`, `my_ghp_…`): with no boundary only full-length key shapes count. An sk-
+        // key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
+        .replace(/sk-[A-Za-z0-9_-]{32,}/g, (match) => (hasKeyBody(match) ? '[redacted]' : match))
+        .replace(/ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}/g, '[redacted]'),
+    )
       .replace(
         /(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*/gi,
         '$1[redacted]',

@@ -47,6 +47,8 @@ export function RoomMessageStream({
   messageExtras,
   onShowGraph,
   readOnly = false,
+  onlyJobId = null,
+  between = [],
 }: {
   roomId: string
   jobs: Job[]
@@ -64,6 +66,10 @@ export function RoomMessageStream({
   systemLines?: SystemLine[]
   /** 3.23.0: a topic that holds a run shows its card after the divider; Show graph opens the side panel's Graph tab. */
   onShowGraph?: (jobId: string) => void
+  /** RT.U5-1, Home: this thread alone, though the room holds more. */
+  onlyJobId?: string | null
+  /** What stands between the messages where it happened, such as what was said to another agent from here. */
+  between?: readonly { id: string; at: string; node: ReactNode }[]
   /** The chat of an agent that left the team: nothing in it can be changed or answered. */
   readOnly?: boolean
   /**
@@ -86,7 +92,7 @@ export function RoomMessageStream({
         onShowGraph={onShowGraph}
       />
     ) : null
-  const chat = useChatRun(roomId, jobs, seek)
+  const chat = useChatRun(roomId, jobs, seek, onlyJobId)
   const { status, states, items, allItems, gaps, later } = chat
   const seeked = useRef<string | null>(null)
   const [messageNotice, setMessageNotice] = useState('')
@@ -297,6 +303,10 @@ export function RoomMessageStream({
             </Fragment>
           ),
         })),
+        ...between.map(({ id, at, node }) => ({
+          at,
+          node: <Fragment key={`between-${id}`}>{node}</Fragment>,
+        })),
         ...systemLines.map((line) => ({
           at: line.at,
           node: <SystemLineRow key={`system-${line.id}`} line={line} />,
@@ -415,6 +425,7 @@ export function RoomMessageStream({
       )}
       {status === 'success' &&
         edits.shown.length === 0 &&
+        between.length === 0 &&
         !chat.more &&
         !showDeleted &&
         // A topic with a run card is not empty (3.23.0): its card shows even before its first message.

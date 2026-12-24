@@ -1,4 +1,4 @@
-import type { Job } from '@score/contract'
+import type { Job, Message } from '@score/contract'
 import { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { StreamContext } from '../../data/query-client.ts'
 import { useReportOlder } from '../chats/loaded-pages.ts'
@@ -18,7 +18,13 @@ import { useMessagePages } from './use-message-pages.ts'
  * The messages of an open chat: which pages are read, and what they are together (chat-run.ts). `readers` reads them and
  * keeps the reader's place; it is drawn inside the stream.
  */
-export function useChatRun(roomId: string, jobs: Job[], seek: string | null) {
+export function useChatRun(
+  roomId: string,
+  jobs: Job[],
+  seek: string | null,
+  /** This thread alone; the pages hold every thread of the room. */
+  onlyJobId: string | null = null,
+) {
   const defaultJobId = jobs.find((job) => job.isDefault)?.id ?? null
   const [older, setOlder] = useState<readonly string[]>([])
   useReportOlder(roomId, older)
@@ -30,7 +36,13 @@ export function useChatRun(roomId: string, jobs: Job[], seek: string | null) {
     () => [null, ...older, ...(sought ? [seekMarker(sought)] : [])],
     [older, sought],
   )
-  const { pages, onPage, allItems, items, gaps, cursor } = useMessagePages(refs)
+  const { pages, onPage, gaps, cursor, ...run } = useMessagePages(refs)
+  const [allItems, items] = useMemo(() => {
+    const mine = (message: Message) => (message.jobId ?? onlyJobId) === onlyJobId
+    return onlyJobId === null
+      ? [run.allItems, run.items]
+      : [run.allItems.filter(mine), run.items.filter(mine)]
+  }, [onlyJobId, run.allItems, run.items])
   const states = refs.map((ref) => pages[pageKey(ref)])
   // Read again after a lost connection, a page keeps what it has: the chat never goes blank under its reader.
   const status = states.some((state) => state?.data)
@@ -60,6 +72,12 @@ export function useChatRun(roomId: string, jobs: Job[], seek: string | null) {
         : () => setOlder((current) => (current.includes(cursor) ? current : [...current, cursor])),
     [cursor, older, waiting],
   )
+
+  // The newest pages can be all of other threads: read on until this one has something to show, or has begun.
+  const nothing = onlyJobId !== null && allItems.length === 0
+  useEffect(() => {
+    if (nothing) loadEarlier?.()
+  }, [loadEarlier, nothing])
 
   const letGo = useCallback(() => {
     setOlder([])

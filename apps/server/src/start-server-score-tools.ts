@@ -15,7 +15,6 @@ import type { SearchNow } from './domain/web-search/setting.ts'
 import { MadeUpServices } from './fake/connector-services.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { McpAccessStore } from './mcp/access.ts'
-import { ownTools } from './mcp/handlers/index.ts'
 import type { HandlerDeps } from './mcp/handlers/types.ts'
 import { HttpError } from './errors.ts'
 import { memoryForPrompt, type ReadMemory } from './knowledge/memory/agent-memory.ts'
@@ -41,7 +40,7 @@ import { take } from './runtimes/score/tools/allowed.ts'
 import { createBrowserTool } from './runtimes/score/tools/browser.ts'
 import { createFileTools } from './runtimes/score/tools/file-tools.ts'
 import { createMcpTool } from './runtimes/score/tools/mcp-tool.ts'
-import { createOwnTools } from './runtimes/score/tools/own-tools.ts'
+import { createOwnTools, servedTools } from './runtimes/score/tools/own-tools.ts'
 import { createSeenFiles } from './runtimes/score/tools/seen-files.ts'
 import { createTeamTools } from './runtimes/score/team-tools.ts'
 import { createShellTool } from './runtimes/score/tools/shell-tool.ts'
@@ -258,7 +257,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       facts({ agentId, runId, place }) {
         const served = new Set([
           ASK_PERSON.name,
-          ...ownTools(handlers).map(({ name }) => name),
+          ...servedTools(handlers).map(({ name }) => name),
           ...team.ownRunners.keys(),
         ])
         const hasWorkspace = place.folder !== ''

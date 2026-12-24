@@ -18,6 +18,13 @@ you" means a decision of yours is open for that agent. Click an agent to talk to
 [One-to-ones](#one-to-ones)). On the right are **Search**, the **Settings** gear and, when the server's terminal is on, a
 **Terminal** button.
 
+**Home.** Open **Home** in the rail and choose your main agent: one agent that Score runs itself. From then on Score opens there,
+in your one ongoing chat with it. Ask for anything: it does it, or gives the work to another agent or a room. A card under its
+answer shows how that work stands, and the result comes back into the chat. Once that chat holds words
+from the web, mail or other people, work it gives out says **Waits for you**: read it and press **Start**. To reach another agent
+yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
+it. The ⋯ menu changes the main agent, or has none.
+
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.
 Type `@` to talk to someone and `/` for a command.
@@ -417,7 +424,9 @@ You need a bot of your own:
 2. In Score, open Settings, **Connections**, **Telegram**, **Add token**, and type the token and your security password.
 3. Choose **Link my Telegram**, open the bot with the link from the card, and press **Start**. Start without the link does nothing.
 4. Back on the card, check that the name and number are yours, and say **Yes, that's me** with your password.
-5. Choose the chat your messages go to. Write to the bot.
+5. Write to the bot. Your messages go to your main agent, or to the chat you choose on the card.
+
+Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
 files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`

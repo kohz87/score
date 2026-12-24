@@ -18,6 +18,7 @@ import { registerBoardRoutes } from './http/boards.ts'
 import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
 import { registerConversationRoutes } from './http/conversations.ts'
+import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
 import { registerOutsideSessionRoutes } from './http/outside-sessions.ts'
 import { registerRoomRoutes } from './http/rooms.ts'
@@ -120,6 +121,7 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
+  registerHomeRoutes(app, { db, ingest })
   if (boards)
     registerBoardRoutes(app, {
       ...{ db, boards, agents: () => port.engines.listAgents() },

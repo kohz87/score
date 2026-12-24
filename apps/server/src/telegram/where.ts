@@ -2,14 +2,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { TelegramSetting } from '@score/contract'
 import { z } from 'zod'
 import { readAgentNames } from '../domain/agents.ts'
+import { mainAgent } from '../domain/main-agent/main.ts'
 import { placeOfReply, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
 
-// Where a message from Telegram goes (RT.U5-2, 3): a reply to the chat it answers, else to the chat the person picked, else to
-// the main agent.
-
-/** The one place for the main agent's own chat (RT.U5-1). There is none yet. */
-const mainAgentRoom = (): string | null => null
+// Where a message from Telegram goes (RT.U5-2, 3): a reply to the chat it answers, one that begins with an agent's name to that
+// agent, else to the chat the person picked, else to the main agent.
 
 const RowSchema = z.object({
   id: z.string(),
@@ -40,12 +38,33 @@ export function chatsOf(sqlite: DatabaseSync): TelegramSetting['chats'] {
 /** Null: the person has to pick one first. A chat that is gone counts as none. */
 export function goesTo(sqlite: DatabaseSync, bot: Pick<Bot, 'roomId'>): string | null {
   const open = new Set(chatsOf(sqlite).map(({ roomId }) => roomId))
-  return [bot.roomId, mainAgentRoom()].find((id) => id !== null && open.has(id)) ?? null
+  return (
+    [bot.roomId, mainAgent(sqlite)?.roomId ?? null].find((id) => id !== null && open.has(id)) ??
+    null
+  )
 }
 
-export function placeFor(sqlite: DatabaseSync, bot: Bot, replyTo: number | null): Place | null {
+/** `@builder …` in front, as on Home: that agent's own chat. A name further on is somebody they speak of. */
+function calledChat(sqlite: DatabaseSync, text: string): string | null {
+  const name = /^\s*@([\w-]+)(?=[\s,:]|$)/.exec(text)?.[1]
+  if (name === undefined) return null
+  const row = sqlite
+    .prepare("SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = ?")
+    .get(name)
+  const id = row === undefined ? null : String(row['id'])
+  return chatsOf(sqlite).some(({ roomId }) => roomId === id) ? id : null
+}
+
+/** In a room a name in front means its member there; from a one-to-one it leads to the other agent's. */
+export function placeFor(
+  sqlite: DatabaseSync,
+  bot: Bot,
+  { replyTo, text }: { replyTo: number | null; text: string },
+): Place | null {
   const answered = replyTo === null ? null : placeOfReply(sqlite, replyTo)
   if (answered) return answered
-  const roomId = goesTo(sqlite, bot)
+  const usual = goesTo(sqlite, bot)
+  const inRoom = chatsOf(sqlite).some(({ roomId, agent }) => roomId === usual && !agent)
+  const roomId = (inRoom ? null : calledChat(sqlite, text)) ?? usual
   return roomId === null ? null : { roomId, jobId: null }
 }

@@ -1,5 +1,6 @@
 import type { AgentSummary, Job } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
+import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useAgentModel } from './agent-model-query.ts'
 import { agentDisplayName } from '../bold-agents.ts'
@@ -48,8 +49,11 @@ export function ContextBar({
   roomKind = 'group',
   onChatInfo,
   head = null,
+  toControl,
 }: {
   head?: HTMLElement | null
+  /** RT.U5-1, Home: chosen here, where the other chats only say who gets the message. */
+  toControl?: ReactNode
   roomId: string
   to: string[]
   subjectId: string | null
@@ -105,30 +109,32 @@ export function ContextBar({
   // Who gets the message and what this message's job sets for it: the box's first row when it has one (RT.U1-8).
   const who = (
     <>
-      <span className="bold-context-to">
-        To{' '}
-        {names.length > 0 ? (
-          names.map((agent, index) => (
-            <strong key={agent.id}>
-              {index > 0 && ', '}
-              {agentDisplayName(agent)}
-            </strong>
-          ))
-        ) : subject ? (
-          <>
-            <strong>{agentDisplayName(subject)}</strong>
-            {subject.id === ownerId && ' (owner)'}
-          </>
-        ) : (
-          <strong>nobody yet</strong>
-        )}
-        {where && (
-          <>
-            {' '}
-            · in <strong>{where}</strong>
-          </>
-        )}
-      </span>
+      {toControl ?? (
+        <span className="bold-context-to">
+          To{' '}
+          {names.length > 0 ? (
+            names.map((agent, index) => (
+              <strong key={agent.id}>
+                {index > 0 && ', '}
+                {agentDisplayName(agent)}
+              </strong>
+            ))
+          ) : subject ? (
+            <>
+              <strong>{agentDisplayName(subject)}</strong>
+              {subject.id === ownerId && ' (owner)'}
+            </>
+          ) : (
+            <strong>nobody yet</strong>
+          )}
+          {where && (
+            <>
+              {' '}
+              · in <strong>{where}</strong>
+            </>
+          )}
+        </span>
+      )}
       {subject && !turnedOff && (chatEffort || chatModel) && runEffort && (
         <EffortControl
           agent={subject}

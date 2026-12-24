@@ -13,6 +13,8 @@ export interface SystemTexts {
   workspace?: { network: boolean } | null
   /** `AGENTS.md` of the workspace, as `readWorkspaceRules` gives it. */
   rules?: { text: string | null; problem: string | null } | null
+  /** On Home: that it is the main agent, and whom it can give work to. */
+  home?: string
   /** The names of the skills the agent can load. Empty or missing, here and below: no section. */
   skills?: string
   /** The agent's notes from earlier chats. */
@@ -27,6 +29,7 @@ export function buildSystem({
   instructions,
   workspace,
   rules,
+  home = '',
   skills = '',
   memory = '',
   helpers = '',
@@ -37,6 +40,7 @@ export function buildSystem({
     base,
     section('Persona', persona),
     section('Instructions', instructions),
+    section('Main agent', home),
     section('Rules of the workspace (AGENTS.md)', rulesText),
     section('Skills', skills),
     section('Memory', memory),

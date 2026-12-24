@@ -11,6 +11,7 @@ export type RailItem = {
 }
 
 export const RAIL_ITEMS: readonly RailItem[] = [
+  { view: 'home', label: 'Home', to: '/b/home', group: 1, phone: true },
   { view: 'room', label: 'Chats', to: '/b', group: 1, phone: true },
   { view: 'tasks', label: 'Tasks', to: '/b/tasks', group: 1, phone: true },
   { view: 'workflows', label: 'Workflows', to: '/b/workflows', group: 1, phone: false },
@@ -24,6 +25,10 @@ export const RAIL_ITEMS: readonly RailItem[] = [
   { view: 'connectors', label: 'Connectors', to: '/b/connectors', group: 4, phone: false },
   { view: 'settings', label: 'Settings', to: '/b/settings', group: 4, phone: false },
 ]
+
+/** The phone's bar has room for three pages: Home takes the place of Screens once there is a main agent (RT.U5-1). */
+export const phoneItems = (hasMain: boolean): RailItem[] =>
+  RAIL_ITEMS.filter((item) => item.phone && item.view !== (hasMain ? 'screens' : 'home'))
 
 /** Splits items into their groups, in group order 1..4. Empty groups are left out; order inside a group is kept. */
 export function railGroups(items: readonly RailItem[]): RailItem[][] {

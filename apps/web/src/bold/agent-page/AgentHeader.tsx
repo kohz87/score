@@ -5,6 +5,7 @@ import { agentDisplayName, agentMood, agentStateLabel, canTalkTo } from '../bold
 import { boldAgentScreenLink } from '../bold-links.ts'
 import { agentCan } from './engine-sections.ts'
 import { AgentMoreMenu } from './AgentMoreMenu.tsx'
+import { MainAgentItem } from '../home/MainAgentItem.tsx'
 
 /** The head (v2 prototype): the way back; look, name, role, one status line; Message, Pause, Its screen and the ⋯ menu. */
 export function AgentHeader({
@@ -117,6 +118,7 @@ export function AgentHeader({
               >
                 Change name, role and look
               </button>
+              <MainAgentItem agentId={agent.id} close={close} />
               {/* 3.11.0 (owner): the agent's own CLI in Score's Terminal (same password/passkey lock). */}
               {terminalOffered && canTalkTo(agent) && (
                 <Link

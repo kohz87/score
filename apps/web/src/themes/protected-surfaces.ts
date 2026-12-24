@@ -224,6 +224,8 @@ export const protectedClasses = [
   'code-ask',
   'code-ask-answers',
   'code-ask-row',
+  // RT.U5-1: work the main agent gave out that waits for the person's Start
+  'bold-home-ask',
   // Permission, sandbox and password screens
   'rules-card',
   'team-permissions',

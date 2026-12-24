@@ -1,3 +1,4 @@
+import { TOLD_HEAD } from '../domain/main-agent/tell.ts'
 import type { FakeStep } from '../runtimes/score/fake-provider.ts'
 import { callTools, finish, say } from '../runtimes/score/fake-provider.ts'
 import { leadReply, resultsOf, type FakeToolReply } from '../runtimes/score/fake-tools.ts'
@@ -115,6 +116,8 @@ export function teamReply(
   rules: readonly Rule[],
 ): readonly FakeStep[] | null {
   const offered: Offered = (name) => request.tools.some((tool) => tool.name === modelName(name))
+  // What came of work the main agent gave out (RT.U5-1).
+  if (input.includes(TOLD_HEAD)) return null
   for (const rule of rules) {
     const reply = rule(input, request)
     if (reply) return reply

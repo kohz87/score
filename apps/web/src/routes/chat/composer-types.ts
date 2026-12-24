@@ -41,7 +41,12 @@ export type TopicCommands = {
 /** What goes along with a message from the page around the composer: for the server, and as the chat shows it meanwhile. */
 export type GoesAlong = { request: CodeAboutRequest; part: CodeAboutPart }
 
+/** Where the words go when it is not this chat (Home): that agent's own Direct chat, or null when there is none. */
+export type Reach = { text: string; elsewhere: { roomId: string | null; name: string } | null }
+
 export type ComposerFooterState = {
+  /** What is being written. */
+  text: string
   /** Sends these words at once; what is being written stays. */
   say: (words: string) => void
   to: string[]
@@ -105,6 +110,8 @@ export type ComposerProps = {
   topicCommands?: TopicCommands
   /** RT.U4-13: asked at the moment Send is pressed. Whatever the person goes on to look at, this is what is sent. */
   goesAlong?: () => GoesAlong | null
+  /** RT.U5-1, Home: who gets these words, and the words without the name in front of them. */
+  reach?: (text: string) => Reach
   /** 3.22.0: replaces the hint line under the box (the chat's context bar) and the fixed "To" label. */
   footer?: (state: ComposerFooterState) => ReactNode
 }

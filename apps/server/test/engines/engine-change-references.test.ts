@@ -81,6 +81,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   },
   hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
   hermes_left: { agent_id: 'hermes only' },
+  home_sent: { agent_id: 'moves along' }, // whom the person wrote to from Home
   job_sessions: { agent_id: 'moves along' }, // Score's own name for the conversation, not an engine's session
   jobs: {
     holder_agent_id: 'moves along',
@@ -141,6 +142,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
     lead_turns_used: 'no agent',
     consecutive_lead_failures: 'no agent',
   },
+  passed_tasks: { agent_id: 'moves along' }, // who gave the work out; the result comes back into the same chat
   producers: { profile: 'hermes only' },
   profile_operations: { target_name: 'hermes only', target_identity: 'hermes only' },
   recipe_schedules: { agent_map: 'checked' },

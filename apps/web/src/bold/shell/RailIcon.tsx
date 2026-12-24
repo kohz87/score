@@ -17,6 +17,13 @@ const columns = [6.6, 8.87, 11.13, 13.4].map((x) => `M${x} 5.18V16.52`).join('')
 
 // A Record over every name: a view without an icon fails typecheck, so no rail item can be blank.
 const ICONS: Record<IconName, ReactNode> = {
+  home: (
+    <path
+      d="M4.1 9.3 10 3.9l5.9 5.4M5.7 8.2v7.6h8.6V8.2M8.6 15.8v-4.2h2.8v4.2"
+      strokeWidth={THIN}
+      strokeLinejoin="round"
+    />
+  ),
   room: (
     <>
       {frame}

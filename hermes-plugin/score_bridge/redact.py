@@ -84,10 +84,26 @@ _AWS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
 _GOOGLE_OR_XAI_KEY = re.compile(r"AIza[A-Za-z0-9_-]{35}|xai-[A-Za-z0-9]{20,}")
 
 
+def _without_assigned(text: str) -> str:
+    # As in `redact.ts` (U5-2v): in "Use this: API_KEY=..." the assignment is itself the value of "Use this".
+    result, copied, at = [], 0, 0
+    while match := _ASSIGNMENT.search(text, at):
+        start, value = match.end(1), match[3]
+        if credential_key(match[2]):
+            result += [text[copied:start], _REDACTED]
+        elif len(value) > 1 and value[0] in "\"'" and value[-1] == value[0]:
+            result += [text[copied:start + 1], _without_assigned(value[1:-1]), value[-1]]
+        else:
+            at = start
+            continue
+        copied = at = match.end()
+    return "".join(result) + text[copied:]
+
+
 def local_redact(text: str) -> str:
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
-    text = _ASSIGNMENT.sub(lambda m: m[1] + _REDACTED if credential_key(m[2]) else m[0], text)
+    text = _without_assigned(text)
     return _GOOGLE_OR_XAI_KEY.sub(_REDACTED, _AWS_KEY_ID.sub(_REDACTED, text))
 
 

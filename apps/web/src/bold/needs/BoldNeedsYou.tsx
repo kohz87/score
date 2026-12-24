@@ -97,7 +97,10 @@ function Section({
       {run ? ' in this run' : chat.to && section.closedRuns.length === 0 ? ' in this chat' : ''}
     </span>
   )
-  const behind = (card: string) => <WaitsBehind key={card} roomId={roomId} card={card} />
+  // Its key is its own: the request beside it has the card's id as its key, and with two the same an answered one stayed.
+  const behind = (card: string) => (
+    <WaitsBehind key={`behind:${card}`} roomId={roomId} card={card} />
+  )
   return (
     <section className="bold-needs-section" aria-label={chat.name}>
       {run ? (
