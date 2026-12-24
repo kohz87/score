@@ -219,3 +219,22 @@
     margin-top: max(24px, env(safe-area-inset-top, 0px));
   }
 }
+
+/* The one question before a task that is being worked on is moved. */
+[data-ui='bold'] .bold-tb-dialog.bold-tb-stop {
+  width: calc(100% - 2 * var(--s4));
+  max-width: 440px;
+  margin: auto;
+}
+
+[data-ui='bold'] .bold-tb-stop h2 {
+  margin: 0;
+  font-family: var(--font-d);
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-tb-stop p {
+  margin: var(--s2) 0 var(--s4);
+  color: var(--ink2);
+  overflow-wrap: anywhere;
+}

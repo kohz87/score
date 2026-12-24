@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../data/query-client.ts'
@@ -11,7 +11,7 @@ class Source extends EventTarget {
   close() {}
 }
 
-const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
+export const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status })
 export const at = (minutes: number) =>
   new Date(Date.UTC(2026, 10, 2, 12, 0) - minutes * 60_000).toISOString()
 
@@ -90,6 +90,8 @@ export const boldTasksState = {
   createFails: 0,
   phone: false,
   requests: [] as { url: string; init?: RequestInit }[],
+  /** What an action answers; the plain answer without it. Tests change `tasks` here as the server would. */
+  onAction: null as null | ((id: string, body: { action: string; from?: string }) => Response),
 }
 
 const disposers: (() => void)[] = []
@@ -114,6 +116,7 @@ beforeEach(() => {
   boldTasksState.narrow = false
   boldTasksState.createFails = 0
   boldTasksState.requests = []
+  boldTasksState.onAction = null
   vi.stubGlobal(
     'matchMedia',
     (query: string) =>
@@ -148,6 +151,11 @@ beforeEach(() => {
         )
       const id = /^\/api\/tasks\/([^/]+)$/.exec(url)?.[1]
       if (id && boldTasksState.details[id]) return Promise.resolve(json(boldTasksState.details[id]))
+      const moved = /^\/api\/tasks\/([^/]+)\/actions$/.exec(url)?.[1]
+      if (moved && boldTasksState.onAction)
+        return Promise.resolve(
+          boldTasksState.onAction(moved, JSON.parse(String(init!.body)) as { action: string }),
+        )
       if (url.includes('/actions') || url.includes('/decision'))
         return Promise.resolve(json(url.includes('/decision') ? approval('once') : { ok: true }))
       return Promise.resolve(json({ error: { code: 'not_found', message: 'none' } }, 404))
@@ -199,7 +207,7 @@ export function mount() {
     ],
     { initialEntries: ['/b/tasks'] },
   )
-  render(
+  return render(
     <QueryClientProvider client={queryClient}>
       <StreamContext value={{ client, queries }}>
         <RouterProvider router={router} />
@@ -212,3 +220,27 @@ export function mount() {
 export const card = (id: string) => screen.getByRole('article', { name: `Task ${id}` })
 export const column = (name: string) => screen.getByRole('region', { name })
 export const posts = () => boldTasksState.requests.filter((item) => item.init?.method === 'POST')
+
+const COLUMNS = ['To do', 'Doing', 'Needs you', 'Done']
+const box = (left: number, width: number) => () => new DOMRect(left, 0, width, 800)
+/** Any other name lies right of the board. */
+const middle = (name: string) => ({
+  clientX: (COLUMNS.includes(name) ? COLUMNS.indexOf(name) : 9) * 200 + 100,
+  clientY: 300,
+})
+const mouse = { isPrimary: true, pointerId: 1, pointerType: 'mouse', button: 0 }
+
+/** Picks the card up by its title, as a mouse does, and holds it over the column. jsdom lays nothing out, so this does. */
+export function hold(id: string, over: string) {
+  COLUMNS.forEach((name, n) => (column(name).getBoundingClientRect = box(n * 200, 200)))
+  column('To do').parentElement!.getBoundingClientRect = box(0, 800)
+  const title = screen.getByRole('button', { name: `${id.toUpperCase()} Task ${id}` })
+  fireEvent.pointerDown(title, { ...mouse, buttons: 1, clientX: 5, clientY: 5 })
+  fireEvent.pointerMove(window, { ...mouse, buttons: 1, ...middle(over) })
+}
+export const letGo = (over: string) =>
+  fireEvent.pointerUp(window, { ...mouse, buttons: 0, ...middle(over) })
+export function drop(id: string, over: string) {
+  hold(id, over)
+  letGo(over)
+}

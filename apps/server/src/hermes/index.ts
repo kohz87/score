@@ -108,6 +108,7 @@ export {
   CreateRoutineSchema,
   PatchRoutineSchema,
   TaskActionRequestSchema,
+  hermesTaskAction,
   matchesTask,
 } from './port.ts'
 export {

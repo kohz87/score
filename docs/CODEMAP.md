@@ -70,6 +70,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret.
 - `apps/web/src/bold/BoldTasks-helpers.tsx` — shared Task test state, fixtures, fetch stub, render setup and query helpers.
 - `apps/web/src/bold/BoldTasks-score.test.tsx` — tasks that Score keeps: finished ones, asking for changes, a refused drop, waiting for another.
+- `apps/web/src/bold/BoldTasks-drag.test.tsx` — moving a task by hand: mouse, finger, Escape, refusals, stopping first, and that menu, columns and details offer the same.
 - `apps/web/src/bold/recipe-model-helpers.ts` — shared recipe fixtures and graph-versus-validator comparison helpers.
 - `apps/web/src/bold/BoldAgent.tsx` — one agent's page (decision 180): data, pause, Remove, hash links; composes the header, section menu and sections.
 - `apps/web/src/bold/agent-page/` — the tidied agent page (v2 prototype): head and ⋯ menu, Profile and Runs on, a row of links, one component per section, the coding agent's sections.
@@ -477,6 +478,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
 - `apps/web/src/bold/BoldTaskEditForm.tsx` — task title, description and assignee editing form.
 - `apps/web/src/bold/BoldTaskMoves.tsx` — the moves of a task as buttons in its details.
+- `apps/web/src/bold/BoldTaskStop.tsx` — the question before the work on a task is stopped to move it.
 - `apps/web/src/bold/BoldTaskArchive.tsx` — in-place archive confirmation and action.
 - `apps/web/src/bold/bold-task-edit-model.ts` — task edit request messages and the ready-agent filter.
 - `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' jobs and workflow schedules), the new / edit panel and its phone sheet; a workflow's schedule: the Repeats card and its editor, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
@@ -509,13 +511,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
 - `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
-- `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column that takes a dragged card.
+- `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column, which says whether it takes the held card.
 - `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
 - `apps/web/src/bold/bold-tasks-page-model.ts` — task page lookup types and agent/room lookup helpers.
-- `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, and what is said meanwhile.
-- `apps/web/src/bold/use-board-drag.ts` — the card being dragged, and why it could not stay where it was let go.
+- `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, where the card stands and what is said meanwhile, and Stop first.
+- `apps/web/src/bold/use-board-drag.ts` — the task being held, what each column says to it, and why it could not stay where it was let go.
+- `apps/web/src/bold/use-card-lift.ts` — picking a card up with mouse, pen or finger (pointer events, never the browser's own drag); `card-lift-dom.ts` the copy under the pointer and scrolling near an edge.
+- `apps/web/src/bold/task-stop.ts` — waits until the work on a task has ended.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment/ask-for-changes request hook and failure copy.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
 - `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
@@ -1816,7 +1820,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `holds-line.ts` (the one rule which open job keeps the next one waiting, and the cards that hold the waiting calls up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `stop.ts` (Stop from the board), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
@@ -2168,6 +2172,7 @@ likely to be the entry point for a change.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
 - `apps/server/test/remote-helpers.ts` — shared remote config, app/pairing setup, cleanup and TLS fixtures for the feature-split remote suites.
 - `apps/server/test/score-memory-skills-migration.test.ts` — the memory and skills tables: rehearsal, and rows the contract reads.
+- `apps/server/test/score/task-moves*.ts` — moves by hand between runs, stops, restarts and dependants.
 - `apps/server/test/db-score-work.test.ts` — the migration of Score's tasks and repeating jobs on a used database, and what its tables refuse.
 - `apps/server/test/domain/approvals-helpers.ts` — shared approval app, outbox, pairing, request, decision and signal helpers.
 - `apps/server/test/domain/exchanges-helpers.ts` — shared exchange database setup, room, turn, action and reply helpers.
@@ -2517,6 +2522,7 @@ likely to be the entry point for a change.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
+- `e2e/score-tasks-drag.spec.ts` — cards moved with a real mouse and finger, every column to every other.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.

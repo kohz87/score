@@ -1,11 +1,11 @@
 import type { TaskDetail, TaskSummary } from '@score/contract'
-import { useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useApprovalDecision, approvalOutcome } from '../routes/chat/ApprovalCard.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
-import { isFinished } from './bold-tasks-model.ts'
+import { isFinished, moveTo, taskMoves } from './bold-tasks-model.ts'
 import { blockedTask, taskBlockedReason } from './room/task-queries.ts'
 import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
@@ -69,7 +69,22 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
 }
 
 /** The agent says it is finished: the person looks at it and either ends it or says what should change. */
-function TaskFinished({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
+function TaskFinished({
+  task,
+  mover,
+  words,
+}: {
+  task: TaskSummary
+  mover: TaskMover
+  words: boolean
+}) {
+  const field = useRef<HTMLTextAreaElement>(null)
+  // The person dropped its card on Doing: after the sheet, which takes the focus as it opens.
+  useEffect(() => {
+    if (!words) return
+    const timer = setTimeout(() => field.current?.focus())
+    return () => clearTimeout(timer)
+  }, [words])
   const id = useId()
   const [text, setText] = useState('')
   const changes = useTaskPost(task.id, 'request_changes')
@@ -83,6 +98,7 @@ function TaskFinished({ task, mover }: { task: TaskSummary; mover: TaskMover }) 
         What should change, if anything
       </label>
       <textarea
+        ref={field}
         id={id}
         className="bold-tb-field bold-tb-changes"
         rows={2}
@@ -96,7 +112,7 @@ function TaskFinished({ task, mover }: { task: TaskSummary; mover: TaskMover }) 
           type="button"
           className="btn sm"
           disabled={still}
-          onClick={() => void mover.run(task, { action: 'complete', label: 'Done', to: 'done' })}
+          onClick={() => mover.choose(task, moveTo(task, 'done')!)}
         >
           {done.busy ? 'Sending…' : 'Done'}
         </button>
@@ -124,12 +140,15 @@ export function NeedsBlock({
   detail,
   chat,
   mover,
+  words = false,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
   /** The task's own chat (`taskChat`); none for a task of nobody in no room. */
   chat: string | null
   mover: TaskMover
+  /** The person is to say what should change. */
+  words?: boolean
 }) {
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
@@ -142,20 +161,23 @@ export function NeedsBlock({
       {approval ? (
         <TaskApproval detail={detail!} />
       ) : finished ? (
-        <TaskFinished task={task} mover={mover} />
+        <TaskFinished task={task} mover={mover} words={words} />
       ) : (
         <>
           <p>{taskBlockedReason(task)}</p>
-          <span className="bold-tb-actions">
-            <button
-              type="button"
-              className="btn sm"
-              disabled={unblock.busy || unblock.sent}
-              onClick={() => void unblock.run()}
-            >
-              {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
-            </button>
-          </span>
+          {/* Not while its question is still being read: that is answered, not unblocked. */}
+          {taskMoves(task).some((move) => move.action === 'unblock') && (
+            <span className="bold-tb-actions">
+              <button
+                type="button"
+                className="btn sm"
+                disabled={unblock.busy || unblock.sent}
+                onClick={() => void unblock.run()}
+              >
+                {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
+              </button>
+            </span>
+          )}
           {unblock.sent && <span role="status">Sent. It goes on when its agent is free.</span>}
           {unblock.error && (
             <span className="bold-request-error" role="alert">

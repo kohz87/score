@@ -76,3 +76,35 @@ test('work that was sent back, handed in again and taken: looked at, and not pas
     ...['review_requested', 'changes_requested', 'review_requested', 'completed'],
   ])
 })
+
+test('RT.U1-40: a task that is opened again is no finished one until it is done again, and then it counts once', () => {
+  const db = migrated()
+  const { id } = make(db)
+  const act = (action: 'complete' | 'reopen', seconds: number) =>
+    db.tx((sqlite) => taskAction(sqlite, { taskId: id, action }, at(seconds)))
+  act('complete', 10)
+  act('reopen', 20)
+  expect(finishedTasks(db.sqlite, window, new Set())).toEqual([])
+  act('complete', 30)
+  const [found, more] = finishedTasks(db.sqlite, window, new Set())
+  expect(more).toBeUndefined()
+  expect(found).toMatchObject({ completedAt: T0 + 30_000 })
+  expect(found!.events.map(({ kind }) => kind)).toEqual(['completed', 'completed'])
+})
+
+test('RT.U1-40: finished work that a person puts back in To do was looked at and didn’t pass', () => {
+  const db = migrated()
+  const { id } = make(db)
+  const note = db.sqlite.prepare(
+    "INSERT INTO score_task_activity (task_id, n, at, author, kind, text) VALUES (?, ?, ?, 'you', ?, '')",
+  )
+  const lines = ['finish', 'reopen', 'complete']
+  lines.forEach((kind, n) => note.run(id, 100 + n, at(10 + n), kind))
+  db.sqlite
+    .prepare("UPDATE score_tasks SET status = 'done', completed_at = ? WHERE id = ?")
+    .run(at(12), id)
+  const [found] = finishedTasks(db.sqlite, window, new Set())
+  expect(found!.events.map(({ kind }) => kind)).toEqual([
+    ...['review_requested', 'changes_requested', 'completed'],
+  ])
+})

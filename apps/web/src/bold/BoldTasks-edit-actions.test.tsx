@@ -1,13 +1,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import {
-  boldTasksState as state,
-  card,
-  detailOf,
-  mount,
-  posts,
-  task,
-} from './BoldTasks-helpers.tsx'
+import { boldTasksState as state, detailOf, mount, posts, task } from './BoldTasks-helpers.tsx'
 
 const openTask = async (id = 't1', patch: Record<string, unknown> = {}, detail = {}) => {
   state.tasks = [task(id, patch)]
@@ -111,9 +104,18 @@ test('the Archive confirm takes focus, Escape keeps the task, and focus returns 
   expect(posts()).toHaveLength(0)
 })
 
-test('a task Score itself is working on offers no move the server would refuse', async () => {
+test('a task Score itself is working on offers only moves that stop the work first', async () => {
   const panel = await openTask('t1', { by: 'score' })
-  expect(within(panel).queryByRole('region', { name: 'Move it' })).toBeNull()
+  const moves = within(panel).getByRole('region', { name: 'Move it' })
+  expect(
+    within(moves)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Stop, back to To do', 'Stop', 'Stop and mark done'])
   expect(panel.textContent).toContain('Score: running')
-  expect(within(card('t1')).queryByRole('combobox')).toBeNull()
+  fireEvent.click(within(moves).getByRole('button', { name: 'Stop and mark done' }))
+  const dialog = screen.getByRole('dialog', { name: 'Stop the work' })
+  expect(dialog.getAttribute('data-protected')).toBe('block')
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Keep working' }))
+  expect(posts()).toHaveLength(0)
 })

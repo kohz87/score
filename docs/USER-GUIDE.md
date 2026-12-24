@@ -205,6 +205,26 @@ used; `/compress` compacts it and `/usage` shows tokens and cost.
   the chat before you confirm. This chat stays as it is.
 - The message actions from the room (Edit, Copy, Save to Library, Try another, Pin, Delete) work here too.
 
+## Tasks
+
+**Tasks** shows every job the team has in four columns. Pick a card up anywhere on it and drop it on another column; on a touch
+screen hold it for a moment first. While you hold it, each column says what happens there or why it doesn't take the card. Escape
+puts it back. The card's own menu and **Move it** in its details offer the same moves.
+
+| Column | What dropping a card there does |
+|---|---|
+| **To do** | A done, finished or blocked task goes back and waits. Nothing starts until you start it. |
+| **Doing** | Starts it, or lets a blocked one go on. It stands there once its agent begins. A finished task asks what should change; a done one is reopened and started. |
+| **Needs you** | Blocks a task that hasn't been done, until you unblock it. |
+| **Done** | Marks it done, whether or not anybody worked on it. |
+
+- A task that is being worked on asks first: **Stop and move** ends the work, waits until it has really ended and then moves the
+  card. If you close the page before that, the task stands in Needs you. If the work finished first, nothing is moved.
+- A task that waits for your answer isn't moved. Open it and decide.
+- Reopening keeps the task's history. Tasks that wait for it and haven't begun wait again; those that have begun or ended stay
+  as they are.
+- Tasks that Hermes keeps take only what Hermes' own board allows: a done one stays done.
+
 ## Runs and recipes
 
 ### Runs

@@ -35,3 +35,7 @@ export const TaskPatchRequestSchema = z
   .strict()
   .refine((req) => Object.keys(req).length > 0, 'Change at least one thing.')
 export type TaskPatchRequest = z.infer<typeof TaskPatchRequestSchema>
+
+/** RT.U1-40: actions that only a task Score keeps knows. `stop` ends its work; the other two open it again. */
+export const TASK_OWN_ACTIONS = ['reopen', 'restart', 'stop'] as const
+export type TaskOwnAction = (typeof TASK_OWN_ACTIONS)[number]

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
-import { TaskActionRequestSchema } from '../port.ts'
+import { hermesTaskAction, TaskActionRequestSchema, type HermesTaskAction } from '../port.ts'
 import { runHermes, type HermesRunner } from './cli.ts'
 import { readTasks, type Task } from './kanban.ts'
 import { hermesPaths, resolveHermesHome } from './paths.ts'
@@ -32,6 +32,7 @@ export async function taskAction(
 ): Promise<{ hermesStatus: string }> {
   const req = TaskActionRequestSchema.parse(request)
   TaskIdSchema.parse(req.taskId)
+  const action = hermesTaskAction(req.action)
   function read(): Task {
     try {
       const task = deps.readTask(req.taskId)
@@ -60,7 +61,7 @@ export async function taskAction(
   } catch {
     throw new HttpError(502, 'hermes_unavailable', 'Couldn’t get access to the task board.')
   }
-  const args = actionArgs(req.action, req.taskId, text, req.author)
+  const args = actionArgs(action, req.taskId, text, req.author)
   const result = await (deps.runner ?? runHermes)(args, {
     timeoutMs: 10_000,
     ...(deps.hermesHome ? { hermesHome: deps.hermesHome } : {}),
@@ -82,7 +83,7 @@ export async function taskAction(
 }
 
 function actionArgs(
-  action: z.infer<typeof TaskActionRequestSchema>['action'],
+  action: HermesTaskAction,
   taskId: string,
   text: string,
   author?: string,

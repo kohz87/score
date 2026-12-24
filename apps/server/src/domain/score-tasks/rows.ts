@@ -5,7 +5,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { parseSteps } from '../steps.ts'
 import { projectedTasks, projectTask, taskSummary, taskWithApproval } from '../tasks.ts'
-import { badgeOf, columnOf, TASK_STATES } from './states.ts'
+import { badgeOf, columnOf, SAYS, TASK_STATES } from './states.ts'
 
 // Reading the tasks Score keeps, and `project`, which puts a row's picture into `task_projections`.
 
@@ -124,6 +124,21 @@ function activityOf(sqlite: DatabaseSync, id: string): TaskDetail['activity'] {
         .all(id),
     )
     .map((line) => ({ at: line.at, agentId: agentIdOf(line.author), text: line.text }))
+}
+
+/** What the person asked to have changed since the task's work last began; null: nothing, or they said no words. */
+export function changesAsked(sqlite: DatabaseSync, id: string): string | null {
+  const row = sqlite
+    .prepare(
+      `SELECT kind, author, text FROM score_task_activity WHERE task_id = ?
+         AND kind IN ('begin', 'request_changes', 'reopen', 'restart') ORDER BY n DESC LIMIT 1`,
+    )
+    .get(id)
+  return row?.['kind'] === 'request_changes' &&
+    row['author'] === 'you' &&
+    row['text'] !== SAYS.request_changes
+    ? String(row['text'])
+    : null
 }
 
 /** How long the last try took, or has taken so far; the wait for a person afterwards isn't work. */

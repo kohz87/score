@@ -1233,10 +1233,18 @@ Hermes' until they are copied. One without an agent is Score's.
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
   agent that is removed or being set up; `422 unsupported` for a coding agent.
 - **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
-- **H** `POST /api/tasks/:taskId/actions` `{ action; text? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
+- **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
   `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
   or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
   not_implemented` for an unknown action. `unblock` also closes the task's open Kanban denials.
+  - Only for a task Score keeps (`409` for one of Hermes'): `reopen` (from `done`, `review` or `blocked` to `todo`; nobody has
+    started it then), `restart` (from `done`: reopened and started at once) and `stop` (while `running`: the Stop of its job or
+    its replies; it answers while the run may still write, and the task turns `blocked` when that has ended). `409` for every
+    other move of a running task. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
+    hasn't begun waits again, one that is running, ended or blocked stays as it is.
+  - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
+    ignore it.
+  - The text of `request_changes` stands in what the agent is told when it begins again.
 - **S** `GET /api/attempts/:attemptId` → `AttemptDetail`; `404 not_found` when attempts are off or the id is unknown. Also for an
   attempt of an earlier copy of the board, read-only.
 - **With Kanban attempts on** (5.17a-1) `runIds` holds no numeric Kanban ids: one becomes its attempt's `kr_` id only with a saved
