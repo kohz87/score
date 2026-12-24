@@ -1,7 +1,7 @@
 {
   "name": "Score",
   "short_name": "Score",
-  "description": "A local-first control room for your team of Hermes agents.",
+  "description": "A local-first control room for your team of agents.",
   "start_url": "/b",
   "scope": "/",
   "display": "standalone",

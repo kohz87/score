@@ -1191,6 +1191,7 @@ likely to be the entry point for a change.
 - `apps/web/src/styles/protected-screens.css` — the address line, who drives, the shared browser's dialog and an agent's screen switch under a custom look (`protected-screens.test.ts`).
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
+- `apps/web/src/components/ScoreMark.tsx`, `score-mark.ts` — Score's mark (decision 213); its one shape, also for `scripts/make-pwa-icons.mjs`.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
 - `apps/web/src/components/agent-shapes.ts` — the nine drawn bodies, `drawnShape` (the other 13 names map to one of them) and `shapeName`.
 - `apps/web/src/components/agent-eyes.ts` — each shape's own eyes (dot, rect, capsule, half-moon, triangle), their outlines, the lid cut.
