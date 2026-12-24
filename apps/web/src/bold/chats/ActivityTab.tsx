@@ -1,6 +1,7 @@
 import type { AgentSummary, Message } from '@score/contract'
 import { memo, useMemo, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { nameIn } from '../../routes/chat/hand-off-words.ts'
 import { activityRows, type ActivityRow } from './step-activity.ts'
 
 export type ActivityTabProps = {
@@ -38,7 +39,7 @@ const Step = memo(function Step({
 
 /** Activity: every tool step of the chat so far, one line each, with the agent that took it. */
 export function ActivityTab({ messages, agents, older, children }: ActivityTabProps) {
-  const rows = useMemo(() => activityRows(messages), [messages])
+  const rows = useMemo(() => activityRows(messages, nameIn(agents)), [agents, messages])
   return (
     <div className="sidebody bold-activity">
       <section className="bold-panel-card" aria-label="Activity">

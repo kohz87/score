@@ -1,13 +1,12 @@
 import { z } from 'zod'
+import { ConnectorSignInSchema } from './connector-sign-in.ts'
+import { McpServerIdSchema } from './mcp-server-id.ts'
 import { AgentIdSchema } from './types.ts'
 
 // Outside MCP servers of Score's own agents, over http only (RT-runtime.md 7.5; contract section 24). A secret is only ever in
 // a request; an answer says whether there is one.
 
-export const McpServerIdSchema = z
-  .string()
-  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/)
-  .max(32)
+export { McpServerIdSchema }
 export const McpAuthSchema = z.enum(['none', 'bearer', 'header'])
 export type McpAuth = z.infer<typeof McpAuthSchema>
 /** Whether a tool runs without asking, asks first, or isn't there for the agents. */
@@ -54,6 +53,8 @@ export const McpServerSchema = z.object({
   /** The agents that may use it. */
   agentIds: z.array(AgentIdSchema),
   tools: z.array(McpToolSchema),
+  /** Null: it takes no sign-in in the browser, as far as Score knows. Left out by an older server. */
+  signIn: ConnectorSignInSchema.optional(),
 })
 export type McpServer = z.infer<typeof McpServerSchema>
 export const McpServersResponseSchema = z.object({ items: z.array(McpServerSchema) })

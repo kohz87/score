@@ -6,6 +6,7 @@ import { listAndSave } from '../../src/domain/mcp-servers/listing.ts'
 import {
   insertMcpServer,
   mcpSecrets,
+  mcpTarget,
   mcpServerRow,
   setMcpAgents,
 } from '../../src/domain/mcp-servers/store.ts'
@@ -114,12 +115,15 @@ test('a key in a file, a command’s output, a page or an outside server’s ans
           setMcpAgents(sqlite, 'example', ['builder'], NOW)
         })
         const { net } = outside.fake
-        await listAndSave({ db, net, now: () => NOW }, mcpServerRow(db.sqlite, 'example')!, secret)
+        await listAndSave({ db, net, now: () => NOW }, mcpServerRow(db.sqlite, 'example')!, {
+          ...{ target: mcpTarget(mcpServerRow(db.sqlite, 'example')!, secret), secret },
+          signedIn: false,
+        })
         const [listed] = mcpToolsOf(db.sqlite, 'example')
         db.tx((sqlite) => setMcpToolLevel(sqlite, { serverId: 'example', ...listed! }, 'run', NOW))
 
         const tools = buildScoreTools({
-          ...{ ...made, clock, programs, home, net, secrets, fake: false },
+          ...{ ...made, clock, programs, home, net, secrets, sealer: () => box, fake: false },
           installationId: INSTALLATION,
           helpers: createHelpers({
             ...made,

@@ -1,6 +1,7 @@
 import { KNOWLEDGE_TAGS_MAX, KnowledgeTagInputSchema } from '@score/contract'
 import { z } from 'zod'
 import { assertMayWrite } from './rights.ts'
+import { assertMayWriteNote, reachedBy } from './stranger-words.ts'
 import type { OwnTool } from './types.ts'
 
 // Offered only with a knowledge base (handlers/index.ts), so `knowledge` is there when one of these runs.
@@ -39,7 +40,10 @@ const write: OwnTool<{ path: string; body: string; expectedEtag?: string | null 
   },
   run: (caller, { path, body, expectedEtag }, { db, knowledge }) =>
     knowledge!.write(caller.agentId, path, body, expectedEtag ?? null, () =>
-      db.read((sqlite) => assertMayWrite(sqlite, caller)),
+      db.tx((sqlite) => {
+        assertMayWrite(sqlite, caller)
+        assertMayWriteNote(sqlite, reachedBy(caller), path)
+      }),
     ),
 }
 
@@ -59,7 +63,10 @@ const tag: OwnTool<{
   },
   run: (caller, { path, add, remove }, { db, knowledge }) =>
     knowledge!.tag(caller.agentId, path, { add: add ?? [], remove: remove ?? [] }, () =>
-      db.read((sqlite) => assertMayWrite(sqlite, caller)),
+      db.tx((sqlite) => {
+        assertMayWrite(sqlite, caller)
+        assertMayWriteNote(sqlite, reachedBy(caller), path)
+      }),
     ),
 }
 

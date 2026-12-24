@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { mcpSecrets } from '../../src/domain/mcp-servers/store.ts'
+import { noSecrets } from './no-secrets.ts'
 import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { setCeiling } from '../../src/domain/subagents.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
@@ -82,9 +82,7 @@ test('R4-9a: for a helper or not, from outside or not, with a skill or not, with
         const tools = buildScoreTools({
           ...{ ...made, clock: realClock, home: '/nowhere', fake: true, installationId: null },
           ...{ policy: defaultRootPolicy(['/nowhere']), helpers, onError, onNote: () => undefined },
-          secrets: mcpSecrets(() => {
-            throw new Error('No secret here')
-          }),
+          ...noSecrets,
         })
         const asked: ModelRequest[] = []
         const everyCall = (): FakeStep[] =>

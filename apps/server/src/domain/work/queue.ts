@@ -10,7 +10,7 @@ import { lanesOf } from './lanes.ts'
 import { callRefusal, chatRefusal, sourceOf, startWork, type WorkCall } from './start-work.ts'
 
 // 3.28.0 (decision 164): a group chat runs one job at a time. Work that arrives while its job runs waits here (Next up),
-// oldest first, and starts when the job ends; the person can skip it. In a Direct chat only the calls of triggers wait for each
+// oldest first, and starts when the job ends, or gives way (`holds-line.ts`); the person can skip it. In a Direct chat only the calls of triggers wait for each
 // other (`lanes.ts`). `trigger_id` and `webhook_id` are the two names of
 // any call since RT.R5-2 (`WorkRef`); which kind it is stands in its source.
 

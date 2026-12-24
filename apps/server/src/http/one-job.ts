@@ -17,6 +17,7 @@ import {
   skipQueued,
   startQueued,
 } from '../domain/work/queue.ts'
+import { heldBy } from '../domain/work/holds-line.ts'
 import { onChatReopened } from '../domain/work/reopened.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
@@ -129,12 +130,12 @@ export function registerOneJobRoutes(
   // At start: a job that ended while Score was down left its room's queue waiting (review).
   app.addHook('onReady', async () => startAll())
 
-  // A job that ends by any path (Stop job, Close, Delete, its run ending, Done) frees its chat for the next call.
+  // A job that ends by any path (Stop job, Close, Delete, its run ending, Done) frees its chat for the next call, and so does a
+  // call that broke off, which stays open. Whether the chat is free is read there; a chat without a waiting call costs one read.
   const stopListening = ingest.onCommitted((events) => {
     const freed: string[] = []
     for (const event of events) {
-      if (event.type === 'job.deleted') freed.push(event.data.roomId)
-      else if (event.type === 'job.upserted' && ['closed', 'done'].includes(event.data.state))
+      if (event.type === 'job.deleted' || event.type === 'job.upserted')
         freed.push(event.data.roomId)
     }
     if (freed.length > 0) void startNext(freed)
@@ -179,9 +180,10 @@ export function registerOneJobRoutes(
     const { roomId } = RoomParams.parse(request.params)
     const result = snapshot(db, (sqlite) => {
       roomRow(sqlite, roomId)
-      return listQueue(sqlite, roomId)
+      const items = listQueue(sqlite, roomId)
+      return { items, heldBy: items.length ? heldBy(sqlite, roomId) : [] }
     })
-    return RoomQueueResponseSchema.parse({ asOfSeq: result.asOfSeq, items: result.data })
+    return RoomQueueResponseSchema.parse({ asOfSeq: result.asOfSeq, ...result.data })
   })
 
   app.delete('/api/rooms/:roomId/queue/:itemId', mutation, async (request, reply) => {

@@ -10,6 +10,7 @@ import {
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { codeFolds, lineOfHit } from './code-fold.ts'
 import { holdPlace } from './hold-place.ts'
+import type { NameOf } from './hand-off-words.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { stepFolds } from './step-folds.ts'
 import { currentStep, runTrouble, startsOpen, stepEnd, type StepRun } from './step-model.ts'
@@ -59,6 +60,7 @@ export function StepRunView({
   name,
   color,
   agent,
+  nameOf,
   children,
 }: {
   message: Message
@@ -69,6 +71,7 @@ export function StepRunView({
   name: string
   color: string
   agent: AgentSummary | undefined
+  nameOf: NameOf
   children: ReactNode
 }) {
   const kept = useSyncExternalStore(stepFolds.subscribe, () => stepFolds.run(keys))
@@ -97,7 +100,7 @@ export function StepRunView({
   const steps = members.filter((part) => part.kind === 'tool')
   const trouble = runTrouble(steps.map((part) => stepEnd(part, message.streaming, own)))
   const [count, noun] = run.steps > 0 ? [run.steps, 'step'] : [members.length, 'thought']
-  const now = !open && run.working ? currentStep(message.parts, run) : null
+  const now = !open && run.working ? currentStep(message.parts, run, nameOf) : null
 
   const inner = members.flatMap((part, at) =>
     part.kind === 'tool'

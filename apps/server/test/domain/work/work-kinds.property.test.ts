@@ -82,13 +82,16 @@ function player(w: WorkWorld) {
       if (row) w.db.tx((sqlite) => skipQueued(sqlite, chat, row.id, w.tick(), { kinds: w.kinds }))
     } else if (op.do === 'end') for (const id of w.active(chat)) w.stop(id)
     else if (op.do === 'talk') w.h.ask('lead', 'By the way.')
-    else if (op.do === 'turn' && w.h.pending().some((turn) => turn.agent_id === op.agent))
+    else if (op.do === 'turn' && w.h.pending().some((turn) => turn.agent_id === op.agent)) {
       w.h.finish(w.h.start(op.agent), 'Done.', op.ok ? 'completed' : 'failed')
+      // The server looks after every turn whether the chat is free (RT.U3-18).
+      for (const roomId of CHATS) w.next(roomId)
+    }
     settle()
   }
   const check = () => {
     // In a Direct chat only a trigger's call has a job of its own, and those wait for each other (RT.U3-16).
-    for (const roomId of CHATS) expect(w.active(roomId).length, roomId).toBeLessThanOrEqual(1)
+    for (const roomId of CHATS) expect(w.holding(roomId).length, roomId).toBeLessThanOrEqual(1)
     const started = w.begun.map((work) => work.key)
     expect(new Set(started).size).toBe(started.length)
     const waiting = CHATS.flatMap((room) => w.waiting(room)).map(
@@ -110,7 +113,7 @@ function player(w: WorkWorld) {
     // Nothing but a call waits there: the person's talk and the other work go on beside one.
     for (const row of w.waiting('dm')) {
       expect(row.trigger_id).toBe(TRIGGER)
-      expect(w.active('dm')).toHaveLength(1)
+      expect(w.holding('dm')).toHaveLength(1)
     }
   }
   return { step, check, refused }
@@ -185,7 +188,7 @@ test('one job per group chat, each call at most once and in order, none that is 
             if (!held.length) break
             for (const room of held) {
               const kinds = w.begun.filter((work) => w.active(room).includes(work.jobId))
-              expect(kinds.map((work) => work.kind)).toEqual(['trigger'])
+              expect([...new Set(kinds.map((work) => work.kind))]).toEqual(['trigger'])
               step({ do: 'end', chat: CHATS.indexOf(room) })
             }
           }

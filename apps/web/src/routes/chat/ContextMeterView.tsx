@@ -297,6 +297,8 @@ export function MeterView({
                   .
                 </>
               )}
+              {compaction.memoryHeld &&
+                ' No memory note was saved: this chat holds mail, events or other text of strangers.'}
             </p>
           )}
           {error && (

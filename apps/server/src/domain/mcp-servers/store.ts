@@ -144,6 +144,10 @@ export function mcpSecrets(sealer: () => Sealer): McpSecrets {
   }
 }
 
+/** Its host, when a person marked it as one of their own network: the only one that may be a private address. */
+export const localHostOf = ({ local, url }: Pick<McpServerRow, 'local' | 'url'>): string | null =>
+  local ? new URL(url).hostname : null
+
 /** Where the calls of a server go, whole, for the card and the grant. What `mcpTarget` never sends isn't in it. */
 export function mcpAddress(url: string): string {
   const { origin, pathname } = new URL(url)

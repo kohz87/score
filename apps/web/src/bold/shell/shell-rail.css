@@ -40,13 +40,13 @@
 }
 
 [data-ui='bold'] .bold-rail .word {
-  margin-bottom: 2px;
-  padding: 0;
+  display: flex;
+  margin-bottom: var(--s2);
+  padding: 2px;
   border: 0;
+  border-radius: 8px;
   background: none;
   color: var(--ink);
-  font: 700 17px/1.45 var(--font-d);
-  letter-spacing: -0.02em;
   cursor: pointer;
 }
 

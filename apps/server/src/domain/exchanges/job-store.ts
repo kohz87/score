@@ -3,10 +3,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Job, JobCreateRequest } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { HttpError } from '../../errors.ts'
+import { HOLDS_LINE_SQL } from '../work/holds-line.ts'
 import { jobEvent } from './job-view.ts'
 
 /**
- * 3.28.0 (decision 164): a group chat's one active job — not its own thread, not deleted, not finished. Rooms that held
+ * 3.28.0 (decision 164): a group chat's one active job — not its own thread, not deleted, not finished, and not an app's call
+ * that broke off (RT.U3-18). Rooms that held
  * several before keep them (the oldest is answered); a direct chat's one-to-ones are not limited.
  */
 export function activeJob(
@@ -19,9 +21,8 @@ export function activeJob(
   if (!room || room.role === 'direct') return null
   const row = sqlite
     .prepare(
-      `SELECT id, title FROM jobs WHERE room_id = ? AND is_default = 0 AND deleted_at IS NULL
-         AND state IN ('open', 'working', 'waiting_on_you') AND id != ?
-       ORDER BY created_at, id LIMIT 1`,
+      `SELECT j.id, j.title FROM jobs j WHERE j.room_id = ? AND j.id != ? AND ${HOLDS_LINE_SQL}
+       ORDER BY j.created_at, j.id LIMIT 1`,
     )
     .get(roomId, except ?? '') as { id: string; title: string } | undefined
   return row ?? null

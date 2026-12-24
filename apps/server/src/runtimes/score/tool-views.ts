@@ -58,8 +58,12 @@ function previewOf(call: CheckedCall): string {
       return call.path
     case 'search_files':
       return `${call.pattern} in ${call.path}`
+    case 'own': {
+      // Who it is for stands first: a long question is cut, and the chat says whom it went to.
+      const { to, ...rest } = call.args
+      return jsonWithoutKeys(to === undefined ? rest : { to, ...rest })
+    }
     case 'mcp':
-    case 'own':
       return jsonWithoutKeys(call.args)
     // What is typed isn't repeated: it may be meant for that page only.
     case 'browser':

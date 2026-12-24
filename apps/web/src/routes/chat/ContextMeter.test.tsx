@@ -261,7 +261,8 @@ test('a result that arrives before the POST resolves ends the wait', async () =>
   expect(screen.getByRole('button', { name: 'Compact' }).hasAttribute('disabled')).toBe(false)
 })
 
-test('a compaction that saved a memory note links to it (PLAN 8.2)', async () => {
+/** Compacts by hand; the answer says what became of the memory note. */
+async function compactWith(note: { memoryNote: string | null; memoryHeld?: true }) {
   mount()
   fireEvent.click(await screen.findByRole('button', { name: /Builder context/ }))
   fireEvent.click(screen.getByRole('button', { name: 'Compact' }))
@@ -283,10 +284,20 @@ test('a compaction that saved a memory note links to it (PLAN 8.2)', async () =>
         keepRecent: 2,
         before: { messages: 40, tokens: 54_000 },
         after: { messages: 8, tokens: 9000 },
-        memoryNote: 'Memory/builder/2026/10/2026-10-16 launch.md',
+        ...note,
       },
     } as StreamEvent),
   )
+}
+
+test('a compaction that saved a memory note links to it (PLAN 8.2)', async () => {
+  await compactWith({ memoryNote: 'Memory/builder/2026/10/2026-10-16 launch.md' })
   const link = await screen.findByRole('link', { name: 'Open the memory note' })
   expect(link.getAttribute('href')).toBe('/knowledge/Memory/builder/2026/10/2026-10-16%20launch.md')
+})
+
+test('a compaction that may save none says why (RT.R3-10c)', async () => {
+  await compactWith({ memoryNote: null, memoryHeld: true })
+  await screen.findAllByText(/No memory note was saved: this chat holds mail, events/)
+  expect(screen.queryByRole('link', { name: 'Open the memory note' })).toBeNull()
 })

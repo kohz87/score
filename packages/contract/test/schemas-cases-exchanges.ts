@@ -129,6 +129,7 @@ export const exchangeCases = [
     'RoomQueueResponseSchema',
     {
       asOfSeq: 3,
+      heldBy: ['ap_1'],
       items: [
         {
           id: 'q_1',

@@ -4,13 +4,13 @@ import { expect, test } from 'vitest'
 import { migrate } from '../src/db/index.ts'
 import { dir, migrationDir, open } from './db-helpers.ts'
 
-// Migration 0147 builds `model_calls` again, with web searches in it. Old rows and totals stay as they were.
+// Migration 0146 builds `model_calls` again, with web searches in it. Old rows and totals stay as they were.
 
 test('calls of an older database are kept, and only a search that went well has a number of searches', () => {
   const old = join(dir, 'before-searches')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
-    if (name.endsWith('.sql') && name < '0147') cpSync(join(migrationDir, name), join(old, name))
+    if (name.endsWith('.sql') && name < '0146') cpSync(join(migrationDir, name), join(old, name))
   const db = open()
   const { sqlite } = db
   migrate(db, old)

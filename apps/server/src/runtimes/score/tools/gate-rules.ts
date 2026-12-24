@@ -18,7 +18,7 @@ export interface GateFacts {
   command: CommandCheck | null
   /** The live grant keys of this session. */
   grants: ReadonlySet<string>
-  mcp: 'run' | 'ask' | 'off' | 'unknown' | null
+  mcp: 'run' | 'ask' | 'off' | 'unknown' | 'sign_in' | null
   /** The agent's right to one of Score's own tools. */
   own: 'allowed' | 'not_allowed' | null
   /** For a browser call only. Without it none runs. */
@@ -65,6 +65,9 @@ const run = (by: Extract<GateDecision, { do: 'run' }>['by']): GateDecision => ({
 const error = (text: string): GateDecision => ({ do: 'error', text })
 const UNCHECKED = "Score couldn't check this call, so it didn't run it."
 const NOT_AVAILABLE = "This tool isn't available to you."
+/** Word for word what the connector's own tool says (`MCP_SAID` in net/mcp-client.ts): nothing here reaches the network. */
+const SIGN_IN_AGAIN =
+  'Sign in again: a person does that on the Connectors page. Until then this tool does nothing.'
 const NO_FOLDER = 'This agent has no folder, so it can run no commands and open no files.'
 /** Places only a browser call has, and it has no other. */
 const DESKS: readonly Place['sandbox'][] = ['desk', 'shared-desk']
@@ -321,6 +324,7 @@ export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateD
     }
     case 'mcp':
       if (facts.mcp === 'run') return run('profile')
+      if (facts.mcp === 'sign_in') return error(SIGN_IN_AGAIN)
       if (facts.mcp !== 'ask') return error(facts.mcp === 'off' ? NOT_AVAILABLE : UNCHECKED)
       return askOrGrant(call, place, facts, 'This tool of an outside server asks first.')
   }
