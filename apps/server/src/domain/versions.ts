@@ -16,6 +16,7 @@ import { IMPORTED_ID_PREFIX } from './outside-sessions.ts'
 import { defaultJobId, sessionFor } from './job-sessions.ts'
 import { jobEvent } from './exchanges/store.ts'
 import { markStaleSummaries } from './summary-stale.ts'
+import { ANSWERS, takeBack } from './turn-messages.ts'
 import {
   MessageRowSchema,
   messageFromRow,
@@ -366,9 +367,9 @@ export function editableMessage(sqlite: DatabaseSync, roomId: string, messageId:
     const answering = sqlite
       .prepare(
         `SELECT 1 FROM message_runs r JOIN messages m ON m.id = r.message_id
-         WHERE (r.parent_message_id = ? OR r.chain_id = ?) AND m.deleted_at IS NULL AND m.streaming = 1`,
+         WHERE (r.chain_id = ?1 OR ${ANSWERS('r', '?1')}) AND m.deleted_at IS NULL AND m.streaming = 1`,
       )
-      .get(messageId, messageId)
+      .get(messageId)
     if (answering)
       throw new HttpError(
         409,
@@ -416,10 +417,6 @@ export function markEdited(
   }
   // A turn still queued for the original (or a hand-off in its chain) has no reply yet: cancel it, or the agent would
   // still execute the instruction that was just replaced (audit wave 4).
-  sqlite
-    .prepare(
-      "UPDATE message_runs SET state = 'failed' WHERE state = 'pending' AND room_id = ? AND (parent_message_id = ? OR chain_id = ?)",
-    )
-    .run(roomId, original.id, original.id)
+  drafts.push(...takeBack(sqlite, original.id, now))
   return [...drafts, ...linkCorrection(sqlite, roomId, original.id, editedBy, now)]
 }

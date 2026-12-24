@@ -43,6 +43,8 @@ export function updateExchange(
       | 'decider_turn_id'
       | 'turns_max'
       | 'lead_extended'
+      | 'answer'
+      | 'told'
     >
   >,
   now: string,

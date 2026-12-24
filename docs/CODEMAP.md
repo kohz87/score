@@ -816,6 +816,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/StartedBy.tsx` — trigger source card and report-back line.
 - `apps/web/src/bold/room/BoldTeamRoom-helpers.tsx` — shared fixtures, setup and DOM probes for the split BoldTeamRoom tests.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — draws the conversation: messages, topic dividers, system lines, rows where messages are missing, and the jump to a linked message.
+- `apps/web/src/bold/room/ReadsNext.tsx` — under the person's message while it waits: who reads it next.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
 - `apps/web/src/bold/room/chat-run.ts` — what a chat's loaded pages are together: one run of messages, and where some are missing (`use-message-pages.test.ts`, the merging).
@@ -1676,6 +1677,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/ops-storage.ts` — storage accounting and coding reserve sizing.
 - `apps/server/src/domain/exchanges/apply.ts` — re-exports the exchange turn settlement, job state and stop entry points.
 - `apps/server/src/domain/message-runs.ts` — run domain facade re-exporting turn, stream, card, completion, context and failure modules.
+- `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
+- `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
@@ -1698,7 +1701,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
 - `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
 - `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
-- `apps/server/src/domain/exchanges/step-ins.ts` — the person's message that came too late for the last turn of the work: found, and given to the lead as a turn.
+- `apps/server/src/domain/exchanges/step-ins.ts` — what a turn has read of the person's messages; one that no turn was made for (Score before RT.U3-17) goes to the lead.
+- `apps/server/src/domain/exchanges/asked-together.ts` — several agents asked in one turn: when all have ended, and the one turn that tells the asker.
+- `apps/server/src/domain/exchanges/who-works.ts` — whether work is going on in a job, and who takes a message there without a lead.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
 - `apps/server/src/domain/exchanges/lead-decision.ts` — applies the room lead's decision on a budget pause.
 - `apps/server/src/domain/exchanges/exchange-answers.ts` — answers, reviews, hand-offs and questions between agents.
@@ -2064,6 +2069,8 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
+- `apps/server/test/http/room-talk.property.test.ts` — the person writes at any moment of sends, ends, failures, Stops, retries, restarts and deletes (made-up clock); `room-talk.test.ts` by example; `room-talk-helpers.ts` a room whose agents work until the test ends them.
+- `apps/server/test/domain/asked-together.property.test.ts` — several asked in one turn: any order of ends, caps, Stop, a lead that is gone.
 - `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold, and every 30 seconds; a deleted chat.
 - `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.

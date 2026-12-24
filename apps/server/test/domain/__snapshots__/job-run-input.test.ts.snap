@@ -9,6 +9,7 @@ Example:
 \`\`\`score-action
 {"action":"review","to":"reviewer","note":"Ready for a look."}
 \`\`\`
+To ask several agents at once, make it a list of ask actions: [{"action":"ask", …}, {"action":"ask", …}]. They work at the same time, and you get one turn with all their answers. You choose: several at once when the parts don’t wait for each other, each with its own files; one after the other when a part needs another’s result or changes the same files (ask one, then the next in the turn you get with the answer). If the person said which, do that.
 Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.
 No block = no action. Writing @name only mentions someone; it does not hand anything off.
 You may use subagents: up to 4 at once. They report to you, not to the chat.
@@ -29,6 +30,7 @@ Example:
 \`\`\`score-action
 {"action":"review","to":"reviewer","note":"Ready for a look."}
 \`\`\`
+To ask several agents at once, make it a list of ask actions: [{"action":"ask", …}, {"action":"ask", …}]. They work at the same time, and you get one turn with all their answers. You choose: several at once when the parts don’t wait for each other, each with its own files; one after the other when a part needs another’s result or changes the same files (ask one, then the next in the turn you get with the answer). If the person said which, do that.
 Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.
 No block = no action. Writing @name only mentions someone; it does not hand anything off.
 You may use subagents: up to 4 at once. They report to you, not to the chat.
@@ -47,7 +49,7 @@ exports[`a Hermes agent is told how to act in the words it always was > asked by
 "[Score] You are builder, working on the job "#team" in #team.
 In this room besides you: the person, and these agents: lead (leads this room); reviewer; designer.
 The person asked you directly.
-To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
+To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn, but score_ask may be called for several agents. They work at the same time, and you get one turn with all their answers. You choose: several at once when the parts don’t wait for each other, each with its own files; one after the other when a part needs another’s result or changes the same files (ask one, then the next in the turn you get with the answer). If the person said which, do that. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
 Pass this capability exactly: {{SCORE_EXCHANGE_CAPABILITY}}. Never write it anywhere else.
 Writing @name only mentions someone; it does not hand anything off.
 What you write is read as it stands, like a message in a chat. Talk to the others and the person; leave out tools, turns and when a message goes out.
@@ -64,7 +66,7 @@ exports[`a Hermes agent is told how to act in the words it always was > asked fo
 In this room besides you: the person, and these agents: lead (leads this room); builder; designer.
 You are reviewing builder's work (round 1). End with an approval or a send-back.
 This exchange has used 0 of 8 turns.
-To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
+To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, score_approve, score_send_back or score_reply (handoff {to, note} (pass the work on), ask {to, question} (the answer comes back to you), review {to, note} (when you have the work), approve {note} / send_back {note} (when you review), reply {text} (marks your answer); review, approve and send_back may add comments: up to 20 {path, line, text} notes pinned to lines of changed files). It takes effect when your turn ends, one routing action per turn, but score_ask may be called for several agents. They work at the same time, and you get one turn with all their answers. You choose: several at once when the parts don’t wait for each other, each with its own files; one after the other when a part needs another’s result or changes the same files (ask one, then the next in the turn you get with the answer). If the person said which, do that. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.
 Pass this capability exactly: {{SCORE_EXCHANGE_CAPABILITY}}. Never write it anywhere else.
 Writing @name only mentions someone; it does not hand anything off.
 What you write is read as it stands, like a message in a chat. Talk to the others and the person; leave out tools, turns and when a message goes out.
