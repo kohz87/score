@@ -4,10 +4,12 @@ import { TOO_COMPLEX } from '../domain/engine/command-check/score-patterns.ts'
 import { split, type Simple } from '../domain/engine/command-check/split.ts'
 import { programOf, type Word } from '../domain/engine/command-check/words.ts'
 import { isDevice, isStarted, runsWhatItWrote, touchesStarted } from './plain-files.ts'
+import { bare, calculates, isOddTest } from './plain-numbers.ts'
+import { hidesTarget, isLost } from './plain-places.ts'
 import {
   AFTER_XARGS,
   BUILTINS,
-  DECODES,
+  decodes,
   handsOn,
   isMessage,
   onlyReads,
@@ -23,6 +25,8 @@ import {
 
 const PLAIN = /^(?:[a-z0-9_][\w.+-]*|\[|\[\[|:)$/
 const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/
+/** The only variables that may be set, before a command: they name no program and no file. */
+const HARMLESS = /^(?:CI|NODE_ENV|PORT)=[A-Za-z0-9_-]+$/
 /** A variable of a script. The shell and other programs have theirs in capitals, but for these. */
 const OWN_NAME =
   /^(?!(?:path|fpath|cdpath|manpath|mailpath|module_path|prompt|\w+_proxy)$)[a-z_][a-z0-9_]*$/
@@ -37,8 +41,6 @@ const SETS =
 
 // eslint-disable-next-line no-control-regex -- the letters of every keyboard
 const isAscii = (text: string) => /^[\x00-\x7f]*$/.test(text)
-/** Without what is in quotes, and what stands after a backslash. */
-const bare = (raw: string) => raw.replace(/'[^']*'|"(?:[^"\\]|\\[\s\S])*"|\\[\s\S]/g, '')
 /** The shell puts something else in its place. */
 const changes = ({ raw, expands, hides }: Word) =>
   expands || hides || /[*?[{]/.test(bare(raw)) || raw.includes('{}')
@@ -65,7 +67,10 @@ function isPlain(command: Simple): boolean {
   const before = program < 0 ? words : words.slice(0, program)
   // `PAGER=x git log`: a program named by a variable.
   // `env PA''TH=./x ls` too.
-  if (words.slice(0, before.length + 1).some((word) => ASSIGNMENT.test(word))) return false
+  const start = program < 0 ? 0 : (wrappers[0] ?? program)
+  if (words.slice(0, before.length + 1).some((word, at) => ASSIGNMENT.test(word) && !(at < start && HARMLESS.test(tokens[at]!.raw)))) return false // prettier-ignore
+  // `env -C $X ./run`.
+  if (program >= 0 && tokens.slice(0, program).some(({ expands, hides }) => expands || hides)) return false // prettier-ignore
   if (tokens.some(({ raw }) => ESCAPED_WORD.test(raw))) return false
   if (targets.some(({ op, word }) => isOddTarget(op, word))) return false
   const overXargs = wrappers.some((at) => names[at]!.name === 'xargs')
@@ -82,10 +87,11 @@ function isPlain(command: Simple): boolean {
   const isSystem = SYSTEM.test(words[program]!)
   if (overXargs && !(isSystem && AFTER_XARGS.has(name))) return false
   const args = words.slice(program + 1)
-  if (handsOn(name, args)) return false
+  if (handsOn(name, args) || hidesTarget(name, own, overXargs)) return false
+  if (/^(?:\[|test)$/.test(name) && isOddTest(own)) return false
   if (name === 'read') return args.every((arg) => /^-[a-z]+$/.test(arg) || OWN_NAME.test(arg))
   if (/^(?:echo|printf)$/.test(name) && args.some((arg) => ESCAPED_TEXT.test(arg))) return false
-  if (DECODES.has(name) && (feeds || level > 0 || args.some((arg) => /^-[a-z]*[ro]|^-+(?:rev|out)/.test(arg)))) return false // prettier-ignore
+  if (decodes(name, args) && (feeds || level > 0 || args.some((arg) => /^-[a-z]*[ro]|^-+(?:rev|out)/.test(arg)))) return false // prettier-ignore
   if (touchesStarted(name, own)) return false
   if (isSystem && takesAnything(name)) return onlyReads(name) || !args.some(isDevice)
   // What it is given may say what it starts: every word is one that can be read, and nothing comes over a pipe.
@@ -123,6 +129,7 @@ export function isPlainCommand(command: string): boolean {
   if (check.kind === 'match' && (check.partial || check.keys.includes(TOO_COMPLEX))) return false
   if (SETS.test(command) || namesRights(command)) return false
   const { commands } = split(command)
+  if (calculates(command, commands)) return false
   if (commands.length === 0 || !commands.every(isPlain)) return false
   const all = commands.map((one) => {
     const word = one.program < 0 ? null : one.words[one.program]!
@@ -130,13 +137,14 @@ export function isPlainCommand(command: string): boolean {
       command: one,
       name: word === null ? null : programOf(word).name,
       isFile: word !== null && !SYSTEM.test(word),
+      args: one.program < 0 ? [] : one.words.slice(one.program + 1),
     }
   })
   const writesFile = commands.some(({ targets }) =>
     targets.some(({ op, word }) => op.includes('>') && !/^(?:\/dev\/null|\d+|-)$/.test(word.value)),
   )
   // `{ base64 -d x; } > y`, `(rev x) | tee y`: the bracket may stand between them.
-  const decodes = all.some(({ name }) => name !== null && DECODES.has(name))
-  if (decodes && (writesFile || all.some(({ command: { fed }, name }) => fed && !DECODES.has(name ?? '')))) return false // prettier-ignore
-  return !runsWhatItWrote(all)
+  const reads = ({ name, args }: (typeof all)[number]) => name !== null && decodes(name, args)
+  if (all.some(reads) && (writesFile || all.some((one) => one.command.fed && !reads(one)))) return false // prettier-ignore
+  return !isLost(all) && !runsWhatItWrote(all)
 }

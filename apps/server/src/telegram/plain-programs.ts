@@ -38,7 +38,11 @@ export const INTERPRETER =
   /^(?:py|pypy\d*|python[\d.]*|node|nodejs|perl[\d.]*|ruby[\d.]*|php[\d.]*|lua[\d.]*|luajit|tclsh[\d.]*|wish|bun|deno|tsx|ts-node|rscript|r|julia|ghci?|irb|osascript|guile|racket|clojure|groovy|scala|jshell)$/
 export const DATABASE = /^(?:sqlite3?|psql|mysql|mariadb|duckdb|sqlcmd|sqlplus|mongosh?|redis-cli)$/
 /** What it says was something else before: nobody reads it in the text. */
-export const DECODES = set('base64 base32 basenc xxd od hexdump rev tr iconv recode uuencode')
+const DECODES = set('base64 base32 basenc xxd od hexdump rev tr iconv recode uuencode')
+
+/** Also jq has words for that. */
+export const decodes = (name: string, args: readonly string[]): boolean =>
+  DECODES.has(name) || (name === 'jq' && args.some((arg) => /@base\d+d|\bimplode\b|\\u/.test(arg)))
 
 /** They only read. */
 const READS = set(`
@@ -92,10 +96,17 @@ const NPM = set(`
   run run-script test t start stop ci install i add remove rm uninstall un update up audit outdated ls list publish pack version
   view info prune dedupe build
 `)
+/** `yarn dev` is `npm run dev`, but these are its own words, and start or fetch another program or set how it works. */
+const YARN = set(`
+  dlx exec node create init config set plugin global link unlink policies workspace workspaces import npm patch patch-commit unplug
+`)
 const UV = set('pip sync lock add remove venv build publish tree version')
 /** What the shell of a database starts, reads or writes by itself. */
 const DATABASE_RUNS =
   /^\s*[.\\!]|\n\s*[.\\!]|\\|\b(?:system|source|program|load_extension|readfile|writefile|edit|outfile|dumpfile|load_file|eval)\b|^-(?:f|-file|init|cmd|-?init-command)/i
+
+/** `X='$(shell ls)'`, `X!=ls`, and the variables that say what make starts. */
+const MAKE_RUNS = /[$`]|!=|^(?:SHELL|\.SHELLFLAGS|MAKE\w*|GNUMAKEFLAGS)\s*[:+?]*=/
 
 const shortWith = (arg: string, letters: string) =>
   /^-[A-Za-z]/.test(arg) && [...letters].some((letter) => arg.includes(letter))
@@ -111,6 +122,13 @@ export const isMessage = (args: readonly Word[], at: number): boolean => {
   )
 }
 
+/** Its own command and what follows, without `-C folder` and the like before it. */
+export function gitWords(args: readonly string[]): readonly string[] {
+  const at = args.findIndex((arg) => !arg.startsWith('-'))
+  if (at < 0) return []
+  return args[at - 1] === '-C' ? gitWords(args.slice(at + 1)) : args.slice(at)
+}
+
 function gitHandsOn(args: readonly string[]): boolean {
   // Before its own command: `-c alias.x='!…'`, `--exec-path`, `--git-dir` with settings of its own.
   const at = args.findIndex((arg) => !arg.startsWith('-'))
@@ -122,7 +140,7 @@ function gitHandsOn(args: readonly string[]): boolean {
   const [name = '', ...rest] = args.slice(at)
   // Any other word is an alias, which may start anything, or a program of its own.
   if (!GIT.has(name)) return true
-  if (rest.some((arg) => /\bext::/.test(arg))) return true
+  if (rest.some((arg) => /\bext::/i.test(arg))) return true
   switch (name) {
     case 'rebase':
       return rest.some((arg) => shortWith(arg, 'x'))
@@ -145,6 +163,7 @@ function gitHandsOn(args: readonly string[]): boolean {
 
 /** Whether this program is told to start another one that no list would see. */
 export function handsOn(name: string, args: readonly string[]): boolean {
+  if (name === 'wait') return args.some((arg) => /^-[a-z]*p/.test(arg))
   if (takesAnything(name)) return name === 'printf' && args.some((arg) => arg.startsWith('-v'))
   if (args.some((arg) => NAMES_PROGRAM.test(arg) && !(name === 'find' && FIND_RUNS.has(arg))))
     return true
@@ -159,6 +178,7 @@ export function handsOn(name: string, args: readonly string[]): boolean {
     const [script = '-'] = args
     if (/^(?:bun|deno)$/.test(name))
       return !/^(?:test|install|build|fmt|lint|check|run)$/.test(script) || /^-|:/.test(args[1] ?? '') // prettier-ignore
+    if (name === 'python3' && script === '-m') return !/^(?:pytest|venv)$/.test(args[1] ?? '')
     // It must be a file that has a name.
     return /^-|:\/\//.test(script) || /^(?:stdin|\d*)$/i.test(script.split('/').at(-1)!)
   }
@@ -170,15 +190,20 @@ export function handsOn(name: string, args: readonly string[]): boolean {
     case 'tar':
     case 'bsdtar':
       return args.some(
-        (arg, at) => shortWith(arg, 'IF') || (at === 0 && /^[A-Za-z]*[IF]/.test(arg)),
+        (arg, at) => shortWith(arg, 'IFP') || arg.startsWith('--ab') || (at === 0 && /^[A-Za-z]*[IFP]/.test(arg)), // prettier-ignore
       )
     case 'rsync':
       return args.some((arg) => shortWith(arg, 'e'))
     case 'zip':
       return args.some((arg) => shortWith(arg, 'T'))
+    // `unzip -:` lets a file out of the folder.
+    case 'unzip':
+      return args.some((arg) => /^-[^-]*:/.test(arg))
+    case 'yarn':
+      if (args.length === 1 && /^[a-z][\w:-]*$/i.test(first)) return YARN.has(first) || INTERPRETER.test(first) // prettier-ignore
+      return !NPM.has(first)
     case 'npm':
     case 'pnpm':
-    case 'yarn':
       return !NPM.has(first)
     case 'uv':
       return !UV.has(first)
@@ -187,18 +212,19 @@ export function handsOn(name: string, args: readonly string[]): boolean {
       return args.some((arg) => /^(?:run|exec|shell|open|console|self)$/.test(arg))
     case 'make':
     case 'gmake':
-      return args.some((arg) => shortWith(arg, 'EefI') || arg.startsWith('--f') || arg.startsWith('--mak')) // prettier-ignore
+      return args.some((arg) => shortWith(arg, 'EefI') || arg.startsWith('--f') || arg.startsWith('--mak') || MAKE_RUNS.test(arg)) // prettier-ignore
     case 'cmake':
       return args.some((arg) => /^-[PE]/.test(arg))
     case 'fd':
     case 'fdfind':
       return args.some((arg) => shortWith(arg, 'xX'))
     case 'find':
-      return args.some((arg) => /^-(?:fprint|fls)/.test(arg))
+      // With `-execdir ./x` the place is one that was found.
+      return args.some((arg, at) => /^-(?:fprint|fls)/.test(arg) || (/^-(?:exec|ok)dir$/.test(arg) && !takesAnything(args[at + 1] ?? ''))) // prettier-ignore
     case 'curl':
-      return args.some((arg) => shortWith(arg, 'K'))
+      return args.some((arg) => shortWith(arg, 'KJ') || /%output|^--remote-h/.test(arg)) // prettier-ignore
     case 'wget':
-      return args.some((arg) => shortWith(arg, 'ie') || arg.startsWith('--in'))
+      return args.some((arg) => shortWith(arg, 'ie') || arg.startsWith('--in') || arg.startsWith('--content-d')) // prettier-ignore
     case 'apt':
     case 'apt-get':
       return args.some((arg) => shortWith(arg, 'oc') || arg.startsWith('--op'))
