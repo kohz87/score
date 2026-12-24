@@ -7,7 +7,18 @@ export type DayBar = {
   text: string
   /** Said after the figure in the tooltip; over the bar there is no room for it. */
   note?: string
+  /** A second part on top, of another kind: drawn to the same scale, never added up in words. */
+  coding?: { value: number; text: string }
 }
+
+/** The whole day in words. */
+export const dayText = ({ value, text, note, coding }: DayBar): string =>
+  coding
+    ? `${value === null ? '' : `${text} billed${note ?? ''}, `}${coding.text} at API prices`
+    : `${text}${note ?? ''}`
+
+const heightOf = (value: number, max: number) =>
+  max > 0 ? Math.max((value / max) * 140, value ? 4 : 0) : 0
 
 /** One neutral bar per day, the busiest in ink. `everyValue` writes the figure over each bar, else over the busiest. */
 export function DayBars({
@@ -19,31 +30,41 @@ export function DayBars({
   label: string
   everyValue?: boolean
 }) {
-  const values = days.map((day) => day.value ?? 0)
+  const parts = days.some((day) => day.coding)
+  const values = days.map((day) => (day.value ?? 0) + (day.coding?.value ?? 0))
   const max = Math.max(0, ...values)
   return (
-    <div className="usage-jobs-chart">
+    <div className={`usage-jobs-chart${parts ? ' usage-jobs-chart--parts' : ''}`}>
       <div className="usage-jobs-bars" role="img" aria-label={label}>
         {days.map((day, index) => {
           const value = values[index] ?? 0
           // One busiest day: on a tie, the most recent (2026-10-28, two equal days showed two).
           const busiest = max > 0 && index === values.lastIndexOf(max)
-          const height = max > 0 ? Math.max((value / max) * 150, value ? 4 : 0) : 0
           return (
             <span
               key={`${day.date}-${index}`}
               className="usage-jobs-column"
               data-day={day.date}
-              data-total={value}
-              title={`${dayTitle(day.date)}: ${day.text}${day.note ?? ''}`}
+              data-total={day.value ?? 0}
+              title={`${dayTitle(day.date)}: ${dayText(day)}`}
             >
               {(busiest || (everyValue && value > 0)) && (
-                <span className="usage-jobs-value">{day.text}</span>
+                <span className={`usage-jobs-value${busiest ? '' : ' usage-jobs-value--other'}`}>
+                  {day.coding && <span>{day.coding.text}</span>}
+                  {(!day.coding || !!day.value) && <span>{day.text}</span>}
+                </span>
+              )}
+              {day.coding && (
+                <span
+                  className="usage-jobs-bar usage-jobs-bar--coding"
+                  data-part="coding"
+                  style={{ height: `${heightOf(day.coding.value, max)}px` }}
+                />
               )}
               <span
                 className={`usage-jobs-bar${busiest ? ' usage-jobs-bar--busiest' : ''}`}
                 data-part="bar"
-                style={{ height: `${height}px` }}
+                style={{ height: `${heightOf(day.value ?? 0, max)}px` }}
               />
             </span>
           )
@@ -56,6 +77,12 @@ export function DayBars({
           </span>
         ))}
       </div>
+      {parts && (
+        <ul className="usage-day-legend">
+          <li>Billed to your API keys</li>
+          <li>Coding agents, at API prices</li>
+        </ul>
+      )}
     </div>
   )
 }

@@ -21,8 +21,9 @@ import { BlockedTaskCard } from '../room/RoomTasks.tsx'
 import { WaitsBehind } from '../room/WaitsBehind.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
 import { NeedsAsks, useCodeNeeds } from './NeedsAsks.tsx'
+import { NeedsConnectors } from './NeedsConnectors.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
-import { asksAt, sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
+import { latestOf, sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
 import { useNeedsAnnounce } from './use-needs-announce.ts'
 import { useNeedsEverywhere, type NeedsEverywhere } from './use-needs-everywhere.ts'
 import '../room/bold-room.css'
@@ -30,6 +31,7 @@ import './needs-page.css'
 
 /** The place of what waits in Code among the chats. No room and no run has such an id. */
 const CODE = 'code:'
+const CONNECTORS = 'connectors:'
 
 /** A chat's name and address, from the list's own row; a room the list doesn't show keeps its room name. */
 function useChatOf(teamId: string | null) {
@@ -193,7 +195,12 @@ export function NeedsCards({
   const order = useKeptOrder(
     [
       ...needs.sections.map((section) => ({ id: section.id, at: sectionAt(section, pins.cards) })),
-      ...(code.shown.length > 0 ? [{ id: CODE, at: asksAt(code.shown) }] : []),
+      ...(code.shown.length > 0
+        ? [{ id: CODE, at: latestOf(code.shown.map(({ at }) => at)) }]
+        : []),
+      ...(needs.signIns.length > 0
+        ? [{ id: CONNECTORS, at: latestOf(needs.signIns.map(({ since }) => since)) }]
+        : []),
     ],
     hold,
   )
@@ -242,6 +249,7 @@ export function NeedsCards({
         )}
         {order.map((id) => {
           if (id === CODE) return <NeedsAsks key={id} code={code} />
+          if (id === CONNECTORS) return <NeedsConnectors key={id} ended={needs.signIns} />
           const section = byId.get(id)!
           return (
             <Section

@@ -49,7 +49,8 @@ test('the card says what is held and why, and sends each of the three answers', 
     />,
   )
   const card = screen.getByRole('region', { name: 'builder’s limit is low' })
-  expect(within(card).getByText(/s3 is held:/)).toBeTruthy()
+  // U1-36: the name of its program isn't part of its name ("builderClaude Code’s limit is low").
+  expect(within(card).getByRole('heading').textContent).toBe('s3 is held: builder’s limit is low')
   expect(within(card).getByText(/has 6% of its 5-hour limit left/)).toBeTruthy()
   expect(within(card).getByText(/Steps that are already running carry on\./)).toBeTruthy()
   fireEvent.click(within(card).getByRole('button', { name: 'Use it anyway' }))

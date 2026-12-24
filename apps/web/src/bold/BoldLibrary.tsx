@@ -2,9 +2,9 @@ import type { AgentSummary, KnowledgeChanged } from '@score/contract'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useMediaQuery } from '../data/use-media.ts'
 import { useExport } from '../routes/knowledge/knowledge-export.ts'
-import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import { folderOf } from '../routes/knowledge/knowledge-paths.ts'
 import {
+  knowledgeFailure,
   useKnowledgeActions,
   useKnowledgeInfo,
   useKnowledgeLive,
@@ -16,18 +16,18 @@ import { BoldLibraryDialogs } from './BoldLibraryDialogs.tsx'
 import { BoldLibraryMain } from './BoldLibraryMain.tsx'
 import { BoldLibraryNav } from './BoldLibraryNav.tsx'
 import {
-  DOCUMENTS,
   PHONE,
   filesInDrag,
-  folderInForce,
-  isShown,
-  listEntries,
   widthOf,
   type Dialog,
   type ExportRequest,
 } from './bold-library-model.ts'
+import { newestNote, placeIn } from './knowledge-tree-model.ts'
+import { useKnowledgeMoves } from './use-knowledge-moves.ts'
+import { useOpenFolders } from './use-open-folders.ts'
+import { useTreeDrag } from './use-tree-drag.ts'
 
-/** The Knowledge page: one list left, the note in the middle, what is known about it right (prototype `V.knowledge`). */
+/** The Knowledge page: the tree left, the note in the middle, what is known about it right (prototype `V.knowledge`). */
 export function BoldLibrary({
   agents,
   openPath = null,
@@ -43,7 +43,11 @@ export function BoldLibrary({
   openPath?: string | null
 }) {
   const phone = useMediaQuery(PHONE)
-  const [folder, setFolder] = useState('')
+  // Null: nobody chose one yet, so it is the folder of the open note.
+  const [folder, setFolder] = useState<string | null>(null)
+  const folders = useOpenFolders()
+  const [tag, setTag] = useState<string | null>(null)
+  const [epoch, setEpoch] = useState(0)
   // The phone page's Back returns focus to the note just left in the list (or the list).
   const [returnedFrom, setReturnedFrom] = useState<string | null | undefined>(undefined)
   const [picks, setPicks] = useState(0)
@@ -81,11 +85,6 @@ export function BoldLibrary({
   const focusNote = useRef(false)
   const lastOpenedPath = useRef<string | null>(null)
   const [dialog, setDialog] = useState<Dialog>(null)
-  const inForce = folderInForce(folder, tree.data)
-  // A note opened from Search or a link must not be missing from the list beside it.
-  function revealPath(path: string) {
-    if (!isShown(path, inForce, !isNotePath(path))) setFolder('')
-  }
   const [dialogError, setDialogError] = useState<unknown>(null)
   const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -100,13 +99,13 @@ export function BoldLibrary({
     if (text) setNotice(text)
   })
   const notes = useMemo(() => tree.data?.notes ?? [], [tree.data])
-  // A note is already open when there is one: the list's first. An explicit choice wins even while the tree is
+  // A note is already open when there is one: the newest. An explicit choice wins even while the tree is
   // refetching after a create or move.
   const active = useMemo(() => {
     if (selected !== undefined) return selected
     // A phone starts on the list; the first note opens only on wider screens.
     if (phone || section !== 'notes' || !tree.data) return null
-    return listEntries(tree.data, '').find((entry) => !entry.document)?.path ?? null
+    return newestNote(tree.data)
   }, [phone, section, selected, tree.data])
   // The phone shows the list or, once a note is chosen, the note full width with Back. The Files view is a full-width
   // view too.
@@ -114,15 +113,30 @@ export function BoldLibrary({
 
   if (openPath && openPath !== openedPath) {
     setOpenedPath(openPath)
-    revealPath(openPath)
     setSelected(openPath)
     setSection('notes')
-    if (selected !== openPath) setQuery('')
+    if (selected !== openPath) {
+      setQuery('')
+      setTag(null)
+    }
   }
   // Search's `?note=` is removed once consumed: forget it with the parameter, so the same note can be requested again.
   if (!openPath && openedPath !== null) setOpenedPath(null)
-  const chosenFolder = inForce === DOCUMENTS ? '' : inForce
-  const uploadFolder = section === 'files' ? filesFolder : chosenFolder || folderOf(active ?? '')
+  // The open note's row is in sight, whoever opened it; closing its folder afterwards is up to the person.
+  const [revealed, setRevealed] = useState<string | null>(null)
+  if (active !== revealed) {
+    setRevealed(active)
+    if (active) {
+      folders.reveal(active)
+      setFolder(null)
+    }
+  }
+  // A folder that was deleted elsewhere is no longer a choice.
+  const chosenFolder =
+    folder !== null && (!tree.data || tree.data.folders.includes(folder))
+      ? folder
+      : folderOf(active ?? '')
+  const uploadFolder = section === 'files' ? filesFolder : chosenFolder
 
   useEffect(() => {
     if (openedPath === null) {
@@ -148,13 +162,56 @@ export function BoldLibrary({
   function open(next: string) {
     // Picking the note already open still moves focus to it (the list button that had focus folds away).
     setPicks((count) => count + 1)
-    revealPath(next)
     setSelected(next)
     setSection('notes')
     setQuery('')
     focusNote.current = phone
     onOpened?.(next)
   }
+
+  /** The notes with one tag, in the place of the tree; on a phone the tree's page comes back for it. */
+  function showTag(next: string | null) {
+    setTag(next)
+    setQuery('')
+    if (next !== null && phone) {
+      setSelected(undefined)
+      setSection('notes')
+      onOpened?.(null)
+    }
+  }
+
+  const moves = useKnowledgeMoves({
+    actions,
+    active,
+    flushRef,
+    onNotice: setNotice,
+    // What was typed during the move keeps the editor: it then asks what to do with the two texts.
+    onLinksChanged: () =>
+      void (flushRef.current?.() ?? Promise.resolve(true)).then(
+        (saved) => saved && setEpoch((count) => count + 1),
+      ),
+    onMoved: (follow) => {
+      folders.follow(follow)
+      setFilesFolder(follow)
+      setFolder((current) => (current === null ? null : follow(current)))
+      if (!active || follow(active) === active) return
+      // The same note at another place: a phone that shows the tree stays there.
+      if (selected != null || !phone) setSelected(follow(active))
+      if (selected != null) onOpened?.(follow(active))
+    },
+  })
+  const failed = (error: unknown) => setNotice(knowledgeFailure(error, 'move it'))
+  const drag = useTreeDrag({
+    onMove: (path, kind, target) =>
+      void moves[kind === 'folder' ? 'moveFolder' : 'moveFile'](path, placeIn(target, path), true, {
+        onError: failed,
+      }),
+    onFiles: upload,
+    onFilesOver: (target) => {
+      if (target !== null) setDragging(true)
+      setDropTarget(target)
+    },
+  })
 
   useEffect(() => {
     if (!phone || !focusNote.current) return
@@ -184,7 +241,7 @@ export function BoldLibrary({
       const row = [...(nav?.querySelectorAll<HTMLElement>('[data-path]') ?? [])].find(
         (item) => item.dataset.path === returnedFrom,
       )
-      const target = row ?? nav?.querySelector<HTMLElement>('.bold-knowledge-list')
+      const target = row ?? nav?.querySelector<HTMLElement>('.bold-knowledge-tree')
       if (target) {
         target.tabIndex = row ? 0 : -1
         target.focus()
@@ -227,11 +284,12 @@ export function BoldLibrary({
       }}
       onDrop={(event) => {
         if (!filesInDrag(event)) return
+        // The Files view may have taken this drop already, into a folder of its own.
+        const taken = event.defaultPrevented
         event.preventDefault()
         setDragging(false)
         setDropTarget(null)
-        // A file row in the Files view already handled this drop with its own folder.
-        if (event.defaultPrevented) return
+        if (taken) return
         upload([...event.dataTransfer.files], uploadFolder)
       }}
     >
@@ -249,31 +307,31 @@ export function BoldLibrary({
       <BoldLibraryNav
         active={section === 'notes' ? active : null}
         debounced={debounced}
-        dropTarget={dropTarget}
+        drag={drag}
         flowBusy={flow.busy}
-        folder={inForce}
+        folder={chosenFolder}
+        folders={folders}
+        notice={phone && !reading ? notice : null}
         onDialog={openDialog}
-        onDragging={setDragging}
-        onDropTarget={setDropTarget}
-        onExportAll={() =>
-          setExportRequest({ request: { all: true }, heading: 'Export all of Knowledge' })
-        }
+        onDismissNotice={() => setNotice(null)}
+        onExport={setExportRequest}
         onFiles={() => {
           setSection('files')
           setQuery('')
         }}
-        onFolder={(next) => {
-          setFolder(next)
-          setSection('notes')
-        }}
+        onFolder={setFolder}
+        onTag={showTag}
         onOpen={open}
-        onQueryChange={setQuery}
+        onQueryChange={(next) => {
+          setQuery(next)
+          setTag(null)
+        }}
         onUpload={upload}
         query={query}
         reading={reading}
         search={search}
+        tag={tag}
         tree={tree}
-        uploadFolder={uploadFolder}
       />
 
       <BoldLibraryMain
@@ -281,6 +339,7 @@ export function BoldLibrary({
         active={active}
         agents={agents}
         exporter={exporter}
+        epoch={epoch}
         external={external}
         filesFolder={filesFolder}
         flowBusy={flow.busy}
@@ -297,7 +356,12 @@ export function BoldLibrary({
         onDialog={openDialog}
         onDismissExternal={() => setExternal(null)}
         onDismissNotice={() => setNotice(null)}
+        onFolder={(target) => {
+          if (active)
+            void moves.moveFile(active, placeIn(target, active), true, { onError: failed })
+        }}
         onOpen={open}
+        onTag={showTag}
         onRegisterFlush={registerFlush}
         onSelectFilesFolder={setFilesFolder}
         onShare={onShare}
@@ -306,6 +370,7 @@ export function BoldLibrary({
         reading={reading}
         roomForSplit={width !== 'narrow'}
         section={section}
+        sideFits={width === 'wide'}
         tree={tree}
       />
 
@@ -316,16 +381,18 @@ export function BoldLibrary({
         dialogError={dialogError}
         exportRequest={exportRequest}
         exporter={exporter}
-        flushRef={flushRef}
-        info={info}
+        moves={moves}
         onClose={() => setDialog(null)}
         onDialogError={setDialogError}
         onOpen={open}
+        onPickFolder={(next) => {
+          setFolder(next)
+          folders.reveal(`${next}/`)
+        }}
         onSelect={setSelected}
         onSetExportRequest={setExportRequest}
         onSetFilesFolder={setFilesFolder}
         onSetNotice={setNotice}
-        onSetPickedFolder={setFolder}
         onSetSection={setSection}
         tree={tree}
         uploadDialogs={flow.dialogs}

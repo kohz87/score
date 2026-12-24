@@ -9,7 +9,8 @@ SEEDS.push(s => {
     {id: 'c1', name: 'GitHub', kind: 'remote', status: 'connected', acct: 'team (OAuth)', agents: ['builder', 'reviewer', 'lead'], tools: [['search_issues', 'read'], ['get_pull_request', 'read'], ['create_issue', 'ask'], ['merge_pull_request', 'ask'], ['delete_branch', 'off']]},
     {id: 'c2', name: 'Filesystem', kind: 'local', status: 'connected', acct: '~/score, ~/notes', agents: ['builder', 'designer', 'lead', 'reviewer'], tools: [['read_file', 'read'], ['write_file', 'ask'], ['move_file', 'ask']]},
     {id: 'c3', name: 'Playwright browser', kind: 'local', status: 'connected', acct: 'Shared browser profile', agents: ['lead', 'designer'], tools: [['navigate', 'read'], ['click', 'ask'], ['fill_form', 'ask']]},
-    {id: 'c4', name: 'Gmail', kind: 'remote', status: 'needs sign-in', acct: '—', agents: ['lead'], tools: [['search_mail', 'read'], ['create_draft', 'ask'], ['send_mail', 'off']]},
+    {id: 'c4', name: 'Gmail', kind: 'remote', status: 'needs sign-in', acct: '—', agents: ['lead'], tools: [['search_threads', 'read'], ['create_draft', 'ask'], ['send_message', 'ask']]},
+    {id: 'c6', name: 'Google Calendar', kind: 'remote', status: 'needs sign-in', acct: '—', agents: ['lead'], tools: [['list_events', 'read'], ['suggest_time', 'read'], ['create_event', 'ask'], ['update_event', 'ask'], ['delete_event', 'ask']]},
     {id: 'c5', name: 'cua-driver', kind: 'local', status: 'off', acct: 'This computer', agents: [], tools: [['screenshot', 'read'], ['click', 'ask'], ['type', 'ask']]}];
   s.connSel = null; s.cq = '';
   s.setSec = 'connections';

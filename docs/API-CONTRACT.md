@@ -279,7 +279,7 @@ type RunSummary = {
   tokens: { input: number; output: number } | null
   costUsd: number | null
   runtime?: Runtime /* PLAN 7.2; absent = 'hermes' */
-  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null */
+  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null. `costUsd` is this run's share: the CLI says the total of its session (RT.U1-36) */
   refs: Ref[]
   gaps: { from: string; to: string | null; reason: string }[] /* unrecoverable intervals */
 }
@@ -407,6 +407,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
 | `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
 | `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
+| `connector.updated` | `{ id }` (§24) | Connectors and Needs you: fetch the connectors. Its sign-in began, ended or waits for a person |
 | `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git and reviews |
 | `line-comment.upserted` | `{ id, folder }` (§30) | An open folder in Code: fetch the comments |
 
@@ -959,7 +960,8 @@ null; number; count; hiddenCount; rewound; skipped; createdAt }`: `number` of `c
   edits (the correction itself was edited again). `404` unknown room or anchor.
 - **S** `GET /api/agents/:agentId/context` → `AgentContext` `{ model: string | null; tokens: { input; output } | null;
 costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of the agent's latest finished or running run
-  with usage and the model's context window when Hermes's model options carry one (else `null`). `404` unknown agent.
+  with usage and the model's context window when Hermes's model options carry one (else `null`). A coding agent's `tokens` is `null`: its program says what a turn or a
+  session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
 autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the context meter and its popover show for one room
@@ -975,7 +977,7 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   the tip of its compression lineage is compacted). The API server ignores `/compress`, so Score asks the agent's gateway through the bridge (`compact` command,
   §11). The request returns at once; the answer is the stream event `session.compacted`
   `{ commandId; agentId; sessionId; roomId: string | null; status: 'compacted' | 'nothing' | 'failed'; reason: CompactFailureReason
-| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null }`
+| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null; memoryHeld?: true }`
   (`reason`: `bridge_unavailable`, `no_answer`, `session_busy`, `lock_held`, `no_session`, `compact_failed`; `tokens` are Hermes's
   rough request estimates; `nothing` = too short to compact; `memoryNote` (PLAN 8.2, decision 83) = the Knowledge path the summary was
   saved as, see §12 "Memory notes"; null when none was written). Refusals, synchronous: `404` unknown agent or a session that
@@ -1408,7 +1410,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
   shown for the person to run in their own terminal.
 - `GET /api/agents/:agentId/history?q=&outcome=&cursor=` → `AgentHistoryPage` `{ items: { runId; title; origin; outcome:
 'completed' | 'failed' | 'stopped' | 'interrupted' | 'waiting' | 'running' | 'unknown'; startedAt; durationSec: number | null; model: string | null;
-costUsd: number | null; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
+costUsd: number | null; apiPrice?: { usd: number | null; atMost?: true } /* RT.U1-36: a coding agent's run with tokens, at API prices (section 9); a gauge beside `costUsd` */; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
   Score's own runs for the agent (all origins), newest first, 50 per page; the cursor is an offset. `outcome` filters,
   `q` matches task/brief title and model. `stopped` is a cancelled run; `interrupted` is a reclaimed attempt (not proof the
   worker stopped); `unknown` is any status Score does not recognise (never shown as running). Replay opens `/watch/:agentId?from=<replaySeq>`.
@@ -1615,7 +1617,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       firstPassRate: number | null
       medianTaskSec: number | null
       spendUsd: number | null
-      spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
+      spendEstimated?: boolean /* an amount in it was counted from tokens and list prices */
       spendExcluded?: AgentId[] /* 7.2: agents of another engine than Hermes without any amount; left out, never counted as 0 */
       spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
       spendOpenRuns?: number /* RT.R2: runs still open without an amount so far; not in spendUsd */
@@ -1643,7 +1645,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendBasis?: CostKind /* 7.2: agents of every engine but Hermes (absent = Hermes, or no run in the range) */
       spendUnknownRuns?: number /* RT.R2 */
       spendOpenRuns?: number /* RT.R2 */
-      runtime?: Runtime /* 7.2: the agent's own engine; absent as spendBasis is */
+      runtime?: Runtime /* 7.2: the agent's own engine; absent for Hermes, or without a run in the range */
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
@@ -1660,7 +1662,26 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       model: string | null /* null, last: what of totals.spendUsd belongs to no known model */
       spendUsd: number
       estimated?: true
+      atApiPrices?: true /* RT.U1-36: a row of its own for what coding agents used of the model; in no total */
+      atMost?: true
     }[] /* U1-32: the dearest first; absent when Score knows the model of nothing */
+    codingAgents?: {
+      usd: number | null /* the sum of the rows; null: nothing has a price, never 0 */
+      atMost?: true
+      rows: {
+        agentId
+        runtime: CodingRuntime
+        runs: number
+        tokensIn: number /* all of it, the cached share included */
+        tokensCached: number | null /* as far as the program said it */
+        tokensOut: number
+        usd: number | null
+        atMost?: true
+        noTokenRuns?: number /* over, without a word on tokens */
+        openRuns?: number /* still open, without tokens so far */
+      }[] /* one for each agent and program, the largest amount first */
+      noPrice?: { model: string | null; runs: number }[] /* tokens without a price; null: nothing says which model */
+    } /* RT.U1-36: only with a run of a coding agent in the range */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1675,6 +1696,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendUnknownRuns?: number /* these three as in `byAgent` and `totals`, for that day */
       spendOpenRuns?: number
       spendEstimated?: true
+      codingUsd?: number /* RT.U1-36: that day's runs of coding agents at API prices, beside `spendUsd` */
+      codingAtMost?: true
     }[] /* 5.29: last 30 local days, any range */
     approvals: {
       asked: number
@@ -1692,8 +1715,12 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `workingSec` = merged proven intervals), never in `totals`, `byAgent`, `trend` or spend. Copies from an earlier history of the same source
   are counted once. Session spend is unchanged and stays per session. The CSV has the same per-agent `Runs` and, when `unattributed`
   exists, a last row `Unknown agent` with its run count. Its columns: Agent, Finished, Runs, Median time (min), First-time pass (%),
-  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and, last, `Runs still open without a cost`
-  (`spendOpenRuns`).
+  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and `Runs still open without a cost`
+  (`spendOpenRuns`). Last, since RT.U1-36, for coding agents: `Program`, `Tokens in`, `Of which cached`, `Tokens out`,
+  `At API prices (USD)` (empty without a price) and `At most` (`yes`). A second program of one agent has a further row with only its name
+  and these.
+  Tasks of Score's own board count as Hermes' do, here and in the journey, each once: a copy of a task that Hermes finished itself stays
+  out. Its work was reviewed when somebody took it or sent it back after an agent handed it in.
   Definitions (from Hermes Kanban history, read-only): a task is finished when `completed_at` falls in the range (day
   buckets in the server's time zone); task time = created → completed; reviewed = had `review_requested`, first pass =
   reviewed and never `changes_requested` (null when nothing was reviewed). Time split per agent (integer %, sum 100):
@@ -1712,26 +1739,33 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   - `spendOpenRuns`: runs still open (queued, running or waiting) without an amount so far. They are not unknown.
   - Both are left out when 0. With no known amount and either of them, the agent's `spendUsd` is null, never 0.
 
-  **Coding and Score agents (7.2, RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
-  `estimated` when any amount is an API-price equivalent (Claude Code; also `totals.spendEstimated`), `reported` when all amounts
+  **Score agents (RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
+  `estimated` when any amount was counted from tokens and list prices (also `totals.spendEstimated`), `reported` when all amounts
   are what was charged, and `unknown` when no run has an amount: `spendUsd` is then null and the agent is listed in
-  `totals.spendExcluded` and left out of the total (not counted as 0). Codex often reports tokens only, but a Codex row carries an
-  amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
+  `totals.spendExcluded` and left out of the total (not counted as 0). An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Coding agents at API prices (RT.U1-36).** They work on the person's plan, so nothing of theirs is spend: an agent that only ran its
+  program has `spendUsd: null` and none of the spend fields. `codingAgents` has their tokens times the API price of the model: the
+  vendor's price in the price list in use when the report is read, else a price a person typed for a model of that name. Prices that
+  hold only above some length of a call can't be told from a run's total, so the plain price counts. `atMost`: the cached share or its
+  price isn't known, and all of the input counts at the highest price it can have. Everything here is a gauge. It is in none of the
+  `spend` fields, and no spending limit reads it: those go on counting `costUsd` of a run (the run's share of what Claude Code says its session cost).
 
   **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
   Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
   `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
   each after the agents, the questions under `Runs`.
 
-  **By model (U1-32).** `byModel` has the model calls of Score agents, the runs of coding agents that name a model, and the questions
-  of apps, each only where its cost is in the spend. Hermes keeps its costs per session and most coding runs name no model: that
-  amount is the row with `model: null`. Not in the CSV.
+  **By model (U1-32).** `byModel` has the model calls of Score agents and the questions of apps, each only where its cost is in the spend.
+  Hermes keeps its costs per session: that amount is the row with `model: null`. What coding agents used of a model is a row of its own
+  with `atApiPrices`. Not in the CSV.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
-  never recorded a cache token (a provider without caching is not a 0% hit rate). The total is over the agents that report;
+  never recorded a cache token (a provider without caching is not a 0% hit rate). A coding agent's is the cached share of
+  its tokens, when every run says it. The total is over the agents that report;
   null when none does. `trend` is always the last 30 local days (oldest first) whatever `range` is: `runs` = runs started
   that day; `spendUsd` = that day's share of Hermes session costs from Score's cost snapshots (the same method as the
   range spend) plus the cost of the other engines' runs that started that day; `null` when nothing of
@@ -1975,7 +2009,8 @@ Score's DB only indexes them. Paths are POSIX, relative to the vault; notes end 
 tools (§11, task 6.4) and are attributed in git and in `knowledge.changed`.
 
 - `GET /api/knowledge` → `KnowledgeInfo` `{ vault; notes; gitAvailable; agentAccess; moveIssue }`. `moveIssue` is null, or `{ state: 'pending' | 'conflicted'; from; to; message }` for an interrupted move: `pending` is retried automatically (backoff), `conflicted` means recovery could not prove the destination is the moved file and waits for the owner. While one exists, `POST /api/knowledge/move` answers `409 move_pending`. **H** `POST /api/knowledge/move-issue/dismiss` → `KnowledgeInfo` abandons the plan (files untouched).
-- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[] }` (`{ path; title; mtime; lastAuthor }`)
+- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[] }` (`{ path; title; mtime; lastAuthor; tags; access }`; for `tags` and
+  `access` see "Tags" and "What agents may do" below; `KnowledgeNote` and the document summaries carry `access` too, notes `tags`)
 - `GET /api/knowledge/notes/*path` → `KnowledgeNote` `{ path; title; frontmatter; body; etag; mtime; links: { target;
 path | null }[]; backlinks: { path; title }[]; lastAuthor; versioned; history }`. `versioned` is `false` when the note's path is Git-ignored and untracked (a `.gitignore` or global ignore rule excludes it): Score saves it but never force-adds it, so it has no history (owner decision 80); it is also `false` when Git is unavailable (the same truth as a save's `git_unavailable`). Tracked notes keep history even if a rule later matches them. `history` (same values as a save's) says where the current content stands: `git_unavailable`, `not_versioned`, `failed` when the file differs from Git's last commit (a save's commit did not land, or the file was edited outside Score and not yet recorded), else `unchanged`. The editor shows "Save to history again" for `failed`, also after a reload. Title: frontmatter `title`, else the first `# H1`, else
   the file name. Wikilinks `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` resolve Obsidian-style (exact path,
@@ -1999,7 +2034,9 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   outside Score since the last scan are included).
 - **H** `DELETE /api/knowledge/notes/*path` → `204` (owner only; agents have no delete).
 - `GET /api/knowledge/search?q=&limit=` (limit ≤ 50, default 20) → `{ items: { path; title; snippet }[] }`: FTS5-ranked;
-  the query is tokenised into quoted terms (no FTS syntax from the user); `[[`/`]]` in `snippet` mark matches.
+  the query is tokenised into quoted terms (no FTS syntax from the user); `[[`/`]]` in `snippet` mark matches. It finds title,
+  text, folder and tags, and files also by name; `#tag` finds only notes with that tag (or one that starts like it), and
+  words beside it must be in the note too.
 - `GET /api/knowledge/notes/*path/history` → `{ items: { commit; at; author; message }[] }` (newest first; empty with
   `gitAvailable: false`). `GET /api/knowledge/notes/*path/versions/:commit` → `{ commit; body }`.
 - **H** `POST /api/knowledge/notes/*path/restore` `{ commit }` → `{ etag; path }` (a new commit with that version).
@@ -2074,6 +2111,37 @@ written[]; skipped[]; history }` in one commit "Unzipped <name>.zip". The zip is
   document path returns its extracted text as `body` (`kind: 'document'`, `notice` when the text is missing or cut at
   256 KiB); `knowledge_list` adds `documents`. Agents cannot upload or delete documents; their write tools stay
   notes-only (`400 not_a_note`).
+  **Tags (RT.U2-12).** They live in the note's own frontmatter, `tags`, as a list or as one text (`a, b` or `a b`), the way
+  Obsidian writes them, so other programs keep reading them. One rule says what a tag is, `knowledgeTag()` in
+  `packages/contract/src/knowledge-tags.ts`, for server, page and tools: lower case, letters and digits of any language, `-`,
+  `_` and `/`; spaces and every other sign become one `-`, a leading `#` goes; at least one letter or digit, at most 64
+  characters. Tags are indexed on the server. Only notes have tags: a PDF, a picture or a table has no place for them that
+  other programs would read too.
+- **H** `POST /api/knowledge/tags` `{ path; add?; remove? }` (≤ 50 each) → a save's answer + `tags`. It changes `tags` in the
+  note as it is now, under the vault's lock, so text saved meanwhile stays; every other key, the order, the comments and the
+  text stay as written. `409 properties_unreadable`, and nothing written, when the block at the top of the note isn't valid.
+  The page's editor takes the new etag over when only the properties changed; other text is still a `412` and a question.
+  **What agents may do (RT.U2-12).** One right for each note or file: `access` = `edit` (read and change), `read`, or `none`
+  (not see it). Without one it is `edit`, as the switches say. For a file `edit` means `read`: agents never change files. It
+  is kept in Score's database, not in the note, where an agent could change it, and follows a move, a rename, a folder and a
+  restore. The switches (all of Knowledge, one agent) are checked first.
+- **H** `PUT /api/knowledge/access` `{ path; access }` → the same. `404` for what isn't there.
+- `none` means missing, by name too: every agent tool (bridge and MCP) and every read over HTTP without a paired browser
+  answers exactly as for a note that never was. It is left out of lists, folder names that only it would show, search, links
+  and backlinks; a `[[link]]` to it in another note reads `[[hidden note 3]]` (the third link of that note) and is put back
+  when the agent writes the note. Words that only mention its name, and ordinary Markdown links, are that note's own text and
+  stay. Creating or appending under its name answers `409 name_unavailable`. After a delete or a move the old name stays
+  hidden as long as nobody makes a note there again. Exports, history, older versions and `?download=1` need a paired
+  browser; with Knowledge off for agents, so does every read (`401 not_paired`).
+- `read`: `write`, `append` and `tag` answer `403 read_only`.
+- Outside this rule: a program that may read the vault's folder on disk itself (an agent with a terminal there).
+  **Deleting a folder (RT.U2-12).** **H** `DELETE /api/knowledge/folders/*path?to=inbox` → `KnowledgeFolderToInboxResponse`
+  `{ inbox; moved: { from; to }[]; updatedNotes; skipped; leftBehind: { path; reason }[] }`: every note and file in it moves to
+  `Inbox` (the one there is, whatever its capitals; a taken name gets ` (2)`), links follow, then the empty folders go. What
+  can't move stays where it is, with its folder, and is named in `leftBehind`. `409 inbox_in_use` for an Inbox that isn't
+  empty. The page uses this one, no longer `?contents=1`.
+  **Moving (RT.U2-12).** With `updateLinks` a move also rewrites a bare `[[Name]]` that leads to **another** note and would
+  lead elsewhere, or nowhere, once two notes share the name.
   **Export (PLAN 6.7).** Notes and documents can be taken out of the vault.
 - `GET /api/knowledge/notes/*path?download=1` -> the note's `.md` bytes exactly as stored (frontmatter included),
   `Content-Type: text/markdown; charset=utf-8`, `Content-Disposition: attachment` (UTF-8 `filename*`), `nosniff`.
@@ -2224,19 +2292,22 @@ event may carry `kanbanDenial: { patternKey: string; commandDigest: string; task
 when the plugin verified the unattended dangerous-command denial; the server shows it as a view-only approval card.
 `enabled.kanbanGrants` in `hello` is reserved and always `false` until Hermes offers a one-shot grant API.
 
-**Knowledge tools** (§12, task 6.4). `POST /bridge/v1/knowledge/{search|read|list|write|append}`, auth `Bearer
+**Knowledge tools** (§12, task 6.4). `POST /bridge/v1/knowledge/{search|read|list|write|append|tag}`, auth `Bearer
 <producerToken>` (JSON body). The agent is the producer's `profile`; nothing in the body names an agent. Requests/responses
 are `Bridge*Knowledge*` in `packages/contract/src/knowledge.ts`:
 `search {query ≤500, limit 1-20}` → `{ items: {path; title; snippet}[] }`; `read {path}` → `{ path; title; body; etag;
 truncated }` (body ≤ 256 KiB); `list {folder?}` → `{ folders; notes: {path; title; mtime}[]; truncated }` (≤ 200 entries);
 `write {path; body; expectedEtag | null}` (null creates) → `{ etag; path }`; `append {path; text}` → `{ etag; path }` (server-side,
-creates a missing note). Errors use the standard envelope: `403 knowledge_off` (global or per-agent switch off; message
+creates a missing note); `tag {path; add?; remove?}` → `{ etag; path; tags; … }` (as `POST /api/knowledge/tags`; counts as a write).
+`read` also says `tags` and `mayEdit`, `list` the `tags` of each note. The right of each note (§12) holds for every tool:
+`403 read_only`, `409 name_unavailable`, and `404` for a note the agent may not see. Errors use the standard envelope: `403 knowledge_off` (global or per-agent switch off; message
 "Knowledge is turned off for agents"), `404 not_found`, `400 bad_path|not_a_note`, `409 conflict` / `409 exists` with
 `details.etag` (the current etag, so the model re-reads), `409 too_long_to_replace` (the note is over 256 KiB, so `read` gave
 only its start; `write` never replaces such a note), `413 payload_too_large` (> 256 KiB per write),
 `429 rate_limited` (60 writes/hour/agent; `details.retryAfterSeconds`). Agent text passes through `redact()` before it is
 stored; commits are authored `<agentId> (agent)` and `knowledge.changed` carries `by: { agentId }`. There is no delete or
-move for agents.
+move for agents. A note that holds words of strangers (§24) is read and found with a `notice` that says so; while such words
+have reached an open turn of the agent, a write under `Memory/` answers `403 strangers`, and any other note it writes is marked.
 
 **Exchange actions** (PLAN 11.1b; design docs/briefs/11.0-bold.md §4; schemas in `packages/contract/src/exchanges.ts`).
 `POST /bridge/v1/exchanges/action`, auth `Bearer <producerToken>`, body `{ capability: "xtc_" + 43 base64url; commandId
@@ -2378,6 +2449,7 @@ tool results with `isError` and text `<code>: <message>`.
 | `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
+| `knowledge.tag` `{ path; add?; remove? }` | access + writes | As §11 `tag`: adds and takes away tags, nothing else in the note |
 | `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
 | `apps.list`, `apps.read` `{ app; page_from?; data_from? }` | access | The apps (id, name, version); one app: the page of the version that runs, its data as JSON text, what won’t work, and how an app is written (§29). An answer stays under 60 KB; `page_next` and `data_next` say where a longer one goes on. Keys are taken out |
 | `apps.set_data` `{ app; version; data }` | access + writes | Replaces the data whole: any JSON of at most 1 MB. Only for the agent that made the app and those that renew it (`403 not_your_app`). `version` is the one it was made for; when another one runs by now it goes in all the same, and the answer says so |
@@ -3610,12 +3682,49 @@ absent while the approval waits, once it was answered, and for every other origi
 | `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `POST /api/mcp-servers/:id/sign-in` | paired browser, the security password | `StartSignInRequest` `{ clientId?, clientSecret?, password, shown?: { host, wider } }` | `StartSignInResponse` `{ address }`: the service's page, where this browser goes now |
+| `POST /api/mcp-sign-ins/google` | paired browser, the security password | `StartGoogleSignInRequest` `{ rights: GoogleRight[], clientId?, clientSecret?, password }` | the same; makes the connectors for Gmail and Google Calendar that are missing |
+| `POST /api/mcp-sign-ins/finish` | the paired browser that began it | `FinishSignInRequest` `{ state, code?, error?, iss? }` | `FinishSignInResponse` `{ ids }`: the connectors that are signed in now; their tools are read |
+| `POST /api/mcp-servers/:id/sign-out` | paired browser | `SignOutRequest` `{}` | `204` |
 | `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
 | `PUT /api/mcp-servers/:id/tools` | paired browser, Idempotency-Key; the security password | `RunMcpToolsRequest` `{ tools: { name, digest }[] (1 to 500), password }` | `McpServer` with exactly these tools at `run` (RT.U3-16); `409 conflict` with the `McpServer` in `details`, and nothing changed, when one of them isn't the one with its `digest` |
 | `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
 
-- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,
+- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools, signIn? }`. **No answer holds the secret or a part of it**,
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- **Signing in to one** (RT.R3-10, the authorization rules of MCP 2025-11-25). `signIn?` of `McpServer` is `ConnectorSignIn`
+  `{ state, group, with, host, typesClient, clientId, clientKept, rights, since, elsewhere, wider, trouble, stillCovers }`; without it the connector takes none, or none is
+  known yet: `test` finds out from a 401 and then answers `needed`. `state`: `needed`, `signed_in` or `again` (the service takes the
+  sign-in no more; `since` says when). Connectors with the same `group` share one sign-in, and signing out of one signs out of all.
+  `typesClient`: the service registers nobody by itself, so a person types a client. **No answer holds a token, a client secret or a
+  part of one**; `clientKept` says that a secret is stored.
+- **Where it leads.** `host` is the host whose page asks the person, found by `test` or at the start. `elsewhere`: it isn't the connector's own
+  site, by the names alone (one registered name; in doubt, as under shared hosting or with a bare address, only the same host counts). `wider`: the sign-in is for an address around the connector's. In either case a start answers `409 look_first`, stores what it
+  found and sends nobody anywhere, unless `shown` repeats exactly that `host` and `wider`: the page has said so then.
+- **Trouble.** Only `invalid_grant` ends a sign-in (a service of one connector ends too when its server refuses a fresh token). With `trouble`
+  it is still signed in and its tools do nothing: `client` (the service refused the ID or its secret), `renewal` (it refused to renew), `wider`
+  (Google gave more than was ticked) or `server` (this one of Google's servers takes no token; the other goes on). `since` says when, except for `server`.
+- `stillCovers`: Google's rights that the sign-in has and no connector uses any more. A new sign-in with fewer ticks ends that.
+- A client that was typed or registered is stored when its first sign-in comes back; until then the one before stays in use.
+- The return address is `<Origin of the request>/b/connectors/signed-in` (`SIGN_IN_RETURN_PATH`), exactly. `canReturnTo` says which
+  origins work: loopback, and any https name; Google takes no address of numbers and no home network's name. Another one is
+  `422 no_return`. The page there takes the code out of the address and sends it on once.
+- A start lives ten minutes in memory, for one paired browser, one return address and one use; a newer start, a sign-out, another
+  address or a restart ends it: `410 sign_in_over`. Other refusals: `422 client_needed`, `422 sign_in_refused` (the person or the service
+  said no, or another service answered), `409 conflict` (the connector changed meanwhile), `502 sign_in_failed` with a sentence. These four
+  requests take no Idempotency-Key: their answers aren't kept.
+- Another `url`, a token of its own or `DELETE` ends the sign-in. Ending one revokes its tokens where the service allows it.
+- While a connector waits for a person its tools answer an agent with "Sign in again", and no card is made. A chat in which an agent
+  used a connector that is signed in to takes no new memory: what such a service says is text of strangers.
+- **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
+  and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
+  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused, a write under `Memory/`
+  answers `403 strangers`, and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
+  marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
+  own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
+- `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
+  servers are used at `/mcp/v1self`. Score lets no agent send mail: tools of Google's two servers whose name says send, reply or
+  forward are neither listed nor offered, and refused at the call.
 - A request that needs the password and has none is `400 bad_request`, also when nothing would change. `local: true` opens addresses
   inside this computer and its network, so it needs the password in both requests.
 - The secret goes only to the address it was given for: another origin deletes it and sets `auth` to `none`. Any other

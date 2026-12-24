@@ -1,11 +1,12 @@
 import { z } from 'zod'
 import type { DatabaseSync } from 'node:sqlite'
-import type { KnowledgeAuthor } from '@score/contract'
+import { tagsOfFrontmatter, type KnowledgeAuthor } from '@score/contract'
 import { buildNoteIndex, parseWikilinks, resolveLink } from './links.ts'
 import { authorToColumn, hashContent, MAX_NOTE_BYTES, noteTitle, parseNote } from './note.ts'
 import { forIndex } from './note-images.ts'
 import { isDocumentPath } from './doc-types.ts'
 import { buildMonthIndex, memoryMonthDir } from './memory-notes.ts'
+import { CarriedRights } from './rights.ts'
 import {
   isNotFound,
   LinkRowSchema,
@@ -20,6 +21,9 @@ import type { VaultRuntime } from './vault-runtime.ts'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { HttpError } from '../errors.ts'
+
+/** The folder of a note or file as search finds it. */
+export const folderOf = (rel: string): string => rel.slice(0, rel.lastIndexOf('/') + 1)
 
 export const indexMethods = {
   // ---- index -------------------------------------------------------------------------------------------------
@@ -82,8 +86,17 @@ export const indexMethods = {
     }
     sqlite.prepare('DELETE FROM knowledge_fts WHERE rowid = ?').run(id)
     sqlite
-      .prepare('INSERT INTO knowledge_fts (rowid, path, title, body) VALUES (?, ?, ?, ?)')
-      .run(id, rel, title, forIndex(parsed.body))
+      .prepare(
+        'INSERT INTO knowledge_fts (rowid, path, title, folder, tags, body) VALUES (?, ?, ?, ?, ?, ?)',
+      )
+      .run(
+        id,
+        rel,
+        title,
+        folderOf(rel),
+        this.indexTags(sqlite, rel, parsed.frontmatter).join(' '),
+        forIndex(parsed.body),
+      )
     sqlite.prepare('DELETE FROM knowledge_links WHERE from_path = ?').run(rel)
     const seen = new Set<string>()
     for (const link of parseWikilinks(parsed.body)) {
@@ -95,11 +108,42 @@ export const indexMethods = {
     }
   },
 
+  indexTags(
+    this: VaultRuntime,
+    sqlite: DatabaseSync,
+    rel: string,
+    frontmatter: Record<string, unknown>,
+  ): string[] {
+    const tags = tagsOfFrontmatter(frontmatter)
+    sqlite.prepare('DELETE FROM knowledge_tags WHERE path = ?').run(rel)
+    const insert = sqlite.prepare(
+      'INSERT INTO knowledge_tags (path, tag, position) VALUES (?, ?, ?)',
+    )
+    for (const [position, tag] of tags.entries()) insert.run(rel, tag, position)
+    return tags
+  },
+
+  /** Notes indexed before tags were: theirs come from the frontmatter the index has, without reading a file. */
+  fillTags(this: VaultRuntime): void {
+    this.options.db.tx((sqlite) => {
+      if (sqlite.prepare('SELECT 1 FROM knowledge_tags LIMIT 1').get() !== undefined) return
+      const update = sqlite.prepare('UPDATE knowledge_fts SET tags = ? WHERE rowid = ?')
+      for (const row of this.noteRows(sqlite)) {
+        if (!row.frontmatter_json.includes('"tags"')) continue
+        const frontmatter = z
+          .record(z.string(), z.unknown())
+          .parse(JSON.parse(row.frontmatter_json))
+        update.run(this.indexTags(sqlite, row.path, frontmatter).join(' '), row.id)
+      }
+    })
+  },
+
   remove(this: VaultRuntime, sqlite: DatabaseSync, rel: string): void {
     const existing = this.noteRow(sqlite, rel)
     if (!existing) return
     sqlite.prepare('DELETE FROM knowledge_fts WHERE rowid = ?').run(existing.id)
     sqlite.prepare('DELETE FROM knowledge_notes WHERE id = ?').run(existing.id)
+    sqlite.prepare('DELETE FROM knowledge_tags WHERE path = ?').run(rel)
     sqlite.prepare('DELETE FROM knowledge_links WHERE from_path = ?').run(rel)
   },
 
@@ -254,6 +298,12 @@ export const indexMethods = {
     }
     const changed: string[] = []
     this.options.db.tx((sqlite) => {
+      const rights = new CarriedRights(
+        sqlite,
+        removed.flatMap((rel) => (files.has(rel) ? [] : [known.get(rel)!])),
+      )
+      for (const { rel, file } of touched) if (!known.has(rel)) rights.give(sqlite, rel, file.hash)
+      rights.finish(sqlite)
       for (const rel of removed) {
         this.remove(sqlite, rel)
         changed.push(rel)
@@ -343,7 +393,7 @@ export const indexMethods = {
     return this.serial(async () => {
       this.options.db.tx((sqlite) => {
         sqlite.exec(
-          'DELETE FROM knowledge_fts; DELETE FROM knowledge_links; DELETE FROM knowledge_notes; DELETE FROM knowledge_doc_fts; DELETE FROM knowledge_documents;',
+          'DELETE FROM knowledge_fts; DELETE FROM knowledge_tags; DELETE FROM knowledge_links; DELETE FROM knowledge_notes; DELETE FROM knowledge_doc_fts; DELETE FROM knowledge_documents;',
         )
       })
       // Whether a document is versioned is git's to say, not the first-upload size policy.
@@ -358,9 +408,9 @@ export const indexMethods = {
   },
 
   /** Runs one scan now (the watcher and the timer do this too). */
-  scanNow(this: VaultRuntime, announce = true): Promise<string[]> {
+  scanNow(this: VaultRuntime, announce = true, verifyAll = true): Promise<string[]> {
     // An explicit scan checks content, not just (mtime, size).
-    return this.serial(() => this.scan(announce, true))
+    return this.serial(() => this.scan(announce, verifyAll))
   },
 }
 

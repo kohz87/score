@@ -28,9 +28,21 @@
   border-bottom: 1px solid var(--line2);
 }
 
-[data-ui='bold'] .kn-note .kn-note-head h2 {
+[data-ui='bold'] .kn-note .kn-note-title {
   flex: 1;
   min-width: 0;
+}
+
+[data-ui='bold'] .kn-note .kn-note-title p {
+  margin: 0 0 2px;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .kn-note .kn-note-head h2 {
   overflow: hidden;
   font-family: var(--font-d);
   font-size: 18px;
@@ -255,7 +267,7 @@
     overflow: auto;
   }
 
-  /* Narrower, what is known about the note stands under it and the middle scrolls as one: the bars stay in sight. */
+  /* Narrower, the middle scrolls as one: the bars stay in sight. */
   [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note {
     flex: none;
   }
@@ -289,8 +301,15 @@
     padding: 0 0 var(--s3);
   }
 
-  [data-ui='bold'] .kn-note .kn-note-head h2 {
+  [data-ui='bold'] .kn-note .kn-note-title {
     flex-basis: 100%;
+  }
+
+  [data-ui='bold'] .kn-note .kn-note-title p {
+    display: none;
+  }
+
+  [data-ui='bold'] .kn-note .kn-note-head h2 {
     font-size: 22px;
     overflow-wrap: anywhere;
     white-space: normal;
@@ -320,16 +339,5 @@
 
   [data-ui='bold'] .bold-library .kn-notices {
     margin-inline: 0;
-  }
-
-  [data-ui='bold'] .bold-knowledge-back {
-    align-self: flex-start;
-    min-height: 44px;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--ink2);
-    font-size: 14px;
-    font-weight: 500;
   }
 }

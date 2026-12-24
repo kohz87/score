@@ -21,7 +21,16 @@ import {
   type PreparedDocument,
 } from './knowledge-document-model.ts'
 import { authorToColumn } from './note.ts'
+import { readRights } from './rights.ts'
 import type { KnowledgeVault } from './vault.ts'
+
+const DocHitSchema = z.object({
+  path: z.string(),
+  title: z.string(),
+  snippet: z.string(),
+  rank: z.number(),
+  type: DocRowSchema.shape.type,
+})
 
 /** Uploaded documents in the vault (PLAN 6.6): rows, reads, search and index maintenance. */
 export abstract class KnowledgeDocumentIndex {
@@ -47,7 +56,11 @@ export abstract class KnowledgeDocumentIndex {
   }
 
   list(): KnowledgeDocumentSummary[] {
-    return this.db.read((sqlite) => this.rows(sqlite)).map(toSummary)
+    const { rows, rights } = this.db.read((sqlite) => ({
+      rows: this.rows(sqlite),
+      rights: readRights(sqlite),
+    }))
+    return rows.map((row) => toSummary(row, rights.of(row.path)))
   }
 
   /**
@@ -145,11 +158,17 @@ export abstract class KnowledgeDocumentIndex {
           ).lastInsertRowid,
       )
     }
+    this.writeText(sqlite, id, rel, document.text)
+  }
+
+  /** What search finds a file by: its name and folder always, its text where there is one. */
+  protected writeText(sqlite: DatabaseSync, id: number, rel: string, text: string): void {
     sqlite.prepare('DELETE FROM knowledge_doc_fts WHERE rowid = ?').run(id)
-    if (document.status === 'indexed' || document.status === 'truncated')
-      sqlite
-        .prepare('INSERT INTO knowledge_doc_fts (rowid, path, title, body) VALUES (?, ?, ?, ?)')
-        .run(id, rel, path.posix.basename(rel), document.text)
+    sqlite
+      .prepare(
+        'INSERT INTO knowledge_doc_fts (rowid, path, title, folder, body) VALUES (?, ?, ?, ?, ?)',
+      )
+      .run(id, rel, path.posix.basename(rel), rel.slice(0, rel.lastIndexOf('/') + 1), text)
   }
 
   protected removeIndex(sqlite: DatabaseSync, rel: string): void {
@@ -174,9 +193,12 @@ export abstract class KnowledgeDocumentIndex {
   async get(input: string): Promise<KnowledgeDocument> {
     const rel = this.knownPath(input)
     const row = await this.reconcile(rel)
-    const text = this.db.read((sqlite) => this.textOf(sqlite, row.id))
+    const { text, access } = this.db.read((sqlite) => ({
+      text: this.textOf(sqlite, row.id),
+      access: readRights(sqlite).of(rel),
+    }))
     return {
-      ...toSummary(row),
+      ...toSummary(row, access),
       text,
       entries: row.entries_json ? EntriesSchema.parse(JSON.parse(row.entries_json)) : null,
     }
@@ -196,6 +218,8 @@ export abstract class KnowledgeDocumentIndex {
     const row = this.db.read((sqlite) => this.row(sqlite, rel))
     if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that document.')
     if (row && Math.trunc(stat.mtimeMs) === row.mtime_ms && stat.size === row.size) return row
+    // A file nobody knows yet may be one that was moved here outside Score: the scan finds both ends, and its right.
+    if (!row) await this.vault.scanNow(true, false)
     await this.vault.runLocked(async () => {
       const result = await this.ingestExisting(rel, 'outside')
       if (result === 'upserted' || result === 'removed')
@@ -255,10 +279,11 @@ export abstract class KnowledgeDocumentIndex {
     }
   }
 
-  /** FTS matches for documents, best first; `rank` lets the vault merge them with notes. */
+  /** FTS matches for the documents that `seen` lets through, best first; `rank` lets the vault merge them with notes. */
   search(
     match: string,
     limit: number,
+    seen: (rel: string) => boolean,
   ): Array<{
     path: string
     title: string
@@ -266,27 +291,22 @@ export abstract class KnowledgeDocumentIndex {
     rank: number
     type: KnowledgeDocumentType
   }> {
-    return this.db.read((sqlite) =>
-      sqlite
+    return this.db.read((sqlite) => {
+      const found = []
+      for (const row of sqlite
         .prepare(
           `SELECT f.path AS path, f.title AS title, snippet(knowledge_doc_fts, -1, '[[', ']]', '…', 16) AS snippet,
-                  bm25(knowledge_doc_fts, 0.0, 8.0, 1.0) AS rank, d.type AS type
+                  bm25(knowledge_doc_fts, 0.0, 8.0, 2.0, 1.0) AS rank, d.type AS type
            FROM knowledge_doc_fts f JOIN knowledge_documents d ON d.id = f.rowid
-           WHERE knowledge_doc_fts MATCH ? ORDER BY rank LIMIT ?`,
+           WHERE knowledge_doc_fts MATCH ? ORDER BY rank`,
         )
-        .all(match, limit)
-        .map((row) =>
-          z
-            .object({
-              path: z.string(),
-              title: z.string(),
-              snippet: z.string(),
-              rank: z.number(),
-              type: DocRowSchema.shape.type,
-            })
-            .parse(row),
-        ),
-    )
+        .iterate(match)) {
+        const hit = DocHitSchema.parse(row)
+        if (seen(hit.path)) found.push(hit)
+        if (found.length >= limit) break
+      }
+      return found
+    })
   }
 
   fillAuthors(authors: Map<string, string>): void {

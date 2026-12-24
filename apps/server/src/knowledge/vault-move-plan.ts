@@ -7,6 +7,7 @@ import { HttpError } from '../errors.ts'
 import { syncDir } from './move-file.ts'
 import { hashContent } from './note.ts'
 import { MAX_STORE_BYTES } from './doc-types.ts'
+import { clearRight, finishRight } from './rights.ts'
 import {
   isNotFound,
   MovePlanSchema,
@@ -193,7 +194,10 @@ export const movePlanMethods = {
       .map((item) => item.path)
     if (rewritten.length > 0)
       await this.commit([...new Set(rewritten)], `Update links after moving ${from}`, author)
-    this.options.db.tx((sqlite) => this.remove(sqlite, from))
+    this.options.db.tx((sqlite) => {
+      this.remove(sqlite, from)
+      finishRight(sqlite, from, to)
+    })
     await this.indexFile(to, author).catch((error: unknown) => {
       // The moved note was removed or replaced by something that isn't a note since; the next scan sorts it out.
       this.options.log?.warn({ err: error, path: to }, 'Couldn’t index a moved note')
@@ -348,6 +352,8 @@ export const movePlanMethods = {
     const target = await this.lookup(plan.to.split('/'))
     if (!target.stat) {
       // The rename is one atomic call and the destination was never created: nothing moved.
+      const to = plan.to
+      this.options.db.tx((sqlite) => clearRight(sqlite, to))
       await this.clearPlan()
       this.setIssue(null)
       return

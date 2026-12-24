@@ -1,3 +1,4 @@
+import type { TokenCount } from '../../domain/coding-count.ts'
 import { detailBytes } from './note.ts'
 import type { ToolDetail } from './types.ts'
 
@@ -13,7 +14,14 @@ export interface RunTranslation {
   owned: boolean
   seq: number
   calls: Map<string, { seq: number; startedAt: string; detail?: ToolDetail; parentCallId?: string }>
-  usage: { input: number; output: number; costUsd: number | null; ttftMs?: number } | null
+  usage: {
+    input: number
+    output: number
+    costUsd: number | null
+    ttftMs?: number
+    counts?: TokenCount[]
+    ofSession?: true
+  } | null
 }
 
 export interface TerminalInfo {

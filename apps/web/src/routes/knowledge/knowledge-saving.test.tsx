@@ -187,3 +187,29 @@ test('text that could not be saved before leaving comes back when the note is op
   expect(editorView().state.doc.toString()).toBe('# Plan\n\nGoals\n unsaved')
   expect(await screen.findByTestId('conflict', {}, { timeout: 3000 })).toBeDefined()
 })
+
+test('a tag set by an agent meanwhile stops nothing: no question, and the next save keeps the tag', async () => {
+  const view = await openEditor()
+  notes.set('projects/Plan.md', { ...notes.get('projects/Plan.md')!, etag: 'p2' })
+  emit({ path: 'projects/Plan.md', kind: 'written', to: null, by: { agentId: 'builder' } })
+  await waitFor(() => expect(screen.queryByText(/changed this note/)).toBeNull())
+  type(view, 'More')
+  await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 })
+  expect(puts()[0]!.body).toEqual({ body: '# Plan\n\nGoals\nMore', etag: 'p2' })
+  expect(await screen.findByText('Saved')).toBeDefined()
+  expect(screen.queryByTestId('conflict')).toBeNull()
+})
+
+test('newer text of somebody else is never adopted that way', async () => {
+  const view = await openEditor()
+  notes.set('projects/Plan.md', { ...notes.get('projects/Plan.md')!, body: 'Theirs', etag: 'p2' })
+  emit({ path: 'projects/Plan.md', kind: 'written', to: null, by: { agentId: 'builder' } })
+  await waitFor(() =>
+    expect(
+      calls.filter((c) => c.method === 'GET' && /Plan\.md$/.test(c.url)).length,
+    ).toBeGreaterThan(1),
+  )
+  type(view, 'More')
+  await waitFor(() => expect(puts()).toHaveLength(1), { timeout: 3000 })
+  expect(puts()[0]!.body).toMatchObject({ etag: 'p1' })
+})

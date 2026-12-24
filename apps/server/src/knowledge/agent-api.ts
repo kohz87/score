@@ -5,7 +5,9 @@ import { HttpError } from '../errors.ts'
 import { redactKeys } from '../redact-keys.ts'
 import { redact } from '../redact.ts'
 import { isDocumentPath } from './doc-types.ts'
+import { agentBody, restoreHidden, visibleTree } from './hidden-notes.ts'
 import { hasNoteImages, restoreImages, withPlaceholders } from './note-images.ts'
+import { parseNotePath, parseVaultPath } from './note.ts'
 import type { KnowledgeVault } from './vault.ts'
 
 export const AGENT_WRITE_BYTES = 256 * 1024
@@ -16,13 +18,14 @@ const HOUR = 60 * 60 * 1000
 
 export interface AgentListing {
   folders: string[]
-  notes: { path: string; title: string; mtime: string }[]
+  notes: { path: string; title: string; mtime: string; tags: string[] }[]
   documents: { path: string; type: string; size: number; mtime: string }[]
   truncated: boolean
 }
 
 // What the bridge's knowledge tools call (contract §11). The agent id always comes from the authenticated producer.
-// Every operation checks both switches first, so turning knowledge off takes effect on the next tool call.
+// Every operation checks both switches first, so turning knowledge off takes effect on the next tool call; then the right
+// to the one note (rights.ts). A note an agent may not see answers everywhere as if there were none.
 export class KnowledgeAgentApi {
   constructor(
     private readonly vault: KnowledgeVault,
@@ -70,6 +73,29 @@ export class KnowledgeAgentApi {
     if (!this.vault.agentAccess() || !this.agentEnabled(agentId))
       throw new HttpError(403, 'knowledge_off', 'Knowledge is turned off for agents.')
   }
+
+  /** Reads and writes of a note that isn't there, or that the agent may not see. */
+  private missing(rel: string): HttpError {
+    const what = isDocumentPath(rel) ? 'document' : 'note'
+    return new HttpError(404, 'not_found', `Couldn’t find that ${what}.`)
+  }
+
+  /** Throws unless the agent may change the note now. `gone` is the answer where it may not even know of it. */
+  private mayEdit(agentId: string, rel: string, gone: () => HttpError): void {
+    this.gate(agentId)
+    const access = this.vault.access(rel)
+    if (access === 'none') throw gone()
+    if (access === 'read')
+      throw new HttpError(
+        403,
+        'read_only',
+        'Agents may only read this note. Write a new note, or ask the person to change that on the note’s page.',
+      )
+  }
+
+  /** A new note under the name of a hidden one: refused without saying why. */
+  private readonly taken = () =>
+    new HttpError(409, 'name_unavailable', 'That name isn’t available. Choose another.')
 
   /** Reserves a write slot before the write (so concurrent calls can't overshoot) and returns its undo. */
   private reserve(agentId: string): () => void {
@@ -135,14 +161,18 @@ export class KnowledgeAgentApi {
 
   search(agentId: string, query: string, limit: number): { items: KnowledgeSearchHit[] } {
     this.gate(agentId)
-    return { items: this.vault.search(query, Math.min(limit, 20)).slice(0, AGENT_LIST_ITEMS) }
+    return { items: this.vault.search(query, Math.min(limit, 20), this.vault.hidden()) }
   }
 
   async read(agentId: string, path: string) {
     this.gate(agentId)
+    const rel = parseVaultPath(path).join('/')
+    if (this.vault.access(rel) === 'none') throw this.missing(rel)
     if (isDocumentPath(path)) {
       // An uploaded file (PDF, DOCX, ...): its extracted text, bounded like a note.
       const document = await this.vault.docs.agentRead(path)
+      // Asked again: the reading may have found out that this is a file somebody moved here.
+      if (this.vault.access(rel) === 'none') throw this.missing(rel)
       const cut = this.cut(document.body)
       return {
         path: document.path,
@@ -152,19 +182,25 @@ export class KnowledgeAgentApi {
         truncated: cut.truncated,
         kind: 'document' as const,
         notice: document.notice ?? (cut.truncated ? 'The text was cut at 256 KiB.' : null),
+        tags: [],
+        mayEdit: false,
       }
     }
     const note = await this.vault.readNote(path)
+    const hidden = this.vault.hidden()
+    if (hidden.isHidden(rel)) throw this.missing(rel)
     // Agents see `[image: alt, 240 KB]`, never the base64 (PLAN 6.8).
-    const { body, truncated } = this.cut(withPlaceholders(note.body))
+    const { body, truncated } = this.cut(agentBody(note, hidden))
     return {
       path: note.path,
-      title: note.title,
+      title: hidden.mask(note.title, note.path),
       body,
       etag: note.etag,
       truncated,
       kind: 'note' as const,
       notice: null,
+      tags: note.tags,
+      mayEdit: this.vault.access(rel) === 'edit',
     }
   }
 
@@ -182,7 +218,7 @@ export class KnowledgeAgentApi {
     const prefix = (folder ?? '').replace(/^\/+|\/+$/g, '')
     if (prefix.split('/').some((part) => part === '..' || part === '.git'))
       throw new HttpError(400, 'bad_path', 'That folder isn’t in Knowledge.')
-    const tree = await this.vault.tree()
+    const tree = visibleTree(await this.vault.tree(), this.vault.hidden())
     const inside = (path: string) =>
       prefix === '' || path === prefix || path.startsWith(`${prefix}/`)
     const folders = tree.folders.filter((path) => inside(path) && path !== prefix)
@@ -193,7 +229,7 @@ export class KnowledgeAgentApi {
     const keptNotes = notes.slice(0, AGENT_LIST_ITEMS - keptFolders.length)
     return {
       folders: keptFolders,
-      notes: keptNotes.map(({ path, title, mtime }) => ({ path, title, mtime })),
+      notes: keptNotes.map(({ path, title, mtime, tags }) => ({ path, title, mtime, tags })),
       documents: documents
         .slice(0, AGENT_LIST_ITEMS - keptFolders.length - keptNotes.length)
         .map(({ path, type, size, mtime }) => ({ path, type, size, mtime })),
@@ -212,30 +248,64 @@ export class KnowledgeAgentApi {
     this.gate(agentId)
     this.checkSize(body)
     this.refuseImages(body)
+    const rel = parseNotePath(path)
+    // An etag of a note that isn't there: the same conflict as for one that was removed.
+    const gone =
+      expectedEtag === null
+        ? this.taken
+        : () => new HttpError(412, 'precondition_failed', 'The note was removed.', { etag: null })
+    const still = () => {
+      this.mayEdit(agentId, rel, gone)
+      assertStill?.()
+    }
     const release = this.reserve(agentId)
     try {
-      // Placeholders the agent kept stand for the images it read; they go back in (the etag check still applies).
+      this.mayEdit(agentId, rel, gone)
+      // Placeholders the agent kept stand for what it wasn't shown; it goes back in (the etag check still applies).
       const current =
         expectedEtag === null ? null : await this.vault.readNote(path).catch(() => null)
       // The agent was shown only the start of this one, so what it writes would lose the rest.
       if (
         current?.etag === expectedEtag &&
-        this.cut(withPlaceholders(current?.body ?? '')).truncated
+        current &&
+        this.cut(agentBody(current, this.vault.hidden())).truncated
       )
         throw new HttpError(
           409,
           'too_long_to_replace',
           'This note is longer than 256 KB, so you saw only a part of it and can’t replace it. Write a new note instead.',
         )
-      const text = current ? restoreImages(redact(body), current.body) : redact(body)
+      const text = current
+        ? restoreImages(restoreHidden(redact(body), withPlaceholders(current.body)), current.body)
+        : redact(body)
       const request = { body: text, etag: expectedEtag }
-      return await this.vault.writeNote(path, request, { agentId }, false, () => {
-        this.gate(agentId)
-        assertStill?.()
-      })
+      return await this.vault.writeNote(path, request, { agentId }, false, still)
     } catch (error) {
       release()
       throw await this.conflict(error, path)
+    }
+  }
+
+  /** Adds and removes tags; the text stays as it is, so no etag is asked for. */
+  async tag(
+    agentId: string,
+    path: string,
+    change: { add: readonly string[]; remove: readonly string[] },
+    assertStill?: () => void,
+  ) {
+    this.gate(agentId)
+    const rel = parseNotePath(path)
+    const still = () => {
+      this.mayEdit(agentId, rel, () => this.missing(rel))
+      assertStill?.()
+    }
+    const release = this.reserve(agentId)
+    try {
+      still()
+      return await this.vault.tagNote(path, change, { agentId }, still)
+    } catch (error) {
+      release()
+      throw error
     }
   }
 
@@ -243,9 +313,12 @@ export class KnowledgeAgentApi {
     this.gate(agentId)
     this.checkSize(text)
     this.refuseImages(text)
+    const rel = parseNotePath(path)
+    const still = () => this.mayEdit(agentId, rel, this.taken)
     const release = this.reserve(agentId)
     const addition = redact(text)
     try {
+      still()
       // The vault serialises writes but not our read-then-write pair: retry when someone saved in between.
       for (let attempt = 0; ; attempt++) {
         const current = await this.vault.readNote(path).catch((error: unknown) => {
@@ -260,6 +333,8 @@ export class KnowledgeAgentApi {
             path,
             { body, etag: current?.etag ?? null },
             { agentId },
+            false,
+            still,
           )
         } catch (error) {
           const raced =

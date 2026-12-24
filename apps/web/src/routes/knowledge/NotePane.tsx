@@ -18,6 +18,7 @@ import {
 } from './knowledge-queries.ts'
 import { noteUrl } from './knowledge-paths.ts'
 import { MarkdownEditor } from './MarkdownEditor.tsx'
+import { saveNoteText } from './save-note-text.ts'
 import {
   readMode,
   readSource,
@@ -47,6 +48,9 @@ export function Pane({
   onDelete,
   onShare,
   roomForSplit,
+  sideFits,
+  onFolder,
+  onTag,
   agentAccess,
   usedIn,
   registerFlush,
@@ -96,6 +100,7 @@ export function Pane({
   )
   const [compare, setCompare] = useState<KnowledgeNote | 'loading' | 'removed' | null>(null)
   const [reloadError, setReloadError] = useState(false)
+  const [sheet, setSheet] = useState(false)
   const draftRef = useRef(orphan?.body ?? session.body)
   const savedRef = useRef(session.body)
   const etagRef = useRef<string | null>(session.etag)
@@ -132,11 +137,9 @@ export function Pane({
       // Not a mutation hook: a hook's callbacks stop once the editor is gone, and a save must outlive it.
       const task = (async () => {
         try {
-          const response = await saveNote({
-            path,
-            body,
-            etag: overrideEtag === undefined ? etagRef.current : overrideEtag,
-          })
+          const response = await (overrideEtag === undefined
+            ? saveNoteText({ path, body, etag: etagRef.current, saved: savedRef.current })
+            : saveNote({ path, body, etag: overrideEtag }))
           inFlight.current = false
           saves.current += 1
           etagRef.current = response.etag
@@ -236,12 +239,18 @@ export function Pane({
       try {
         const fresh = await fetchNote(path)
         if (
-          !cancelled &&
-          saves.current === before &&
-          !inFlight.current &&
-          fresh.etag !== etagRef.current
+          cancelled ||
+          saves.current !== before ||
+          inFlight.current ||
+          fresh.etag === etagRef.current
         )
-          setChangedElsewhere(true)
+          return
+        // Only a tag or another property: the text is the one in this editor, so there is nothing to ask about.
+        if (fresh.body === savedRef.current && !conflictRef.current) {
+          etagRef.current = fresh.etag
+          setChangedElsewhere(false)
+          onDismissExternal()
+        } else setChangedElsewhere(true)
       } catch {
         // The failed refresh already shows its own message.
       }
@@ -249,6 +258,7 @@ export function Pane({
     return () => {
       cancelled = true
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a new callback is no news about the note
   }, [note.etag, path])
 
   async function doReload() {
@@ -314,6 +324,7 @@ export function Pane({
             setChosenMode(next)
             writeMode(next)
           }}
+          onProperties={sideFits ? undefined : () => setSheet(true)}
           onShare={shareInRow ? undefined : onShare}
           onMove={onMove}
           onDelete={onDelete}
@@ -400,6 +411,15 @@ export function Pane({
           error: restoreActions.restore.error,
         }}
         usedIn={usedIn}
+        fits={sideFits}
+        open={sheet}
+        onClose={() => setSheet(false)}
+        onFolder={onFolder}
+        onTag={onTag}
+        onDelete={() => {
+          setSheet(false)
+          onDelete()
+        }}
         onOpenPath={onOpenPath}
         onRestored={() => void doReload()}
         onCreate={onCreateLink}

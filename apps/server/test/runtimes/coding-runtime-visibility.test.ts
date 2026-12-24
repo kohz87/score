@@ -14,7 +14,7 @@ import {
 
 setupCodingRuntime()
 
-test('Reports: Claude Code spend is estimated, Codex without a cost is unknown and left out of the total', async () => {
+test('Reports: what coding agents used is no spend, and nothing of it is unknown', async () => {
   await addAgent()
   await addAgent({ id: 'cx', name: 'Cx', runtime: 'codex', acknowledgeReads: true })
   await makeRoom()
@@ -27,22 +27,27 @@ test('Reports: Claude Code spend is estimated, Codex without a cost is unknown a
     report.byAgent.map((row: { agentId: string }) => [row.agentId, row]),
   )
   expect(byAgent.coder).toMatchObject({
-    spendUsd: 0.0123,
-    spendBasis: 'estimated',
+    spendUsd: null,
     runtime: 'claude-code',
     runs: 1,
   })
   expect(byAgent.cx).toMatchObject({
     spendUsd: null,
-    spendBasis: 'unknown',
     runtime: 'codex',
     runs: 1,
   })
-  expect(report.totals.spendEstimated).toBe(true)
-  expect(report.totals.spendExcluded).toEqual(['cx'])
-  expect(byAgent.cx.spendUnknownRuns).toBe(1)
-  expect(byAgent.coder).not.toHaveProperty('spendUnknownRuns')
-  expect(report.totals.spendUnknownRuns).toBe(1)
+  for (const said of ['spendEstimated', 'spendExcluded', 'spendUnknownRuns'])
+    expect(report.totals).not.toHaveProperty(said)
+  // Their tokens are there; no price list is in use here.
+  expect(report.codingAgents.usd).toBeNull()
+  expect(report.codingAgents.rows).toHaveLength(2)
+  for (const row of report.codingAgents.rows) {
+    expect(row).toMatchObject({ runs: 1, usd: null })
+    expect(row.tokensIn).toBeGreaterThan(0)
+    expect(row.tokensCached).toBeLessThanOrEqual(row.tokensIn)
+  }
+  // The limits of rooms, workflows and goals go on counting what Claude Code says of its cost.
+  expect(runs().map((run) => run.cost_usd)).toEqual(expect.arrayContaining([0.0123, null]))
 })
 
 test('Now sees the coding agent’s runs with their runtime', async () => {

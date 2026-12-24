@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { ApiPriceSchema } from './reports-coding.ts'
 import {
   AgentDetailSchema,
   AgentIdSchema,
@@ -120,6 +121,8 @@ export const AgentHistoryItemSchema = z.object({
   durationSec: z.int().nonnegative().nullable(),
   model: z.string().nullable(),
   costUsd: z.number().nonnegative().nullable(),
+  /** RT.U1-36: a coding agent's run with tokens, at API prices. A gauge, beside `costUsd`, which limits count with. */
+  apiPrice: ApiPriceSchema.optional(),
   task: z.object({ id: z.string().min(1), title: z.string() }).nullable(),
   brief: z.object({ id: z.string().min(1), title: z.string() }).nullable(),
   /** First Watch frame of this run, for "Replay in Watch"; null when no frames were recorded. */

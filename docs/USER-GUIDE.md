@@ -290,15 +290,26 @@ is reported rather than shown. **Hide** and **Show** are remembered per device.
 
 ## Library
 
-![The Library: a list of notes, an editor with a toolbar, backlinks and links in the note](screenshots/library.png)
+![The Library: the notes, an editor with a toolbar, backlinks and links in the note](screenshots/library.png)
 
-The Library is your notes and files, in the side panel. Notes are Markdown files in a git repository Score keeps
-(`~/score-vault` by default), so every save is a commit and **History** shows earlier versions. The list has **New note**,
-**New folder** (folders collapse; the folder you pick is where new notes go), **Upload**, **Files** and **Export**, and a
-search box. A note opens in a rich editor or as **Source**, with **Download**, **Rename or move** and **Delete**, plus
-**Backlinks**, **Links in this note**, **Properties** and **History**. **Save to Library** on a message puts a result here,
-and agents can search, read and write notes when Library access is on (Settings › System). Don't keep secrets in notes:
-Score can't recognise every one.
+The Library is the page **Knowledge**: your notes and files, in folders. Notes are Markdown files in a git repository Score
+keeps (`~/score-vault` by default), so every save is a commit and **History** shows earlier versions.
+
+**The tree.** Folders open and close with a click, and Score remembers which are open. **+ Note**, **+ Folder** and **File** put
+something new in the chosen folder. Drag a note, a file or a folder onto a folder to move it, or choose another **Folder**
+beside the note; links in other notes follow. The **⋯** of a folder has the rest: new inside, rename, move, export, delete.
+Deleting a folder deletes no note: they go to **Inbox**. With the keyboard, the arrow keys walk through the tree, **Enter** opens,
+**F2** renames, and **Shift+F10** opens a folder's menu.
+
+**Tags.** Add them under **Properties**. They are kept in the note itself, so other programs such as Obsidian see them too. Under
+the tree every tag has its number of notes; press one to see them all. The search box finds title, text, folder and tags, and
+`#tag` finds tags only. Files that aren't notes have no tags.
+
+**Agents may** says what agents do with this one note: **Read and edit**, **Only read**, or **Not see it**, not even its name.
+Knowledge must be on for agents (Settings › System). An agent with a terminal in the notes' folder can still read the files
+there. **Save to Library** on a message puts a result here. Don't keep secrets in notes: Score can't recognise every one.
+
+On a phone the tree fills the page, **‹ Files** leads back to it, and **Properties** opens as a sheet.
 
 ## Boards
 

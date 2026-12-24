@@ -1,10 +1,11 @@
 import { useState } from 'react'
-import type { AgentDetail, HistoryOutcome } from '@score/contract'
+import type { AgentDetail, AgentHistoryItem, HistoryOutcome } from '@score/contract'
 import { Link } from '../../shell/framed-paths.tsx'
 import { attemptPath, attemptStatusLabel } from '../../routes/attempts/attempt-format.ts'
 import { formatDuration } from '../../routes/reports/reports-format.ts'
 import { formatMoney, useDisplayCurrency } from '../../data/currency.ts'
 import { useHistory } from '../../routes/team/agent-tab-queries.ts'
+import { apiPriceInWords, type Money } from '../bold-usage-coding.ts'
 import { Fail, Loading, MoreCard } from './MoreCard.tsx'
 
 export const outcomeLabels: Record<HistoryOutcome, string> = {
@@ -15,6 +16,12 @@ export const outcomeLabels: Record<HistoryOutcome, string> = {
   waiting: 'Waiting',
   running: 'Running',
   unknown: 'Not confirmed as ended',
+}
+
+/** A coding agent works on the person's plan: what it used stands at API prices, never as a cost. */
+function costOf({ costUsd, apiPrice }: AgentHistoryItem, money: Money): string {
+  if (apiPrice) return apiPriceInWords(apiPrice, money)
+  return costUsd === null ? 'cost unknown' : money(costUsd)
 }
 
 const FEW = 4
@@ -71,7 +78,7 @@ export function RunsCard({ agent }: { agent: AgentDetail }) {
             <span className="muted">
               {run.attempt ? attemptStatusLabel[run.attempt.status] : outcomeLabels[run.outcome]} ·{' '}
               {new Date(run.startedAt).toLocaleDateString()} · {formatDuration(run.durationSec)} ·{' '}
-              {run.costUsd === null ? 'cost unknown' : formatMoney(run.costUsd, currency.data)}
+              {costOf(run, (usd) => formatMoney(usd, currency.data))}
             </span>
           </span>
           {run.attempt && (

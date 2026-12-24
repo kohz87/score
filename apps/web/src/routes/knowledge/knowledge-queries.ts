@@ -10,7 +10,10 @@ import {
   KnowledgeWriteResponseSchema,
   type KnowledgeChanged,
   type KnowledgeNote,
-  KnowledgeFolderDeleteResponseSchema,
+  KnowledgeFolderToInboxResponseSchema,
+  KnowledgeTagsResponseSchema,
+  type KnowledgeAccessRequest,
+  type KnowledgeTagsRequest,
   KnowledgeFolderMoveResponseSchema,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -142,6 +145,8 @@ export function knowledgeFailure(error: unknown, action: string): string {
     if (error.code === 'exists') return 'Something with that name already exists.'
     if (error.code === 'not_empty') return 'That folder is not empty.'
     if (error.code === 'unsupported_type' || error.code === 'export_too_large') return error.message
+    if (error.code === 'properties_unreadable' || error.code === 'inbox_in_use')
+      return error.message
     if (error.code === 'bad_path' || error.code === 'not_a_note') return error.message
     if (error.code === 'payload_too_large')
       return 'That note is too large (8 MB at most, and 1.5 MB for each image).'
@@ -188,17 +193,27 @@ export function useKnowledgeActions() {
         apiFetch('knowledge/folders', { method: 'POST', body: JSON.stringify({ path }) }),
       onSuccess: refresh,
     }),
-    removeFolder: useMutation({
-      mutationFn: (path: string) =>
-        apiFetch(`knowledge/folders/${notePath(path)}`, { method: 'DELETE' }),
+    /** The folder goes; what was in it goes to the Inbox. */
+    folderToInbox: useMutation({
+      mutationFn: async (path: string) =>
+        KnowledgeFolderToInboxResponseSchema.parse(
+          await apiFetch(`knowledge/folders/${notePath(path)}?to=inbox`, { method: 'DELETE' }),
+        ),
       onSuccess: refresh,
     }),
-    // 3.14.5 (owner): a folder with everything in it.
-    removeFolderWithContents: useMutation({
-      mutationFn: async (path: string) =>
-        KnowledgeFolderDeleteResponseSchema.parse(
-          await apiFetch(`knowledge/folders/${notePath(path)}?contents=1`, { method: 'DELETE' }),
+    changeTags: useMutation({
+      mutationFn: async (req: KnowledgeTagsRequest) =>
+        KnowledgeTagsResponseSchema.parse(
+          await apiFetch('knowledge/tags', { method: 'POST', body: JSON.stringify(req) }),
         ),
+      onSuccess: ({ path, tags }) => {
+        queryClient.setQueryData<KnowledgeNote>(noteKey(path), (note) => note && { ...note, tags })
+        return refresh()
+      },
+    }),
+    setAccess: useMutation({
+      mutationFn: (req: KnowledgeAccessRequest) =>
+        apiFetch('knowledge/access', { method: 'PUT', body: JSON.stringify(req) }),
       onSuccess: refresh,
     }),
     moveFolder: useMutation({

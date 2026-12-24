@@ -7,7 +7,9 @@ import { type FolderMethods, folderMethods } from './vault-folders.ts'
 import { type IndexMethods, indexMethods } from './vault-index.ts'
 import { type LifecycleMethods, lifecycleMethods } from './vault-lifecycle.ts'
 import { type MovePlanMethods, movePlanMethods } from './vault-move-plan.ts'
+import { type PropertyMethods, propertyMethods } from './vault-properties.ts'
 import { type ReadMethods, readMethods } from './vault-reads.ts'
+import { type SearchMethods, searchMethods } from './vault-search.ts'
 import { type WriteMethods, writeMethods } from './vault-writes.ts'
 
 export interface VaultRuntime
@@ -16,6 +18,8 @@ export interface VaultRuntime
     FileMethods,
     IndexMethods,
     ReadMethods,
+    SearchMethods,
+    PropertyMethods,
     WriteMethods,
     MovePlanMethods,
     FolderMethods {
@@ -66,10 +70,11 @@ export type VaultPublicMethods = {
     | 'info'
     | 'tree'
     | 'readNote'
-    | 'search'
     | 'history'
     | 'version'
   > &
+  PublicMethods<SearchMethods, 'search'> &
+  PublicMethods<PropertyMethods, 'access' | 'hidden' | 'setAccess' | 'tagNote'> &
   PublicMethods<
     WriteMethods,
     | 'commitOutside'
@@ -84,7 +89,7 @@ export type VaultPublicMethods = {
   PublicMethods<MovePlanMethods, 'planFile' | 'moveIssue' | 'dismissMoveIssue'> &
   PublicMethods<
     FolderMethods,
-    'createFolder' | 'moveFolder' | 'deleteFolderWithContents' | 'deleteFolder'
+    'createFolder' | 'moveFolder' | 'folderToInbox' | 'deleteFolderWithContents' | 'deleteFolder'
   >
 
 const vaultMethods = {
@@ -92,6 +97,8 @@ const vaultMethods = {
   ...fileMethods,
   ...indexMethods,
   ...readMethods,
+  ...searchMethods,
+  ...propertyMethods,
   ...writeMethods,
   ...movePlanMethods,
   ...folderMethods,

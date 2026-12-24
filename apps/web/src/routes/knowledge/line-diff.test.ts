@@ -28,9 +28,30 @@ test('paths: normalise, encode, and link targets', () => {
   expect(notePath('a b/c#d.md')).toBe('a%20b/c%23d.md')
   expect(pathForLinkTarget('Plan#Goals')).toBe('Plan.md')
   const notes = [
-    { path: 'a/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
-    { path: 'b/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
-    { path: 'Idea.md', title: 'Idea', mtime: '', lastAuthor: null },
+    {
+      path: 'a/Plan.md',
+      title: 'Plan',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'b/Plan.md',
+      title: 'Plan',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'Idea.md',
+      title: 'Idea',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
   ]
   expect(linkTargetFor(notes[0]!, notes)).toBe('a/Plan')
   expect(linkTargetFor(notes[2]!, notes)).toBe('Idea')
@@ -38,9 +59,30 @@ test('paths: normalise, encode, and link targets', () => {
 
 test('resolveTarget prefers the server, then exact path, then a unique name', () => {
   const notes = [
-    { path: 'a/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
-    { path: 'b/Idea.md', title: 'Idea', mtime: '', lastAuthor: null },
-    { path: 'c/Idea.md', title: 'Idea', mtime: '', lastAuthor: null },
+    {
+      path: 'a/Plan.md',
+      title: 'Plan',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'b/Idea.md',
+      title: 'Idea',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'c/Idea.md',
+      title: 'Idea',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
   ]
   expect(resolveTarget('Plan', [{ target: 'Plan', path: 'x/Plan.md' }], notes)).toBe('x/Plan.md')
   expect(resolveTarget('plan#h', [], notes)).toBe('a/Plan.md')

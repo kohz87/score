@@ -1,0 +1,185 @@
+/* The card Properties (folder, tags, what agents may do, who changed it) and the sheet it opens in on a narrow page. */
+[data-ui='bold'] .bold-library .kn-prop {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 10px;
+  /* The name stands beside the first line, however many tags there are. */
+  align-items: baseline;
+  padding: 7px 0;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-library .kn-prop > :is(label, .kn-prop-name) {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-library .kn-prop select {
+  width: 100%;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-library .kn-prop [role='alert'] {
+  flex-basis: 100%;
+  margin-top: var(--s1);
+}
+
+[data-ui='bold'] .bold-library .kn-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+[data-ui='bold'] .bold-library .kn-tag {
+  max-width: 100%;
+  display: inline-flex;
+  border-radius: 999px;
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-library .kn-tag button {
+  min-width: 24px;
+  height: auto;
+  min-height: 26px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-library .kn-tag button:first-child {
+  padding: 0 0 0 10px;
+}
+
+[data-ui='bold'] .bold-library .kn-tag .kn-tag-off {
+  flex: none;
+  padding: 0;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-library .kn-tag button:hover {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .bold-library .kn-tags input {
+  width: 96px;
+  min-height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-in);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-library .kn-tags input:focus {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .bold-library .kn-side-delete {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-library .kn-side-delete:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-library .kn-side-sheet {
+  position: relative;
+  max-height: min(720px, 100%);
+  overflow: auto;
+  background: var(--deep);
+}
+
+[data-ui='bold'] .bold-library .kn-side-sheet .kn-side {
+  padding: 0;
+  border: 0;
+}
+
+/* The sheet has that title already. */
+[data-ui='bold'] .bold-library .kn-side-sheet .kn-properties h3 {
+  display: none;
+}
+
+[data-ui='bold'] .bold-library .kn-side-sheet > h2 {
+  min-height: var(--btn-h);
+  display: flex;
+  align-items: center;
+}
+
+[data-ui='bold'] .bold-library .kn-side-close {
+  position: absolute;
+  top: var(--space-6);
+  right: 26px;
+  min-height: var(--btn-h);
+  padding: 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold']
+    .bold-library
+    :is(.kn-prop select, .kn-tag button, .kn-tags input, .kn-side-delete, .kn-side-close) {
+    min-height: 44px;
+  }
+
+  /* 16px: a phone zooms into a smaller field. */
+  [data-ui='bold'] .bold-library :is(.kn-prop select, .kn-tags input) {
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .bold-library .kn-tags input {
+    width: 112px;
+  }
+
+  [data-ui='bold'] .bold-library .kn-tag button {
+    min-width: 44px;
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-library .kn-backdrop:has(> .kn-side-sheet) {
+    place-items: end stretch;
+    padding: var(--s6) 0 0;
+  }
+
+  [data-ui='bold'] .bold-library .kn-side-sheet {
+    width: 100%;
+    padding: var(--s4) var(--s4) max(var(--s5), env(safe-area-inset-bottom, 0px));
+    border-radius: var(--r-card) var(--r-card) 0 0;
+  }
+
+  [data-ui='bold'] .bold-library .kn-side-sheet > h2 {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-library .kn-side-close {
+    top: var(--s4);
+    right: var(--s4);
+  }
+}

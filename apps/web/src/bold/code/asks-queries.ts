@@ -5,6 +5,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
 import type { StreamSource } from '../../data/stream.ts'
+import { watchList } from '../../data/watch-list.ts'
 
 // What Code asks a person: a push, a pull, a risky command (RT.U4-8). One list for the dialog, the terminal, the bell and
 // its badge, so an answer in one place closes the others.
@@ -31,32 +32,13 @@ async function readAsks(signal: AbortSignal, before: Read | undefined): Promise<
   }
 }
 
-const watched = new WeakMap<QueryClient, { count: number; end: () => void }>()
-/** Reads the list again when an event says so; once for the window, however many places show it. */
-function watch(client: QueryClient, stream: StreamSource): () => void {
-  const known = watched.get(client)
-  if (known) known.count += 1
-  else {
-    const anew = () => void client.invalidateQueries({ queryKey: ASKS })
-    const ends = [
-      stream.subscribe(({ type }) => {
-        if (type !== 'code.ask.updated') return
-        client.setQueryData<Read>(ASKS, (now) => (now?.closed ? { ...now, hidden: true } : now))
-        anew()
-      }),
-      stream.onControl(({ first }) => {
-        if (!first) anew()
-      }),
-    ]
-    watched.set(client, { count: 1, end: () => ends.forEach((end) => end()) })
-  }
-  return () => {
-    const now = watched.get(client)
-    if (!now || --now.count > 0) return
-    watched.delete(client)
-    now.end()
-  }
-}
+/** What this browser can't read may hold something new. */
+const watch = (client: QueryClient, stream: StreamSource) =>
+  watchList(client, stream, {
+    ...{ queryKey: ASKS, type: 'code.ask.updated' },
+    before: () =>
+      client.setQueryData<Read>(ASKS, (now) => (now?.closed ? { ...now, hidden: true } : now)),
+  })
 
 /** The open questions, and those closed in the last hour. The oldest first. */
 export function useAsks() {

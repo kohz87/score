@@ -1,0 +1,208 @@
+/* The tree of folders with its menus and drop marks, the tags under it, and the line over a list in its place. */
+[data-ui='bold'] .bold-knowledge-tree {
+  flex: none;
+  /* Room under the rows, to drop something at the top level. */
+  padding-bottom: var(--s3);
+}
+
+[data-ui='bold'] .bold-knowledge-tree .bold-knowledge-row {
+  min-height: 36px;
+  cursor: pointer;
+  user-select: none;
+}
+
+[data-ui='bold'] .bold-knowledge-row:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .bold-knowledge-row.is-chosen {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+[data-ui='bold'] :is(.bold-knowledge-row, .bold-knowledge-tree).is-drop {
+  outline: 2px solid var(--muted);
+  outline-offset: -2px;
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-knowledge-tree.is-drop {
+  border-radius: 10px;
+}
+
+[data-ui='bold'] .bold-knowledge-chev {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  display: grid;
+  place-items: center;
+}
+
+[data-ui='bold'] .bold-knowledge-chev::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+[data-ui='bold'] .bold-knowledge-chev.is-open::before {
+  transform: rotate(45deg);
+}
+
+[data-ui='bold'] .bold-knowledge-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* The menu's button keeps its room, so nothing moves when it comes into sight. */
+[data-ui='bold'] .bold-knowledge-tree .bold-knowledge-dots {
+  width: 28px;
+  height: 28px;
+  margin-right: -6px;
+  opacity: 0;
+}
+
+[data-ui='bold'] .bold-knowledge-row:is(:hover, :focus-within, .is-chosen) .bold-knowledge-dots {
+  opacity: 1;
+}
+
+[data-ui='bold'] .bold-knowledge-tree .menu.bold-knowledge-menu {
+  right: 0;
+  left: auto;
+  width: max-content;
+  max-width: 260px;
+}
+
+[data-ui='bold'] .bold-knowledge-tree .bold-knowledge-menu .mi {
+  white-space: normal;
+}
+
+[data-ui='bold'] .bold-knowledge-found {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2);
+  padding: var(--s1) 10px var(--s2);
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-knowledge-found > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] :is(.bold-knowledge-found, .bold-knowledge-crumb) button {
+  flex: none;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-knowledge-row.has-path {
+  min-height: 48px;
+}
+
+[data-ui='bold'] .bold-knowledge-tags {
+  flex: none;
+  margin-top: var(--s4);
+  padding: 14px 10px 0;
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-knowledge-tags h2 {
+  margin: 0;
+  color: var(--muted);
+  font-family: var(--font-b);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .bold-knowledge-tags > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-knowledge-tags button {
+  max-width: 100%;
+  min-height: 26px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-knowledge-tags button:is(:hover, .is-on) {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-knowledge-tags button.is-on {
+  border-color: var(--ink);
+}
+
+[data-ui='bold'] .bold-knowledge-tags button span {
+  color: var(--muted);
+}
+
+/* On a phone: the way back to the tree, and where the open note is. */
+[data-ui='bold'] .bold-knowledge-crumb {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .bold-knowledge-crumb span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold'] .bold-knowledge-tree .bold-knowledge-row,
+  [data-ui='bold'] .bold-knowledge-tags button,
+  [data-ui='bold'] :is(.bold-knowledge-found, .bold-knowledge-crumb) button {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-knowledge-tree .bold-knowledge-dots {
+    width: 44px;
+    height: 44px;
+    opacity: 1;
+  }
+
+  [data-ui='bold'] .bold-knowledge-tags button {
+    padding: 0 var(--s4);
+    font-size: 14px;
+  }
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-knowledge-tree .menu.bold-knowledge-menu {
+    left: 0;
+    width: auto;
+    max-width: none;
+  }
+}

@@ -113,7 +113,9 @@ test.each(STORED)(
     const report = await ok('/api/reports?range=7d')
     expect(
       report.byAgent.find((row: { agentId: string }) => row.agentId === 'coder'),
-    ).toMatchObject({ spendUsd: 0.5, runtime })
+    ).toMatchObject({ spendUsd: null, runtime })
+    // On the person's plan: counted among the coding agents, never as money spent.
+    expect(report.codingAgents.rows).toMatchObject([{ agentId: 'coder', runtime, usd: null }])
 
     // Its id stays taken, for both kinds of agent, while it is there and after it was removed.
     const taken = async () => {

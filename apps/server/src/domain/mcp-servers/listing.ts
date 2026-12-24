@@ -1,10 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
-import { listMcpTools, McpError } from '../../net/mcp-client.ts'
+import { isObject, listMcpTools, McpError } from '../../net/mcp-client.ts'
 import type { PinnedDeps } from '../../net/pinned-client.ts'
+import { isHeldBack } from '../connector-sign-in/google.ts'
+import { typedKeys, type ConnectorKeys, type McpKey } from '../connector-sign-in/keys.ts'
+import { signInStateOf } from '../connector-sign-in/store.ts'
 import type { Clock } from '../../runtimes/score/types.ts'
-import { mcpServerRow, mcpTarget, type McpSecrets, type McpServerRow } from './store.ts'
+import { mcpServerRow, type McpSecrets, type McpServerRow } from './store.ts'
 import { mcpToolsFor, saveMcpTools, usableTools, type McpToolForModel } from './tools.ts'
 
 // Asking a server for its tools: when a person tests it, and at the start of a turn when the last listing is old. The gate
@@ -24,22 +27,47 @@ export const RETRY_AFTER_MS = 60_000
 export async function listAndSave(
   { db, net, now }: { db: ScoreDb; net?: PinnedDeps | undefined; now: () => string },
   row: McpServerRow,
-  secret: string | null,
+  { target, secret }: McpKey,
 ): Promise<{ stored: boolean; leftOut: number }> {
-  const listed = await listMcpTools(mcpTarget(row, secret), new AbortController().signal, net)
-  const tools = usableTools(listed, secret)
+  const listed = await listMcpTools(target, new AbortController().signal, net)
+  // A tool of Google's that sends mail isn't one of this connector's: it is neither stored nor counted.
+  const offered = listed.filter(
+    (tool) =>
+      !(isObject(tool) && typeof tool['name'] === 'string' && isHeldBack(row.url, tool['name'])),
+  )
+  const tools = usableTools(offered, secret)
   const stored = db.tx((sqlite) => {
     const current = mcpServerRow(sqlite, row.id)
     if (current?.url !== row.url || current.secretSealed !== row.secretSealed) return false
     saveMcpTools(sqlite, row.id, tools, now())
     return true
   })
-  return { stored, leftOut: listed.length - tools.length }
+  return { stored, leftOut: offered.length - tools.length }
+}
+
+/** The same with the connector's own key. A sign-in whose time was over is renewed on the way. */
+export async function listWithKey(
+  deps: Parameters<typeof listAndSave>[0] & { keys: Pick<ConnectorKeys, 'withKey'> },
+  row: McpServerRow,
+): Promise<{ stored: boolean; leftOut: number }> {
+  const answer = await deps.keys.withKey(
+    row,
+    (key) =>
+      listAndSave(deps, row, key).catch((error: unknown) => {
+        if (key.signedIn && error instanceof McpError && error.code === 'token') return null
+        throw error
+      }),
+    (said) => said === null,
+  )
+  // `withKey` never answers with a refusal.
+  return answer!
 }
 
 export interface TurnToolsDeps {
   db: ScoreDb
   secrets: Pick<McpSecrets, 'open'>
+  /** Left out: no connector is signed in to. */
+  keys?: Pick<ConnectorKeys, 'withKey'> | undefined
   clock: Clock
   /** Told which server's tools a turn goes without, and why. No word of the server is in it. */
   leftOut(this: void, serverId: string, why: string): void
@@ -65,7 +93,8 @@ const Listed = z.object({
  * The tools an agent is shown in a turn, asked for at its start (RT.R3-9). A server whose last listing is older than five
  * minutes, or older than its settings, is listed first; one that doesn't answer in time is left out and never fails the turn.
  */
-export function createTurnTools({ db, secrets, clock, leftOut, net }: TurnToolsDeps) {
+export function createTurnTools(deps: TurnToolsDeps) {
+  const { db, secrets, keys = typedKeys(secrets), clock, leftOut, net } = deps
   const servers = new Map<string, Known>()
   const knownOf = (id: string): Known => {
     const known = servers.get(id) ?? { busy: null, listedAt: null, failed: null }
@@ -89,7 +118,10 @@ export function createTurnTools({ db, secrets, clock, leftOut, net }: TurnToolsD
         const at = Math.max(stored, knownOf(row.id).listedAt ?? -Infinity)
         const age = clock.now() - at
         // A time that is still to come says that the computer's clock was changed.
-        const fresh = age >= 0 && age < LISTING_MAX_AGE_MS && at >= Date.parse(row.updated_at)
+        // Nobody can ask it for its tools now. They stay in sight, and a call says that a person has to sign in again.
+        const waits = !['signed_in', null].includes(signInStateOf(sqlite, row.id))
+        const fresh =
+          waits || (age >= 0 && age < LISTING_MAX_AGE_MS && at >= Date.parse(row.updated_at))
         return { id: row.id, fresh }
       })
 
@@ -100,7 +132,7 @@ export function createTurnTools({ db, secrets, clock, leftOut, net }: TurnToolsD
       const row = mcpServerRow(db.sqlite, id)
       if (!row) return
       const now = () => new Date(at).toISOString()
-      const { stored } = await listAndSave({ db, net, now }, row, secrets.open(row))
+      const { stored } = await listWithKey({ db, net, now, keys }, row)
       if (stored) known.listedAt = at
       known.failed = null
     } catch (error) {

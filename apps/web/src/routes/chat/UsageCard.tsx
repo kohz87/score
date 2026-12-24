@@ -24,7 +24,7 @@ export function UsageCard({ card, fallback }: { card: UsageCardData; fallback: s
           <div className="bold-usage-block">
             <span className="bold-usage-kicker">THIS SESSION</span>
             <span>
-              {card.tokens ? <b>{card.tokens}</b> : 'No usage reported yet'}
+              {card.tokens ? <b>{card.tokens}</b> : 'Context size not reported'}
               {card.contextPercent !== null && (
                 <>
                   {' · context '}

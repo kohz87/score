@@ -173,6 +173,45 @@
   margin: 0;
 }
 
+[data-ui='bold'] .bold-connector-form h2 {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-connector-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s5);
+  margin: 0;
+  padding-left: 1.4em;
+}
+
+[data-ui='bold'] .bold-connector-steps > li > * + * {
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .bold-connector-steps label:not(.check) {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 560px;
+}
+
+[data-ui='bold'] .bold-connector-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .bold-connector-return > .lab {
+  flex: 1 0 100%;
+}
+
+[data-ui='bold'] .bold-connector-return > code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 [data-ui='bold'] .bold-connector-two {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -244,6 +283,12 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Hosts are long and have no spaces. */
+[data-ui='bold'] .bold-connector-leads {
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 

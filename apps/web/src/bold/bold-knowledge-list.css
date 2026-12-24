@@ -1,4 +1,4 @@
-/* The list column: search, folder chips, New note and Add file, then one line per note. */
+/* The list column: search, the ways to add something, and the lines of a list (the tree is in bold-knowledge-tree.css). */
 [data-ui='bold'] .bold-library-search {
   flex: none;
   display: flex;
@@ -29,98 +29,32 @@
   font-size: 14px;
 }
 
-[data-ui='bold'] .bold-knowledge-folders {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-knowledge-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] .bold-knowledge-chips.is-inside {
-  padding-left: var(--s3);
-  border-left: 1px solid var(--line);
-}
-
-[data-ui='bold'] .bold-knowledge-frow,
-[data-ui='bold'] .bold-knowledge-morefolders {
-  max-width: 100%;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: transparent;
-}
-
-[data-ui='bold'] .bold-knowledge-frow.is-on {
-  border-color: var(--muted);
-  background: var(--field);
-}
-
-[data-ui='bold'] .bold-knowledge-frow.is-path:not(.is-on) {
-  border-color: var(--muted);
-}
-
-[data-ui='bold'] .bold-knowledge-frow.is-drop {
-  outline: 2px dashed var(--ink);
-  outline-offset: 2px;
-}
-
-[data-ui='bold'] .bold-knowledge-folder,
-[data-ui='bold'] .bold-knowledge-morefolders,
-[data-ui='bold'] .bold-library-tools > button {
-  min-width: 0;
-  min-height: 32px;
-  padding: 0 var(--s3);
-  border-radius: 999px;
-  color: var(--ink2);
-  font-size: 13px;
-  font-weight: 500;
-}
-
-[data-ui='bold'] .bold-knowledge-folder {
-  border: 0;
-  background: transparent;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-[data-ui='bold'] .bold-knowledge-frow:is(.is-on, .is-path) .bold-knowledge-folder {
-  color: var(--ink);
-}
-
-[data-ui='bold'] .bold-knowledge-frow .bold-knowledge-fmenu {
-  margin-left: calc(-1 * var(--s2));
-}
-
 [data-ui='bold'] .bold-library-tools {
   flex: none;
   display: flex;
   align-items: center;
-  gap: var(--s2);
+  gap: 6px;
 }
 
 [data-ui='bold'] .bold-library-tools > button {
+  min-height: 32px;
   display: inline-flex;
   align-items: center;
-  gap: var(--s2);
+  gap: var(--s1);
+  padding: 0 10px;
   border: 1px solid var(--line);
+  border-radius: 999px;
   background: transparent;
   color: var(--ink);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 [data-ui='bold'] .bold-library-tools > .bold-knowledge-fmenu {
   margin-left: auto;
 }
 
-[data-ui='bold']
-  :is(.bold-library-tools > button, .bold-knowledge-morefolders, .bold-knowledge-frow):hover {
+[data-ui='bold'] .bold-library-tools > button:hover {
   background: var(--field);
 }
 
@@ -129,8 +63,7 @@
   cursor: not-allowed;
 }
 
-[data-ui='bold'] .bold-knowledge-list,
-[data-ui='bold'] .bold-library-results {
+[data-ui='bold'] .bold-knowledge-list {
   flex: 1;
   min-height: 0;
   display: flex;
@@ -144,10 +77,10 @@
   min-height: var(--btn-h);
   display: flex;
   align-items: center;
-  gap: var(--s3);
-  padding: 0 var(--s3);
+  gap: var(--s2);
+  padding: 0 10px;
   border: 0;
-  border-radius: var(--r-in);
+  border-radius: 10px;
   background: transparent;
   color: var(--ink2);
   font-size: 14px;
@@ -168,12 +101,11 @@
 
 [data-ui='bold'] .bold-knowledge-title {
   flex: 1 1 auto;
-  min-width: 40%;
+  min-width: 0;
 }
 
 [data-ui='bold'] .bold-knowledge-in {
-  flex: 0 1 auto;
-  min-width: 0;
+  display: block;
   color: var(--muted);
   font-size: 12px;
 }
@@ -200,7 +132,7 @@
   padding: 0;
 }
 
-[data-ui='bold'] .bold-library-results button {
+[data-ui='bold'] .bold-library-results li button {
   width: 100%;
   padding: var(--s2) var(--s3);
   border: 0;
@@ -213,7 +145,7 @@
   gap: var(--s1);
 }
 
-[data-ui='bold'] .bold-library-results button:hover {
+[data-ui='bold'] .bold-library-results li button:hover {
   background: var(--field);
 }
 
@@ -235,8 +167,7 @@
 }
 
 @media (min-width: 861px) {
-  [data-ui='bold'] .bold-knowledge-list,
-  [data-ui='bold'] .bold-library-results {
+  [data-ui='bold'] .bold-knowledge-list {
     overflow: auto;
     /* Room for the focus ring, which the scrolling box would cut. */
     margin: 0 calc(-1 * var(--s1)) calc(-1 * var(--s3));
@@ -245,13 +176,7 @@
 }
 
 @media (max-width: 860px), (pointer: coarse) {
-  [data-ui='bold']
-    :is(
-      .bold-knowledge-folder,
-      .bold-knowledge-morefolders,
-      .bold-library-tools > button,
-      .bold-knowledge-row
-    ) {
+  [data-ui='bold'] :is(.bold-library-tools > button, .bold-knowledge-row) {
     min-height: 44px;
   }
 

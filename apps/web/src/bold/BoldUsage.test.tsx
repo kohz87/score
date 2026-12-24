@@ -220,7 +220,7 @@ test('spend by agent sorts highest first and keeps each agent glyph', async () =
     return reportFixture(range, { byAgent: [...fixture.byAgent].reverse() })
   }
   open('/b/reports')
-  const card = await screen.findByRole('region', { name: 'Spend by agent' })
+  const card = await screen.findByRole('region', { name: 'By agent' })
   expect(
     [...card.querySelectorAll('.usage-spend-name')].map((name) => name.textContent?.trim()),
   ).toEqual(['Builder', 'Reviewer'])
@@ -231,7 +231,7 @@ test('spend by agent sorts highest first and keeps each agent glyph', async () =
   expect(
     [...card.querySelectorAll('.usage-spend-value')].map((value) => value.textContent),
   ).toEqual(['$22.40', '$9.30'])
-  const table = within(card).getByRole('table', { name: 'Spend by agent' })
+  const table = within(card).getByRole('table', { name: 'By agent' })
   expect(table.className).toContain('usage-sr-only')
   fireEvent.click(within(card).getByRole('button', { name: 'Show as table' }))
   expect(table.className).toContain('usage-table')
@@ -260,7 +260,7 @@ test('3.10.0: speed by agent shows medians and a dash where nothing was measured
   expect(cells(rows[2]!)).toEqual(['Reviewer', '—', '—', '0'])
 })
 
-test('a coding agent’s estimated or unknown spend is marked beside the figure', async () => {
+test('an estimated or unknown spend is marked beside the figure', async () => {
   reportForRange = (range) => {
     const fixture = reportFixture(range)
     const [builder, reviewer] = fixture.byAgent
@@ -272,13 +272,11 @@ test('a coding agent’s estimated or unknown spend is marked beside the figure'
     })
   }
   open('/b/reports')
-  const card = await screen.findByRole('region', { name: 'Spend by agent' })
+  const card = await screen.findByRole('region', { name: 'By agent' })
   expect(
     [...card.querySelectorAll('.usage-spend-value')].map((value) => value.textContent),
   ).toEqual(['$22.40 estimated', 'unknown'])
-  const rows = within(within(card).getByRole('table', { name: 'Spend by agent' })).getAllByRole(
-    'row',
-  )
+  const rows = within(within(card).getByRole('table', { name: 'By agent' })).getAllByRole('row')
   expect(rows[1]!.textContent).toContain('$22.40 estimated')
   expect(rows[2]!.textContent).toContain('unknown')
 })
@@ -296,7 +294,7 @@ test('a removed agent with nothing spent is left out; one that spent stays (3.7.
     })
   }
   open('/b/reports')
-  const card = await screen.findByRole('region', { name: 'Spend by agent' })
+  const card = await screen.findByRole('region', { name: 'By agent' })
   const names = [...card.querySelectorAll('.usage-spend-name')].map((name) =>
     name.textContent?.trim(),
   )
@@ -369,7 +367,7 @@ test('Custom range refuses a first day after the last day', async () => {
 
 test('the By agent table lists each agent with its figures', async () => {
   open('/b/reports')
-  const table = await screen.findByRole('table', { name: /^By agent$/ })
+  const table = await screen.findByRole('table', { name: 'Work by agent' })
   const headers = within(table)
     .getAllByRole('columnheader')
     .map((cell) => cell.textContent)
@@ -380,7 +378,7 @@ test('the By agent table lists each agent with its figures', async () => {
     'Median time',
     'First-time pass',
     'Cache hits',
-    'Spend',
+    'Cost',
   ])
   expect(within(table).getAllByRole('row').length).toBeGreaterThan(1)
   expect(within(table).getAllByText('Builder').length).toBeGreaterThan(0)
@@ -388,7 +386,7 @@ test('the By agent table lists each agent with its figures', async () => {
 
 test('a reviewer with no first-time figure reads "n/a, reviews"', async () => {
   open('/b/reports')
-  const table = await screen.findByRole('table', { name: /^By agent$/ })
+  const table = await screen.findByRole('table', { name: 'Work by agent' })
   const row = within(table)
     .getByRole('rowheader', { name: /Reviewer/ })
     .closest('tr')!
@@ -401,7 +399,7 @@ test('the By agent table has an Unknown agent row for unattributed runs', async 
     unattributed: { runs: 4, workingSec: 120 },
   })
   open('/b/reports')
-  const table = await screen.findByRole('table', { name: /^By agent$/ })
+  const table = await screen.findByRole('table', { name: 'Work by agent' })
   const row = within(table).getByRole('rowheader', { name: 'Unknown agent' }).closest('tr')!
   expect(within(row).getAllByRole('cell')[1]!.textContent).toBe('4')
 })
