@@ -157,10 +157,11 @@ test('recovery: systemd that cannot be read holds every open launch and the pers
     },
     { timeout: 15_000 },
   )
-  fake.hooks.showFails = false
   const signalsBefore = fake.signals.length
+  // Still unreadable: else Score may prove the end by itself before the person's release, and there is nothing to release.
   const released = await request('POST', '/api/coding-agents/coder/release', {})
   expect(released.statusCode, released.body).toBe(200)
+  fake.hooks.showFails = false
   const row = launchRow(seed.launchId)
   expect(row.held).toBe(0)
   // The projection is the journal's: a waiver is not an ended proof (re-review 2 #16).
