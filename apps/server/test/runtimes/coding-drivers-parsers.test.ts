@@ -220,8 +220,9 @@ test('antigravity: file, browser and plain tools map to frame details; unknown s
   const parser = createAntigravityParser()
   const lines = ['this is not json', ...fixtureLines('antigravity-unknown')]
   const unknown = lines.flatMap((line) => parser.parse(line))
-  expect(unknown.map((event) => event.kind)).toEqual(['session', 'text', 'result'])
-  expect(parser.stats).toEqual({ unknown: 2, malformed: 2 })
+  // A new kind of step is shown (RT.CC-8); a new kind of event is counted.
+  expect(unknown.map((event) => event.kind)).toEqual(['session', 'tool_start', 'text', 'result'])
+  expect(parser.stats).toEqual({ unknown: 1, malformed: 2 })
 })
 
 test('antigravity: a failed result carries the CLI’s words, an unknown status is still a failure', () => {
