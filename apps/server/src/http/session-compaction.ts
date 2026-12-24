@@ -7,9 +7,11 @@ import {
   type SessionCompacted,
   type SessionContext,
 } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
 import type { FastifyInstance, preHandlerHookHandler, onSendHookHandler } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { strangersReached } from '../domain/connector-sign-in/strangers.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
 import { HttpError } from '../errors.ts'
@@ -53,30 +55,39 @@ export function registerSessionCompactionRoutes(
   const compactions = new Map<string, number>()
   const cache = new Map<string, { at: number; stamp: string; value: SessionContext }>()
 
-  /** The summary as a memory note. Never throws: the compaction itself already happened. */
+  /** What may stand in a memory note: nothing of a conversation that words of strangers reached, or that nobody knows. */
+  const mayRemember = (sqlite: DatabaseSync, agentId: string, sessionId: string): boolean => {
+    const jobId = sessionOwner(sqlite, agentId, sessionId)?.jobId ?? null
+    return jobId !== null && !strangersReached(sqlite, { jobId })
+  }
+
+  /** The summary as a memory note. `held`: it may not become one. Never throws: the compaction itself already happened. */
   async function writeMemoryNote(input: {
     agentId: string
     roomId: string
     sessionId: string
     summary: string | undefined
-  }): Promise<string | null> {
+  }): Promise<{ path: string | null; held?: true }> {
     const vault = deps.knowledge
-    if (!vault || !input.summary?.trim()) return null
+    if (!vault || !input.summary?.trim()) return { path: null }
     try {
-      if (!vault.memoryNotes()) return null
+      if (!vault.memoryNotes()) return { path: null }
+      if (!db.read((sqlite) => mayRemember(sqlite, input.agentId, input.sessionId)))
+        return { path: null, held: true }
       const room = db.read((sqlite) =>
         sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(input.roomId),
       ) as { name: string } | undefined
-      return await saveMemoryNote(vault, {
+      const path = await saveMemoryNote(vault, {
         agentId: input.agentId,
         roomName: room?.name ?? 'Room',
         sessionId: input.sessionId,
         summary: input.summary,
         now: clock(),
       })
+      return { path }
     } catch (error) {
       app.log.warn({ err: error }, 'Couldn’t save a compaction summary as a memory note')
-      return null
+      return { path: null }
     }
   }
 
@@ -207,7 +218,7 @@ export function registerSessionCompactionRoutes(
           sessionId: hermesSession,
           ...(body.keepRecent === undefined ? {} : { keepRecent: body.keepRecent }),
         })
-        const memoryNote =
+        const saved =
           result.status === 'compacted'
             ? await writeMemoryNote({
                 agentId,
@@ -215,7 +226,7 @@ export function registerSessionCompactionRoutes(
                 sessionId,
                 summary: result.summary,
               })
-            : null
+            : { path: null }
         event =
           result.status === 'compacted'
             ? {
@@ -224,7 +235,8 @@ export function registerSessionCompactionRoutes(
                 reason: null,
                 before: result.before,
                 after: result.after,
-                memoryNote,
+                memoryNote: saved.path,
+                ...(saved.held && { memoryHeld: true }),
               }
             : result.status === 'nothing'
               ? { ...base, status: 'nothing', reason: null, before: null, after: null }

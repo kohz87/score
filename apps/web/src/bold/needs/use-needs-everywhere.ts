@@ -8,6 +8,8 @@ import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { useAsks } from '../code/asks-queries.ts'
+import { useEndedSignIns } from '../connectors/sign-in-queries.ts'
+import type { EndedSignIn } from '../connectors/sign-in-model.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
 import { isEveryoneRoom } from '../room/room-model.ts'
 import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
@@ -19,6 +21,8 @@ export type NeedsEverywhere = {
   sections: NeedsSection[]
   /** What waits in Code. */
   asks: CodeAsk[]
+  /** Connectors that wait for a new sign-in. */
+  signIns: EndedSignIn[]
   /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
   /** Every source has answered. */
@@ -62,6 +66,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const workflows = useStreamQuery(workflowRunsQuery)
   const fence = useFence()
   const code = useAsks()
+  const signIns = useEndedSignIns()
   const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.
@@ -144,16 +149,19 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   return {
     sections,
     asks,
-    total,
+    signIns: signIns.ended,
+    total: total + signIns.ended.length,
     ready:
       jobsKnown &&
       !fence.isPending &&
       !code.isPending &&
+      !signIns.isPending &&
       reads.every((read) => read.status === 'success'),
     // A chat with no jobs after the read finished is a failed read, not an empty chat.
     incomplete:
       fence.isError ||
       code.isError ||
+      signIns.isError ||
       code.data?.hidden === true ||
       unread > 0 ||
       reads.some((read) => read.status === 'error') ||

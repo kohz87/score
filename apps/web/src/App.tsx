@@ -21,6 +21,7 @@ import { BoldSharedBrowserPage } from './bold/shared-browser/BoldSharedBrowserPa
 import { BoldScreensPage } from './bold/BoldScreens.tsx'
 import { BoldReportsPage } from './bold/BoldReports.tsx'
 import { BoldConnectors } from './bold/connectors/BoldConnectors.tsx'
+import { SignedIn } from './bold/connectors/SignedIn.tsx'
 import { movedPath } from './bold/workflows/old-links.ts'
 import { WorkflowRuns } from './bold/workflows/WorkflowRuns.tsx'
 
@@ -144,6 +145,7 @@ export const appRoutes: RouteObject[] = [
           // Decision 190: Reports and Connectors are rail pages of their own.
           { path: 'reports', Component: BoldReportsPage },
           { path: 'connectors', Component: BoldConnectors },
+          { path: 'connectors/signed-in', Component: SignedIn },
           {
             path: 'settings/usage',
             loader: ({ request }) => redirect(keepAll(request, '/b/reports')),

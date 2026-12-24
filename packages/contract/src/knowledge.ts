@@ -345,6 +345,8 @@ export const BridgeKnowledgeTagRequestSchema = z.object({
 })
 export const BridgeKnowledgeSearchResponseSchema = z.object({
   items: z.array(KnowledgeSearchHitSchema).max(200),
+  /** Set when a hit holds words of strangers. */
+  notice: z.string().optional(),
 })
 export const BridgeKnowledgeReadResponseSchema = z.object({
   path: z.string(),

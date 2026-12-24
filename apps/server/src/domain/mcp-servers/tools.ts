@@ -7,6 +7,8 @@ import { endGrants } from '../../runtimes/score/grants.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
 import type { McpToolName } from '../../runtimes/score/tools/names.ts'
 import type { CheckedCall } from '../../runtimes/score/tools/types.ts'
+import { isHeldBack } from '../connector-sign-in/google.ts'
+import { signInStateOf } from '../connector-sign-in/store.ts'
 import { holdsMcpSecret, mcpAddress } from './store.ts'
 
 // The tools a server listed last, and what the person said about each (RT-runtime.md 7.2 row 8). What a person allows is one
@@ -163,13 +165,14 @@ export function setMcpToolLevel(
 
 /**
  * What the gate has to know about a call, read now (`GateFacts.mcp`). `unknown`: the server is gone or elsewhere, or the tool
- * isn't the one the model was shown. `off`: this agent may not use it.
+ * isn't the one the model was shown. `off`: this agent may not use it. `sign_in`: a person has to sign in first, so nobody is
+ * asked about a call that can't work.
  */
 export function mcpLevel(
   sqlite: DatabaseSync,
   agentId: string,
   call: Omit<Extract<CheckedCall, { tool: 'mcp' }>, 'tool' | 'args'>,
-): McpToolLevel | 'unknown' {
+): McpToolLevel | 'unknown' | 'sign_in' {
   const row = sqlite
     .prepare(
       `SELECT t.level, s.url, EXISTS (SELECT 1 FROM mcp_server_agents a WHERE a.server_id = s.id AND a.agent_id = ?) AS ticked
@@ -182,7 +185,9 @@ export function mcpLevel(
     .object({ level: McpToolLevelSchema, url: z.string(), ticked: z.literal([0, 1]) })
     .parse(row)
   if (mcpAddress(url) !== call.address) return 'unknown'
-  return ticked === 1 ? level : 'off'
+  if (ticked !== 1 || level === 'off' || isHeldBack(url, call.name)) return 'off'
+  const signIn = signInStateOf(sqlite, call.serverId)
+  return signIn === null || signIn === 'signed_in' ? level : 'sign_in'
 }
 
 export interface McpToolForModel extends McpToolName {
@@ -200,8 +205,9 @@ export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForMo
        ORDER BY s.id, t.name`,
     )
     .all(agentId)
-    .map((row) => {
-      const tool = ForModel.parse(row)
+    .map((row) => ForModel.parse(row))
+    .filter(({ url, name }) => !isHeldBack(url, name))
+    .map((tool) => {
       return {
         serverId: tool.id,
         address: mcpAddress(tool.url),

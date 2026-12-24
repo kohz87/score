@@ -180,7 +180,7 @@ export function registerBridgeRoutes(app: FastifyInstance, deps: BridgeDeps): vo
   }
   if (deps.outbox) registerBridgeDecisionRoutes(app, { outbox: deps.outbox, clock, authenticate })
   if (deps.rewind) registerBridgeCommandRoutes(app, { broker: deps.rewind, authenticate })
-  if (deps.knowledge) registerBridgeKnowledgeRoutes(app, { api: deps.knowledge, authenticate })
+  if (deps.knowledge) registerBridgeKnowledgeRoutes(app, { api: deps.knowledge, db, authenticate })
   registerBridgeExchangeRoutes(app, { db, authenticate, clock })
 
   app.post(

@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import { LEVELS, toolNote } from './connector-model.ts'
+import { waitsForPerson } from './sign-in-model.ts'
 import { ConnectorReading } from './ConnectorReading.tsx'
 import { newerTool, setToolLevel, useKeepConnector } from './connector-queries.ts'
 
@@ -58,7 +59,11 @@ export function ConnectorTools({ server }: { server: McpServer }) {
     >
       <h3 id="connector-tools-title">Tools</h3>
       {server.tools.length === 0 && (
-        <p className="muted">None listed yet. Press Test to read the server’s list.</p>
+        <p className="muted">
+          {waitsForPerson(server)
+            ? 'None listed yet. They come when you are signed in.'
+            : 'None listed yet. Press Test to read the server’s list.'}
+        </p>
       )}
       <ConnectorReading server={server} />
       <ul className="bold-connector-tool-list">
