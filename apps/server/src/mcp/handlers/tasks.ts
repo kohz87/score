@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
-import { carryStrangers } from '../../domain/connector-sign-in/strangers.ts'
+import { carryStrangers, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
+import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
@@ -175,7 +176,14 @@ const create: OwnTool<NewAgentTask> = {
           (assignee === undefined
             ? turn.role !== 'direct'
             : roomMembers(sqlite, turn.roomId).includes(assignee))
-        const wanted = here && turn.leads && assignee !== undefined
+        // The main agent's own rule for giving work out: also a job it leads starts nothing by itself then.
+        const rules = rulesFor(sqlite, agentId)
+        const rule = rules?.give ?? 'do'
+        if (rule === 'never')
+          throw new HttpError(403, 'rule_never', 'The person’s rule is that you give out no work.')
+        // After words from outside its work waits for the person here too, as with `tasks.give`: they may be what asks for it.
+        const held = rule !== 'do' || (rules !== null && outsideReached(sqlite, reachedBy(caller)))
+        const wanted = here && turn.leads && assignee !== undefined && !held
         const from = wanted ? workOrigin(sqlite, turn) : 'person'
         const { task, drafts } = createTask(
           sqlite,

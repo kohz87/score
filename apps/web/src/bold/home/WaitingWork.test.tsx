@@ -11,7 +11,10 @@ const TITLE = `Slow search ${'and a long title '.repeat(12)}to its end`
 const waiting = (change: object = {}) =>
   task({ title: TITLE, column: 'planned', hermesStatus: 'todo', ...change })
 beforeEach(() => {
-  server.home = { ...mainIs('lead'), passed: [{ taskId: 't1', messageId: 'm1', held: true }] }
+  server.home = {
+    ...mainIs('lead'),
+    passed: [{ taskId: 't1', messageId: 'm1', held: true, byRule: false }],
+  }
   server.tasks = [waiting()]
   detail('Look at <!-- hidden --> the \u202eindex.')
 })
@@ -39,6 +42,17 @@ test('it says that it waits, shows the whole title and, on demand, the whole tex
   // What a page would hide, and what turns the text round, is written out.
   const text = await within(one).findByText(/Look at <!-- hidden --> the/)
   expect(text.textContent).toBe('Look at <!-- hidden --> the \\u{202e}index.')
+})
+
+test('it says so when the person’s own rule makes it wait, and not that words came from outside', async () => {
+  server.home = {
+    ...mainIs('lead'),
+    passed: [{ taskId: 't1', messageId: 'm1', held: true, byRule: true }],
+  }
+  openApp('/b/home')
+  const one = await card()
+  expect(one.textContent).toContain('Your rules say to ask you before work is given out.')
+  expect(one.textContent).not.toContain('words from the web')
 })
 
 test('two presses start it once; then it is a card like the others', async () => {
@@ -100,7 +114,10 @@ test('a lost answer keeps the press: sent again it is the same one', async () =>
 })
 
 test('one that the person put back says so too, without a reason that isn’t true; one that waits for a task has no Start', async () => {
-  server.home = { ...mainIs('lead'), passed: [{ taskId: 't1', messageId: 'm1', held: false }] }
+  server.home = {
+    ...mainIs('lead'),
+    passed: [{ taskId: 't1', messageId: 'm1', held: false, byRule: false }],
+  }
   openApp('/b/home')
   const one = await card()
   expect(one.textContent).toContain('Waits for you')

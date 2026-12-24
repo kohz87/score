@@ -1,8 +1,10 @@
 import { expect, test } from 'vitest'
+import { setRule } from '../../src/domain/main-agent/rules.ts'
+import { RULE_IS_NEVER } from '../../src/telegram/approval-text.ts'
 import { DECIDED } from '../../src/telegram/press.ts'
 import { PASSWORD, rowsOf, start, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
-import { connect, link, ME, ROOT, said, setting, there } from './telegram-helpers.ts'
+import { approvals, connect, link, ME, ROOT, said, setting, there } from './telegram-helpers.ts'
 
 /** Linked, with a worker's chat picked; `on`: approvals are answered there. */
 async function withWorker(on: boolean): Promise<Joined> {
@@ -97,3 +99,43 @@ test('after the switch is off, or the question is another one, a button decides 
   expect(there(joined).pressesAnswered[1]).toContain('The question has changed')
   expect(deliveries(joined)).toEqual([])
 }, 30_000)
+
+test.each([true, false])(
+  'NEW U5-1z: with its rule on Never by now, Approve on the phone runs nothing and nobody says it was allowed (Score had heard of the change: %s)',
+  async (heard) => {
+    const joined = await withWorker(true)
+    const [worker] = rowsOf(joined, "SELECT id FROM agent_profiles WHERE id LIKE 'worker-%'")
+    const agentId = String(worker!['id'])
+    await joined.api('PUT', '/api/home/main', { agentId })
+    ask(joined)
+    const card = { ...(await waits(joined)) }
+    const change = { agentId, kind: 'draft', rule: 'never' } as const
+    if (heard) await joined.api('PUT', '/api/home/rules', change)
+    // As in the moment when the press crosses the change.
+    else
+      joined.server.db.tx(
+        (sqlite) => void setRule(sqlite, { ...change, verified: false }, new Date().toISOString()),
+      )
+    if (heard) await said(joined, ({ id, edited }) => id === card.id && edited)
+    there(joined).press(ME, card.id, card.buttons[0]!.data)
+    await until(() => there(joined).pressesAnswered.length === 1)
+    expect(there(joined).pressesAnswered).toEqual([RULE_IS_NEVER])
+    const after = await said(joined, ({ id, edited }) => id === card.id && edited)
+    expect(after.text).toContain(RULE_IS_NEVER)
+    expect(after.buttons).toEqual([])
+    const [approval] = await approvals(joined)
+    expect(approval).toMatchObject({ closedReason: 'rule_never', decision: null })
+    expect(
+      rowsOf(
+        joined,
+        `SELECT 1 FROM score_tool_runs t JOIN runs r ON r.id = t.run_id WHERE r.profile = '${agentId}'`,
+      ),
+    ).toEqual([])
+    expect(
+      there(joined)
+        .sent.map(({ text }) => text)
+        .join('\n'),
+    ).not.toContain('You allowed')
+  },
+  30_000,
+)

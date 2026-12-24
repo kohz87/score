@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { ExchangePauseReason, MessagePart } from '@score/contract'
+import { ACTION_NAMES, type ExchangePauseReason, type MessagePart } from '@score/contract'
 import { agentAdmits } from './agent-lifecycle.ts'
 import { jobLimitFor } from './exchanges/budget.ts'
+import { rulesFor } from './main-agent/rules.ts'
 import { reserveMessageRun, type MessageRun } from './message-runs-turns.ts'
 import { parseMessage } from './parse.ts'
 import { handoffTargets } from './routing.ts'
@@ -15,7 +16,8 @@ const REACHED: Partial<Record<ExchangePauseReason, string>> = {
 
 /**
  * The hand-offs of a reply in a room that still routes by @mention. Only Stop and what the person set for the job end such a
- * talk (decision 197); the second says so under the reply.
+ * talk (decision 197); the second says so under the reply. A mention passes no gate, so the main agent's rule for giving work out
+ * is asked here: with “Ask me” nobody could be asked, and the person mentions the agent themselves.
  */
 export function handOn(
   sqlite: DatabaseSync,
@@ -28,6 +30,14 @@ export function handOn(
   const { mentions } = parseMessage(text, mapping.agents)
   for (const agentId of handoffTargets(mapping.agent_id, mentions)) {
     if (!agentAdmits(sqlite, agentId)) continue
+    const rule = rulesFor(sqlite, mapping.agent_id)?.give ?? 'do'
+    if (rule !== 'do')
+      return [
+        {
+          kind: 'text',
+          text: `Not handed on to @${agentId}: your rule for “${ACTION_NAMES.give}” is “${rule === 'ask' ? 'Ask me' : 'Never'}”.`,
+        },
+      ]
     // Before each one: those queued a moment ago count too.
     const limit = mapping.job_id ? jobLimitFor(sqlite, mapping.job_id) : null
     if (limit)

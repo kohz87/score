@@ -94,7 +94,8 @@ test.each(TURNED_OFF)(
     const offered: ('claude-code' | 'codex')[] = ['claude-code', 'codex']
     await rebootWith({ locator: new CliLocator({ fakeCli: record.script, cacheMs: 0, offered }) })
     await say(`@${agent} [fixture:slow] first`)
-    const turnsStarted = () => record.started().filter((args) => !args.includes('--version'))
+    const turnsStarted = () =>
+      record.started().filter((args) => !args.includes('--version') && !args.includes('--help'))
     await vi.waitFor(() => expect(turnsStarted()).toHaveLength(1), { timeout: 15_000 })
     await say(`@${agent} second`)
     offered.splice(0, offered.length, 'codex')

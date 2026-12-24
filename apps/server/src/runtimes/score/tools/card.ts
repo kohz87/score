@@ -1,5 +1,6 @@
 import type { CommandCheck } from '../../../domain/engine/command-check/types.ts'
 import { coversOneCommand, UNREADABLE } from './grant-scope.ts'
+import type { Covers } from './gate-rules.ts'
 import { hostKeyOf } from './host-key.ts'
 import { CARD_MAX_BYTES } from './limits.ts'
 import type { CheckedCall, Place } from './types.ts'
@@ -10,8 +11,8 @@ export interface CardText {
   title: string
   command: string
   description: string
-  /** What "for this session" covers. */
-  grant: string
+  /** What "for this session" covers. Null: the person is asked each time. */
+  grant: string | null
 }
 
 export type Shown =
@@ -196,6 +197,12 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
   }
 }
 
+function coveredBy(covers: Exclude<Covers, 'once'>, usual: () => string): string {
+  if (covers === 'usual') return usual()
+  if (covers === 'this') return 'Exactly this command'
+  return `Every command that runs ${covers.programs.map((name) => `“${name}”`).join(' and ')} and nothing else that asks, in this job`
+}
+
 /**
  * `command` is escaped but not redacted. The row and the card get the text of `shownCompletely(callText(call), …)` instead,
  * which is this one with its secrets hidden. `keys` are the warnings of the decision, for what a grant covers.
@@ -205,6 +212,7 @@ export function cardText(
   place: Place,
   reason: string,
   keys: readonly string[],
+  covers: Covers = 'usual',
 ): CardText {
   // What a desk may reach is not the agent's network, and it sees no folder.
   const where =
@@ -217,7 +225,10 @@ export function cardText(
     title: titleOf(call, place),
     command: escapeUnseen(callText(call)),
     description: escapeUnseen(`${reason}${limit}`),
-    grant: escapeUnseen(`${covered(call, place, reason, keys)} (${where})`),
+    grant:
+      covers === 'once'
+        ? null
+        : escapeUnseen(`${coveredBy(covers, () => covered(call, place, reason, keys))} (${where})`),
   }
 }
 

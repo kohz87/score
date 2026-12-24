@@ -302,7 +302,7 @@ export function MeterView({
               {compaction.memorySuggested && (
                 <>
                   {' '}
-                  {name} read the web in this chat, so its summary waits for you with{' '}
+                  This chat holds words from outside, so {name}’s summary waits for you with{' '}
                   <Link to={`/b/agents/${encodeURIComponent(agentId)}#agent-memory`}>
                     what it remembers
                   </Link>

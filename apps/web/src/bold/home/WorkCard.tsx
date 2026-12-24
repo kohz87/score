@@ -19,11 +19,13 @@ export function Mark({ mark }: { mark: WorkLook['mark'] }) {
 export function WorkCard({
   task,
   held,
+  byRule,
   agents,
   say,
 }: {
   task: TaskSummary
   held: boolean
+  byRule: boolean
   agents: AgentSummary[]
   say: (text: string) => void
 }) {
@@ -38,7 +40,7 @@ export function WorkCard({
   if (waits)
     return (
       <WaitingWork
-        {...{ task, held, agents, say }}
+        {...{ task, held, byRule, agents, say }}
         onStarted={() => {
           started.current = true
         }}

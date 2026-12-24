@@ -2,13 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
-import {
-  meetStrangers,
-  STRANGERS_SAID,
-  type StrangerWords,
-} from '../connector-sign-in/strangers.ts'
+import { meetStrangers, type StrangerWords } from '../connector-sign-in/strangers.ts'
 import { reserveMessageRun } from '../message-runs-turns.ts'
-import { webReached } from '../score-agents/web-words.ts'
 import { joinsRooms } from '../room-agents.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
 import { wasRemoved } from '../score-tasks/ending.ts'
@@ -97,13 +92,8 @@ export function tellGiver(sqlite: DatabaseSync, chainId: string, now: string): D
       ...(job === null ? [] : [{ kind: 'job' as const, id: job }]),
     ]
   })
-  const strange = meetStrangers(sqlite, { jobId: first.jobId }, things)
-  // The same for the web. What this turn then gives out waits for the person.
-  const web = sqlite.prepare('UPDATE passed_tasks SET web = 1 WHERE task_id = ?')
-  for (const { taskId } of news) {
-    const { job_id: job } = needTask(sqlite, taskId)
-    if (job !== null && webReached(sqlite, job)) web.run(taskId)
-  }
+  // What this turn then gives out waits for the person.
+  const outside = meetStrangers(sqlite, { jobId: first.jobId }, things)
   const last = news.at(-1)!
   reserveMessageRun(
     sqlite,
@@ -116,7 +106,7 @@ export function tellGiver(sqlite: DatabaseSync, chainId: string, now: string): D
       input: [
         TOLD_HEAD,
         ...news.map((one) => partOf(sqlite, one)),
-        ...(strange ? [STRANGERS_SAID] : []),
+        ...(outside === null ? [] : [outside]),
         FOOT,
       ].join('\n\n'),
       agents: [first.agentId],

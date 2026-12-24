@@ -193,6 +193,17 @@ export function mcpLevel(
   return signIn === null || signIn === 'signed_in' ? level : 'sign_in'
 }
 
+/** What the server says of the tool: whether it only reads. Null: nothing. */
+export function saysReadOnly(
+  sqlite: DatabaseSync,
+  call: Pick<Extract<CheckedCall, { tool: 'mcp' }>, 'serverId' | 'name'>,
+): boolean | null {
+  const hint = sqlite
+    .prepare('SELECT read_only_hint AS hint FROM mcp_server_tools WHERE server_id = ? AND name = ?')
+    .get(call.serverId, call.name)?.['hint']
+  return typeof hint === 'number' ? hint === 1 : null
+}
+
 /** A program that a person hasn't approved as it is now. */
 export const waitsForApproval = (sqlite: DatabaseSync, at: { id: string; url: string }): boolean =>
   isProgram(at) && programRow(sqlite, at.id)?.approved !== true

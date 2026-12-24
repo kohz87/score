@@ -8,6 +8,7 @@ const CLOSED: Record<ApprovalClosedReason, string> = {
   stopped: 'The agent was stopped before an answer',
   restarted: 'Score restarted before an answer',
   settings_changed: 'The agent’s settings changed before an answer',
+  rule_never: 'Your rule for this is “Never” now, so it wasn’t done',
   run_ended: 'The agent’s turn ended before an answer',
   cancelled: 'Something went wrong in Score before an answer',
 }
@@ -17,6 +18,7 @@ export function endedWords(approval: Approval): string {
   const { closedReason, decision, delivery, status } = approval
   if (delivery === 'unknown' || status === 'unknown')
     return 'Score doesn’t know whether an answer arrived'
+  if (closedReason === 'rule_never') return CLOSED.rule_never
   if (delivery === 'not_pending') return 'It was no longer waiting when you answered'
   if (closedReason) return CLOSED[closedReason]
   if (decision?.by === 'timeout' || status === 'expired') return CLOSED.expired

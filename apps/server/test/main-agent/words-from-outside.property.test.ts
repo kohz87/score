@@ -1,8 +1,10 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { noteStrangers } from '../../src/domain/connector-sign-in/strangers.ts'
+import type { ActionRule } from '@score/contract'
 import { chooseMain } from '../../src/domain/main-agent/main.ts'
-import { PASSED_PER_MESSAGE } from '../../src/domain/main-agent/passed.ts'
+import { PASSED_PER_MESSAGE, passedIn } from '../../src/domain/main-agent/passed.ts'
+import { setRule } from '../../src/domain/main-agent/rules.ts'
 import { unwantTask } from '../../src/domain/score-tasks/store.ts'
 import { HttpError } from '../../src/errors.ts'
 import type { Running } from '../domain/exchange-harness.ts'
@@ -10,7 +12,7 @@ import { TEAM } from '../score/tasks-at-work-helpers.ts'
 import { homeWorld } from './helpers.ts'
 
 // RT.U5-1: who can give work out, how much, and what of it starts by itself, in any order of the person's messages, the web, mail,
-// results, restarts and Start. The test keeps its own account of which chats words from outside have reached.
+// results, restarts, Start and the person's rule for giving work out. The test keeps its own account of which chats words from outside have reached.
 
 const nth = fc.nat({ max: 7 })
 const of = <T extends string>(name: T) => fc.constant(name)
@@ -28,6 +30,7 @@ const op = fc.oneof(
       times: fc.constantFrom(1, 1, 2, 12),
     }),
   },
+  { weight: 4, arbitrary: fc.record({ do: of('make'), to: fc.constantFrom(...TEAM) }) },
   { weight: 2, arbitrary: fc.record({ do: of('web'), i: nth }) },
   { weight: 2, arbitrary: fc.record({ do: of('mail'), i: nth }) },
   { weight: 12, arbitrary: fc.record({ do: of('end'), i: nth, good: fc.boolean() }) },
@@ -35,9 +38,22 @@ const op = fc.oneof(
   { weight: 1, arbitrary: fc.record({ do: of('skip'), i: nth }) },
   { weight: 2, arbitrary: fc.record({ do: of('act'), i: nth, action: fc.constantFrom('request_changes', 'reopen', 'restart', 'archive', 'schedule', 'unblock') }) }, // prettier-ignore
   { weight: 1, arbitrary: fc.record({ do: of('main'), on: fc.boolean() }) },
+  { weight: 2, arbitrary: fc.record({ do: of('rule'), rule: fc.constantFrom<ActionRule[]>('do', 'do', 'ask', 'never') }) }, // prettier-ignore
   { weight: 3, arbitrary: fc.record({ do: of('crash'), left: fc.integer({ min: 1, max: 4 }), stored: fc.boolean() }) }, // prettier-ignore
 )
-const met = { free: 0, held: 0, started: 0, byResult: 0, inTelling: 0, refused: 0, limited: 0 }
+const met = {
+  free: 0,
+  held: 0,
+  started: 0,
+  byResult: 0,
+  inTelling: 0,
+  refused: 0,
+  limited: 0,
+  byRule: 0,
+  never: 0,
+  made: 0,
+  madeHeld: 0,
+}
 
 test('after words from outside only the person starts what is given out; before them it starts by itself', async () => {
   await fc.assert(
@@ -52,6 +68,7 @@ test('after words from outside only the person starts what is given out; before 
       const started = new Set<string>()
       const touched = new Set<string>()
       let isMain = true
+      let rule: ActionRule = 'do'
       let steps = 0
       let seenTold = 0
       const at = <T>(list: T[], i: number): T | undefined => list[i % Math.max(1, list.length)]
@@ -100,14 +117,25 @@ test('after words from outside only the person starts what is given out; before 
         const may = isMain && turn.agentId === 'lead' && job === w.home.jobId
         const made = await w.give(turn, args)
         if (typeof made === 'string') {
+          if (may && rule === 'never') {
+            expect(made).toBe('rule_never')
+            met.never += 1
+            return
+          }
           if (may) expect(made).toBe('rate_limited')
           else expect(made).toBe('not_main')
           met[may ? 'limited' : 'refused'] += 1
           return
         }
         expect(may, 'only the main agent, only on Home').toBe(true)
-        const held = outside.has(job)
+        expect(rule).not.toBe('never')
+        const held = outside.has(job) || rule === 'ask'
         expect(made).toMatchObject({ startsByItself: !held })
+        // Words from outside are the reason that counts, whatever the rule says.
+        const byRule = held && !outside.has(job)
+        const shown = passedIn(sqlite, job).find(({ taskId }) => taskId === made.id)
+        if (shown) expect(shown).toMatchObject({ held, byRule })
+        if (byRule) met.byRule += 1
         given.set(made.id, { held, chain })
         met[held ? 'held' : 'free'] += 1
         if (held && input.startsWith('This is what came of')) met.inTelling += 1
@@ -122,6 +150,27 @@ test('after words from outside only the person starts what is given out; before 
             const giver = one.home ? w.leads() : turn
             for (let n = 0; giver && n < one.times; n += 1)
                 await giveOut(giver, { title: 'Look', agentId: one.to, ...(one.room ? { roomId: one.room } : {}) }) // prettier-ignore
+          } else if (one.do === 'make') {
+            const maker = w.active().find((one) => one.agentId === 'lead' && turnRow(one).job !== w.home.jobId) // prettier-ignore
+            if (maker) {
+              const { job } = turnRow(maker)
+              // For this moment the chat's ordinary talk is a job that it leads.
+              const leads = (yes: boolean) =>
+                sqlite.prepare("UPDATE jobs SET is_default = ?, state = 'open' WHERE id = ?").run(yes ? 0 : 1, job) // prettier-ignore
+              leads(true)
+              const made = await w.make(maker, { title: 'Look', assignee: one.to })
+              leads(false)
+              if (made === 'rate_limited') expect(given.size).toBeGreaterThanOrEqual(20)
+              else if (typeof made === 'string')
+                expect([made, isMain, rule]).toEqual(['rule_never', true, 'never'])
+              else {
+                const held = isMain && (rule === 'ask' || outside.has(job))
+                expect(made.startsByItself).toBe(!held)
+                // Nobody counts these against a message of the person.
+                given.set(made.id, { held, chain: made.id })
+                met[held ? 'madeHeld' : 'made'] += 1
+              }
+            }
           } else if (one.do === 'web' && turn) {
             // As the engine stores a step: before the tool runs.
             sqlite
@@ -160,6 +209,12 @@ test('after words from outside only the person starts what is given out; before 
           } else if (one.do === 'main') {
             isMain = one.on
             w.db.tx((tx) => chooseMain(tx, one.on ? 'lead' : null, w.tick()))
+          } else if (one.do === 'rule') {
+            // It holds for this agent, also while another one or nobody is the main agent.
+            if (isMain) {
+              rule = one.rule
+              w.db.tx((tx) => setRule(tx, { agentId: 'lead', kind: 'give', rule, verified: false }, w.tick())) // prettier-ignore
+            }
           } else if (one.do === 'crash') await w.crash(one.left, one.stored)
           await w.wake()
           hear()

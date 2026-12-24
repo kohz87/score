@@ -63,7 +63,7 @@ export function HomeChat({
   })
   const runEffort = useEffortChat(room.id, 'direct', agents, say)
   const held = useMemo(
-    () => new Set(home.passed.filter((one) => one.held).map(({ taskId }) => taskId)),
+    () => new Map(home.passed.filter((one) => one.held).map((one) => [one.taskId, one.byRule])),
     [home.passed],
   )
   const work = useMemo(() => workByReply(home.passed, tasks ?? []), [home.passed, tasks])
@@ -106,6 +106,7 @@ export function HomeChat({
                           key={task.id}
                           {...{ task, agents, say }}
                           held={held.has(task.id)}
+                          byRule={held.get(task.id) === true}
                         />
                       )),
                     }

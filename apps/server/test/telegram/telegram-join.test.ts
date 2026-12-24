@@ -58,7 +58,7 @@ test('an album is one message; a document marks its chat, and so does what was p
     { kind: 'document', name: 'one.txt' },
     { kind: 'document', name: 'two.txt' },
   ])
-  expect(rowsOf(joined, 'SELECT kind, id FROM stranger_words')).toContainEqual({
+  expect(rowsOf(joined, 'SELECT kind, id FROM outside_words')).toContainEqual({
     ...{ kind: 'job', id: message['job_id'] },
   })
 })
@@ -81,7 +81,7 @@ test('own words with a forward right after them are one message, and only the ow
     String(message['id']),
   )
   expect(runs).toEqual([{ agent_id: 'helper' }])
-  expect(rowsOf(joined, 'SELECT id FROM stranger_words')).toContainEqual({ id: message['job_id'] })
+  expect(rowsOf(joined, 'SELECT id FROM outside_words')).toContainEqual({ id: message['job_id'] })
 })
 
 test('an edit in Score leaves what was passed on as it is: marked, and naming nobody', async () => {

@@ -77,6 +77,96 @@ test('with the keyboard: a name in front reaches that agent, whose answer stands
   await page.context().close()
 })
 
+const waiting = (page: Page, title: string) =>
+  page.locator('.bold-home-ask', { hasText: title }).filter({ hasText: 'Waits for you' })
+const work = (page: Page, title: string) => page.locator('.bold-home-work', { hasText: title })
+const rule = (page: Page, kind: string, name: string) =>
+  page.getByRole('group', { name: kind }).getByRole('button', { name, exact: true })
+const chosen = (page: Page, kind: string, name: string) =>
+  expect(rule(page, kind, name)).toHaveAttribute('aria-pressed', 'true')
+
+test('Rules with the mouse: "Ask me" makes given work wait for the person, "Never" gives none out', async ({
+  browser,
+}) => {
+  test.setTimeout(120_000)
+  const page = await open(browser, '/b/home')
+  const give = 'Give work to other agents'
+  const set = async (name: string) => {
+    await page.getByRole('link', { name: 'What it may do' }).click()
+    await expect(page.getByRole('region', { name: 'What lead may do' })).toBeVisible()
+    await rule(page, give, name).click()
+    await chosen(page, give, name)
+    await nav(page).getByRole('button', { name: 'Home', exact: true }).click()
+  }
+  await set('Ask me')
+  await box(page).fill('[fake:give reviewer Count the boats]')
+  await page.getByRole('button', { name: /^Send/ }).click()
+  const ask = waiting(page, 'Count the boats')
+  await expect(ask).toContainText('Your rules say to ask you', { timeout: 30_000 })
+  await ask.getByRole('button', { name: /^Start / }).click()
+  await expect(work(page, 'Count the boats')).toContainText('In review', { timeout: 30_000 })
+  await set('Never')
+  await box(page).fill('[fake:give reviewer Paint the boats]')
+  await page.getByRole('button', { name: /^Send/ }).click()
+  await expect(page.getByText(/^I could not give it out: .*rule/)).toBeVisible({ timeout: 30_000 })
+  await page.reload()
+  await expect(box(page)).toBeVisible()
+  await expect(work(page, 'Paint the boats')).toHaveCount(0)
+  await expect(waiting(page, 'Paint the boats')).toHaveCount(0)
+  await set('Do it')
+  await page.context().close()
+})
+
+test('Rules with the keyboard: what reaches others takes the password, and a second window shows it', async ({
+  browser,
+}) => {
+  const page = await open(browser, '/b/settings/rules')
+  await setScorePassword(page)
+  const second = await page.context().newPage()
+  await second.goto('/b/settings/rules')
+  const send = 'Send mail or a message'
+  await chosen(page, send, 'Ask me')
+  await rule(page, send, 'Do it').focus()
+  await page.keyboard.press('Enter')
+  const password = page.getByLabel('Security password')
+  await expect(password).toBeFocused()
+  for (const typed of ['not-the-password', SCORE_PASSWORD]) {
+    await chosen(page, send, 'Ask me')
+    await password.focus()
+    await page.keyboard.type(typed)
+    await page.keyboard.press('Enter')
+    if (typed !== SCORE_PASSWORD)
+      await expect(page.locator('.bold-main-rules [role="alert"]')).toBeVisible()
+  }
+  for (const window of [page, second]) await chosen(window, send, 'Do it')
+  await expect(password).toHaveCount(0)
+  await expect(rule(page, send, 'Do it')).toBeFocused()
+  // Stricter again takes none.
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  for (const window of [page, second]) await chosen(window, send, 'Ask me')
+  await page.context().close()
+})
+
+test('Rules with a finger: every choice is big enough, and the page stays in the screen', async ({
+  browser,
+}) => {
+  const page = await open(browser, '/b/home', true)
+  await page.getByRole('link', { name: 'What it may do' }).tap()
+  const publish = 'Push or publish'
+  const choices = (await page.getByRole('group', { name: publish }).boundingBox())!
+  expect(choices.height).toBeGreaterThanOrEqual(44)
+  expect(choices.width / 3).toBeGreaterThanOrEqual(44)
+  await rule(page, publish, 'Never').tap()
+  await chosen(page, publish, 'Never')
+  await page.reload()
+  await chosen(page, publish, 'Never')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  )
+  await page.context().close()
+})
+
 /** The chat reads the web once: from then on nothing that the main agent gives out starts by itself. */
 async function search(page: Page) {
   await setScorePassword(page)
@@ -105,9 +195,6 @@ async function search(page: Page) {
     timeout: 30_000,
   })
 }
-const waiting = (page: Page, title: string) =>
-  page.locator('.bold-home-ask', { hasText: title }).filter({ hasText: 'Waits for you' })
-const work = (page: Page, title: string) => page.locator('.bold-home-work', { hasText: title })
 
 test('after a search, work waits for the person: read and started with the keyboard, on a second window too', async ({
   browser,

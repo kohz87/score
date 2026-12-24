@@ -90,6 +90,8 @@ export function respondRunApproval(
 }
 /** Where the agent works was changed: what waits was asked for the old place. Told apart from the person's "no". */
 export const SETTINGS_CHANGED = 'settings_changed'
+/** The main agent's rule for what it asks is Never by now (RT.U5-1). */
+export const RULE_NEVER = 'rule_never'
 const OF_SCORE_AGENT = "profile = ? AND origin = 'score-agent'"
 const OF_SHARED_BROWSER = "origin = 'score-agent' AND json_extract(place, '$.kind') = ?"
 const OF_ITS_BROWSER = `${OF_SCORE_AGENT} AND json_extract(place, '$.kind') IN ('desk', 'shared-desk')`
@@ -104,7 +106,7 @@ function closeWaiting(
     | typeof OF_ITS_BROWSER
     | typeof OF_SHARED_BROWSER,
   value: string,
-  reason: 'run_ended' | 'expired' | 'cancelled' | typeof SETTINGS_CHANGED,
+  reason: 'run_ended' | 'expired' | 'cancelled' | typeof SETTINGS_CHANGED | typeof RULE_NEVER,
   at: string,
 ): DomainEventDraft[] {
   return mutate(sqlite, at, {}, () => {
@@ -133,6 +135,6 @@ export const closeSharedBrowserApprovals = (sqlite: DatabaseSync, at: string) =>
 export const closeApproval = (
   sqlite: DatabaseSync,
   id: string,
-  reason: 'expired' | 'cancelled',
+  reason: 'expired' | 'cancelled' | typeof SETTINGS_CHANGED | typeof RULE_NEVER,
   at: string,
 ) => closeWaiting(sqlite, 'id = ?', id, reason, at)

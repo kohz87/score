@@ -20,8 +20,10 @@ export const PassedWorkSchema = z.object({
   taskId: z.string(),
   /** The reply of the main agent that gave it. */
   messageId: z.string(),
-  /** Given out after words of the web or of strangers had reached the chat: it didn't start by itself, the person starts it. */
+  /** It didn't start by itself, the person starts it: words of the web or of strangers had reached the chat, or their rule says so. */
   held: z.boolean(),
+  /** `held` because of the person's rule for giving work out, not because of such words. */
+  byRule: z.boolean(),
 })
 export type PassedWork = z.infer<typeof PassedWorkSchema>
 

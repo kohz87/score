@@ -4,15 +4,18 @@ import {
   noteStrangers,
   STRANGERS_SAID,
   strangersReached,
+  WEB_SAID,
+  webReached,
 } from '../../src/domain/connector-sign-in/strangers.ts'
 import { freezeRef, pinMessage, shareMessage } from '../../src/domain/exchanges/sharing.ts'
 import { createTask, moveTask } from '../../src/domain/score-tasks/store.ts'
 import { openingOf } from '../../src/domain/score-tasks/waiting.ts'
 import { needTask } from '../../src/domain/score-tasks/rows.ts'
+import { isOpen } from '../../src/domain/score-tasks/rows.ts'
 import { engineSuite, rows } from '../score/engine-helpers.ts'
 import { AGENTS, CHATS, wordsIn, wordWorld } from './stranger-helpers.ts'
 
-// Findings 1 and 2 of the review of RT.R3-10. The oracle is the text itself: every mail holds a word of its own, every agent
+// Findings 1 and 2 of the review of RT.R3-10, and the same for pages of the web (RT.U5-1, step B). The oracle is the text itself: every mail and every page holds a word of its own, every agent
 // passes on all such words it was given, by whatever way there is, and what a run was given is read from its real input and
 // from the real answers. Nothing here looks at a mark to know where a word went.
 
@@ -24,14 +27,33 @@ const pick = { who: fc.nat(1), chat: fc.nat(3), other: fc.nat(3), n: fc.nat(5) }
 const step = fc.record({
   ...pick,
   does: fc.constantFrom(
-    ...['mail', 'mail', 'turn', 'turn', 'ref', 'share', 'pin', 'unpin', 'post', 'rooms'],
+    ...[
+      'mail',
+      'mail',
+      'page',
+      'page',
+      'turn',
+      'turn',
+      'ref',
+      'share',
+      'pin',
+      'unpin',
+      'post',
+      'rooms',
+    ],
     ...['write', 'write', 'read', 'read', 'search', 'move', 'edit', 'memory-note', 'remember'],
     ...['task', 'plan', 'start', 'finish', 'finish', 'tasks', 'draw', 'board'],
   ),
 })
 
-test('no way leads from the text of a signed-in connector into memory, and every other note with it says so', async () => {
+const mails = (words: Iterable<string>) => [...words].filter((word) => word.startsWith('MAIL'))
+const pages = (words: Iterable<string>) => [...words].filter((word) => word.startsWith('PAGE'))
+
+test('no way leads from the text of a connector or of the web into memory, and every other note with it says so', async () => {
   let passedOn = 0
+  let pagesPassedOn = 0
+  let suggested = 0
+  let clean = 0
   let refused = 0
   await fc.assert(
     fc.asyncProperty(fc.array(step, { minLength: 20, maxLength: 45 }), async (steps) => {
@@ -41,7 +63,7 @@ test('no way leads from the text of a signed-in connector into memory, and every
         for (const agent of AGENTS)
           for (const chat of CHATS)
             if (it.inRoom(agent, chat)) await it.turn(agent, chat, [{ kind: 'text', text: 'go' }])
-        let mails = 0
+        let came = 0
         for (const { does, who, chat: c, other: o, n } of steps) {
           const agent = AGENTS[who]!
           const usable = CHATS.filter((chat) => it.inRoom(agent, chat))
@@ -58,7 +80,17 @@ test('no way leads from the text of a signed-in connector into memory, and every
             // does it, before it asks.
             const [reader, there] = ['builder', 'direct-builder']
             noteStrangers(db.sqlite, { runId: it.runOf(reader, there)! })
-            knownTo(reader, there).add(`MAIL${++mails}x`)
+            knownTo(reader, there).add(`MAIL${++came}x`)
+          }
+          if (does === 'page') {
+            // As the engine stores a step: before the tool runs.
+            const [reader, there] = ['reviewer', 'direct-reviewer']
+            db.sqlite
+              .prepare(
+                "INSERT INTO tool_calls (run_id, seq, tool, status, started_at) VALUES (?, ?, 'web_fetch', 'running', ?)",
+              ) // prettier-ignore
+              .run(it.runOf(reader, there)!, ++came, it.now())
+            knownTo(reader, there).add(`PAGE${came}x`)
           }
           if (does === 'turn') await it.turn(agent, chat, [{ kind: 'text', text: 'go on' }])
           if (does === 'ref') {
@@ -104,7 +136,15 @@ test('no way leads from the text of a signed-in connector into memory, and every
             const step = { title, assignee: agent, createdBy: 'you', origin: 'plan', wanted: true }
             db.tx((sqlite) => createTask(sqlite, { ...step, origin: 'plan', key: `plan:${String(message['id'])}:${tasks.length}` }, it.now())) // prettier-ignore
           }
-          if (does === 'start' && task && ['todo', 'ready'].includes(String(task['status']))) {
+          // One whose earlier step isn't done can't be begun by anybody.
+          const waits = task && isOpen(db.sqlite, String(task['id']))
+          if (
+            does === 'start' &&
+            task &&
+            !waits &&
+            ['todo', 'ready'].includes(String(task['status']))
+          ) {
+            // prettier-ignore
             const id = String(task['id'])
             const doer = String(task['assignee'])
             const room = `direct-${doer}`
@@ -128,7 +168,24 @@ test('no way leads from the text of a signed-in connector into memory, and every
         // 1. Whoever was given such a word is known to have been, so a summary of the chat becomes no memory note either.
         for (const agent of AGENTS)
           for (const chat of CHATS)
-            if (knownTo(agent, chat).size > 0) {
+            if (pages(knownTo(agent, chat)).length > 0) {
+              expect([agent, chat, webReached(db.sqlite, { jobId: jobOf(chat) })]).toEqual([agent, chat, true]) // prettier-ignore
+              if (chat !== 'direct-reviewer') pagesPassedOn += 1
+            }
+        for (const agent of AGENTS)
+          for (const chat of CHATS)
+            if (it.inRoom(agent, chat) && !strangersReached(db.sqlite, { jobId: jobOf(chat) })) {
+              const text = say(agent, chat, 'Keep:').slice(0, 200)
+              const { state, text: said } = await it.call(agent, chat, 'remember', { text, about: 'work' }) // prettier-ignore
+              if (!webReached(db.sqlite, { jobId: jobOf(chat) })) clean += 1
+              else if (state === 'ok') {
+                expect(said).toContain('sees it as a suggestion')
+                suggested += 1
+              }
+            }
+        for (const agent of AGENTS)
+          for (const chat of CHATS)
+            if (mails(knownTo(agent, chat)).length > 0) {
               expect([agent, chat, strangersReached(db.sqlite, { jobId: jobOf(chat) })]).toEqual([agent, chat, true]) // prettier-ignore
               if (chat !== 'direct-builder') passedOn += 1
               // Each of them tries both ways into memory once more, whatever the steps were.
@@ -141,31 +198,35 @@ test('no way leads from the text of a signed-in connector into memory, and every
               expect(tries.map(({ state }) => state)).not.toContain('ok')
               refused += tries.length
             }
-        // 2. No such word stands in memory.
-        const kept = ['score_memory', 'memory_versions', 'memory_suggestions'].flatMap((table) =>
-          rows(db, `SELECT text FROM ${table}`).map(({ text }) => String(text)),
-        )
-        expect(kept.flatMap(wordsIn)).toEqual([])
+        // 2. No such word stands in memory, and only words of pages wait there for the person.
+        const textOf = (table: string) =>
+          rows(db, `SELECT text FROM ${table}`).flatMap(({ text }) => wordsIn(String(text)))
+        expect([...textOf('score_memory'), ...textOf('memory_versions')]).toEqual([])
+        expect(mails(textOf('memory_suggestions'))).toEqual([])
         const tree = await vault.tree()
         for (const { path } of tree.notes) {
           const { body } = await vault.readNote(path)
           if (wordsIn(body).length === 0) continue
           expect(path).not.toMatch(/^Memory\//)
-          // 3. Any other note with one is read back as words of strangers, by both ways in.
+          // 3. Any other note with one is read back as words from outside, by both ways in.
+          const said = mails(wordsIn(body)).length > 0 ? STRANGERS_SAID : WEB_SAID
           const read = await it.call('builder', 'notes', 'knowledge.read', { path })
-          expect(read.text).toContain(STRANGERS_SAID)
-          expect((await w.mcp('knowledge.read', { path })).text).toContain(STRANGERS_SAID)
+          const other = (await w.mcp('knowledge.read', { path })).text
+          for (const text of [read.text, other])
+            if (said === STRANGERS_SAID) expect(text).toContain(said)
+            else expect(text.includes(said) || text.includes(STRANGERS_SAID)).toBe(true)
         }
       } finally {
         await w.close()
       }
     }),
     {
-      numRuns: 25,
+      numRuns: 45,
       ...(process.env['SCORE_QUICK_FAIL'] ? { numRuns: 60, endOnFailure: true } : {}),
     },
   )
   // Not true for want of trying.
   expect(passedOn).toBeGreaterThan(10)
   expect(refused).toBeGreaterThan(20)
-}, 120_000)
+  expect(Math.min(pagesPassedOn, suggested, clean)).toBeGreaterThan(10)
+}, 180_000)

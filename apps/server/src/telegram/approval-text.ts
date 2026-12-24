@@ -97,8 +97,13 @@ export function waitsFor(until: string, now: number): string {
   return `It waits for another ${[...count(hours, 'hour'), ...count(minutes % 60, 'minute')].join(' and ')}.`
 }
 
+/** It was asked, and then the person set its rule to Never. */
+export const RULE_IS_NEVER = 'Your rule for this is “Never” now, so it wasn’t done.'
+const CLOSED = 'This was closed before it was answered, so nothing was run.'
+
 /** How a question ended, in the words of the card. Null: it still waits. */
 export function decidedText(approval: Approval): string | null {
+  if (approval.closedReason === 'rule_never') return RULE_IS_NEVER
   if (approval.decision) {
     const { choice, by } = approval.decision
     if (by === 'timeout') return 'Nobody answered in time, so nothing was run.'
@@ -106,7 +111,5 @@ export function decidedText(approval: Approval): string | null {
     return choice === 'deny' ? 'You didn’t allow this.' : 'You allowed this.'
   }
   if (approval.status === 'expired') return 'Nobody answered in time, so nothing was run.'
-  return approval.status === 'pending'
-    ? null
-    : 'This was closed before it was answered, so nothing was run.'
+  return approval.status === 'pending' ? null : CLOSED
 }

@@ -1,6 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
+import { noteWeb, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
+import { rulesFor } from '../../domain/main-agent/rules.ts'
+import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
+import { RULE_NEVER, SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
+import { bringsWords, sortCall } from './actions/kinds.ts'
+import { withRules } from './actions/rules.ts'
 import {
   readFacts,
   type BrowserSource,
@@ -12,6 +17,7 @@ import { callDigest, canonicalJson, placeOfCall, sha256 } from './tools/digest.t
 import { decide, type GateDecision } from './tools/gate-rules.ts'
 import { modelName } from './tools/names.ts'
 import type { AskedCall, CheckedCall, Place } from './tools/types.ts'
+import { RULES_CALL } from './tools/workspace-rules.ts'
 
 // What the database says about one call, always read at that moment, and the one write that lets a tool start.
 
@@ -33,7 +39,7 @@ export interface Sources {
   /** Left out: nobody can search the web. */
   search?: SearchSource | undefined
 }
-export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'stopped'
+export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'never' | 'stopped'
 
 /** Takes the run, the agent, the session and the job. */
 const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
@@ -76,8 +82,20 @@ export function judge(
   const facts = readFacts(sqlite, checked, wanted, sources.ownRight, desk, sources.search)
   const { approvalOf, shown, mode, never, goAhead, mcp } = facts
   const screen = facts.browser && facts.browser.unavailable
-  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search])
-  return { digest, decision: decide(checked, place, facts), approvalOf, shown, settings }
+  // What the person said the main agent may do by itself. The workspace's rules belong to its prompt, not to what it does.
+  const rules = checked === RULES_CALL ? null : rulesFor(sqlite, wanted.agentId)
+  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search, rules])
+  const table = decide(checked, place, facts)
+  const decision = rules
+    ? withRules(table, checked, place, facts, {
+        rules,
+        ...sortCall(checked, place, {
+          saysReadOnly: checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
+          outside: outsideReached(sqlite, { jobId: wanted.jobId }),
+        }),
+      })
+    : table
+  return { digest, decision, approvalOf, shown, settings }
 }
 
 /** Whether the person's answer lets this call run. Everything counts as "no" but the one row that says yes. */
@@ -93,7 +111,9 @@ export function look(
   if (row.status === 'pending') return 'pending'
   if (row.status === 'expired') return 'expired'
   if (row.closed_reason === SETTINGS_CHANGED) return 'changed'
+  if (row.closed_reason === RULE_NEVER) return 'never'
   const { digest, decision } = judge(sqlite, wanted, sources)
+  if (row.status === 'approved' && decision.do === 'block' && decision.rule) return 'never'
   return row.status === 'approved' &&
     row.origin === 'score-agent' &&
     row.profile === wanted.agentId &&
@@ -108,6 +128,17 @@ export function look(
     decision.do !== 'error'
     ? 'go'
     : 'refused'
+}
+
+/** Why a yes to this card would start nothing any more; null: it would, or what is in the way isn't a setting. */
+export function forbiddenNow(
+  sqlite: DatabaseSync,
+  wanted: Wanted,
+  sources: Sources,
+): typeof RULE_NEVER | typeof SETTINGS_CHANGED | null {
+  const { decision } = judge(sqlite, wanted, sources)
+  if (decision.do !== 'block') return null
+  return decision.rule ? RULE_NEVER : SETTINGS_CHANGED
 }
 
 /** The card a call waited for, and the key that "for this session" is kept under, as it was asked. */
@@ -171,6 +202,9 @@ export function startTool(
       at,
       ...calledAs(wanted.checked),
     )
+  // Marked before the command runs, so no word it brings can arrive without the mark.
+  if (wanted.checked.tool === 'shell' && bringsWords(wanted.checked.command, wanted.place))
+    noteWeb(sqlite, { jobId })
   // A change while the card waited ended the grants there were; this one would come to life after it.
   if (
     card &&

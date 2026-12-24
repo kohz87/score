@@ -38,7 +38,7 @@ export class World {
     this.db = db
     db.tx((sqlite) => {
       forgetBot(sqlite)
-      for (const table of ['approvals', 'message_runs', 'runs', 'messages', 'stranger_words'])
+      for (const table of ['approvals', 'message_runs', 'runs', 'messages', 'outside_words'])
         sqlite.prepare(`DELETE FROM ${table}`).run()
       const at = this.iso()
       sqlite

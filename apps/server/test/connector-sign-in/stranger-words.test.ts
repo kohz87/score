@@ -187,5 +187,5 @@ test('a failed write marks nothing, and all empty notes stay clean', async () =>
   expect(holdsStrangers(it.db.sqlite, { kind: 'note', id: 'Work/theirs.md' })).toBe(false)
   await it.call('builder', HERE, 'knowledge.write', { path: 'e.md', body: '', expectedEtag: null })
   await it.vault.writeNote('f.md', { body: '', etag: null })
-  expect(rows(it.db, "SELECT id FROM stranger_words WHERE kind = 'note'")).toEqual([{ id: 'e.md' }])
+  expect(rows(it.db, "SELECT id FROM outside_words WHERE kind = 'note'")).toEqual([{ id: 'e.md' }])
 })

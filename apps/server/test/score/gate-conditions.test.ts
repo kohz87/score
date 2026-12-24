@@ -148,7 +148,9 @@ test('R3-7b: a Never rule and a changed place hold for the card that waits, and 
   await tick()
   world.db.tx((sqlite) => addOverride(sqlite, 'builder', 'extra_never', 'rm*', AT))
   await world.answer('session')
-  expect(await first).toEqual({ do: 'refused', text: "The person didn't allow this." })
+  // The person did allow it, so it isn't said that they didn't.
+  expect(await first).toEqual({ do: 'refused', text: "The agent's settings changed." })
+  expect(world.cards()).toMatchObject([{ decision_choice: null, status: 'withdrawn' }])
   world.db.sqlite.exec('UPDATE agent_profiles SET network = 1')
   expect(await world.shell(run, 'ls', 2)).toEqual({
     do: 'refused',

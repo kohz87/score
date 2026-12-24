@@ -205,7 +205,7 @@ export const protectedClasses = [
   // Decision 186: a coding agent below its quota floor, in the composer and in Chat info
   'bold-quota-floor',
   'bold-quota-floor-note',
-  // RT.U2-13: what an agent that read the web wants to remember, and the questions before a note leaves or enters an agent's
+  // RT.U2-13: what an agent wants to remember after words from outside, and the questions before a note leaves or enters an agent's
   // memory, or is forgotten
   'kn-mem-asks',
   'kn-mem-decide',
@@ -226,6 +226,8 @@ export const protectedClasses = [
   'code-ask-row',
   // RT.U5-1: work the main agent gave out that waits for the person's Start
   'bold-home-ask',
+  // RT.U5-1: what the main agent may do by itself
+  'bold-main-rules',
   // Permission, sandbox and password screens
   'rules-card',
   'team-permissions',
