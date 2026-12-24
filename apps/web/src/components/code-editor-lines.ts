@@ -1,3 +1,4 @@
+import { isolateHistory } from '@codemirror/commands'
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, gutter, GutterMarker, lineNumbers } from '@codemirror/view'
 
@@ -9,11 +10,20 @@ export interface CodeLines {
   marks: ReadonlyMap<number, string>
   /** A number or a mark was pressed. */
   onLine: (line: number) => void
-  /** The line the cursor is on. */
-  onCursor: (line: number) => void
+  /** Where the cursor is, both from 1. */
+  onCursor: (line: number, column: number) => void
   readOnly: boolean
-  /** Shows this line; a new object shows it again. */
-  goTo?: { line: number } | null
+  /** Shows this place; a new object shows it again. */
+  goTo?: Place | null
+}
+export interface Place {
+  /** Null: the cursor stays, and the keyboard goes on in the text. */
+  line: number | null
+  column?: number | undefined
+  /** So much of the line is chosen. */
+  length?: number | undefined
+  /** The keyboard stays where it is: a phone would lay its keys over the text. */
+  quiet?: boolean | undefined
 }
 
 class Mark extends GutterMarker {
@@ -53,8 +63,10 @@ export function codeLines(latest: () => CodeLines | undefined, first: CodeLines)
       marks.of(marked(first.marks)),
       locked.of(lock(first.readOnly)),
       EditorView.updateListener.of(({ selectionSet, docChanged, state }) => {
-        if (selectionSet || docChanged)
-          latest()?.onCursor(state.doc.lineAt(state.selection.main.head).number)
+        if (!selectionSet && !docChanged) return
+        const { head } = state.selection.main
+        const { number, from } = state.doc.lineAt(head)
+        latest()?.onCursor(number, head - from + 1)
       }),
     ],
     mark: (view: EditorView, at: CodeLines['marks']) =>
@@ -64,13 +76,16 @@ export function codeLines(latest: () => CodeLines | undefined, first: CodeLines)
   }
 }
 
-export function showLine(view: EditorView, line: number) {
-  const { from } = view.state.doc.line(Math.min(Math.max(1, line), view.state.doc.lines))
+export function showLine(view: EditorView, { line, column = 1, length = 0, quiet }: Place) {
+  const { doc } = view.state
+  if (line === null) return view.focus()
+  const { from, to } = doc.line(Math.min(Math.max(1, line), doc.lines))
+  const anchor = Math.min(from + Math.max(1, column) - 1, to)
   view.dispatch({
-    selection: { anchor: from },
-    effects: EditorView.scrollIntoView(from, { y: 'center' }),
+    selection: { anchor, head: Math.min(anchor + length, to) },
+    effects: EditorView.scrollIntoView(anchor, { y: 'center' }),
   })
-  view.focus()
+  if (!quiet) view.focus()
 }
 
 /** Only what is different between the two, so that the cursor and the page stay where they are. */
@@ -91,7 +106,8 @@ export function followText(view: EditorView, next: string) {
   const inside = head > changes.from && head < changes.to
   const { scrollTop, scrollLeft } = view.scrollDOM
   const line = doc.lineAt(head)
-  view.dispatch({ changes })
+  // One step of its own to undo: not joined to what was typed just before.
+  view.dispatch({ changes, annotations: isolateHistory.of('full') })
   if (inside) {
     const now = view.state.doc
     const same = now.line(Math.min(line.number, now.lines))

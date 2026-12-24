@@ -18,6 +18,23 @@
   gap: var(--s1);
 }
 
+[data-ui='bold'] .code-views {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-views > .code-seg {
+  flex: 1;
+  display: flex;
+}
+
+[data-ui='bold'] .code-views > .code-seg > button {
+  flex: 1;
+  padding: 0 var(--s2);
+}
+
 /* Both give way when both are long. */
 [data-ui='bold'] .code-tree-head .code-folder {
   flex: 0 1 auto;

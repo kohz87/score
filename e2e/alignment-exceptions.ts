@@ -25,6 +25,16 @@ export const exceptions: Exception[] = [
     reason: 'forms with fields next to each other; in the first the picture of the agent, centred',
   },
   {
+    selector: '.code-quick',
+    checks: ['columns'],
+    reason: 'the names of the files stand under the words in the field, not under its edge',
+  },
+  {
+    selector: '.code-bar',
+    checks: ['edges'],
+    reason: 'on a phone its first part has no box of its own, so that all buttons share two lines',
+  },
+  {
     selector: '.bold-chat-row',
     checks: ['columns'],
     reason: 'the dot of a room stands in the middle of the place the agents’ icons fill',

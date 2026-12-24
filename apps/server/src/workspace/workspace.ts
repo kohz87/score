@@ -4,6 +4,7 @@ import { checkRoot, WorkspaceError, type RootPolicy } from './policy.ts'
 import { WorkspaceAccess } from './workspace-access.ts'
 import { WorkspaceMutations } from './workspace-mutations.ts'
 import { WorkspaceReader } from './workspace-reader.ts'
+import { WorkspaceSearch } from './workspace-search.ts'
 import {
   MAX_TEXT_BYTES,
   MAX_UPLOAD_BYTES,
@@ -27,6 +28,8 @@ export type { WriteEvent, WriteOptions }
 export class Workspace {
   private readonly reads: WorkspaceReader
   private readonly mutations: WorkspaceMutations
+  /** The names of all files, and words in them. */
+  readonly search: WorkspaceSearch
 
   private constructor(
     readonly root: string,
@@ -36,6 +39,7 @@ export class Workspace {
     const access = new WorkspaceAccess(root, forbidden)
     this.reads = new WorkspaceReader(access)
     this.mutations = new WorkspaceMutations(access, onWrite)
+    this.search = new WorkspaceSearch(access)
   }
 
   /** Opens a workspace; throws 409 `workspace_unavailable` when the root fails the root checks. */

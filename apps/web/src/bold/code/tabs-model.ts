@@ -1,3 +1,5 @@
+import type { Fixed } from '../../data/folder-files.ts'
+
 // The open files of Code (RT.U4-7) and what was typed in them, for every folder at once. Pure: what is read and sent is
 // tabs-session.ts's. One rule stands over all of it: a typed text is saved, or it is in here, or the person gave it up.
 
@@ -38,6 +40,8 @@ export interface OpenFile {
   /** The comment being written. `line` is where it goes. */
   note: { line: number; text: string } | null
   eol: Eol
+  /** It can only be read, and why. */
+  fixed: Fixed | null
   /** Goes up when a save starts or ends: a read that began before says nothing about now. */
   turn: number
 }
@@ -48,14 +52,14 @@ export interface FolderTabs {
 export type TabsModel = Readonly<Record<FolderKey, FolderTabs>>
 
 export type Latest =
-  | { kind: 'text'; text: string; etag: string; eol: Eol }
+  | { kind: 'text'; text: string; etag: string; eol: Eol; fixed?: Fixed | null }
   | { kind: 'other'; reason: 'binary' | 'too_large'; size: number; version?: string }
   | { kind: 'gone' }
 
 const NONE: FolderTabs = { open: [], current: null }
 const fresh = (path: string): OpenFile => ({
   ...{ path, text: null, base: null, disk: null, saving: null, sent: null, problem: null },
-  ...{ other: null, note: null, eol: '\n', turn: 0 },
+  ...{ other: null, note: null, eol: '\n', fixed: null, turn: 0 },
 })
 
 export const tabsOf = (model: TabsModel, key: FolderKey): FolderTabs => model[key] ?? NONE
@@ -70,7 +74,7 @@ export const holdsWork = (file: OpenFile): boolean =>
   isUnsaved(file) || (file.note?.text.trim() ?? '') !== ''
 /** A save can go out: there is something to save, and nothing to choose first. */
 export const canSave = (file: OpenFile): boolean =>
-  isUnsaved(file) && file.saving === null && file.disk === null
+  isUnsaved(file) && file.saving === null && file.disk === null && file.fixed === null
 
 export const isUnder = (path: string, folder: string): boolean =>
   path === folder || path.startsWith(`${folder}/`)
@@ -156,8 +160,10 @@ export function loaded(
   latest: Latest,
   turn: number,
 ): TabsModel {
-  return edit(model, key, at(path), (file) => {
-    if (file.turn !== turn || file.saving) return file
+  return edit(model, key, at(path), (was) => {
+    if (was.turn !== turn || was.saving) return was
+    const fixed = latest.kind === 'text' ? (latest.fixed ?? null) : null
+    const file = was.fixed === fixed ? was : { ...was, fixed }
     if (latest.kind === 'gone') {
       if (file.disk?.gone) return file
       return { ...file, other: null, disk: { etag: null, text: null, gone: true, eol: file.eol } }

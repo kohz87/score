@@ -11,8 +11,17 @@ export interface TreeEntry {
   hidden: boolean
 }
 
+/** Why a save of this file would be refused: it is reached through a link, or its folder can't be written in. */
+export type Fixed = 'link' | 'rights'
 export type ReadResult =
-  | { kind: 'text'; content: string; etag: string; size: number; mtime: string }
+  | {
+      kind: 'text'
+      content: string
+      etag: string
+      size: number
+      mtime: string
+      fixed: Fixed | null
+    }
   | { kind: 'raw'; contentType: string; bytes: Buffer; etag: string }
   | { kind: 'binary'; size: number; reason: 'binary' | 'too_large' }
   | { kind: 'download'; bytes: Buffer; name: string; mode: number }
