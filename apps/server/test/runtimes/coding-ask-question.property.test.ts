@@ -1,36 +1,11 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { keptInCommand, keptPath, type Kept } from '../../src/runtimes/coding/asks/protected.ts'
-import {
-  judgeQuestion,
-  SHOWN_MAX_BYTES,
-  type Asking,
-  type Question,
-} from '../../src/runtimes/coding/asks/question.ts'
+import { keptInCommand, keptPath } from '../../src/runtimes/coding/asks/protected.ts'
+import { SHOWN_MAX_BYTES } from '../../src/runtimes/coding/asks/question-types.ts'
+import { at, card, HOME, judge, kept, refusal } from './coding-ask-question-helpers.ts'
 
 // Invariants NEW CC-11e and f: the card shows the whole of what is asked or nobody is asked, a yes is for exactly that, and
 // what Score keeps from every agent is never asked about.
-
-const HOME = '/home/sam'
-const kept: Kept = {
-  folders: [`${HOME}/.score`, `${HOME}/.hermes`, `${HOME}/.ssh`],
-  files: [`${HOME}/.claude/.credentials*`, `${HOME}/.codex/auth*`, `${HOME}/.gemini/**`],
-  home: HOME,
-  real: (path) =>
-    path.startsWith('/work/link') ? path.replace('/work/link', `${HOME}/.ssh`) : path,
-}
-const at: Asking = { folder: '/work', kept, never: ['git push*'] }
-const judge = (tool: string, input: unknown, over: Partial<Asking> = {}) =>
-  judgeQuestion({ tool, toolUseId: 'toolu_1', input }, { ...at, ...over })
-const card = (tool: string, input: unknown, over: Partial<Asking> = {}): Question => {
-  const judged = judge(tool, input, over)
-  if (!judged.ok) throw new Error(judged.message)
-  return judged
-}
-const refusal = (tool: string, input: unknown) => {
-  const judged = judge(tool, input)
-  return judged.ok ? null : judged.message
-}
 
 test.each([
   'cat ~/.ssh/id_example',

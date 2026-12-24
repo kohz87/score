@@ -322,7 +322,7 @@ export function approvalView(
     description: row.description,
     choices: row.choices,
     // As it was asked, never the agent's settings of now.
-    ...(row.place ? { sandbox: row.place, grant: row.grant_text } : {}),
+    ...(row.place ? { sandbox: row.place, grant: row.grant_text || null } : {}),
     ...(ask ? { program: { name: ask.program, words: ask.words, hides: ask.hides } } : {}),
     ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,

@@ -61,6 +61,7 @@ function WholeCall({
     </div>
   )
   if (!opens) return call
+  const lines = command.split('\n').length
   return (
     <>
       {call}
@@ -72,7 +73,7 @@ function WholeCall({
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? 'Show less' : `Show all ${command.split('\n').length} lines`}
+          {open ? 'Show less' : lines > 1 ? `Show all ${lines} lines` : 'Show all of it'}
         </button>
       )}
     </>

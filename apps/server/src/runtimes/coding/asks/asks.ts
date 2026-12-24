@@ -9,7 +9,8 @@ import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { APPROVAL_WAIT_MS } from '../../score/tools/limits.ts'
 import { UNCHECKED, type AskAnswer, type AskedQuestion, type Asker } from './ask-session.ts'
 import type { Kept } from './protected.ts'
-import { judgeQuestion, type Judged } from './question.ts'
+import { judgeQuestion } from './question.ts'
+import type { Asking, Judged } from './question-types.ts'
 import {
   allowByCard,
   allowByGrant,
@@ -32,6 +33,7 @@ export interface AsksDeps {
   db: ScoreDb
   ingest: Pick<Ingest, 'submit' | 'onCommitted'>
   kept: () => Kept
+  contentOf: Asking['contentOf']
   onError?: ((error: unknown) => void) | undefined
   /** How long one question waits. */
   waitMs?: number | undefined
@@ -45,6 +47,8 @@ export interface AskTurn extends AskRun {
   label: string
   folder: string
   clock: TurnClock
+  /** Told whenever it begins or ends to wait for the person. */
+  waits?: ((waits: boolean) => void) | undefined
 }
 
 interface OpenTurn extends AskTurn {
@@ -69,6 +73,8 @@ const SAID: Record<Exclude<Seen, 'yes'>, string> = {
   stopped: STOPPED,
   pending: UNCHECKED,
 }
+const CHANGED =
+  'What this would do has changed since the person was asked, like the file it runs, so it wasn’t allowed. Ask again.'
 const NO_TIME =
   'This turn has waited for the person as long as it may, so nobody was asked. Say in your reply what is left to do.'
 /** The program's stream names the step a moment before or after the question comes. */
@@ -133,7 +139,8 @@ export class CodingAsks {
 
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
-    return judgeQuestion(question, { folder: turn.folder, kept: this.deps.kept(), never })
+    const { kept, contentOf } = this.deps
+    return judgeQuestion(question, { folder: turn.folder, kept: kept(), never, contentOf })
   }
 
   private async submit(
@@ -193,6 +200,7 @@ export class CodingAsks {
     this.waiting.set(approvalId, { turn, asked, wake: onWake })
     signal.addEventListener('abort', onWake)
     turn.clock.pause()
+    turn.waits?.(turn.clock.waits)
     let there = false
     let seen: Seen = 'stopped'
     try {
@@ -236,6 +244,7 @@ export class CodingAsks {
       this.waiting.delete(approvalId)
       signal.removeEventListener('abort', onWake)
       turn.clock.resume()
+      turn.waits?.(turn.clock.waits)
     }
     if (!there) return deny(seen === 'pending' ? UNCHECKED : STOPPED)
     if (over()) {
@@ -256,7 +265,7 @@ export class CodingAsks {
       // The rules, and where a file leads, may have changed since.
       const again = this.judge(sqlite, turn, question)
       if (!again.ok) return again.message
-      if (again.digest !== asked.question.digest) return UNCHECKED
+      if (again.digest !== asked.question.digest) return CHANGED
       const mayGrant = this.rules(sqlite, turn) === rules
       const now = new Date().toISOString()
       const said = allowByCard(

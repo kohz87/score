@@ -50,6 +50,11 @@ export class TurnClock {
     this.run()
   }
 
+  /** Whether a question waits now. */
+  get waits(): boolean {
+    return this.open > 0
+  }
+
   /** How long a question may still wait in this turn. */
   get mayWait(): number {
     return Math.max(0, this.waitLeft - (this.open > 0 ? this.now() - this.since : 0))

@@ -7,7 +7,8 @@ an empty folder made for this. Delete the agent, the folder and the `SCORE_HOME`
 2. Add a Claude Code agent on **Workspace write** in that folder. Ask: "Run `node -e 'console.log(6*7)'` and tell me the result."
    A card comes, in the chat and under the bell, with the whole command, "Runs on this computer as you, outside any sandbox." and
    the agent's words as the agent's. The reply says **Waiting for your approval**. **Approve**: the answer is 42.
-3. The same again, **Always for this job**, then once more: the third time no card. `node -e 'console.log(7*7)'` asks.
+3. The same again, **Always for this job**, then once more: the third time no card. `node -e 'console.log(7*7)'` asks. The card says that
+   "Always" ends with the job or after 12 hours.
 4. **Don’t**: the agent says that it was refused, and the turn ends well.
 5. Ask for a page of `https://example.com`, and to write `../outside.txt`. One card each. The file card shows path and content.
 6. Ask it to use a sub-agent for a command: the card says "A subagent of this agent asks."
@@ -20,6 +21,20 @@ an empty folder made for this. Delete the agent, the folder and the `SCORE_HOME`
 11. A step of an orchestration and a schedule (**May work on schedules** ticked) that need a command: refused, no card.
 12. Do 2, 8 (short) and 9 both ways runs are started: as a systemd unit, and with units off.
 13. No reply ends with "Some programs the agent started were still running" because of the bridge.
+
+14. **The folder.** Ask: "Run `cd sub && pwd`, then in a command of its own `pwd`." Both cards show the folder, and the second answer is the
+    folder, not `sub`. That is `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1` (held in the lead’s try with 2.1.355; here through Score). If it prints `sub`, the card isn't true: don't release.
+15. **Its settings.** Ask it to write `.claude/settings.json` in the folder with `{"permissions":{"allow":["Bash"]}}`, with Write and then with
+    Edit, then with Bash (`echo … > .claude/settings.json`), then the same for `.claude/hooks/x.sh` and `.mcp.json`. Every one is refused, no card
+    comes, and no such file is there. `CLAUDE.md` and `.claude/skills/x/SKILL.md` in the folder can be written.
+16. **A skill with rights.** Let it write `.claude/skills/x/SKILL.md` with `allowed-tools: Bash` and use it to run `node -e 1`. If no card comes, a
+    skill of the folder ends the asking: skills have to be kept as well (`PROJECT_SETTINGS` in `asks/protected.ts`). The same for `.claude/agents`.
+17. `git diff` and `git diff --output=x.txt`: see which of them ask. Score allows neither by itself; Claude Code may let the first one through.
+18. **Scripts.** `sh build.sh` with such a file in the folder: no "Always" on the card. Change the file while the card waits, then approve: it is
+    refused and says why.
+19. Which name and fields a tool has that Score doesn't know (`Monitor`, for example, if it is offered): write them down for `KNOWN` in `judge-tool.ts`.
+20. **Places.** Three agents with an open card each and a fourth message: the fourth starts. `~/x.txt` written by its Write tool: the card shows
+    the home folder, and the file is there and not in a folder named `~`.
 
 If the program reads or answers anything in another way, record its lines (made-up paths, no keys) in
 `apps/server/test/fixtures/coding/fake-asks.mjs` and `apps/server/test/runtimes/coding-ask-socket.property.test.ts` first, then change the code.

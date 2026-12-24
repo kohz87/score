@@ -120,6 +120,11 @@ export interface DriverRunOptions {
   /** Absolute file patterns off limits too (the CLIs' own login files). */
   denyFiles: readonly string[]
   /**
+   * More that the CLI must never write, for a driver that has rules of its own: what decides what it asks, and folders that no
+   * workspace may be in. Not part of the worker policy: it only takes something away.
+   */
+  denyWrites?: { folders: readonly string[]; settings: readonly string[] }
+  /**
    * An orchestration worker launch (7.7b §3): the driver adds the flags that turn off what the CLI would otherwise read
    * on its own (see `CodingDriver.worker`). Chat turns never set it.
    */

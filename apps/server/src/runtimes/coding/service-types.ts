@@ -95,6 +95,12 @@ export interface ActiveRun {
   unattended?: boolean
   /** This version of the program can't ask the way Score knows. */
   cantAsk?: boolean
+  /** A question of it waits for the person now. */
+  asking?: boolean
+  /** It has its place, or needs none any more. */
+  begun?: boolean
+  /** What its chat was last told of what it waits for. */
+  told?: string | null
   /** Nothing of the turn is allowed any more, and its clock stops. */
   endAsks?: () => void
   /** Set once the process (or unit) exists. */

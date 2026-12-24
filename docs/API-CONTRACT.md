@@ -3640,7 +3640,8 @@ absent while the approval waits, once it was answered, and for every other origi
 A coding program's own permission question (Claude Code, RT.CC-11) is such an approval too, with `program`: its `name`, `words` (how
 the agent described it; not Score's words) and `hides` (something that looks like a key isn't shown in `command`, but is there when it
 runs). It runs on this computer as the person, outside any sandbox; `sandbox` is `{ kind: 'local', network: true, folder }`. Changing the agent's
-level or folder closes it (`settings_changed`) and ends its grants.
+level or folder closes it (`settings_changed`) and ends its grants. A grant also ends with its job, when messages of its chat are undone, and
+after 12 hours at the latest. Where the command may run files that the agent can change, `choices` has no `session` and `grant` is null.
 
 **Where tools run**
 

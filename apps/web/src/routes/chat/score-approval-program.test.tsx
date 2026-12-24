@@ -4,6 +4,7 @@ import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AllowAll } from '../../bold/room/AllowAll.tsx'
 import { ScoreApprovalParts } from './ApprovalPlace.tsx'
+import { NOT_ALL_SEEN } from './score-approval-model.ts'
 import { permissionLabels, permissionMeaning } from '../team/coding-agent-permissions.ts'
 
 // The card of a question of Claude Code (RT.CC-11): the card of Score's own agents, and what is different about it.
@@ -53,7 +54,7 @@ test('it says where it runs, and gives the agent’s words as the agent’s', ()
     question({ program: { name: 'Claude Code', words: 'Builds the site', hides: false } }),
   )
   expect(screen.getByText(PLACE)).toBeDefined()
-  expect(facts(container)).toEqual(['The agent calls it: “Builds the site”'])
+  expect(facts(container)).toEqual([NOT_ALL_SEEN, 'The agent calls it: “Builds the site”'])
   for (const name of ['Approve', 'Always for this job', 'Don’t'])
     expect(screen.getByRole('button', { name })).toBeDefined()
   expect(container.textContent).toContain(
@@ -78,6 +79,7 @@ test('a hidden key and a subagent are said, on every kind of question', () => {
         )
         const said = facts(container).join('\n')
         expect(said.includes('is hidden above')).toBe(hides)
+        expect(said.includes(NOT_ALL_SEEN)).toBe(title.startsWith('Run a command'))
         expect(said.includes('A subagent of this agent asks.')).toBe(sub)
         expect(said.includes('The agent calls it')).toBe(words !== null)
         // No look of the person's own hides one of these.
@@ -103,6 +105,11 @@ test('a long file is all there, and it opens and folds', () => {
   expect(call.hasAttribute('data-open')).toBe(false)
 })
 
+test('one long line isn’t called “1 lines”', () => {
+  show(question({ command: `du -sh ${'packages/part '.repeat(200)}` }))
+  expect(screen.getByRole('button', { name: 'Show all of it' })).toBeDefined()
+})
+
 test('a short one has nothing to open, and the card of Score’s own agents is as it was', () => {
   show(question())
   expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
@@ -113,6 +120,20 @@ test('a short one has nothing to open, and the card of Score’s own agents is a
   expect(screen.queryByRole('button', { name: /^Show/ })).toBeNull()
   expect(facts(container)).toEqual([])
   expect(container.textContent).not.toContain('outside any sandbox')
+})
+
+test('without “always” there is no button for it and nothing it would cover', () => {
+  const why = '“Always” isn’t offered, because it may run files that the agent can change.'
+  const { container } = show(
+    question({
+      ...{ grant: null, choices: ['once', 'deny'] },
+      description: `Run a command on this computer\n${why} Commands ask first.`,
+    }),
+  )
+  expect(screen.queryByRole('button', { name: 'Always for this job' })).toBeNull()
+  expect(screen.getByRole('button', { name: 'Approve' })).toBeDefined()
+  expect(container.textContent).toContain(why)
+  expect(container.textContent).not.toContain('Always for this job covers')
 })
 
 test('allowing several at once shows the same facts for each', () => {
@@ -134,7 +155,7 @@ test('allowing several at once shows the same facts for each', () => {
 
 test('workspace write says that Claude Code asks, and of Codex that it doesn’t', () => {
   expect(permissionMeaning('workspace-write', 'claude-code')).toBe(
-    'Edits files in its folder. Asks you before anything else.',
+    'Edits files in its folder. Asks you before anything else, unless it only reads or Claude Code’s own settings, yours or the folder’s, allow it.',
   )
   expect(permissionMeaning('workspace-write', 'codex')).toBe('Edits files in its own workspace.')
   expect(permissionLabels('claude-code')['workspace-write']).toContain('asks you before')

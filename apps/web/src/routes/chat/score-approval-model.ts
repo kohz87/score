@@ -8,9 +8,12 @@ export const isScoreApproval = (approval: Pick<Approval, 'origin'>) =>
   approval.origin === 'score-agent'
 
 /** The server's titles (`titleOf` in runtimes/score/tools/card.ts), in one word. Another title is shown as it is. */
+const COMMAND = 'Run a command on this computer'
+/** On every command of a coding program: no check of a text finds all that it does. */
+export const NOT_ALL_SEEN = 'Score can’t see everything that a command does.'
 const KINDS: Readonly<Record<string, string>> = {
   'Run a command in the sandbox': 'Command',
-  'Run a command on this computer': 'Command',
+  [COMMAND]: 'Command',
   'Open a web page': 'Web page',
   'Use a tool of an outside server': 'Connector',
   'Write a file': 'File',
@@ -84,11 +87,13 @@ export const waitsUntil = ({ expiresAt }: Pick<Approval, 'expiresAt'>) =>
 
 /** What only the card of a coding program's question has to say (RT.CC-11); empty for every other one. */
 export function programFacts({
+  title,
   program,
   subagentId,
-}: Pick<Approval, 'program' | 'subagentId'>): string[] {
+}: Pick<Approval, 'title' | 'program' | 'subagentId'>): string[] {
   if (!program) return []
   return [
+    ...(title === COMMAND ? [NOT_ALL_SEEN] : []),
     ...(program.hides
       ? ['Something that looks like a key is hidden above. What you allow still has it.']
       : []),

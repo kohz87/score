@@ -52,7 +52,8 @@ test('a command becomes a card with the whole of it, and a yes lets it run', asy
     ...{ origin: 'score-agent', actionable: true, agentId: 'coder' },
     title: 'Run a command on this computer',
     command: 'npm run build -- --mode staging',
-    choices: ['once', 'session', 'deny'],
+    // `npm` runs what the folder's files say, so there is no "always" for it.
+    choices: ['once', 'deny'],
     sandbox: { kind: 'local', network: true, folder: workspace },
     program: { name: 'Claude Code', words: 'Builds the staging version', hides: false },
   })
@@ -74,7 +75,14 @@ test('a command becomes a card with the whole of it, and a yes lets it run', asy
   expect(args.join(' ')).toContain(
     '--permission-prompts host --permission-prompt-tool mcp__score__ask --mcp-config ',
   )
-  expect(args[args.indexOf('--disallowed-tools') + 1]!.split(',')).toContain('AskUserQuestion')
+  const denied = args[args.indexOf('--disallowed-tools') + 1]!.split(',')
+  expect(denied).toContain('AskUserQuestion')
+  // Its own settings decide what it asks, so no tool of its may write them; it still reads them.
+  for (const path of ['**/.claude/settings*.json', '**/.claude/hooks/**', '**/.mcp.json'])
+    expect(denied).toContain(`Edit(//${path})`)
+  expect(denied.filter((rule) => rule.startsWith('Read(') && rule.includes('settings'))).toEqual([])
+  // Both can write elsewhere (`--output`), so they are asked for like the rest.
+  expect(args[args.indexOf('--allowed-tools') + 1]).toBe('Bash(git status:*),Bash(ls:*)')
   // The files with the token went with the run.
   expect(readdirSync(join(home, 'coding', 'coder')).filter((n) => /^(ask|mcp)-/.test(n))).toEqual(
     [],
@@ -101,15 +109,19 @@ test('"Always for this job" covers the same command only, and ends with the fold
   expect(cards()).toHaveLength(1)
   expect(allows().map((row) => row.allowed_by)).toEqual(['approval', 'grant'])
   expect(grants()).toMatchObject([{ ended_at: null }])
-  // Another command of the same program still asks, in the same job too.
-  await say('@coder [fixture:asks]')
+  await say('@coder [fixture:askstwice]')
   await allEnded(2)
   expect(cards()).toHaveLength(1)
-  expect(allows()).toHaveLength(3)
+  expect(allows()).toHaveLength(4)
+  // Another command of the same program still asks, in the same job too.
+  await say('@coder [fixture:asks]')
+  const [other] = await untilAsked()
+  await answer(other!.id, 'deny')
+  await allEnded(3)
   await request('PATCH', '/api/coding-agents/coder', { permission: 'read-only' })
   expect(grants().every((grant) => grant.ended_at !== null)).toBe(true)
   await request('PATCH', '/api/coding-agents/coder', { permission: 'workspace-write' })
-  await say('@coder [fixture:asks]')
+  await say('@coder [fixture:askstwice]')
   await untilAsked()
 })
 
@@ -262,6 +274,10 @@ test('work nobody watches asks nobody: a schedule’s, and a step of an orchestr
   for (const { args } of calls()) {
     expect(args[args.indexOf('--permission-prompts') + 1]).toBe('none')
     expect(args).not.toContain('--mcp-config')
+    // The settings are kept there too: what such a turn wrote would count in a chat.
+    expect(args[args.indexOf('--disallowed-tools') + 1]).toContain(
+      'Edit(//**/.claude/settings*.json)',
+    )
   }
   // The same turn asks when a person began it.
   await run('person')

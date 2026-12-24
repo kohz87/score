@@ -3,11 +3,14 @@ import type { CodingPermission, CodingRuntime } from '@score/contract'
 /** Claude Code asks the person before what it may not do alone (RT.CC-11). Codex has a sandbox of its own and asks nothing. */
 const asksFirst = (runtime: CodingRuntime): boolean => runtime === 'claude-code'
 
+/** Claude Code reads the settings of the person and of the folder, and what they allow never becomes a question. */
+const UNLESS = 'unless it only reads or Claude Code’s own settings, yours or the folder’s, allow it'
+
 /** The levels in the order they are offered, each with what it means. */
 export const permissionLabels = (runtime: CodingRuntime): Record<CodingPermission, string> => ({
   'read-only': 'Read only: looks at files, changes nothing',
   'workspace-write': asksFirst(runtime)
-    ? 'Workspace write: edits files in its folder, asks you before anything else (default)'
+    ? `Workspace write: edits files in its folder, asks you before anything else, ${UNLESS} (default)`
     : 'Workspace write: edits files in its workspace (default)',
   full: 'Full access: no sandbox, runs anything as you',
 })
@@ -27,7 +30,7 @@ export const permissionMeaning = (level: CodingPermission, runtime: CodingRuntim
   ({
     'read-only': 'Looks at files, changes nothing.',
     'workspace-write': asksFirst(runtime)
-      ? 'Edits files in its folder. Asks you before anything else.'
+      ? `Edits files in its folder. Asks you before anything else, ${UNLESS}.`
       : 'Edits files in its own workspace.',
     full: 'No sandbox: runs anything as you.',
   })[level]

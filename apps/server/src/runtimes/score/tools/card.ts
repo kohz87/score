@@ -224,7 +224,7 @@ const SYNTAX = /\$\(|[`|;&<>\n]|\\u\{/
 const NESTED = /<<|\$[('{]|`/
 
 /** Where the hidden parts are in the real text; null when that can't be said in exactly one way. */
-function hiddenParts(real: string, redacted: string): [number, number][] | null {
+export function hiddenParts(real: string, redacted: string): [number, number][] | null {
   if (real.includes(MARK)) return null
   const parts = redacted.split(MARK)
   const first = parts.shift()!

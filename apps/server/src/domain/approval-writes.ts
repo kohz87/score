@@ -88,7 +88,8 @@ export interface ScoreApproval {
   digest: string
   command: string
   description: string
-  grant: string
+  /** What "session" covers; null: it isn't offered. */
+  grant: string | null
   /** `folder` is `''` for an agent without one. */
   place: { sandbox: ApprovalPlaceKind; network: boolean; folder: string }
   patternKeys: readonly string[]
@@ -101,7 +102,7 @@ export interface ScoreApproval {
  * they were shown. "Always" is never offered.
  */
 export function insertScoreApproval(sqlite: DatabaseSync, ask: ScoreApproval): void {
-  for (const text of [ask.command, ask.description, ask.grant])
+  for (const text of [ask.command, ask.description, ask.grant ?? ''])
     if (redactBounded(text, 2048) !== text)
       throw new Error('This approval would not show the whole call')
   const { sandbox: kind, network, folder } = ask.place
@@ -118,9 +119,10 @@ export function insertScoreApproval(sqlite: DatabaseSync, ask: ScoreApproval): v
     command: ask.command,
     description: ask.description,
     pattern_keys: [...ask.patternKeys],
-    choices: ['once', 'session', 'deny'],
+    choices: ask.grant === null ? ['once', 'deny'] : ['once', 'session', 'deny'],
     place: { kind, network, folder: folder === '' ? null : folder },
-    grant_text: ask.grant,
+    // The table wants a text of such a card; an empty one is read as null.
+    grant_text: ask.grant ?? '',
     created_at: ask.createdAt,
     expires_at: ask.expiresAt,
   })

@@ -1,11 +1,12 @@
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ApprovalChoice } from '@score/contract'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { AskSocket } from './asks/ask-socket.ts'
 import { CodingAsks } from './asks/asks.ts'
+import { contentOf, realOf } from './asks/files.ts'
 import { TurnClock } from './asks/turn-clock.ts'
 import type { driverFor } from './drivers.ts'
 import { helpMismatch } from './help-check.ts'
@@ -53,10 +54,14 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     this.asks ??= new CodingAsks({
       ...{ db, onError, ...askTimes },
       ingest: { submit: ingest.submit, onCommitted: ingest.onCommitted },
-      kept: () => ({
-        ...{ folders: this.denyPaths(), files: this.denyFiles() },
-        ...{ home: policy.home, real: realOf },
-      }),
+      contentOf,
+      kept: () => {
+        const { folders, settings } = this.denyWrites()
+        return {
+          ...{ folders: [...this.denyPaths(), ...folders], files: this.denyFiles(), settings },
+          ...{ home: policy.home, real: realOf },
+        }
+      },
     })
     return this.asks
   }
@@ -127,6 +132,11 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
       label: driver.label,
       folder,
       clock,
+      waits: (waits) => {
+        entry.asking = waits
+        this.places.asks(agent.runtime, runId, waits)
+        void this.tellWaits()
+      },
     })
     const tokens: string[] = []
     const end = () => {
@@ -201,19 +211,4 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
       ? null
       : `${driver.label} ${version ?? ''} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`
   }
-}
-
-/** Where a path leads through links, also when its last parts aren't there yet. */
-function realOf(path: string): string {
-  let above = path
-  const below: string[] = []
-  for (;;)
-    try {
-      return join(realpathSync(above), ...below)
-    } catch {
-      const parent = dirname(above)
-      if (parent === above) return path
-      below.unshift(above.slice(parent.length).replace(/^\//, ''))
-      above = parent
-    }
 }

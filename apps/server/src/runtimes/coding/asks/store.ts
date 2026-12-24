@@ -8,7 +8,7 @@ import { isSubagentSession, subagentDraft } from '../../../domain/subagent-rows.
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
 import { getCodingAgent } from '../store.ts'
 import { setRun } from '../translate-runs.ts'
-import type { Question } from './question.ts'
+import type { Question } from './question-types.ts'
 
 // What the database holds of a program's questions (RT.CC-11): the card, the answer to it, and the one row without which no
 // "allow" goes out. The rules that must hold whatever this code does are triggers there (0148).
@@ -23,6 +23,10 @@ export interface Asked extends AskRun {
   toolUseId: string
   question: Question
 }
+
+/** "Always for this job" ends with the job, and at the latest after this: a chat's own job never closes. */
+export const GRANT_HOURS = 12
+const GRANT_ENDS = `until the job ends, ${GRANT_HOURS} hours at most`
 
 export const requestIdOf = ({ runId, toolUseId }: Pick<Asked, 'runId' | 'toolUseId'>): string =>
   `${runId}:${toolUseId}`
@@ -66,7 +70,11 @@ export function putCard(
     ...mutate(sqlite, at, {}, () => {
       insertProgramApproval(sqlite, {
         ...{ id: approvalId, agentId, runId, requestId: requestIdOf(asked) },
-        ...{ digest: question.digest, command: question.text, grant: question.grant },
+        ...{
+          digest: question.digest,
+          command: question.text,
+          grant: question.grant && `${question.grant}, ${GRANT_ENDS}`,
+        },
         description: `${question.title}\n${question.reason}`,
         place: { sandbox: 'local', network: true, folder: asked.folder },
         patternKeys: question.warnings,
@@ -163,13 +171,28 @@ export function allowByCard(
   if (seen !== 'yes') return seen === 'pending' ? 'no' : seen
   recordAllow(sqlite, asked, 'approval', card.approvalId, at)
   const { decision_choice: choice } = readApprovalRow(sqlite, card.approvalId)!
-  if (choice === 'session' && card.mayGrant && jobIsOpen(sqlite, asked.jobId))
+  const { agentId, jobId, question } = asked
+  if (
+    choice === 'session' &&
+    question.grant !== null &&
+    card.mayGrant &&
+    jobIsOpen(sqlite, jobId)
+  ) {
+    const ends = new Date(Date.parse(at) + GRANT_HOURS * 3_600_000).toISOString()
+    // One whose time is over makes room for the new one.
     sqlite
       .prepare(
-        `INSERT INTO coding_grants (approval_id, agent_id, job_id, grant_key, created_at) VALUES (?, ?, ?, ?, ?)
+        `UPDATE coding_grants SET ended_at = ?1
+         WHERE agent_id = ?2 AND job_id = ?3 AND grant_key = ?4 AND ended_at IS NULL AND ends_at <= ?1`,
+      )
+      .run(at, agentId, jobId, question.grantKey)
+    sqlite
+      .prepare(
+        `INSERT INTO coding_grants (approval_id, agent_id, job_id, grant_key, created_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)
          ON CONFLICT (agent_id, job_id, grant_key) WHERE ended_at IS NULL DO NOTHING`,
       )
-      .run(card.approvalId, asked.agentId, asked.jobId, asked.question.grantKey, at)
+      .run(card.approvalId, agentId, jobId, question.grantKey, at, ends)
+  }
   return 'yes'
 }
 
@@ -182,13 +205,24 @@ const jobIsOpen = (sqlite: DatabaseSync, jobId: string): boolean =>
 
 /** For the caller's `durableTx`: whether the person allowed exactly this for the job before. */
 export function allowByGrant(sqlite: DatabaseSync, asked: Asked, at: string): boolean {
+  if (asked.question.grant === null) return false
   if (!isOpen(sqlite, asked) || !jobIsOpen(sqlite, asked.jobId)) return false
   const grant = sqlite
     .prepare(
-      `SELECT approval_id FROM coding_grants WHERE agent_id = ? AND job_id = ? AND grant_key = ? AND ended_at IS NULL`,
+      `SELECT approval_id FROM coding_grants
+       WHERE agent_id = ?1 AND job_id = ?2 AND grant_key = ?3 AND ended_at IS NULL AND created_at <= ?4 AND ends_at > ?4`,
     )
-    .get(asked.agentId, asked.jobId, asked.question.grantKey) as { approval_id: string } | undefined
+    .get(asked.agentId, asked.jobId, asked.question.grantKey, at) as
+    { approval_id: string } | undefined
   if (!grant) return false
   recordAllow(sqlite, asked, 'grant', grant.approval_id, at)
   return true
 }
+
+/** The chat was taken back: what was allowed in it may have been a part of that. */
+export const endGrantsOfJob = (sqlite: DatabaseSync, agentId: string, jobId: string, at: string) =>
+  sqlite
+    .prepare(
+      'UPDATE coding_grants SET ended_at = ? WHERE agent_id = ? AND job_id = ? AND ended_at IS NULL',
+    )
+    .run(at, agentId, jobId)

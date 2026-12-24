@@ -7,7 +7,7 @@ import { OUTSIDE_PROTECTED, sanitiseCss } from './sanitise.ts'
 // look says about anything else stops at the card. That the parts carry `data-protected` is in styles/protected.test.ts;
 // a hostile look in a real browser is in e2e/score-card.spec.ts.
 
-const parts = ['', '-call', '-why', '-place', '-until', '-answers', '-grant'].map(
+const parts = ['', '-call', '-why', '-place', '-until', '-answers', '-grant', '-fact'].map(
   (part) => `score-approval${part}`,
 )
 const declaration = fc.constantFrom(

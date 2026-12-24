@@ -2013,8 +2013,13 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/ask-bridge.mjs` — the small MCP server that Claude Code starts itself; it passes a question on and waits. Node only, no import of Score.
 - `apps/server/src/runtimes/coding/asks/ask-socket.ts` — the private socket of the bridge: one token for one launch, one connection.
 - `apps/server/src/runtimes/coding/asks/ask-session.ts` — what may be said on that socket, and its limits.
-- `apps/server/src/runtimes/coding/asks/question.ts` — judges one question: refused, or what its card shows, warns of and what "always" covers (pure).
-- `apps/server/src/runtimes/coding/asks/protected.ts` — the files Score keeps from every agent, found in paths and in commands.
+- `apps/server/src/runtimes/coding/asks/question.ts` — judges one question: refused, or what its card shows, warns of and what "always" covers; web pages.
+- `apps/server/src/runtimes/coding/asks/judge-command.ts`, `judge-file.ts`, `judge-tool.ts` — the same for whatever runs a command, for files that are written, and for every other tool, known or not.
+- `apps/server/src/runtimes/coding/asks/question-types.ts` — what they share: the question, its card, its keys, the sentences.
+- `apps/server/src/runtimes/coding/asks/shown.ts` — a text with its keys hidden, or null when more than a key would be hidden.
+- `apps/server/src/runtimes/coding/asks/scripts.ts` — whether a command runs files the agent can change: then there is no "always".
+- `apps/server/src/runtimes/coding/asks/files.ts` — where a path leads and what stands in a script, read from the disk.
+- `apps/server/src/runtimes/coding/asks/protected.ts` — the files Score keeps from every agent and the settings none may write, found in paths and in commands.
 - `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).
 - `apps/server/src/runtimes/coding/asks/asks.ts` — `CodingAsks`: from a question to its one answer.
 - `apps/server/src/runtimes/coding/asks/turn-clock.ts` — a turn's time, which stands still while a question waits.
@@ -2230,6 +2235,8 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-asks.test.ts`, `coding-units-runtime-asks.test.ts` — Claude Code's questions through the whole app, started directly and as a unit (RT.CC-11); setup in `coding-asks-helpers.ts`.
 - `apps/server/test/runtimes/coding-asks.property.test.ts`, `coding-ask-socket.property.test.ts`, `coding-ask-question.property.test.ts` — any order of questions, answers and ends; hostile input on the socket; what a card shows and what is never asked.
+- `apps/server/test/runtimes/coding-ask-hidden.property.test.ts`, `coding-ask-guards.property.test.ts` — no code behind something like a key; settings, unknown tools, folders below, scripts; setup in `coding-ask-question-helpers.ts`.
+- `apps/server/test/runtimes/coding-asks-waits.test.ts` — places and notes while cards wait, scripts that change, the end of "always".
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).

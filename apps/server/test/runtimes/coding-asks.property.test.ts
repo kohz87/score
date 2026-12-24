@@ -105,7 +105,8 @@ async function play(steps: readonly Step[]): Promise<void> {
   const make = () =>
     new CodingAsks({
       ...{ db, ingest, graceMs: 1, onError: (error) => expect.fail(String(error)) },
-      kept: () => ({ folders: [], files: [], home: '/home/x', real: (path) => path }),
+      kept: () => ({ folders: [], files: [], settings: [], home: '/home/x', real: (path) => path }),
+      contentOf: () => null,
     })
   let asks = make()
   const turn = { runId, agentId, jobId, label: 'Claude Code', folder: '/work', clock }
@@ -162,7 +163,7 @@ async function play(steps: readonly Step[]): Promise<void> {
     if (one.do === 'ask') {
       const question: Asked = {
         id: `toolu_${asked.length}`,
-        command: `npm run task${one.command}`,
+        command: `du -sh part${one.command}`,
         ...{ answers: [], openThen: [], gone: new AbortController(), done: Promise.resolve() },
       }
       // The step is in the stream already, so the question doesn't wait for it.

@@ -11,9 +11,10 @@ CREATE TABLE coding_asks (
 ) STRICT;
 CREATE INDEX coding_asks_run ON coding_asks(run_id);
 
-CREATE TABLE coding_grants ( -- "always for this job"
+CREATE TABLE coding_grants ( -- "always for this job", for 12 hours at most: the own job of a chat never closes
   approval_id TEXT PRIMARY KEY REFERENCES approvals(id) ON DELETE CASCADE,
-  agent_id TEXT NOT NULL, job_id TEXT NOT NULL, grant_key TEXT NOT NULL, created_at TEXT NOT NULL, ended_at TEXT
+  agent_id TEXT NOT NULL, job_id TEXT NOT NULL, grant_key TEXT NOT NULL, created_at TEXT NOT NULL,
+  ends_at TEXT NOT NULL CHECK (ends_at > created_at), ended_at TEXT
 ) STRICT;
 CREATE UNIQUE INDEX coding_grants_live ON coding_grants(agent_id, job_id, grant_key) WHERE ended_at IS NULL;
 
@@ -38,7 +39,8 @@ WHEN NOT EXISTS (SELECT 1 FROM runs WHERE id = NEW.run_id AND status IN ('runnin
         AND a.closed_reason IS NULL)
     ELSE EXISTS (
       SELECT 1 FROM coding_grants g JOIN runs r ON r.id = NEW.run_id AND r.profile = g.agent_id
-      WHERE g.approval_id = NEW.approval_id AND g.grant_key = NEW.grant_key AND g.ended_at IS NULL)
+      WHERE g.approval_id = NEW.approval_id AND g.grant_key = NEW.grant_key AND g.ended_at IS NULL
+        AND g.created_at <= NEW.at AND g.ends_at > NEW.at)
   END
 BEGIN
   SELECT RAISE(ABORT, 'nobody allowed this');

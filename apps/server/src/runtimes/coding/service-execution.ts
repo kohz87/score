@@ -278,6 +278,7 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         settingsPath: frozenPolicy?.policy.settings?.path ?? settingsPath,
         denyPaths: this.denyPaths(),
         denyFiles: this.denyFiles(),
+        denyWrites: this.denyWrites(),
         ...subagentDriverOptions(db.sqlite, agent.id, translation.subagentJobId),
         ...(frozenPolicy ? { worker: true } : {}),
         ...(delivery.file ? { instructionsFile: delivery.file } : {}),

@@ -454,28 +454,31 @@ give yours to nobody.
   again**.
 - To sign out, run `codex logout` in a terminal there.
 
-**Using Claude Code.** It is off at first. In **Settings › Connections › Engines** turn on **Use Claude Code on this computer** and
-type your security password. It uses your own Claude sign-in, and what its agents do counts on your plan's limits. For steady
+**Using Claude Code.** There is nothing to turn on: install it on the computer Score runs on and sign in. **Settings › Connections ›
+Engines** says whether it is ready. It uses your own Claude sign-in, and what its agents do counts on your plan's limits. For steady
 work of many agents, use an API key instead: add its endpoint and make agents with the Score runtime.
 
 - *Signing in:* Score has no button for it. Run `claude` in a terminal on the computer Score runs on and sign in there, then press
   **Check again**. Score sees only whether you are signed in, never your account or its login.
-- *Adding an agent:* while it is on, **Claude Code** is in the Engine list of **Add an agent**. It works as Codex does: in chats, rooms and as
+- *Adding an agent:* **Claude Code** is in the Engine list of **Add an agent**. It works as Codex does: in chats, rooms and as
   a worker in jobs, but it can't lead a team.
-- *Careful with your plan:* one turn runs at a time for all Claude Code agents together (you can choose up to 3 under the
-  switch); the others say that they wait for their turn. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
-- *It asks you first.* On **Workspace write**, Claude Code edits files in its folder. Before a command, a web page or a file elsewhere it asks: a
+- *Careful with your plan:* three turns run at a time for all Claude Code agents together; the others say what they wait for. Turns that
+  wait for your approval hold two of the three places at most, so others go on. Once you answer, a few more than three can work for a while;
+  never are more than six started. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
+- *It asks you first.* On **Workspace write**, Claude Code edits files in its folder. Before a command, a web page or a file elsewhere it asks, unless it
+  only reads or Claude Code's own settings, yours or the folder's, allow it: a
   card in the chat and under the bell shows the whole of it, and the turn waits. **Approve** allows it once, **Always for this job** allows
-  the very same thing again in this job (for a web page: that site), **Don’t** refuses it and the agent goes on without. What you allow runs
-  on this computer as you, outside any sandbox, so it can reach all your files. After an hour without an answer it is refused.
-- *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins and `.env` files are refused. Score looks for them in
+  the very same thing again in this job, for 12 hours at most (for a web page: that site), **Don’t** refuses it and the agent goes on without. What you allow runs
+  on this computer as you, outside any sandbox, so it can reach all your files. Score checks only what is written on the card and can't see everything a command does. After an hour without an answer it is refused.
+- *No “Always” for scripts:* the agent can change the files in its folder, so for `npm test`, `make` or `sh build.sh` you are asked each time.
+  Where one script is named, your yes counts only if that file is still the same.
+- *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins, `.env` files, and the settings, hooks and servers of Claude Code
+  and Codex are refused, and so is anything where a part that isn't just a key would be hidden from you. Score looks for them in
   a command as it is written; it can't see what a script does by itself. Schedules, triggers, apps and steps of runs have nobody to ask,
   so there it is refused as well. **Read only** has nothing to ask for, and **Full access** never asks.
 - *Schedules:* a repeating job starts it at its time only when you tick **May work on schedules** on the agent's page, under **Access**.
   **Run now** is you asking, so it needs no tick. Triggers and apps never start it.
 - *Another engine:* an agent can't be changed to or from Claude Code. Add a new agent for that.
-- *Turning it off* counts at once: nothing new starts, and a turn that runs may end or be stopped. Its agents say **Turned off** until
-  you turn it on again.
 
 **Antigravity is no longer part of Score.** At the first start of this version Score removes its agents, as if you had removed them, and says
 so once on the **Agents** page. Their chats stay, and Reports still counts what they did. For Gemini, add an agent with the **Score runtime** and
@@ -484,7 +487,7 @@ your own Gemini API key.
 **When nothing comes.** If Codex or Claude Code has sent nothing for two minutes and no step is open, its reply says so and counts on:
 "Nothing from Codex for 3 min". It goes on waiting; press **Stop** if you don't want to.
 
-An agent of a program that is turned off keeps its
+An agent of a program that this version no longer starts keeps its
 page, its history and its spend, says **Turned off**, takes no new work, and can be removed.
 
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
@@ -493,8 +496,8 @@ not your Hermes, Score and SSH folders and `.env` files. You tick an acknowledge
 agent is created. Start a job asks you to accept what the coding agents in it can read.
 
 **Sessions per job.** A coding agent keeps one session for each job and agent, resumed on every turn, so it
-remembers the job. A step of a recipe or a "lead decides" run starts fresh each time. One turn runs at a time (others queue), a turn stops after 30
-minutes, and **Stop** works as for other agents.
+remembers the job. A step of a recipe or a "lead decides" run starts fresh each time. Each agent does one turn at a time (others queue), a turn stops after 30
+minutes (waiting for your approval doesn't count), and **Stop** works as for other agents.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:

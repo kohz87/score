@@ -59,6 +59,10 @@ for (const colorScheme of ['dark', 'light'] as const)
           await expect(card).toContainText('npm run build -- --mode staging', { timeout: 30_000 })
           await expect(card).toContainText('Runs on this computer as you, outside any sandbox.')
           await expect(card).toContainText('The agent calls it: “Builds the staging version”')
+          await expect(card).toContainText('Score can’t see everything that a command does.')
+          // What stands in the folder's files can change, so there is no yes for the whole job.
+          await expect(card).toContainText('“Always” isn’t offered')
+          await expect(answer(card, 'Always for this job')).toHaveCount(0)
           await expect(from(room, id).last()).toContainText('Waiting for your approval')
           await noSideScroll(page)
           await answer(card, 'Approve').scrollIntoViewIfNeeded()
@@ -66,6 +70,47 @@ for (const colorScheme of ['dark', 'light'] as const)
           await answer(card, 'Approve').click()
           await expect(from(room, id).last()).toContainText('It was allowed.', { timeout: 30_000 })
           await expect(cardsOf(room)).toHaveCount(0)
+        })
+      })
+
+      test('a long command opens whole; “always” says when it ends', async ({ page }) => {
+        test.setTimeout(120_000)
+        await withAgent(page, `l${colorScheme}${width}`, async (id) => {
+          const room = await openRoom(page, 'askslong')
+          await say(room, `@${id} [fixture:askslong] measure it`)
+          const card = cardsOf(room).first()
+          await expect(card).toContainText('/tmp/example-sizes', { timeout: 30_000 })
+          await expect(card).toContainText('until the job ends, 12 hours at most')
+          await answer(card, 'Approve').scrollIntoViewIfNeeded()
+          await shot(page, name('long'))
+          await card.getByRole('button', { name: 'Show all of it' }).click()
+          const call = card.locator('.score-approval-call')
+          expect(await call.evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+          await expect(call).toContainText('part-14.txt')
+          await noSideScroll(page)
+          await answer(card, 'Approve').scrollIntoViewIfNeeded()
+          await shot(page, name('long-open'))
+          await answer(card, 'Always for this job').click()
+          await expect(from(room, id).last()).toContainText('It was allowed.', { timeout: 30_000 })
+        })
+      })
+
+      test('settings and hidden code are refused with a sentence, and no card comes', async ({
+        page,
+      }) => {
+        test.setTimeout(120_000)
+        await withAgent(page, `r${colorScheme}${width}`, async (id) => {
+          const room = await openRoom(page, 'askssettings')
+          await say(room, `@${id} [fixture:askssettings] set it up`)
+          const reply = from(room, id).last()
+          await expect(reply).toContainText('done · 2 steps · 2 failed', { timeout: 30_000 })
+          await expect(cardsOf(room)).toHaveCount(0)
+          await expect(reply).not.toContainText('It was allowed.')
+          await reply.getByRole('button', { name: /2 steps/ }).click()
+          // The person can read why, not only that it failed.
+          await reply.locator('summary', { hasText: 'settings.json' }).click()
+          await expect(reply).toContainText('Score keeps this from every agent')
+          await shot(page, name('refused'))
         })
       })
 
@@ -83,8 +128,8 @@ for (const colorScheme of ['dark', 'light'] as const)
             'xpath=ancestor-or-self::*[contains(@class,"bold-approval-body")]',
           )
           await expect
-            .poll(() => body.evaluate((el) => el.scrollHeight <= el.clientHeight + 1))
-            .toBe(true)
+            .poll(() => body.evaluate((el) => el.scrollHeight - el.clientHeight))
+            .toBeLessThanOrEqual(1)
           await shot(page, name('several'))
           await answer(card, 'Don’t').click()
           await expect(card).toContainText('docs.example.com', { timeout: 15_000 })
@@ -142,10 +187,10 @@ for (const colorScheme of ['dark', 'light'] as const)
           await page.goto(`/b/agents/${encodeURIComponent(id)}`)
           const access = page.getByRole('region', { name: 'Access' })
           await expect(access).toContainText(
-            'Edits files in its folder. Asks you before anything else.',
+            'Edits files in its folder. Asks you before anything else, unless it only reads',
           )
           await access.getByRole('button', { name: 'Change access' }).click()
-          await expect(access).toContainText('asks you before anything else (default)')
+          await expect(access).toContainText('asks you before anything else, unless')
           await noSideScroll(page)
           await access.scrollIntoViewIfNeeded()
           await shot(page, name('access'))
