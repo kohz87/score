@@ -259,6 +259,19 @@ export const samplePlaces: Place[] = [
   { name: 'customizer', open: go('/b/settings/look/customize') },
 ]
 
+const madeUpProgram = (state: 'fetch' | 'approve' | 'ready') => ({
+  ...{ id: 'made-up', label: 'Made-up notes', url: 'program://made-up/1', local: true },
+  ...{ auth: 'none', headerName: null, hasSecret: false, agentIds: [], tools: [] },
+  program: {
+    ...{ command: 'npx', args: ['-y', '@example/notes@2.1.0'], env: ['NOTES_TOKEN'], state },
+    ...{ network: 'internet', folders: [{ path: '/srv/notes', write: false }], source: null },
+    fetches: { from: 'npm', name: '@example/notes', version: '2.1.0' },
+    code: state === 'fetch' ? null : { files: 42, bytes: 1_300_000 },
+    ...{ digest: 'a'.repeat(64), running: false, problem: null, said: 'A line it wrote.' },
+    ...{ changedAt: '2026-12-24T10:00:00.000Z', stored: state === 'approve' },
+  },
+})
+
 let made_: { agent: string; chat: string; coder: string } | null = null
 /** One Score agent with a folder and a chat, one coding agent and one connector, made once in a run. */
 async function team(page: Page) {
@@ -374,6 +387,31 @@ export const ownPlaces: Place[] = [
     },
     frame: 'page',
   },
+  {
+    name: 'connector-program-new',
+    open: async (page) => {
+      await own(() => '/b/connectors')(page)
+      await page.getByRole('button', { name: 'Add your own' }).click()
+      await page.getByRole('button', { name: 'A program on this computer', exact: true }).click()
+      const form = page.getByRole('form', { name: 'Add a program' })
+      await form.getByLabel('Command').fill('node')
+      await form.getByRole('button', { name: 'Add a folder' }).click()
+      await page.evaluate(() => scrollTo(0, 0))
+    },
+    frame: 'page',
+  },
+  ...(['fetch', 'approve', 'ready'] as const).map((state): Place => ({
+    name: `connector-program-${state}`,
+    open: async (page) => {
+      await page.route('**/api/mcp-servers', async (route) => {
+        const { items } = await (await route.fetch()).json()
+        await route.fulfill({ json: { items: [...items, madeUpProgram(state)] } })
+      })
+      await own(() => '/b/connectors?connector=made-up')(page)
+      await heading('Made-up notes')(page)
+    },
+    frame: 'under',
+  })),
   {
     name: 'connector',
     open: async (page) => {

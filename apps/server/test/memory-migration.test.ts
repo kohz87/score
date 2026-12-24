@@ -11,7 +11,7 @@ import {
 import { dir, migrationDir, open } from './db-helpers.ts'
 import { storeAgent, storeProfile } from './engines/engines-helpers.ts'
 
-// Migration 0148 (RT.U2-13). What becomes of the rows and of the old summaries: `knowledge/memory-rows.property.test.ts` and
+// Migration 0151 (RT.U2-13). What becomes of the rows and of the old summaries: `knowledge/memory-rows.property.test.ts` and
 // `fake/old-home.test.ts`.
 
 const AT = '2026-12-01T00:00:00.000Z'
@@ -20,7 +20,7 @@ test('each agent of now has the folder with its id, a removed one’s is closed,
   const old = join(dir, 'before-memory-moved')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
-    if (name.endsWith('.sql') && name < '0148') cpSync(join(migrationDir, name), join(old, name))
+    if (name.endsWith('.sql') && name < '0151') cpSync(join(migrationDir, name), join(old, name))
   const db = open()
   const { sqlite } = db
   migrate(db, old)

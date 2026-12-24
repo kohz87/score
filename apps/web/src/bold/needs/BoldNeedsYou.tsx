@@ -187,6 +187,7 @@ export function NeedsCards({
   })
   const code = useCodeNeeds(needs.asks)
   const memory = useMemoryWaiting().data ?? []
+  const connectors = [...needs.signIns, ...needs.programs]
   const drawn = new Map(pins.cards.map((card) => [card.key, card.count ?? 1]))
   // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
   const [wasReady, setWasReady] = useState(false)
@@ -201,8 +202,8 @@ export function NeedsCards({
       ...(code.shown.length > 0
         ? [{ id: CODE, at: latestOf(code.shown.map(({ at }) => at)) }]
         : []),
-      ...(needs.signIns.length > 0
-        ? [{ id: CONNECTORS, at: latestOf(needs.signIns.map(({ since }) => since)) }]
+      ...(connectors.length > 0
+        ? [{ id: CONNECTORS, at: latestOf(connectors.map(({ since }) => since)) }]
         : []),
     ],
     hold,
@@ -252,7 +253,8 @@ export function NeedsCards({
         )}
         {order.map((id) => {
           if (id === CODE) return <NeedsAsks key={id} code={code} />
-          if (id === CONNECTORS) return <NeedsConnectors key={id} ended={needs.signIns} />
+          if (id === CONNECTORS)
+            return <NeedsConnectors key={id} ended={needs.signIns} programs={needs.programs} />
           const section = byId.get(id)!
           return (
             <Section

@@ -35,6 +35,13 @@ const BY_GUARD: Readonly<Record<GuardedFetchCode, ModelErrorCode>> = {
   network: 'incomplete',
 }
 
+/** What a status means, whoever answered with it. */
+export const codeOfStatus = (status: number): ModelErrorCode => BY_STATUS[status] ?? 'protocol'
+
+/** Why the guarded fetch gave up. `answered`: a status had come by then. */
+export const fromGuard = ({ code }: GuardedFetchError, answered: boolean): ModelError =>
+  new ModelError(BY_GUARD[code], { answered: code === 'timeout' && answered })
+
 interface Words {
   /** The vendor's own code for "this conversation is too long". */
   contextFull: readonly string[]
@@ -126,10 +133,7 @@ export function toModelError(
       retryAfterMs: retryAfterMs(answer.retryAfter, now),
     })
   for (const cause of causes(error)) {
-    if (cause instanceof GuardedFetchError)
-      return new ModelError(BY_GUARD[cause.code], {
-        answered: cause.code === 'timeout' && answer !== null,
-      })
+    if (cause instanceof GuardedFetchError) return fromGuard(cause, answer !== null)
     // How the packages say "the stream ended too early"; with data it is an answer they couldn't read.
     if (EmptyResponseBodyError.isInstance(cause)) return new ModelError('incomplete')
     if (InvalidResponseDataError.isInstance(cause) && cause.data === undefined)
@@ -146,7 +150,7 @@ export function toModelError(
 function codeOf(kind: ProviderKind, status: number | null, said: VendorError | null) {
   if (said && (status === null || MAYBE_TOO_LONG.has(status)) && saysTooLong(kind, said))
     return 'context_full'
-  return (status === null ? undefined : BY_STATUS[status]) ?? 'protocol'
+  return status === null ? 'protocol' : codeOfStatus(status)
 }
 
 function saysTooLong(kind: ProviderKind, said: VendorError): boolean {

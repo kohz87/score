@@ -171,3 +171,76 @@ test('after a search in the chat, what the agent wants to remember waits for the
   await expect(text).toContainText('Tuesday is release day')
   await expect(text).not.toContainText('Pay the page')
 })
+
+for (const width of [1440, 390])
+  for (const colorScheme of ['dark', 'light'] as const)
+    test(`Tavily and a SearXNG in the setting, and a search through it, at ${width}px, ${colorScheme}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ colorScheme })
+      await openWorker(page)
+      const chat = page.url()
+      await connect(page)
+      // As if nobody had ever used a service: the server is the same for each of these tests.
+      const drop = (path: string, data?: object) =>
+        page.request.delete(`/api/settings/web-search/${path}`, {
+          ...{ headers: web, ...(data ? { data } : {}) },
+        })
+      expect((await drop('tavily/key', { password: SCORE_PASSWORD })).ok()).toBe(true)
+      expect((await drop('searxng')).ok()).toBe(true)
+
+      await page.goto('/b/settings/connections')
+      const setting = page.getByRole('region', { name: 'Web search' })
+      const through = setting.getByLabel('Search through')
+      const shot = async (name: string) => {
+        await noSideways(page)
+        await setting.evaluate((card) => card.scrollIntoView({ block: 'center' }))
+        if (shots) await page.screenshot({ path: `${shots}/${name}-${width}-${colorScheme}.png` })
+      }
+      await through.selectOption({ label: 'Tavily' })
+      await expect(setting).toContainText('until it can search, Anthropic does')
+      await shot('tavily-key')
+      await setting.getByLabel('API key').fill('tvly-made-up-key-of-nobody')
+      await setting.getByLabel('Security password').fill(SCORE_PASSWORD)
+      const accept = setting.getByLabel('I accept that')
+      await expect(setting.getByText('Checking who could read this key…')).toBeHidden()
+      if (await accept.isVisible()) await accept.check()
+      await setting.getByRole('button', { name: 'Save key' }).click()
+      await expect(setting).toContainText('Key …body')
+      await expect(setting).toContainText('About 0.8 cents for each search, after 1,000 free ones')
+      await expect(setting.getByLabel('Model that searches')).toHaveCount(0)
+      await shot('tavily')
+
+      await through.selectOption({ label: 'SearXNG on your own server' })
+      const address = setting.getByLabel('Address of your SearXNG')
+      await address.fill('http://json-off.lan:8888')
+      await setting.getByRole('button', { name: 'Save and test' }).click()
+      await expect(setting.getByRole('alert')).toContainText('JSON isn’t switched on there')
+      await shot('searxng-json-off')
+      await address.fill('http://localhost:8888')
+      await setting.getByRole('button', { name: 'Save and test' }).click()
+      await expect(setting).toContainText('It works.')
+      await expect(setting).toContainText('A search there is free.')
+      await shot('searxng')
+
+      await page.goto(chat)
+      await send(page, 'When is high tide? [fake:search tide tables]')
+      const card = page
+        .locator('[data-protected]')
+        .filter({ hasText: 'Search the web' })
+        .filter({ has: page.getByRole('button', { name: 'Approve', exact: true }) })
+        .first()
+      await expect(card).toContainText('SearXNG on your own server', { timeout: 15_000 })
+      await expect(card).not.toContainText('What it needs to know')
+      await card.scrollIntoViewIfNeeded()
+      await noSideways(page)
+      if (shots)
+        await page.screenshot({ path: `${shots}/searxng-card-${width}-${colorScheme}.png` })
+      await card.getByRole('button', { name: 'Approve', exact: true }).click()
+      await openRun(page, 0)
+      const step = streamOf(page).locator('details.chat-step').first()
+      await step.locator('summary').click({ timeout: 20_000 })
+      await expect(step.getByRole('link', { name: 'The made-up guide' })).toBeVisible()
+    })

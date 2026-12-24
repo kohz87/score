@@ -196,7 +196,7 @@ function noKind(reason: string): DeskKind {
 }
 
 /** Names and addresses under which a person reaches this Score. */
-function ownHostsOf({ remote, host }: Config): string[] {
+export function ownHostsOf({ remote, host }: Config): string[] {
   const named = [
     ...(remote?.origins ?? []).map((origin) => new URL(origin).hostname),
     ...(remote?.tlsNamesDir ? certificateNames(remote.tlsNamesDir) : []),

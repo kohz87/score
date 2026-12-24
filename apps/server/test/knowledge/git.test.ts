@@ -80,6 +80,19 @@ describe('commits', () => {
     void b
   })
 
+  test('a commit that a remote has is never made anew', async () => {
+    h = await makeVault()
+    const a = await h.vault.writeNote('a.md', { body: '1', etag: null })
+    // What `git push` leaves behind, without a remote.
+    gitOut(h.vaultDir, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
+    const pushed = gitOut(h.vaultDir, 'rev-parse', 'HEAD').trim()
+    const b = await h.vault.writeNote('a.md', { body: '2', etag: a.etag })
+    expect(gitOut(h.vaultDir, 'rev-parse', 'HEAD~1').trim()).toBe(pushed)
+    const before = count()
+    await h.vault.writeNote('a.md', { body: '3', etag: b.etag })
+    expect(count()).toBe(before)
+  })
+
   test('an outside commit on top is never amended into', async () => {
     h = await makeVault()
     const a = await h.vault.writeNote('a.md', { body: '1', etag: null })

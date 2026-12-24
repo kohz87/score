@@ -62,7 +62,9 @@ export function ConnectorTools({ server }: { server: McpServer }) {
         <p className="muted">
           {waitsForPerson(server)
             ? 'None listed yet. They come when you are signed in.'
-            : 'None listed yet. Press Test to read the server’s list.'}
+            : server.program && server.program.state !== 'ready'
+              ? 'None listed yet. They come when you approve the program.'
+              : 'None listed yet. Press Test to read the server’s list.'}
         </p>
       )}
       <ConnectorReading server={server} />

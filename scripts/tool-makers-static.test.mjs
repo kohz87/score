@@ -10,12 +10,18 @@ const ROOT = 'apps/server/src'
 const JOIN = 'start-server-score-tools.ts'
 const SANDBOXES = 'start-server-score-sandboxes.ts'
 
+const PROGRAMS = 'start-server-connector-programs.ts'
+
 /** Each maker: where it is defined, and every other file that may name it, with the reason. */
 const MAKERS = {
   createGate: ['runtimes/score/gate.ts', { [JOIN]: 'makes the one gate' }],
   createShellTool: ['runtimes/score/tools/shell-tool.ts', { [JOIN]: 'makes the runner' }],
   createFileTools: ['runtimes/score/tools/file-tools.ts', { [JOIN]: 'makes the runner' }],
   createWebFetch: ['runtimes/score/tools/web-fetch.ts', { [JOIN]: 'makes the runner' }],
+  createSearchService: [
+    'runtimes/score/search-services/create.ts',
+    { 'start-server-score.ts': 'for the runner of web_search and the button Test' },
+  ],
   createWebSearch: ['runtimes/score/tools/web-search.ts', { [JOIN]: 'makes the runner' }],
   createBrowserTool: ['runtimes/score/tools/browser.ts', { [JOIN]: 'makes the runner' }],
   createBrowserDesks: [
@@ -33,6 +39,12 @@ const MAKERS = {
     { [JOIN]: 'with the gate’s permission for that one file' },
   ],
   createTurnTools: ['domain/mcp-servers/listing.ts', { [JOIN]: 'lists servers before a turn' }],
+  createKeeper: ['connector-programs/keeper.ts', { [PROGRAMS]: 'live mode' }],
+  createProgramMaker: ['connector-programs/maker.ts', { [PROGRAMS]: 'live mode' }],
+  startProgram: [
+    'connector-programs/box-start.ts',
+    { 'connector-programs/keeper.ts': 'after a person’s yes' },
+  ],
   createDockerSandbox: ['runtimes/score/sandbox/docker-run.ts', { [SANDBOXES]: 'live mode' }],
   createLocalSandbox: ['runtimes/score/sandbox/local-run.ts', { [SANDBOXES]: 'live mode' }],
   createFakeSandbox: ['runtimes/score/sandbox/fake-sandbox.ts', { [SANDBOXES]: 'fake mode' }],
@@ -46,13 +58,16 @@ const MAKERS = {
     {
       'net/mcp-client.ts': 'talks to MCP servers',
       'net/oauth-fetch.ts': 'services that sign a person in to a connector',
-      'net/pinned-fetch.ts': 'model servers a person marked as local',
+      'net/pinned-fetch.ts': 'model servers a person marked as local, and search services',
       'runtimes/score/tools/web-fetch.ts': 'the runner of web_fetch',
     },
   ],
   pinnedFetch: [
     'net/pinned-fetch.ts',
-    { 'runtimes/score/providers/create.ts': 'model servers a person marked as local' },
+    {
+      'runtimes/score/providers/create.ts': 'model servers a person marked as local',
+      'runtimes/score/search-services/create.ts': 'the search service a person chose',
+    },
   ],
   callMcpTool: [
     'net/mcp-client.ts',

@@ -18,16 +18,15 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
+import type { ConnectorPrograms } from '../connector-programs/programs.ts'
 import { typedKeys } from '../domain/connector-sign-in/keys.ts'
 import type { SignIns } from '../domain/connector-sign-in/sign-ins.ts'
 import { signInStateOf } from '../domain/connector-sign-in/store.ts'
-import { signInView } from '../domain/connector-sign-in/view.ts'
 import { listWithKey } from '../domain/mcp-servers/listing.ts'
 import {
-  holdsMcpSecret,
   insertMcpServer,
+  isProgram,
   listMcpServerRows,
-  mcpAgents,
   mcpServerRow,
   patchMcpServer,
   removeMcpServer,
@@ -42,8 +41,8 @@ import { redactLogError } from '../logging.ts'
 import { addressProblem } from '../net/address-problem.ts'
 import { McpError } from '../net/mcp-client.ts'
 import type { PinnedDeps } from '../net/pinned-client.ts'
-import { withoutKnownSecrets } from '../redact.ts'
 import { requestIdempotency } from './idempotency.ts'
+import { assertNoSecretIn, labelOf, mcpServerView, shownTool } from './mcp-server-view.ts'
 import { sessionKey } from './session.ts'
 
 const ROOT = '/api/mcp-servers'
@@ -58,12 +57,6 @@ const conflict = (message: string, details?: unknown) =>
   new HttpError(409, 'conflict', message, details)
 const notFound = () => new HttpError(404, 'not_found', 'Couldn’t find that server.')
 
-function labelOf(label: string): string {
-  // SQLite would keep neither as sent: a NUL ends the text, half a surrogate pair becomes another character.
-  if (!/^[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+$/u.test(label))
-    throw badRequest(400, 'The name has to be one line of ordinary characters.')
-  return label
-}
 /** The one spelling an address is stored in. A slash at the end stays: to a server it can be another address. */
 function addressOf(typed: string, local: boolean): { url: string; origin: string } {
   const problem = addressProblem(typed, local)
@@ -82,17 +75,6 @@ function assertSecret(secret: string): void {
   if (secret !== secret.trim()) throw badRequest(400, 'A secret has no spaces around it.')
   if (secret.includes('://')) throw badRequest(422, 'This is an address, not a secret.')
 }
-/** Everybody who may look sees these, so a secret pasted into one of them must not get that far. */
-function assertNoSecretIn(texts: readonly string[], secret: string | null = null): void {
-  if (texts.some((text) => withoutKnownSecrets(text) !== text))
-    throw badRequest(422, 'This holds one of your keys. A secret goes only into its own field.')
-  if (texts.some((text) => holdsMcpSecret(text, secret)))
-    throw badRequest(
-      422,
-      'This is part of the server’s name, address or tools, so it can’t be a secret.',
-    )
-}
-
 /** The server with the changes in `body`, or the refusal. `seal` is asked only for a new secret. */
 function patched(
   row: McpServerRow,
@@ -141,9 +123,11 @@ export function registerMcpServerRoutes(
     /** Left out: the real network. */
     net?: PinnedDeps | undefined
     clock?: (() => number) | undefined
+    /** Left out: no connector is a program here. */
+    programs?: ConnectorPrograms | undefined
   },
 ): void {
-  const { db, secrets, signIns, security, net, clock = Date.now } = deps
+  const { db, secrets, signIns, security, net, clock = Date.now, programs } = deps
   const keys = signIns?.keys ?? typedKeys(secrets)
   const now = () => new Date(clock()).toISOString()
   // A body here can hold a secret or the password, a mistyped one too: no receipt may confirm a guess at it.
@@ -182,27 +166,7 @@ export function registerMcpServerRoutes(
       return null
     }
   }
-  // A key that Score learned of later can stand in a text that was stored before.
-  const shownTool = (tool: McpTool): McpTool => ({
-    ...tool,
-    description: withoutKnownSecrets(tool.description),
-  })
-  function view(sqlite: DatabaseSync, row: McpServerRow): McpServer {
-    const agents = new Set(listScoreAgents(sqlite).map(({ id }) => id))
-    const signIn = signInView(sqlite, row.id)
-    return McpServerSchema.parse({
-      id: row.id,
-      label: withoutKnownSecrets(row.label),
-      url: withoutKnownSecrets(row.url).replaceAll('[redacted]', 'redacted'),
-      local: row.local,
-      auth: row.auth,
-      headerName: row.headerName,
-      hasSecret: row.secretSealed !== null,
-      agentIds: mcpAgents(sqlite, row.id).filter((id) => agents.has(id)),
-      tools: mcpToolsOf(sqlite, row.id).map(shownTool),
-      ...(signIn && { signIn }),
-    })
-  }
+  const view = (sqlite: DatabaseSync, row: McpServerRow) => mcpServerView(sqlite, row, programs)
   async function verifyPassword(request: FastifyRequest, password: string): Promise<void> {
     if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
     await security.verify(password, sessionKey(request.headers.cookie))
@@ -220,6 +184,16 @@ export function registerMcpServerRoutes(
         )
       }
     }
+
+  async function testProgram(id: string): Promise<McpServer> {
+    try {
+      await programs?.list(id)
+    } catch (error) {
+      if (error instanceof McpError) throw new HttpError(502, 'mcp_error', error.message)
+      throw error
+    }
+    return db.read((sqlite) => view(sqlite, rowOf(sqlite, id)))
+  }
 
   // The redactor knows every stored secret before the first request (design 5.1).
   for (const row of listMcpServerRows(db.sqlite)) secretOf(row)
@@ -257,9 +231,11 @@ export function registerMcpServerRoutes(
     const id = idOf(request)
     const body = PatchMcpServerRequestSchema.parse(request.body)
     const before = rowOf(db.sqlite, id)
+    if (isProgram(before) && Object.keys(body).some((key) => key !== 'label'))
+      throw badRequest(422, 'This connector is a program: it has no address and no token.')
     if (body.secret !== undefined) assertSecret(body.secret)
     // What is wrong with the request is said before the password is asked about.
-    patched(before, body, () => '')
+    if (!isProgram(before)) patched(before, body, () => '')
     if (body.password !== undefined) await verifyPassword(request, body.password)
     const moved = signIns?.flow.leaving(id)
     const answer = db.tx((sqlite) => {
@@ -267,6 +243,12 @@ export function registerMcpServerRoutes(
       const row = rowOf(sqlite, id)
       if (body.secret !== undefined && body.url === undefined && row.origin !== before.origin)
         throw conflict('The address changed. Check it and enter the secret again.')
+      if (isProgram(row)) {
+        const label = labelOf(body.label ?? row.label)
+        assertNoSecretIn([label])
+        patchMcpServer(sqlite, { ...row, label }, now())
+        return view(sqlite, rowOf(sqlite, id))
+      }
       const next = patched(row, body, () => '')
       const tools = mcpToolsOf(sqlite, id).flatMap((tool) => [tool.name, tool.description])
       const texts = [next.label, next.url, body.url ?? '', next.headerName ?? '']
@@ -287,6 +269,8 @@ export function registerMcpServerRoutes(
       removeMcpServer(sqlite, id, now())
     })
     moved?.()
+    // Its row is gone, so nothing of it can start; its process may take a moment to end.
+    void programs?.removed(id)
     return reply.code(204).send()
   })
 
@@ -294,6 +278,7 @@ export function registerMcpServerRoutes(
     const id = idOf(request)
     TestMcpServerRequestSchema.parse(request.body ?? {})
     const row = rowOf(db.sqlite, id)
+    if (isProgram(row)) return testProgram(id)
     let saved: Awaited<ReturnType<typeof listWithKey>>
     try {
       saved = await listWithKey({ db, net, now, keys }, row)

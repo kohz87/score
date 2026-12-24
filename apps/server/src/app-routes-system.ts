@@ -28,8 +28,10 @@ import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
 import { registerMcpServerRoutes } from './http/mcp-servers.ts'
+import { registerConnectorProgramRoutes } from './http/connector-programs.ts'
 import { registerMcpSignInRoutes } from './http/mcp-sign-ins.ts'
 import { registerModelProviderRoutes } from './http/model-providers.ts'
+import { registerWebSearchRoutes } from './http/web-search.ts'
 import { registerSessionRoutes } from './http/session.ts'
 import { registerShareRoutes } from './http/shares.ts'
 import { registerStreamRoute } from './http/stream.ts'
@@ -96,20 +98,23 @@ export function registerSystemAndSessionRoutes({
   if (score && db) {
     const { sandboxes, mcp } = score.tools
     registerMcpServerRoutes(app, { db, ...mcp, security: securityPassword, clock })
+    if (mcp.programs)
+      registerConnectorProgramRoutes(app, {
+        ...{ db, programs: mcp.programs, security: securityPassword },
+      })
     registerMcpSignInRoutes(app, { db, ...mcp, security: securityPassword, clock })
-    registerModelProviderRoutes(app, {
-      db,
+    const keyDoor = {
       port: freshPort,
       keys: score.keys,
       security: securityPassword,
-      provider: score.provider,
       // Codex runs without walls (decision 198).
       facts: () => ({
         codexConfined: false,
         confinedScoreLocal: sandboxes.localOffer(false).ready,
       }),
-      clock,
-    })
+    }
+    registerModelProviderRoutes(app, { ...keyDoor, db, provider: score.provider, clock })
+    registerWebSearchRoutes(app, { ...keyDoor, db, ...score.webSearch, clock })
   }
   if (db) registerWorkspaceBaseRoutes(app, { config, db })
   const terminalUnavailable = registerTerminal({

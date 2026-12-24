@@ -1,9 +1,10 @@
 import { createPriceCall } from '../../src/domain/prices/cost.ts'
 import { createPriceStore } from '../../src/domain/prices/store.ts'
-import { searchNow, writeChoice } from '../../src/domain/web-search/setting.ts'
+import { searchNow, writeChoice, type HasKey } from '../../src/domain/web-search/setting.ts'
 import type { SearchModels } from '../../src/domain/web-search/models.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { createProvider } from '../../src/runtimes/score/providers/create.ts'
+import type { SearchServiceFor } from '../../src/runtimes/score/search-services/types.ts'
 import { createWebSearch } from '../../src/runtimes/score/tools/web-search.ts'
 import { nameTable } from '../../src/runtimes/score/tools/names.ts'
 import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
@@ -35,9 +36,11 @@ export interface SearchWorldOptions {
   ) => Response | Promise<Response>
   models?: string[]
   mode?: 'manual' | 'off'
-  hasKey?: () => boolean
+  hasKey?: HasKey
   /** False: nobody knows what its tokens cost. */
   priced?: boolean
+  /** For a search service instead: see `search-service-helpers.ts`. */
+  serviceFor?: SearchServiceFor
 }
 
 export function searchWorld(options: SearchWorldOptions = {}) {
@@ -101,6 +104,11 @@ export function searchWorld(options: SearchWorldOptions = {}) {
   )
   const tool = createWebSearch({
     ...{ db, clock: gate.clock, provider, models: picks, now },
+    serviceFor:
+      options.serviceFor ??
+      (() => {
+        throw new Error('No service in this test')
+      }),
     toolText: (bytes) => toolText(bytes, redactKeys),
   })(store)
 

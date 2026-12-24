@@ -215,6 +215,14 @@ unavailable ("node-pty not built"). After installing a toolchain run `pnpm rebui
 mode), and a security password set on the Score machine with `scripts/score password`: a password set from a browser does not
 unlock it. Opening a terminal asks for that password or a passkey every time; the shell runs as the user that runs Score.
 
+## 6e. Connectors that are programs (optional)
+
+They run on Linux in a box of the **system** bubblewrap (section 6) with limits from the person's systemd session. Check both with
+`/usr/bin/bwrap --version` and `systemctl --user status`. Without one of them nothing starts, and the connector's page says why.
+Docker isn't used. `npx` packages need the npm that came with Score's Node, `uvx` packages need `uv` (in `/usr/bin`, `/usr/local/bin`
+or `~/.local/bin`) and `/usr/bin/python3`. Their folders are in `desks/.connectors/` where Score keeps the agents' folders.
+After an update of Node or Python the programs that use it wait for a new yes, with a card under the bell.
+
 ## 7. Live mode against Hermes
 
 Score talks to the Hermes gateway's API server. **(system: these write Hermes config.)**

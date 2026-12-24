@@ -256,6 +256,7 @@ export async function startServer(
     lifecycle.score = score.engine
     lifecycle.priceJob = score.priceJob
     lifecycle.signIns = score.tools.mcp.signIns
+    lifecycle.programs = score.tools.mcp.programs
     fake?.makeTeam(database, score.keys)
     await score.engine.recover()
     // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every

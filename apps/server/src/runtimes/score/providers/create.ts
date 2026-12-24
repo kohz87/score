@@ -36,7 +36,7 @@ const MAX_BYTES = 32 * 1024 * 1024
 const NO_KEY_WORD = 'local'
 
 /**
- * The provider of one row, and the only place that asks for a whole key (invariant R2-2a). The key stays inside these
+ * The provider of one row, and the only place that asks for a whole key of one (invariant R2-2a). The key stays inside these
  * functions: the object has no property that holds it. Throws `TurnError('no_key')` before anything is sent.
  */
 export function createProvider(

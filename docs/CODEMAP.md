@@ -301,7 +301,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the frame (`BoldShellFrame.tsx`).
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
-- `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in; `NeedsConnectors.test.tsx`.
+- `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
@@ -422,6 +422,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/SignInPanel.tsx` — the sign-in of one connector: begin, "again", sign out. `SignInFields.tsx` — the return address to copy and the fields of a typed client. `GoogleSignIn.tsx` — Gmail and Google Calendar in three steps.
 - `apps/web/src/bold/connectors/SignedIn.tsx` — the page a service sends people back to: takes the code out of the address and sends it once.
 - `apps/web/src/bold/connectors/sign-in-model.ts` — which address can't be returned to and what to do, Google's ticks, the sign-ins that ended (pure); `sign-in-queries.ts` — its requests, and what the bell reads. Also the lines about another site, trouble and what a sign-in still covers. Tests: `sign-in.test.tsx`, `sign-in-lines.test.tsx`.
+- `apps/web/src/bold/connectors/ProgramForm.tsx` — adding or changing a connector that is a program; `ProgramVariables.tsx` and `ProgramFolders.tsx` are its rows, `ProgramPanel.tsx` is its page: what would run, Fetch, the yes, what it wrote.
+- `apps/web/src/bold/connectors/program-model.ts` — its words, warnings and requests (pure); `program-queries.ts` — its writes; `programs.test.tsx`.
 - `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
 - `apps/web/src/bold/connectors/score-connectors.test.tsx` — adding, ticking, levels, a changed tool, no secret kept.
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
@@ -474,7 +476,7 @@ likely to be the entry point for a change.
 - `e2e/alignment.spec.ts` — every page at 2560, 1920, 1440, 1000 and 390px with made-up data: nothing stands off its line (RT.U1-23).
 - `e2e/alignment-geometry.ts` — what the eye sees of a page: lines of words, icons, painted boxes, and the starts and ends of cards and rows.
 - `e2e/alignment-checks.ts` — the rules on that: cards, lists, rows, gaps and edges.
-- `e2e/alignment-frame.ts` — the air over a title, the page frame at every width, nothing sideways, lines of at most 75 letters (RT.U1-31).
+- `e2e/alignment-frame.ts` — the air over a title, the page frame at every width, nothing sideways, lines of at most 75 letters (RT.U1-31), and sentences to the edge of their card in Settings, agent pages and connectors.
 - `e2e/alignment-pages.ts` — the pages, each with its data and the clicks that open it.
 - `e2e/alignment-popups.ts` — the menus and dialogs that open over a page.
 - `e2e/alignment-exceptions.ts` — what is left out, each with its reason.
@@ -727,11 +729,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/providers/` — Settings › Connections for Score's own engine (RT.R2-13):
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
-  - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
+  - `KeyForm.tsx` — a key with the security password and one tick for everyone who could read it (protected); `KeyPanel.tsx` — the same for one endpoint.
   - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
-  - `WebSearchCard.tsx` — which connection and model search the web for Score's own agents, and what it costs.
+  - `WebSearchCard.tsx` — which connection and model, or which search service, searches the web for Score's own agents, and what it costs; `TavilyPanel.tsx` (its key) and `SearxngPanel.tsx` (its address, and Test) — what a service needs; `web-search-queries.ts` — their routes.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
@@ -1354,8 +1356,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
-- `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, by hand, with the day it was looked up.
-- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can).
+- `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, and what a search service costs, by hand, with the day it was looked up.
+- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can), `services.ts` (Tavily's key and SearXNG's address: the only SQL on `search_services`).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1366,7 +1368,8 @@ likely to be the entry point for a change.
 - `apps/server/src/http/coding-sign-in.ts` — whether a coding program is signed in, and starting and ending the sign-in of Codex (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
-- `apps/server/src/http/web-search.ts` — the setting "Web search".
+- `apps/server/src/http/web-search.ts` — the setting "Web search", and what its two services need.
+- `apps/server/src/http/key-door.ts` — what every key and address a person types passes on its way in: the password, who could read it, the spelling, sealing.
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
@@ -1395,11 +1398,18 @@ likely to be the entry point for a change.
 - `apps/server/src/net/checked-connect.ts` — `checkedConnect`: an open connection to a public address that was checked, for a desk's proxy; `canonicalHost`, the one spelling of a host.
 - `apps/server/src/net/pinned-client.ts` — `pinnedRequest`: one request to an address that was checked; `pinned-deps.ts` (lookup, own addresses, TCP, TLS), `pinned-error.ts` (codes).
 - `apps/server/src/net/pinned-fetch.ts` — the same as a `fetch`, for a model provider on this computer or its network.
-- `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes).
+- `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes), `changed.ts` (tells every open page).
 - `apps/server/src/net/oauth-fetch.ts` — `oauthFetch`: the only way to a sign-in service, through `pinnedRequest`; `oauth-client.ts` — finds the service, registers Score, makes the page's address, trades codes, renews and revokes tokens (the MCP SDK's functions with that fetch).
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
 - `apps/server/src/http/mcp-servers.ts` — their routes.
+- `apps/server/src/http/mcp-server-view.ts` — how a connector and its tools are shown, and that no secret stands in their words.
+- `apps/server/src/connector-programs/` — connectors that are programs on this computer (RT.R3-11): `programs.ts` (joins the rest; what a person can do), `words.ts` (what a command means, pure), `code-words.ts` (which words and variables may name code, pure), `store.ts` (rows, digest, sealed values, the yes), `maker.ts` (copy or fetch the code), `code-folder.ts` (copying and hashing it), `place.ts` (its folders), `keeper.ts` (start, stop, crash, limits; `keeper-types.ts`), `line.ts` (MCP over its input and output), `pace.ts` (how much it may write in a while), `said.ts` (what it writes beside its answers, with the values to take out), `types.ts`.
+- `apps/server/src/connector-programs/box/` — `program.mjs`, the first program inside the box; `box-start.ts`, one folder up, makes the box.
+- `apps/server/src/http/connector-programs.ts` — the routes to add, change, fetch and approve one.
+- `apps/server/src/start-server-connector-programs.ts` — the only place that makes them: live, fake or none.
+- `apps/server/src/fake/connector-programs.ts` — the same in fake mode: two tools, no process.
+- `apps/server/test/connector-programs/` — their tests: any order of start, stop and crash (`keeper.property`, with `made-up-programs.ts`), what the second look found (`program-rules`), words that name code (`code-words.property`), its lines and their pace (`line`), the clean-up at the start (`first-look`), the box's command (`box-command.property`), copy and fetch (`maker`), rows (`store`), routes (`program-routes`), and a real bwrap box (`program-real`, with `example-server.mjs`).
 - `apps/server/src/domain/connector-sign-in/` — connectors a person signs in to (RT.R3-10): `sign-ins.ts` (joins the rest), `flow.ts` (begin, return), `ending.ts` (sign out, removed, revoke), `clients.ts` (who Score is at a service; stored once it worked), `pending.ts` (who may come back, in memory), `keys.ts` (what a connector is called with; renews one at a time), `renewal.ts` (one renewal, as narrow as the service takes it), `store.ts` (its tables), `view.ts` (what the page may see, and whether it leads elsewhere), `seals.ts` (secrets at rest), `google.ts` (Gmail and Google Calendar; no tool that sends), `strangers.ts` (where words of strangers got to, and the one question every writer of memory asks).
 - `apps/server/src/mcp/handlers/stranger-words.ts` — the same for Score's own tools: what an answer shows, and what may be written into a note.
 - `apps/server/src/net/same-site.ts` — whether two hosts belong to one owner, by their names (pure).
@@ -1408,8 +1418,11 @@ likely to be the entry point for a change.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/src/runtimes/score/tools/web-search.ts` — the `web_search` runner: requests, their rows and limits, a sentence for what goes wrong; `tools/plain.ts` removes hidden marks from one line of text.
+- `apps/server/src/runtimes/score/tools/service-search.ts` — the same for a search service: one request, its row, and a sentence for what goes wrong.
+- `apps/server/src/runtimes/score/search-services/` — search services of the person's own (RT.R3-14): `create.ts` (the request through the guards; asks for the key), `tavily.ts` and `searxng.ts` (alone know their shapes), `types.ts`, `made-up.ts` (fake mode's).
 - `apps/server/src/runtimes/score/providers/search.ts` — one search as one request; `search-anthropic.ts` and `search-openai.ts` alone know the vendors' shapes; `../search-types.ts` is what they turn them into.
 - `apps/server/src/runtimes/score/search-answer.ts` — findings and pages of any answer, bounded and without keys; `fake-search.ts` is fake mode's.
+- `apps/server/test/score/search-services*.test.ts`, `search-service-helpers.ts` — the tool through a service: requests, rows, addresses, any answer.
 - `apps/server/test/score/web-search*.test.ts`, `web-search-helpers.ts` — the tool, any answer, its card, whole turns; `scripts/web-search-static.test.mjs` — who knows the vendors' shapes.
 - `apps/web/src/routes/chat/StepSources.tsx` — the pages of a web search as links in its step (with `step-sources.css`).
 - `apps/server/src/runtimes/score/tools/browser.ts` — the runner of the browser tools, and the wait while a person drives; `browser-answer.ts` puts a page into words for the model.
@@ -1455,7 +1468,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/` — workspace roots, git, policy, per-agent workspaces, and workspace file access, reads and mutations.
 - `apps/server/migrations/` — forward-only numbered SQL migrations.
 - `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
-- `apps/server/migrations/0148_memory_in_knowledge.sql` — whose folder in Memory, its versions, suggestions, what is still to be forgotten, and the agents whose old folder nobody looked at yet (RT.U2-13).
+- `apps/server/migrations/0151_memory_in_knowledge.sql` — whose folder in Memory, its versions, suggestions, what is still to be forgotten, and the agents whose old folder nobody looked at yet (RT.U2-13).
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
@@ -2149,7 +2162,7 @@ likely to be the entry point for a change.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.
-- `apps/server/test/memory-migration.test.ts` — migration 0148: the agents of now wait for a look at their folder, and the old notes wait untouched.
+- `apps/server/test/memory-migration.test.ts` — migration 0151: the agents of now wait for a look at their folder, and the old notes wait untouched.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
@@ -2290,6 +2303,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
 - `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
+- `packages/contract/src/connector-program.ts` — connectors that are programs: what is shown, and the requests to add, change, fetch and approve.
 - `packages/contract/src/connector-sign-in.ts` — signing in to a connector: states, requests, Google's rights and scopes, which addresses can be returned to; `mcp-server-id.ts` — the id both files use.
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
@@ -2549,6 +2563,7 @@ likely to be the entry point for a change.
 - `e2e/score-calls.spec.ts` — how many calls wait behind the bell's card, and the steps of agents that ask each other in words.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-connectors.spec.ts` — signing in to made-up services and Google, the bell's card, signing out; pictures with `SCORE_CONNECTORS_OUT`.
+- `e2e/score-programs.spec.ts` — connectors that are programs: add, approve, change, fetch, copy; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.

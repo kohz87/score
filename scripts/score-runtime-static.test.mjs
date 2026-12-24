@@ -13,14 +13,16 @@ const files = (dir) =>
 const naming = (dir, pattern) =>
   files(dir).filter((path) => pattern.test(readFileSync(join(root, path), 'utf8')))
 
-// `keyFor` is named where it is made and where a provider is built (RT.R2-3 writes that file). A new name here is a new way
+// `keyFor` is named where it is made, where a provider is built (RT.R2-3 writes that file) and where a search service is
+// (RT.R3-14: the key of Tavily, for its one address). A new name here is a new way
 // to a whole key: it needs a security review, not only a longer list.
 const KEY_FACTORY = 'apps/server/src/runtimes/score/providers/create.ts'
+const SERVICE_FACTORY = 'apps/server/src/runtimes/score/search-services/create.ts'
 const KEY_STORE = 'apps/server/src/auth/provider-keys.ts'
 
-test('only the provider factory asks for a whole key, and only the key store knows what a key is sealed for (R2-2a)', () => {
+test('only the two factories ask for a whole key, and only the key store knows what a key is sealed for (R2-2a)', () => {
   const callers = naming('apps/server/src', /\bkeyFor\b/).filter((path) => path !== KEY_STORE)
-  expect(callers).toEqual([KEY_FACTORY])
+  expect(callers.sort()).toEqual([KEY_FACTORY, SERVICE_FACTORY])
   expect(naming('apps/server/src', /provider-key:/)).toEqual([KEY_STORE])
 })
 

@@ -15,6 +15,9 @@ import {
 } from './connector-queries.ts'
 import { ConnectorForm } from './ConnectorForm.tsx'
 import { ConnectorTools } from './ConnectorTools.tsx'
+import { HERE, NETWORKS } from './program-model.ts'
+import { ProgramForm } from './ProgramForm.tsx'
+import { ProgramPanel } from './ProgramPanel.tsx'
 import { SignInPanel } from './SignInPanel.tsx'
 import { sharedWith, waitsForPerson } from './sign-in-model.ts'
 
@@ -44,6 +47,22 @@ export function ConnectorPage({
     setNotice('')
     setOpen(open === what ? null : what)
   }
+  const runTest = () => {
+    setNotice('')
+    test.mutate(server.id, {
+      onSuccess: (now) =>
+        setNotice(
+          waitsForPerson(now)
+            ? 'It wants you to sign in.'
+            : `It answered. ${toolsLine(now.tools)}.`,
+        ),
+    })
+  }
+  const { program } = server
+  const Form = program ? ProgramForm : ConnectorForm
+  const kept = program
+    ? 'the values you gave it, its code and the folder it kept things in'
+    : `its ${server.signIn ? 'sign-in' : 'token'}`
   return (
     <>
       <button type="button" className="btn sm ghost bold-connector-back" onClick={onBack}>
@@ -56,30 +75,22 @@ export function ConnectorPage({
           <button
             type="button"
             className="btn"
-            disabled={test.isPending}
-            onClick={() => {
-              setNotice('')
-              test.mutate(server.id, {
-                onSuccess: (now) =>
-                  setNotice(
-                    waitsForPerson(now)
-                      ? 'It wants you to sign in.'
-                      : `It answered. ${toolsLine(now.tools)}.`,
-                  ),
-              })
-            }}
+            disabled={test.isPending || (program && program.state !== 'ready')}
+            onClick={runTest}
           >
             {test.isPending ? 'Testing…' : 'Test'}
           </button>
-          <button
-            type="button"
-            className="btn ghost"
-            id="connector-change"
-            aria-expanded={open === 'change'}
-            onClick={() => toggle('change')}
-          >
-            Change
-          </button>
+          {program?.state !== 'broken' && (
+            <button
+              type="button"
+              className="btn ghost"
+              id="connector-change"
+              aria-expanded={open === 'change'}
+              onClick={() => toggle('change')}
+            >
+              Change
+            </button>
+          )}
           <button
             type="button"
             className="btn ghost"
@@ -92,28 +103,34 @@ export function ConnectorPage({
         </div>
       </div>
       <p className="bold-connector-address">
-        <code>{server.url}</code>
+        {program ? HERE : <code>{server.url}</code>}
         <span className="muted">
-          {server.local ? 'On your own network · ' : ''}
-          {server.signIn
-            ? waitsForPerson(server)
-              ? 'Not signed in'
-              : 'Signed in'
-            : server.hasSecret
-              ? 'Token stored'
-              : 'No token'}
+          {server.local && !program ? 'On your own network · ' : ''}
+          {program
+            ? program.state !== 'broken' && NETWORKS[program.network]
+            : server.signIn
+              ? waitsForPerson(server)
+                ? 'Not signed in'
+                : 'Signed in'
+              : server.hasSecret
+                ? 'Token stored'
+                : 'No token'}
         </span>
       </p>
       {notice && <p role="status">{notice}</p>}
       {test.isError && <p role="alert">{settingProblem(test.error, GONE).text}</p>}
+      {program && (
+        <ProgramPanel server={server} program={program} onChange={keep} onApproved={runTest} />
+      )}
       {server.signIn && <SignInPanel key={server.signIn.state} server={server} servers={servers} />}
       {open === 'change' && (
-        <ConnectorForm
+        <Form
           server={server}
           onDone={(now) => {
             keep(now)
             setOpen(null)
-            setNotice('Saved. Press Test to read its tools again.')
+            const asks = now.program && now.program.state !== 'ready'
+            setNotice(asks ? 'Saved.' : 'Saved. Press Test to read its tools again.')
             focusSoon('connector-change')
           }}
           onClose={() => {
@@ -128,7 +145,7 @@ export function ConnectorPage({
           text={
             other
               ? `Removes ${server.label} and its tools from Score’s own agents. The sign-in stays for ${other.label}, and still covers what you ticked for ${server.label}: to end that, choose “Sign in again with less” on the page of ${other.label}.`
-              : `Removes ${server.label}, its ${server.signIn ? 'sign-in' : 'token'} and its tools from Score’s own agents. Its ID can’t be used again.`
+              : `Removes ${server.label}, ${kept}, and its tools from Score’s own agents. Its ID can’t be used again.`
           }
           pending={remove.isPending}
           error={remove.error}
