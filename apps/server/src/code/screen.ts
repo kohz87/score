@@ -13,7 +13,7 @@ import { isCodingId } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
 import { redact } from '../redact.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { onlyReads } from '../runtimes/coding/store.ts'
 import { parseRelativePath, WorkspaceError } from '../workspace/policy.ts'
 import { screenWords } from './agent-words.ts'
 import { opened } from './comments.ts'
@@ -80,9 +80,7 @@ export function createCodeScreen({ db, folders, engines }: CodeScreenDeps): Code
           const place = await placeOf(agentId, files)
           if (place === null) return []
           const only = db.read(
-            (sqlite) =>
-              isCodingId(sqlite, agentId) &&
-              getCodingAgent(sqlite, agentId)?.permission === 'read-only',
+            (sqlite) => isCodingId(sqlite, agentId) && onlyReads(sqlite, agentId),
           )
           return [{ agentId, can: only || !open ? ('read' as const) : ('write' as const) }]
         }),

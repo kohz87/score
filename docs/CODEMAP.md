@@ -2263,6 +2263,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
 - `packages/contract/src/workflow-limits.ts` — the limits a recipe definition and run keep to (section 15).
+- `packages/contract/src/agent-shapes.ts` — the shapes an agent’s face can have.
 - `packages/contract/src/agent-status.ts` — the states of an agent (`AgentStatus`).
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
