@@ -148,12 +148,13 @@ export const refusal = (response: LightMyRequestResponse) => [
   response.json().error?.code,
 ]
 
-/** Every byte the database has on disk, the log beside it included. */
+/** Every byte the database has on disk: the log and all that Score keeps in folders beside it too. */
 export function filesOf(db: ScoreDb): string {
   const { file } = db.sqlite.prepare('PRAGMA database_list').get() as { file: string }
   const folder = dirname(file)
-  return readdirSync(folder)
-    .map((name) => readFileSync(join(folder, name), 'latin1'))
+  return readdirSync(folder, { recursive: true, withFileTypes: true })
+    .filter((entry) => entry.isFile())
+    .map((entry) => readFileSync(join(entry.parentPath, entry.name), 'latin1'))
     .join('\n')
 }
 /** Whether a text holds the key or the first part of it, as it is or as JSON writes it. */

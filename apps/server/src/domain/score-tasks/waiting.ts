@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { changeWaiting } from '../work/queue.ts'
 import { openingText, toldTools } from './opening.ts'
-import { needTask, parentsOf, type TaskRow } from './rows.ts'
+import { changesAsked, needTask, parentsOf, type TaskRow } from './rows.ts'
 
 // What a task says when it starts, and its call while that waits in a chat's "Next up".
 
@@ -12,6 +12,7 @@ export const titleOf = (task: TaskRow): string => task.title.slice(0, TITLE_CHAR
 export const openingOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): string =>
   openingText({
     ...{ key: `T-${task.n}`, title: task.title, body: task.body, tools },
+    changes: changesAsked(sqlite, task.id),
     before: parentsOf(sqlite, task.id).map(({ id, n }) => {
       const { title, note } = needTask(sqlite, id)
       return { key: `T-${n}`, title, note }

@@ -1,23 +1,19 @@
 import type { GitChange } from '@score/contract'
-import { useMemo, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { ApiError } from '../../data/api.ts'
-import { diffRows, type DiffRow } from '../../routes/chat/diff-lines.ts'
 import { useDiff } from './code-queries.ts'
-import { unseen, written } from './code-words.ts'
+import { written } from './code-words.ts'
+import { DiffLines } from './DiffLines.tsx'
 import type { FolderKey } from './tabs-model.ts'
 import './code-diff.css'
 
-const SHOWN = 2_000
-const SIGN: Record<DiffRow['kind'], string> = { add: '+', del: '−', same: ' ', gap: '⋯', note: ' ' }
-const SAID: Partial<Record<DiffRow['kind'], string>> = { add: 'added', del: 'removed' }
 const INSTEAD = {
   binary: 'This file isn’t text, so its changes can’t be shown.',
   too_large: 'These changes are too large to show here.',
   submodule: 'This is a repository of its own inside the folder. Code leaves it alone.',
 }
 
-/** What was changed in one file, in the place of the editor. A sign says what a colour says. */
+/** What was changed in one file, in the place of the editor. */
 export function DiffView({
   folder,
   path,
@@ -39,10 +35,6 @@ export function DiffView({
   const both = change !== undefined && change.staged && change.unstaged
   const half = change === undefined || both ? staged : change.staged
   const diff = useDiff(folder, path, half)
-  const [all, setAll] = useState(false)
-  const text = diff.data?.kind === 'text' ? diff.data.diff : null
-  const rows = useMemo(() => (text === null ? null : diffRows(text)), [text])
-  const windows = rows?.every(({ kind, text }) => !SAID[kind] || text.endsWith('\r')) ?? false
   const over = diff.error instanceof ApiError && diff.error.status === 404
   return (
     <section className="code-diff" aria-label={`Changes of ${written(path)}`}>
@@ -86,30 +78,8 @@ export function DiffView({
         </p>
       ) : diff.data.kind !== 'text' ? (
         <p className="code-note">{INSTEAD[diff.data.kind]}</p>
-      ) : rows === null ? (
-        <p className="code-note">
-          No line was changed: the file is empty, or only its name or its rights are different.
-        </p>
       ) : (
-        <div className="code-diff-lines" tabIndex={0} role="group" aria-label="Lines">
-          <div className="code-diff-in">
-            {rows.slice(0, all ? rows.length : SHOWN).map(({ kind, n, text }, at) => (
-              <div key={at} data-kind={kind}>
-                <span className="code-diff-no">{n}</span>
-                <span className="code-diff-sign" aria-hidden="true">
-                  {SIGN[kind]}
-                </span>
-                {SAID[kind] && <span className="sr-only">{SAID[kind]}: </span>}
-                {unseen(windows ? text.replace(/\r$/, '') : text)}
-              </div>
-            ))}
-          </div>
-          {!all && rows.length > SHOWN && (
-            <button type="button" className="code-pill" onClick={() => setAll(true)}>
-              Show {rows.length - SHOWN} more lines
-            </button>
-          )}
-        </div>
+        <DiffLines diff={diff.data.diff} />
       )}
     </section>
   )

@@ -5,6 +5,7 @@ import {
   type TaskColumn,
   type TaskCreateRequest,
   type TaskDetail,
+  type TaskOwnAction,
   type TaskPatchRequest,
   type TaskSummary,
 } from '@score/contract'
@@ -60,16 +61,18 @@ export function roomTasksQuery(roomId: string, includeUnassigned: boolean, needs
 
 export const taskDetailKey = (taskId: string) => ['bold', 'task', taskId] as const
 
+export async function readTask(taskId: string, signal?: AbortSignal): Promise<TaskDetail> {
+  const answer = await apiFetch(
+    `tasks/${encodeURIComponent(taskId)}`,
+    signal ? { signal } : undefined,
+  )
+  return TaskDetailSchema.parse(withReadable(answer, 'pendingApproval'))
+}
+
 export function useTaskDetail(taskId: string | null) {
   return useQuery({
     queryKey: taskDetailKey(taskId ?? ''),
-    queryFn: async ({ signal }): Promise<TaskDetail> =>
-      TaskDetailSchema.parse(
-        withReadable(
-          await apiFetch(`tasks/${encodeURIComponent(taskId!)}`, { signal }),
-          'pendingApproval',
-        ),
-      ),
+    queryFn: ({ signal }) => readTask(taskId!, signal),
     enabled: taskId !== null,
     retry: false,
   })
@@ -84,12 +87,24 @@ export type TaskActionName =
   | 'request_changes'
   | 'complete'
   | 'archive'
+  | TaskOwnAction
 
-export function taskAction(taskId: string, action: TaskActionName, text?: string, key = newId()) {
+/** `from`: the column the person saw it in; the server moves no Score task that has left it. */
+export function taskAction(
+  taskId: string,
+  action: TaskActionName,
+  text?: string,
+  key = newId(),
+  from?: TaskColumn,
+) {
   return apiFetch(`tasks/${encodeURIComponent(taskId)}/actions`, {
     method: 'POST',
     headers: { 'Idempotency-Key': key },
-    body: JSON.stringify({ action, ...(text?.trim() ? { text: text.trim() } : {}) }),
+    body: JSON.stringify({
+      action,
+      ...(text?.trim() ? { text: text.trim() } : {}),
+      ...(from ? { from } : {}),
+    }),
   })
 }
 

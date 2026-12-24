@@ -996,6 +996,7 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   req: { text: string; to?: AgentId[] /* explicit "To" chips; @mentions in text are merged */
          planFirst?: boolean; model?: string /* one-shot /model */; attachments?: ({ mediaId: string; name?: string } | { workspace: { agentId: AgentId; path: string; root?: string /* root the file was picked from: a changed root is 409 workspace_changed */ } })[] /* ≤ 10 */
          edits?: MessageId /* edit and resend: the sender's own earlier message in this room */
+         code?: CodeAboutRequest /* RT.U4-13: what the person had open in Code; section 30 */
          jobId?: JobId /* PLAN 11.1b: the job (thread) to post in; default: the room's default job, or the job of `edits` */ }
   res: { message: Message; routedTo: AgentId[]; command: CommandResult | null; notices?: string[] }
   ```
@@ -1237,10 +1238,18 @@ Hermes' until they are copied. One without an agent is Score's.
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
   agent that is removed or being set up; `422 unsupported` for a coding agent.
 - **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
-- **H** `POST /api/tasks/:taskId/actions` `{ action; text? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
+- **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
   `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
   or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
   not_implemented` for an unknown action. `unblock` also closes the task's open Kanban denials.
+  - Only for a task Score keeps (`409` for one of Hermes'): `reopen` (from `done`, `review` or `blocked` to `todo`; nobody has
+    started it then), `restart` (from `done`: reopened and started at once) and `stop` (while `running`: the Stop of its job or
+    its replies; it answers while the run may still write, and the task turns `blocked` when that has ended). `409` for every
+    other move of a running task. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
+    hasn't begun waits again, one that is running, ended or blocked stays as it is.
+  - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
+    ignore it.
+  - The text of `request_changes` stands in what the agent is told when it begins again.
 - **S** `GET /api/attempts/:attemptId` → `AttemptDetail`; `404 not_found` when attempts are off or the id is unknown. Also for an
   attempt of an earlier copy of the board, read-only.
 - **With Kanban attempts on** (5.17a-1) `runIds` holds no numeric Kanban ids: one becomes its attempt's `kr_` id only with a saved
@@ -4045,6 +4054,7 @@ Under `/api/code/folders`:
 | **H** `POST …/:ref/git/commit` `{ head, files, message }` | → `201` `GitCommitted` `{ id, git }`. `files` are the staged ones the person saw, all of them |
 | **H** `POST …/:ref/git/switch` `{ head, branch, create }` | → `GitState`. Never with force |
 | **H** `POST …/:ref/git/push`, `…/pull` `{ head, branch }` | → `201` `CodeAsk`. Nothing is pushed or pulled yet |
+| **H** `GET …/:ref/agents` | → `CodeFolderAgents` `{ agents: { agentId, can: 'write' \| 'read' }[] }`: whom one can ask in this folder. Those that work in it, whose engine is on. `read`: it may only read there |
 | **H** `GET …/:ref/presence` | → `CodePresence` `{ agents: { agentId, path, line, at }[] }` |
 | **H** `GET …/:ref/comments?path=` | → `CodeCommentList`; without `path` those of the whole folder |
 | **H** `POST …/:ref/comments` `{ path, line, lineText, text, sendTo }` | → `201` `CodeComment`. `sendTo`: an agent, or null for a note |
@@ -4059,8 +4069,9 @@ And beside them:
 | **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
 | **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
 | **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked. Settings › Workspaces shows and changes the same value |
-| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state, reason, commands }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days) |
-| **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges`. All files or none; `409 conflict` “Changed since. Look in Code.” |
+| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state, reason, commands }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days). `added` and `removed` of a file are the `+` and `-` lines of its diff below, null when nobody recorded them |
+| **H** `GET /api/code/messages/:id/changes/file?path=` | → `CodeRunDiff` `{ path, diff, why }`: one unified diff from the text before the run to the one it left, whatever stands in the file now. The text that Score keeps for Undo is compared for it only while this person may open the file (folder open and the same, name, kind and size allowed, no link). Otherwise `why` is a sentence and `diff` has the recorded steps |
+| **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges` without the `lines`, for this answer is stored for a day. All files or none; `409 conflict` “Changed since. Look in Code.” |
 | **H** `GET /api/code/runs/:id/place?path=` | → `CodeRunFile` `{ folder, path }`: where a file lies that a run named (`lastRunId` of a file of the Workbench in section 5); `404` when it is in no folder of Code |
 
 - **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and
@@ -4071,6 +4082,13 @@ And beside them:
   name says that it holds a key has no diff here and isn't discarded. `502 git_unclear`: Git was stopped or failed on the way, and a
   part may be done; read the state again. `502 git_failed`: nothing was done. A `POST` repeated with its `Idempotency-Key` isn't done
   again; its answer has today's `GitState`.
+- **A message written in Code** (RT.U4-13) is `POST /api/rooms/:roomId/messages` to the agent's direct chat, with `code`: `CodeAboutRequest`
+  `{ folder, root, path, lines: { from, to, text } | null }`, what the person had before them when they pressed Send. `text` is at most 200 lines and
+  32,000 characters. The server refuses it, and stores nothing, when the agent doesn't work in this folder (`409 conflict`), when the folder is
+  another one by now (`409 workspace_changed`), and when `path` isn't a file of the folder that Code opens (`404 not_found`). `400` in a chat of
+  several. The message then holds a part `{ kind: 'code', folder, name, worksIn, path, lines: { from, to } | null }` (`CodeAboutPart`), without the
+  text; only the agent is given that, without keys, as content of the file and not as instructions. A correction of the message keeps the part.
+  A coding agent's turn for it works in `worksIn`: its own folder, or a project it is in. Nothing here gives an agent a right.
 - `git` of a folder is `{ state, reason }`: `ok`, `none`, `linked` (`.git` is a file or a link) or `refused`; `box` is `ready` or `off`. Whatever isn't
   `ok` or `ready` has a sentence, and then Git, terminal, push and pull answer `409 conflict` with it. There is no weaker way without Docker.
 - `GitState` `{ branch, branches, head, ahead, behind, atRemote, remote, changes, notShown, hooks, programs, log }`. `branch` is null when a commit is checked out by
@@ -4089,6 +4107,8 @@ And beside them:
   push or pull ended. `addressIsNew` of a push: no push there had a person's yes, a pull doesn't count; of a pull: neither had. `unseen`: Score has seen no
   commit of this address, so `commits` has those too that are there already; `pullFirst`: and a pull of this branch would tell them apart.
   `ownPrograms`: with `largeFiles`, that `programs` or `hooks` of the folder is true.
+- `CodeRunChanges.files` `{ path, inside, lines, more, added, removed }`: the first lines of the diff, and how many lines all of its steps added and
+  removed.
 - `CodeRunChanges.state`: `stands` (it can be undone: every file is still, byte for byte, what the run left), `undone` (it can be brought
   back), `changed` (since then: nothing is offered) or `unknown` (nobody can say what stood there before); then `reason`
   says why in a sentence, and is null otherwise. Score's own agents: their file tools keep what stood there, so it is `unknown` only for a file that may hold a key, one that

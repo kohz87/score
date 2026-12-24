@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import type { AgentSummary, CodeAboutPart, CodeAboutRequest } from '@score/contract'
 import type { QueryKey } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import type { UploadProgress } from '../../data/api.ts'
@@ -38,7 +38,12 @@ export type TopicCommands = {
   run: (name: string, args: string, target?: string) => Promise<void>
 }
 
+/** What goes along with a message from the page around the composer: for the server, and as the chat shows it meanwhile. */
+export type GoesAlong = { request: CodeAboutRequest; part: CodeAboutPart }
+
 export type ComposerFooterState = {
+  /** Sends these words at once; what is being written stays. */
+  say: (words: string) => void
   to: string[]
   subject: string | null
   /** Changes on every finished reply: a context reading in the footer refreshes. */
@@ -98,6 +103,8 @@ export type ComposerProps = {
    * with plain words when it can't, which this composer shows and then keeps the typed text.
    */
   topicCommands?: TopicCommands
+  /** RT.U4-13: asked at the moment Send is pressed. Whatever the person goes on to look at, this is what is sent. */
+  goesAlong?: () => GoesAlong | null
   /** 3.22.0: replaces the hint line under the box (the chat's context bar) and the fixed "To" label. */
   footer?: (state: ComposerFooterState) => ReactNode
 }

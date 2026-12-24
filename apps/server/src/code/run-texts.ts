@@ -12,7 +12,8 @@ import { isSecretPath, mayHoldKey } from './remote/find-keys.ts'
 
 // What stood in a file before a run of Score's own agent changed it first, and what the run left (RT.U4-12). The order is what
 // makes it safe: the copy, the row, the agent's write, "done". Whenever Score is killed in between, the file itself says
-// whether the write happened. The texts go nowhere but back into the file.
+// whether the write happened. The texts go back into the file, or into a comparison for a person who may open it now
+// (run-compare.ts), and nowhere else.
 
 /** Of one run, and of all together, as they lie on the disk. The oldest make room. */
 export const RUN_TEXTS_MAX = 20 * 1024 * 1024
@@ -55,9 +56,13 @@ export const runTextRows = (sqlite: DatabaseSync, where = '', ...values: string[
 export const leftBy = (row: RunText, now: string | null): string | null =>
   !row.settled && now === row.was_etag ? now : row.left_etag
 
+/** A folder's key, and the copy's id in it. */
+type Copy = [folder: string, id: string | null]
+const NO_AFTER = { after_copy: null, after_size: 0 }
+
 export interface RunTexts extends BeforeWrites {
   of(runId: string): RunText[]
-  /** The copy that has this hash, for it goes into a person's file. Null: it isn't kept, or not any more. */
+  /** The copy that has this hash, for it goes into a person's file or comparison. Null: it isn't kept, or not any more. */
   text(row: RunText, which: 'before' | 'after', etag: string | null): Promise<Buffer | null>
   /** Before undoing takes it away: what the run left, so that it can come back. */
   keepAfter(row: RunText, file: { bytes: Buffer; mode: number }): Promise<void>
@@ -93,10 +98,10 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
     )
 
   /** The oldest copies of other runs go until all fit. Answers with those that have to go from the disk. */
-  function makeRoom(sqlite: DatabaseSync, runId: string): RunText[] {
+  function makeRoom(sqlite: DatabaseSync, runId: string): Copy[] {
     let over = sizeOf(sqlite) - allMax
     if (over <= 0) return []
-    const went: RunText[] = []
+    const went: Copy[] = []
     for (const row of runTextRows(
       sqlite,
       'WHERE run_id != ? AND before_size + after_size > 0 ORDER BY at',
@@ -104,17 +109,45 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
     )) {
       if (over <= 0) break
       over -= row.before_size + row.after_size
-      went.push(row)
+      went.push([row.folder, row.before_copy], [row.folder, row.after_copy])
       const before = row.before === 'kept' ? 'full' : row.before
-      const none = { before_copy: null, before_size: 0, after_copy: null, after_size: 0 }
-      putRow(sqlite, { ...row, before, ...none })
+      putRow(sqlite, { ...row, before, before_copy: null, before_size: 0, ...NO_AFTER })
     }
     return went
   }
-  const dropBoth = (rows: RunText[]) =>
-    Promise.all(
-      rows.flatMap((row) => [drop(row.folder, row.before_copy), drop(row.folder, row.after_copy)]),
-    )
+  const dropAll = (copies: Copy[]) => Promise.all(copies.map(([folder, id]) => drop(folder, id)))
+  /** What the run left makes room for what stood before it: only that can't be had from anywhere else. */
+  function dropAfters(sqlite: DatabaseSync, runId: string): Copy[] {
+    const rows = runTextRows(sqlite, 'WHERE run_id = ? AND after_copy IS NOT NULL', runId)
+    for (const row of rows) putRow(sqlite, { ...row, ...NO_AFTER })
+    return rows.map((row) => [row.folder, row.after_copy])
+  }
+
+  /** It was written. What the run left is kept too, so that it can be compared after somebody else's change; without room, not. */
+  async function settle({ run_id, path: file, folder, before, left_etag }: RunText, text: Buffer) {
+    const isWanted = before === 'kept' || before === 'absent'
+    const copy = isWanted ? await copies.put(folder, text).catch(onError) : undefined
+    try {
+      const unused = db.tx((sqlite) => {
+        const [now] = runTextRows(sqlite, 'WHERE run_id = ? AND path = ?', run_id, file)
+        if (now?.left_etag !== left_etag) return copy?.id ?? null
+        const more = (copy?.size ?? 0) - now.after_size
+        const fits =
+          sizeOf(sqlite, 'WHERE run_id = ?', run_id) + more <= runMax &&
+          sizeOf(sqlite) + more <= allMax
+        const after = copy && fits ? { after_copy: copy.id, after_size: copy.size } : NO_AFTER
+        putRow(sqlite, { ...now, settled: 1, ...after })
+        return after.after_copy === null ? (copy?.id ?? null) : null
+      })
+      await drop(folder, unused)
+      return true
+    } catch (error) {
+      // The row stays open, and the file is asked instead.
+      onError(error)
+      await drop(folder, copy?.id ?? null)
+      return false
+    }
+  }
 
   return {
     copies,
@@ -137,12 +170,13 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
           (was === old.left_etag || (old.settled === 0 && was === old.was_etag))
         row = { ...old, folder, ...last, others: own ? old.others : 1, at }
         if (secret || old.folder !== folder)
-          row = { ...row, before: secret ? 'key' : 'lost', before_copy: null, before_size: 0 }
+          // prettier-ignore
+          row = { ...row, before: secret ? 'key' : 'lost', before_copy: null, before_size: 0, ...NO_AFTER }
       } else {
         row = {
           ...{ run_id: runId, path: file, agent_id: agentId, folder, ...last, others: 0, at },
           ...{ before: 'absent', before_etag: was, before_copy: null, before_size: 0 },
-          ...{ mode: before?.mode ?? null, after_copy: null, after_size: 0 },
+          ...{ mode: before?.mode ?? null, ...NO_AFTER },
         }
         if (secret || (before && mayHoldKey(before.content))) row.before = 'key'
         else if (was !== null) {
@@ -160,16 +194,15 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
         }
       }
       const added = old ? null : row.before_copy
-      let went: RunText[] = []
+      let went: Copy[] = []
       try {
         db.durableTx((sqlite) => {
-          if (added !== null) {
-            const others = sizeOf(sqlite, 'WHERE run_id = ?', runId)
-            if (others + row.before_size > runMax)
-              row = { ...row, before: 'full', before_copy: null, before_size: 0 }
-          }
+          const isOver = () => sizeOf(sqlite, 'WHERE run_id = ?', runId) + row.before_size > runMax
+          went = added !== null && isOver() ? dropAfters(sqlite, runId) : []
+          if (added !== null && isOver())
+            row = { ...row, before: 'full', before_copy: null, before_size: 0 }
           putRow(sqlite, row)
-          went = makeRoom(sqlite, runId)
+          went.push(...makeRoom(sqlite, runId))
         })
       } catch (error) {
         onError(error)
@@ -177,26 +210,19 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
         throw error
       }
       if (row.before_copy !== added && added !== null) await drop(folder, added)
-      await dropBoth(went)
+      await dropAll(went)
 
-      // When these fail the row stays open, and the file is asked instead.
       return {
         async done() {
-          try {
-            db.tx((sqlite) =>
-              sqlite
-                .prepare('UPDATE run_texts SET settled = 1 WHERE run_id = ? AND path = ?')
-                .run(runId, file),
-            )
-          } catch (error) {
-            return onError(error)
-          }
-          if (old && old.before_copy !== row.before_copy) await drop(old.folder, old.before_copy)
+          if (!(await settle(row, written)) || !old) return
+          if (old.before_copy !== row.before_copy) await drop(old.folder, old.before_copy)
+          await drop(old.folder, old.after_copy)
         },
         async nothing() {
           try {
             db.tx((sqlite) => (old ? putRow(sqlite, old) : dropRow(sqlite, row)))
           } catch (error) {
+            // The row stays open, and the file is asked instead.
             return onError(error)
           }
           if (!old) await drop(folder, row.before_copy)
@@ -212,7 +238,7 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
 
     async keepAfter(row, { bytes, mode }) {
       const copy = await copies.put(row.folder, bytes)
-      let went: RunText[] = []
+      let went: Copy[] = []
       const old = db.tx((sqlite) => {
         const [now] = runTextRows(sqlite, 'WHERE run_id = ? AND path = ?', row.run_id, row.path)
         // Tidied in this moment: it isn't offered again.
@@ -227,7 +253,7 @@ export function createRunTexts(deps: RunTextsDeps): RunTexts {
         return now.after_copy
       })
       await drop(row.folder, old)
-      await dropBoth(went)
+      await dropAll(went)
     },
   }
 }

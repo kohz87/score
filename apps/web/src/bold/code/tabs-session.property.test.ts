@@ -229,10 +229,10 @@ test('no typed text disappears, and none goes to another file or folder', async 
       for (const key of KEYS) world.session.lookAgain(key)
       await drain()
       for (const key of KEYS) {
-        const { open, current } = tabsOf(world.session.getSnapshot().model, key)
-        const file = open.find((one) => one.path === current)
-        if (file && file.text !== null && !isUnsaved(file))
-          expect(world.disk.get(world.at(key, file.path))).toBe(file.text)
+        // Every tab, not only the one on the screen: an agent may have written any of them (RT.U4-13).
+        for (const file of tabsOf(world.session.getSnapshot().model, key).open)
+          if (file.text !== null && !isUnsaved(file))
+            expect(world.disk.get(world.at(key, file.path))).toBe(file.text)
       }
     }),
     { numRuns: 1200 },

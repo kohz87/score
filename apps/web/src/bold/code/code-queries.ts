@@ -14,6 +14,7 @@ import {
 } from './code-git-api.ts'
 import {
   readComments,
+  readFolderAgents,
   readFolders,
   readGit,
   readNames,
@@ -60,6 +61,14 @@ export const usePresence = (ref: string, on: boolean) =>
       refetchOnWindowFocus: true,
       retry: false,
     },
+  })
+
+/** Whom one can ask in this folder, and what they may do there: the server decides. */
+export const useFolderAgents = (ref: string, on: boolean) =>
+  useQuery({
+    queryKey: inFolder(ref, 'agents'),
+    queryFn: ({ signal }) => readFolderAgents(ref, signal),
+    ...{ enabled: on, refetchOnWindowFocus: true, retry: false },
   })
 
 /** Under the tree, so that it is read anew with it. */

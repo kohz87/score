@@ -280,3 +280,7 @@ export function latestCodingQuota(
     .get(runtime)
   return row === undefined ? null : toQuota(row)
 }
+
+/** A coding agent on the level that changes no file. */
+export const onlyReads = (sqlite: DatabaseSync, id: string): boolean =>
+  getCodingAgent(sqlite, id)?.permission === 'read-only'

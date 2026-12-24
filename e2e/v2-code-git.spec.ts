@@ -46,7 +46,8 @@ for (const [width, height] of [
       await page.emulateMedia({ colorScheme: scheme })
       page.setDefaultTimeout(10_000)
       const { code, score, tell } = await start(page)
-      const sheet = width <= 900
+      // Under this there is no room for the side beside 480 px of text (RT.U4-13).
+      const sheet = width < 1062
       const all: Record<string, string[]> = {}
       const look = async (name: string) => {
         await expect(page.locator('[aria-busy=true]')).toHaveCount(0)
@@ -65,7 +66,7 @@ for (const [width, height] of [
         if (out) await page.screenshot({ path: join(out, `${name}-${width}-${scheme}.png`) })
       }
       const side = async () => {
-        if (sheet) await button(page, 'Git').first().click()
+        if (sheet) await button(page, 'Agent · Git').click()
         await expect(page.getByRole('textbox', { name: 'Commit message' })).toBeVisible()
       }
       const again = () => tell('code.folder.changed', { folder: 'project:score' })

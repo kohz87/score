@@ -72,6 +72,16 @@ export const called = (path: string) => `“${path.length > 60 ? `…${path.slic
 /** What the file becomes, null for none; or why nobody knows. `mode`: of a file that comes back. */
 export type Target = { to: Buffer | null; mode?: number | undefined } | { why: string }
 
+/** Why there is no text from before the run, or null: it is kept, or there was no file. */
+export function noCopyOf({ before, path }: RunText): string | null {
+  if (before === 'key') return `${called(path)} may hold a key, so Score kept no copy of it.`
+  if (before === 'full') return `Score had no room to keep what was in ${called(path)} before.`
+  if (before === 'lost') return `Score couldn’t keep what was in ${called(path)} before.`
+  return null
+}
+export const copyWent = (path: string) =>
+  `Score kept what was in ${called(path)} for 7 days, or until it needed the room.`
+
 async function fromKept(
   texts: Pick<RunTexts, 'text'>,
   one: Stand & { kept: RunText },
@@ -83,19 +93,11 @@ async function fromKept(
   if (!back && kept.others)
     return { why: `something else changed ${called(path)} too while the agent worked.` }
   if (now.etag === etag) return { to: now.bytes }
-  if (!back) {
-    if (kept.before === 'key')
-      return { why: `${called(path)} may hold a key, so Score kept no copy of it.` }
-    if (kept.before === 'full')
-      return { why: `Score had no room to keep what was in ${called(path)} before.` }
-    if (kept.before === 'lost')
-      return { why: `Score couldn’t keep what was in ${called(path)} before.` }
-  }
+  const why = back ? null : noCopyOf(kept)
+  if (why !== null) return { why }
   if (etag === null) return { to: null }
   const to = await texts.text(kept, back ? 'after' : 'before', etag)
-  return to
-    ? { to, mode: kept.mode ?? undefined }
-    : { why: `Score kept what was in ${called(path)} for 7 days, or until it needed the room.` }
+  return to ? { to, mode: kept.mode ?? undefined } : { why: copyWent(path) }
 }
 
 function fromChanges({ path, diffs, now, note }: Stand, back: boolean): Target {

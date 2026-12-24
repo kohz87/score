@@ -21,10 +21,20 @@ test('two files: undone, brought back, and undone again; the folder is told', as
   expect(await p.of(messageId)).toEqual({
     ...{ folder: AGENT, count: 2, state: 'stands', reason: null, commands: false },
     files: [
-      { path: 'a.ts', inside: true, lines: [' one', '-two', '+TWO'], more: false },
-      { path: 'src/new.ts', inside: true, lines: ['+new'], more: false },
+      {
+        path: 'a.ts',
+        inside: true,
+        lines: [' one', '-two', '+TWO'],
+        more: false,
+        added: 1,
+        removed: 1,
+      },
+      { path: 'src/new.ts', inside: true, lines: ['+new'], more: false, added: 1, removed: 0 },
     ],
   })
+  const { diff } = await p.h.ok<{ diff: string }>('GET', `${p.url(messageId)}/file?path=a.ts`)
+  expect(diff).toContain('@@ -1,2 +1,2 @@\n one\n-two\n+TWO')
+  expect((await p.h.send('GET', `${p.url(messageId)}/file?path=../a.ts`)).statusCode).toBe(404)
   await p.at.clock.pass(5000)
   p.at.told.length = 0
   for (let round = 0; round < 2; round += 1) {

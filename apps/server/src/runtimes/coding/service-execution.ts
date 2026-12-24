@@ -13,6 +13,7 @@ import {
   refusesResume,
   oneLine,
   TERMINAL_NOTE,
+  LEFT_FOLDER,
   UNRESOLVED_NOTE,
   type ActiveRun,
 } from './service-types.ts'
@@ -68,9 +69,14 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       agent.workspace = frozenPolicy.policy.workspace.real
       model = frozenPolicy.policy.model
     } else {
-      // The room's shared workspace for this agent (3.20.0), read now: the room may have changed since admission. From here
-      // on `agent.workspace` is the one folder: the root check below, `checked.real` for the spawn, the parser and the args.
-      agent.workspace = this.workspaceFor(agent, this.roomOf(entry.turnId))
+      // The folder of the message or the room (3.20.0), read now: both may have changed since admission. From here on
+      // `agent.workspace` is the one folder: the root check below, `checked.real` for the spawn, the parser and the args.
+      const folder = this.workspaceFor(agent, entry.turnId)
+      if (folder === null)
+        return void (await this.finish(translation, {
+          ...{ status: 'failed', error: LEFT_FOLDER, costKind },
+        }))
+      agent.workspace = folder
     }
     // Ends the run without a launch having been requested. An owned run leaves the reason class for its executor.
     const endUnlaunched = async (cause: string, info: TerminalInfo): Promise<void> => {

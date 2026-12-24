@@ -15,6 +15,7 @@ import { tidyCopies } from './code/remote/old-copies.ts'
 import { createCodeRemote, type CodeRemote } from './code/remote/push-pull.ts'
 import { createRemoteGit } from './code/remote/remote-git.ts'
 import { createCodeReviews, type ReviewGit } from './code/reviews.ts'
+import { createCodeScreen, type CodeScreen } from './code/screen.ts'
 import { createRunChanges } from './code/run-changes.ts'
 import { tidyRunTexts } from './code/run-texts-tidy.ts'
 import { createRunTexts } from './code/run-texts.ts'
@@ -67,6 +68,8 @@ export const codeOf = (
   mode === 'fake' ? fakeCode(asks.clock) : { clock: asks.clock, box: tools.person }
 
 export interface ServerCode {
+  /** What goes along with a message that was written in Code. */
+  screen: CodeScreen
   /** What an earlier server left is closed. A part where that fails says so in the log and starts nothing. */
   ready: Promise<void>
   /** At the start and every hour. */
@@ -133,6 +136,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     ...{ db, ingest, folders, engines, agents, media, git: review, kick, onError },
   })
   const presence = createCodePresence({ db, folders, agents })
+  const screen = createCodeScreen({ db, folders, engines })
   const texts = createRunTexts({ db, home, clock: now, onError })
   const changes = createRunChanges({
     ...{ db, ingest, folders, agents, changed, texts, clock: now, onError },
@@ -144,7 +148,10 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
   registerCodeGitRoutes(app, { db, folders, git, clock: now })
   registerCodeRemoteRoutes(app, { db, folders, remote, clock: now })
-  registerCodeCommentRoutes(app, { db, folders, comments, presence, reviews, clock: now })
+  registerCodeCommentRoutes(app, {
+    ...{ db, folders, comments, presence, reviews, screen },
+    clock: now,
+  })
 
   registerCodeChangesRoutes(app, { db, changes, clock: now })
 
@@ -175,6 +182,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     await changed.close()
   }
   return {
+    screen,
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready]).then(() => undefined),
     async tidy() {
       if (closing) return

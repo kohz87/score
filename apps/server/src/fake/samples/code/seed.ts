@@ -35,7 +35,7 @@ export interface CodeSampleParts {
   options: CodeOptions
   /**
    * At every start, after the other samples: the made-up folders last as long as the server. `folder` is builder's. Answers what
-   * the team says to a comment and to a review.
+   * the team says to a comment, to a review and to what is written in Code.
    */
   seed(deps: { db: ScoreDb; folder: string | null }): Rule | null
 }
@@ -88,15 +88,30 @@ The rest is fine.`
 // Long enough to see who is in the file: an agent is shown only while its run goes on.
 const CHANGED = `I moved the order into a function of its own, so the reason for it stands beside it. Two events can have one and the same time when they are written in one go, and then only their number says which came first. Nothing else in the file is different, and whoever calls loadFeed gets the same rows as before. The test for two events of one millisecond is on the branch fix/feed-order; tell me when it should come over here, and I run all of the tests again.`
 
-/** The answers to a comment and to a review. Null: something else was asked. */
+const EXPLAINED = `loadFeed gives the last events of a room. It reads them from the database, puts them in order by their time, and for two of one time by their number, and hands back as many as were asked for. Whoever draws the feed only calls this one function.`
+const SAID = 'I looked at it in the folder. Say what it should do instead, and I change it.'
+
+/** The answers to a comment, to a review and to a message from Code. Null: something else was asked. */
 function answerAbout(root: string): Rule {
   return (input, request) => {
     if (input.includes('Please review the branch ')) return write(REVIEW)
-    const file = /Comment on `([^`]+)`, line \d+/.exec(input)?.[1]
+    const screen = /this was written in Code,.* The file on their screen is `([^`]+)`/.exec(
+      input,
+    )?.[1]
+    const file = /Comment on `([^`]+)`, line \d+/.exec(input)?.[1] ?? screen
     if (file === undefined) return null
+    if (
+      screen !== undefined &&
+      /(?:^|\n)[^\n]*\bexplain [^\n]*\n+\(Added by Score: this was written in Code/i.test(input)
+    )
+      return write(EXPLAINED)
     const name = modelName('write_file')
     if (file !== FEED || !request.tools.some((tool) => tool.name === name))
-      return write('You’re right about this line. It is safe as it is, and a test would show it.')
+      return write(
+        screen === undefined
+          ? 'You’re right about this line. It is safe as it is, and a test would show it.'
+          : SAID,
+      )
     const done = resultsOf(request).length
     // A file is read before it is written over: the tool asks for that.
     if (done === 0)

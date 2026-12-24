@@ -1,5 +1,6 @@
 import { isolateHistory } from '@codemirror/commands'
-import { Compartment, EditorState, type Extension } from '@codemirror/state'
+import { CODE_LINES_MAX, CODE_LINES_MAX_CHARS } from '@score/contract'
+import { Annotation, Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, gutter, GutterMarker, lineNumbers } from '@codemirror/view'
 
 // What Code (RT.U4-7) adds to the shared editor: numbers and marks beside the lines, long lines that don't wrap, and a text
@@ -12,9 +13,17 @@ export interface CodeLines {
   onLine: (line: number) => void
   /** Where the cursor is, both from 1. */
   onCursor: (line: number, column: number) => void
+  /** The lines the person has chosen something of; null when nothing is. */
+  onChosen?: (lines: ChosenLines | null) => void
   readOnly: boolean
   /** Shows this place; a new object shows it again. */
   goTo?: Place | null
+}
+/** Whole lines, from 1. `text` has the first of them, as many as an agent is given. */
+export interface ChosenLines {
+  from: number
+  to: number
+  text: string
 }
 export interface Place {
   /** Null: the cursor stays, and the keyboard goes on in the text. */
@@ -24,6 +33,22 @@ export interface Place {
   length?: number | undefined
   /** The keyboard stays where it is: a phone would lay its keys over the text. */
   quiet?: boolean | undefined
+}
+
+/** The text was changed on the disk, not in the editor. */
+export const fromOutside = Annotation.define<true>()
+
+export function chosenLines({ doc, selection }: EditorState): ChosenLines | null {
+  const { from, to, empty } = selection.main
+  if (empty) return null
+  const first = doc.lineAt(from)
+  const end = doc.lineAt(to)
+  // Up to the start of a line: nothing of that one is chosen.
+  const last = end.from === to && end.number > first.number ? doc.line(end.number - 1) : end
+  const given = doc.line(Math.min(last.number, first.number + CODE_LINES_MAX - 1))
+  const until = Math.min(given.to, first.from + CODE_LINES_MAX_CHARS)
+  const text = doc.sliceString(first.from, until).toWellFormed()
+  return { from: first.number, to: last.number, text }
 }
 
 class Mark extends GutterMarker {
@@ -67,6 +92,7 @@ export function codeLines(latest: () => CodeLines | undefined, first: CodeLines)
         const { head } = state.selection.main
         const { number, from } = state.doc.lineAt(head)
         latest()?.onCursor(number, head - from + 1)
+        latest()?.onChosen?.(chosenLines(state))
       }),
     ],
     mark: (view: EditorView, at: CodeLines['marks']) =>
@@ -107,7 +133,7 @@ export function followText(view: EditorView, next: string) {
   const { scrollTop, scrollLeft } = view.scrollDOM
   const line = doc.lineAt(head)
   // One step of its own to undo: not joined to what was typed just before.
-  view.dispatch({ changes, annotations: isolateHistory.of('full') })
+  view.dispatch({ changes, annotations: [isolateHistory.of('full'), fromOutside.of(true)] })
   if (inside) {
     const now = view.state.doc
     const same = now.line(Math.min(line.number, now.lines))

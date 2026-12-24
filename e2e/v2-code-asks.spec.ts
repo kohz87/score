@@ -1,7 +1,7 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { sampleCode } from '../apps/web/src/bold/code/code-test-server.ts'
-import { serveCode } from './code-app.ts'
+import { serveCode, showPart } from './code-app.ts'
 import { pair } from './pair.ts'
 
 // RT.U4-9: the whole path of the prototype in the server as it runs, with the sample: from a file to a push that a person said
@@ -40,6 +40,7 @@ async function window(browser: Browser, address: string, scheme: 'dark' | 'light
   const context = await browser.newContext({ colorScheme: scheme, baseURL: test.info().project.use.baseURL! }) // prettier-ignore
   const page = await context.newPage()
   await page.setViewportSize({ width: 1440, height: 900 })
+  await showPart(page, 'git')
   await pair(page, 'samples')
   await page.goto(address)
   return page
@@ -102,7 +103,7 @@ test('open, edit, a conflict with builder, comment and answer, commit, review, p
   // What it found stands under it; the other line it names isn’t on this branch.
   await expect(review.getByRole('list', { name: 'Findings' }).getByRole('listitem')).toHaveCount(1)
   await picture(page, 'path-5-review')
-  await page.getByRole('tab', { name: 'Git' }).or(button(page, 'Git')).first().click()
+  await button(page, 'Git').click()
 
   await button(page, 'Push').click()
   await expect(card(page)).toContainText('Say why the feed has this order')

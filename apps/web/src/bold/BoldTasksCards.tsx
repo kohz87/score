@@ -1,5 +1,5 @@
 import type { AgentSummary, TaskSummary } from '@score/contract'
-import { useState, type DragEvent } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { agentDisplayName, agentNameColor } from './bold-agents.ts'
@@ -49,18 +49,18 @@ function TaskChip({ task }: { task: TaskSummary }) {
 /** Where the task stands and where it can go from here: the menu of a phone, a keyboard and anyone who doesn't drag. */
 function PlaceChoice({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
   const here = placeOf(task)
-  const { busy } = mover.stateOf(task)
+  const moving = mover.moving(task)
   const places = BOARD_PLACES.filter(({ id }) => id === here || moveTo(task, id))
   if (places.length < 2) return null
   return (
     <select
       className="bold-tb-place"
       aria-label={`Move ${task.key} ${task.title}`}
-      value={busy?.to ?? here}
-      disabled={busy !== null}
+      value={mover.placeOf(task)}
+      disabled={moving}
       onChange={(event) => {
         const move = moveTo(task, event.target.value as BoardPlace)
-        if (move) void mover.run(task, move)
+        if (move) mover.choose(task, move)
       }}
     >
       {places.map(({ id, title }) => (
@@ -70,6 +70,13 @@ function PlaceChoice({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
       ))}
     </select>
   )
+}
+
+function sentText(to: BoardPlace, status: string | null, who: string): string {
+  if (to !== 'doing') return `Asked. It moves to ${placeTitle(to)} in a moment.`
+  if (status === 'todo') return 'Asked. It moves when the tasks it waits for are done.'
+  if (status === 'scheduled') return 'Asked. It moves when the pause is over.'
+  return `Asked. It moves when ${who} begins.`
 }
 
 function TaskCard({
@@ -87,8 +94,8 @@ function TaskCard({
 }) {
   const needs = placeOf(task) === 'needs_you'
   const agent = agentOf(lookup, task.assignee)
-  const { busy, sent, error } = mover.stateOf(task)
-  const movable = busy === null && taskMoves(task).some((move) => move.to)
+  const { busy, stopping, sent, status, error } = mover.stateOf(task)
+  const movable = taskMoves(task).some((move) => move.to)
   const chat = taskChat(task, lookup.agents)
   const line = cardLine(task)
   const refused = drag.refusalOf(task)
@@ -99,18 +106,14 @@ function TaskCard({
       data-protected={needs ? 'flex' : undefined}
       data-dragging={drag.task?.id === task.id || undefined}
       aria-label={task.title}
-      draggable={movable}
-      onDragStart={(event: DragEvent) => {
-        event.dataTransfer?.setData('text/plain', task.title)
-        drag.start(task)
-      }}
-      onDragEnd={drag.end}
+      data-task-card={task.id}
     >
       <div className="bold-tb-card-head">
         {agent && <AgentGlyph agent={agent} size="xs" bare decorative />}
         <button
           type="button"
           className="bold-tb-card-title"
+          data-lifts=""
           aria-label={`${task.key} ${task.title}`}
           aria-haspopup="dialog"
           onClick={onPick}
@@ -156,9 +159,12 @@ function TaskCard({
       )}
       {sent?.to && (
         <p className="bold-tb-note" role="status">
-          {sent.to === 'doing'
-            ? `Asked. It moves when ${agent ? agentDisplayName(agent) : 'an agent'} begins.`
-            : `Asked. It moves to ${placeTitle(sent.to)} in a moment.`}
+          {sentText(sent.to, status, agent ? agentDisplayName(agent) : 'an agent')}
+        </p>
+      )}
+      {stopping && (
+        <p className="bold-tb-note" role="status">
+          Stopping the work…
         </p>
       )}
       {error && (
@@ -191,35 +197,16 @@ export function Column({
   onPick: (id: string) => void
 }) {
   const [all, setAll] = useState(false)
-  const [over, setOver] = useState(false)
   const shown = id === 'done' && !all ? tasks.slice(0, DONE_LIMIT) : tasks
   const hidden = tasks.length - shown.length
-  const move = drag.task ? moveTo(drag.task, id) : undefined
+  const word = drag.wordOf(id)
   const waits = id === 'needs_you' && tasks.length > 0
   return (
     <section
       className="bold-tb-col"
       aria-label={title}
       data-column={id}
-      data-drop={move ? (over ? 'over' : 'open') : undefined}
-      onDragOver={(event) => {
-        if (drag.task) drag.hover(id)
-        if (!move) return
-        event.preventDefault()
-        setOver(true)
-      }}
-      onDragLeave={(event) => {
-        if (event.currentTarget.contains(event.relatedTarget as Node | null)) return
-        setOver(false)
-        drag.hover(null)
-      }}
-      onDrop={(event) => {
-        setOver(false)
-        if (!move || !drag.task) return
-        event.preventDefault()
-        void mover.run(drag.task, move)
-        drag.end()
-      }}
+      data-drop={word ? (word.move ? (drag.over === id ? 'over' : 'open') : 'no') : undefined}
     >
       <h2>
         <span>{title}</span>
@@ -230,6 +217,11 @@ export function Column({
           {tasks.length}
         </span>
       </h2>
+      {word && (
+        <p className="bold-tb-drop" aria-hidden="true">
+          {word.says}
+        </p>
+      )}
       {tasks.length === 0 && <p className="bold-tb-nothing">{none}</p>}
       {shown.map((task) => (
         <TaskCard

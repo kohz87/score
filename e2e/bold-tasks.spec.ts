@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { frameAt } from './alignment-frame.ts'
 import { pair } from './pair.ts'
 import { goTo } from './shell.ts'
@@ -91,6 +91,16 @@ async function mockTasks(page: Page) {
   return posts
 }
 
+/** With the mouse, from the title: a button that covers the whole card. */
+async function dragTo(page: Page, card: Locator, column: Locator) {
+  const from = (await card.locator('.bold-tb-card-title').boundingBox())!
+  const to = (await column.boundingBox())!
+  await page.mouse.move(from.x + 10, from.y + 8)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + 150, { steps: 5 })
+  await page.mouse.up()
+}
+
 for (const size of sizes) {
   test.describe(`${size.width}x${size.height}`, () => {
     test.use({ viewport: size })
@@ -145,8 +155,9 @@ for (const size of sizes) {
         .poll(() => posts)
         .toEqual([{ path: '/api/tasks/t-block/actions', action: 'unblock' }])
       if (!phone) {
-        await card('T-41').dragTo(column('Done'))
-        await card('T-41').dragTo(column('Doing'))
+        await dragTo(page, card('T-41'), column('Done'))
+        await expect(card('T-41').getByRole('status')).toContainText('Start it first')
+        await dragTo(page, card('T-41'), column('Doing'))
         await expect
           .poll(() => posts.slice(1))
           .toEqual([{ path: '/api/tasks/t-plan/actions', action: 'start' }])

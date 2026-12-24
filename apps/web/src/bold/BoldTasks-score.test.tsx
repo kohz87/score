@@ -5,6 +5,8 @@ import {
   card,
   column,
   detailOf,
+  hold,
+  letGo,
   mount,
   posts,
   task,
@@ -36,12 +38,19 @@ test('a finished task stands in Needs you with one line, and Done ends it once',
   expect(within(card('t1')).queryByText('In review')).toBeNull()
   expect(block.hasAttribute('data-protected')).toBe(true)
   expect(block.textContent).toContain('The report is in the chat.')
-  // The one place for it: no second "Mark done" below.
-  expect(screen.queryByRole('region', { name: 'Move it' })).toBeNull()
+  // The one place for it: no second "Mark done" below, only what the block doesn't have.
+  const below = screen.getByRole('region', { name: 'Move it' })
+  expect(
+    within(below)
+      .getAllByRole('button')
+      .map((button) => button.textContent),
+  ).toEqual(['Put back in To do'])
   const done = within(block).getByRole('button', { name: 'Done' })
   fireEvent.click(done)
   fireEvent.click(done)
-  await waitFor(() => expect(sent()).toEqual([['/api/tasks/t1/actions', { action: 'complete' }]]))
+  await waitFor(() =>
+    expect(sent()).toEqual([['/api/tasks/t1/actions', { action: 'complete', from: 'in_review' }]]),
+  )
 })
 
 test('Ask for changes needs words and sends them once', async () => {
@@ -62,28 +71,18 @@ test('Ask for changes needs words and sends them once', async () => {
   ])
 })
 
-test('a Score task that is being worked on can’t be dragged', async () => {
-  state.tasks = [task('t2', { by: 'score' })]
-  mount()
-  await screen.findByRole('button', { name: 'T2 Task t2' })
-  expect(card('t2').getAttribute('draggable')).toBe('false')
-})
-
 test('the reason of a refused drop stands on the card', async () => {
   state.tasks = [task('t3')]
   mount()
   await screen.findByRole('button', { name: 'T3 Task t3' })
-  fireEvent.dragStart(card('t3'))
-  fireEvent.dragOver(column('To do'))
-  fireEvent.dragEnd(card('t3'))
+  hold('t3', 'To do')
+  letGo('To do')
   expect(within(card('t3')).getByRole('status').textContent).toMatch(/doesn’t go back to To do/)
   expect(posts()).toHaveLength(0)
-  fireEvent.dragStart(card('t3'))
+  hold('t3', 'To do')
   expect(within(card('t3')).queryByRole('status')).toBeNull()
   // Let go over the page, not over a column: nothing to say.
-  fireEvent.dragOver(column('To do'))
-  fireEvent.dragLeave(column('To do'), { relatedTarget: document.body })
-  fireEvent.dragEnd(card('t3'))
+  letGo('nowhere')
   expect(within(card('t3')).queryByRole('status')).toBeNull()
 })
 

@@ -45,6 +45,8 @@ export type TaskMove = {
   label: string
   /** Where it leads on the board; none for a move that stays in its place. */
   to?: BoardPlace
+  /** What the person is asked first: whether to stop the work, or what should change. */
+  asks?: 'stop' | 'words'
 }
 const START: TaskMove = { action: 'start', label: 'Start', to: 'doing' }
 const BLOCK: TaskMove = { action: 'block', label: 'Block', to: 'needs_you' }
@@ -52,41 +54,67 @@ const COMPLETE: TaskMove = { action: 'complete', label: 'Mark done', to: 'done' 
 const DONE: TaskMove = { action: 'complete', label: 'Done', to: 'done' }
 const REVIEW: TaskMove = { action: 'request_review', label: 'Ask for review' }
 const UNBLOCK: TaskMove = { action: 'unblock', label: 'Unblock', to: 'doing' }
+const PUT_BACK: TaskMove = { action: 'reopen', label: 'Put back in To do', to: 'todo' }
+const REOPEN: TaskMove = { action: 'reopen', label: 'Reopen', to: 'todo' }
+const RESTART: TaskMove = { action: 'restart', label: 'Reopen and start', to: 'doing' }
+const CHANGES: TaskMove = {
+  action: 'request_changes',
+  label: 'Ask for changes',
+  to: 'doing',
+  asks: 'words',
+}
+const STOPS: TaskMove[] = [
+  { action: 'reopen', label: 'Stop, back to To do', to: 'todo', asks: 'stop' },
+  { action: 'stop', label: 'Stop', to: 'needs_you', asks: 'stop' },
+  { action: 'complete', label: 'Stop and mark done', to: 'done', asks: 'stop' },
+]
 
 /**
- * What a person may do with the task now. A task Score itself is working on takes no move until its run stops, and only
- * a blocked one can be unblocked: what waits on an approval is decided in its details.
+ * What a person may do with the task now: the one list for a card's menu, for dragging it and for the buttons in its details
+ * (RT.U1-40). Hermes' tasks keep what Hermes' board takes. What waits on an approval is decided in its details.
  */
 export function taskMoves(task: TaskSummary): TaskMove[] {
+  const own = task.by === 'score'
   switch (boardColumn(task)) {
     case 'planned':
-      return [START, BLOCK]
+      return own ? [START, BLOCK, COMPLETE] : [START, BLOCK]
     case 'working':
-      return task.by === 'score' ? [] : [REVIEW, BLOCK, COMPLETE]
+      return own ? STOPS : [REVIEW, BLOCK, COMPLETE]
     case 'in_review':
-      if (isFinished(task)) return [DONE]
-      return [COMPLETE, BLOCK]
+      return own ? [DONE, CHANGES, PUT_BACK] : [COMPLETE, BLOCK]
     case 'needs_you':
-      return task.hermesStatus === 'blocked' ? [UNBLOCK] : []
+      if (task.hermesStatus !== 'blocked') return []
+      return own ? [UNBLOCK, PUT_BACK, COMPLETE] : [UNBLOCK]
     case 'done':
-      return []
+      return own ? [REOPEN, RESTART] : []
   }
 }
+
+/** The moves that have their button in the "Needs you" block of the details; the others stand under "Move it". */
+export const inNeedsBlock = (task: TaskSummary, move: TaskMove): boolean =>
+  move.action === 'unblock' ||
+  (isFinished(task) && ['complete', 'request_changes'].includes(move.action))
 
 export const moveTo = (task: TaskSummary, place: BoardPlace) =>
   taskMoves(task).find((move) => move.to === place)
 
-/** Why a card can't be dropped there, for the person who let it go. Null: it can, or it stands there. */
+/** What a column says while a card is held that it takes. */
+export function dropHint(move: TaskMove): string {
+  if (move.asks === 'stop') return 'Stops the work first'
+  return move.asks === 'words' ? 'Say what to change' : move.label
+}
+
+/** Why a card can't be dropped there, for the column and for the person who let it go. Null: it can, or it stands there. */
 export function dropRefusal(task: TaskSummary, place: BoardPlace): string | null {
   const here = placeOf(task)
   if (place === here || moveTo(task, place)) return null
-  if (here === 'done') return 'It is done. Make a new task to go on with it.'
-  if (here === 'needs_you' && !isFinished(task) && task.hermesStatus !== 'blocked')
+  if (here === 'done')
+    return task.by === 'score'
+      ? 'It is done. Reopen it first: move it to To do or Doing.'
+      : 'It is done. Make a new task to go on with it.'
+  if (here === 'needs_you' && task.hermesStatus !== 'blocked')
     return 'It waits for your answer. Open it to decide.'
-  if (here === 'doing' && taskMoves(task).length === 0)
-    return 'It is being worked on. Stop the work in its chat first.'
   if (place === 'todo') return 'A task that was started doesn’t go back to To do.'
-  if (isFinished(task)) return 'It is finished. Open it to ask for changes.'
   if (place === 'done') return 'Nobody has worked on it since. Start it first.'
   return 'It can’t go there from here.'
 }
@@ -118,9 +146,13 @@ export function filterTasks(tasks: TaskSummary[], filter: TaskFilter): TaskSumma
   )
 }
 
-export function groupTasks(tasks: TaskSummary[]): Record<BoardPlace, TaskSummary[]> {
+/** `place`: where each stands on the board now; a card that was just dropped stands where it was let go. */
+export function groupTasks(
+  tasks: TaskSummary[],
+  place: (task: TaskSummary) => BoardPlace = placeOf,
+): Record<BoardPlace, TaskSummary[]> {
   const places: Record<BoardPlace, TaskSummary[]> = { todo: [], doing: [], needs_you: [], done: [] }
-  for (const task of [...tasks].sort(newestFirst)) places[placeOf(task)].push(task)
+  for (const task of [...tasks].sort(newestFirst)) places[place(task)].push(task)
   return places
 }
 

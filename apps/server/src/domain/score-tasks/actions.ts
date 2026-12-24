@@ -1,8 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import type { TaskColumn } from '@score/contract'
+import { HttpError } from '../../errors.ts'
 import { taskStatus } from '../brief-queries.ts'
 import type { TaskMove } from './states.ts'
-import { readTaskRow } from './rows.ts'
+import { getTask, readTaskRow } from './rows.ts'
 import { commentTask, moveTask } from './store.ts'
 
 /** The actions of `POST /api/tasks/:taskId/actions`, as Score's own tasks take them. */
@@ -13,6 +15,8 @@ export type TaskActionName =
   | 'unblock'
   | 'request_review'
   | 'request_changes'
+  | 'reopen'
+  | 'restart'
   | 'complete'
   | 'archive'
   | 'comment'
@@ -24,6 +28,8 @@ const MOVES: Record<Exclude<TaskActionName, 'comment'>, TaskMove> = {
   unblock: 'unblock',
   request_review: 'request_review',
   request_changes: 'request_changes',
+  reopen: 'reopen',
+  restart: 'restart',
   complete: 'complete',
   archive: 'archive',
 }
@@ -34,6 +40,26 @@ export interface TaskActionAnswer {
   hermesStatus: string
 }
 
+/**
+ * The person saw the task in this column when they moved it. It may have moved on since, by another window or by itself: then
+ * nothing happens to it, because what they asked for was meant for the task as it stood there.
+ */
+export function assertStillIn(
+  sqlite: DatabaseSync,
+  taskId: string,
+  from: TaskColumn | undefined,
+  now: string,
+): void {
+  const task = from === undefined ? undefined : getTask(sqlite, taskId, now)
+  if (task && task.column !== from)
+    throw new HttpError(
+      409,
+      'conflict',
+      'This task changed in the meantime. Look where it stands now.',
+      { hermesStatus: task.hermesStatus },
+    )
+}
+
 export function taskAction(
   sqlite: DatabaseSync,
   req: {
@@ -41,10 +67,12 @@ export function taskAction(
     action: TaskActionName
     text?: string | undefined
     author?: string | undefined
+    from?: TaskColumn | undefined
   },
   now: string,
 ): { answer: TaskActionAnswer; drafts: DomainEventDraft[] } {
   const { taskId, action, text, author = 'you' } = req
+  assertStillIn(sqlite, taskId, req.from, now)
   const answer = ({ task, drafts }: ReturnType<typeof moveTask>) => ({
     // The state of the row, not the column: a task with an open card is in Needs you and still running.
     answer: { taskId, action, hermesStatus: taskStatus(task) },
