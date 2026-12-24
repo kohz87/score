@@ -1,14 +1,6 @@
 'use strict';
-// Knowledge (notes with an editor), Boards (whiteboard) and Apps (pages kept as apps).
+// Note text (md), Boards (whiteboard) and Apps (pages kept as apps).
 SEEDS.push(s => {
-  s.notes = [
-    {id: 'n1', t: 'How we write release notes', folder: 'Guides', by: 'lead', d: '3 days ago', access: 'read', body: '# How we write release notes\n\nStart with **what changed for people**, then the upgrade steps, then fixes.\n\n- Keep each line short.\n- Link the upgrade guide: [[Upgrade guide 2.3]]\n- Never promise dates.\n\nSee also [[Brand colours]].'},
-    {id: 'n2', t: 'Upgrade guide 2.3', folder: 'Releases', by: 'builder', d: '12 Dec', access: 'edit', body: '# Upgrade guide 2.3\n\n1. Back up the data folder.\n2. Run `score migrate`.\n3. Restart Score.'},
-    {id: 'n3', t: 'Brand colours', folder: 'Guides', by: 'designer', d: '1 Dec', access: 'read', body: '# Brand colours\n\n- Violet for lead\n- Green for builder\n- Amber for reviewer\n- Pink for designer'},
-    {id: 'n4', t: 'Compaction summary: Release notes 2.4', folder: 'Memory', by: 'builder', d: 'today', access: 'edit', body: '# Compaction summary\n\nBuilder read the changelog and the 2.3 guide, drafted notes; reviewer sent back the upgrade path once.'},
-    {id: 'n5', t: 'Tailscale setup', folder: 'Guides', by: 'you', d: '8 Dec', access: 'none', body: '# Tailscale setup\n\nPair each browser with a one-time link. Manage devices in *Settings → Remote access*.'},
-    {id: 'n6', t: 'vendor-terms.pdf', folder: 'Inbox', by: 'you', d: 'today', access: 'read', file: true, body: 'PDF · 3 pages · added from your phone'}];
-  s.noteSel = 'n1'; s.kmode = 'split'; s.kq = ''; s.kfolder = 'All';
   s.boards = [{id: 'b1', name: 'Release 2.4 plan'}, {id: 'b2', name: 'Score runtime map'}];
   s.boardSel = 'b1'; s.bmode = 'select'; s.bsel = null; s.bfrom = null; s.bundo = []; s.bzoom = 1;
   s.board = {items: [
@@ -38,30 +30,6 @@ function md(src) {
   });
   return out + (list ? '</' + list + '>' : '');
 }
-const curNote = () => S.notes.find(n => n.id === S.noteSel) || S.notes[0];
-V.knowledge = () => {
-  const q = S.kq.trim().toLowerCase(), folders = ['All', 'Guides', 'Releases', 'Pages', 'Memory', 'Inbox'];
-  const hits = S.notes.filter(n => (S.kfolder === 'All' || n.folder === S.kfolder) && (!q || (n.t + ' ' + n.body).toLowerCase().includes(q)));
-  const n = curNote(), back = S.notes.filter(x => x !== n && x.body.includes('[[' + n.t + ']]'));
-  const list = '<div class="ktree"><input id="kq" data-in="kq" placeholder="Search knowledge" value="' + esc(S.kq) + '" style="width:100%;margin-bottom:8px" aria-label="Search knowledge"><div class="crow" style="margin-bottom:8px">' + folders.map(f => '<button class="pill sm' + (S.kfolder === f ? ' on' : '') + '" data-act="kfolder" data-f="' + f + '">' + f + '</button>').join('') + '</div><div class="crow" style="margin-bottom:8px"><button class="pill sm" data-act="knew">+ New note</button><label class="pill sm">⇪ Add file<input type="file" id="kfile" hidden></label></div>' + (hits.length ? hits.map(x => '<button class="job' + (x.id === n.id ? ' on' : '') + '" data-act="knote" data-id="' + x.id + '"><span>' + (x.file ? '▧' : '▤') + '</span><span class="t">' + esc(x.t) + '</span></button>').join('') : '<div class="muted" style="padding:8px">No matches.</div>') + '</div>';
-  if (n.file) return '<div class="kwrap">' + list + '<div class="kmain"><div class="khead"><b style="flex:1">' + esc(n.t) + '</b><span class="muted">' + esc(n.body) + '</span></div><div class="pdfview"><div class="pdfpage"><b>Vendor terms</b><p>1. Services. The vendor provides the services described in the order form.</p><p>2. Fees. Fees are due within 30 days.</p><p>3. Term. This agreement runs for 12 months and renews unless either side gives 30 days\' notice.</p><p style="color:#888">Sample document</p></div></div></div><div class="kside"><div class="card"><h3>Ask about this file</h3><button class="pill sm" data-act="ksum">Summarise into a note</button></div></div></div>';
-  const editor = '<textarea id="kbody" data-in="kbody" class="kedit mono" aria-label="Note text">' + esc(n.body) + '</textarea>', prev = '<div class="kprev" id="kprev">' + md(n.body) + '</div>';
-  const fmts = [['**', '**', 'B'], ['*', '*', 'I'], ['# ', '', 'H'], ['- ', '', '•'], ['[[', ']]', '[[ ]]'], ['`', '`', '</>']];
-  return '<div class="kwrap">' + list + '<div class="kmain"><div class="khead"><input id="ktitle" data-in="ktitle" class="titleinput" value="' + esc(n.t) + '" aria-label="Title" style="flex:1;min-width:120px">' + seg('kmode', S.kmode, [['edit', 'Edit'], ['split', 'Split'], ['preview', 'Read']]) + '</div><div class="ktools">' + fmts.map(([a, b, l]) => '<button class="iconbtn" data-act="kfmt" data-a="' + esc(a) + '" data-b="' + esc(b) + '" aria-label="Format ' + esc(l) + '">' + esc(l) + '</button>').join('') + '<span class="spacer"></span>' + (S.kAgent ? '<span class="row" style="gap:6px;font-size:12px">' + av(S.kAgent, 14) + '<b style="color:' + A(S.kAgent).txt + '">' + S.kAgent + '</b> is writing…</span>' : '<button class="pill sm" data-act="kask">Ask designer to improve it</button>') + '</div><div class="kbody k-' + S.kmode + '">' + (S.kmode !== 'preview' ? editor : '') + (S.kmode !== 'edit' ? prev : '') + '</div></div><div class="kside"><div class="card"><h3>About</h3><div class="lrow">Folder: ' + n.folder + '</div><div class="lrow">Written by ' + n.by + ' · ' + n.d + '</div><label class="lbl" for="kacc" style="display:block;margin-top:8px">Agents may</label><select id="kacc" data-act="kacc" style="width:100%"><option value="edit"' + (n.access === 'edit' ? ' selected' : '') + '>Read and edit</option><option value="read"' + (n.access === 'read' ? ' selected' : '') + '>Only read</option><option value="none"' + (n.access === 'none' ? ' selected' : '') + '>Not see it</option></select></div><div class="card"><h3>Linked from</h3>' + (back.length ? back.map(x => '<button class="wikilink" data-act="knote" data-id="' + x.id + '">' + esc(x.t) + '</button>').join('<br>') : '<div class="muted">Nothing links here.</div>') + '</div><div class="card"><h3>Used in</h3><div class="lrow">Release notes 2.4 · read by builder</div><div class="lrow">Workflow · Release notes</div></div></div></div>';
-};
-ACT.knote = d => { S.noteSel = d.id; render(); };
-ACT.notelink = d => { const n = S.notes.find(x => x.t === d.t); if (n) { S.noteSel = n.id; render(); } else toast('No note called "' + d.t + '" yet'); };
-ACT.kfolder = d => { S.kfolder = d.f; render(); };
-ACT.kmode = d => { S.kmode = d.v; render(); };
-ACT.knew = () => { const id = 'n' + (S.n++); S.notes.unshift({id, t: 'Untitled note', folder: S.kfolder === 'All' ? 'Guides' : S.kfolder, by: 'you', d: 'just now', access: 'read', body: '# Untitled note\n\n'}); S.noteSel = id; S.kmode = 'split'; render(); };
-INPUT.kq = el => { S.kq = el.value; render(); };
-INPUT.kbody = el => { curNote().body = el.value; const p = byId('kprev'); if (p) p.innerHTML = md(el.value); };
-INPUT.ktitle = el => { curNote().t = el.value; };
-CHANGE.kacc = el => { curNote().access = el.value; toast('Saved'); };
-document.addEventListener('change', e => { if (e.target.id !== 'kfile') return; const f = e.target.files && e.target.files[0]; if (!f) return; const id = 'n' + (S.n++); S.notes.unshift({id, t: f.name, folder: 'Inbox', by: 'you', d: 'just now', access: 'read', file: true, body: Math.max(1, Math.round(f.size / 1024)) + ' kB · added just now'}); S.noteSel = id; render(); });
-ACT.kfmt = d => { const t = byId('kbody'); if (!t) return toast('Switch to Edit or Split'); const a = t.selectionStart, b = t.selectionEnd, v = t.value; t.value = v.slice(0, a) + d.a + v.slice(a, b) + d.b + v.slice(b); t.focus(); t.setSelectionRange(a + d.a.length, b + d.a.length); INPUT.kbody(t); };
-ACT.kask = () => { const n = curNote(), add = '\n\n## Checklist\n- Read the upgrade guide first\n- Test on a copy of the data\n- Tell people what changed'; let i = 0; S.kAgent = 'designer'; render(); const h = setInterval(() => { i += 4; n.body = n.body.replace(/\n\n## Checklist[\s\S]*$/, '') + add.slice(0, i); const t = byId('kbody'); if (t && document.activeElement !== t) t.value = n.body; const p = byId('kprev'); if (p) p.innerHTML = md(n.body); if (i >= add.length) { clearInterval(h); S.kAgent = null; render(); toast('designer added a checklist'); } }, 60); };
-ACT.ksum = () => { const id = 'n' + (S.n++); S.notes.unshift({id, t: 'Summary: vendor terms', folder: 'Guides', by: 'lead', d: 'just now', access: 'read', body: '# Summary: vendor terms\n\n- Fees due in **30 days**\n- Runs **12 months**, renews unless 30 days\' notice\n\nFrom [[vendor-terms.pdf]].'}); S.noteSel = id; render(); toast('lead wrote a summary note'); };
 // Boards
 function edgePoint(a, b) { const cx = a.x + a.w / 2, cy = a.y + a.h / 2, dx = b.x + b.w / 2 - cx, dy = b.y + b.h / 2 - cy; const s = Math.min(Math.abs((a.w / 2) / (dx || 1e-9)), Math.abs((a.h / 2) / (dy || 1e-9))); return [cx + dx * s, cy + dy * s]; }
 function arrows() { const it = id => S.board.items.find(x => x.id === id); return S.board.links.map(([f, t]) => { const a = it(f), b = it(t); if (!a || !b) return ''; const p = edgePoint(a, b), q = edgePoint(b, a); return '<line x1="' + p[0] + '" y1="' + p[1] + '" x2="' + q[0] + '" y2="' + q[1] + '" stroke="#9aa1ad" stroke-width="2" marker-end="url(#ah)"></line>'; }).join(''); }

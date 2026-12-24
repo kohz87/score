@@ -198,6 +198,7 @@ test('a PDF without text says so; an unversioned image says it has no history', 
   router.dispose()
   registry.dispose()
   mount('/knowledge/inbox/huge.png')
+  fireEvent.click(await screen.findByRole('button', { name: 'Properties' }))
   expect(await screen.findByText(/Not versioned: stored without history/)).toBeDefined()
   expect(screen.getByAltText('Preview of huge.png').getAttribute('src')).toBe(
     '/api/knowledge/files/inbox/huge.png',
@@ -210,6 +211,7 @@ test('a document over 25 MB says it is too large to preview and offers the downl
   expect(
     await screen.findByText('Too large to preview (over 25 MB). Download it to open it.'),
   ).toBeDefined()
+  fireEvent.click(await screen.findByRole('button', { name: 'Properties' }))
   expect(screen.getByText('Not indexed (over 25 MB)')).toBeDefined()
   expect(screen.getByRole('link', { name: /Download/ }).getAttribute('href')).toBe(
     '/api/knowledge/files/inbox/big.pdf?download=1',

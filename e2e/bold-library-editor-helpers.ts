@@ -33,7 +33,7 @@ export async function openLibrary(
 }
 
 export async function createNote(page: Page, name: string, text: string) {
-  const back = page.getByRole('button', { name: /Back to the notes/ })
+  const back = page.getByRole('button', { name: '‹ Files' })
   if (await back.isVisible()) await back.click()
   await page.getByRole('button', { name: 'New note' }).click()
   const dialog = page.getByRole('dialog', { name: 'New note' })

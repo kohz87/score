@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import type { AgentSummary, KnowledgeChanged, StreamEvent } from '@score/contract'
@@ -78,6 +78,8 @@ export function createKnowledgeHarness(bindings: KnowledgeBindings) {
       lastAuthor: n.lastAuthor,
       versioned: !bindings.unversioned.has(path),
       history: historyPending ? 'failed' : 'unchanged',
+      tags: [],
+      access: 'edit',
     }
   }
 
@@ -100,6 +102,8 @@ export function createKnowledgeHarness(bindings: KnowledgeBindings) {
           title: titleOf(path),
           mtime: n.mtime,
           lastAuthor: n.lastAuthor,
+          tags: [],
+          access: 'edit',
         })),
       })
     if (p === '/search')
@@ -271,6 +275,11 @@ export function createKnowledgeHarness(bindings: KnowledgeBindings) {
     await screen.findByLabelText('Contents of projects/Plan.md')
     return editorView()
   }
+  /** jsdom has no width, so the page is a narrow one: what is known about the note opens as a sheet. */
+  async function openProperties() {
+    fireEvent.click(await screen.findByRole('button', { name: 'Properties' }))
+    return screen.findByRole('dialog', { name: 'Properties' })
+  }
   function type(view: EditorView, text: string) {
     act(() => {
       view.dispatch({ changes: { from: view.state.doc.length, insert: text } })
@@ -278,5 +287,5 @@ export function createKnowledgeHarness(bindings: KnowledgeBindings) {
   }
   const puts = () => bindings.calls.filter((c) => c.method === 'PUT' && c.url.includes('/notes/'))
 
-  return { emit, editorView, mount, openEditor, puts, type }
+  return { emit, editorView, mount, openEditor, openProperties, puts, type }
 }

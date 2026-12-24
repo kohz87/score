@@ -1,7 +1,6 @@
 import type { AgentSummary, KnowledgeAuthor, KnowledgeNote } from '@score/contract'
-import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
-import { folderOf, timeAgo } from './knowledge-paths.ts'
+import { timeAgo } from './knowledge-paths.ts'
 import { knowledgeFailure } from './knowledge-queries.ts'
 
 export function AuthorLabel({
@@ -49,17 +48,6 @@ export function EditedBy({
   )
 }
 
-/** What the switch in Settings says; per note there is no switch. */
-export function AgentReach({ allowed }: { allowed: boolean | undefined }) {
-  if (allowed === undefined) return null
-  return (
-    <p className="kn-row">
-      {allowed ? 'Agents may read and edit notes.' : 'Agents can’t see Knowledge.'}{' '}
-      <Link to="/b/settings/system">Change</Link>
-    </p>
-  )
-}
-
 export type AgentUndo = {
   /** Missing while there is no version before the agent's. */
   onUndo?: () => void
@@ -68,23 +56,20 @@ export type AgentUndo = {
   error: unknown
 }
 
-export function NoteAbout({
+/** Who changed the note last, with the way back from an agent's change. */
+export function NoteChanged({
   note,
   agents,
-  agentAccess,
   undo,
 }: {
   note: KnowledgeNote
   agents: AgentSummary[]
-  agentAccess: boolean | undefined
   undo: AgentUndo
 }) {
   const byAgent = note.lastAuthor !== null && typeof note.lastAuthor === 'object'
   return (
-    <section className="kn-panel" aria-labelledby="kn-about">
-      <h3 id="kn-about">About</h3>
-      <p className="kn-row">Folder: {folderOf(note.path) || 'top level'}</p>
-      <p className="kn-row" data-testid={byAgent ? 'agent-edit' : undefined}>
+    <>
+      <span data-testid={byAgent ? 'agent-edit' : undefined}>
         <EditedBy author={note.lastAuthor} mtime={note.mtime} agents={agents} />
         {byAgent && undo.onUndo && (
           <>
@@ -102,15 +87,12 @@ export function NoteAbout({
         {byAgent && undo.failed && (
           <span role="alert"> {knowledgeFailure(undo.error, 'undo it')}</span>
         )}
-      </p>
+      </span>
       {!note.versioned && (
-        <p className="kn-row">
-          <span className="kn-type-badge" data-testid="not-in-history">
-            Not kept in history
-          </span>
-        </p>
+        <span className="kn-type-badge" data-testid="not-in-history">
+          Not kept in history
+        </span>
       )}
-      <AgentReach allowed={agentAccess} />
-    </section>
+    </>
   )
 }

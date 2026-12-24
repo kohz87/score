@@ -1,3 +1,4 @@
+import { ScoreMark } from '../../components/ScoreMark.tsx'
 import { Fragment, type RefObject } from 'react'
 import type { View } from '../bold-shell-model.ts'
 import { NeedsBell, type BellProps } from './NeedsBell.tsx'
@@ -67,7 +68,7 @@ export function ShellRail(props: NavProps) {
         aria-label="Score, go to the team room"
         onClick={() => props.onGo('/b')}
       >
-        score
+        <ScoreMark size={30} />
       </button>
       {/* Above the part that scrolls: always in reach, however short the window. */}
       <NeedsBell place="rail" props={props} />

@@ -1,5 +1,6 @@
 import { TYPE_LABEL } from '../routes/knowledge/knowledge-files.ts'
 import { baseName } from '../routes/knowledge/knowledge-paths.ts'
+import { ListHead } from './KnowledgeTags.tsx'
 import type { useSearch } from '../routes/knowledge/knowledge-queries.ts'
 import { splitSnippet } from '../routes/knowledge/wikilinks.ts'
 
@@ -7,17 +8,23 @@ export function SearchResults({
   search,
   debounced,
   onOpen,
+  onClear,
 }: {
   search: ReturnType<typeof useSearch>
   debounced: string
   onOpen: (path: string) => void
+  onClear: () => void
 }) {
   return (
     <section className="bold-library-results" aria-label="Search results">
       {search.isPending && debounced !== '' && <p role="status">Searching…</p>}
       {search.isError && <p role="alert">Couldn’t search the Library. Try again.</p>}
-      {search.data && search.data.length === 0 && (
-        <p className="muted small">Nothing matches “{debounced}”.</p>
+      {search.data && (
+        <ListHead onClear={onClear}>
+          {search.data.length === 0
+            ? `Nothing matches “${debounced}”.`
+            : `${search.data.length} found`}
+        </ListHead>
       )}
       <ul>
         {(search.data ?? []).map((hit) => (

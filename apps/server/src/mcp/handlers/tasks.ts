@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
+import { carryStrangers } from '../../domain/connector-sign-in/strangers.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
@@ -12,6 +13,7 @@ import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { checkText, MAX_LIST } from './limits.ts'
 import { assertMayWrite } from './rights.ts'
+import { reachedBy } from './stranger-words.ts'
 import type { Caller, OwnTool } from './types.ts'
 
 const COMMENT_BYTES = 1500
@@ -184,6 +186,7 @@ const create: OwnTool<NewAgentTask> = {
           },
           now,
         )
+        carryStrangers(sqlite, reachedBy(caller), { kind: 'task', id: task.id })
         made.push({ id: task.id, key: task.key, startsByItself: wanted })
         return drafts
       },

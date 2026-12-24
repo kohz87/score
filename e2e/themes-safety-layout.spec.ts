@@ -154,7 +154,8 @@ test.describe('layout options never weaken a protected surface', () => {
       // at the head of the chat list since RT.U1-16.
       await expect(page.getByRole('button', { name: 'Search', exact: true })).toBeVisible()
       await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('button')).toHaveText([
-        'score',
+        // The mark: a picture, without words.
+        '',
         // The bell: its number, when something waits.
         /^\d*\+?$/,
         /^Chats/,

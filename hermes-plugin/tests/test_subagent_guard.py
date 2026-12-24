@@ -60,6 +60,7 @@ def test_a_child_cannot_use_any_of_scores_tools(guard):
         "score_handoff",
         "score_approve",
         "knowledge_write",
+        "knowledge_tag",
         "mcp_score_rooms_post",
         "mcp__score__orch_plan",
         "mcp__score__score_future_tool",

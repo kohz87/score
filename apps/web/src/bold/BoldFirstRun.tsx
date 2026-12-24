@@ -1,3 +1,4 @@
+import { ScoreMark } from '../components/ScoreMark.tsx'
 import { RoomSchema, WorkflowListSchema } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
@@ -226,7 +227,10 @@ export function BoldFirstRun() {
     <div className="bold-first-run">
       <div className="bold-first-run-grid">
         <section className="bold-first-run-hero" aria-labelledby="bold-first-run-title">
-          <span className="word">score</span>
+          <span className="word">
+            <ScoreMark size={34} />
+            score
+          </span>
           <h1 id="bold-first-run-title">Run a team of agents from one room.</h1>
           <p>
             {withoutHermes

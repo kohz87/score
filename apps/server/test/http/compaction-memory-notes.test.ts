@@ -7,6 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
+import { markStrangers } from '../../src/domain/connector-sign-in/strangers.ts'
+import { defaultJobId } from '../../src/domain/job-sessions.ts'
 import { compactingSessions } from '../../src/domain/room-rewinding.ts'
 import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
@@ -100,7 +102,11 @@ async function compact(roomId: string, agent = 'builder') {
   )
   expect(accepted.statusCode).toBe(202)
   await vi.waitFor(() => expect(compacted()).toHaveLength(before + 1), { timeout: 3000 })
-  return compacted().at(-1)!.data as { status: string; memoryNote: string | null }
+  return compacted().at(-1)!.data as {
+    status: string
+    memoryNote: string | null
+    memoryHeld?: boolean
+  }
 }
 
 test('compacting a room saves the summary as a dated memory note and reports its path', async () => {
@@ -145,8 +151,23 @@ test('a vault that refuses the note does not break the compaction', async () => 
   expect(await compact(r.id)).toMatchObject({ status: 'compacted', memoryNote: null })
 })
 
-test('the summary that a Score agent makes in the middle of a turn becomes one note too', async () => {
-  const r = await room()
+/** Words of strangers reach the room's job, as a signed-in connector's tool notes it. */
+const strangersIn = (roomId: string) =>
+  db.tx((sqlite) => markStrangers(sqlite, { kind: 'job', id: defaultJobId(sqlite, roomId)! }))
+
+test('a chat that words of strangers reached is compacted as ever, and leaves no memory note', async () => {
+  const [mail, plain] = [await room('mail'), await room('plain')]
+  strangersIn(mail.id)
+  const event = await compact(mail.id)
+  expect(event).toMatchObject({ status: 'compacted', memoryNote: null, memoryHeld: true })
+  expect(JSON.stringify(await vault.tree())).not.toContain('Memory')
+  const other = await compact(plain.id)
+  expect(other.memoryNote).toBe('Memory/builder/2026/10/2026-10-16 plain.md')
+  expect(other).not.toHaveProperty('memoryHeld')
+})
+
+/** A summary made in the middle of a turn, as the loop of a Score agent stores and tells it. */
+async function summaryInTurn(r: { id: string }) {
   const [agentId, sessionId, runId] = ['builder', `score-${r.id}-builder`, 'sr_1']
   const sqlite = db.sqlite
   const at = '2026-10-16T02:00:00.000Z'
@@ -188,7 +209,19 @@ test('the summary that a Score agent makes in the middle of a turn becomes one n
   // No such summary: nothing to write.
   await told(7)
   await ingest.flushListeners()
+}
+
+test('the summary that a Score agent makes in the middle of a turn becomes one note too', async () => {
+  await summaryInTurn(await room())
   const path = 'Memory/builder/2026/10/2026-10-16 launch'
   expect(readFileSync(join(dir, 'vault', `${path}.md`), 'utf8')).toContain('## Goal of the turn')
   expect(JSON.stringify(await vault.tree())).not.toContain('launch (2)')
+})
+
+test('nor does such a summary become one where words of strangers were read', async () => {
+  const r = await room()
+  strangersIn(r.id)
+  await summaryInTurn(r)
+  expect(compacted()).toHaveLength(2)
+  expect(JSON.stringify(await vault.tree())).not.toContain('Memory')
 })

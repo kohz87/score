@@ -73,11 +73,13 @@ async function openNote(page: Page, size: { width: number; height: number }) {
   await page.goto('/b/knowledge')
   await expect(page.locator('[data-ui="bold"]')).toBeVisible()
   await expect(page.getByTestId('bold-library')).toBeVisible()
-  await page
-    .getByRole('navigation', { name: 'Library notes' })
-    .getByRole('button', { name: /^Glossary/ })
-    .click()
-  await expect(page.getByRole('complementary', { name: 'Note details' })).toBeVisible()
+  const tree = page.getByRole('tree', { name: 'Notes and files' })
+  await expect(tree).toBeVisible()
+  const glossary = tree.getByRole('treeitem', { name: 'Glossary' })
+  if (!(await glossary.isVisible()))
+    await tree.getByRole('treeitem', { name: /^Projects,/ }).click()
+  await glossary.click()
+  await expect(page.locator('.kn-note-head h2')).toHaveText('Glossary')
 }
 
 const noteSizes = [
@@ -92,20 +94,22 @@ for (const viewport of noteSizes) {
   test(`the Library note uses the width it has at ${at}`, async ({ page }) => {
     await openNote(page, viewport)
     const side = page.getByRole('complementary', { name: 'Note details' })
-    const rail = await side.boundingBox()
+    const button = page.getByRole('button', { name: 'Properties', exact: true })
+    // RT.U2-12: beside the note where there is room for a column, else a sheet that a button opens.
+    if (viewport.width < 1440) {
+      await expect(side).toHaveCount(0)
+      await button.click()
+      const sheet = page.getByRole('dialog', { name: 'Properties' })
+      const box = (await sheet.boundingBox())!
+      expect(box.y).toBeGreaterThanOrEqual(0)
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1)
+      await sheet.getByRole('button', { name: 'Close' }).click()
+      await expect(sheet).toHaveCount(0)
+      await expect(button).toBeFocused()
+    } else await expect(button).toHaveCount(0)
+    const rail = viewport.width < 1440 ? null : await side.boundingBox()
     const editor = await page.locator('.kn-note-main').boundingBox()
-    const panel = await page.getByTestId('bold-library').boundingBox()
-    expect(rail && editor && panel).toBeTruthy()
-    if (viewport.width === 2400) {
-      expect(panel!.width).toBeGreaterThanOrEqual(1180)
-      expect(rail!.x).toBeGreaterThanOrEqual(editor!.x + editor!.width)
-    } else {
-      // 3.22.0: on the Knowledge page (not the narrow side panel) the details sit beside the note where there is room
-      // and below it where there is not; they never overlap it.
-      const beside = rail!.x >= editor!.x + editor!.width - 1
-      const below = rail!.y >= editor!.y + editor!.height - 1
-      expect(beside || below).toBe(true)
-    }
+    if (rail) expect(rail.x).toBeGreaterThanOrEqual(editor!.x + editor!.width - 1)
     if (viewport.width === 1440) {
       const cards = await side.locator('.kn-panel').evaluateAll((nodes) =>
         nodes.map((node) => {
@@ -113,7 +117,7 @@ for (const viewport of noteSizes) {
           return { x: Math.round(box.x), y: Math.round(box.y) }
         }),
       )
-      // About, Linked from, Used in, Links in this note, History.
+      // Properties, Linked from, Used in, Links in this note, History.
       expect(cards).toHaveLength(5)
       // RT.U1-10: the right column, one card under the other, all inside the page.
       expect(rail!.x).toBeGreaterThanOrEqual(editor!.x + editor!.width - 1)

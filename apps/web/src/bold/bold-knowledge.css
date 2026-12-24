@@ -1,9 +1,11 @@
-/* The Knowledge page, laid out as docs/design/v2/prototype `V.knowledge`: the list, the note, what is known about it.
+/* The Knowledge page, laid out as docs/design/v2/prototype `V.knowledge`: the tree, the note, what is known about it.
    Split by page area for the 450-line limit; keep this order: later rules override earlier ones. */
 
 @import './bold-knowledge-page.css';
 @import './bold-knowledge-list.css';
 @import './bold-knowledge-menu.css';
+@import './bold-knowledge-tree.css';
 @import './bold-knowledge-note.css';
 @import './bold-knowledge-side.css';
+@import './bold-knowledge-properties.css';
 @import './bold-knowledge-files.css';

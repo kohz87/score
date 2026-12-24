@@ -1,6 +1,6 @@
 import type { AgentSummary, KnowledgeNote, KnowledgeNoteSummary } from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../data/query-client.ts'
@@ -44,16 +44,21 @@ export const notes: KnowledgeNoteSummary[] = [
     title: 'Event cursors',
     mtime: '2026-10-24T09:00:00Z',
     lastAuthor: { agentId: 'reviewer' },
+    tags: ['stream'],
+    access: 'edit',
   },
   {
     path: 'Decisions/Source.md',
     title: 'Source',
     mtime: '2026-10-24T08:00:00Z',
     lastAuthor: 'you',
+    tags: ['stream', 'plan'],
+    access: 'read',
   },
 ]
 
 function note(path: string): KnowledgeNote {
+  const listed = libraryState.entries.find((item) => item.path === path)
   return {
     path,
     title: path === notes[0]!.path ? 'Event cursors' : 'Source',
@@ -69,9 +74,11 @@ function note(path: string): KnowledgeNote {
         ? [{ target: 'Event cursors', path: notes[0]!.path }]
         : [{ target: 'Missing', path: null }],
     backlinks: path === notes[0]!.path ? [{ path: notes[1]!.path, title: 'Source' }] : [],
-    lastAuthor: libraryState.entries.find((item) => item.path === path)?.lastAuthor ?? null,
+    lastAuthor: listed?.lastAuthor ?? null,
     versioned: true,
     history: 'unchanged',
+    tags: listed?.tags ?? [],
+    access: listed?.access ?? 'edit',
   }
 }
 
@@ -98,6 +105,26 @@ export const libraryState: LibraryState = {
   searchItems: [],
   messageHits: {},
   client: null,
+}
+
+const change = (path: string, to: Partial<KnowledgeNoteSummary>) => {
+  libraryState.entries = libraryState.entries.map((item) =>
+    item.path === path ? { ...item, ...to } : item,
+  )
+}
+
+/** The folder Decisions after its delete: one of its notes couldn't go. */
+function emptied() {
+  const [gone, stays] = notes
+  change(gone!.path, { path: 'Inbox/Event cursors.md' })
+  libraryState.folders = ['Decisions', 'Inbox']
+  return {
+    inbox: 'Inbox',
+    moved: [{ from: gone!.path, to: 'Inbox/Event cursors.md' }],
+    updatedNotes: 0,
+    skipped: [],
+    leftBehind: [{ path: stays!.path, reason: 'it is being written' }],
+  }
 }
 
 function respond(input: string, init: RequestInit = {}): Response {
@@ -138,10 +165,28 @@ function respond(input: string, init: RequestInit = {}): Response {
     const body = JSON.parse(String(init.body)) as { to: string }
     return json({ path: body.to, moved: 2, updatedNotes: 1, skipped: [], leftBehind: [] })
   }
-  if (path.startsWith('/api/knowledge/folders/') && method === 'DELETE')
-    return url.searchParams.get('contents') === '1'
-      ? json({ deleted: 2, leftBehind: [] })
-      : new Response(null, { status: 204 })
+  if (path.startsWith('/api/knowledge/folders/') && method === 'DELETE') return json(emptied())
+  if (path === '/api/knowledge/move') {
+    const { from, to } = JSON.parse(String(init.body)) as { from: string; to: string }
+    change(from, { path: to })
+    return json({ path: to, updatedNotes: 1, skipped: [] })
+  }
+  if (path === '/api/knowledge/tags') {
+    const body = JSON.parse(String(init.body)) as {
+      path: string
+      add?: string[]
+      remove?: string[]
+    }
+    const had = libraryState.entries.find((item) => item.path === body.path)?.tags ?? []
+    const tags = [...had, ...(body.add ?? [])].filter((tag) => !body.remove?.includes(tag))
+    change(body.path, { tags })
+    return json({ path: body.path, tags, etag: 'tagged', history: 'committed' })
+  }
+  if (path === '/api/knowledge/access') {
+    const body = JSON.parse(String(init.body)) as Pick<KnowledgeNoteSummary, 'path' | 'access'>
+    change(body.path, { access: body.access })
+    return json(body)
+  }
   if (path === '/api/agents') return json({ asOfSeq: 0, items: [reviewer] })
   return json({ error: { code: 'not_found', message: 'no' } }, 404)
 }
@@ -169,6 +214,9 @@ export function mount(openPath: string | null = null) {
     </QueryClientProvider>,
   )
 }
+
+/** The row of the tree with that name. */
+export const treeRow = (name: string | RegExp) => screen.findByRole('treeitem', { name })
 
 export const phone = () =>
   vi.stubGlobal('matchMedia', (query: string) => ({

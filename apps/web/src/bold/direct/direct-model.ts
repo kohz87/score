@@ -4,9 +4,19 @@ import type { Job, Message } from '@score/contract'
 export const isCall = (chat: Job): boolean =>
   chat.source !== null && (chat.source.kind ?? 'trigger') === 'trigger'
 const isOver = (chat: Job): boolean => chat.state === 'done' || chat.state === 'closed'
-/** The call its agent has now; the next ones wait for it to end. */
+/**
+ * The call its agent has now; the next ones wait for it to end. One that broke off stays open beside it (RT.U3-18): the one at
+ * work goes before it, then the newest.
+ */
 export const openCall = (chats: readonly Job[]): Job | null =>
-  chats.find((chat) => isCall(chat) && !isOver(chat)) ?? null
+  chats
+    .filter((chat) => isCall(chat) && !isOver(chat))
+    .sort(
+      (a, b) =>
+        Number(b.activeAgents.length > 0) - Number(a.activeAgents.length > 0) ||
+        Number(b.state === 'working') - Number(a.state === 'working') ||
+        b.createdAt.localeCompare(a.createdAt),
+    )[0] ?? null
 
 /** The app whose call this message is: it opens the call's job, made with it, and stands there under the person's name. */
 export function calledBy(message: Message, chats: readonly Job[]): string | undefined {

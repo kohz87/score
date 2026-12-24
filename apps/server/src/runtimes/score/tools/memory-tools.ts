@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
 import { addNote, MEMORY_LIMITS, removeNote } from '../../../domain/score-agents/memory.ts'
+import { NO_MEMORY, strangersReached } from '../../../domain/connector-sign-in/strangers.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { isAgentMade } from '../../../domain/score-tasks/rows.ts'
 import { capabilitiesOf } from '../../../engines/engine-of.ts'
@@ -71,6 +72,7 @@ function refusalFor(sqlite: DatabaseSync, run: { agentId: string; runId: string 
       )
       .get(caller.jobId),
   )
+  if (strangersReached(sqlite, { jobId: caller.jobId })) return NO_MEMORY
   if (job.sourced && job.kind !== 'schedule' && job.kind !== 'task') return OUTSIDE
   // A task in a Direct chat has no job of its own. The job of an earlier try still names its task.
   const task = taskOfRun(sqlite, run.runId) ?? (job.kind === 'task' ? (job.startedBy ?? '') : null)

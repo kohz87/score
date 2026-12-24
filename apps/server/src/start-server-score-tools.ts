@@ -2,11 +2,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SandboxStatus } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
 import { createRunTexts } from './code/run-texts.ts'
+import type { Sealer } from './auth/sealing.ts'
 import type { ScoreDb } from './db/index.ts'
 import { createTurnTools } from './domain/mcp-servers/listing.ts'
+import { createSignIns, type SignIns } from './domain/connector-sign-in/sign-ins.ts'
 import { mcpServerRow, type McpSecrets } from './domain/mcp-servers/store.ts'
 import type { McpToolForModel } from './domain/mcp-servers/tools.ts'
 import { getScoreAgent } from './domain/score-agents/store.ts'
+import { MadeUpServices } from './fake/connector-services.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { McpAccessStore } from './mcp/access.ts'
 import { ownTools } from './mcp/handlers/index.ts'
@@ -14,7 +17,6 @@ import type { HandlerDeps } from './mcp/handlers/types.ts'
 import { HttpError } from './errors.ts'
 import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
-import { PinnedError } from './net/pinned-error.ts'
 import { redactKeys } from './redact-keys.ts'
 import {
   createBrowserDesks,
@@ -77,7 +79,7 @@ export interface ScoreTools {
   /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */
   person: PersonBox
   /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
-  mcp: { secrets: McpSecrets; net: PinnedDeps | undefined }
+  mcp: { secrets: McpSecrets; signIns: SignIns; net: PinnedDeps | undefined }
   /** The agent has no screen any more: what is known of its pages goes, and its desk stops. */
   endScreen(this: void, agentId: string): void
 }
@@ -87,6 +89,8 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   db: ScoreDb
   ingest: Ingest
   secrets: McpSecrets
+  /** For the sign-ins of connectors. */
+  sealer(this: void): Sealer
   helpers: Pick<Helpers, 'join'>
   /** For the server's log: Score's own words, and never those of a server or a model. */
   onNote(this: void, text: string): void
@@ -94,15 +98,6 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   net?: PinnedDeps | undefined
   media?: Pick<MediaStore, 'store'> | undefined
   desks?: MakeDeskPart | undefined
-}
-
-const refuse = () => Promise.reject(new PinnedError('network'))
-/** Fake mode's network: there is none. */
-export const NO_NETWORK: PinnedDeps = {
-  ownAddresses: () => [],
-  lookup: refuse,
-  connect: refuse,
-  secure: refuse,
 }
 
 /** The tools of fake mode that would leave this computer. */
@@ -132,7 +127,13 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const sandboxes = fake
     ? fakeSandboxes(clock, createFolderWatch({ db, clock, onError }))
     : liveSandboxes(deps)
-  const net = fake ? NO_NETWORK : deps.net
+  // Fake mode's network has only the made-up services in it, and they are part of this process.
+  const net = fake ? new MadeUpServices().net : deps.net
+  const signIns = createSignIns({
+    ...{ db, secrets, sealer: deps.sealer, ingest, net, onError },
+    now: () => clock.now(),
+  })
+  const { keys } = signIns
   const text = (bytes: Buffer) => toolText(bytes, redactKeys)
   const seen = createSeenFiles()
   const handlers: HandlerDeps = {
@@ -147,6 +148,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     : createTurnTools({
         db,
         secrets,
+        keys,
         clock,
         net,
         leftOut: (serverId, why) =>
@@ -203,7 +205,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         web_fetch: fake ? fakeAnswer('A made-up page.') : createWebFetch({ toolText: text, net }),
         mcp: fake
           ? fakeAnswer('A made-up answer.')
-          : createMcpTool({ db, secrets, toolText: text, net }),
+          : createMcpTool({ db, secrets, keys, toolText: text, net }),
         browser: screen
           ? createBrowserTool({
               ...{ ...screen, ...hooks, clock, keepPicture, toolText: text },
@@ -278,7 +280,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       localOffer: (on) => sandboxes.localOffer(on),
     },
     person: personBox(sandboxes),
-    mcp: { secrets, net },
+    mcp: { secrets, signIns, net },
     endScreen(agentId) {
       if (!screens) return
       screens.desks.forget(agentId)

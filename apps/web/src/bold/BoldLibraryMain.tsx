@@ -5,7 +5,7 @@ import { FilesView } from '../routes/knowledge/FilesView.tsx'
 import { NoteWorkspace } from '../routes/knowledge/NoteWorkspace.tsx'
 import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import type { useExport } from '../routes/knowledge/knowledge-export.ts'
-import { pathForLinkTarget } from '../routes/knowledge/knowledge-paths.ts'
+import { folderLabel, folderOf, pathForLinkTarget } from '../routes/knowledge/knowledge-paths.ts'
 import type {
   useKnowledgeActions,
   useKnowledgeInfo,
@@ -14,6 +14,7 @@ import type {
 import { RailIcon } from './shell/RailIcon.tsx'
 import { KnowledgeUsedIn } from './KnowledgeUsedIn.tsx'
 import type { Dialog } from './bold-library-model.ts'
+import { KnowledgeNotice } from './KnowledgeNotice.tsx'
 
 export function BoldLibraryMain({
   active,
@@ -21,6 +22,7 @@ export function BoldLibraryMain({
   agents,
   exporter,
   external,
+  epoch,
   filesFolder,
   flowBusy,
   info,
@@ -31,7 +33,9 @@ export function BoldLibraryMain({
   onDialog,
   onDismissExternal,
   onDismissNotice,
+  onFolder,
   onOpen,
+  onTag,
   onRegisterFlush,
   onSelectFilesFolder,
   onShare,
@@ -40,6 +44,7 @@ export function BoldLibraryMain({
   reading,
   roomForSplit,
   section,
+  sideFits,
   tree,
 }: {
   active: string | null
@@ -47,6 +52,8 @@ export function BoldLibraryMain({
   agents: AgentSummary[]
   exporter: ReturnType<typeof useExport>
   external: { forPath: string | null; event: KnowledgeChanged } | null
+  /** Goes up when Score changed the open note's own links: it is opened again. */
+  epoch: number
   filesFolder: string
   flowBusy: boolean
   info: ReturnType<typeof useKnowledgeInfo>
@@ -57,6 +64,9 @@ export function BoldLibraryMain({
   onDialog: (dialog: Dialog) => void
   onDismissExternal: () => void
   onDismissNotice: () => void
+  /** Moves the open note or file into that folder. */
+  onFolder: (folder: string) => void
+  onTag: (tag: string) => void
   onOpen: (path: string) => void
   onRegisterFlush: (flush: (() => Promise<boolean>) | null) => void
   onSelectFilesFolder: (folder: string) => void
@@ -66,9 +76,13 @@ export function BoldLibraryMain({
   reading: boolean
   roomForSplit: boolean
   section: 'notes' | 'files'
+  sideFits: boolean
   tree: ReturnType<typeof useKnowledgeTree>
 }) {
-  const share = active && onShare ? () => onShare(active) : undefined
+  const all = [...notes, ...(tree.data?.documents ?? [])]
+  // Agents would find nothing at the address that a chat gets.
+  const hidden = all.find((item) => item.path === active)?.access === 'none'
+  const share = active && onShare && !hidden ? () => onShare(active) : undefined
   return (
     <section
       className="kn-main bold-library-main"
@@ -79,18 +93,14 @@ export function BoldLibraryMain({
     >
       {reading && <h1 className="kn-sr">Knowledge</h1>}
       {reading && (
-        <button type="button" className="bold-knowledge-back" onClick={onBack}>
-          ← Back to the notes
-        </button>
-      )}
-      {notice && (
-        <p className="kn-banner" role="status">
-          {notice}{' '}
-          <button type="button" onClick={onDismissNotice}>
-            Dismiss
+        <p className="bold-knowledge-crumb">
+          <button type="button" onClick={onBack}>
+            ‹ Files
           </button>
+          {section !== 'files' && active && <span>{folderLabel(folderOf(active))}</span>}
         </p>
       )}
+      <KnowledgeNotice notice={notice} onDismiss={onDismissNotice} />
       {info.data?.moveIssue && (
         <p className="kn-banner is-warn" role="status">
           {info.data.moveIssue.state === 'pending'
@@ -129,12 +139,15 @@ export function BoldLibraryMain({
       ) : active ? (
         isNotePath(active) ? (
           <NoteWorkspace
-            key={active}
+            key={`${active}:${epoch}`}
             path={active}
             notes={notes}
             agents={agents}
             agentAccess={info.data?.agentAccess}
             roomForSplit={roomForSplit}
+            sideFits={sideFits}
+            onFolder={onFolder}
+            onTag={onTag}
             usedIn={<KnowledgeUsedIn path={active} notes={notes} agents={agents} />}
             onOpenPath={onOpen}
             external={external?.forPath === active ? external.event : null}
@@ -156,6 +169,8 @@ export function BoldLibraryMain({
             path={active}
             agents={agents}
             agentAccess={info.data?.agentAccess}
+            sideFits={sideFits}
+            onFolder={onFolder}
             onShare={share}
             onMove={() => onDialog({ kind: 'move', path: active })}
             onDelete={() => onDialog({ kind: 'delete', path: active })}

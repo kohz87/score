@@ -411,6 +411,34 @@ Each agent has one of two sandboxes. Score installs nothing and pulls nothing it
 
 Neither replaces the other. An agent also needs a folder: a new one has its own; one without takes "Make a folder", or one of yours.
 
+### Connectors that sign in through the browser (RT.R3-10)
+
+Add the connector by its address and press Test; when the service wants a sign-in, the page offers it. It asks for the security
+password. The service sends the browser back to the address Score is open at, so that address decides whether it works:
+
+| Score is open at | Any service | Google |
+|---|---|---|
+| `http://127.0.0.1:8740` or `localhost`, on its own computer | yes | yes |
+| the same through an SSH tunnel (`ssh -L 8740:127.0.0.1:8740 …`, the same port at both ends) | yes | yes |
+| `https://<name>`, for example Tailscale's `….ts.net` name | yes | yes |
+| `https://192.168.…` (remote mode by number), or a name such as `score.local` | yes, if the service takes it | no |
+| `http://` at any other address | no | no |
+
+Where it can't work the page says so. Sign in once from an address that works: the sign-in is stored on the server and holds for every
+browser. Finish it in the browser where it began. Score opened from a phone's home screen may come back in the phone's browser
+instead; then start it in that browser, once it is paired.
+
+**Gmail and Google Calendar** need a client of your own, once: follow "Personal mode onboarding" in
+`https://developers.google.com/workspace/guides/configure-mcp-servers`. Choose the kind "Web application", enter the return address that
+Score shows (one for each address you use Score at), agree to the "Google API Services: User Data Policy", and leave "Use this client for an AI-powered agent" on. Then type its ID and secret in Score.
+While the client is in "Testing", Google may ask for a new sign-in every seven days. When a connector says that Google's server refused
+the sign-in, that setting is the first thing to look at.
+
+A connector on your own network may use private addresses, and `http://`, only on its own computer; a sign-in service elsewhere needs `https://`.
+
+Tokens and client secrets are sealed in `score.db` with the key in `sealing.key`, like every other secret; sign in again after a restore
+without that key.
+
 ### Code (RT.U4)
 
 The page Code opens the folder of an agent, or a project. Reading and saving files needs nothing. The terminal, Git and reviews run in

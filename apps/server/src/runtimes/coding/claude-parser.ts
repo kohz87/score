@@ -23,6 +23,7 @@ import {
   ToolResultBlock,
   ToolUseBlock,
 } from './claude-schemas.ts'
+import { claudeCounts } from './claude-usage.ts'
 import { detail, preview, resultText, subStatus, systemKind } from './claude-helpers.ts'
 
 // Claude Code, headless: `claude -p --output-format stream-json --verbose`. Event shapes follow Anthropic's documented
@@ -241,6 +242,7 @@ function createInnerClaudeParser(cwd?: string): LineParser {
               ? { costUsd: result.data.total_cost_usd }
               : {}),
             ...(result.data.ttft_ms !== undefined ? { ttftMs: result.data.ttft_ms } : {}),
+            ...claudeCounts(result.data),
           })
         }
         const failed =

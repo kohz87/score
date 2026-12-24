@@ -69,6 +69,8 @@ test('the whole fake scenario passes real ingest validation and covers every scr
         type !== 'code.ask.updated' &&
         type !== 'code.folder.changed' &&
         type !== 'line-comment.upserted' &&
+        // A connector's sign-in (RT.R3-10) is a person's.
+        type !== 'connector.updated' &&
         // Kanban attempts come from the attempts projection (5.17a-1), never from the scripted scenario.
         type !== 'attempt.updated' &&
         // Orchestrations (7.5a) are started by a person, never by the scripted scenario.

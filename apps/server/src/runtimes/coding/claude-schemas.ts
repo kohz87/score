@@ -47,6 +47,8 @@ const ResultEvent = z.object({
   session_id: z.string().optional(),
   total_cost_usd: z.number().finite().nonnegative().optional(),
   ttft_ms: z.number().finite().nonnegative().optional(),
+  // Read by claude-usage.ts, so that an odd one costs only the count and never the turn.
+  modelUsage: z.unknown().optional(),
   usage: z
     .object({
       input_tokens: z.number().finite().nonnegative().optional(),

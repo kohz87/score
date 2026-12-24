@@ -44,6 +44,7 @@ const MAKERS = {
     'net/pinned-client.ts',
     {
       'net/mcp-client.ts': 'talks to MCP servers',
+      'net/oauth-fetch.ts': 'services that sign a person in to a connector',
       'net/pinned-fetch.ts': 'model servers a person marked as local',
       'runtimes/score/tools/web-fetch.ts': 'the runner of web_fetch',
     },
@@ -56,6 +57,12 @@ const MAKERS = {
     'net/mcp-client.ts',
     { 'runtimes/score/tools/mcp-tool.ts': 'the runner of MCP tools' },
   ],
+  oauthFetch: [
+    'net/oauth-fetch.ts',
+    { 'net/oauth-client.ts': 'finds a service, trades codes and renews tokens' },
+  ],
+  createSignIns: ['domain/connector-sign-in/sign-ins.ts', { [JOIN]: 'the one keeper of sign-ins' }],
+  MadeUpServices: ['fake/connector-services.ts', { [JOIN]: 'fake mode’s whole network' }],
   listMcpTools: [
     'net/mcp-client.ts',
     { 'domain/mcp-servers/listing.ts': 'asks which tools there are, and runs none' },

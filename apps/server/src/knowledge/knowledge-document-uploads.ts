@@ -32,6 +32,7 @@ import {
 } from './knowledge-document-model.ts'
 import { hashContent, MAX_NOTE_BYTES } from './note.ts'
 import { prepareNoteContent } from './note-images.ts'
+import { clearRight } from './rights.ts'
 
 /** Prepares, validates and writes uploaded documents (PLAN 6.6); shared by uploads, moves and zip imports. */
 export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
@@ -267,15 +268,17 @@ export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
       document.bytes.length,
       previous?.versioned === 1,
     )
-    this.db.tx((sqlite) =>
+    this.db.tx((sqlite) => {
+      // A new file under the name of a deleted one is as the switch says, not as that one was.
+      if (!existed) clearRight(sqlite, rel)
       this.writeIndex(
         sqlite,
         rel,
         { mtimeMs: stat.mtimeMs, size: stat.size, hash: hashContent(document.bytes), versioned },
         document,
         author,
-      ),
-    )
+      )
+    })
     let history: KnowledgeHistoryStatus = versioned ? 'committed' : 'not_versioned'
     if (batch) {
       if (versioned) batch.push(rel)

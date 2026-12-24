@@ -1,5 +1,6 @@
 import type { KnowledgeNote } from '@score/contract'
 import { noteDownloadHref } from './knowledge-export.ts'
+import { NoteTitle } from './NoteTitle.tsx'
 import { KnowledgeMenu } from './KnowledgeMenu.tsx'
 import type { NoteMode } from './note-mode.ts'
 import type { Status } from './note-workspace-types.ts'
@@ -24,6 +25,7 @@ export function NoteHeader({
   mode,
   roomForSplit,
   onMode,
+  onProperties,
   onShare,
   onMove,
   onDelete,
@@ -34,6 +36,8 @@ export function NoteHeader({
   mode: NoteMode
   roomForSplit: boolean
   onMode: (mode: NoteMode) => void
+  /** Given only while there is no room for the column with them. */
+  onProperties?: (() => void) | undefined
   /** Given only while the row of tools, where Share stands, isn't there for it. */
   onShare?: () => void
   onMove: () => void
@@ -41,9 +45,7 @@ export function NoteHeader({
 }) {
   return (
     <header className="kn-note-head">
-      <h2 tabIndex={-1} title={path}>
-        {note.title}
-      </h2>
+      <NoteTitle path={path} title={note.title} />
       <p className="kn-status" role="status" aria-live="polite">
         {STATUS[status]}
       </p>
@@ -60,6 +62,11 @@ export function NoteHeader({
           </button>
         ))}
       </div>
+      {onProperties && (
+        <button type="button" className="kn-button" onClick={onProperties}>
+          Properties
+        </button>
+      )}
       <KnowledgeMenu
         label="Note actions"
         name={`${note.title} actions`}

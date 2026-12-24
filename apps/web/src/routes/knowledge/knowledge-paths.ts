@@ -1,4 +1,4 @@
-import type { KnowledgeDocumentSummary, KnowledgeNoteSummary } from '@score/contract'
+import type { KnowledgeNoteSummary } from '@score/contract'
 
 export const notePath = (path: string) =>
   path
@@ -35,11 +35,6 @@ export function linkTargetFor(note: KnowledgeNoteSummary, notes: KnowledgeNoteSu
   return same.length > 1 ? note.path.replace(/\.md$/i, '') : name
 }
 
-export type TreeNode =
-  | { kind: 'folder'; path: string; name: string; children: TreeNode[] }
-  | { kind: 'note'; path: string; name: string; note: KnowledgeNoteSummary }
-  | { kind: 'document'; path: string; name: string; document: KnowledgeDocumentSummary }
-
 export function timeAgo(iso: string, now = Date.now()): string {
   const seconds = Math.max(0, Math.round((now - Date.parse(iso)) / 1000))
   if (!Number.isFinite(seconds)) return ''
@@ -50,3 +45,7 @@ export function timeAgo(iso: string, now = Date.now()): string {
   if (hours < 24) return `${hours} h ago`
   return `${Math.round(hours / 24)} d ago`
 }
+
+/** "Guides / Design", and what the top is called. */
+export const folderLabel = (folder: string) =>
+  folder === '' ? 'Top level' : folder.replaceAll('/', ' / ')

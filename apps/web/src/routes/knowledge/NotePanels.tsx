@@ -1,10 +1,12 @@
 import type { AgentSummary, KnowledgeNote } from '@score/contract'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
-import { NoteAbout, type AgentUndo } from './NoteAbout.tsx'
+import { KnowledgeSide } from './KnowledgeSide.tsx'
+import { NoteChanged, type AgentUndo } from './NoteAbout.tsx'
 import { NoteFold } from './NoteFold.tsx'
 import { NoteHistory } from './NoteHistory.tsx'
 import { noteUrl } from './knowledge-paths.ts'
+import { PropertiesCard } from './PropertiesCard.tsx'
 
 function LinksInNote({
   note,
@@ -54,12 +56,18 @@ function LinksInNote({
   )
 }
 
-function Properties({ frontmatter }: { frontmatter: Record<string, unknown> }) {
+/** What else stands at the top of the note, for other programs; Score only shows it. */
+function OtherProperties({ frontmatter }: { frontmatter: Record<string, unknown> }) {
   const [open, setOpen] = useState(false)
-  const entries = Object.entries(frontmatter)
+  const entries = Object.entries(frontmatter).filter(([key]) => key !== 'tags')
   if (entries.length === 0) return null
   return (
-    <NoteFold title="Properties" count={entries.length} open={open} onToggle={() => setOpen(!open)}>
+    <NoteFold
+      title="Other properties"
+      count={entries.length}
+      open={open}
+      onToggle={() => setOpen(!open)}
+    >
       <dl className="kn-props">
         {entries.map(([key, value]) => (
           <div key={key}>
@@ -72,7 +80,7 @@ function Properties({ frontmatter }: { frontmatter: Record<string, unknown> }) {
   )
 }
 
-/** The right column: About, Linked from and Used in as in the prototype, then the rest folded to its titles. */
+/** The right column: Properties, Linked from and Used in as in the prototype, then the rest folded to its titles. */
 export function NotePanels({
   note,
   currentBody,
@@ -80,6 +88,12 @@ export function NotePanels({
   agentAccess,
   undo,
   usedIn,
+  fits,
+  open,
+  onClose,
+  onFolder,
+  onTag,
+  onDelete,
   onOpenPath,
   onRestored,
   onCreate,
@@ -90,6 +104,13 @@ export function NotePanels({
   agentAccess: boolean | undefined
   undo: AgentUndo
   usedIn?: ReactNode
+  /** Whether the page has room for the column; else it is a sheet, shown while `open`. */
+  fits: boolean
+  open: boolean
+  onClose: () => void
+  onFolder: (folder: string) => void
+  onTag?: ((tag: string) => void) | undefined
+  onDelete: () => void
   onOpenPath?: (path: string) => void
   onRestored: () => void
   onCreate: (target: string) => void
@@ -103,8 +124,16 @@ export function NotePanels({
       <Link to={noteUrl(path)}>{children}</Link>
     )
   return (
-    <aside className="kn-side" aria-label="Note details">
-      <NoteAbout note={note} agents={agents} agentAccess={agentAccess} undo={undo} />
+    <KnowledgeSide label="Note details" fits={fits} open={open} onClose={onClose}>
+      <PropertiesCard
+        path={note.path}
+        tags={note.tags}
+        access={note.access}
+        agentAccess={agentAccess}
+        changed={<NoteChanged note={note} agents={agents} undo={undo} />}
+        onFolder={onFolder}
+        onTag={onTag}
+      />
       <section className="kn-panel" aria-labelledby="kn-backlinks">
         <h3 id="kn-backlinks">Linked from</h3>
         {note.backlinks.length === 0 ? (
@@ -119,7 +148,7 @@ export function NotePanels({
       </section>
       {usedIn}
       <LinksInNote key={`links:${note.path}`} note={note} pathLink={pathLink} onCreate={onCreate} />
-      <Properties frontmatter={note.frontmatter} />
+      <OtherProperties frontmatter={note.frontmatter} />
       <NoteHistory
         key={note.path}
         path={note.path}
@@ -128,6 +157,9 @@ export function NotePanels({
         agents={agents}
         onRestored={onRestored}
       />
-    </aside>
+      <button type="button" className="kn-side-delete" onClick={onDelete}>
+        Delete this note
+      </button>
+    </KnowledgeSide>
   )
 }

@@ -20,6 +20,7 @@ export function KnowledgeMenu({
   label,
   name,
   head,
+  reachable = true,
   items,
 }: {
   /** The ⋯ button's name. */
@@ -28,6 +29,8 @@ export function KnowledgeMenu({
   name: string
   /** What the menu is about; shown on top of the phone's bottom sheet. */
   head: ReactNode
+  /** Whether Tab stops at the ⋯: in a tree only at the one of the row that has the focus. */
+  reachable?: boolean
   items: readonly KnowledgeMenuItem[]
 }) {
   const [open, setOpen] = useState(false)
@@ -37,7 +40,9 @@ export function KnowledgeMenu({
   useEffect(() => {
     if (!open) return
     const first = requestAnimationFrame(() => {
-      root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
+      // Far down in a list that scrolls, the menu would end below its edge.
+      root.current?.querySelector('[role="menu"]')?.scrollIntoView?.({ block: 'nearest' })
+      root.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true })
     })
     const outside = (event: Event) => {
       if (!root.current?.contains(event.target as Node)) setOpen(false)
@@ -80,6 +85,7 @@ export function KnowledgeMenu({
         ref={trigger}
         type="button"
         className="bold-knowledge-dots"
+        tabIndex={reachable ? undefined : -1}
         aria-label={label}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -135,6 +141,8 @@ export function KnowledgeMenu({
                 role="menuitem"
                 onClick={() => {
                   setOpen(false)
+                  // A dialog gives the focus back to where it was when it opened.
+                  trigger.current?.focus()
                   item.onPick?.()
                 }}
               >

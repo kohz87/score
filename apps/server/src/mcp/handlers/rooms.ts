@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
+import { defaultJobId } from '../../domain/job-sessions.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { rewindingRooms } from '../../domain/room-rewinding.ts'
 import { readAllRooms, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
@@ -93,7 +94,8 @@ const post: OwnTool<{ roomId: string; text: string }> = {
         apply({ sqlite, now }) {
           // Checked again in the writing transaction: the switches, membership, a rewind or the agent's lifecycle may
           // have changed while this waited in the queue.
-          assertMayWrite(sqlite, caller)
+          const job = defaultJobId(sqlite, roomId)
+          assertMayWrite(sqlite, caller, job === null ? undefined : { kind: 'job', id: job })
           assertCanPost(sqlite, roomId, agentId)
           if (rewindingRooms.has(roomId))
             throw new HttpError(

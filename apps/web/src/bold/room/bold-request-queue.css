@@ -189,7 +189,7 @@
     gap: var(--s2);
   }
 
-  [data-ui='bold'] .bold-approval-body:has(+ .bold-queue-row) {
+  [data-ui='bold'] .bold-approval-body:has(~ .bold-queue-row) {
     max-height: calc(var(--card-most) - 87px);
   }
 
@@ -242,4 +242,12 @@
     grid-row: auto;
     grid-column: 1;
   }
+}
+
+/* RT.U3-18: how many calls of an app can't start before this card is answered. */
+[data-ui='bold'] .bold-waits-behind {
+  margin: 0;
+  color: var(--need-sub);
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }

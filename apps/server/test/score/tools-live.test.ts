@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { mcpSecrets } from '../../src/domain/mcp-servers/store.ts'
+import { noSecrets } from './no-secrets.ts'
 import { patchScoreAgent } from '../../src/domain/score-agents/store.ts'
 import type { SandboxStatus } from '@score/contract'
 import { ASK_PERSON } from '../../src/runtimes/score/tools/ask-person.ts'
@@ -35,9 +35,7 @@ function live() {
     ...{ ...made, clock, programs, home, fake: false, installationId: INSTALLATION },
     policy: defaultRootPolicy([home]),
     helpers: createHelpers({ ...made, clock, priceCall, onError: (e) => void errors.push(e) }),
-    secrets: mcpSecrets(() => {
-      throw new Error('No secret here')
-    }),
+    ...noSecrets,
     onError: (error) => void errors.push(error),
     onNote: (text) => void notes.push(text),
   })

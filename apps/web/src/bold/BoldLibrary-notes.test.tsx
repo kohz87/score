@@ -1,26 +1,41 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, onTestFinished, test, vi } from 'vitest'
-import { HeldUpload, libraryState, mount, notes, phone } from './BoldLibrary-helpers.tsx'
+import {
+  HeldUpload,
+  libraryState,
+  mount,
+  notes,
+  pageWidth,
+  phone,
+  treeRow,
+} from './BoldLibrary-helpers.tsx'
 
 const rows = () => [...document.querySelectorAll<HTMLElement>('.bold-knowledge-row')]
 
-test('lists folders and titles, opens the first note, and says who last edited it', async () => {
+test('lists folders and titles, opens the newest note, and says who last edited it', async () => {
+  pageWidth(1300)
   mount()
-  expect(await screen.findByRole('button', { name: 'Decisions' })).toBeDefined()
-  expect(rows().map((row) => row.textContent)).toEqual(['Event cursors', 'Source'])
+  expect(await treeRow('Decisions, 2 inside')).toBeDefined()
+  expect(rows().map((row) => row.textContent)).toEqual(['Decisions2', 'Event cursors', 'Source'])
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
-  expect(rows()[0]!.getAttribute('aria-current')).toBe('page')
+  expect((await treeRow('Event cursors')).getAttribute('aria-selected')).toBe('true')
   expect((await screen.findByTestId('agent-edit')).textContent).toMatch(/Edited by reviewer/)
   expect(screen.queryByText(/Activity feed job/)).toBeNull()
 })
 
-test('two notes with one title say their folders', async () => {
-  libraryState.entries = [notes[0]!, { ...notes[1]!, title: 'Event cursors', path: 'Other.md' }]
+test('two notes with one title in one folder go by their file names', async () => {
+  libraryState.entries = [
+    notes[0]!,
+    { ...notes[1]!, title: 'Event cursors' },
+    { ...notes[1]!, title: 'Event cursors', path: 'Other.md' },
+  ]
   mount()
-  await waitFor(() => expect(rows()).toHaveLength(2))
+  expect(await treeRow('Source')).toBeDefined()
   expect(rows().map((row) => row.textContent)).toEqual([
-    'Event cursorsDecisions',
-    'Event cursorstop level',
+    'Decisions2',
+    'Event cursors',
+    'Source',
+    'Event cursors',
   ])
 })
 
@@ -36,32 +51,35 @@ test('on a phone the list gives way to the chosen note, comes back, and gives wa
     delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView
   })
   mount()
-  // Nothing chosen yet: the list is there.
-  await waitFor(() => expect(rows()).toHaveLength(2))
+  // Nothing chosen yet: the tree is there, its folders closed.
+  fireEvent.click(await treeRow('Decisions, 2 inside'))
+  await waitFor(() => expect(rows()).toHaveLength(3))
   const list = () => screen.queryByRole('navigation', { name: 'Library notes' })
   expect(list()).not.toBeNull()
-  fireEvent.click(rows()[0]!)
+  fireEvent.click(rows()[1]!)
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
   expect(list()).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /Back to the notes/ }))
+  fireEvent.click(screen.getByRole('button', { name: '‹ Files' }))
   expect(list()).not.toBeNull()
-  fireEvent.click(rows()[1]!)
+  fireEvent.click(rows()[2]!)
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
   expect(list()).toBeNull()
 })
 
 test('an outside edit gets its own wording', async () => {
   libraryState.entries = [{ ...notes[0]!, lastAuthor: 'outside' }]
+  pageWidth(1300)
   mount()
   expect(await screen.findByText(/Edited outside Score/)).toBeDefined()
 })
 
 test('a note shows links, what links to it, properties and history; a link opens here', async () => {
+  pageWidth(1300)
   mount()
   const details = await screen.findByRole('complementary', { name: 'Note details' })
-  for (const name of ['About', 'Linked from', 'Used in', 'Links in this note', 'History'])
+  for (const name of ['Properties', 'Linked from', 'Used in', 'Links in this note', 'History'])
     expect(within(details).getByRole('heading', { name: new RegExp(`^${name}`) })).toBeDefined()
-  fireEvent.click(within(details).getByRole('button', { name: /^Properties/ }))
+  fireEvent.click(within(details).getByRole('button', { name: /^Other properties/ }))
   expect(within(details).getByText('draft')).toBeDefined()
   fireEvent.click(within(details).getByRole('button', { name: 'Source' }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
@@ -78,12 +96,14 @@ test('search opens a hit without leaving the panel', async () => {
     },
   ]
   mount()
-  fireEvent.change(screen.getByPlaceholderText('Search knowledge'), { target: { value: 'budget' } })
+  fireEvent.change(screen.getByPlaceholderText('Search notes and tags'), {
+    target: { value: 'budget' },
+  })
   const results = await screen.findByRole('region', { name: 'Search results' })
   const hit = await within(results).findByRole('button', { name: /Source/ })
   fireEvent.click(hit)
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
-  expect(screen.getByPlaceholderText('Search knowledge')).toHaveProperty('value', '')
+  expect(screen.getByPlaceholderText('Search notes and tags')).toHaveProperty('value', '')
 })
 
 test('a note named by Search opens instead of the first note', async () => {
@@ -137,7 +157,7 @@ test('upload uses the open note folder, and a folder accepts dropped files with 
   })
   await waitFor(() => expect(screen.queryByRole('button', { name: /Uploading…/ })).toBeNull())
 
-  const group = screen.getByRole('button', { name: 'Decisions' }).parentElement!
+  const group = await treeRow('Decisions, 2 inside')
   const dataTransfer = {
     types: ['Files'],
     files: [new File(['two'], 'dropped.pdf', { type: 'application/pdf' })],
@@ -151,6 +171,30 @@ test('upload uses the open note folder, and a folder accepts dropped files with 
   act(() => {
     HeldUpload.last.responseText = JSON.stringify({
       path: 'Decisions/dropped.pdf',
+      kind: 'document',
+      replaced: false,
+    })
+    HeldUpload.last.onload?.()
+  })
+})
+
+test('files dropped beside the tree go to the folder that the hint names', async () => {
+  vi.stubGlobal('XMLHttpRequest', HeldUpload)
+  mount()
+  const text = await screen.findByLabelText('Contents of Decisions/Event cursors.md')
+  const dataTransfer = {
+    types: ['Files'],
+    files: [new File(['three'], 'beside.pdf', { type: 'application/pdf' })],
+  }
+  fireEvent.dragOver(text, { dataTransfer })
+  expect(screen.getByText(/Drop to add the files to/).textContent).toContain('Decisions')
+  fireEvent.drop(text.closest('.bold-library-main')!, { dataTransfer })
+  await waitFor(() =>
+    expect(HeldUpload.last.url).toBe('/api/knowledge/files/Decisions/beside.pdf?onConflict=ask'),
+  )
+  act(() => {
+    HeldUpload.last.responseText = JSON.stringify({
+      path: 'Decisions/beside.pdf',
       kind: 'document',
       replaced: false,
     })
