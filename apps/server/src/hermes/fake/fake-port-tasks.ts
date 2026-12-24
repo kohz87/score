@@ -8,6 +8,7 @@ import {
   PatchTaskSchema,
   TaskActionRequestSchema,
   TaskFilterSchema,
+  hermesTaskAction,
   matchesTask,
   type HermesPort,
 } from '../port.ts'
@@ -115,7 +116,8 @@ export abstract class FakePortTasks extends FakePortAgents {
   taskAction(request: Parameters<HermesPort['taskAction']>[0]): Promise<{ hermesStatus: string }> {
     return this.enqueue(async () => {
       this.requireSink()
-      const req = TaskActionRequestSchema.parse(request)
+      const parsed = TaskActionRequestSchema.parse(request)
+      const req = { ...parsed, action: hermesTaskAction(parsed.action) }
       const task = this.tasks.get(req.taskId)
       if (!task) throw new HttpError(404, 'not_found', 'Couldn’t find that task.')
       const oldIds =

@@ -5,10 +5,12 @@ import {
   BOARD_PLACES,
   boardColumn,
   cardLine,
+  dropHint,
   dropRefusal,
   elapsedLabel,
   filterTasks,
   groupTasks,
+  isFinished,
   moveTo,
   placeOf,
   progressPercent,
@@ -114,24 +116,27 @@ test('for any task: it stands in one place, and only a real move is offered', ()
       )
       expect(moveTo(item, here)).toBeUndefined()
       const actions = taskMoves(item).map((move) => move.action)
-      // The server refuses each of these.
-      if (item.column === 'done') expect(actions).toEqual([])
-      if (item.by === 'score' && item.column === 'working') {
-        expect(actions).toEqual(
-          here === 'needs_you' && item.hermesStatus === 'blocked' ? ['unblock'] : [],
-        )
+      // Hermes has no word for any of these.
+      if (item.by !== 'score') {
+        if (item.column === 'done') expect(actions).toEqual([])
+        for (const own of ['reopen', 'restart', 'stop']) expect(actions).not.toContain(own)
       }
+      // The server refuses every move of a task that is worked on.
+      if (item.by === 'score' && here === 'doing')
+        for (const move of taskMoves(item)) expect(move.asks).toBe('stop')
       if (actions.includes('unblock')) expect(item.hermesStatus).toBe('blocked')
     }),
     { numRuns: 300 },
   )
 })
 
-test('a finished task of Score’s waits in Needs you and can only be ended or sent back', () => {
+test('a finished task of Score’s waits in Needs you and can be ended, sent back or put back', () => {
   const finished = task('a', { by: 'score', column: 'in_review', hermesStatus: 'review' })
   expect(placeOf(finished)).toBe('needs_you')
   expect(taskMoves(finished).map((move) => [move.action, move.label])).toEqual([
     ['complete', 'Done'],
+    ['request_changes', 'Ask for changes'],
+    ['reopen', 'Put back in To do'],
   ])
   expect(cardLine(finished)).toBe('Finished: look at it')
   expect(placeOf(task('b', { column: 'in_review' }))).toBe('doing')
@@ -154,9 +159,14 @@ test('for any task and column: a drop either is a move the menu has too, or is r
         const refused = dropRefusal(item, id)
         if (id === placeOf(item)) expect([move, refused]).toEqual([undefined, null])
         else expect(move === undefined).toBe(refused !== null)
-        // No drag answers what waits for the person: only Unblock and Done lead out of Needs you.
+        // No drag answers what waits for the person.
         if (move && placeOf(item) === 'needs_you')
-          expect(['unblock', 'complete']).toContain(move.action)
+          expect(isFinished(item) || item.hermesStatus === 'blocked').toBe(true)
+        if (refused) expect(refused).toMatch(/^[A-Z].{10,75}\.$/)
+        if (move) expect(dropHint(move)).not.toBe('')
+        // Every place a Score task can stand in lets it go everywhere, but for an open question and Done's own exits.
+        if (item.by === 'score' && refused && id !== placeOf(item))
+          expect(placeOf(item) === 'done' ? id : placeOf(item)).toBe('needs_you')
       }
     }),
     { numRuns: 300 },

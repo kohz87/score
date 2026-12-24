@@ -198,13 +198,15 @@ test('a folder that became another one keeps the unsaved texts in reach, and sav
 
 test('a question about the file begins a message, and leaves one that was begun alone (fixed-bugs-1 #28)', async () => {
   const { code } = sampleCode()
+  saveDraft('direct-builder', 'My own words')
   const { router } = openCode(code, `${at}?path=${FEED_PATH}`)
   await press('Ask builder about this file')
-  await waitFor(() => expect(router.state.location.search).toContain('with=builder'))
-  expect(loadDraft('direct-builder')).toBe(`About ${FEED_PATH}: `)
-  saveDraft('direct-builder', 'My own words')
-  await router.navigate('/b/code')
-  await press('Ask builder about this file')
-  await waitFor(() => expect(router.state.location.search).toContain('with=builder'))
+  // Since RT.U4-13 beside the file: the page stays, and the file goes along without words in the box.
+  const box = await screen.findByRole<HTMLTextAreaElement>('combobox', { name: /^Message/ })
+  await waitFor(() => expect(document.activeElement).toBe(box))
+  expect(box.value).toBe('My own words')
   expect(loadDraft('direct-builder')).toBe('My own words')
+  expect(router.state.location.pathname).toBe(at)
+  const along = screen.getByRole('list', { name: 'Goes along with your message' })
+  expect(along.textContent).toContain('feed.ts')
 }, 30_000)

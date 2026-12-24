@@ -18,7 +18,7 @@ import {
   readTaskRow,
   type TaskRow,
 } from './rows.ts'
-import { nextState, refusal, STARTS, type TaskMove } from './states.ts'
+import { nextState, refusal, saidOf, STARTS, type TaskMove } from './states.ts'
 
 // The tasks Score keeps (RT.R5-4), and every write to them; `rows.ts` reads them, and no other file has SQL on
 // score_tasks, score_task_links or score_task_activity. Every write ends with `project`: `task_projections` holds the
@@ -277,23 +277,6 @@ export function patchTask(
   })
 }
 
-const SAYS: Record<TaskMove, string> = {
-  start: 'Started',
-  begin: 'Work began',
-  finish: 'Finished',
-  fail: 'The work ended without a result',
-  block: 'Blocked',
-  unblock: 'Unblocked',
-  request_review: 'Put up for review',
-  request_changes: 'Changes requested',
-  complete: 'Marked done',
-  archive: 'Archived',
-  park: 'Paused',
-  unpark: 'Resumed',
-  depend: 'Waits for another task',
-  free: 'Nothing it waits for is open',
-}
-
 /** After its links changed: ready or not. Silent, because the state follows from facts shown elsewhere. */
 function settle(w: Write, id: string, move: 'depend' | 'free'): void {
   const row = needTask(w.sqlite, id)
@@ -354,7 +337,7 @@ function noteAfter(row: TaskRow, move: TaskMove, text: string | undefined): stri
   if (move === 'block' || move === 'fail' || move === 'finish') return said
   if (move === 'complete' || move === 'request_review' || move === 'request_changes')
     return said ?? row.note
-  return move === 'start' || move === 'unblock' || move === 'begin' ? null : row.note
+  return ['start', 'unblock', 'begin', 'reopen', 'restart'].includes(move) ? null : row.note
 }
 
 function apply(
@@ -378,12 +361,15 @@ function apply(
   sqlite
     .prepare(
       `UPDATE score_tasks SET status = ?, wanted = ?, note = ?, answer = NULL, updated_at = ?,
-         completed_at = CASE WHEN ?1 = 'done' THEN ?4 ELSE completed_at END, began = iif(?, NULL, began) WHERE id = ?`,
+         completed_at = CASE ?1 WHEN 'done' THEN ?4 WHEN 'archived' THEN completed_at END, began = iif(?, NULL, began) WHERE id = ?`,
     )
     // The last flag: a person who starts it makes it theirs.
-    .run(to, Number(row.wanted || starts), noteAfter(row, move, text), now, Number(starts && author === 'you'), row.id) // prettier-ignore
-  say(w, row.id, move, text?.trim() ? text : SAYS[move], author)
+    .run(to, Number(starts || (row.wanted && move !== 'reopen')), noteAfter(row, move, text), now, Number(starts && author === 'you'), row.id) // prettier-ignore
+  say(w, row.id, move, text?.trim() ? text : saidOf(row.status, move), author)
   if (to === 'done') for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'free')
+  // Reopened: whoever still waits to begin waits for it again. One that has begun or ended had its result and stays as it is.
+  if (row.status === 'done' && to !== 'archived')
+    for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'depend')
   // Archived without being done: nothing may wait for it for ever.
   if (to === 'archived' && row.completed_at === null)
     for (const child of childrenOf(sqlite, row.id)) {

@@ -76,3 +76,59 @@
     min-height: 44px;
   }
 }
+
+/* Beside the files (RT.U4-13): one row for each, which shows its changes there. */
+[data-ui='bold'] .change-head > b {
+  flex: 1;
+}
+
+[data-ui='bold'] .change-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .change-rows button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+}
+
+[data-ui='bold'] .change-rows button:hover:not(:disabled) {
+  background: var(--field);
+}
+
+[data-ui='bold'] .change-rows button:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+[data-ui='bold'] .change-row-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .change-plus {
+  color: var(--code-add-ink);
+}
+
+[data-ui='bold'] .change-minus {
+  color: var(--code-del-ink);
+}
+
+[data-ui='bold'] .change-see {
+  color: var(--muted);
+}

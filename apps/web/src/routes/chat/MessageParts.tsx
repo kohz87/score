@@ -1,6 +1,7 @@
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
 import { useMemo } from 'react'
 import { ApprovalCard } from './ApprovalCard.tsx'
+import { CodeAbout } from './CodeAbout.tsx'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
 import { NamedFile } from './FileLink.tsx'
 import { nameIn } from './hand-off-words.ts'
@@ -155,6 +156,8 @@ export function Part({
       return <DocumentChip part={part} panelLink={files?.partLink(message, part, previous)} />
     case 'workspace':
       return <WorkspaceChip part={part} panelLink={files?.partLink(message, part, previous)} />
+    case 'code':
+      return <CodeAbout part={part} />
     case 'review':
       return (
         <div className={`chat-compact chat-review chat-review--${part.verdict}`}>

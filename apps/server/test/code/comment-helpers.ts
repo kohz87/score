@@ -6,6 +6,7 @@ import { createCodeComments, type CodeComments } from '../../src/code/comments.t
 import { createCodePresence } from '../../src/code/presence.ts'
 import type { ReviewChange } from '../../src/code/review-diff.ts'
 import { createCodeReviews, type CodeReviews, type ReviewGit } from '../../src/code/reviews.ts'
+import { createCodeScreen } from '../../src/code/screen.ts'
 import {
   attachRunMessage,
   completeRunMessage,
@@ -84,9 +85,10 @@ export function commentPlace() {
   let reviews = createCodeReviews(deps)
   running.push({ close: () => comments.close() }, { close: () => reviews.close() })
   const presence = createCodePresence(deps)
+  const screen = createCodeScreen(deps)
   // The routes stay while a "restart" makes the services anew.
   registerCodeCommentRoutes(at.app, {
-    ...{ db: at.db, folders: at.folders, presence, clock: () => at.clock.now },
+    ...{ db: at.db, folders: at.folders, presence, screen, clock: () => at.clock.now },
     comments: new Proxy({} as CodeComments, {
       get: (_, key) => Reflect.get(comments, key) as unknown,
     }),
@@ -114,7 +116,7 @@ export function commentPlace() {
     },
   })
   const h = {
-    ...{ at, presence, repo, count, offReasons, events },
+    ...{ at, presence, screen, repo, count, offReasons, events },
     file(name: string, text: string) {
       const full = path.join(at.own, name)
       fs.mkdirSync(path.dirname(full), { recursive: true })

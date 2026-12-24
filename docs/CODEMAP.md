@@ -71,6 +71,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-workbench-responsive.css` — reduced-motion caret.
 - `apps/web/src/bold/BoldTasks-helpers.tsx` — shared Task test state, fixtures, fetch stub, render setup and query helpers.
 - `apps/web/src/bold/BoldTasks-score.test.tsx` — tasks that Score keeps: finished ones, asking for changes, a refused drop, waiting for another.
+- `apps/web/src/bold/BoldTasks-drag.test.tsx` — moving a task by hand: mouse, finger, Escape, refusals, stopping first, and that menu, columns and details offer the same.
 - `apps/web/src/bold/recipe-model-helpers.ts` — shared recipe fixtures and graph-versus-validator comparison helpers.
 - `apps/web/src/bold/BoldAgent.tsx` — one agent's page (decision 180): data, pause, Remove, hash links; composes the header, section menu and sections.
 - `apps/web/src/bold/agent-page/` — the tidied agent page (v2 prototype): head and ⋯ menu, Profile and Runs on, a row of links, one component per section, the coding agent's sections.
@@ -345,12 +346,17 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/code/editor/find-panel.ts`, `apps/web/src/bold/code/editor/find-hits.ts`, `apps/web/src/bold/code/editor/slow-pattern.ts`, `apps/web/src/bold/code/editor/slow-pattern.worker.ts`, `apps/web/src/bold/code/editor/run-pattern.ts`, `apps/web/src/bold/code/editor/code-find.css` — find and replace: its panel; exact hits and their count; an expression is tried in a worker first.
 - `apps/web/src/bold/code/editor/QuickBox.tsx`, `apps/web/src/bold/code/editor/GoToFile.tsx`, `apps/web/src/bold/code/editor/rank-files.ts`, `apps/web/src/bold/code/editor/GoToLine.tsx`, `apps/web/src/bold/code/editor/KeyList.tsx`, `apps/web/src/bold/code/editor/use-code-keys.ts`, `apps/web/src/bold/code/editor/quick-box.css` — the small windows: a file (which is nearest, pure), a line, the list of keys; the keys of the page.
 - `apps/web/src/bold/code/editor/SearchFiles.tsx`, `apps/web/src/bold/code/editor/search-files.css` — the search in all files.
+- `apps/web/src/bold/code/editor/fresh-lines.ts` — the marks on lines that were changed on the disk under the reader, and which lines those are (pure).
 - `apps/web/src/components/code-languages.ts`, `apps/web/src/components/php-mode.ts` — the language of a file by its name, each grammar loaded when it is needed; PHP over the C family.
 - `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
 - `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of a question's row; its commands as they run; pieces of output and the arrow keys (pure).
-- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Git or Review, or the sentence why neither works here; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Agent, Git or Review, with a sentence in the place of Git where it doesn't work; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/agent/` — the side's first part (RT.U4-13): an agent beside the files, in the same Direct chat as under Chats.
+- `apps/web/src/bold/code/agent/AgentPart.tsx`, `apps/web/src/bold/code/agent/AgentTalk.tsx`, `apps/web/src/bold/code/agent/AskBar.tsx`, `apps/web/src/bold/code/agent/code-agent.css` — who is asked; the chat's stream and composer; around its box: what goes along, model and effort, what the agent may do here, questions at once.
+- `apps/web/src/bold/code/agent/on-screen.ts`, `apps/web/src/bold/code/agent/use-asked.ts`, `apps/web/src/bold/code/agent/code-here.ts` — what goes along with a message, from which both the chips and the request are made (pure); who can be asked here and who was asked last; how the chat's change card leads into the open folder.
+- `apps/web/src/bold/code/agent/SideHandle.tsx`, `apps/web/src/bold/code/agent/use-side-room.ts`, `apps/web/src/bold/code/agent/side-width.ts` — the side's width: its edge, by mouse and arrows; what is measured and kept; the numbers (pure).
 - `apps/web/src/bold/code/GitPanel.tsx` — Git of a folder with what an act did or why not, and the history; one file per card: `BranchCard.tsx`, `ChangesCard.tsx` with `DiscardedRows.tsx` (what can be had back) and `CommitForm.tsx` (with `UnsavedDialog.tsx`).
-- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — the changes of one file in the editor's place; asking for a review, the reviews and their findings (`FindingList.tsx`).
+- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/RunDiffView.tsx`, `apps/web/src/bold/code/DiffLines.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — in the editor's place: the changes of one file since the commit, those of one answer, and the lines both are drawn with; asking for a review, the reviews and their findings (`FindingList.tsx`).
 - `apps/web/src/bold/code/ChangeCard.tsx`, `apps/web/src/bold/code/change-queries.ts`, `apps/web/src/bold/code/change-card.css` — "Changed 2 files" under an agent's message, with undo, and "Open in Code" for a job's file; `diff-colors.css` is the two pairs of colours that it shares with Code.
 - `apps/web/src/bold/code/AuthorDialog.tsx`, `apps/web/src/bold/code/CommitAuthorCard.tsx`, `apps/web/src/bold/code/code-form.css` — whose name stands on commits: the dialog, its line in Settings › Workspaces, and the forms of Code's dialogs.
 - `apps/web/src/bold/code/use-git-acts.ts`, `apps/web/src/bold/code/code-git-api.ts` — every act with the commit and file versions that were on the screen, its refusal and what is different since; the requests of Git, reviews and the author. `save-and-commit.ts`: saves and stages the texts of tabs before a commit, whatever an agent writes meanwhile.
@@ -479,6 +485,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTaskEdit.tsx` — New task dialog and the compatibility exports for task edit, moves and archive.
 - `apps/web/src/bold/BoldTaskEditForm.tsx` — task title, description and assignee editing form.
 - `apps/web/src/bold/BoldTaskMoves.tsx` — the moves of a task as buttons in its details.
+- `apps/web/src/bold/BoldTaskStop.tsx` — the question before the work on a task is stopped to move it.
 - `apps/web/src/bold/BoldTaskArchive.tsx` — in-place archive confirmation and action.
 - `apps/web/src/bold/bold-task-edit-model.ts` — task edit request messages and the ready-agent filter.
 - `apps/web/src/bold/repeating/` — Workflows › Scheduled (decisions 183, 190): the list of every schedule (agents' jobs and workflow schedules), the new / edit panel and its phone sheet; a workflow's schedule: the Repeats card and its editor, the schedule queries, the chats a run can start in, and `schedule-words.ts` (a schedule in words, the presets, the next time).
@@ -511,13 +518,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
 - `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
-- `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column that takes a dragged card.
+- `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column, which says whether it takes the held card.
 - `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
 - `apps/web/src/bold/bold-tasks-page-model.ts` — task page lookup types and agent/room lookup helpers.
-- `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, and what is said meanwhile.
-- `apps/web/src/bold/use-board-drag.ts` — the card being dragged, and why it could not stay where it was let go.
+- `apps/web/src/bold/use-task-mover.ts` — moving a task, one request for a drop, a card's choice and the details' buttons, where the card stands and what is said meanwhile, and Stop first.
+- `apps/web/src/bold/use-board-drag.ts` — the task being held, what each column says to it, and why it could not stay where it was let go.
+- `apps/web/src/bold/use-card-lift.ts` — picking a card up with mouse, pen or finger (pointer events, never the browser's own drag); `card-lift-dom.ts` the copy under the pointer and scrolling near an edge.
+- `apps/web/src/bold/task-stop.ts` — waits until the work on a task has ended.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment/ask-for-changes request hook and failure copy.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
 - `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
@@ -998,6 +1007,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
+- `apps/web/src/routes/chat/CodeAbout.tsx`, `apps/web/src/routes/chat/code-about.css` — under a message written in Code: the folder, the file and the lines that went along.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
 - `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
@@ -1235,8 +1245,9 @@ likely to be the entry point for a change.
 - `apps/server/src/code/comments.ts` — comments on lines: list, add, send once, resolve, and the agent's answer under the line; `comment-store.ts` is its table, `comment-place.ts` where a comment stands in today's file (pure).
 - `apps/server/src/code/reviews.ts` — "Ask reviewer", the state of a review and its findings as comments, with `ReviewGit`, what it needs of Git; `review-store.ts` is its table, `review-diff.ts` the attached changes (pure), `findings.ts` reads `path:line: text` (pure).
 - `apps/server/src/code/to-agent.ts` — a message that Code writes into an agent's Direct chat, and who can be asked; `agent-words.ts` its words (pure).
+- `apps/server/src/code/screen.ts` — a message written in Code: who can be asked in a folder and whether they may write there, the check of its folder, file and lines, and the note only the agent reads.
 - `apps/server/src/code/replies.ts` — what became of such a message, from the runs it started, and `followReplies`, which looks again when one goes on and after a start.
-- `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `run-files.ts` is one such file: how it stands, and what it would become; `undo-run.ts` is a text before and after recorded diffs (pure).
+- `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `run-files.ts` is one such file: how it stands, and what it would become; `undo-run.ts` is a text before and after recorded diffs (pure); `run-compare.ts` is the file before and after the run, for “See changes” and the numbers of the card, and who may see it.
 - `apps/server/src/code/run-texts.ts` — what stood in a file before Score's own agent wrote it first: noted before the write, in `$SCORE_HOME/code/before` and `run_texts`; `run-texts-tidy.ts` takes it away again. `kept-copies.ts` is how such copies and those of discards lie on the disk. Its routes: `apps/server/src/http/code-changes.ts`.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
@@ -1733,6 +1744,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/apply.ts` — re-exports the exchange turn settlement, job state and stop entry points.
 - `apps/server/src/domain/message-runs.ts` — run domain facade re-exporting turn, stream, card, completion, context and failure modules.
 - `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
+- `apps/server/src/domain/turn-folder.ts` — the folder a turn works in, when its message was written in Code.
 - `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
@@ -1832,7 +1844,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `holds-line.ts` (the one rule which open job keeps the next one waiting, and the cards that hold the waiting calls up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `stop.ts` (Stop from the board), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
@@ -2187,6 +2199,7 @@ likely to be the entry point for a change.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
 - `apps/server/test/remote-helpers.ts` — shared remote config, app/pairing setup, cleanup and TLS fixtures for the feature-split remote suites.
 - `apps/server/test/score-memory-skills-migration.test.ts` — the memory and skills tables: rehearsal, and rows the contract reads.
+- `apps/server/test/score/task-moves*.ts` — moves by hand between runs, stops, restarts and dependants.
 - `apps/server/test/db-score-work.test.ts` — the migration of Score's tasks and repeating jobs on a used database, and what its tables refuse.
 - `apps/server/test/domain/approvals-helpers.ts` — shared approval app, outbox, pairing, request, decision and signal helpers.
 - `apps/server/test/domain/exchanges-helpers.ts` — shared exchange database setup, room, turn, action and reply helpers.
@@ -2264,6 +2277,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
 - `packages/contract/src/workflow-limits.ts` — the limits a recipe definition and run keep to (section 15).
+- `packages/contract/src/agent-shapes.ts` — the shapes an agent’s face can have.
 - `packages/contract/src/agent-status.ts` — the states of an agent (`AgentStatus`).
 - `packages/contract/src/routines.ts` — an agent's repeating jobs (`RoutineSummary`).
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
@@ -2297,6 +2311,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
 - `packages/contract/src/code-search.ts` — names and words of the files of a folder of Code (section 30).
 - `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
+- `packages/contract/src/code-about.ts` — what goes along with a message written in Code: the request and the message's part (sections 5 and 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
 - `packages/contract/src/app-guide.ts` — what an agent is told about writing an app, with an example that is tested.
 - `packages/contract/src/texts.ts` — texts as the database keeps them, and on one line.
@@ -2537,6 +2552,7 @@ likely to be the entry point for a change.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-memory-folder.spec.ts` — memory in Knowledge with mouse, keyboard and finger: moves in and out, what is read, history and forget; `SCORE_MEMORY_SHOTS=<folder>` takes pictures.
+- `e2e/score-tasks-drag.spec.ts` — cards moved with a real mouse and finger, every column to every other.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.

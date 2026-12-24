@@ -1,6 +1,7 @@
 import {
   CodeRunChangesSchema,
   CodeRunFileSchema,
+  type CodeRunChanges,
   type CodeRunChangesRequest,
   type Message,
 } from '@score/contract'
@@ -57,7 +58,15 @@ export function useChanges(messageId: string) {
           ...{ method: 'POST', body: JSON.stringify({ to }) },
           headers: { 'Idempotency-Key': id },
         })
-        client.setQueryData(keyOf(messageId), CodeRunChangesSchema.parse(answer))
+        const next = CodeRunChangesSchema.parse(answer)
+        // The lines aren't in this answer, and undoing doesn't change them.
+        client.setQueryData<CodeRunChanges>(keyOf(messageId), (now) => ({
+          ...next,
+          files: next.files.map((file) => {
+            const known = now?.files.find(({ path }) => path === file.path)
+            return known ? { ...file, lines: known.lines, more: known.more } : file
+          }),
+        }))
       } catch (error) {
         await client.invalidateQueries({ queryKey: keyOf(messageId) })
         throw error

@@ -1,4 +1,4 @@
-import type { Message, Room } from '@score/contract'
+import type { CodeAboutRequest, Message, Room } from '@score/contract'
 
 // The chats of scripted boards for the tests of the bar: made once for a board and an agent, with their messages, models and
 // efforts. Written from contract sections 5 and 28. Not part of the app.
@@ -106,9 +106,17 @@ export class TestChats {
     if (rest !== 'messages') return undefined
     if (method === 'GET')
       return Response.json({ asOfSeq: 0, items: this.messages.get(id) ?? [], nextCursor: null })
-    const parts = [{ kind: 'text' as const, text: body!.text as string }]
-    const message = this.say(id, { parts, to: body!.to as string[] })
-    return Response.json({ message, routedTo: body!.to, command: null })
+    const { code } = body as { code?: CodeAboutRequest }
+    const parts: Message['parts'] = [{ kind: 'text', text: body!.text as string }]
+    if (code) {
+      const { folder, path, lines } = code
+      const range = lines && { from: lines.from, to: lines.to }
+      const name = folder.slice(folder.indexOf(':') + 1)
+      parts.push({ kind: 'code', folder, name, worksIn: folder, path, lines: range })
+    }
+    // To a direct chat it goes without a name.
+    const to = (body!.to as string[] | undefined) ?? []
+    return Response.json({ message: this.say(id, { parts, to }), routedTo: to, command: null })
   }
 
   private set(

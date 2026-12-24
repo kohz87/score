@@ -188,6 +188,8 @@ export const protectedClasses = [
   'bold-tb-needs-block',
   // 3.27.0: the Tasks page's Archive confirm
   'bold-tb-confirm',
+  // RT.U1-40: the question before the work on a task is stopped to move it
+  'bold-tb-stop',
   // 3.18.0: the Screens page's "Someone has control" control badge and row line
   'bold-sc-control',
   // 3.35.0: the warning before an agent's model changes while repeating jobs follow it

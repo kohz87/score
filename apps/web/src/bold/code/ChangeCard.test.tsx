@@ -3,8 +3,10 @@ import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { jsonResponse, makeMessage, mockFetch, renderInRoom } from '../room/room-test-utils.tsx'
 import { STEP_CAP } from '../../routes/chat/step-model.ts'
+import { CodeHereContext, type CodeHere } from './agent/code-here.ts'
 import { mayHaveChanged } from './change-queries.ts'
 import { ChangeCard, OpenRunFile } from './ChangeCard.tsx'
+import { RunDiffView } from './RunDiffView.tsx'
 
 afterEach(() => {
   cleanup()
@@ -22,8 +24,8 @@ const answer = (over: Partial<Message> = {}) =>
 const changes: CodeRunChanges = {
   ...{ folder: 'agent:builder', count: 2, state: 'stands', reason: null, commands: false },
   files: [
-    { path: 'docs/up.md', inside: true, lines: [' ## Up', '-Run it.', '+Back up first.'], more: false }, // prettier-ignore
-    { path: 'CHANGELOG.md', inside: true, lines: ['+## 2.4'], more: true },
+    { path: 'docs/up.md', inside: true, lines: [' ## Up', '-Run it.', '+Back up first.'], more: false, added: 1, removed: 1 }, // prettier-ignore
+    { path: 'CHANGELOG.md', inside: true, lines: ['+## 2.4'], more: true, added: 9, removed: 0 },
   ],
 }
 function serve(first: CodeRunChanges | null, onPost?: (to: string) => Response) {
@@ -37,6 +39,9 @@ function serve(first: CodeRunChanges | null, onPost?: (to: string) => Response) 
         place.posts.push(to)
         if (onPost) return onPost(to)
         place.now = { ...place.now!, state: to }
+        // As the server: this answer is stored there, so no line of a file is in it.
+        const files = place.now.files.map((file) => ({ ...file, lines: [], more: true }))
+        return jsonResponse({ ...place.now, files })
       } else place.reads += 1
       return place.now
         ? jsonResponse(place.now)
@@ -67,7 +72,9 @@ test('the files, the way into Code, undo and redo', async () => {
   expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Redo' }))
   fireEvent.click(screen.getByRole('button', { name: 'Redo' }))
   expect(await screen.findByText('Changed 2 files')).toBeTruthy()
-  expect(place.posts).toEqual(['undone', 'stands'])
+  // Its lines are there again without being asked for.
+  expect(screen.getByText('+Back up first.')).toBeTruthy()
+  expect([place.posts, place.reads]).toEqual([['undone', 'stands'], 1])
 })
 
 test('changed since: no undo, also when it changed between the look and the press', async () => {
@@ -179,4 +186,38 @@ test('U4-11j: when nothing can be undone the card says why, to those who could',
   renderInRoom(<ChangeCard message={answer()} readOnly />)
   await screen.findByText('Changed 2 files')
   expect(screen.queryByText(reason)).toBeNull()
+})
+
+test('what can’t be compared says why, and lines that nobody recorded are not counted as none', async () => {
+  const why = '“a.md” may hold a key, so Score kept no copy of it.'
+  const show = async (diff: string) => {
+    vi.stubGlobal(
+      'fetch',
+      mockFetch(() => jsonResponse({ path: 'a.md', diff, why })),
+    )
+    renderInRoom(<RunDiffView messageId="m1" path="a.md" onBack={() => undefined} />)
+    expect(await screen.findByText(why)).toBeTruthy()
+    const lines = screen.queryByRole('group', { name: 'Lines' })?.textContent ?? null
+    expect(screen.queryByText(/No line was changed/)).toBeNull()
+    cleanup()
+    return lines
+  }
+  expect(await show('@@ -0,0 +1 @@\n+fine')).toContain('added: fine')
+  expect(await show('Edited a.md')).toBeNull()
+})
+
+test('U4-13k: beside the files a row has its numbers, and none where nobody recorded the lines', async () => {
+  const [first, last] = changes.files
+  serve({ ...changes, files: [first!, { ...last!, lines: [], added: null, removed: null }] })
+  const here = { isHere: () => true, onChanges: vi.fn() } as unknown as CodeHere
+  renderInRoom(
+    <CodeHereContext value={here}>
+      <ChangeCard message={answer()} readOnly={false} />
+    </CodeHereContext>,
+  )
+  const rows = await screen.findAllByRole('button', { name: /See changes/ })
+  expect(rows.map((row) => row.textContent)).toEqual([
+    'up.md, added lines: +1, removed lines: −1See changes ›',
+    'CHANGELOG.mdSee changes ›',
+  ])
 })

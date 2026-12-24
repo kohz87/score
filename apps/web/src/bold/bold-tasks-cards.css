@@ -13,8 +13,31 @@
   color: var(--ink);
 }
 
-[data-ui='bold'] .bold-tb-card[draggable='true'] {
+/* Every card can be picked up (use-card-lift.ts): its words are no text to select, and a finger that rests on it opens no menu
+   of the browser's. */
+[data-ui='bold'] .bold-tb-card[data-task-card] {
   cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The copy under the pointer. */
+[data-ui='bold'] .bold-tb-card.bold-tb-lifted {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  pointer-events: none;
+  rotate: 1.5deg;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui='bold'] .bold-tb-card.bold-tb-lifted {
+    rotate: none;
+  }
 }
 
 [data-ui='bold'] .bold-tb-card[data-dragging] {

@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { KEEP_COPY_MS } from '../../src/code/kept-copies.ts'
 import { createRunTexts } from '../../src/code/run-texts.ts'
 import { tidyRunTexts } from '../../src/code/run-texts-tidy.ts'
@@ -108,7 +108,7 @@ test('killed between the write and its step: the card tells of the file all the 
     const answer = await p.h.send('GET', p.url(turn.messageId))
     if (count === 0) expect(answer.statusCode).toBe(404)
     else {
-      expect(answer.json()).toMatchObject({ count, state: 'stands', files: [{ path: 'a.md', lines: [] }] }) // prettier-ignore
+      expect(answer.json()).toMatchObject({ count, state: 'stands', files: [{ path: 'a.md', lines: ['-one', '+two'] }] }) // prettier-ignore
       expect((await p.go(turn.messageId, 'undone')).statusCode).toBe(200)
       expect(p.read('a.md')).toBe('one\n')
     }
@@ -137,22 +137,39 @@ test('U4-12e: a file that may hold a key is not copied, by its name or by what i
   const id = await p.run(async (tools) => {
     await tools.read('d.md')
     await tools.write('d.md', 'two\n')
-    expect(copiesIn(p.at.home)).toHaveLength(1)
+    // What was there, and what the run left.
+    expect(copiesIn(p.at.home)).toHaveLength(2)
     await tools.write('d.md', key)
   })
   expect((await p.of(id)).reason).toBe(why('d.md'))
   expect(copiesIn(p.at.home)).toEqual([])
 })
 
-test('nothing of the earlier text is in the table, the answers or the events', async () => {
+test('U4-12e: the earlier text is in no table, event or log, and an answer has only the lines around a change', async () => {
   const p = place()
-  p.write('a.md', 'only-here-1\nchange me\n')
+  p.write('a.md', 'only-here-1\n2\n3\n4\nnear-5\nchange me\n')
   const id = await p.run((tools) => tools.edit('a.md', 'change me', 'changed'))
-  const answers = [await p.of(id), (await p.go(id, 'undone')).json(), p.rows(), p.h.events]
+  const said: unknown[] = []
+  for (const name of ['log', 'info', 'warn', 'error'] as const)
+    vi.spyOn(console, name).mockImplementation((...args) => void said.push(args))
+  const answers = [await p.of(id), await p.h.ok('GET', `${p.url(id)}/file?path=a.md`)]
+  for (const to of ['undone', 'stands', 'undone']) {
+    const answer = await p.h.send('POST', p.url(id), { to }, { 'idempotency-key': `key-${to}` })
+    // It is stored for a day, so the lines of the comparison aren't in it; the numbers are.
+    expect(answer.json()).toMatchObject({ files: [{ lines: [], more: true, added: 1, removed: 1 }] }) // prettier-ignore
+  }
+  answers.push(await p.of(id), await p.h.ok('GET', `${p.url(id)}/file?path=a.md`))
+  vi.restoreAllMocks()
+  expect(JSON.stringify(answers)).toContain('near-5')
   expect(JSON.stringify(answers)).not.toContain('only-here-1')
+  const { sqlite } = p.at.db
+  const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+  const rows = tables.flatMap(({ name }) => sqlite.prepare(`SELECT * FROM "${String(name)}"`).all())
+  expect(JSON.stringify(rows)).toContain('key-undone')
+  expect(JSON.stringify([rows, p.h.events, said])).not.toMatch(/only-here-1|near-5|change me/)
   expect(copiesIn(p.at.home).map(String).sort()).toEqual([
-    'only-here-1\nchange me\n',
-    'only-here-1\nchanged\n',
+    'only-here-1\n2\n3\n4\nnear-5\nchange me\n',
+    'only-here-1\n2\n3\n4\nnear-5\nchanged\n',
   ])
 })
 
@@ -219,11 +236,11 @@ test('U4-12f: copies go after their days, with the chat, the agent and the folde
   p.write('a.md', 'one\n')
   const id = await p.overwrite('a.md', 'two\n')
   expect(await p.tidy()).toBe(0)
-  expect(kept()).toEqual([1, 1])
+  expect(kept()).toEqual([1, 2])
   // Its chat is deleted: a person may still take that back for a while.
   sql('UPDATE messages SET deleted_at = ? WHERE id = ?', new Date(p.at.clock.now).toISOString(), id)
   await p.tidy()
-  expect(kept()).toEqual([1, 1])
+  expect(kept()).toEqual([1, 2])
   p.at.clock.now += 2 * 60 * 60_000
   await p.tidy()
   expect(kept()).toEqual([0, 0])
@@ -251,7 +268,7 @@ test('U4-12f: copies go after their days, with the chat, the agent and the folde
   const away = `${p.at.own}-away`
   fs.renameSync(p.at.own, away)
   await p.tidy()
-  expect(kept()).toEqual([1, 1])
+  expect(kept()).toEqual([1, 2])
   fs.renameSync(away, p.at.own)
   p.at.team.get('builder')!.cwd = p.at.site
   await p.tidy()
@@ -266,7 +283,7 @@ test('U4-12f: copies go after their days, with the chat, the agent and the folde
   storeProfile(p.at.db, 'builder', 'score')
   sql("UPDATE agent_profiles SET removed_at = ? WHERE id = 'builder'", new Date(p.at.clock.now).toISOString()) // prettier-ignore
   await p.tidy()
-  expect(kept()).toEqual([1, 1])
+  expect(kept()).toEqual([1, 2])
   sql("UPDATE runs SET status = 'completed'")
   await p.tidy()
   expect(kept()).toEqual([0, 0])

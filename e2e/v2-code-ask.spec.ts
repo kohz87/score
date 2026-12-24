@@ -159,7 +159,7 @@ for (const [width, height] of [
     for (const place of [PAGE, '/b/needs-you']) {
       await page.goto(place)
       if (place === PAGE) {
-        if (width < 900) await button(page, 'Git').first().click()
+        if (width < 900) await button(page, 'Agent · Git').click()
         await button(page, 'Look and answer').click()
       }
       const words = card(page).locator('.code-ask-words', { hasText: 'Score says' })

@@ -5,6 +5,9 @@ import type {
   CodeReview,
   CodeComment,
   CodeFolder,
+  CodeFolderAgents,
+  CodeRunChanges,
+  CodeRunDiff,
   CodePresence,
   GitState,
   WorkspaceEntry,
@@ -53,6 +56,8 @@ export class TestFolder {
   /** Why the list of files and a search aren't whole. */
   cut: string | null = null
   presence: CodePresence['agents'] = []
+  /** Who can be asked in this folder. */
+  offered: CodeFolderAgents['agents'] = []
   comments: CodeComment[] = []
   commands: CodeCommand[] = []
   reviews: CodeReview[] = []
@@ -148,6 +153,10 @@ export class TestCode {
   /** Requests that fail while they are named here, as a part of their address. */
   readonly broken = new Set<string>()
   readonly asks = new TestAsks()
+  /** What the run of a message changed, by the message. */
+  readonly changes = new Map<string, CodeRunChanges>()
+  /** The lines of one of its files, by path. */
+  readonly diffs = new Map<string, CodeRunDiff>()
   author: CodeAuthor | null = { name: 'Ana Lee', email: 'ana@example.com' }
 
   constructor(readonly folders: TestFolder[]) {}
@@ -176,6 +185,13 @@ export class TestCode {
     }
     if (url.pathname.startsWith('/api/code/asks'))
       return this.asks.answer(this, url.pathname.split('/')[4], body)
+    if (url.pathname.startsWith('/api/code/messages/')) {
+      const changes = this.changes.get(ref!)
+      if (!changes) return NOT_THERE
+      if (id !== 'file') return { status: 200, json: changes }
+      const diff = this.diffs.get(url.searchParams.get('path')!)
+      return diff ? { status: 200, json: diff } : NOT_THERE
+    }
     const folder = this.folders.find(({ about }) => about.ref === ref)
     if (!folder) return NOT_THERE
     const root = url.searchParams.get('root')
@@ -201,6 +217,7 @@ export class TestCode {
     if (area === 'entries') return remove(folder, path, url.searchParams.get('recursive') === '1')
     if (area === 'move') return move(folder, body as { from: string; to: string })
     if (area === 'git' || area === 'reviews') return gitAnswer(this, folder, method, url, body)
+    if (area === 'agents') return { status: 200, json: { agents: folder.offered } }
     if (area === 'presence') return { status: 200, json: { agents: folder.presence } }
     if (area === 'comments') return comments(folder, method, path, id, body)
     if (area === 'commands') return commands(this, folder, method, url, id, body)
@@ -334,18 +351,24 @@ function commands(
 export function sampleCode(): { code: TestCode; score: TestFolder } {
   const score = new TestFolder({ ref: 'project:score', name: 'score' })
   score.comment({})
+  score.offered = [
+    { agentId: 'builder', can: 'write' },
+    { agentId: 'reviewer', can: 'read' },
+  ]
   score.presence = [{ agentId: 'builder', path: FEED, line: 6, at: ago(0) }]
   score.command({
     command: 'pnpm test feed',
     output: ' ✓ apps/server/src/rooms/feed.test.ts (1 test) 12ms\n',
   })
   const builder = new TestFolder({ ref: 'agent:builder', name: 'builder' })
+  builder.offered = [{ agentId: 'builder', can: 'write' }]
   const none = { state: 'none', reason: 'This folder has no Git repository.' } as const
   const reviewer = new TestFolder(
     { ref: 'agent:reviewer', name: 'reviewer', git: none },
     { 'notes.md': '# Notes\n' },
   )
   reviewer.git = null
+  reviewer.offered = [{ agentId: 'reviewer', can: 'write' }]
   return { code: new TestCode([builder, reviewer, score]), score }
 }
 export const FEED_PATH = FEED

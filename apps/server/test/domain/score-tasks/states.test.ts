@@ -13,16 +13,16 @@ import {
 // `-` refused; `go` ready when wanted and nothing is open, else todo; `ask` ready when nothing is open, else todo
 // (somebody asks for the work with this very move); `run` running, refused while something is open.
 const MOVES =
-  'start begin finish fail block unblock request_review request_changes complete archive park unpark depend free'
+  'start begin finish fail block unblock request_review request_changes reopen restart complete archive park unpark depend free'
 const EXPECTED: Record<TaskState, string> = {
-  todo: 'ask - - - blocked - review - done archived scheduled - go go',
-  ready: 'ask run - - blocked - review - done archived scheduled - go go',
-  scheduled: 'scheduled - - - blocked - review - done archived - go scheduled scheduled',
-  running: '- - review blocked - - - - - - - - - -',
-  review: '- - - - blocked - - ask done archived - - review review',
-  blocked: '- - - - - ask review - done archived - - blocked blocked',
-  done: '- - - - - - - - - archived - - - -',
-  archived: '- - - - - - - - - - - - - -',
+  todo: 'ask - - - blocked - review - - - done archived scheduled - go go',
+  ready: 'ask run - - blocked - review - - - done archived scheduled - go go',
+  scheduled: 'scheduled - - - blocked - review - - - done archived - go scheduled scheduled',
+  running: '- - review blocked - - - - - - - - - - - -',
+  review: '- - - - blocked - - ask todo - done archived - - review review',
+  blocked: '- - - - - ask review - todo - done archived - - blocked blocked',
+  done: '- - - - - - - - todo ask - archived - - - -',
+  archived: '- - - - - - - - - - - - - - - -',
 }
 const FACTS = [true, false].flatMap((open) => [true, false].map((wanted) => ({ open, wanted })))
 
@@ -47,7 +47,7 @@ test('every state, move and fact leads where the hand-written table says', () =>
         )
         checked++
       }
-  expect(checked).toBe(8 * 14 * 4)
+  expect(checked).toBe(8 * 16 * 4)
 })
 
 test('every state but archived can reach done, and nothing leaves archived', () => {
@@ -71,7 +71,7 @@ test('nothing becomes ready that nobody started, or while something it waits for
         if (nextState(from, move, facts) === 'ready') {
           expect(facts.open).toBe(false)
           expect(
-            facts.wanted || ['start', 'unblock', 'request_changes'].includes(move),
+            facts.wanted || ['start', 'unblock', 'request_changes', 'restart'].includes(move),
             `${from} ${move}`,
           ).toBe(true)
         }
@@ -100,4 +100,18 @@ test('columns, badges and refusals', () => {
   expect(refusal('ready', 'unblock')).toBe('This task isn’t blocked.')
   for (const from of TASK_STATES)
     for (const move of TASK_MOVES) expect(refusal(from, move)).toMatch(/\.$/)
+})
+
+// RT.U1-40: what a person does with a card, column by column. `by hand`: every move but the ones work itself makes.
+test('a task that is worked on takes no move by hand, and done work begins again only when somebody asks for just that', () => {
+  const byWork = ['finish', 'fail']
+  for (const move of TASK_MOVES)
+    for (const facts of FACTS) {
+      if (!byWork.includes(move)) expect(nextState('running', move, facts), move).toBeNull()
+      const to = nextState('done', move, facts)
+      if (to !== null) expect(['reopen', 'restart', 'archive'], move).toContain(move)
+      if (to === 'ready') expect(move).toBe('restart')
+    }
+  for (const from of ['done', 'review', 'blocked'] as const)
+    for (const facts of FACTS) expect(nextState(from, 'reopen', facts)).toBe('todo')
 })

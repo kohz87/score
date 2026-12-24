@@ -1,6 +1,7 @@
 import {
   AgentIdSchema,
   AutoSummarySchema,
+  CodeAboutRequestSchema,
   MessageAttachmentSchema,
   RoomTagSchema,
   TeamRoomCreateRequestSchema,
@@ -53,6 +54,8 @@ export const MessageBodySchema = z
       .array(z.object({ jobId: z.string().min(1).max(64) }).strict())
       .max(5)
       .optional(),
+    /** RT.U4-13: what the person had before them in Code. Only for the one agent of a Direct chat. */
+    code: CodeAboutRequestSchema.optional(),
   })
   .strict()
 export const ParamsSchema = z.object({ roomId: z.string().min(1).max(256) })

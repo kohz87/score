@@ -35,6 +35,12 @@ const op = fc.oneof(
     body: fc.constantFrom('', 'Do it', '- [x] one\n- [ ] two'),
   }),
   fc.record({ do: fc.constant('move' as const), i: index, move: fc.constantFrom(...TASK_MOVES) }),
+  // Often enough that done tasks with dependants are opened again.
+  fc.record({
+    do: fc.constant('move' as const),
+    i: index,
+    move: fc.constantFrom('complete' as const, 'reopen' as const, 'restart' as const),
+  }),
   // The way work really goes, so that many tasks are run and finished.
   fc.record({
     do: fc.constant('move' as const),
@@ -138,7 +144,8 @@ function step(
     case 'move': {
       const work = { jobId: 'job', messageId: 'message' }
       const moved = moveTask(sqlite, id, o.move, now, o.move === 'begin' ? { work } : {})
-      if (['start', 'unblock', 'request_changes'].includes(o.move)) asked.add(id)
+      if (['start', 'unblock', 'request_changes', 'restart'].includes(o.move)) asked.add(id)
+      if (o.move === 'reopen') asked.delete(id)
       return moved
     }
     case 'action': {

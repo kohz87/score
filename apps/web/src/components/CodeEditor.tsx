@@ -9,7 +9,13 @@ import {
 } from '@codemirror/state'
 import { EditorView, keymap } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
-import { codeLines, followText, showLine, type CodeLines } from './code-editor-lines.ts'
+import {
+  chosenLines,
+  codeLines,
+  followText,
+  showLine,
+  type CodeLines,
+} from './code-editor-lines.ts'
 import { languageOf } from './code-languages.ts'
 import { scoreHighlight, scoreTheme } from './code-editor-theme.ts'
 
@@ -93,6 +99,7 @@ export function CodeEditor({ value, path, label, onChange, onSave, lines, source
       const { head } = state.selection.main
       const { number, from } = state.doc.lineAt(head)
       latest.current.lines?.onCursor(number, head - from + 1)
+      latest.current.lines?.onChosen?.(chosenLines(state))
     }
     view.current = editor
     latest.current.onView?.(editor)

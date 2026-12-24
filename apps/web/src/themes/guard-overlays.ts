@@ -33,6 +33,7 @@ export const KNOWN_OVERLAYS = [
   '.bold-rp-sheet',
   '.bold-rp-aside',
   '.bold-tb-sheet',
+  '.bold-tb-lifted',
   '.bold-knowledge-menu',
   '.bold-knowledge-scrim',
   '.bold-agent-menu',

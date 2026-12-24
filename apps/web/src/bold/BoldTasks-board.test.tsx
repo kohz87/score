@@ -8,6 +8,9 @@ import {
   card,
   column,
   detailOf,
+  drop,
+  hold,
+  letGo,
   mount,
   posts,
   room,
@@ -85,7 +88,7 @@ test('a card’s menu holds the places it can go to, and choosing one asks once'
   expect(optionsOf('t1')).toEqual(['To do', 'Doing', 'Needs you'])
   expect(optionsOf('t2')).toEqual(['Doing', 'Needs you', 'Done'])
   expect(optionsOf('t4')).toEqual(['Doing', 'Needs you'])
-  // Nothing leads on from Done, so it has no menu that does nothing.
+  // Nothing leads on from Done in Hermes, so it has no menu that does nothing.
   expect(within(card('t5')).queryByRole('combobox')).toBeNull()
   const place = within(card('t1')).getByRole('combobox', { name: 'Move T1 Task t1' })
   fireEvent.change(place, { target: { value: 'doing' } })
@@ -96,20 +99,19 @@ test('a card’s menu holds the places it can go to, and choosing one asks once'
   expect(sent()).toEqual([['/api/tasks/t1/actions', 'start']])
 })
 
-test('a card dragged onto a column asks for that move; a column it can’t go to takes no drop', async () => {
+test('a card held over the board: each column takes it or says why not, and letting go asks for that move', async () => {
   state.tasks = [task('t2')]
   mount()
   await screen.findByRole('button', { name: 'T2 Task t2' })
-  expect(card('t2').getAttribute('draggable')).toBe('true')
-  fireEvent.dragStart(card('t2'))
+  hold('t2', 'To do')
   expect(column('Done').getAttribute('data-drop')).toBe('open')
-  expect(column('To do').getAttribute('data-drop')).toBeNull()
-  // fireEvent answers false when the page took the event.
-  expect(fireEvent.dragOver(column('To do'))).toBe(true)
-  fireEvent.drop(column('To do'))
+  expect(column('Done').textContent).toContain('Mark done')
+  expect(column('Doing').getAttribute('data-drop')).toBeNull()
+  expect(column('To do').getAttribute('data-drop')).toBe('no')
+  expect(column('To do').textContent).toContain('doesn’t go back to To do')
+  letGo('To do')
   expect(posts()).toHaveLength(0)
-  expect(fireEvent.dragOver(column('Done'))).toBe(false)
-  fireEvent.drop(column('Done'))
+  drop('t2', 'Done')
   await waitFor(() => expect(sent()).toEqual([['/api/tasks/t2/actions', 'complete']]))
   expect(column('Done').getAttribute('data-drop')).toBeNull()
 })

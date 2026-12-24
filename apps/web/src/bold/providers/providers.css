@@ -11,8 +11,10 @@
   font-weight: 400;
 }
 
+/* The state ends where the rows of the other cards end. */
 [data-ui='bold'] .bold-engines :is(th, td):last-child {
   padding-right: 0;
+  text-align: right;
 }
 
 [data-ui='bold'] .bold-engines thead th {
@@ -234,6 +236,12 @@
 }
 
 @media (max-width: 600px) {
+  /* A state of three words may take three lines: a box then, no squashed pill. */
+  [data-ui='bold'] .bold-engines .bold-state-chip {
+    border-radius: 12px;
+    text-align: center;
+  }
+
   [data-ui='bold'] :is(.bold-endpoint-facts, .bold-endpoint-actions) {
     grid-column: 1 / -1;
     grid-row: auto;

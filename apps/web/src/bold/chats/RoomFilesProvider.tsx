@@ -1,9 +1,21 @@
 import type { JobResults } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import {
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
 import { useLocation } from 'react-router'
 import { useOptionalStream } from '../../data/query-client.ts'
-import { RoomFilesContext, type RoomFiles } from '../../routes/chat/message-files.ts'
+import {
+  FilesPlaceContext,
+  RoomFilesContext,
+  type RoomFiles,
+} from '../../routes/chat/message-files.ts'
 import { fetchJobResults, jobResultsKey } from '../bold-results-queries.ts'
 import { agentFileLink, chatFileLink, typedLink, viewerLink } from './files-model.ts'
 import { NamedFiles } from './named-files.ts'
@@ -20,6 +32,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { key } = useLocation()
   const place = useRef<string | null>(null)
+  const away = useContext(FilesPlaceContext)
   useLayoutEffect(() => {
     place.current = key
     return () => {
@@ -55,9 +68,9 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
       linkFor(jobId, target, search, loose, there) {
         const results = jobId ? queryClient.getQueryData<JobResults>(jobResultsKey(jobId)) : null
         const job = jobId && results ? { id: jobId, results } : null
-        return chatFileLink(search, target, job, loose, there)
+        return chatFileLink(away ?? search, target, job, loose, there)
       },
-      typedLink: (messageId, block, search) => typedLink(search, messageId, block),
+      typedLink: (messageId, block, search) => typedLink(away ?? search, messageId, block),
       partLink(message, part, previous) {
         const { author, jobId } = message
         if (author.kind !== 'agent') return null
@@ -71,10 +84,14 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
         const own = part.kind === 'document' || part.agentId === author.agentId
         if (jobId && own && !previous) {
           const draft = `draft:${message.id}:${part.kind === 'document' ? part.mediaId : part.path}`
-          return open(`chip:${draft}`, (search) => viewerLink(search, jobId, 'draft', draft))
+          return open(`chip:${draft}`, (search) =>
+            viewerLink(away ?? search, jobId, 'draft', draft),
+          )
         }
         if (part.kind === 'document') return null
-        return open(`chip:${part.agentId}/${part.path}`, (search) => agentFileLink(search, part))
+        return open(`chip:${part.agentId}/${part.path}`, (search) =>
+          agentFileLink(away ?? search, part),
+        )
       },
       async prepare(jobId) {
         if (!jobId) return
@@ -94,7 +111,7 @@ export function RoomFilesProvider({ children }: { children: ReactNode }) {
       },
       placeNow: () => place.current,
     }),
-    [names, queryClient],
+    [away, names, queryClient],
   )
   return <RoomFilesContext value={files}>{children}</RoomFilesContext>
 }

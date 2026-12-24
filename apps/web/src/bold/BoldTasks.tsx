@@ -7,6 +7,7 @@ import { BOARD_PLACES, filterTasks, groupTasks, roomChoices } from './bold-tasks
 import { allTasksQuery } from './room/task-queries.ts'
 import { NewTaskDialog } from './BoldTaskEdit.tsx'
 import { Column } from './BoldTasksCards.tsx'
+import { StopTaskDialog } from './BoldTaskStop.tsx'
 import { TaskPanel } from './BoldTasksPanel.tsx'
 import { Sheet } from './BoldTasksSheet.tsx'
 import { roomName, type Lookup } from './bold-tasks-page-model.ts'
@@ -44,9 +45,15 @@ export function BoldTasksPage() {
   const [agentFilter, setAgentFilter] = useState<string | null>(null)
   const [roomFilter, setRoomFilter] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const drag = useBoardDrag()
-  const mover = useTaskMover()
-  const board = useRef<HTMLDivElement>(null)
+  const [wordsFor, setWordsFor] = useState<string | null>(null)
+  const pick = (id: string | null, words = false) => {
+    setSelectedId(id)
+    setWordsFor(words ? id : null)
+  }
+  const mover = useTaskMover(all, (task) => pick(task.id, true))
+  const board = useRef<HTMLElement>(null)
+  const drag = useBoardDrag(board, all, mover)
+  const { attach, onPointerDown } = drag
 
   const roomIds = useMemo(() => roomChoices(all), [all])
   const activeRoom = roomFilter !== null && roomIds.includes(roomFilter) ? roomFilter : null
@@ -54,7 +61,7 @@ export function BoldTasksPage() {
     () => filterTasks(all, { agent: agentFilter, room: activeRoom }),
     [all, agentFilter, activeRoom],
   )
-  const grouped = useMemo(() => groupTasks(visible), [visible])
+  const grouped = groupTasks(visible, mover.placeOf)
   const waiting = grouped.needs_you.length
   const selected = selectedId ? (all.find((task) => task.id === selectedId) ?? null) : null
   const loading = tasksState.status === 'pending' && !tasksState.data
@@ -100,7 +107,8 @@ export function BoldTasksPage() {
           </button>
         </div>
         <p className="bold-lede">
-          Every job the team has, across all chats. Drag a card to move it, or use its menu.
+          Every job the team has, across all chats. Drag a card to move it (on a touch screen hold
+          it first), or use its menu.
         </p>
       </header>
 
@@ -112,7 +120,7 @@ export function BoldTasksPage() {
           onClose={() => setMaking(false)}
           onCreated={(made) => {
             setMaking(false)
-            setSelectedId(made.id)
+            pick(made.id)
             setCreatedNote(
               made.startFailed
                 ? `Created “${made.title}”. It couldn’t start yet: move it to Doing to try again.`
@@ -146,7 +154,7 @@ export function BoldTasksPage() {
       )}
 
       {tasksState.data && (
-        <div className="bold-tb-board" ref={board}>
+        <div className="bold-tb-board" ref={attach} onPointerDown={onPointerDown}>
           {BOARD_PLACES.map(({ id, title }) => (
             <Column
               key={id}
@@ -161,27 +169,29 @@ export function BoldTasksPage() {
               lookup={lookup}
               mover={mover}
               drag={drag}
-              onPick={setSelectedId}
+              onPick={pick}
             />
           ))}
         </div>
       )}
       {selected && (
-        <Sheet side={!phone} onClose={() => setSelectedId(null)}>
+        <Sheet side={!phone} onClose={() => pick(null)}>
           <TaskPanel
             key={selected.id}
             task={selected}
             tasks={all}
             lookup={lookup}
             mover={mover}
-            onClose={() => setSelectedId(null)}
+            words={wordsFor === selected.id}
+            onClose={() => pick(null)}
             onArchived={() => {
               setArchivedIds((ids) => [...ids, selected.id])
-              setSelectedId(null)
+              pick(null)
             }}
           />
         </Sheet>
       )}
+      {mover.asking && <StopTaskDialog {...mover.asking} onAnswer={mover.answer} />}
     </div>
   )
 }

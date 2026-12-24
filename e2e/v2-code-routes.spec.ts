@@ -1,7 +1,8 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 
 // RT.U4-9: Code behind the running server, in plain fake mode. Files work; what needs a box says so, and nothing hangs.
+const button = (page: Page) => page.getByRole('button', { name: 'Git', exact: true })
 const SENTENCE = 'Score has no sandbox in its fake mode.'
 
 test('from the rail to a file of an agent, saved, and one sentence where a box is needed', async ({
@@ -14,6 +15,7 @@ test('from the rail to a file of an agent, saved, and one sentence where a box i
     .getByRole('button', { name: 'Code', exact: true })
     .click()
   await expect(page).toHaveURL(/\/b\/code$/)
+  await button(page).click()
   await expect(page.getByText(SENTENCE).first()).toBeVisible()
 
   await page.goto('/b/code/agent%3Areviewer?path=notes%2Ftodo.md&line=2')

@@ -72,6 +72,7 @@ export function TaskPanel({
   tasks,
   lookup,
   mover,
+  words,
   onClose,
   onArchived,
 }: {
@@ -80,6 +81,8 @@ export function TaskPanel({
   tasks: TaskSummary[]
   lookup: Lookup
   mover: TaskMover
+  /** Opened to say what should change. */
+  words: boolean
   onClose: () => void
   onArchived: () => void
 }) {
@@ -168,7 +171,7 @@ export function TaskPanel({
           <span style={{ width: `${percent}%` }} />
         </span>
       )}
-      <NeedsBlock task={task} detail={detail} chat={chat} mover={mover} />
+      <NeedsBlock task={task} detail={detail} chat={chat} mover={mover} words={words} />
       <TaskMoves task={task} mover={mover} />
       <section className="bold-tb-section" aria-label="Steps">
         <h3>Steps</h3>

@@ -2,6 +2,7 @@ import {
   CodeCommentListSchema,
   CodeCommentPatchSchema,
   CodeCommentRequestSchema,
+  CodeFolderAgentsSchema,
   CodePresenceSchema,
   CodeReviewListSchema,
   CodeReviewRequestSchema,
@@ -13,6 +14,7 @@ import { opened, type CodeComments } from '../code/comments.ts'
 import type { CodeFolders } from '../code/folders.ts'
 import type { CodePresenceReader } from '../code/presence.ts'
 import type { CodeReviews } from '../code/reviews.ts'
+import type { CodeScreen } from '../code/screen.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { codeRoutes } from './code-guard.ts'
 import { answering } from './folder-files.ts'
@@ -24,7 +26,7 @@ const CommentParams = RefParams.extend({ id: z.string().min(1).max(100) })
 const ANSWER_MAX_BYTES = 192 * 1024
 const CommentsQuery = z.object({ path: z.string().min(1).max(4096).optional() })
 
-/** Comments on lines, who is in a file, and reviews (contract §30). Reading needs a paired browser too. */
+/** Comments on lines, who can be asked, who is in a file, and reviews (contract §30). Reading needs a paired browser too. */
 export function registerCodeCommentRoutes(
   app: FastifyInstance,
   deps: {
@@ -33,10 +35,11 @@ export function registerCodeCommentRoutes(
     comments: CodeComments
     presence: CodePresenceReader
     reviews: CodeReviews
+    screen: Pick<CodeScreen, 'agents'>
     clock?: () => number
   },
 ): void {
-  const { db, folders, comments, presence, reviews, clock = Date.now } = deps
+  const { db, folders, comments, presence, reviews, screen, clock = Date.now } = deps
   codeRoutes(app, (scope) => {
     const once = requestIdempotency(db, clock, ANSWER_MAX_BYTES)
     const base = '/api/code/folders/:ref'
@@ -45,6 +48,11 @@ export function registerCodeCommentRoutes(
       const { ref } = RefParams.parse(request.params)
       const folder = opened(await folders.openFiles(ref))
       return CodePresenceSchema.parse({ agents: await presence.whoIsIn(folder, clock()) })
+    })
+
+    scope.get(`${base}/agents`, async (request) => {
+      const { ref } = RefParams.parse(request.params)
+      return CodeFolderAgentsSchema.parse(await screen.agents(ref))
     })
 
     scope.get(

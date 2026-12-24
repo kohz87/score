@@ -43,7 +43,7 @@ function everyRoute() {
     ...{ db, folders: part('folders'), changed: part('changed'), commands: part('commands') },
     ...{ asks: part('asks'), git: part('git'), remote: part('remote') },
     ...{ comments: part('comments'), presence: part('presence'), reviews: part('reviews') },
-    changes: part('changes'),
+    ...{ changes: part('changes'), screen: part('screen') },
   }
   registerCodeChangesRoutes(app, deps)
   registerCodeFileRoutes(app, deps)

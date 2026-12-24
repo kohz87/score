@@ -1,5 +1,5 @@
 import { rmSync } from 'node:fs'
-import { roomWorkspacePathFor } from '../../domain/workspaces.ts'
+import { turnFolder } from '../../domain/turn-folder.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
 import { spawnCli, SpawnRecordError, type CliRun, type StopReason } from './process.ts'
 import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
@@ -24,21 +24,22 @@ interface AttemptLaunchInput {
 }
 
 export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
-  protected roomOf(turnId: string): string | null {
-    const row = this.deps.db.sqlite
-      .prepare('SELECT room_id FROM message_runs WHERE turn_id = ?')
-      .get(turnId) as { room_id: string } | undefined
-    return row?.room_id ?? null
-  }
-
   /**
-   * 3.20.0 (shared workspaces): the folder a chat turn of this agent works in. The room's workspace when the room has one
-   * AND this agent is assigned to it, else the agent's own folder. It only names a folder: both callers (admission and
-   * launch) run the result through `checkRoot`, so a coding agent never starts in a folder that failed the root policy.
+   * The folder a chat turn of this agent works in: the one the person had open in Code when they wrote (RT.U4-13), else the
+   * room's project (3.20.0), each only while the agent is in that project, else the agent's own. Null: the message is about a
+   * project that the agent is no longer in, and in another folder it would be about other files. It only names a folder: both
+   * callers (admission and launch) run the result through `checkRoot`.
    */
-  protected workspaceFor(agent: StoredCodingAgent, roomId: string | null): string {
-    if (roomId === null) return agent.workspace
-    return roomWorkspacePathFor(this.deps.db.sqlite, roomId, agent.id) ?? agent.workspace
+  protected workspaceFor(agent: StoredCodingAgent, turnId: string): string | null {
+    const { sqlite } = this.deps.db
+    const turn = sqlite
+      .prepare('SELECT room_id, parent_message_id FROM message_runs WHERE turn_id = ?')
+      .get(turnId) as { room_id: string; parent_message_id: string } | undefined
+    if (!turn) return agent.workspace
+    const folder = turnFolder(sqlite, {
+      ...{ agentId: agent.id, roomId: turn.room_id, messageId: turn.parent_message_id },
+    })
+    return 'left' in folder ? null : (folder.path ?? agent.workspace)
   }
 
   protected jobOf(turnId: string): string | null {

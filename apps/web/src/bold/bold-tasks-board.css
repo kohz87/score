@@ -83,6 +83,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+  position: relative;
   min-width: 0;
   min-height: 240px;
   padding: var(--s3);
@@ -101,7 +102,44 @@
   text-wrap: balance;
 }
 
-/* A dragged card may land here; elsewhere nothing answers. */
+/* While a card is held: the board scrolls with it instead of from column to column. */
+[data-ui='bold'] .bold-tb-board[data-holding] {
+  scroll-snap-type: none;
+  cursor: grabbing;
+}
+
+/* What a column says to the held card, over its cards so that nothing moves; in sight however far the page is scrolled
+   (`--said-top`, card-lift-dom.ts). */
+[data-ui='bold'] .bold-tb-col > .bold-tb-drop {
+  position: absolute;
+  top: var(--said-top, 44px);
+  left: var(--s3);
+  right: var(--s3);
+  z-index: 2;
+  /* As high as a card's title, so that it hides one whole and cuts none in two. */
+  min-height: 52px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink2);
+  font-size: 13px;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+[data-ui='bold'] .bold-tb-col:is([data-drop='open'], [data-drop='over']) > .bold-tb-drop {
+  background: var(--ink);
+  color: var(--panel);
+  font-weight: 600;
+}
+
+/* A dragged card may land here; the others say why not. */
 [data-ui='bold'] .bold-tb-col[data-drop='open'] {
   border-color: var(--faint);
   border-style: dashed;

@@ -23,6 +23,8 @@ export const TASK_MOVES = [
   'unblock',
   'request_review',
   'request_changes',
+  'reopen',
+  'restart',
   'complete',
   'archive',
   'park',
@@ -40,7 +42,12 @@ export interface TaskFacts {
 }
 
 /** Moves by which somebody asks for the work: the task is wanted from then on, even while it waits for others. */
-export const STARTS: ReadonlySet<TaskMove> = new Set(['start', 'unblock', 'request_changes'])
+export const STARTS: ReadonlySet<TaskMove> = new Set([
+  'start',
+  'unblock',
+  'request_changes',
+  'restart',
+])
 
 type Next = TaskState | null | ((facts: TaskFacts) => TaskState | null)
 
@@ -57,6 +64,8 @@ const none: Record<TaskMove, null> = {
   unblock: null,
   request_review: null,
   request_changes: null,
+  reopen: null,
+  restart: null,
   complete: null,
   archive: null,
   park: null,
@@ -93,11 +102,20 @@ const TABLE: Record<TaskState, Record<TaskMove, Next>> = {
     ...put,
     request_review: null,
     request_changes: started,
+    reopen: 'todo',
     depend: 'review',
     free: 'review',
   },
-  blocked: { ...put, block: null, unblock: started, depend: 'blocked', free: 'blocked' },
-  done: { ...none, archive: 'archived' },
+  blocked: {
+    ...put,
+    block: null,
+    unblock: started,
+    reopen: 'todo',
+    depend: 'blocked',
+    free: 'blocked',
+  },
+  // Two moves of their own, so that a create or a start that is sent again never runs done work twice.
+  done: { ...none, archive: 'archived', reopen: 'todo', restart: started },
   archived: none,
 }
 
@@ -137,6 +155,8 @@ export function refusal(from: TaskState, move: TaskMove): string {
     return move === 'start' || move === 'begin'
       ? 'This task is already being worked on.'
       : 'Stop the run first.'
+  if (move === 'restart') return 'This task isn’t done.'
+  if (move === 'reopen') return 'This task is in To do already.'
   if (move === 'unblock') return 'This task isn’t blocked.'
   if (move === 'park') return 'This task isn’t waiting to start.'
   if (from === 'blocked')
@@ -147,3 +167,26 @@ export function refusal(from: TaskState, move: TaskMove): string {
     return 'This task waits for you to look at it.'
   return 'That isn’t possible for this task right now.'
 }
+
+/** What the activity says of each move. */
+export const SAYS: Record<TaskMove, string> = {
+  start: 'Started',
+  begin: 'Work began',
+  finish: 'Finished',
+  fail: 'The work ended without a result',
+  block: 'Blocked',
+  unblock: 'Unblocked',
+  request_review: 'Put up for review',
+  request_changes: 'Changes requested',
+  reopen: 'Reopened',
+  restart: 'Reopened and started',
+  complete: 'Marked done',
+  archive: 'Archived',
+  park: 'Paused',
+  unpark: 'Resumed',
+  depend: 'Waits for another task',
+  free: 'Nothing it waits for is open',
+}
+/** What the task's activity says of a move nobody added words to. */
+export const saidOf = (from: TaskState, move: TaskMove): string =>
+  move === 'reopen' && from === 'blocked' ? 'Put back in To do' : SAYS[move]

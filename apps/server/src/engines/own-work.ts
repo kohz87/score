@@ -6,6 +6,7 @@ import {
   TaskSummarySchema,
   type Engine,
   type RepeatingJob,
+  type TaskColumn,
 } from '@score/contract'
 import { z } from 'zod'
 import { appsRenewedBy } from '../apps/store.ts'
@@ -25,15 +26,17 @@ import {
   removeRepeating,
 } from '../domain/repeating/store.ts'
 import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
-import { taskAction } from '../domain/score-tasks/actions.ts'
+import { assertStillIn, taskAction } from '../domain/score-tasks/actions.ts'
 import { getTask, listTasks, readTaskRow } from '../domain/score-tasks/rows.ts'
+import { stopTask } from '../domain/score-tasks/stop.ts'
 import { createTask, patchTask } from '../domain/score-tasks/store.ts'
 import { forgetWaiting, refreshWaiting } from '../domain/score-tasks/waiting.ts'
 import { HttpError } from '../errors.ts'
-import type { HermesPort } from '../hermes/index.ts'
+import { hermesTaskAction, type HermesPort } from '../hermes/index.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { capabilitiesOf, isRemovedAgent, runtimeOfAgent } from './engine-of.ts'
 import { engineLabel } from './labels.ts'
+import type { EnginePort } from './port.ts'
 
 // The way in to Score's own tasks and repeating jobs (RT.R5-6). Everything that makes or changes one calls the port; the
 // composite answers these members here, so the callers didn't change. An id says whose it is: `st_…` and `rj_…` are Score's,
@@ -59,7 +62,8 @@ export interface OwnWorkDeps {
   db: ScoreDb
   ingest: Pick<Ingest, 'submit'>
   /** The guarded port. Without the members that make something in Hermes: nothing here may call them. */
-  guarded: Omit<HermesPort, 'createTask' | 'createRoutine' | 'moveRoutine'>
+  guarded: Omit<HermesPort, 'createTask' | 'createRoutine' | 'moveRoutine'> &
+    Pick<EnginePort, 'engines'>
   /** Everything a Hermes job has, for its copy. */
   source: Pick<HermesSource, 'jobs'>
   engineOf(this: void, agentId: string): Engine | null
@@ -228,6 +232,21 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
     return made[0]!
   }
 
+  /** Stored before an engine hears of it, so a turn that ends meanwhile hands nothing on. The task moves when all has ended. */
+  async function stop(id: string, from: TaskColumn | undefined): Promise<{ hermesStatus: string }> {
+    const running = await write((sqlite, now) => {
+      assertStillIn(sqlite, id, from, now)
+      const stopped = stopTask(sqlite, id, now)
+      return { value: stopped.running, drafts: stopped.drafts }
+    })
+    const answers = await Promise.allSettled(
+      running.map(async (run) => guarded.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
+    )
+    const failed = answers.find((answer) => answer.status === 'rejected')
+    if (failed) throw failed.reason
+    return { hermesStatus: db.read((sqlite) => readTaskRow(sqlite, id)?.status) ?? 'archived' }
+  }
+
   /** Hermes' list, checked. It may hold copies of Score's rows, which are left out. */
   async function ofHermes<T extends { id: string }>(
     read: () => Promise<T[]>,
@@ -324,9 +343,12 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       })
     },
     async taskAction(req) {
-      if (!isScoreTask(req.taskId)) return guarded.taskAction(req)
+      const { taskId, action, from } = req
+      if (!isScoreTask(taskId))
+        return guarded.taskAction({ ...req, action: hermesTaskAction(action) })
+      if (action === 'stop') return stop(taskId, from)
       return write((sqlite, now) => {
-        const { answer, drafts } = taskAction(sqlite, req, now)
+        const { answer, drafts } = taskAction(sqlite, { ...req, action }, now)
         return { value: { hermesStatus: answer.hermesStatus }, drafts }
       })
     },

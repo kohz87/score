@@ -21,7 +21,7 @@ export function finishedTasks(
 ): (KanbanTaskFact & { title: string })[] {
   const lines = sqlite.prepare(
     `SELECT n, kind, at FROM score_task_activity
-     WHERE task_id = ? AND kind IN ('finish', 'request_review', 'request_changes', 'complete') ORDER BY n`,
+     WHERE task_id = ? AND kind IN ('finish', 'request_review', 'request_changes', 'complete', 'reopen') ORDER BY n`,
   )
   return z
     .array(Row)
@@ -44,7 +44,12 @@ export function finishedTasks(
           const event = (name: string) => [{ id: n, kind: name, at: Date.parse(at), actor: null }]
           if (kind === 'complete') return event('completed')
           if (kind === 'request_changes') return event('changes_requested')
-          return ['complete', 'request_changes'].includes(said[index + 1]?.kind ?? '')
+          // Put back in To do instead of taken: sent back too. What was blocked or taken before is only opened again.
+          if (kind === 'reopen')
+            return ['finish', 'request_review'].includes(said[index - 1]?.kind ?? '')
+              ? event('changes_requested')
+              : []
+          return ['complete', 'request_changes', 'reopen'].includes(said[index + 1]?.kind ?? '')
             ? event('review_requested')
             : []
         }),

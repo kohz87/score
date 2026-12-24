@@ -1,3 +1,4 @@
+import type { TaskColumn } from '@score/contract'
 import { stageAction, turnById } from '../../src/domain/exchanges/actions.ts'
 import { endJob } from '../../src/domain/exchanges/decisions.ts'
 import { stopTurns, TurnToStopSchema } from '../../src/domain/exchanges/exchange-stops.ts'
@@ -101,8 +102,8 @@ export function taskWorld() {
             tick(),
           ).task,
       ),
-    act: (taskId: string, action: TaskActionName, text?: string) =>
-      db.tx((sqlite) => taskAction(sqlite, { taskId, action, text }, tick())),
+    act: (taskId: string, action: TaskActionName, text?: string, from?: TaskColumn) =>
+      db.tx((sqlite) => taskAction(sqlite, { taskId, action, text, from }, tick())),
     task: (id: string): TaskRow => readTaskRow(db.sqlite, id)!,
     status: (id: string) => readTaskRow(db.sqlite, id)!.status,
     tasks: () =>

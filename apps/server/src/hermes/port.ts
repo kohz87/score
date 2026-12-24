@@ -5,8 +5,10 @@ import {
   ApprovalSchema,
   type SystemStatus,
   AgentIdSchema,
+  TASK_OWN_ACTIONS,
   TaskColumnSchema,
   TaskStepSchema,
+  type TaskOwnAction,
   type TaskSummary,
 } from '@score/contract'
 import { z } from 'zod'
@@ -18,6 +20,7 @@ import type {
 } from '@score/contract'
 import type { RewindBroker } from './bridge/rewind-broker.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { HttpError } from '../errors.ts'
 import type { ServerPort } from '../engines/port.ts'
 import type { IngestResult, Observation } from '../hub/ingest.ts'
 
@@ -47,7 +50,10 @@ export const TaskActionRequestSchema = z
       'complete',
       'archive',
       'comment',
+      ...TASK_OWN_ACTIONS,
     ]),
+    /** The column the person saw the task in; a Score task that has left it isn't moved. */
+    from: TaskColumnSchema.optional(),
     text: z
       .string()
       .max(2000)
@@ -62,6 +68,15 @@ export const TaskActionRequestSchema = z
   })
   .refine((req) => req.action !== 'comment' || Boolean(req.text?.trim()))
   .refine((req) => req.author === undefined || req.action === 'comment')
+
+export type TaskActionRequest = z.infer<typeof TaskActionRequestSchema>
+export type HermesTaskAction = Exclude<TaskActionRequest['action'], TaskOwnAction>
+/** Refuses what Hermes' board has no word for. */
+export function hermesTaskAction(action: TaskActionRequest['action']): HermesTaskAction {
+  if (action === 'reopen' || action === 'restart' || action === 'stop')
+    throw new HttpError(409, 'conflict', 'Hermes keeps this task, and its board can’t do that.')
+  return action
+}
 
 const InputTextSchema = z.string().refine((value) => !value.includes('\0'))
 const StepTextSchema = InputTextSchema.refine((value) => !/[\r\n]/.test(value))

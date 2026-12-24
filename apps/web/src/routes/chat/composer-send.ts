@@ -11,14 +11,20 @@ import {
   withoutMessage,
   type SlashCommand,
 } from './composer-model.ts'
-import type { LiveDraft, Notice, Snapshot, TopicCommands } from './composer-types.ts'
+import type { GoesAlong, LiveDraft, Notice, Snapshot, TopicCommands } from './composer-types.ts'
 import { localCommandMenu, parseLocalCommand } from './context-meter.ts'
 import type { MessagePageData } from './queries.ts'
 import { sendFailure } from './send-failure.ts'
 
 type LocalCommand = NonNullable<ReturnType<typeof parseLocalCommand>>
 
+/** `force`: once more after the job was opened again. `words`: these, and not what is being written. */
+export type Send = (force?: boolean, words?: string) => Promise<void>
+/** The message of the last press. The same one once more keeps its key and what went along with it. */
+export type SentOnce = { signature: string; key: string; along: GoesAlong | null }
+
 export type ComposerSendInput = {
+  goesAlong?: () => GoesAlong | null
   roomId: string
   roomMode: boolean
   draftScope?: string
@@ -45,13 +51,13 @@ export type ComposerSendInput = {
   setAttachments: Dispatch<SetStateAction<Attachment[]>>
   setPending: Dispatch<SetStateAction<boolean>>
   setNotice: Dispatch<SetStateAction<Notice | null>>
-  sendKey: { current: { signature: string; key: string } | null }
+  sendKey: { current: SentOnce | null }
   roomMessagesKey: QueryKey
   queryClient: QueryClient
   commands: SlashCommand[] | undefined
   runLocalCommand: (command: LocalCommand) => Promise<void>
   saveSentToKnowledge: (sent: Attachment[]) => Promise<void>
-  latestSend: { current: (force?: boolean) => Promise<void> }
+  latestSend: { current: Send }
   mounted: { current: boolean }
   live: { current: LiveDraft }
   /** From `useOnItsWay`. */
@@ -76,6 +82,7 @@ export function useComposerSend({
   hold,
   orchestrate,
   topicCommands,
+  goesAlong,
   addressee,
   codingAgent,
   references,
@@ -105,11 +112,13 @@ export function useComposerSend({
   onItsWay,
   textarea,
 }: ComposerSendInput) {
-  return async function send(force = false) {
-    const body = text.trim()
+  return async function send(force = false, words?: string) {
+    const body = (words ?? text).trim()
     // Reopen resends through the closure captured before the failed send; only that retry may bypass its stale
     // `pending` flag (the request it belonged to has already failed).
     if (!body || hold || (pending && !force) || uploading) return
+    // Now, before anything is waited for: the person may look at another file meanwhile.
+    const along = force ? (sendKey.current?.along ?? null) : (goesAlong?.() ?? null)
     const orchestration = orchestrate ? /^\/orchestrate(?:\s+([\s\S]*))?$/i.exec(body) : null
     if (orchestrate && orchestration) {
       setText('')
@@ -166,7 +175,7 @@ export function useComposerSend({
         return
       }
     }
-    const sent = attachments
+    const sent = words === undefined ? attachments : []
     let sentJobId = jobId
     if (resolveJob) {
       setPending(true)
@@ -188,10 +197,12 @@ export function useComposerSend({
       ...(references.length
         ? { refs: references.map((reference) => ({ jobId: reference.jobId })) }
         : {}),
+      ...(along ? { code: along.request } : {}),
     }
     // A retry of the same payload reuses its key, so a lost response cannot post twice.
     const signature = JSON.stringify(payload)
-    if (sendKey.current?.signature !== signature) sendKey.current = { signature, key: newId() }
+    if (sendKey.current?.signature !== signature)
+      sendKey.current = { signature, key: newId(), along }
     const key = sendKey.current.key
     const temporary = `pending-${key}`
     const queryKey = roomMessagesKey
@@ -201,7 +212,7 @@ export function useComposerSend({
     }
     setPending(true)
     setNotice(null)
-    onItsWay.current = text
+    if (words === undefined) onItsWay.current = text
     update((data) =>
       withMessage(data, {
         id: temporary,
@@ -209,7 +220,7 @@ export function useComposerSend({
         author: { kind: 'you' },
         to,
         ...(sentJobId ? { jobId: sentJobId } : {}),
-        parts: [{ kind: 'text', text: body }, ...sent.map(toPart)],
+        parts: [{ kind: 'text', text: body }, ...(along ? [along.part] : []), ...sent.map(toPart)],
         createdAt: new Date().toISOString(),
         streaming: false,
         refs: [],
@@ -227,13 +238,13 @@ export function useComposerSend({
       sendKey.current = null
       void saveSentToKnowledge(sent)
       onSent?.()
-      if (!mounted.current) {
+      if (!mounted.current && words === undefined) {
         // The composer moved to another conversation mid-send: only drop the stored draft if it is still what we sent.
         if (loadDraft(draftScope ?? roomId).trim() === body) saveDraft(draftScope ?? roomId, '')
         return
       }
       // Keep whatever was typed or attached while the request was in flight.
-      if (live.current.text.trim() === body) {
+      if (words === undefined && live.current.text.trim() === body) {
         setText('')
         setCaret(0)
       } else if (onItsWay.current !== null) {
@@ -273,7 +284,7 @@ export function useComposerSend({
                       return
                     }
                     setPending(false)
-                    await latestSend.current(true)
+                    await latestSend.current(true, words)
                   })()
                 }
               : undefined,
@@ -283,7 +294,7 @@ export function useComposerSend({
       onItsWay.current = null
       if (mounted.current) {
         setPending(false)
-        textarea.current?.focus()
+        if (words === undefined) textarea.current?.focus()
       }
     }
   }
