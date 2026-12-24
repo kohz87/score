@@ -279,7 +279,7 @@ type RunSummary = {
   tokens: { input: number; output: number } | null
   costUsd: number | null
   runtime?: Runtime /* PLAN 7.2; absent = 'hermes' */
-  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null */
+  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null. `costUsd` is this run's share: the CLI says the total of its session (RT.U1-36) */
   refs: Ref[]
   gaps: { from: string; to: string | null; reason: string }[] /* unrecoverable intervals */
 }
@@ -958,7 +958,8 @@ null; number; count; hiddenCount; rewound; skipped; createdAt }`: `number` of `c
   edits (the correction itself was edited again). `404` unknown room or anchor.
 - **S** `GET /api/agents/:agentId/context` → `AgentContext` `{ model: string | null; tokens: { input; output } | null;
 costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of the agent's latest finished or running run
-  with usage and the model's context window when Hermes's model options carry one (else `null`). `404` unknown agent.
+  with usage and the model's context window when Hermes's model options carry one (else `null`). A coding agent's `tokens` is `null`: its program says what a turn or a
+  session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
 autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the context meter and its popover show for one room
@@ -1407,7 +1408,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
   shown for the person to run in their own terminal.
 - `GET /api/agents/:agentId/history?q=&outcome=&cursor=` → `AgentHistoryPage` `{ items: { runId; title; origin; outcome:
 'completed' | 'failed' | 'stopped' | 'interrupted' | 'waiting' | 'running' | 'unknown'; startedAt; durationSec: number | null; model: string | null;
-costUsd: number | null; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
+costUsd: number | null; apiPrice?: { usd: number | null; atMost?: true } /* RT.U1-36: a coding agent's run with tokens, at API prices (section 9); a gauge beside `costUsd` */; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
   Score's own runs for the agent (all origins), newest first, 50 per page; the cursor is an offset. `outcome` filters,
   `q` matches task/brief title and model. `stopped` is a cancelled run; `interrupted` is a reclaimed attempt (not proof the
   worker stopped); `unknown` is any status Score does not recognise (never shown as running). Replay opens `/watch/:agentId?from=<replaySeq>`.
@@ -1614,7 +1615,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       firstPassRate: number | null
       medianTaskSec: number | null
       spendUsd: number | null
-      spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
+      spendEstimated?: boolean /* an amount in it was counted from tokens and list prices */
       spendExcluded?: AgentId[] /* 7.2: agents of another engine than Hermes without any amount; left out, never counted as 0 */
       spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
       spendOpenRuns?: number /* RT.R2: runs still open without an amount so far; not in spendUsd */
@@ -1642,7 +1643,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendBasis?: CostKind /* 7.2: agents of every engine but Hermes (absent = Hermes, or no run in the range) */
       spendUnknownRuns?: number /* RT.R2 */
       spendOpenRuns?: number /* RT.R2 */
-      runtime?: Runtime /* 7.2: the agent's own engine; absent as spendBasis is */
+      runtime?: Runtime /* 7.2: the agent's own engine; absent for Hermes, or without a run in the range */
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
@@ -1659,7 +1660,26 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       model: string | null /* null, last: what of totals.spendUsd belongs to no known model */
       spendUsd: number
       estimated?: true
+      atApiPrices?: true /* RT.U1-36: a row of its own for what coding agents used of the model; in no total */
+      atMost?: true
     }[] /* U1-32: the dearest first; absent when Score knows the model of nothing */
+    codingAgents?: {
+      usd: number | null /* the sum of the rows; null: nothing has a price, never 0 */
+      atMost?: true
+      rows: {
+        agentId
+        runtime: CodingRuntime
+        runs: number
+        tokensIn: number /* all of it, the cached share included */
+        tokensCached: number | null /* as far as the program said it */
+        tokensOut: number
+        usd: number | null
+        atMost?: true
+        noTokenRuns?: number /* over, without a word on tokens */
+        openRuns?: number /* still open, without tokens so far */
+      }[] /* one for each agent and program, the largest amount first */
+      noPrice?: { model: string | null; runs: number }[] /* tokens without a price; null: nothing says which model */
+    } /* RT.U1-36: only with a run of a coding agent in the range */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1674,6 +1694,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendUnknownRuns?: number /* these three as in `byAgent` and `totals`, for that day */
       spendOpenRuns?: number
       spendEstimated?: true
+      codingUsd?: number /* RT.U1-36: that day's runs of coding agents at API prices, beside `spendUsd` */
+      codingAtMost?: true
     }[] /* 5.29: last 30 local days, any range */
     approvals: {
       asked: number
@@ -1691,8 +1713,12 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `workingSec` = merged proven intervals), never in `totals`, `byAgent`, `trend` or spend. Copies from an earlier history of the same source
   are counted once. Session spend is unchanged and stays per session. The CSV has the same per-agent `Runs` and, when `unattributed`
   exists, a last row `Unknown agent` with its run count. Its columns: Agent, Finished, Runs, Median time (min), First-time pass (%),
-  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and, last, `Runs still open without a cost`
-  (`spendOpenRuns`).
+  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and `Runs still open without a cost`
+  (`spendOpenRuns`). Last, since RT.U1-36, for coding agents: `Program`, `Tokens in`, `Of which cached`, `Tokens out`,
+  `At API prices (USD)` (empty without a price) and `At most` (`yes`). A second program of one agent has a further row with only its name
+  and these.
+  Tasks of Score's own board count as Hermes' do, here and in the journey, each once: a copy of a task that Hermes finished itself stays
+  out. Its work was reviewed when somebody took it or sent it back after an agent handed it in.
   Definitions (from Hermes Kanban history, read-only): a task is finished when `completed_at` falls in the range (day
   buckets in the server's time zone); task time = created → completed; reviewed = had `review_requested`, first pass =
   reviewed and never `changes_requested` (null when nothing was reviewed). Time split per agent (integer %, sum 100):
@@ -1711,26 +1737,33 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   - `spendOpenRuns`: runs still open (queued, running or waiting) without an amount so far. They are not unknown.
   - Both are left out when 0. With no known amount and either of them, the agent's `spendUsd` is null, never 0.
 
-  **Coding and Score agents (7.2, RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
-  `estimated` when any amount is an API-price equivalent (Claude Code; also `totals.spendEstimated`), `reported` when all amounts
+  **Score agents (RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
+  `estimated` when any amount was counted from tokens and list prices (also `totals.spendEstimated`), `reported` when all amounts
   are what was charged, and `unknown` when no run has an amount: `spendUsd` is then null and the agent is listed in
-  `totals.spendExcluded` and left out of the total (not counted as 0). Codex often reports tokens only, but a Codex row carries an
-  amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
+  `totals.spendExcluded` and left out of the total (not counted as 0). An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Coding agents at API prices (RT.U1-36).** They work on the person's plan, so nothing of theirs is spend: an agent that only ran its
+  program has `spendUsd: null` and none of the spend fields. `codingAgents` has their tokens times the API price of the model: the
+  vendor's price in the price list in use when the report is read, else a price a person typed for a model of that name. Prices that
+  hold only above some length of a call can't be told from a run's total, so the plain price counts. `atMost`: the cached share or its
+  price isn't known, and all of the input counts at the highest price it can have. Everything here is a gauge. It is in none of the
+  `spend` fields, and no spending limit reads it: those go on counting `costUsd` of a run (the run's share of what Claude Code says its session cost).
 
   **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
   Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
   `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
   each after the agents, the questions under `Runs`.
 
-  **By model (U1-32).** `byModel` has the model calls of Score agents, the runs of coding agents that name a model, and the questions
-  of apps, each only where its cost is in the spend. Hermes keeps its costs per session and most coding runs name no model: that
-  amount is the row with `model: null`. Not in the CSV.
+  **By model (U1-32).** `byModel` has the model calls of Score agents and the questions of apps, each only where its cost is in the spend.
+  Hermes keeps its costs per session: that amount is the row with `model: null`. What coding agents used of a model is a row of its own
+  with `atApiPrices`. Not in the CSV.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
-  never recorded a cache token (a provider without caching is not a 0% hit rate). The total is over the agents that report;
+  never recorded a cache token (a provider without caching is not a 0% hit rate). A coding agent's is the cached share of
+  its tokens, when every run says it. The total is over the agents that report;
   null when none does. `trend` is always the last 30 local days (oldest first) whatever `range` is: `runs` = runs started
   that day; `spendUsd` = that day's share of Hermes session costs from Score's cost snapshots (the same method as the
   range spend) plus the cost of the other engines' runs that started that day; `null` when nothing of

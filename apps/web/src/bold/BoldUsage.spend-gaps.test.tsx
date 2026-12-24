@@ -29,10 +29,12 @@ async function shown(
   reviewer: Partial<Row>,
   totals: Partial<Reports['totals']>,
   byApp?: Reports['byApp'],
+  unattributed?: Reports['unattributed'],
 ) {
   const base = reportFixture('7d')
   const report = reportFixture('7d', {
     ...(byApp && { byApp }),
+    ...(unattributed && { unattributed }),
     totals: { ...base.totals, ...totals },
     byAgent: [
       { ...base.byAgent[0]!, ...builder },
@@ -67,8 +69,8 @@ async function shown(
     </QueryClientProvider>,
   )
   const numbers = await screen.findByRole('region', { name: 'Usage in numbers' })
-  const figure = screen.getByRole('region', { name: 'Spend by agent' })
-  const table = screen.getByRole('table', { name: 'By agent' })
+  const figure = screen.getByRole('region', { name: 'By agent' })
+  const table = screen.getByRole('table', { name: 'Work by agent' })
   return {
     headline: numbers.querySelector('[data-stat="spend"]')!.textContent,
     figure: [...figure.querySelectorAll('.usage-spend-value')].map((value) => value.textContent),
@@ -92,7 +94,7 @@ test('a partial amount comes with the number of runs that are missing', async ()
     },
     { spendUsd: 0.03, spendUnknownRuns: 10, spendOpenRuns: 1 },
   )
-  expect(page.headline).toBe('Spend$0.0310 runs not known · 1 still running')
+  expect(page.headline).toBe('Billed$0.0310 runs not known · 1 still running')
   const rows = ['$0.02 estimated · 9 runs not known', '$0.01 · 1 run not known · 1 still running']
   expect(page.figure).toEqual(rows)
   expect(page.table).toEqual(rows)
@@ -104,7 +106,7 @@ test('Hermes gives no number, so none is made up, and the known sum is never a d
     { spendUsd: null, spendUnknownRuns: 1 },
     { spendUsd: 0.02, spendUnknownRuns: 10 },
   )
-  expect(page.headline).toBe('Spend$0.02some runs not known')
+  expect(page.headline).toBe('Billed$0.02some runs not known')
   expect(page.table).toEqual(['$0.02 · 9 runs not known', 'some runs not known'])
 })
 
@@ -114,14 +116,14 @@ test('an agent that is only still running is not said to have given no cost', as
     {},
     { spendUsd: 9.3, spendOpenRuns: 1, spendExcluded: ['builder'] },
   )
-  expect(page.headline).toBe('Spend$9.301 still running')
+  expect(page.headline).toBe('Billed$9.301 still running')
   expect(page.table).toEqual(['1 still running', '$9.30'])
   expect(page.note).not.toContain('left out')
 })
 
 test('a complete amount stands alone', async () => {
   const page = await shown({}, {}, {})
-  expect(page.headline).toBe('Spend$41.20where providers report it')
+  expect(page.headline).toBe('Billed$41.20to your API keys')
   expect(page.table).toEqual(['$22.40', '$9.30'])
 })
 
@@ -137,7 +139,7 @@ test('what apps asked has a table of its own, and what isn’t known of it stand
     { ...app, spendUnknownQuestions: 1, spendOpenQuestions: 1 },
     { ...app, appId: 'b', name: 'App: deleted', spendUsd: null, spendUnknownQuestions: 4 },
   ])
-  expect(page.headline).toBe('Spend$41.345 questions of apps not known · 1 still being answered')
+  expect(page.headline).toBe('Billed$41.345 questions of apps not known · 1 still being answered')
   const rows = within(screen.getByRole('table', { name: 'By app' })).getAllByRole('row')
   expect(rows.slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
     [
@@ -164,7 +166,7 @@ test('spend by model stands beside spend by agent, and says what belongs to no k
       money={(usd) => `$${usd}`}
     />,
   )
-  const rows = within(screen.getByRole('list', { name: 'Spend by model' })).getAllByRole('listitem')
+  const rows = within(screen.getByRole('list', { name: 'By model' })).getAllByRole('listitem')
   expect(rows.map((row) => row.textContent)).toEqual([
     'example-large$2',
     'example-small$1 estimated',
@@ -172,3 +174,14 @@ test('spend by model stands beside spend by agent, and says what belongs to no k
   ])
   expect(screen.getByText(/don’t say which model/)).toBeDefined()
 })
+
+test.each([
+  [1, 'Unknown agent: 1 run with no known agent, no confirmed working time.'],
+  [2, 'Unknown agent: 2 runs with no known agent, no confirmed working time.'],
+])(
+  '%s run without a known agent is said in words that fit the number (U1-36)',
+  async (runs, text) => {
+    await shown({}, {}, {}, undefined, { runs, workingSec: 0 })
+    expect(screen.getByText(/^Unknown agent:/).textContent).toBe(text)
+  },
+)

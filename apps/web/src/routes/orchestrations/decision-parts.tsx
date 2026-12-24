@@ -5,13 +5,22 @@ import { describeOrchError } from './orchestration-queries.ts'
 
 // The small parts every decision card and run page shares.
 
-export function AgentChip({ agentId, agents }: { agentId: string; agents: AgentSummary[] }) {
+/** `program={false}`: inside a sentence about the agent, where the name of its program would read as part of its name. */
+export function AgentChip({
+  agentId,
+  agents,
+  program = true,
+}: {
+  agentId: string
+  agents: AgentSummary[]
+  program?: boolean
+}) {
   const agent = agents.find((item) => item.id === agentId)
   return (
     <span className="orch-agent">
       {agent && <AgentGlyph agent={agent} size="xs" describeShape />}
       <span>{agent?.name ?? agentId}</span>
-      <CliBadge runtime={agent?.runtime} />
+      {program && <CliBadge runtime={agent?.runtime} />}
     </span>
   )
 }

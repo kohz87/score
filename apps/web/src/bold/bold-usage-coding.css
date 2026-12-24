@@ -1,0 +1,156 @@
+/* Reports: coding agents at API prices, and tables whose rows open up on a phone (RT.U1-36). */
+.bold-settings-page .usage-coding-total {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.bold-settings-page .usage-rows {
+  font-size: 13px;
+}
+
+.bold-settings-page .usage-rows td {
+  font-variant-numeric: tabular-nums;
+}
+
+.bold-settings-page .usage-coding .usage-rows :is(td, th) {
+  vertical-align: middle;
+}
+
+.bold-settings-page .usage-coding .usage-rows :is(td, th):nth-child(n + 3) {
+  text-align: right;
+}
+
+.bold-settings-page .usage-coding .usage-rows td.usage-coding-bar {
+  width: 24%;
+  padding-left: var(--s6);
+}
+
+.bold-settings-page .usage-coding-bar > span {
+  display: block;
+  height: 10px;
+  border-radius: 999px;
+}
+
+.bold-settings-page .usage-coding .usage-rows thead td {
+  border-top: 0;
+}
+
+.bold-settings-page .usage-coding .usage-note {
+  max-width: none;
+}
+
+.bold-settings-page .usage-coding .usage-note + .usage-note {
+  margin-top: calc(-1 * var(--s2));
+}
+
+@media (max-width: 860px) {
+  .bold-settings-page .usage-rows,
+  .bold-settings-page .usage-rows tbody {
+    display: block;
+  }
+
+  .bold-settings-page .usage-rows thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .bold-settings-page .usage-rows tbody tr {
+    display: block;
+    padding: var(--s3) 0;
+    border-top: 1px solid var(--line);
+  }
+
+  .bold-settings-page .usage-rows tbody tr:first-child {
+    border-top: 0;
+  }
+
+  .bold-settings-page .usage-rows tbody :is(td, th) {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s4);
+    padding: 3px 0;
+    border: 0;
+    text-align: right;
+  }
+
+  .bold-settings-page .usage-rows tbody th {
+    font-size: 14px;
+    text-align: left;
+  }
+
+  .bold-settings-page .usage-rows td[data-l]::before {
+    content: attr(data-l);
+    color: var(--muted);
+  }
+
+  .bold-settings-page .usage-coding .usage-rows td.usage-coding-bar {
+    display: block;
+    width: auto;
+    padding: var(--s2) 0;
+  }
+
+  .bold-settings-page .usage-coding .usage-rows td.usage-coding-bar:empty {
+    display: none;
+  }
+}
+
+/* A day in two parts: what was billed stands on the axis, what coding agents used stands on it. */
+.bold-settings-page .usage-jobs-chart--parts {
+  --coding-part: color-mix(in srgb, var(--ink) 38%, var(--panel));
+}
+
+.bold-settings-page .usage-jobs-chart--parts .usage-jobs-bar {
+  background: var(--ink);
+  opacity: 1;
+}
+
+.bold-settings-page .usage-jobs-chart--parts .usage-jobs-bar--coding {
+  margin-bottom: 2px;
+  border-radius: 4px;
+  background: var(--coding-part);
+}
+
+.bold-settings-page .usage-jobs-chart--parts .usage-jobs-value {
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.bold-settings-page .usage-jobs-value > span {
+  display: block;
+}
+
+.bold-settings-page .usage-day-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: 12px;
+  list-style: none;
+}
+
+.bold-settings-page .usage-day-legend li::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: var(--s2);
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.bold-settings-page .usage-day-legend li:last-child::before {
+  background: var(--coding-part);
+}
+
+/* Two amounts over seven narrow bars would run into each other: only the busiest day keeps them. */
+@media (max-width: 560px) {
+  .bold-settings-page .usage-jobs-chart--parts .usage-jobs-value--other {
+    display: none;
+  }
+}

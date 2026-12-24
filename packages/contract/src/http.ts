@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { RoomProjectSchema } from './conversations.ts'
+import { codingDay, CodingAgentsReportSchema } from './reports-coding.ts'
 import { RoutineSummarySchema } from './routines.ts'
 import {
   AgentIdSchema,
@@ -269,10 +270,15 @@ export const ReportsSchema = z.object({
         model: z.string().min(1).nullable(),
         spendUsd: z.number().nonnegative(),
         estimated: z.literal(true).optional(),
+        /** RT.U1-36: not spent but the tokens of coding agents at API prices, in a row of its own. In no total. */
+        atApiPrices: z.literal(true).optional(),
+        atMost: z.literal(true).optional(),
       }),
     )
     .min(1)
     .optional(),
+  /** RT.U1-36: only with a run of a coding agent in the range. Never in `totals.spendUsd` or a row's `spendUsd`. */
+  codingAgents: CodingAgentsReportSchema.optional(),
   /** 3.10.0: median time to first token and tokens/s per agent over the range; null = no measured run. */
   speedByAgent: z
     .array(
@@ -296,6 +302,7 @@ export const ReportsSchema = z.object({
         spendUnknownRuns: z.int().positive().optional(),
         spendOpenRuns: z.int().positive().optional(),
         spendEstimated: z.literal(true).optional(),
+        ...codingDay,
       }),
     )
     .default([]),

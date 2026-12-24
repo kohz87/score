@@ -5,6 +5,7 @@ import type {
   CodingRuntime,
   CodingSignedIn,
 } from '@score/contract'
+import type { TokenCount } from '../../domain/coding-count.ts'
 
 /**
  * What a driver makes of one CLI stream line. Drivers are the only code that knows a CLI's flags and event shapes
@@ -52,7 +53,12 @@ export type CodingEvent =
       kind: 'usage'
       inputTokens: number
       outputTokens: number
+      /** The total of the CLI's session so far. */
       costUsd?: number
+      /** The same for each model, with the cached share (RT.U1-36); left out when the CLI gave no count. */
+      counts?: TokenCount[]
+      /** The counts are totals of the CLI's session so far, not of this turn. */
+      ofSession?: true
       /** The CLI's own time to first token (Claude Code's `ttft_ms`). */
       ttftMs?: number
     }

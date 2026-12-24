@@ -1,4 +1,5 @@
 import { endRunningSubagentsOf } from '../../domain/subagent-rows.ts'
+import { keepCodingTokens } from '../../domain/coding-tokens.ts'
 import { completeRunMessage } from '../../domain/message-runs.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
@@ -51,20 +52,20 @@ export function terminalObservation(
       const stoppedSubagents = translation.subagentJobId
         ? endRunningSubagentsOf(sqlite, translation.subagentJobId, agentId, now)
         : []
+      // The program said the totals of its session. What `runs` keeps, and limits and speeds are told from, is this run's share.
+      const share = usage ? keepCodingTokens(sqlite, runId, usage) : null
+      // A session's one count, of no named model, is what `input` and `output` are too; Claude Code has those for the turn.
+      const [only] = share?.counts ?? []
+      const own = usage?.ofSession && only?.model === null ? only : usage
       const changed = setRun(sqlite, runId, now, {
         status: info.status,
         ended_at: now,
         ...(info.group === 'unconfirmed' ? { terminal_source: 'unconfirmed' } : {}),
         output: info.output == null ? null : redactBounded(info.output, CODING_OUTPUT_BYTES),
         error: info.error == null ? null : redactBounded(info.error, 2048),
-        cost_kind: usage?.costUsd != null ? info.costKind : 'unknown',
-        ...(usage
-          ? {
-              input_tokens: usage.input,
-              output_tokens: usage.output,
-              cost_usd: usage.costUsd,
-            }
-          : {}),
+        cost_kind: share?.costUsd != null ? info.costKind : 'unknown',
+        ...(own ? { input_tokens: own.input, output_tokens: own.output } : {}),
+        ...(share ? { cost_usd: share.costUsd } : {}),
       })
       return [
         ...stoppedSubagents,

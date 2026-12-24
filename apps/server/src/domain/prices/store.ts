@@ -293,6 +293,20 @@ export function createPriceStore(db: ScoreDb) {
       return found && { row: found.row, version: found.version }
     },
 
+    /** A vendor's own price in the list in use, whoever is connected. */
+    listPrice: (listName: string, model: string): PriceRow | null =>
+      listRow(listName, model)?.row ?? null,
+    /** The newest price a person typed for a model of this name, under any endpoint. */
+    typedPrice(model: string): PriceRow | null {
+      const row = sqlite
+        .prepare(
+          `SELECT p.* FROM price_versions v JOIN model_prices p ON p.version_id = v.id
+           WHERE v.source = 'person' AND v.state = 'accepted' AND p.model = ? ORDER BY v.id DESC LIMIT 1`,
+        )
+        .get(model)
+      return row === undefined ? null : RowSchema.parse(row).row
+    },
+
     /** How many tokens the model takes: by the price list, else by the provider's own list; null when neither says it. */
     windowOf(providerId: string, model: string): number | null {
       const provider = providerRef(sqlite, providerId)
