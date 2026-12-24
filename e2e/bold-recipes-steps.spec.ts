@@ -131,7 +131,7 @@ test('the graph editor adds, connects and removes steps, keeps keyboard use, and
   const nodes = page.locator('[data-node]')
   await expect(nodes).toHaveCount(2)
   await page.locator('[data-node="step1"]').click()
-  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder' })
+  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder · Score' })
   await inspector(page).getByRole('combobox', { name: 'Instruction' }).fill('Write a short note.')
 
   // Replace the starter end: delete it from the keyboard (the layered view asks first), then build the route from the

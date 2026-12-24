@@ -3,7 +3,8 @@ import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
 // 2.3.0 (decision 128): an agent's question is a needs-you card of its own. The fake adapter asks when a message says
-// "ask me" (free text), "ask me to pick" (main / develop) or "ask me to choose several" (staging / production / preview).
+// "ask me" (free text) or "ask me to pick" (main / develop); an agent on Hermes also when it says "ask me to choose several"
+// (staging / production / preview): Score's own agents have no such question.
 test.use({ reducedMotion: 'reduce' })
 
 const web = { 'x-score-client': 'web' }
@@ -19,27 +20,28 @@ function tag(prefix: string) {
 // 3.22.0: a one-to-one is the chat view itself (no side panel), so the chat's own stream and cards are the scope.
 const side = (page: Page) => page
 
-/** A fresh one-to-one chat with builder, opened in the chat view; returns the composer. */
-async function openChat(page: Page) {
-  const made = await page.request.post('/api/agents/builder/chats', {
+/** A fresh one-to-one chat with the agent, opened in the chat view; returns the composer. */
+async function openChat(page: Page, agent = 'builder') {
+  const made = await page.request.post(`/api/agents/${agent}/chats`, {
     headers: web,
     data: { title: tag('Question chat') },
   })
   expect(made.status()).toBe(201)
   const chat = (await made.json()) as { id: string }
-  await page.goto(`/b?with=builder&chat=${chat.id}`)
-  const composer = side(page).getByPlaceholder('Message builder privately')
+  await page.goto(`/b?with=${agent}&chat=${chat.id}`)
+  const composer = side(page).getByPlaceholder(`Message ${agent} privately`)
   await expect(composer).toBeVisible()
   return composer
 }
 
-async function ask(page: Page, text: string) {
-  const composer = await openChat(page)
+async function ask(page: Page, text: string, agent?: string) {
+  const composer = await openChat(page, agent)
   await composer.fill(text)
   await composer.press('Enter')
 }
 
 holdLockPerTest('builder-questions')
+holdLockPerTest('keeper-chat', '@hermes')
 
 for (const { name, viewport } of sizes) {
   test.describe(`agent questions at ${name}`, () => {
@@ -89,23 +91,27 @@ for (const { name, viewport } of sizes) {
       )
     })
 
-    test('a multi-select question needs a pick, then sends them together', async ({ page }) => {
-      await ask(page, 'ask me to choose several')
-      const card = side(page).getByRole('region', { name: 'builder asks' })
-      await expect(card).toBeVisible({ timeout: 30_000 })
-      const send = card.getByRole('button', { name: 'Send' })
-      await expect(send).toBeDisabled()
-      const staging = card.getByRole('button', { name: 'staging' })
-      await staging.click()
-      await expect(staging).toHaveAttribute('aria-pressed', 'true')
-      await card.getByRole('button', { name: 'preview' }).click()
-      await send.click()
-      await expect(card).toHaveCount(0, { timeout: 30_000 })
-      await expect(side(page).locator('#bold-room-stream')).toContainText(
-        'Thanks, going with staging and preview.',
-        { timeout: 30_000 },
-      )
-    })
+    test(
+      'a multi-select question needs a pick, then sends them together',
+      { tag: '@hermes' },
+      async ({ page }) => {
+        await ask(page, 'ask me to choose several', 'keeper')
+        const card = side(page).getByRole('region', { name: 'keeper asks' })
+        await expect(card).toBeVisible({ timeout: 30_000 })
+        const send = card.getByRole('button', { name: 'Send' })
+        await expect(send).toBeDisabled()
+        const staging = card.getByRole('button', { name: 'staging' })
+        await staging.click()
+        await expect(staging).toHaveAttribute('aria-pressed', 'true')
+        await card.getByRole('button', { name: 'preview' }).click()
+        await send.click()
+        await expect(card).toHaveCount(0, { timeout: 30_000 })
+        await expect(side(page).locator('#bold-room-stream')).toContainText(
+          'Thanks, going with staging and preview.',
+          { timeout: 30_000 },
+        )
+      },
+    )
 
     test('a team-room question joins Needs you and leaves it when answered', async ({ page }) => {
       test.setTimeout(90_000)

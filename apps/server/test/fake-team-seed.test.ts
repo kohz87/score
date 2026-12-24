@@ -9,7 +9,7 @@ import { loadConfig } from '../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
 import { ensureTeamRoom } from '../src/domain/team-room.ts'
 import { FakePort } from '../src/hermes/fake/fake-port.ts'
-import { seedFakeTeam } from '../src/hermes/fake/team-seed.ts'
+import { seedFakeTeam } from '../src/fake/team-seed.ts'
 import { createIngest, type Ingest } from '../src/hub/ingest.ts'
 import { FakeScheduler } from './hermes/fake-scheduler.ts'
 

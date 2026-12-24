@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test, type Page } from '@playwright/test'
 import { makeRoom, openBoldRoomById, say, streamOf } from './bold-chat-helpers.ts'
 import { pair, E2E_SECURITY_PASSWORD } from './pair.ts'
+import { holdLockPerTest } from './locks.ts'
 
 // 3.0.0: the classic chat-rooms (delete, compact, /compress), chat-summary, memory-notes and conversations (export, share)
 // specs on the new shell, against the real fake server. The compaction ring now lives in the one-to-one chat and the
@@ -26,6 +27,8 @@ async function openChat(page: Page, agent: string, chatId: string) {
   await page.goto(`/b?with=${agent}&chat=${chatId}`)
   await expect(page.locator('#bold-room-stream')).toBeVisible({ timeout: 30_000 })
 }
+
+holdLockPerTest('keeper-chat', '@hermes')
 
 test('delete a room: the dialog says what goes, needs the typed name, then the team room', async ({
   page,
@@ -53,88 +56,96 @@ test('delete a room: the dialog says what goes, needs the typed name, then the t
   expect(gone.status()).toBe(404)
 })
 
-test('compact from the ring: it asks first, shows Hermes’s before and after, and the ring shrinks', async ({
-  page,
-}) => {
-  const chat = await makeChat(page, 'lead')
-  await openChat(page, 'lead', chat.id)
-  const ring = side(page).getByRole('button', { name: /context: 42 % of 128k/ })
-  await expect(ring).toBeVisible({ timeout: 15_000 })
-  await ring.click()
-  const panel = page.getByRole('dialog', { name: /context details/ })
-  await expect(panel.getByText('What is using it')).toBeVisible()
-  await expect(panel.getByRole('listitem').filter({ hasText: 'Messages' })).toBeVisible()
-  await expect(panel.getByText(/Compacts by itself at 64,000 tokens/)).toBeVisible()
-  await panel.getByRole('button', { name: 'Compact' }).click()
-  await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
-  await panel.getByRole('button', { name: 'Compact now' }).click()
-  await expect(panel.getByText(/Compacted: 40 → 12 messages, 54,000 → 9,000 tokens/)).toBeVisible({
-    timeout: 15_000,
-  })
-  await expect(side(page).getByRole('button', { name: /context: 7 % of 128k/ })).toBeVisible()
-  await page.keyboard.press('Escape')
-  await expect(panel).toBeHidden()
-})
+test(
+  'compact from the ring: it asks first, shows Hermes’s before and after, and the ring shrinks',
+  { tag: '@hermes' },
+  async ({ page }) => {
+    const chat = await makeChat(page, 'keeper')
+    await openChat(page, 'keeper', chat.id)
+    const ring = side(page).getByRole('button', { name: /context: 42 % of 128k/ })
+    await expect(ring).toBeVisible({ timeout: 15_000 })
+    await ring.click()
+    const panel = page.getByRole('dialog', { name: /context details/ })
+    await expect(panel.getByText('What is using it')).toBeVisible()
+    await expect(panel.getByRole('listitem').filter({ hasText: 'Messages' })).toBeVisible()
+    await expect(panel.getByText(/Compacts by itself at 64,000 tokens/)).toBeVisible()
+    await panel.getByRole('button', { name: 'Compact' }).click()
+    await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
+    await panel.getByRole('button', { name: 'Compact now' }).click()
+    await expect(panel.getByText(/Compacted: 40 → 12 messages, 54,000 → 9,000 tokens/)).toBeVisible(
+      {
+        timeout: 15_000,
+      },
+    )
+    await expect(side(page).getByRole('button', { name: /context: 7 % of 128k/ })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(panel).toBeHidden()
+  },
+)
 
-test('/compress asks for confirmation instead of sending a message, then compacts', async ({
-  page,
-}) => {
-  const chat = await makeChat(page, 'lead')
-  await openChat(page, 'lead', chat.id)
-  await expect(side(page).getByRole('button', { name: /context: 42 % of 128k/ })).toBeVisible({
-    timeout: 15_000,
-  })
-  const composer = side(page).getByRole('combobox', { name: /^Message/ })
-  await composer.fill('/compress')
-  await composer.press('Enter')
-  await composer.press('Enter')
-  const panel = page.getByRole('dialog', { name: /context details/ })
-  await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
-  await expect(composer).toHaveValue('')
-  await panel.getByLabel('Exchanges kept word for word').fill('3')
-  await panel.getByRole('button', { name: 'Compact now' }).click()
-  await expect(panel.getByText(/Compacted: 40 → 14 messages/)).toBeVisible({ timeout: 15_000 })
-  // Nothing was posted to the chat.
-  await expect(
-    page.locator('#bold-room-stream article').filter({ hasText: /^\s*\/compress\s*$/ }),
-  ).toHaveCount(0)
-  await expect(
-    page.locator('#bold-room-stream').getByText('/compress', { exact: true }),
-  ).toHaveCount(0)
-})
+test(
+  '/compress asks for confirmation instead of sending a message, then compacts',
+  { tag: '@hermes' },
+  async ({ page }) => {
+    const chat = await makeChat(page, 'keeper')
+    await openChat(page, 'keeper', chat.id)
+    await expect(side(page).getByRole('button', { name: /context: 42 % of 128k/ })).toBeVisible({
+      timeout: 15_000,
+    })
+    const composer = side(page).getByRole('combobox', { name: /^Message/ })
+    await composer.fill('/compress')
+    await composer.press('Enter')
+    await composer.press('Enter')
+    const panel = page.getByRole('dialog', { name: /context details/ })
+    await expect(panel.getByText(/ will summarise the older exchanges/)).toBeVisible()
+    await expect(composer).toHaveValue('')
+    await panel.getByLabel('Exchanges kept word for word').fill('3')
+    await panel.getByRole('button', { name: 'Compact now' }).click()
+    await expect(panel.getByText(/Compacted: 40 → 14 messages/)).toBeVisible({ timeout: 15_000 })
+    // Nothing was posted to the chat.
+    await expect(
+      page.locator('#bold-room-stream article').filter({ hasText: /^\s*\/compress\s*$/ }),
+    ).toHaveCount(0)
+    await expect(
+      page.locator('#bold-room-stream').getByText('/compress', { exact: true }),
+    ).toHaveCount(0)
+  },
+)
 
-test('compacting saves a memory note that the Library shows, with its monthly index', async ({
-  page,
-}) => {
-  const chat = await makeChat(page, 'lead')
-  await openChat(page, 'lead', chat.id)
-  const ring = side(page).getByRole('button', { name: /context: 42 % of 128k/ })
-  await expect(ring).toBeVisible({ timeout: 15_000 })
-  await ring.click()
-  const panel = page.getByRole('dialog', { name: /context details/ })
-  await panel.getByRole('button', { name: 'Compact' }).click()
-  await panel.getByRole('button', { name: 'Compact now' }).click()
-  const link = panel.getByRole('link', { name: 'Open the memory note' })
-  await expect(link).toBeVisible({ timeout: 15_000 })
-  const href = (await link.getAttribute('href'))!
-  // The link is the old /knowledge path, which redirects into the Library.
-  expect(decodeURIComponent(href)).toMatch(
-    /^\/knowledge\/Memory\/[a-z-]+\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2} /,
-  )
-  await link.click()
-  const notePath = decodeURIComponent(href).replace('/knowledge/', '')
-  const editor = page.getByLabel(`Contents of ${notePath}`)
-  await expect(editor).toBeVisible({ timeout: 15_000 })
-  await expect(editor).toContainText('Ship the launch checklist')
-  // The month's index lists it.
-  const index = `${notePath.split('/').slice(0, -1).join('/')}/index.md`
-  await page.goto(`/b?note=${encodeURIComponent(index)}`)
-  const indexEditor = page.getByLabel(`Contents of ${index}`)
-  await expect(indexEditor).toContainText(notePath.split('/').at(-1)!.replace(/\.md$/, ''), {
-    timeout: 15_000,
-  })
-  await expect(indexEditor).toContainText('weight 3')
-})
+test(
+  'compacting saves a memory note that the Library shows, with its monthly index',
+  { tag: '@hermes' },
+  async ({ page }) => {
+    const chat = await makeChat(page, 'keeper')
+    await openChat(page, 'keeper', chat.id)
+    const ring = side(page).getByRole('button', { name: /context: 42 % of 128k/ })
+    await expect(ring).toBeVisible({ timeout: 15_000 })
+    await ring.click()
+    const panel = page.getByRole('dialog', { name: /context details/ })
+    await panel.getByRole('button', { name: 'Compact' }).click()
+    await panel.getByRole('button', { name: 'Compact now' }).click()
+    const link = panel.getByRole('link', { name: 'Open the memory note' })
+    await expect(link).toBeVisible({ timeout: 15_000 })
+    const href = (await link.getAttribute('href'))!
+    // The link is the old /knowledge path, which redirects into the Library.
+    expect(decodeURIComponent(href)).toMatch(
+      /^\/knowledge\/Memory\/[a-z-]+\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2} /,
+    )
+    await link.click()
+    const notePath = decodeURIComponent(href).replace('/knowledge/', '')
+    const editor = page.getByLabel(`Contents of ${notePath}`)
+    await expect(editor).toBeVisible({ timeout: 15_000 })
+    await expect(editor).toContainText('Ship the launch checklist')
+    // The month's index lists it.
+    const index = `${notePath.split('/').slice(0, -1).join('/')}/index.md`
+    await page.goto(`/b?note=${encodeURIComponent(index)}`)
+    const indexEditor = page.getByLabel(`Contents of ${index}`)
+    await expect(indexEditor).toContainText(notePath.split('/').at(-1)!.replace(/\.md$/, ''), {
+      timeout: 15_000,
+    })
+    await expect(indexEditor).toContainText('weight 3')
+  },
+)
 
 test('a room summary is editable and can be deleted (the summary is requested over the API: the menu entry is gone)', async ({
   page,

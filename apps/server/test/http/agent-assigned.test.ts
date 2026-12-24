@@ -23,6 +23,7 @@ beforeAll(async () => {
       SCORE_MODE: 'fake',
       SCORE_FAKE_SPEED: '100',
       SCORE_FAKE_LOOP: 'false',
+      SCORE_FAKE_HERMES: '1',
     }),
     { logger: false, listen: async (app) => void (await app.ready()) },
   )
@@ -69,11 +70,11 @@ test('an agent on Codex, which has no schedules, has nothing assigned rather tha
 })
 
 test('a Hermes agent’s schedules are still read, and an id nobody has is still refused', async () => {
-  const known = await assigned('builder')
+  const known = await assigned('keeper')
   expect(known.statusCode, known.body).toBe(200)
   const listed = await server.app.inject({
     method: 'GET',
-    url: '/api/agents/builder/routines',
+    url: '/api/agents/keeper/routines',
     headers,
   })
   const items = (listed.json() as { items: unknown[] }).items

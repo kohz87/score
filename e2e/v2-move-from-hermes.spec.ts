@@ -39,7 +39,7 @@ async function answers(page: Page) {
     return route.fulfill({ json })
   })
   const left = {
-    onHermes: ['lead', 'builder', 'designer'].map((name) => ({ agentId: name, name })),
+    onHermes: ['keeper', 'builder', 'designer'].map((name) => ({ agentId: name, name })),
     ...{ left: [], onTwice: [], unreadable: [], lastMove: null },
   }
   await page.route('**/api/settings/hermes-left', (route) => route.fulfill({ json: left }))
@@ -66,11 +66,11 @@ const withEndpoint = (page: Page) =>
     }),
   )
 
-test('lead moves with the keyboard alone, from its page', async ({ page }) => {
+test('an agent moves with the keyboard alone, from its page', async ({ page }) => {
   const { sent, hermes } = await answers(page)
   await withEndpoint(page)
   await pair(page)
-  await page.goto('/b/agents/lead')
+  await page.goto('/b/agents/keeper')
   const open = page.getByRole('button', { name: 'Move to Score' })
   await open.focus()
   await page.keyboard.press('Enter')
@@ -102,10 +102,10 @@ test('lead moves with the keyboard alone, from its page', async ({ page }) => {
   await dialog(page).getByRole('button', { name: 'Look again' }).press('Enter')
   await expect(next(page)).toBeEnabled()
   await next(page).press('Enter')
-  const move = dialog(page).getByRole('button', { name: 'Move lead to Score' })
+  const move = dialog(page).getByRole('button', { name: 'Move keeper to Score' })
   await expect(dialog(page)).toContainText('Network off.')
   await move.press('Enter')
-  await expect(dialog(page)).toContainText('lead now runs on Score')
+  await expect(dialog(page)).toContainText('keeper now runs on Score')
   await expect(dialog(page).getByRole('link', { name: 'Turn on its repeating job' })).toBeVisible()
   expect(sent).toHaveLength(1)
   expect(sent[0]!.body).toMatchObject({ digest: leadFree().digest, skills: [], jobs: ['j1'] })
@@ -114,19 +114,21 @@ test('lead moves with the keyboard alone, from its page', async ({ page }) => {
 })
 
 // Read only: the other specs share this server and its team. The whole way over the real routes is the server's `join.test.ts`.
-test('the real routes: Settings lists who is on Hermes, and the page of an agent shows its preview', async ({
-  page,
-}) => {
+const realRoutes =
+  'the real routes: Settings lists who is on Hermes, and an agent shows its preview'
+test(realRoutes, async ({ page }) => {
   await pair(page)
   await page.goto('/b/settings/connections')
-  await expect(page.getByRole('list', { name: 'Still on Hermes' })).toContainText('designer')
-  await page.goto('/b/agents/builder')
-  const read = page.waitForResponse('**/api/agents/builder/hermes-copy*')
+  await expect(page.getByRole('list', { name: 'Still on Hermes' })).toContainText('keeper')
+  await page.goto('/b/agents/keeper')
+  const read = page.waitForResponse('**/api/agents/keeper/hermes-copy*')
   await page.getByRole('button', { name: /^Move to / }).click()
   expect((await read).status()).toBe(200)
+  // Score needs a model to be chosen first; Codex brings its own.
+  await dialog(page).getByRole('radio', { name: 'Codex' }).check()
   await expect(next(page)).toBeEnabled()
   await next(page).click()
-  await expect(dialog(page)).toContainText('Builds what was planned.')
+  await expect(dialog(page)).toContainText('Plans the work of the team.')
   await expect(dialog(page).getByRole('alert')).toHaveCount(0)
 })
 
@@ -191,7 +193,7 @@ dialog h4::before { content: "Nothing: "; }`
       seen.push(await box.innerText())
     }
     hermes.jobOn = true
-    await page.goto('/b/agents/lead')
+    await page.goto('/b/agents/keeper')
     await page.getByRole('button', { name: 'Move to Score' }).click()
     await next(page).click()
     await part('stays')

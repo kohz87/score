@@ -34,7 +34,7 @@ test('build a gate and branch as a step list, save, run and approve it', async (
 
   await chooseStep(page, 'First step')
   await inspector(page).getByLabel('Title').fill('Draft')
-  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder' })
+  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder · Score' })
   const instruction = inspector(page).getByRole('combobox', { name: 'Instruction' })
   await instruction.fill('Write the release notes about {{')
   const completions = page.getByRole('listbox', { name: /Values for Instruction/ })

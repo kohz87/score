@@ -17,6 +17,7 @@ import type { HermesSource } from '../../src/domain/hermes-copy/types.ts'
 import { createFakeCopySource } from '../../src/hermes/fake/copy-source.ts'
 import {
   addAgent,
+  configFor,
   MODEL,
   newChat,
   newHome,
@@ -43,8 +44,13 @@ function hermes() {
   }
   return { off, source }
 }
-const COPY = '/api/agents/lead/hermes-copy'
-const ENGINE = '/api/agents/lead/engine'
+/** With the one agent that fake mode can still have on the made-up Hermes. */
+function begin(hermesCopy: HermesSource) {
+  const home = newHome()
+  return start(home, { hermesCopy, config: { ...configFor(home), fakeHermes: true } })
+}
+const COPY = '/api/agents/keeper/hermes-copy'
+const ENGINE = '/api/agents/keeper/engine'
 const LEFT = '/api/settings/hermes-left'
 const JOB = 'a1b2c3d4e5f6'
 const WAY_BACK = { engine: 'hermes', confirm: true, password: PASSWORD }
@@ -67,12 +73,12 @@ function requestOf({ digest, parts }: HermesCopyPreview): HermesCopyRequest {
     ...{ notes: ids('notes'), skills: ids('skills'), jobs: ids('jobs'), tasks: ids('tasks') },
   }
 }
-const engineOf = async ({ api }: Joined, id = 'lead') =>
+const engineOf = async ({ api }: Joined, id = 'keeper') =>
   (await api<{ items: AgentDetail[] }>('GET', '/api/agents')).items.find((one) => one.id === id)
     ?.engine
 const jobsOf = async ({ api }: Joined) =>
   (await api<{ items: RepeatingJob[] }>('GET', '/api/routines')).items.filter(
-    ({ agentId }) => agentId === 'lead',
+    ({ agentId }) => agentId === 'keeper',
   )
 /** The made-up team works by itself after a start; nothing can move before that is over. */
 const free = async (joined: Joined) => {
@@ -91,19 +97,19 @@ const errorOf = (response: { json(): unknown }) =>
 
 test('there and back: blocked by a job, moved, a turn in the old chat with the recap, a job on, back, and again', async () => {
   const { off, source } = hermes()
-  const joined = await start(newHome(), { hermesCopy: source })
+  const joined = await begin(source)
   const { api } = joined
   await setPassword(joined)
   await addAgent(joined)
-  const chat = await newChat(joined, 'lead')
+  const chat = await newChat(joined, 'keeper')
   await settled(joined, await say(joined, chat, 'Remember the blue door.'))
   await free(joined)
 
   const readers = async () =>
     (await api<{ items: KeyReader[] }>('GET', '/api/model-providers/key-readers')).items
       .map(({ agentId }) => agentId)
-      .filter((id) => id === 'lead')
-  expect(await readers()).toEqual(['lead'])
+      .filter((id) => id === 'keeper')
+  expect(await readers()).toEqual(['keeper'])
 
   // On in Hermes: refused, and nothing is there.
   const first = await read(joined)
@@ -150,10 +156,10 @@ test('there and back: blocked by a job, moved, a turn in the old chat with the r
   expect((await api<HermesLeftResponse>('GET', LEFT)).onTwice).toEqual([])
   off.delete(JOB)
   const left = await api<HermesLeftResponse>('GET', LEFT)
-  expect(left.onTwice).toEqual([{ agentId: 'lead', jobId: copy.id, title: 'Morning overview' }])
-  expect(left.lastMove).toMatchObject({ agentId: 'lead' })
+  expect(left.onTwice).toEqual([{ agentId: 'keeper', jobId: copy.id, title: 'Morning overview' }])
+  expect(left.lastMove).toMatchObject({ agentId: 'keeper' })
   expect(Date.parse(left.lastMove!.waitUntil) - Date.parse(left.lastMove!.at)).toBe(14 * 86_400_000)
-  expect(left.onHermes.map(({ agentId }) => agentId)).not.toContain('lead')
+  expect(left.onHermes.map(({ agentId }) => agentId)).not.toContain('keeper')
   off.add(JOB)
 
   // What going back means is said before, and is what is done.
@@ -190,7 +196,7 @@ test('there and back: blocked by a job, moved, a turn in the old chat with the r
 test('an original is never beside its copy: not in the list, and not for a board that is open', async () => {
   const { off, source } = hermes()
   off.add(JOB)
-  const joined = await start(newHome(), { hermesCopy: source })
+  const joined = await begin(source)
   const { api } = joined
   await setPassword(joined)
   await addAgent(joined)
@@ -199,7 +205,7 @@ test('an original is never beside its copy: not in the list, and not for a board
   const { projectTask, summaryDetail } = await import('../../src/domain/tasks.ts')
   const original: TaskSummary = {
     ...{ id: 't_build', key: 't_build', title: 'Check the plan', column: 'planned' },
-    ...{ hermesStatus: 'blocked', assignee: 'lead', reviewer: null, roomId: null, badge: null },
+    ...{ hermesStatus: 'blocked', assignee: 'keeper', reviewer: null, roomId: null, badge: null },
     ...{ progress: null, elapsedSec: null, note: null, updatedAt: '2026-12-21T09:00:00.000Z' },
   }
   const { db } = joined.server

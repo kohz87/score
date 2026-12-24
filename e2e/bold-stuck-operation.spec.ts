@@ -63,6 +63,8 @@ async function mockStuck(page: Page): Promise<Mock> {
       ...body.items[0]!,
       id,
       name: id,
+      // Only an agent on Hermes is made in steps that can stop.
+      ...{ runtime: 'hermes', engine: 'hermes' },
       role: 'Stopped partway',
       status: 'idle',
       activity: null,
@@ -83,7 +85,14 @@ async function mockStuck(page: Page): Promise<Mock> {
     const body = (await response.json()) as Record<string, unknown>
     await route.fulfill({
       response,
-      json: { ...body, id, name: id, role: 'Stopped partway', lifecycle: lifecycle() },
+      json: {
+        ...body,
+        ...{ runtime: 'hermes', engine: 'hermes' },
+        id,
+        name: id,
+        role: 'Stopped partway',
+        lifecycle: lifecycle(),
+      },
     })
   }
   await page.route('**/api/agents/operations/**', async (route) => {

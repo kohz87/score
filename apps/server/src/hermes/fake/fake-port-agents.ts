@@ -16,9 +16,9 @@ import type { HermesPort } from '../port.ts'
 import type { ProfileInventory, ProfileStepContext } from '../profile-management.ts'
 import { ProfileNameSchema } from '../live/paths.ts'
 import { FakePortSettings } from './fake-port-settings.ts'
-import { fakeJourneyFacts } from './journey-history.ts'
+import { fakeJourneyFacts } from '../../fake/journey-history.ts'
 import { fakeOutsideSession, fakeOutsideSessions } from './outside-sessions.ts'
-import { fakeReportHistory } from './report-history.ts'
+import { fakeReportHistory } from '../../fake/report-history.ts'
 import { exampleAgents } from './scenario.ts'
 
 export abstract class FakePortAgents extends FakePortSettings {

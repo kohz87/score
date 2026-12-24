@@ -126,9 +126,9 @@ test.describe('bold Settings', () => {
   test.use({ reducedMotion: 'reduce' })
 
   for (const viewport of viewports) {
-    test(`every classic Settings feature is reachable at ${viewport.width}×${viewport.height}`, async ({
-      page,
-    }, testInfo) => {
+    const reachable = `every classic Settings feature is reachable at ${viewport.width}×${viewport.height}`
+    // With an agent on Hermes: several of these parts are there only then.
+    test(reachable, { tag: '@hermes' }, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       await allowNotifications(page)
       await mockRules(page)

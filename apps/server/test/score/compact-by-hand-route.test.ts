@@ -214,7 +214,10 @@ test('#34: a server that closes in the middle holds nothing, and the summary isn
   ])
   expect(compactingSessions.size).toBe(0)
   expect(
-    rows(db, "SELECT status FROM runs WHERE runtime = 'score' AND score_turn_id IS NULL"),
+    rows(
+      db,
+      "SELECT status FROM runs WHERE runtime = 'score' AND score_turn_id IS NULL AND id NOT LIKE 'seed_%'",
+    ),
   ).toEqual([{ status: 'interrupted' }])
   expect(rows(db, "SELECT 1 FROM score_entries WHERE role = 'summary'")).toEqual([])
   expect((await settled(joined, await say(joined, chat, 'still there?')))['status']).toBe(

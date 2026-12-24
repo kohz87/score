@@ -44,7 +44,10 @@ export function resultsOf({ messages }: ModelRequest): { ok: boolean; text: stri
 export function toolReply(word: FakeToolWord, input: string, request: ModelRequest): FakeToolReply {
   const offered = (name: string) => request.tools.some((tool) => tool.name === modelName(name))
   if (word === 'lead' || word === 'lead-asks')
-    return leadReply(input, resultsOf(request), offered, word === 'lead-asks')
+    return leadReply(
+      ...([input, resultsOf(request), offered] as const),
+      `Draft the work.${word === 'lead-asks' ? ' [fake:dangerous]' : ''}`,
+    )
   if (word === 'handoff') return handOffReply(input, resultsOf(request), offered)
   const last = resultsOf(request).at(-1)
   if (word === 'write' || word === 'write-key')
@@ -149,11 +152,11 @@ const OPEN = ['pending_gate', 'queued', 'admitted', 'unknown']
 const NOT_DONE = ['failed', 'blocked', 'rejected', 'cancelled', 'not_started']
 
 /** One turn of a lead: hands out two steps when there are none, and ends the job when every step has ended. */
-function leadReply(
+export function leadReply(
   input: string,
   results: { ok: boolean; text: string }[],
   offered: (name: string) => boolean,
-  asks: boolean,
+  draft: string,
 ): FakeToolReply {
   const call = (name: string, args: object) => ({ name: modelName(name), args })
   if (!offered('orch.assign')) return { say: 'I am not leading a job in this turn.' }
@@ -166,10 +169,7 @@ function leadReply(
       return {
         call: [
           call('orch.plan', { entries: ['Draft the work', 'Review it'] }),
-          call('orch.assign', {
-            agent: first,
-            instruction: `Draft the work.${asks ? ' [fake:dangerous]' : ''}`,
-          }),
+          call('orch.assign', { agent: first, instruction: draft }),
         ],
       }
     if (results.length === 2) {

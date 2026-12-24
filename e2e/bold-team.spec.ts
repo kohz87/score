@@ -6,6 +6,7 @@ import { pair } from './pair.ts'
 // through the same API the classic page uses, with the fake CLI from playwright.config.ts (no model is called).
 test.use({ reducedMotion: 'reduce' })
 holdLockPerTest('roster')
+holdLockPerTest('keeper-place')
 
 const sizes = [
   { width: 1440, height: 900 },
@@ -39,25 +40,25 @@ for (const viewport of sizes) {
     ).toHaveCount(9)
     await addDialog.getByRole('button', { name: 'Close' }).click()
     await expect(addDialog).toHaveCount(0)
-    await expect(page.locator('.bold-agentcard')).toHaveCount(4)
+    await expect(page.locator('.bold-agentcard')).toHaveCount(5)
 
-    const builder = page
+    const keeper = page
       .locator('.bold-agentcard')
-      .filter({ has: page.getByRole('link', { name: 'builder', exact: true }) })
+      .filter({ has: page.getByRole('link', { name: 'keeper', exact: true }) })
     // The fake demo moves on over time, so the state line is checked by shape, not by the moment's task.
-    await expect(builder.locator('.bold-agentcard-state')).toHaveText(/^[A-Z][a-z]+( [a-z]+)?$/u)
-    await expect(builder.getByRole('link', { name: 'Message', exact: true })).toHaveAttribute(
+    await expect(keeper.locator('.bold-agentcard-state')).toHaveText(/^[A-Z][a-z]+( [a-z]+)?$/u)
+    await expect(keeper.getByRole('link', { name: 'Message', exact: true })).toHaveAttribute(
       'href',
-      '/b?with=builder',
+      '/b?with=keeper',
     )
-    await expect(builder.getByRole('link', { name: 'builder', exact: true })).toHaveAttribute(
+    await expect(keeper.getByRole('link', { name: 'keeper', exact: true })).toHaveAttribute(
       'href',
-      '/b/agents/builder',
+      '/b/agents/keeper',
     )
     // The whole card opens the agent: its engine and figures too, not only the name.
-    await builder.locator('.bold-agentcard-engine').click({ force: true })
-    await expect(page).toHaveURL('/b/agents/builder')
-    await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
+    await keeper.locator('.bold-agentcard-engine').click({ force: true })
+    await expect(page).toHaveURL('/b/agents/keeper')
+    await expect(page.getByRole('heading', { name: 'keeper', level: 1 })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Profile', level: 2 })).toBeVisible()
     // Profile and Runs on: two equal columns on a desktop, one under the other on a phone.
     const [profile, runsOn] = await Promise.all(
@@ -71,15 +72,13 @@ for (const viewport of sizes) {
     await expect(where.getByText(/This machine, as you · Not separated/)).toBeVisible()
     await expect(page.getByRole('link', { name: 'Message', exact: true })).toHaveAttribute(
       'href',
-      '/b?with=builder',
+      '/b?with=keeper',
     )
     await expect(page.getByRole('link', { name: 'Its screen' })).toHaveAttribute(
       'href',
-      '/b/screen/builder',
+      '/b/screen/keeper',
     )
-    await expect(page.getByRole('button', { name: 'Open builder in its own window' })).toHaveCount(
-      0,
-    )
+    await expect(page.getByRole('button', { name: 'Open keeper in its own window' })).toHaveCount(0)
 
     await page.keyboard.press('Escape')
     await expect(page.getByRole('navigation', { name: 'Agent settings sections' })).toHaveCount(0)
@@ -135,14 +134,14 @@ for (const viewport of sizes) {
     const phone = viewport.width <= 860
     const inRow = page
       .getByRole('navigation', { name: 'Sections' })
-      .getByRole('button', { name: 'Remove builder' })
+      .getByRole('button', { name: 'Remove keeper' })
     const dots = page.getByRole('button', { name: 'More actions' })
     if (phone) {
       await expect(inRow).toHaveCount(0)
       await dots.click()
       await page.getByRole('menuitem', { name: /^Remove/ }).click()
     } else await inRow.click()
-    const panel = page.getByRole('group', { name: 'Remove builder' })
+    const panel = page.getByRole('group', { name: 'Remove keeper' })
     await expect(panel).toBeVisible()
     await panel.getByRole('button', { name: 'Cancel' }).click()
     await expect(panel).toHaveCount(0)
@@ -247,23 +246,28 @@ test('Where it works: Docker is partly separated and lists what stays on this ma
   page,
 }) => {
   await pair(page)
-  await page.goto('/b/agents/designer')
-  const tile = page.getByRole('region', { name: 'Where it works' })
-  // The fake designer runs in Docker: the tile says so in one line, and its action opens the full card in place.
-  await expect(tile.getByText(/Partly separated/)).toBeVisible()
-  await expect(tile).toHaveAttribute('data-protected', 'block')
-  await tile.getByRole('button', { name: 'Change where it works' }).click()
+  await page.goto('/b/agents/keeper')
   const where = page.getByRole('region', { name: 'Where it works' })
-  await expect(where.getByText(/Still on this machine as you:.*MCP servers/u)).toBeVisible()
-  await expect(where).toHaveAttribute('data-protected', 'block')
+  // The tile says it in one line, and its action opens the full card in place.
+  await expect(where.getByText(/This machine, as you · Not separated/)).toBeVisible()
   await where.getByRole('button', { name: 'Change where it works' }).click()
-  await where.getByRole('radio', { name: 'This machine' }).click()
-  await where.getByRole('button', { name: 'Save' }).click()
-  await expect(where.getByText('Not separated', { exact: true })).toBeVisible()
-  await expect(where.getByText('This machine, as you', { exact: true })).toBeVisible()
-  // Put it back for other specs sharing the fake server.
   await where.getByRole('button', { name: 'Change where it works' }).click()
   await where.getByRole('radio', { name: 'Docker' }).click()
   await where.getByRole('button', { name: 'Save' }).click()
   await expect(where.getByText('Partly separated')).toBeVisible()
+  try {
+    await page.reload()
+    await expect(where.getByText(/Partly separated/)).toBeVisible()
+    await expect(where).toHaveAttribute('data-protected', 'block')
+    await where.getByRole('button', { name: 'Change where it works' }).click()
+    await expect(where.getByText(/Still on this machine as you:.*MCP servers/u)).toBeVisible()
+    await expect(where).toHaveAttribute('data-protected', 'block')
+  } finally {
+    // Back for the other specs of this server.
+    await where.getByRole('button', { name: 'Change where it works' }).click()
+    await where.getByRole('radio', { name: 'This machine' }).click()
+    await where.getByRole('button', { name: 'Save' }).click()
+  }
+  await expect(where.getByText('Not separated', { exact: true })).toBeVisible()
+  await expect(where.getByText('This machine, as you', { exact: true })).toBeVisible()
 })

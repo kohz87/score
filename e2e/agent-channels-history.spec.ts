@@ -1,11 +1,12 @@
 import { expect, test } from '@playwright/test'
+import { keeperWorks } from './left-agents.ts'
 import { pair } from './pair.ts'
 
 test('Channels shows the connect form and Recent runs lists runs with a Watch replay', async ({
   page,
 }) => {
   await pair(page)
-  await page.goto('/b/agents/builder#agent-channels')
+  await page.goto('/b/agents/keeper#agent-channels')
   const channels = page.locator('#agent-channels')
   await expect(channels.getByRole('heading', { name: 'Channels', level: 3 })).toBeVisible()
   await expect(channels.getByText('Connected', { exact: true }).first()).toBeVisible()
@@ -16,14 +17,14 @@ test('Channels shows the connect form and Recent runs lists runs with a Watch re
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(channels.getByText(/Saved\. The gateway picks up/)).toBeVisible()
 
+  await keeperWorks(page, 'Page the activity feed')
   // The Recent runs line opens its full card in place from the link.
-  await page.goto('/b/agents/builder#agent-history')
+  await page.goto('/b/agents/keeper#agent-history')
   const history = page.locator('#agent-history')
   await expect(history.getByRole('heading', { name: 'Recent runs', level: 3 })).toBeVisible()
-  // The card lists the newest few runs; other specs share this server and start builder runs of their own, so the
-  // scenario's run can sit below the fold: open the whole list (whenever the button is there) until it shows.
-  // The fake scenario starts the builder's first run within a few seconds of startup.
-  const pagination = history.getByText('Add pagination to the activity feed').first()
+  // The card lists the newest few runs; other specs share this server and start keeper runs of their own, so this run
+  // can sit below the fold: open the whole list (whenever the button is there) until it shows.
+  const pagination = history.getByText('Page the activity feed').first()
   await expect(async () => {
     const allRuns = history.getByRole('button', { name: 'All runs' })
     if (await allRuns.isVisible()) await allRuns.click()
@@ -31,7 +32,7 @@ test('Channels shows the connect form and Recent runs lists runs with a Watch re
   }).toPass({ timeout: 30_000 })
 
   // Replay needs recorded frames, which the scripted scenario only produces late: stub one finished run.
-  await page.route('**/api/agents/builder/history*', (route) =>
+  await page.route('**/api/agents/keeper/history*', (route) =>
     route.fulfill({
       json: {
         items: [
@@ -58,5 +59,5 @@ test('Channels shows the connect form and Recent runs lists runs with a Watch re
   await expect(stubbed.getByText('Fix the pager')).toBeVisible()
   await expect(stubbed.getByText('Completed', { exact: false }).first()).toBeVisible()
   await stubbed.getByRole('link', { name: 'Replay Fix the pager' }).click()
-  await expect(page).toHaveURL(/\/b\/screen\/builder\?from=3/)
+  await expect(page).toHaveURL(/\/b\/screen\/keeper\?from=3/)
 })

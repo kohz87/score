@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, expect, test, vi } from 'vitest'
-import { EMPTY_BOARD, PLAN_BOARD } from '../../src/hermes/fake/boards-seed.ts'
+import { EMPTY_BOARD, PLAN_BOARD } from '../../src/fake/boards-seed.ts'
 import {
   addAgent,
   newChat,

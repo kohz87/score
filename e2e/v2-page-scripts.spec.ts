@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { createSocket } from 'node:dgram'
 import type { AddressInfo } from 'node:net'
-import { sampleFiles } from '../apps/server/src/hermes/fake/samples/sample-files.ts'
-import { COSTS_PAGE } from '../apps/server/src/hermes/fake/samples/sample-pages.ts'
+import { sampleFiles } from '../apps/server/src/fake/samples/sample-files.ts'
+import { COSTS_PAGE } from '../apps/server/src/fake/samples/sample-pages.ts'
 import { NOT_CONTAINED } from '../apps/server/src/http/page-guard.ts'
 import {
   close,

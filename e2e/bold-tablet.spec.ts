@@ -42,7 +42,11 @@ const libraryReady: Ready = async (page) => {
 
 const screenReady: Ready = async (page) => {
   await visible('.bold-screen-replay')(page)
-  await visible('.bold-live-screen-img, .bold-desk-front, .bold-desk-line')(page)
+  // The group of the front window has no box of its own: its window stands on the desktop.
+  const shown = page.locator(
+    '.bold-live-screen-img, .bold-desk-front .bold-desk-win, .bold-desk-line',
+  )
+  await expect(shown.filter({ visible: true }).first()).toBeVisible({ timeout: 20_000 })
   await expect
     .poll(
       () =>

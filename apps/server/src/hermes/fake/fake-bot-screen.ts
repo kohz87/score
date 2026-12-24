@@ -12,7 +12,7 @@ const FRAME_MS = 1000
 const FRAMES_EACH = 2
 
 const TERMINAL = ['terminal-1', 'terminal-2', 'terminal-3', 'terminal-4', 'terminal-4']
-const DESKTOPS: Record<string, readonly string[]> = { builder: TERMINAL }
+const DESKTOPS: Record<string, readonly string[]> = { builder: TERMINAL, keeper: TERMINAL }
 const DEMO_DESKTOPS: Record<string, readonly string[]> = {
   builder: TERMINAL,
   designer: ['image-editor-1', 'image-editor-2', 'image-editor-2'],

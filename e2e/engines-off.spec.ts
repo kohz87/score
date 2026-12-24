@@ -73,7 +73,7 @@ for (const [runtime, label, other, sentence] of [
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })
         await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
-          ...['Score runtime', 'Codex', other, 'Hermes'],
+          ...['Score runtime', 'Codex', other],
         ])
       } finally {
         write((db) => db.prepare('DELETE FROM meta WHERE key = ?').run(key))

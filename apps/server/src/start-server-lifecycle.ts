@@ -5,6 +5,7 @@ import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
 import type { acquireHomeLock, ScoreDb } from './db/index.ts'
 import type { HermesPort } from './hermes/index.ts'
+import type { FakeMode } from './start-server-fake.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
@@ -30,6 +31,7 @@ export class ServerLifecycle {
   denialSweep: Promise<void> | undefined
   desks: ServerDesks | undefined
   dualServer: DualServer | undefined
+  fakeMode: FakeMode | undefined
   fakeVaultDir: string | undefined
   fakePerson: string | undefined
   guideApp: FastifyInstance | undefined
@@ -68,6 +70,8 @@ export class ServerLifecycle {
   private async closeResources(): Promise<void> {
     this.stopping = true
     // First of all: no task and no repeating job starts any more. A start that is being stored is joined with the other jobs.
+    const fake = this.fakeMode?.stop()
+    if (fake) this.track(fake)
     if (this.work) this.track(this.work.close())
     // Joined too, whatever else fails: what an app asked is stored with what it used.
     if (this.apps) this.track(this.apps.close())
@@ -97,6 +101,7 @@ export class ServerLifecycle {
         // After the agents: nobody opens one any more.
         await this.desks?.close()
         await this.coding?.close()
+        this.fakeMode?.removeFolders()
         if (this.fakePerson) rmSync(this.fakePerson, { recursive: true, force: true })
         await this.outbox?.stop()
       } finally {

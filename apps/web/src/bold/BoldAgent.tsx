@@ -20,7 +20,7 @@ import { AgentEditPanel } from './agent-page/AgentEditPanel.tsx'
 import { AgentHeader } from './agent-page/AgentHeader.tsx'
 import { AgentSectionMenu } from './agent-page/AgentSectionMenu.tsx'
 import { JoinedNotice } from './agent-page/JoinedNotice.tsx'
-import { hashTarget, scrollToTarget } from './agent-page/agent-sections.ts'
+import { goToTarget, hashTarget } from './agent-page/agent-sections.ts'
 import { agentCan } from './agent-page/engine-sections.ts'
 import { ScoreSections } from './agent-page/ScoreSections.tsx'
 import { CodingSections } from './agent-page/CodingSections.tsx'
@@ -97,8 +97,7 @@ function AgentProfile({ agentId }: { agentId: string }) {
   const target = hashTarget(location.hash)
   useEffect(() => {
     if (!ready || !target) return
-    const timer = window.setTimeout(() => scrollToTarget(target.id), 0)
-    return () => window.clearTimeout(timer)
+    return goToTarget(target.id)
   }, [ready, target?.id]) // eslint-disable-line react-hooks/exhaustive-deps -- the id is all that matters
 
   if (!detail.data && detail.isPending) return <p role="status">Loading agent…</p>

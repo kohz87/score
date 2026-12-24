@@ -1,12 +1,17 @@
-import { expect, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+
+type Server = 'dev' | 'attempts' | 'score-agent' | 'samples'
+/** The specs of the `old-hermes` projects run on the server that still has an agent of the made-up Hermes, `keeper` (RT.R7-8). */
+const mainServer = (): Server =>
+  test.info().project.name.startsWith('old-hermes') ? 'attempts' : 'dev'
 
 // The dev server prints one single-use pairing link, but specs run in parallel workers. The first
 // caller pairs and saves the session cookie; the others wait for it and reuse it. `score-agent` is the server of Score's
 // own agents (playwright.config.ts), with a link and a session of its own; `samples` is the one of the README's pictures that
 // has the samples of fake mode.
-export async function pair(page: Page, server: 'dev' | 'score-agent' | 'samples' = 'dev') {
+export async function pair(page: Page, server: Server = mainServer()) {
   const home = process.env.SCORE_E2E_HOME!
   const paired = join(home, server === 'dev' ? 'paired' : `${server}-paired`)
   const [state, lock, output] = [

@@ -298,6 +298,26 @@ test('a query with no hits shows the prototype empty line', async () => {
   expect(screen.queryAllByRole('option')).toHaveLength(0)
 })
 
+// RT.R7-8b: it offered "Settings: Advanced", and that page isn't there without Hermes.
+test('only the settings pages that are there can be found', async () => {
+  const hermes = {
+    ...{ version: null, reachable: false, apiServer: false, capabilities: [], servedProfiles: [] },
+    neverSeen: true,
+  }
+  installFetch({
+    '/api/system': {
+      ...{ mode: 'fake', hermes, agentIsolation: 'same_user', degraded: [] },
+      bridge: { producers: 0, lastSeenAt: null, isolation: 'unknown' },
+      compatibility: { fingerprint: 'fake', tested: true, disabled: [] },
+    },
+  })
+  open()
+  const input = screen.getByRole('combobox', { name: 'Search or run a command' })
+  fireEvent.change(input, { target: { value: 'Settings: ' } })
+  expect(await screen.findByRole('option', { name: 'Settings: System' })).toBeDefined()
+  await waitFor(() => expect(screen.queryByRole('option', { name: /Advanced/ })).toBeNull())
+})
+
 test('a job result shows its holder agent glyph, never an empty box', async () => {
   open()
   const input = screen.getByRole('combobox', { name: 'Search or run a command' })

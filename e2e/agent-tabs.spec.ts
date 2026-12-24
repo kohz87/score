@@ -18,16 +18,16 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
   const sent: string[] = []
   const seed = async (route: Route) => {
     if (state.skills) return
-    const detail = (await (await route.fetch({ url: '/api/agents/reviewer' })).json()) as Detail
+    const detail = (await (await route.fetch({ url: '/api/agents/keeper' })).json()) as Detail
     Object.assign(state, detail)
   }
-  await page.route('**/api/agents/reviewer', async (route) => {
+  await page.route('**/api/agents/keeper', async (route) => {
     const response = await route.fetch()
     const detail = (await response.json()) as Detail
     if (!state.skills) Object.assign(state, detail)
     await route.fulfill({ response, json: { ...detail, ...state } })
   })
-  await page.route('**/api/agents/reviewer/skills', async (route) => {
+  await page.route('**/api/agents/keeper/skills', async (route) => {
     await seed(route)
     if (route.request().method() === 'POST') {
       const { name } = route.request().postDataJSON() as { name: string }
@@ -36,7 +36,7 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
     }
     await route.fulfill({ json: { items: state.skills } })
   })
-  await page.route('**/api/agents/reviewer/skills/*', async (route) => {
+  await page.route('**/api/agents/keeper/skills/*', async (route) => {
     const { enabled } = route.request().postDataJSON() as { enabled: boolean }
     const name = decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!)
     sent.push(`skill ${name} ${enabled}`)
@@ -45,7 +45,7 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
     )
     await route.fulfill({ json: { name, enabled } })
   })
-  await page.route('**/api/agents/reviewer/model', async (route) => {
+  await page.route('**/api/agents/keeper/model', async (route) => {
     const body = route.request().postDataJSON() as { model: string; provider?: string }
     sent.push(`model ${body.model} ${body.provider}`)
     state.model = {
@@ -56,7 +56,7 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
     }
     await route.fulfill({ json: { ...state } })
   })
-  await page.route('**/api/agents/reviewer/memory*', async (route) => {
+  await page.route('**/api/agents/keeper/memory*', async (route) => {
     await seed(route)
     const request = route.request()
     if (request.method() === 'POST') {
@@ -75,13 +75,13 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
     const items = state.memory!.filter((item) => !q || item.text.toLowerCase().includes(q))
     return route.fulfill({ json: { items, nextCursor: null } })
   })
-  await page.route('**/api/agents/reviewer/memory/*', async (route) => {
+  await page.route('**/api/agents/keeper/memory/*', async (route) => {
     const id = new URL(route.request().url()).pathname.split('/').pop()!
     sent.push(`forget ${id}`)
     state.memory = state.memory!.filter((item) => item.id !== id)
     await route.fulfill({ json: { id } })
   })
-  await page.route('**/api/agents/reviewer/tools/*', async (route) => {
+  await page.route('**/api/agents/keeper/tools/*', async (route) => {
     const { enabled } = route.request().postDataJSON() as { enabled: boolean }
     const id = new URL(route.request().url()).pathname.split('/').pop()!
     sent.push(`tool ${id} ${enabled}`)
@@ -91,8 +91,8 @@ test('Model, Skills, Memory and Tools cards read and edit', async ({ page }) => 
 
   // RT.U1-14: memory is read by a paired browser only.
   await pair(page)
-  await page.goto('/b/agents/reviewer')
-  await expect(page.getByRole('heading', { name: 'reviewer', level: 1 })).toBeVisible()
+  await page.goto('/b/agents/keeper')
+  await expect(page.getByRole('heading', { name: 'keeper', level: 1 })).toBeVisible()
 
   // Model: the Model section's row
   const runsOn = page.locator('#agent-model')
@@ -154,15 +154,15 @@ test.describe('a browser that is not paired', () => {
     page,
     request,
   }) => {
-    const skills = await request.get('/api/agents/lead/skills')
+    const skills = await request.get('/api/agents/keeper/skills')
     expect((await skills.json()).items.length).toBeGreaterThan(0)
-    expect((await request.get('/api/agents/lead/memory')).status()).toBe(401)
+    expect((await request.get('/api/agents/keeper/memory')).status()).toBe(401)
     await pair(page)
-    const memory = await page.request.get('/api/agents/lead/memory?q=friday')
+    const memory = await page.request.get('/api/agents/keeper/memory?q=friday')
     expect((await memory.json()).items).toHaveLength(1)
     const hub = await request.get('/api/skills/hub?q=changelog')
     expect((await hub.json()).items[0].name).toBe('changelog-writer')
-    const denied = await request.patch('/api/agents/lead/tools/web', {
+    const denied = await request.patch('/api/agents/keeper/tools/web', {
       headers: { 'x-score-client': 'web' },
       data: { enabled: false },
     })
