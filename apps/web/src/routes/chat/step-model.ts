@@ -1,26 +1,25 @@
 import type { MessagePart } from '@score/contract'
 
-// RT.U1-2: pure model for one-line steps. A run of consecutive tool calls reads as one group under one head.
+// RT.U1-2, RT.U1-37: pure model for the work in a reply. Its consecutive thoughts and steps read as one run under one line.
 
-/** Where one drawn tool call sits in its run of consecutive calls. */
-export type StepPlace = { first: boolean; last: boolean; count: number; running: boolean }
+type StepPart = Extract<MessagePart, { kind: 'tool' }>
+
+/** Consecutive thoughts and steps of a reply, with nothing else drawn between them. */
+export type StepRun = {
+  /** The part indexes of its thoughts and steps, in their order. */
+  members: number[]
+  /** How many of them are steps. */
+  steps: number
+  /** Something in it is under way, or the reply is being written and nothing has followed it yet. */
+  working: boolean
+  /** The reply is being written and no other run follows: more may still come, also after words of the agent. */
+  open: boolean
+  /** The cap cut its tail: its count is a floor. */
+  cut: boolean
+}
 
 /** The server sends at most this many calls of a reply (`MAX_TOOL_CARDS`); any later ones are left out. */
 export const STEP_CAP = 30
-
-/**
- * The part index of the head of the run that calls may be missing from, or null when the reply is under the cap. The cap
- * counts every call, nested ones too, and cuts the tail, so it is the last drawn run.
- */
-export function cutRunHead(
-  parts: readonly MessagePart[],
-  places: ReadonlyMap<number, StepPlace>,
-): number | null {
-  if (parts.filter((part) => part.kind === 'tool').length < STEP_CAP) return null
-  let head: number | null = null
-  for (const [index, place] of places) if (place.first) head = index
-  return head
-}
 
 export type StepEnd = 'running' | 'ok' | 'error' | 'unknown' | 'refused'
 
@@ -71,34 +70,90 @@ export function stepVerb(tool: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/** For each part index that is a drawn tool call: where it sits in its run of consecutive calls. */
-export function stepPlaces(
+/** The runs of a reply. Every drawn thought and step is in exactly one; no other part is in any. */
+export function stepRuns(
   parts: readonly MessagePart[],
   hidden: ReadonlySet<MessagePart>,
   live: boolean,
-): ReadonlyMap<number, StepPlace> {
-  const out = new Map<number, StepPlace>()
-  let run: { index: number; running: boolean }[] = []
-
-  const flush = (): void => {
-    if (run.length === 0) return
-    const count = run.length
-    const running = live && run.some((call) => call.running)
-    run.forEach((call, n) => {
-      out.set(call.index, { first: n === 0, last: n === count - 1, count, running })
-    })
-    run = []
-  }
-
+): StepRun[] {
+  const runs: StepRun[] = []
+  let run: StepRun | null = null
   parts.forEach((part, index) => {
     // A hidden part neither appears nor breaks a run.
     if (hidden.has(part)) return
-    if (part.kind === 'tool') {
-      run.push({ index, running: part.status === 'running' })
+    if (part.kind !== 'tool' && part.kind !== 'thinking') {
+      run = null
       return
     }
-    flush()
+    if (run === null) {
+      run = { members: [], steps: 0, working: false, open: false, cut: false }
+      runs.push(run)
+    }
+    run.members.push(index)
+    if (part.kind === 'tool') {
+      run.steps += 1
+      if (live && part.status === 'running') run.working = true
+    }
   })
-  flush()
-  return out
+  // The cap counts every call, nested ones too, and cuts the tail: they are missing from the last run that has steps.
+  if (parts.filter((part) => part.kind === 'tool').length >= STEP_CAP) {
+    const last = runs.findLast((item) => item.steps > 0)
+    if (last) {
+      last.cut = true
+      if (live) last.working = true
+    }
+  }
+  const last = runs.at(-1)
+  if (live && last) {
+    last.open = true
+    // Still set: nothing was drawn after its last member.
+    if (run !== null) last.working = true
+  }
+  return runs
+}
+
+/** Up to this many steps stand open while the work goes on. */
+export const STANDS_OPEN = 3
+
+/** What a person hasn't opened or closed: folded, but for a short run that is still under way. */
+export const startsOpen = (run: StepRun) => run.open && run.steps <= STANDS_OPEN
+
+/** How the steps of a run ended that didn't end well, in the words of the run's line; null when all did. */
+export function runTrouble(ends: readonly StepEnd[]): string | null {
+  const count = (end: StepEnd) => ends.filter((item) => item === end).length
+  const [failed, refused, unknown] = [count('error'), count('refused'), count('unknown')]
+  const said = [
+    failed > 0 && `${failed} failed`,
+    refused > 0 && `${refused} not allowed`,
+    unknown > 0 && `${unknown} may have finished`,
+  ].filter((words) => words !== false)
+  return said.length > 0 ? said.join(' · ') : null
+}
+
+/** Long enough for the widest line; what doesn't fit is cut by the page. */
+const WORDS_MAX = 200
+
+/** The first words of a thought, without the marks some engines write around them. */
+export function firstWords(text: string): string {
+  const line = text.split('\n').find((item) => /[\p{L}\p{N}]/u.test(item)) ?? ''
+  const words = line
+    .replace(/\*\*|__|`/g, '')
+    .replace(/^[\s#>*-]+/, '')
+    .trim()
+  return words.slice(0, WORDS_MAX)
+}
+
+const stepWords = (part: StepPart) =>
+  `${stepVerb(part.tool)} ${part.subagent?.description || part.args || part.tool}`
+    .replace(/\s+/g, ' ')
+    .slice(0, WORDS_MAX)
+
+/** What the agent is at in a run that goes on, in a few words. Null when Score can't tell: the cap left it out. */
+export function currentStep(parts: readonly MessagePart[], run: StepRun): string | null {
+  const members = run.members.map((index) => parts[index]!)
+  const running = members.findLast((part) => part.kind === 'tool' && part.status === 'running')
+  if (running?.kind === 'tool') return stepWords(running)
+  if (run.cut) return null
+  const last = members.at(-1)
+  return last?.kind === 'tool' ? stepWords(last) : 'Thinking…'
 }

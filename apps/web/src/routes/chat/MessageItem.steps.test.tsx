@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
 import { MessageItem } from './MessageItem.tsx'
 
@@ -14,8 +14,10 @@ const tool = (name: string, status: 'running' | 'ok' | 'error' = 'ok'): MessageP
   status,
 })
 const text: MessagePart = { kind: 'text', text: 'Looking now.' }
+// What a person opens is kept by the message's id, so every test and every run of a property has a message of its own.
+let reply = 0
 const make = (parts: MessagePart[], streaming = false): Message => ({
-  id: 'reply-1',
+  id: `reply-${reply}`,
   roomId: 'general',
   author: { kind: 'agent', agentId: 'builder' },
   to: [],
@@ -40,6 +42,7 @@ function openStep(name: string) {
   return details
 }
 
+beforeEach(() => void (reply += 1))
 afterEach(cleanup)
 
 test('a closed step is one line: mark, verb, target; the tool’s own name is only its tooltip', () => {
@@ -70,8 +73,8 @@ test('one head per run of steps, with the agent, working or done, and the count'
   )
   // The nested call is not a step of the run, and its row draws no head and no rail.
   expect(heads()).toEqual(['builder done · 2 steps', 'builder  working · 1 step'])
-  expect(detailsOf('bash').classList.contains('chat-step--run')).toBe(false)
-  expect(detailsOf('grep').classList.contains('chat-step--run')).toBe(true)
+  expect(detailsOf('bash').parentElement!.className).toBe('chat-subagent-calls')
+  expect(detailsOf('grep').parentElement!.className).toBe('chat-run-body')
   rerender(
     <MessageItem message={make([...nested, text, tool('edit', 'running')])} agents={agents} />,
   )
@@ -89,8 +92,8 @@ test('an opened step stays open when text arrives before it and when the reply f
   rerender(<MessageItem message={make(parts, true)} agents={agents} />)
   expect(heads()).toHaveLength(2)
   expect(detailsOf('read')).toBe(first)
-  expect(detailsOf('grep')).toBe(second)
-  expect([first.open, second.open]).toEqual([true, true])
+  expect(second.open).toBe(true)
+  expect([detailsOf('read').open, detailsOf('grep').open]).toEqual([true, true])
   rerender(<MessageItem message={make(parts)} agents={agents} />)
   expect([detailsOf('read').open, detailsOf('grep').open]).toEqual([true, true])
 })
@@ -112,14 +115,19 @@ test('property: one head per run, and nested calls are never on a rail', () => {
   fc.assert(
     fc.property(fc.array(kindArb, { maxLength: 8 }), (kinds) => {
       render(<MessageItem message={make(partsOf(kinds))} agents={agents} />)
-      const calls = kinds.map((kind) => kind === 'call' || kind === 'sub-agent')
-      const runs = calls.filter((isCall, i) => isCall && !calls[i - 1]).length
-      expect(heads()).toHaveLength(runs)
-      expect(document.querySelectorAll('.chat-step--run')).toHaveLength(
-        calls.filter(Boolean).length,
+      // A run is thoughts and steps up to the next text; a thought alone is one line already and has no head.
+      const runs = kinds
+        .map((kind) => (kind === 'text' ? ' ' : kind === 'thinking' ? 't' : 's'))
+        .join('')
+        .split(' ')
+        .filter((run) => run !== '')
+      expect(heads()).toHaveLength(runs.filter((run) => run !== 't').length)
+      expect(document.querySelectorAll('.chat-run-body > details')).toHaveLength(
+        runs.join('').length,
       )
-      expect(document.querySelector('.chat-subagent-calls .chat-step--run')).toBeNull()
+      expect(document.querySelector('.chat-subagent-calls :is(.chat-run, button)')).toBeNull()
       cleanup()
+      reply += 1
     }),
     { numRuns: 40 },
   )
@@ -143,9 +151,10 @@ test('property: an opened step stays open while text and thinking arrive anywher
         rerender(<MessageItem message={make([...parts], true)} agents={agents} />)
       }
       rerender(<MessageItem message={make([...parts])} agents={agents} />)
-      expect(detailsOf(name)).toBe(opened)
       expect(opened.open).toBe(true)
+      expect(detailsOf(name).open).toBe(true)
       cleanup()
+      reply += 1
     }),
     { numRuns: 40 },
   )

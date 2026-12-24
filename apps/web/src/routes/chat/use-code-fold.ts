@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type RefObject,
 } from 'react'
+import { anchorOff } from './hold-place.ts'
 import { codeFolds, FOLDS_OVER, lineOfHit, linesOf } from './code-fold.ts'
 
 /** The text of a chat whose code folds, as `<message>/<part>`; null everywhere else, where code stays as it is. */
@@ -28,15 +29,7 @@ function holdTop(figure: HTMLElement | null) {
       !/auto|scroll/.test(getComputedStyle(scroller).overflowY))
   )
     scroller = scroller.parentElement
-  if (!scroller) return
-  const element = scroller
-  element.style.setProperty('overflow-anchor', 'none')
-  requestAnimationFrame(() => {
-    // Chrome remembers what it held on to and would catch up later; it forgets that when the place changes.
-    const { scrollTop } = element
-    for (const top of [scrollTop + 1, scrollTop - 1, scrollTop]) element.scrollTop = top
-    requestAnimationFrame(() => void element.style.removeProperty('overflow-anchor'))
-  })
+  if (scroller) anchorOff(scroller)
 }
 
 /**
