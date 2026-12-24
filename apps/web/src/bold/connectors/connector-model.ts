@@ -47,11 +47,26 @@ export const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : 
 export function toolNote(tool: McpTool): string | null {
   if (tool.gone) return 'The server no longer lists it.'
   if (tool.changed) return 'Changed since you allowed it: asks again'
-  if (tool.saysReadOnly === null) return null
-  return tool.saysReadOnly
-    ? 'The server says it only reads. Score can’t check that.'
-    : 'The server says it can change things.'
+  return tool.saysReadOnly === null ? null : serverSays(tool)
 }
+const serverSays = (tool: McpTool) =>
+  tool.saysReadOnly === null
+    ? 'The server doesn’t say whether it only reads.'
+    : tool.saysReadOnly
+      ? 'The server says it only reads. Score can’t check that.'
+      : 'The server says it can change things.'
+
+/**
+ * The tools that a person may let run together, those the server calls reading first. One it says can change things is never
+ * among them: that one is chosen by itself.
+ */
+export const readingTools = (tools: readonly McpTool[]): McpTool[] =>
+  tools
+    .filter((tool) => !tool.gone && tool.level !== 'run' && tool.saysReadOnly !== false)
+    .sort((a, b) => Number(b.saysReadOnly === true) - Number(a.saysReadOnly === true))
+/** What the server says of one, there: also of a tool that changed. */
+export const readingNote = (tool: McpTool): string =>
+  tool.changed ? `Changed since you allowed it. ${serverSays(tool)}` : serverSays(tool)
 
 export type ConnectorDraft = { name: string; url: string; local: boolean; token: string }
 export const draftOf = (server?: McpServer): ConnectorDraft => ({

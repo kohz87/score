@@ -122,3 +122,14 @@ export const PutMcpToolLevelRequestSchema = z
   })
   .refine((body) => body.level !== 'run' || body.password !== undefined, { path: ['password'] })
 export type PutMcpToolLevelRequest = z.infer<typeof PutMcpToolLevelRequestSchema>
+
+/** Lets the tools a person chose run without asking, all of them or none, with the password once (RT.U3-16). */
+export const RunMcpToolsRequestSchema = z.strictObject({
+  /** Each with the digest of the tool the person looked at. */
+  tools: z
+    .array(z.strictObject({ name: z.string().min(1).max(128), digest: Digest }))
+    .min(1)
+    .max(500),
+  password: Password,
+})
+export type RunMcpToolsRequest = z.infer<typeof RunMcpToolsRequestSchema>

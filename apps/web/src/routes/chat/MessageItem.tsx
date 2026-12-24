@@ -20,6 +20,7 @@ export function MessageItem({
   locked = false,
   bold = false,
   importedLabel,
+  from,
   versionControl,
   approvalPointerIds,
   editor,
@@ -34,6 +35,8 @@ export function MessageItem({
   bold?: boolean
   /** Where an imported copy came from ("Telegram"); such messages cannot be edited or retried. */
   importedLabel?: string | undefined
+  /** Who a message is really from that stands under the person's name: the app of a trigger's call (RT.U3-16). */
+  from?: string | undefined
   /** The `‹ 2 / 3 ›` control of an edited message (PLAN 5.35), shown in the action row. */
   versionControl?: ReactNode
   /** Pending approvals that live in the bold strip: their message part is a pointer, not a second decision card. */
@@ -46,13 +49,14 @@ export function MessageItem({
   const author = message.author
   const agent =
     author.kind === 'agent' ? agents.find((item) => item.id === author.agentId) : undefined
-  const you = author.kind === 'you'
+  const you = author.kind === 'you' && from === undefined
   const shared = message.parts.find((part) => part.kind === 'shared')
   const sharedAgent =
     shared && shared.kind === 'shared'
       ? agents.find((item) => item.id === shared.from.agentId)
       : undefined
-  const name = you ? 'You' : (agent?.name ?? author.name ?? author.agentId)
+  const name =
+    from ?? (author.kind === 'you' ? 'You' : (agent?.name ?? author.name ?? author.agentId))
   const shownName =
     bold && sharedAgent ? `${sharedAgent.name}, shared from a one-to-one with you` : name
   const shownGlyph = bold && sharedAgent ? sharedAgent : !you ? agent : undefined

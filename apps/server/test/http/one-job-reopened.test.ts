@@ -50,7 +50,7 @@ function waitingCall() {
     const taken = takeCall(
       sqlite,
       {
-        ...{ team: roomId, triggerId: TRIGGER, webhookId: '1', title: 'Work' },
+        ...{ roomId, triggerId: TRIGGER, webhookId: '1', title: 'Work' },
         source,
         opening: 'Do it.',
       },

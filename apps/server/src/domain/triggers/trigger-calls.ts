@@ -4,30 +4,18 @@ import type { Sealer } from '../../auth/sealing.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
-import { teamRoomId } from '../team-room.ts'
 import { takeCall } from './queue.ts'
 import { renderOpening, safeLink, sampleOf, valueAt } from './trigger-content.ts'
 import { context, row, type Row } from './trigger-rows.ts'
 import { verifyWebhook } from './signature.ts'
+import { targetRoom } from './trigger-target.ts'
 
-// Trigger call intake: signature checks, idempotency, budgets, the job source and handing the call to the team queue.
-
-/** The team room a call starts its job in: the trigger's own team, else (gone or archived) the first team room. */
-function teamOf(sqlite: DatabaseSync, trigger: Row): string | null {
-  if (
-    trigger.team_room_id &&
-    sqlite
-      .prepare("SELECT 1 FROM rooms WHERE id = ? AND role = 'team' AND archived = 0")
-      .get(trigger.team_room_id)
-  )
-    return trigger.team_room_id
-  return teamRoomId(sqlite)
-}
+// Trigger call intake: signature checks, idempotency, budgets, the job source and handing the call to its room's queue.
 
 export type CallResult =
   /** `jobId` null: the person skipped this call while it waited (3.28.0). */
   | { status: 200; jobId: string | null; repeated: boolean }
-  /** 3.28.0: the team room had a job running; the call waits in its queue (Next up). */
+  /** 3.28.0: the room had a job running; the call waits in its queue (Next up). */
   | { status: 202; queueId: string; repeated: boolean }
 
 /** Checks a call before anything is queued: the trigger exists and the signature is valid now. Throws the answer. */
@@ -91,8 +79,9 @@ export function receiveCall(
   } catch {
     throw new HttpError(415, 'not_json', 'The body must be JSON.')
   }
-  const team = teamOf(sqlite, trigger)
-  if (!team) throw new HttpError(503, 'not_ready', 'Score has no team room yet.')
+  // The team or the agent it is for; refused when that one is gone (RT.U3-16).
+  const chat: DomainEventDraft[] = []
+  const roomId = targetRoom(sqlite, trigger, now, chat)
   // Each call starts a job and a lead turn: bound how many a trigger can have open and start in a day (decision 121).
   const ofTrigger = "json_extract(source, '$.triggerId') = ?"
   const open = sqlite
@@ -141,17 +130,18 @@ export function receiveCall(
     .prepare('UPDATE triggers SET sample = ?, last_called_at = ? WHERE id = ?')
     .run(sampleOf(payload), now, id)
   const call = {
-    team,
+    roomId,
     triggerId: id,
     webhookId: headers.id!,
     title: jobTitle,
     source,
     opening: opening.text,
   }
-  // 3.28.0 (decision 164): the team room runs one job at a time. A call while one runs, or while older calls still
+  // 3.28.0 (decision 164): a team room runs one job at a time, and an agent's chat one call's. A call while one runs, or while older calls still
   // wait, goes to the back of the queue (Next up); a free room starts its oldest waiting call.
   const outcome = takeCall(sqlite, call, now)
+  const drafts = [...chat, ...outcome.drafts]
   return outcome.started
-    ? { result: { status: 200, jobId: outcome.jobId, repeated: false }, drafts: outcome.drafts }
-    : { result: { status: 202, queueId: outcome.queueId, repeated: false }, drafts: outcome.drafts }
+    ? { result: { status: 200, jobId: outcome.jobId, repeated: false }, drafts }
+    : { result: { status: 202, queueId: outcome.queueId, repeated: false }, drafts }
 }

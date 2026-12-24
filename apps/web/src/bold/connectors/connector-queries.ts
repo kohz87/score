@@ -7,6 +7,7 @@ import {
   type McpTool,
   type PatchMcpServerRequest,
   type PutMcpToolLevelRequest,
+  type RunMcpToolsRequest,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../../data/api.ts'
@@ -81,6 +82,13 @@ export const setToolLevel = async (
   McpToolSchema.parse(
     await apiFetch(`${pathOf(id)}/tools/${encodeURIComponent(name)}`, send('PUT', body)),
   )
+export const runTools = async (id: string, body: RunMcpToolsRequest): Promise<McpServer> =>
+  McpServerSchema.parse(await apiFetch(`${pathOf(id)}/tools`, send('PUT', body)))
+/** The server as it is now, from the refusal of a choice made for older tools. */
+export function newerServer(error: unknown): McpServer | null {
+  if (!(error instanceof ApiError) || error.code !== 'conflict') return null
+  return McpServerSchema.safeParse(error.details).data ?? null
+}
 /** The tool as it is now, from the refusal of a level that was meant for an older one. */
 export function newerTool(error: unknown): McpTool | null {
   if (!(error instanceof ApiError) || error.code !== 'conflict') return null

@@ -63,6 +63,7 @@ const CONTROL: Record<keyof EngineCapabilities, RegExp> = {
   subagents: /subagent|helpers/i,
   tasks: /\btask/i,
   schedules: /schedule|routine|repeating/i,
+  outside: /trigger/i,
   screen: /screen|take over/i,
   quota: /quota|limits?\b/i,
   apiCost: /cost|spend/i,

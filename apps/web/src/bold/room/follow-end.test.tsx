@@ -4,8 +4,8 @@ import { useFollowEnd } from './follow-end.ts'
 
 afterEach(cleanup)
 
-function Stream() {
-  const ref = useFollowEnd('room', false)
+function Stream({ seeking = false }: { seeking?: boolean }) {
+  const ref = useFollowEnd('room', seeking)
   return (
     <div ref={ref} data-testid="stream">
       <p>one</p>
@@ -230,4 +230,34 @@ test('what a person opens in a code block doesn’t scroll the chat, and new mes
   el.append(document.createElement('p'))
   await act(tick)
   expect(el.scrollTop).toBe(1600)
+})
+
+test('a message that a search went to stays in view when the search lets go before the scroll event (RT.U3-16)', async () => {
+  const view = render(<Stream />)
+  const el = view.getByTestId('stream')
+  let height = 1000
+  geometry(el, () => height)
+  el.append(document.createElement('p'))
+  height = 1200
+  await act(tick)
+  expect(el.scrollTop).toBe(1200)
+  view.rerender(<Stream seeking />)
+  // Scrolled to the message, and let go in the same frame.
+  el.scrollTop = 400
+  view.rerender(<Stream />)
+  expect(el.scrollTop).toBe(400)
+  el.dispatchEvent(new Event('scroll'))
+  height = 1500
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(400)
+  // One that found nothing to go to leaves the chat at its end.
+  el.scrollTop = 1400
+  el.dispatchEvent(new Event('scroll'))
+  view.rerender(<Stream seeking />)
+  view.rerender(<Stream />)
+  height = 1700
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1700)
 })

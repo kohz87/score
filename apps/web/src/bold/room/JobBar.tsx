@@ -210,7 +210,8 @@ function JobBarBody({
 }
 
 /** Next up (3.28.0): a trigger call waiting for this chat's job to end, one line each, with Skip. */
-export function NextUp({ roomId }: { roomId: string }) {
+/** `fold`: only the first, with a button for the rest, where they are not what the chat is about (an agent's own chat). */
+export function NextUp({ roomId, fold = false }: { roomId: string; fold?: boolean }) {
   const queryClient = useQueryClient()
   const stream = useStream()
   const key = ['bold', 'room-queue', roomId]
@@ -247,27 +248,40 @@ export function NextUp({ roomId }: { roomId: string }) {
       await queryClient.invalidateQueries({ queryKey: ['bold', 'room-queue', roomId] })
     }
   }
+  const [unfolded, setUnfolded] = useState(false)
   const items = queue.data ?? []
   if (items.length === 0 && !error) return null
+  const more = fold ? items.length - 1 : 0
+  const lines = (more > 0 && !unfolded ? items.slice(0, 1) : items).map((item) => (
+    <section key={item.id} className="bold-next-up" aria-label="Next up" data-protected="block">
+      <span className="bold-next-up-dot" aria-hidden="true" />
+      <span className="bold-next-up-text">
+        <b>Next up:</b> “{item.title}” from {item.source.app} waits until this job ends.
+      </span>
+      <button
+        type="button"
+        className="btn sm"
+        disabled={skipping === item.id}
+        aria-label={`Skip “${item.title}”`}
+        onClick={() => void skip(item.id)}
+      >
+        Skip
+      </button>
+    </section>
+  ))
   return (
     <>
-      {items.map((item) => (
-        <section key={item.id} className="bold-next-up" aria-label="Next up" data-protected="block">
-          <span className="bold-next-up-dot" aria-hidden="true" />
-          <span className="bold-next-up-text">
-            <b>Next up:</b> “{item.title}” from {item.source.app} waits until this job ends.
-          </span>
-          <button
-            type="button"
-            className="btn sm"
-            disabled={skipping === item.id}
-            aria-label={`Skip “${item.title}”`}
-            onClick={() => void skip(item.id)}
-          >
-            Skip
-          </button>
-        </section>
-      ))}
+      {more > 0 && unfolded ? <div className="bold-next-up-all">{lines}</div> : lines}
+      {more > 0 && (
+        <button
+          type="button"
+          className="link bold-next-up-more"
+          aria-expanded={unfolded}
+          onClick={() => setUnfolded(!unfolded)}
+        >
+          {unfolded ? 'Show only the first' : `${more} more ${more === 1 ? 'waits' : 'wait'}`}
+        </button>
+      )}
       {error && (
         <p className="bold-thread-error bold-next-up-error" role="alert">
           {error}

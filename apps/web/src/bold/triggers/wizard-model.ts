@@ -1,8 +1,15 @@
-import type { ReportBack, Trigger, TriggerMapping } from '@score/contract'
+import {
+  ENGINE_CAPABILITIES,
+  type AgentSummary,
+  type ReportBack,
+  type Trigger,
+  type TriggerMapping,
+} from '@score/contract'
 import type { TriggerCreateRequest } from '../trigger-queries.ts'
 import { ApiError } from '../../data/api.ts'
 import { failure } from '../../routes/settings/TerminalCommand.tsx'
 import type { TeamChoice } from '../room/team-choice.tsx'
+import { canTalkTo, onTeam } from '../bold-agents.ts'
 import { pairingProblem } from '../bold-errors.ts'
 import type { MappingSlot } from '../trigger-model.ts'
 
@@ -18,6 +25,9 @@ export type Wizard = {
   mapping: Record<MappingSlot, string>
   template: string
   reportMode: ReportMode
+  /** Who gets the calls: what `agentId` or `teamRoomId` says. The other keeps what was chosen before. */
+  to: 'agent' | 'team'
+  agentId: string | null
   /** null = the first team room. */
   teamRoomId: string | null
   closeWhenAnswered: boolean
@@ -65,6 +75,8 @@ export function blankWizard(): Wizard {
     mapping: { ref: '', title: '', link: '', details: '' },
     template: '',
     reportMode: 'off',
+    to: 'team',
+    agentId: null,
     teamRoomId: null,
     closeWhenAnswered: false,
     tool: '',
@@ -79,7 +91,8 @@ export function blankWizard(): Wizard {
 export function editWizard(trigger: Trigger): Wizard {
   return {
     mode: 'edit',
-    step: 3,
+    // A trigger whose calls are refused opens where somebody else can be chosen.
+    step: trigger.problem ? 1 : 3,
     triggerId: trigger.id,
     url: trigger.url,
     name: trigger.name,
@@ -87,6 +100,8 @@ export function editWizard(trigger: Trigger): Wizard {
     mapping: slotsOf(trigger.mapping),
     template: trigger.template,
     reportMode: trigger.reportBack.mode,
+    to: trigger.agentId === null ? 'team' : 'agent',
+    agentId: trigger.agentId,
     teamRoomId: trigger.teamRoomId,
     closeWhenAnswered: trigger.closeWhenAnswered,
     tool: trigger.reportBack.mode === 'off' ? '' : trigger.reportBack.tool,
@@ -107,15 +122,59 @@ export function reportBackOf(wizard: Wizard): ReportBack {
   }
 }
 
+/** The agents a trigger may go to. `left`: how many more are here but work for the person only. */
+export interface AgentChoice {
+  offered: AgentSummary[]
+  left: number
+}
+export function agentChoice(agents: readonly AgentSummary[]): AgentChoice {
+  const here = agents.filter((agent) => onTeam(agent) && canTalkTo(agent) && agent.engine)
+  const offered = here.filter((agent) => ENGINE_CAPABILITIES[agent.engine!].outside)
+  return { offered, left: here.length - offered.length }
+}
+export const NOT_OFFERED =
+  'Claude Code and Antigravity agents work for you only, so other apps can’t start their work.'
+
+type Target = { agentId: string } | { teamRoomId: string | null }
+const targetOf = ({ to, agentId, teamRoomId }: Wizard): Target =>
+  to === 'agent' && agentId !== null ? { agentId } : { teamRoomId }
+/** What the change says about who gets it: nothing when that stays, so one whose agent is gone can still be renamed. */
+export function targetChange(wizard: Wizard, stored: Trigger | undefined): Partial<Target> {
+  const same =
+    stored !== undefined &&
+    (wizard.to === 'agent'
+      ? stored.agentId === wizard.agentId
+      : stored.agentId === null && stored.teamRoomId === wizard.teamRoomId)
+  return same ? {} : targetOf(wizard)
+}
+export const targetChosen = (wizard: Wizard, teams: TeamChoice, agents: AgentChoice): boolean =>
+  wizard.to === 'agent'
+    ? agents.offered.some((agent) => agent.id === wizard.agentId)
+    : wizard.teamRoomId === null || teams.teams.some((team) => team.id === wizard.teamRoomId)
+/** The name of whoever gets the calls; null when it isn't known here (any more). */
+export function targetName(wizard: Wizard, teams: TeamChoice, agents: AgentChoice): string | null {
+  if (wizard.to === 'agent')
+    return agents.offered.find((agent) => agent.id === wizard.agentId)?.name ?? null
+  if (!teams.several) return 'the team room'
+  return (teams.teams.find((team) => team.id === wizard.teamRoomId) ?? teams.teams[0])?.name ?? null
+}
+/** Score sees that a report was sent only in its own record of the tool call, and coding programs leave none. */
+export function canReport(wizard: Wizard, agents: AgentChoice): boolean {
+  if (wizard.to === 'team') return true
+  const engine = agents.offered.find((agent) => agent.id === wizard.agentId)?.engine
+  return !engine || ENGINE_CAPABILITIES[engine].lead
+}
+
 /** The contract has no draft trigger: this safe starting call exists only to make the address and test call. */
-export function createRequestOf(wizard: Wizard, severalTeams: boolean): TriggerCreateRequest {
+export function createRequestOf(wizard: Wizard): TriggerCreateRequest {
   return {
     name: wizard.name.trim(),
     app: wizard.app.trim(),
     mapping: { ref: 'id' },
     template: 'A call from the app started a job.',
     reportBack: { mode: 'off' },
-    ...(severalTeams ? { teamRoomId: wizard.teamRoomId } : {}),
+    // The first team needs no word.
+    ...(wizard.to === 'team' && wizard.teamRoomId === null ? {} : targetOf(wizard)),
     ...(wizard.closeWhenAnswered ? { closeWhenAnswered: true } : {}),
   }
 }

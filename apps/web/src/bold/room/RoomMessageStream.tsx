@@ -72,7 +72,7 @@ export function RoomMessageStream({
   messageExtras?: (
     message: Message,
     info: { lastReply: boolean },
-  ) => { actions?: ReactNode; below?: ReactNode } | undefined
+  ) => { actions?: ReactNode; below?: ReactNode; from?: string } | undefined
 }) {
   const liveCards = useRoomLiveCards(jobs)
   const runCard = (job: Job) =>
@@ -255,6 +255,7 @@ export function RoomMessageStream({
               onTogglePin={() => void togglePin(message.id)}
               editor={edits.boxOf(message.id)}
               extraActions={extras?.actions}
+              from={extras?.from}
               readOnly={readOnly}
             >
               {extras?.below}
@@ -361,6 +362,8 @@ export function RoomMessageStream({
   // A topic picked in Info, on a divider or through a link: bring its divider into view once it is drawn.
   const focused = useRef<string | null>(null)
   useEffect(() => {
+    // A link to a message names its topic too: the message is the place to be, also once it has been shown (RT.U3-16).
+    if (seek) focused.current = focusTopic
     if (!focusTopic || status !== 'success' || seek) return
     if (focused.current === focusTopic) return
     const divider = document.getElementById(`topic-${focusTopic}`)

@@ -107,12 +107,18 @@ export async function addToolServer(page: Page) {
   await expect(page.getByRole('button', { name: /Send a test call/ })).toHaveCount(0)
 }
 
-function signWebhook(secret: string, id: string, timestamp: number, body: string): string {
+export function signWebhook(secret: string, id: string, timestamp: number, body: string): string {
   const key = Buffer.from(secret.replace(/^whsec_/, ''), 'base64')
   return `v1,${createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64')}`
 }
 
-async function callHook(page: Page, id: string, secret: string, body: string, webhookId: string) {
+export async function callHook(
+  page: Page,
+  id: string,
+  secret: string,
+  body: string,
+  webhookId: string,
+) {
   const at = Math.floor(Date.now() / 1000)
   return page.request.post(`/hooks/${id}`, {
     headers: {

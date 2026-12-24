@@ -22,6 +22,7 @@ export type TriggerCreateRequest = {
   template: string
   reportBack: ReportBack
   teamRoomId?: string | null
+  agentId?: string | null
   closeWhenAnswered?: boolean
 }
 export type TriggerUpdateRequest = Partial<TriggerCreateRequest>
