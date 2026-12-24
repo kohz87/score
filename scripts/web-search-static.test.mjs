@@ -1,11 +1,11 @@
-// RT.R3-13, invariant R3-13e: only the two provider files know how a vendor's web search is asked and answered, and a search
-// is made in one place. It reads every source file, comments left out.
+// RT.R3-13 and RT.R3-14, invariant R3-13e: each vendor's web search, how it is asked and answered, is known in one file. It reads every source file, comments left out.
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, sep } from 'node:path'
 import ts from 'typescript'
 import { expect, test } from 'vitest'
 
 const PROVIDERS = 'apps/server/src/runtimes/score/providers'
+const SERVICES = 'apps/server/src/runtimes/score/search-services'
 /** Words of a vendor, and the one file that may have them. */
 const SHAPES = {
   web_search_20250305: `${PROVIDERS}/search-anthropic.ts`,
@@ -16,6 +16,11 @@ const SHAPES = {
   web_search_call: `${PROVIDERS}/search-openai.ts`,
   url_citation: `${PROVIDERS}/search-openai.ts`,
   max_tool_calls: `${PROVIDERS}/search-openai.ts`,
+  'api.tavily.com': `${SERVICES}/tavily.ts`,
+  search_depth: `${SERVICES}/tavily.ts`,
+  published_date: `${SERVICES}/tavily.ts`,
+  include_usage: `${SERVICES}/tavily.ts`,
+  publishedDate: `${SERVICES}/searxng.ts`,
 }
 const files = ['apps/server/src', 'apps/web/src', 'packages/contract/src'].flatMap((root) =>
   readdirSync(root, { recursive: true })
@@ -36,7 +41,7 @@ function wordsOf(path) {
   return words
 }
 
-test('the shapes of the two vendors stand in their own files only', () => {
+test('the shapes of each vendor stand in their own files only', () => {
   expect(files.length).toBeGreaterThan(500)
   const seen = Object.fromEntries(Object.keys(SHAPES).map((shape) => [shape, new Set()]))
   for (const file of files)

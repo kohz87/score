@@ -173,6 +173,37 @@
   margin-block: 0;
 }
 
+/* What a search service needs (RT.R3-14). */
+[data-ui='bold'] .bold-search-service {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-search-service p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-search-address {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  max-width: 420px;
+}
+
+[data-ui='bold'] .bold-search-address .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-search-said:empty {
+  display: none;
+}
+
+[data-ui='bold'] .bold-search-said pre {
+  margin: var(--s2) 0 0;
+  overflow-x: auto;
+}
+
 [data-ui='bold'] .bold-prices-actions {
   justify-content: space-between;
 }

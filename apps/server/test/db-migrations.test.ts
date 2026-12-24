@@ -202,6 +202,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'score_task_links',
     'score_tasks',
     'score_tool_runs',
+    'search_services',
     'session_cost_snapshots',
     'session_successors',
     'session_tool_calls',

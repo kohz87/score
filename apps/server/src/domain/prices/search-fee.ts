@@ -1,7 +1,10 @@
 import type { ModelProviderRef } from '../model-provider-ref.ts'
+import type { WebSearchServiceId } from '@score/contract'
+import type { CallCost } from '../../runtimes/score/types.ts'
 import { presetOf } from '../../runtimes/score/presets.ts'
 
-// What a provider takes for one web search, beside the tokens (RT.R3-13). No price list has it, so it is kept here, by hand.
+// What a web search costs beside the tokens: a provider's fee (RT.R3-13), or the price of a search service (RT.R3-14). No price
+// list has either, so they are kept here, by hand.
 
 interface SearchFee {
   /** Null: not known. A cost with such a search in it is not known either, so a total says "at least". */
@@ -33,3 +36,25 @@ export function feeWords(usd: number | null): string {
   const cents = Math.round(usd * 1000) / 10
   return `About ${cents} ${cents === 1 ? 'cent' : 'cents'} for each search, plus the model.`
 }
+
+/** Tavily's own page: a basic search is one credit, 1,000 credits a month are free, then each costs this. */
+const TAVILY = { usdPerCredit: 0.008, freeAMonth: '1,000', checkedOn: '2026-12-24' }
+
+/**
+ * What a search of a service cost. Whether a credit was one of the free ones Tavily doesn't say, so each counts at its price:
+ * a limit then stops too early rather than too late. No number of credits: not known.
+ */
+export function serviceCost(service: WebSearchServiceId, credits: number | null): CallCost {
+  if (service === 'searxng') return { kind: 'estimated', usd: 0, priceVersion: null }
+  if (credits === null || !Number.isFinite(credits) || credits < 0) return { kind: 'unknown' }
+  return { kind: 'estimated', usd: credits * TAVILY.usdPerCredit, priceVersion: null }
+}
+
+const day = (iso: string) =>
+  new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(new Date(iso))
+
+/** For a person: what a search of a service costs, and since when Score knows that. */
+export const serviceFeeWords = (service: WebSearchServiceId): string =>
+  service === 'searxng'
+    ? 'A search there is free.'
+    : `About ${Math.round(TAVILY.usdPerCredit * 1000) / 10} cents for each search, after ${TAVILY.freeAMonth} free ones each month (price of ${day(TAVILY.checkedOn)}).`

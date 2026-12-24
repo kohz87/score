@@ -5,12 +5,10 @@ import {
   PersonPricesResponseSchema,
   PriceStatusSchema,
   ProviderModelsResponseSchema,
-  WebSearchSettingSchema,
   type CreateModelProviderRequest,
   type ModelProvider,
   type PutPersonPriceRequest,
   type PutModelKeyRequest,
-  type WebSearchChoice,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../data/api.ts'
@@ -19,7 +17,7 @@ import { newId } from '../../data/ids.ts'
 // The routes of Score's own model providers and prices (contract section 23).
 
 const pathOf = (id: string) => `model-providers/${encodeURIComponent(id)}`
-const send = (method: string, body?: unknown, key: string = newId()): RequestInit => ({
+export const send = (method: string, body?: unknown, key: string = newId()): RequestInit => ({
   method,
   headers: { 'Idempotency-Key': key },
   ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -95,22 +93,6 @@ export function usePriceActions() {
     onError: () => client.invalidateQueries({ queryKey: priceStatusQuery.queryKey }),
   })
   return { daily, check }
-}
-
-/** Under the connections: a key that comes or goes changes what can search. */
-export const webSearchQuery = {
-  queryKey: ['model-providers', 'web-search'],
-  queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    WebSearchSettingSchema.parse(await apiFetch('settings/web-search', { signal })),
-}
-export function useChooseWebSearch() {
-  const client = useQueryClient()
-  return useMutation({
-    mutationFn: async (choice: WebSearchChoice) =>
-      WebSearchSettingSchema.parse(await apiFetch('settings/web-search', send('PUT', choice))),
-    onSuccess: (setting) => client.setQueryData(webSearchQuery.queryKey, setting),
-    onError: () => client.invalidateQueries({ queryKey: webSearchQuery.queryKey }),
-  })
 }
 
 export const personPricesQuery = (id: string) => ({
