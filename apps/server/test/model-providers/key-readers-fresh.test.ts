@@ -32,7 +32,10 @@ test('in live mode the readers of a key are those Hermes names now, not those Sc
     port,
     score: {
       keys,
-      tools: { sandboxes: { localOffer: () => ({ ready: false, reason: 'No.' }) }, mcp: {} },
+      tools: {
+        sandboxes: { localOffer: () => ({ ready: false, reason: 'No.' }) },
+        mcp: { signIns: {} },
+      },
     } as unknown as ScoreParts,
   })
   try {

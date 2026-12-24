@@ -410,6 +410,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `app.data.changed` | `{ id, at }` (§29) | An open app: fetch its data |
 | `code.command.updated` | `{ id, folder }` (§30); at most 4 a second for one command | The terminal in Code: fetch the command from where its output ends |
 | `code.ask.updated` | `{ id, folder }` (§30) | Code and Needs you: fetch the asks |
+| `connector.updated` | `{ id }` (§24) | Connectors and Needs you: fetch the connectors. Its sign-in began, ended or waits for a person |
 | `code.folder.changed` | `{ folder }` (§30) | An open folder in Code: fetch files, Git and reviews |
 | `line-comment.upserted` | `{ id, folder }` (§30) | An open folder in Code: fetch the comments |
 
@@ -778,7 +779,8 @@ default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none);
 title }` (`JobRunningDetails`, the running one). Rooms that already held several keep them; nothing new starts there
     until none is active. Direct chats (their one-to-ones) are not limited. A run's job (`Job.recipe`) closes itself when
     its run ends (succeeded, failed, stopped, finished with unresolved). Any job that closes, finishes or is deleted
-    starts the oldest trigger call waiting for its room (§17).
+    starts the oldest trigger call waiting for its room (§17). A trigger's job that broke off gives way (RT.U3-18, §17): it is
+    still open, and does not count here.
   - **H** `POST /api/jobs/:jobId/end` `{}` → `Job` (`state: closed`): **Stop job**. Stops the job's run first (when it
     has a recipe run that hasn't ended), then stops its exchanges and turns as `…/stop` does and closes the job in the
     same transaction, even while that work is still settling (a closed job stays closed whatever settles in it).
@@ -978,7 +980,7 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   the tip of its compression lineage is compacted). The API server ignores `/compress`, so Score asks the agent's gateway through the bridge (`compact` command,
   §11). The request returns at once; the answer is the stream event `session.compacted`
   `{ commandId; agentId; sessionId; roomId: string | null; status: 'compacted' | 'nothing' | 'failed'; reason: CompactFailureReason
-| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null }`
+| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null; memoryHeld?: true }`
   (`reason`: `bridge_unavailable`, `no_answer`, `session_busy`, `lock_held`, `no_session`, `compact_failed`; `tokens` are Hermes's
   rough request estimates; `nothing` = too short to compact; `memoryNote` (PLAN 8.2, decision 83) = the Knowledge path the summary was
   saved as, see §12 "Memory notes"; null when none was written). Refusals, synchronous: `404` unknown agent or a session that
@@ -2301,7 +2303,8 @@ creates a missing note); `tag {path; add?; remove?}` → `{ etag; path; tags; �
 only its start; `write` never replaces such a note), `413 payload_too_large` (> 256 KiB per write),
 `429 rate_limited` (60 writes/hour/agent; `details.retryAfterSeconds`). Agent text passes through `redact()` before it is
 stored; commits are authored `<agentId> (agent)` and `knowledge.changed` carries `by: { agentId }`. There is no delete or
-move for agents.
+move for agents. A note that holds words of strangers (§24) is read and found with a `notice` that says so; while such words
+have reached an open turn of the agent, a write under `Memory/` answers `403 strangers`, and any other note it writes is marked.
 
 **Exchange actions** (PLAN 11.1b; design docs/briefs/11.0-bold.md §4; schemas in `packages/contract/src/exchanges.ts`).
 `POST /bridge/v1/exchanges/action`, auth `Bearer <producerToken>`, body `{ capability: "xtc_" + 43 base64url; commandId
@@ -2344,12 +2347,13 @@ Hook → domain mapping lives in `apps/server/src/hermes/translate.ts`; payload 
   signature, `404` unknown trigger, `410` deleted, `413` body > 256 KB, `415` not JSON, `429` > 60 calls/min per
   trigger (failed calls count per caller and trigger; calls to trigger ids that don't exist share one budget per
   address), `429 trigger_busy` when the trigger already has 10 open jobs or started 100 in the last 24 h
-  (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started),
+  (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started, a job that gave way (below) not as open),
   `503 not_ready` without a team room, `409 target_gone` when the agent or team of the trigger is gone (below). **3.28.0 (decision 164):** while the team room has a job running, or older calls
   still wait, a call is queued → `202 { ok: true; queued: true; queueId }` (a repeat answers the same `queueId`), and
   starts, oldest first, when that job ends. A repeat of a call the person skipped → `200 { ok: true; jobId: null }`.
   **S** `GET /api/rooms/:roomId/queue` → `RoomQueueResponse { asOfSeq; items: QueueItem[] }` (`QueueItem { id; roomId;
-title; source { app; ref; title; triggerId }; createdAt }`, oldest first); **H** `DELETE /api/rooms/:roomId/queue/:itemId`
+title; source { app; ref; title; triggerId }; createdAt }`, oldest first; `heldBy: string[]` (RT.U3-18, default `[]`): the ids of the open
+  approvals and questions of the job these calls wait for, so a card can say how many wait behind it); **H** `DELETE /api/rooms/:roomId/queue/:itemId`
   → `204` (Skip; `404` once it started or was skipped). Queue changes emit the room's `room.upserted`. A trigger's job starts
   with `spendCapUsd` = `TRIGGER_LIMITS.jobSpendCapUsd` ($5); the person can raise it on the job. A repeated `webhook-id` (24 h) answers with the same `jobId` and starts
   nothing. A call starts a job in the team room titled "<ref> · <title>", `Job.source { app; ref; title; link; triggerId;
@@ -2391,6 +2395,11 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
     is turned off, or its chat is archived; the team was deleted or is archived. A call then gets `409 target_gone` with that sentence and writes nothing; nobody else gets it.
     A paused agent takes calls: the job is there and its turn waits for Resume. One still being set up answers `409` until it is ready.
   - Calls that wait stay with the chat they were taken for when the trigger goes to someone else; those of an agent that left are let go of (`ended`).
+- **A call that broke off gives way (RT.U3-18).** A trigger's job keeps the next call of its line waiting until it ends, except when its
+  last turn failed, was interrupted or was stopped, or an exchange of it is paused (a spending cap, a turn that failed), and nothing of it runs, is
+  queued or asks. It then stays open, `waiting_on_you` with its Try again, and the next call starts; in a team room so may a job the person begins. An open
+  approval or question still holds the line, and so does a job that was answered and is open. Try again while a later call runs is queued behind
+  that call's turn. Several jobs of one trigger can therefore be open in one chat, at most one of them holding its line.
 - **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
   update accept `closeWhenAnswered?: boolean`. When on, the trigger's job closes (`state: 'closed'`, as Close) as soon as a
   completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,
@@ -3668,12 +3677,49 @@ absent while the approval waits, once it was answered, and for every other origi
 | `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `POST /api/mcp-servers/:id/sign-in` | paired browser, the security password | `StartSignInRequest` `{ clientId?, clientSecret?, password, shown?: { host, wider } }` | `StartSignInResponse` `{ address }`: the service's page, where this browser goes now |
+| `POST /api/mcp-sign-ins/google` | paired browser, the security password | `StartGoogleSignInRequest` `{ rights: GoogleRight[], clientId?, clientSecret?, password }` | the same; makes the connectors for Gmail and Google Calendar that are missing |
+| `POST /api/mcp-sign-ins/finish` | the paired browser that began it | `FinishSignInRequest` `{ state, code?, error?, iss? }` | `FinishSignInResponse` `{ ids }`: the connectors that are signed in now; their tools are read |
+| `POST /api/mcp-servers/:id/sign-out` | paired browser | `SignOutRequest` `{}` | `204` |
 | `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
 | `PUT /api/mcp-servers/:id/tools` | paired browser, Idempotency-Key; the security password | `RunMcpToolsRequest` `{ tools: { name, digest }[] (1 to 500), password }` | `McpServer` with exactly these tools at `run` (RT.U3-16); `409 conflict` with the `McpServer` in `details`, and nothing changed, when one of them isn't the one with its `digest` |
 | `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
 
-- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,
+- `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools, signIn? }`. **No answer holds the secret or a part of it**,
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- **Signing in to one** (RT.R3-10, the authorization rules of MCP 2025-11-25). `signIn?` of `McpServer` is `ConnectorSignIn`
+  `{ state, group, with, host, typesClient, clientId, clientKept, rights, since, elsewhere, wider, trouble, stillCovers }`; without it the connector takes none, or none is
+  known yet: `test` finds out from a 401 and then answers `needed`. `state`: `needed`, `signed_in` or `again` (the service takes the
+  sign-in no more; `since` says when). Connectors with the same `group` share one sign-in, and signing out of one signs out of all.
+  `typesClient`: the service registers nobody by itself, so a person types a client. **No answer holds a token, a client secret or a
+  part of one**; `clientKept` says that a secret is stored.
+- **Where it leads.** `host` is the host whose page asks the person, found by `test` or at the start. `elsewhere`: it isn't the connector's own
+  site, by the names alone (one registered name; in doubt, as under shared hosting or with a bare address, only the same host counts). `wider`: the sign-in is for an address around the connector's. In either case a start answers `409 look_first`, stores what it
+  found and sends nobody anywhere, unless `shown` repeats exactly that `host` and `wider`: the page has said so then.
+- **Trouble.** Only `invalid_grant` ends a sign-in (a service of one connector ends too when its server refuses a fresh token). With `trouble`
+  it is still signed in and its tools do nothing: `client` (the service refused the ID or its secret), `renewal` (it refused to renew), `wider`
+  (Google gave more than was ticked) or `server` (this one of Google's servers takes no token; the other goes on). `since` says when, except for `server`.
+- `stillCovers`: Google's rights that the sign-in has and no connector uses any more. A new sign-in with fewer ticks ends that.
+- A client that was typed or registered is stored when its first sign-in comes back; until then the one before stays in use.
+- The return address is `<Origin of the request>/b/connectors/signed-in` (`SIGN_IN_RETURN_PATH`), exactly. `canReturnTo` says which
+  origins work: loopback, and any https name; Google takes no address of numbers and no home network's name. Another one is
+  `422 no_return`. The page there takes the code out of the address and sends it on once.
+- A start lives ten minutes in memory, for one paired browser, one return address and one use; a newer start, a sign-out, another
+  address or a restart ends it: `410 sign_in_over`. Other refusals: `422 client_needed`, `422 sign_in_refused` (the person or the service
+  said no, or another service answered), `409 conflict` (the connector changed meanwhile), `502 sign_in_failed` with a sentence. These four
+  requests take no Idempotency-Key: their answers aren't kept.
+- Another `url`, a token of its own or `DELETE` ends the sign-in. Ending one revokes its tokens where the service allows it.
+- While a connector waits for a person its tools answer an agent with "Sign in again", and no card is made. A chat in which an agent
+  used a connector that is signed in to takes no new memory: what such a service says is text of strangers.
+- **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
+  and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
+  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused, a write under `Memory/`
+  answers `403 strangers`, and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
+  marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
+  own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
+- `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
+  servers are used at `/mcp/v1self`. Score lets no agent send mail: tools of Google's two servers whose name says send, reply or
+  forward are neither listed nor offered, and refused at the call.
 - A request that needs the password and has none is `400 bad_request`, also when nothing would change. `local: true` opens addresses
   inside this computer and its network, so it needs the password in both requests.
 - The secret goes only to the address it was given for: another origin deletes it and sets `auth` to `none`. Any other

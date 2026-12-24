@@ -1,14 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { MessageRunSchema, type MessageRun } from './message-runs.ts'
-import { FROM_TRIGGER_SQL } from './work/lanes.ts'
+import { FROM_TRIGGER_SQL } from './work/holds-line.ts'
 
 /**
- * An outside app's job in an agent's own chat: a line of its own, so that the person's talk there never waits for it, nor it
- * for them (RT.U3-16). Null for every other turn: those of one agent in one room go one after the other. Each such job has its
- * own session, so the two never write to the same one.
+ * What outside apps ask of an agent is a line of its own in that agent's chat, so that the person's talk there never waits for
+ * it, nor it for them (RT.U3-16). One line for all calls: a call tried again waits while a later one is at work (RT.U3-18). 0 for
+ * every other turn: those of one agent in one room go one after the other. Each such job has its own session, so the two lines
+ * never write to the same one.
  */
-const lineOf = (turn: string) => `(SELECT j.id FROM jobs j JOIN rooms r ON r.id = j.room_id
+const lineOf = (turn: string) => `EXISTS (SELECT 1 FROM jobs j JOIN rooms r ON r.id = j.room_id
   WHERE j.id = ${turn}.job_id AND r.role = 'direct' AND ${FROM_TRIGGER_SQL})`
 
 /** What a person wrote goes before what agents wait for (RT.U3-17), then the oldest. */

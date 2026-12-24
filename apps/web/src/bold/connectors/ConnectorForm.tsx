@@ -166,9 +166,16 @@ export function ConnectorForm({
       )}
       {server && resetsTools(server, draft) && (
         <p className="small" role="note">
-          {moved && server.hasSecret
-            ? 'This is another server: the stored token is deleted, and every tool asks first again.'
-            : 'With another address every tool asks first again, and what you allowed for a job ends.'}
+          {server.signIn?.state === 'signed_in'
+            ? 'With another address you are signed out, and every tool asks first again.'
+            : moved && server.hasSecret
+              ? 'This is another server: the stored token is deleted, and every tool asks first again.'
+              : 'With another address every tool asks first again, and what you allowed for a job ends.'}
+        </p>
+      )}
+      {server?.signIn?.state === 'signed_in' && draft.token !== '' && (
+        <p className="small" role="note">
+          With a token of its own you are signed out.
         </p>
       )}
       {secret && <PasswordField {...form.field} />}

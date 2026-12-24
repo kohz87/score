@@ -173,6 +173,7 @@ const eventData = {
   'code.ask.updated': codeThingChanged,
   'code.folder.changed': { folder: 'project:p1' },
   'line-comment.upserted': codeThingChanged,
+  'connector.updated': { id: 'example' },
 } satisfies { [Type in StreamEvent['type']]: Extract<StreamEvent, { type: Type }>['data'] }
 
 describe.each(Object.entries(eventData))('%s', (type, data) => {

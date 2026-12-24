@@ -18,7 +18,11 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { listAndSave } from '../domain/mcp-servers/listing.ts'
+import { typedKeys } from '../domain/connector-sign-in/keys.ts'
+import type { SignIns } from '../domain/connector-sign-in/sign-ins.ts'
+import { signInStateOf } from '../domain/connector-sign-in/store.ts'
+import { signInView } from '../domain/connector-sign-in/view.ts'
+import { listWithKey } from '../domain/mcp-servers/listing.ts'
 import {
   holdsMcpSecret,
   insertMcpServer,
@@ -130,6 +134,8 @@ export function registerMcpServerRoutes(
   deps: {
     db: ScoreDb
     secrets: McpSecrets
+    /** Left out: no connector can be signed in to. */
+    signIns?: SignIns | undefined
     /** Without it nothing that needs the password can be done. */
     security: Pick<SecurityPassword, 'verify'> | undefined
     /** Left out: the real network. */
@@ -137,7 +143,8 @@ export function registerMcpServerRoutes(
     clock?: (() => number) | undefined
   },
 ): void {
-  const { db, secrets, security, net, clock = Date.now } = deps
+  const { db, secrets, signIns, security, net, clock = Date.now } = deps
+  const keys = signIns?.keys ?? typedKeys(secrets)
   const now = () => new Date(clock()).toISOString()
   // A body here can hold a secret or the password, a mistyped one too: no receipt may confirm a guess at it.
   const receipts = requestIdempotency(db, clock, undefined, { secretBody: true })
@@ -182,6 +189,7 @@ export function registerMcpServerRoutes(
   })
   function view(sqlite: DatabaseSync, row: McpServerRow): McpServer {
     const agents = new Set(listScoreAgents(sqlite).map(({ id }) => id))
+    const signIn = signInView(sqlite, row.id)
     return McpServerSchema.parse({
       id: row.id,
       label: withoutKnownSecrets(row.label),
@@ -192,6 +200,7 @@ export function registerMcpServerRoutes(
       hasSecret: row.secretSealed !== null,
       agentIds: mcpAgents(sqlite, row.id).filter((id) => agents.has(id)),
       tools: mcpToolsOf(sqlite, row.id).map(shownTool),
+      ...(signIn && { signIn }),
     })
   }
   async function verifyPassword(request: FastifyRequest, password: string): Promise<void> {
@@ -252,7 +261,8 @@ export function registerMcpServerRoutes(
     // What is wrong with the request is said before the password is asked about.
     patched(before, body, () => '')
     if (body.password !== undefined) await verifyPassword(request, body.password)
-    return db.tx((sqlite) => {
+    const moved = signIns?.flow.leaving(id)
+    const answer = db.tx((sqlite) => {
       // Read again: the server may have changed while the password was checked.
       const row = rowOf(sqlite, id)
       if (body.secret !== undefined && body.url === undefined && row.origin !== before.origin)
@@ -265,14 +275,18 @@ export function registerMcpServerRoutes(
       patchMcpServer(sqlite, patched(row, body, sealFor(request)), now())
       return view(sqlite, rowOf(sqlite, id))
     })
+    moved?.()
+    return answer
   })
 
   app.delete(`${ROOT}/:id`, mutation, async (request, reply) => {
     const id = idOf(request)
+    const moved = signIns?.flow.leaving(id)
     db.tx((sqlite) => {
       rowOf(sqlite, id)
       removeMcpServer(sqlite, id, now())
     })
+    moved?.()
     return reply.code(204).send()
   })
 
@@ -280,22 +294,25 @@ export function registerMcpServerRoutes(
     const id = idOf(request)
     TestMcpServerRequestSchema.parse(request.body ?? {})
     const row = rowOf(db.sqlite, id)
-    let secret: string | null
+    let saved: Awaited<ReturnType<typeof listWithKey>>
     try {
-      secret = secrets.open(row)
-    } catch {
-      throw new HttpError(
-        502,
-        'mcp_error',
-        'Score couldn’t open the secret of this server. Enter it again.',
-      )
-    }
-    let saved: Awaited<ReturnType<typeof listAndSave>>
-    try {
-      saved = await listAndSave({ db, net, now }, row, secret)
+      saved = await listWithKey({ db, net, now, keys }, row)
     } catch (error) {
-      if (error instanceof McpError) throw new HttpError(502, 'mcp_error', error.message)
-      throw error
+      if (!(error instanceof McpError))
+        throw new HttpError(
+          502,
+          'mcp_error',
+          'Score couldn’t open the secret of this server. Enter it again.',
+        )
+      // Nobody signed in and no token was given: it may take a sign-in, and then the page offers one.
+      const bare = error.code === 'token' && row.auth === 'none'
+      if (bare && signInStateOf(db.sqlite, id) === null && (await signIns?.flow.offer(row)))
+        return db.read((sqlite) => view(sqlite, rowOf(sqlite, id)))
+      if (error.code === 'sign_in') {
+        const again = signInStateOf(db.sqlite, id) === 'again'
+        throw new HttpError(502, 'mcp_error', again ? 'Sign in again first.' : 'Sign in first.')
+      }
+      throw new HttpError(502, 'mcp_error', error.message)
     }
     if (saved.leftOut > 0) request.log.warn({ leftOut: saved.leftOut }, 'MCP tools left out')
     return db.read((sqlite) => {

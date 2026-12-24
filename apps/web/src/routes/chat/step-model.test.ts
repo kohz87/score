@@ -99,7 +99,8 @@ describe('stepRuns', () => {
 })
 
 test('the line says what the agent is at, and nothing when the cap left it out', () => {
-  const now = (parts: MessagePart[]) => currentStep(parts, stepRuns(parts, none, true)[0]!)
+  const now = (parts: MessagePart[]) =>
+    currentStep(parts, stepRuns(parts, none, true)[0]!, (id) => id)
   const running = { ...tool('bash', 'running'), args: 'pnpm  test\n--run' } as MessagePart
   expect(now([running, tool('read')])).toBe('Command pnpm test --run')
   expect(now([tool('read')])).toBe('Read read')

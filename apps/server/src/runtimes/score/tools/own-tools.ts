@@ -77,8 +77,6 @@ const NOT_AVAILABLE = "This tool isn't available to you."
 const FAILED = 'The tool failed.'
 const NOT_WHOLE =
   'You can’t see all of this note: it is too long, or a key was taken out of it. So you can’t replace it. Write a new note instead.'
-/** In the answer to a read: no etag, so nobody is led to replace what they didn't see. */
-const CUT_NOTE = { etag: null, truncated: true, notice: NOT_WHOLE }
 const SAME_CHAT = 'Your reply already goes to this chat.'
 
 /**
@@ -211,7 +209,9 @@ export function createOwnTools({
           answer('ok', jsonWithoutKeys(author ? { author, content } : content))
         if (tool.name !== 'knowledge.read') return given(result)
         const note = result as Note
-        return isWhole(note) ? given(note) : given({ ...note, ...CUT_NOTE })
+        if (isWhole(note)) return given(note)
+        const notice = [note.notice, NOT_WHOLE].filter(Boolean).join(' ')
+        return given({ ...note, etag: null, truncated: true, notice })
       } catch (error) {
         if (error instanceof HttpError) return answer('error', refusalText(error))
         onError(error)

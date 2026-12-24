@@ -12,6 +12,7 @@ import { StopReply } from './MessageStopReply.tsx'
 import type { ToolPart } from './message-item-types.ts'
 import { ReplyStatus } from './ReplyStatus.tsx'
 import { speedLine } from './speed-format.ts'
+import { nameIn } from './hand-off-words.ts'
 import { StepRunView } from './StepRun.tsx'
 import { stepRuns } from './step-model.ts'
 
@@ -88,6 +89,7 @@ export function MessageItem({
     !message.streaming &&
     !message.id.startsWith('pending-') &&
     !message.parts.some((part) => part.kind === 'summary')
+  const nameOf = nameIn(agents)
   const work = useMemo(() => workOf(message), [message])
   const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
@@ -164,6 +166,7 @@ export function MessageItem({
                       name={shownName}
                       color={stepColor ? agentTextColor(stepColor) : 'inherit'}
                       agent={agent}
+                      nameOf={nameOf}
                     >
                       {run.run.members.map(drawPart)}
                     </StepRunView>

@@ -174,6 +174,8 @@ export type QueueItem = z.infer<typeof QueueItemSchema>
 export const RoomQueueResponseSchema = z.object({
   asOfSeq: z.int().min(0),
   items: z.array(QueueItemSchema),
+  /** RT.U3-18: the ids of the open approvals and questions that keep them waiting. */
+  heldBy: z.array(z.string()).default([]),
 })
 export type RoomQueueResponse = z.infer<typeof RoomQueueResponseSchema>
 

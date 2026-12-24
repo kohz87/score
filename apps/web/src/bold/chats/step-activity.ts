@@ -1,4 +1,5 @@
 import type { Message } from '@score/contract'
+import { handOffWords, type NameOf } from '../../routes/chat/hand-off-words.ts'
 import { stepVerb } from '../../routes/chat/step-model.ts'
 
 export type ActivityRow = {
@@ -21,19 +22,20 @@ export function stepCount(messages: readonly Message[]): number {
  * Every tool call of the messages, in message then part order. A call still marked running in a message that is no
  * longer streaming has finished, so it reads ok.
  */
-export function activityRows(messages: readonly Message[]): ActivityRow[] {
+export function activityRows(messages: readonly Message[], nameOf: NameOf): ActivityRow[] {
   const rows: ActivityRow[] = []
   for (const message of messages) {
     const agentId = message.author.kind === 'agent' ? message.author.agentId : null
     message.parts.forEach((part, index) => {
       if (part.kind !== 'tool') return
+      const handed = handOffWords(part, nameOf)
       const status = part.status === 'running' && !message.streaming ? 'ok' : part.status
       // The part index is a number after the last colon, so the key is unique whenever message ids are.
       rows.push({
         key: `${message.id}:${index}`,
         agentId,
-        verb: stepVerb(part.tool),
-        target: part.args,
+        verb: handed?.verb ?? stepVerb(part.tool),
+        target: handed?.target ?? part.args,
         status,
       })
     })

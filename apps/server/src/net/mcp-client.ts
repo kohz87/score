@@ -26,7 +26,19 @@ const MAX_CURSOR = 4096
 const MAX_ASKED_BACK = 32
 
 export type McpErrorCode =
-  'address' | 'unreachable' | 'timeout' | 'token' | 'redirect' | 'not_mcp' | 'unreadable'
+  | 'address'
+  | 'unreachable'
+  | 'timeout'
+  | 'token'
+  | 'denied'
+  | 'sign_in'
+  | 'client'
+  | 'renewal'
+  | 'wider'
+  | 'google'
+  | 'redirect'
+  | 'not_mcp'
+  | 'unreadable'
 
 export const MCP_SAID: Record<McpErrorCode, string> = {
   address:
@@ -34,6 +46,15 @@ export const MCP_SAID: Record<McpErrorCode, string> = {
   unreachable: "Score couldn't reach the server.",
   timeout: 'The server took too long to answer.',
   token: "The server didn't accept the token.",
+  denied: "The server doesn't allow this with the token or sign-in it was given.",
+  sign_in:
+    'Sign in again: a person does that on the Connectors page. Until then this tool does nothing.',
+  client:
+    'The service refused the client ID or its secret. A person enters them again on the Connectors page.',
+  renewal: 'The service refused to renew the sign-in. A person can look on the Connectors page.',
+  wider: 'Google gave more than a person allowed, so Score didn’t use it.',
+  google:
+    'Google’s server refused the sign-in. The likely cause: “Use this client for an AI-powered agent” is off for the client at Google.',
   redirect: 'The server points somewhere else, so Score stopped.',
   not_mcp: "This isn't an MCP server.",
   unreadable: "The server's answer couldn't be read.",
@@ -98,7 +119,8 @@ function checkStatus(status: number): void {
   if (status >= 200 && status < 300) return
   const maybeDone = !REFUSES.has(status)
   if (status >= 300 && status < 400) throw new McpError('redirect', maybeDone)
-  if (status === 401 || status === 403) throw new McpError('token', maybeDone)
+  if (status === 401) throw new McpError('token', maybeDone)
+  if (status === 403) throw new McpError('denied', maybeDone)
   throw new McpError(status >= 500 ? 'unreachable' : 'unreadable', maybeDone)
 }
 
@@ -116,6 +138,13 @@ async function readText(body: ReadableStream<Uint8Array>): Promise<string> {
   return Buffer.concat(pieces).toString('utf8')
 }
 
+const GREETING: Json = {
+  protocolVersion: LATEST_PROTOCOL_VERSION,
+  // None: a server may ask for nothing.
+  capabilities: {},
+  clientInfo: { name: 'Score', version: '1' },
+}
+
 class Conversation {
   readonly #target: McpTarget
   readonly #net: PinnedDeps | undefined
@@ -126,6 +155,8 @@ class Conversation {
   #version: string | null = null
   #id = 0
   #askedBack = 0
+  /** The head of its 401, when it wants to know who comes. */
+  asks: Headers | null = null
 
   constructor(target: McpTarget, ms: number, signal: AbortSignal, net: PinnedDeps | undefined) {
     this.#target = target
@@ -176,7 +207,8 @@ class Conversation {
   }
 
   async #tell(message: Json): Promise<void> {
-    const { status, body } = await this.#post(message)
+    const { status, headers, body } = await this.#post(message)
+    if (status === 401) this.asks = headers
     await body.cancel()
     checkStatus(status)
   }
@@ -212,6 +244,7 @@ class Conversation {
     const id = (this.#id += 1)
     const { status, headers, body } = await this.#post({ id, method, params })
     try {
+      if (status === 401) this.asks = headers
       checkStatus(status)
       if (method === 'initialize') {
         const session = headers.get('mcp-session-id')
@@ -238,12 +271,7 @@ class Conversation {
   async greet(): Promise<void> {
     let reply: Reply
     try {
-      reply = await this.ask('initialize', {
-        protocolVersion: LATEST_PROTOCOL_VERSION,
-        // None: a server may ask for nothing.
-        capabilities: {},
-        clientInfo: { name: 'Score', version: '1' },
-      })
+      reply = await this.ask('initialize', GREETING)
     } catch (error) {
       if (error instanceof McpError && error.code === 'unreadable') throw new McpError('not_mcp')
       throw error
@@ -271,6 +299,30 @@ function readable(error: unknown, signal: AbortSignal): unknown {
   if (signal.aborted) return signal.reason
   if (error instanceof PinnedError) return fromPinned(error)
   return error instanceof McpError ? error : new McpError('unreadable')
+}
+
+/**
+ * Whether the server wants to know who comes: what its 401 says about that, or null. No token goes with it. Some greet
+ * everybody and ask only when somebody wants their tools.
+ */
+export async function mcpChallenge(
+  target: Omit<McpTarget, 'signIn'>,
+  signal: AbortSignal,
+  net?: PinnedDeps,
+): Promise<Headers | null> {
+  const server = new Conversation({ ...target, signIn: {} }, MCP_LIST_MS, signal, net)
+  try {
+    await server.greet()
+    await server.ask('tools/list', {})
+    return null
+  } catch (caught) {
+    if (server.asks) return server.asks
+    // It answered something else. That says nothing about a sign-in.
+    if (caught instanceof McpError) return null
+    throw readable(caught, signal)
+  } finally {
+    server.end()
+  }
 }
 
 /** The tools as the server lists them, unchecked, at most 256. */
