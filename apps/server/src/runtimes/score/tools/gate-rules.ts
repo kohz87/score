@@ -151,7 +151,12 @@ export function grantKey(
       return key('host', host)
     }
     case 'web_search':
-      return key('search', { providerId: call.providerId, origin: call.origin })
+      return key(
+        'search',
+        call.service
+          ? { service: call.service, origin: call.origin }
+          : { providerId: call.providerId, origin: call.origin },
+      )
     case 'mcp': {
       const { serverId, address, name, toolDigest } = call
       return key('mcp', { serverId, address, name, toolDigest })

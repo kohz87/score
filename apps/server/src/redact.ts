@@ -43,6 +43,10 @@ export function forgetKnownSecret(secret: string): void {
 export function withoutKnownSecrets(text: string): string {
   return withoutSpans(text, knownSpans(text))
 }
+/** The same, and for these too, in the same look at the original text. */
+export function withoutSecrets(text: string, secrets: Iterable<string>): string {
+  return withoutSpans(text, [...knownSpans(text), ...spansOf(text, secrets)])
+}
 
 /** Fewer characters than this at the end of a text say nothing about a secret, and would hide the ends of plain words. */
 const CUT_SECRET = 4
@@ -75,11 +79,13 @@ export function spansOfSecrets(lines: string): [number, number][] {
   return found
 }
 
-function knownSpans(text: string): [number, number][] {
+const knownSpans = (text: string) => spansOf(text, knownSecrets)
+function spansOf(text: string, secrets: Iterable<string>): [number, number][] {
   const found: [number, number][] = []
-  for (const secret of knownSecrets)
-    for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1))
-      found.push([at, at + secret.length])
+  for (const secret of secrets)
+    if (secret !== '')
+      for (let at = text.indexOf(secret); at >= 0; at = text.indexOf(secret, at + 1))
+        found.push([at, at + secret.length])
   return found
 }
 function withoutSpans(text: string, found: [number, number][]): string {
@@ -170,9 +176,7 @@ export function redactBounded(text: string, bytes: number): string {
 
 export function redactValue(value: unknown, secrets: readonly string[] = []): unknown {
   if (typeof value === 'string') {
-    let text = value
-    for (const secret of secrets) if (secret) text = text.replaceAll(secret, '[redacted]')
-    return redact(text)
+    return redact(withoutSecrets(value, secrets))
   }
   if (Array.isArray(value)) return value.map((item) => redactValue(item, secrets))
   if (value !== null && typeof value === 'object') {

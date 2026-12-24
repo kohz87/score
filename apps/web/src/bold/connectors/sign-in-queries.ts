@@ -12,6 +12,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream } from '../../data/query-client.ts'
 import { watchList } from '../../data/watch-list.ts'
 import { connectorsQuery, useConnectors } from './connector-queries.ts'
+import { waitingPrograms, type WaitingProgram } from './program-model.ts'
 import { endedSignIns, type EndedSignIn } from './sign-in-model.ts'
 
 // Signing in and out (contract section 24). No `Idempotency-Key`: a start and a return each count once, and the answer of a
@@ -37,8 +38,13 @@ export function useSignOut() {
 }
 
 const NONE: readonly McpServer[] = []
-/** The sign-ins that wait for a person, for the bell. Reads the connectors again when one changes anywhere. */
-export function useEndedSignIns(): { ended: EndedSignIn[]; isPending: boolean; isError: boolean } {
+/** What of the connectors waits for a person, for the bell. Reads them again when one changes anywhere. */
+export function useWaitingConnectors(): {
+  signIns: EndedSignIn[]
+  programs: WaitingProgram[]
+  isPending: boolean
+  isError: boolean
+} {
   const client = useQueryClient()
   const stream = useStream()
   useEffect(
@@ -49,7 +55,12 @@ export function useEndedSignIns(): { ended: EndedSignIn[]; isPending: boolean; i
     [client, stream],
   )
   const { data = NONE, error, isPending } = useConnectors()
-  // A browser that isn't paired can't sign in either, and an older server has none.
+  // A browser that isn't paired can do neither, and an older server has none.
   const none = error instanceof ApiError && [401, 403, 404].includes(error.status)
-  return { ended: endedSignIns(data), isPending, isError: error !== null && !none }
+  return {
+    signIns: endedSignIns(data),
+    programs: waitingPrograms(data),
+    isPending,
+    isError: error !== null && !none,
+  }
 }

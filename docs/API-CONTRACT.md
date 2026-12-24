@@ -3690,8 +3690,20 @@ after 12 hours at the latest. Where the command may run files that the agent can
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/settings/web-search` | | | `WebSearchSetting` |
-| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key |
+| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key, `422 service_missing` for a service without its key or address |
+| `PUT /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23) | `WebSearchSetting`; refusals as for a provider's key (§23) |
+| `DELETE /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `{ password }` | `WebSearchSetting` |
+| `PUT /api/settings/web-search/searxng` | paired browser, Idempotency-Key | `PutSearxngRequest` `{ address, local }` | `WebSearchSetting`; `422 bad_address` by the rules of a provider's `baseUrl`: http, and the person's own network, only with `local` |
+| `DELETE /api/settings/web-search/searxng` | paired browser, Idempotency-Key | | `WebSearchSetting` |
+| `POST /api/settings/web-search/searxng/test` | paired browser, Idempotency-Key | | `SearxngTest` `{ result }`: one search at the saved address; `422 service_missing` without one |
 
+- **Search services** (RT.R3-14): `tavily` (a key of the person's own) and `searxng` (their own server, free). `{ use: 'service', service }`
+  chooses one; `auto` never does, and a key or an address alone turns nothing on. No model is asked: `model` is null, and
+  the agent gets the pages with a short piece of each. Only `query` is sent, so the card and the step don't show `need`.
+- `WebSearchSetting.services` `{ tavily: { label, cost, last4, keyLost }, searxng: { label, cost, address, local } }`. No answer holds
+  the key. `keyLost`: it can't be opened any more. While `now` is a service, its `id` is the service's name.
+- `SearxngTest.result`: `works`, `no_answer`, `json_off` (its settings don't allow JSON), `not_searxng`, `moved` (a redirect, which isn't
+  followed), `sign_in`, `busy` (it limits searches) or `trouble` (an error of its own).
 - `WebSearchChoice` is `{ use: 'auto' }` (at first: on while exactly one connection can search, otherwise off), `{ use: 'off' }` or
   `{ use: 'on', providerId, model }`; `model: null` is the cheapest of that connection's own list, by the price list. Only a
   provider (§23) of kind `anthropic` or `openai` with a key can search.
@@ -3701,7 +3713,8 @@ after 12 hours at the latest. Where the command may run files that the agent can
 - The tool `web_search` `{ query, need }` is offered while `now` isn't null and the agent's `webSearch` is on. It asks by the same rules as
   `web_fetch`; "for this session" covers every search through that connection, and another connection or address asks anew.
 - A search is a call of the run: its cost (tokens and the provider's fee) counts in the run, in Reports and against the
-  spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`.
+  spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`. A search of Tavily counts the
+  credits it names at their price; one of SearXNG costs 0, also when it fails. In Reports' `byModel` a service has its own name.
 - `WebSource` `{ url, title, age }`: `url` is http or https and never holds a name, a password or a key; at most 12 on a `tool` part.
   Clients show them as links; the providers' terms ask for it.
 
@@ -3714,6 +3727,10 @@ after 12 hours at the latest. Where the command may run files that the agent can
 | `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `POST /api/mcp-servers/programs` | paired browser, the security password | `CreateProgramRequest` `{ id, label, command, args, env: { name, value }[], network, folders, source?, password }` | `201` `McpServer` with `program`. Nothing has run |
+| `PUT /api/mcp-servers/:id/program` | paired browser, the security password | `PutProgramRequest`: all of it as it should be, without `id` and `label`; an `env` without `value` keeps the stored one | `McpServer`; the yes and what was allowed for its tools are gone |
+| `POST /api/mcp-servers/:id/program/fetch` | paired browser | `FetchProgramRequest` `{ digest }` | `McpServer` with the fetched code; nothing of it has run |
+| `POST /api/mcp-servers/:id/program/approve` | paired browser, the security password | `ApproveProgramRequest` `{ digest, password, keep? }` | `McpServer`; it may start now |
 | `POST /api/mcp-servers/:id/sign-in` | paired browser, the security password | `StartSignInRequest` `{ clientId?, clientSecret?, password, shown?: { host, wider } }` | `StartSignInResponse` `{ address }`: the service's page, where this browser goes now |
 | `POST /api/mcp-sign-ins/google` | paired browser, the security password | `StartGoogleSignInRequest` `{ rights: GoogleRight[], clientId?, clientSecret?, password }` | the same; makes the connectors for Gmail and Google Calendar that are missing |
 | `POST /api/mcp-sign-ins/finish` | the paired browser that began it | `FinishSignInRequest` `{ state, code?, error?, iss? }` | `FinishSignInResponse` `{ ids }`: the connectors that are signed in now; their tools are read |
@@ -3724,6 +3741,28 @@ after 12 hours at the latest. Where the command may run files that the agent can
 
 - `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools, signIn? }`. **No answer holds the secret or a part of it**,
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- **Programs on this computer** (RT.R3-11, `connector-program.ts`). `program?` of `McpServer` is `ConnectorProgram` `{ command, args, env, network,
+  folders, source, fetches, code, state, digest, running, problem, said, changedAt, stored }`. `env` has the names alone: **no answer holds a value**, and values of 8 or more
+  characters are taken out of `said` and out of what tools answer. `url` is `program://<id>/<digest>`, which no request can contain.
+  - `command` and `args` are a list of words; no shell reads them. `state`: `fetch` (its code isn't here), `approve` (a person has to say yes), `ready`,
+    or `broken`: its row can’t be read, `problem` says so, and it can only be removed. `changedAt` is its last change (null when `broken`).
+  - `digest` covers command, arguments, names and values, network, folders, source, the code itself and
+    the file of the Node or Python that starts it: an update of those asks again. The yes is for one digest: another one waits
+    for a new yes, sets every tool to `ask` and ends what was allowed. `fetch` and `approve` with an older digest are `409 conflict` with the `McpServer` in `details`.
+  - `npx` and `uvx` are never run. Score reads the package from their words, needs one fixed version (`name@1.2.3`), fetches it once
+    in a box of its own without running its scripts, and starts that copy. `fetches` names it.
+  - `source` is a folder that is copied when the program is stored; only the copy runs. Without one, only `node`, `python3` and programs under `/usr` run.
+    A word that makes an interpreter load a file from elsewhere (`node /srv/x.mjs`, `--import=…`, `-r`, `-e`, `-c`), such a variable
+    (`NODE_PATH`, `LD_PRELOAD`), an option Score doesn’t know, and a link that leads out of the copied folder are `422 bad_program`.
+  - After another command, other arguments or other code its own folder starts empty, unless `approve` has `keep: true`. `stored`: there is
+    something of an earlier version to keep.
+  - Its box has a folder of its own that stays, the folders in `folders` (read-only unless `write`), and no network or, with `internet`, public
+    addresses on the ports 80 and 443 only.
+  - It starts when a tool is needed and ends after 10 minutes without a call and with Score. At most 6 run. After 3 crashes in 10 minutes it stays off until `test`. A call
+    has 60 s and 5 MB, as for a server with an address; one that takes longer fails alone while the program still answers `ping`. More than 50 MB or 20,000
+    messages in ten seconds, a full disk or more than 1 GB in its own folder end the program.
+  - `test`, agents, levels and `DELETE` are the same as for the others; `PATCH` takes only `label`. Refusals: `422 bad_program` with a sentence, `409 conflict`, `502 mcp_error`.
+    The four requests take no Idempotency-Key.
 - **Signing in to one** (RT.R3-10, the authorization rules of MCP 2025-11-25). `signIn?` of `McpServer` is `ConnectorSignIn`
   `{ state, group, with, host, typesClient, clientId, clientKept, rights, since, elsewhere, wider, trouble, stillCovers }`; without it the connector takes none, or none is
   known yet: `test` finds out from a 401 and then answers `needed`. `state`: `needed`, `signed_in` or `again` (the service takes the

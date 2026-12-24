@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { ProgramTools } from '../../connector-programs/programs.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import { isObject, listMcpTools, McpError } from '../../net/mcp-client.ts'
 import type { PinnedDeps } from '../../net/pinned-client.ts'
@@ -7,8 +8,14 @@ import { isHeldBack } from '../connector-sign-in/google.ts'
 import { typedKeys, type ConnectorKeys, type McpKey } from '../connector-sign-in/keys.ts'
 import { signInStateOf } from '../connector-sign-in/store.ts'
 import type { Clock } from '../../runtimes/score/types.ts'
-import { mcpServerRow, type McpSecrets, type McpServerRow } from './store.ts'
-import { mcpToolsFor, saveMcpTools, usableTools, type McpToolForModel } from './tools.ts'
+import { isProgram, mcpServerRow, type McpSecrets, type McpServerRow } from './store.ts'
+import {
+  mcpToolsFor,
+  saveMcpTools,
+  usableTools,
+  waitsForApproval,
+  type McpToolForModel,
+} from './tools.ts'
 
 // Asking a server for its tools: when a person tests it, and at the start of a turn when the last listing is old. The gate
 // compares what is stored, so a tool that changed at the server asks again only once it was listed again.
@@ -73,6 +80,8 @@ export interface TurnToolsDeps {
   leftOut(this: void, serverId: string, why: string): void
   /** Left out: the real network. */
   net?: PinnedDeps | undefined
+  /** Those that are programs here. Left out: they are left out of every turn. */
+  programs?: Pick<ProgramTools, 'learn'> | undefined
 }
 
 /** What this process knows of a server; the rows know the time of the last listing only while it had tools. */
@@ -85,6 +94,7 @@ interface Known {
 
 const Listed = z.object({
   id: z.string(),
+  url: z.string(),
   updated_at: z.string(),
   listed_at: z.string().nullable(),
 })
@@ -94,7 +104,7 @@ const Listed = z.object({
  * minutes, or older than its settings, is listed first; one that doesn't answer in time is left out and never fails the turn.
  */
 export function createTurnTools(deps: TurnToolsDeps) {
-  const { db, secrets, keys = typedKeys(secrets), clock, leftOut, net } = deps
+  const { db, secrets, keys = typedKeys(secrets), clock, leftOut, net, programs } = deps
   const servers = new Map<string, Known>()
   const knownOf = (id: string): Known => {
     const known = servers.get(id) ?? { busy: null, listedAt: null, failed: null }
@@ -106,7 +116,7 @@ export function createTurnTools(deps: TurnToolsDeps) {
   const serversOf = (sqlite: DatabaseSync, agentId: string): { id: string; fresh: boolean }[] =>
     sqlite
       .prepare(
-        `SELECT s.id, s.updated_at,
+        `SELECT s.id, s.url, s.updated_at,
                 (SELECT max(max(t.seen_at, coalesce(t.gone_at, ''))) FROM mcp_server_tools t WHERE t.server_id = s.id) AS listed_at
          FROM mcp_server_agents a JOIN mcp_servers s ON s.id = a.server_id
          WHERE a.agent_id = ? AND s.removed_at IS NULL ORDER BY s.id`,
@@ -120,8 +130,12 @@ export function createTurnTools(deps: TurnToolsDeps) {
         // A time that is still to come says that the computer's clock was changed.
         // Nobody can ask it for its tools now. They stay in sight, and a call says that a person has to sign in again.
         const waits = !['signed_in', null].includes(signInStateOf(sqlite, row.id))
+        // A program is only what was approved, and it is asked at each of its starts: not started here just to ask again.
+        const maxAge = isProgram(row) ? Infinity : LISTING_MAX_AGE_MS
         const fresh =
-          waits || (age >= 0 && age < LISTING_MAX_AGE_MS && at >= Date.parse(row.updated_at))
+          waits ||
+          waitsForApproval(sqlite, row) ||
+          (age >= 0 && age < maxAge && at >= Date.parse(row.updated_at))
         return { id: row.id, fresh }
       })
 
@@ -132,6 +146,12 @@ export function createTurnTools(deps: TurnToolsDeps) {
       const row = mcpServerRow(db.sqlite, id)
       if (!row) return
       const now = () => new Date(at).toISOString()
+      if (isProgram(row)) {
+        if (!programs) throw new McpError('program', false)
+        await programs.learn(id)
+        Object.assign(known, { listedAt: at, failed: null })
+        return
+      }
       const { stored } = await listWithKey({ db, net, now, keys }, row)
       if (stored) known.listedAt = at
       known.failed = null

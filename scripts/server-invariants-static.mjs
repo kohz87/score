@@ -41,6 +41,7 @@ const HERMES_CLI = /\b(?:execFile|execFileSync|spawn|spawnSync)\(\s*['"`]hermes[
 
 // Every write of these goes through the person's browser: Score's own agents, their places, outside servers and providers.
 export const GUARDED_ROUTES = [
+  'apps/server/src/http/connector-programs.ts',
   'apps/server/src/http/skills.ts',
   'apps/server/src/http/hermes-copy.ts',
   'apps/server/src/http/mcp-servers.ts',

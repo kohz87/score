@@ -11,7 +11,7 @@ import { setRun } from '../translate-runs.ts'
 import type { Question } from './question-types.ts'
 
 // What the database holds of a program's questions (RT.CC-11): the card, the answer to it, and the one row without which no
-// "allow" goes out. The rules that must hold whatever this code does are triggers there (0148).
+// "allow" goes out. The rules that must hold whatever this code does are triggers there (0150).
 
 /** The turn that asks. */
 export interface AskRun {

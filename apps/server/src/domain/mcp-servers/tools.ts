@@ -1,6 +1,7 @@
 import { McpToolLevelSchema, type McpTool, type McpToolLevel } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { programRow } from '../../connector-programs/store.ts'
 import { isObject, MCP_MAX_TOOLS } from '../../net/mcp-client.ts'
 import { withoutKnownSecrets } from '../../redact.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
@@ -9,7 +10,7 @@ import type { McpToolName } from '../../runtimes/score/tools/names.ts'
 import type { CheckedCall } from '../../runtimes/score/tools/types.ts'
 import { isHeldBack } from '../connector-sign-in/google.ts'
 import { signInStateOf } from '../connector-sign-in/store.ts'
-import { holdsMcpSecret, mcpAddress } from './store.ts'
+import { holdsMcpSecret, isProgram, mcpAddress } from './store.ts'
 
 // The tools a server listed last, and what the person said about each (RT-runtime.md 7.2 row 8). What a person allows is one
 // digest: of the name, the description and the schema, exactly as they are stored. A model is shown less of the
@@ -185,10 +186,16 @@ export function mcpLevel(
     .object({ level: McpToolLevelSchema, url: z.string(), ticked: z.literal([0, 1]) })
     .parse(row)
   if (mcpAddress(url) !== call.address) return 'unknown'
+  // Nobody is asked about a call that can't run.
+  if (waitsForApproval(sqlite, { id: call.serverId, url })) return 'unknown'
   if (ticked !== 1 || level === 'off' || isHeldBack(url, call.name)) return 'off'
   const signIn = signInStateOf(sqlite, call.serverId)
   return signIn === null || signIn === 'signed_in' ? level : 'sign_in'
 }
+
+/** A program that a person hasn't approved as it is now. */
+export const waitsForApproval = (sqlite: DatabaseSync, at: { id: string; url: string }): boolean =>
+  isProgram(at) && programRow(sqlite, at.id)?.approved !== true
 
 export interface McpToolForModel extends McpToolName {
   description: string
@@ -206,7 +213,7 @@ export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForMo
     )
     .all(agentId)
     .map((row) => ForModel.parse(row))
-    .filter(({ url, name }) => !isHeldBack(url, name))
+    .filter((tool) => !isHeldBack(tool.url, tool.name) && !waitsForApproval(sqlite, tool))
     .map((tool) => {
       return {
         serverId: tool.id,

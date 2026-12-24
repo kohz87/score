@@ -7,6 +7,8 @@ export interface CallRow {
   costUsd: number | null
   inputTokens: number | null
   outputTokens: number | null
+  /** Of a search service, which knows no tokens: that there are none is known. */
+  service?: boolean
 }
 export interface RunTotals {
   inputTokens: number | null
@@ -25,11 +27,12 @@ const sum = (values: (number | null)[]): number | null =>
  */
 export function runTotals(calls: readonly CallRow[]): RunTotals {
   const counted = calls.filter((call) => call.outcome !== 'rejected')
+  const models = counted.filter((call) => !call.service)
   const kinds = new Set(counted.map((call) => call.costKind))
   const costUsd = kinds.has('unknown') ? null : sum(counted.map((call) => call.costUsd))
   return {
-    inputTokens: sum(counted.map((call) => call.inputTokens)),
-    outputTokens: sum(counted.map((call) => call.outputTokens)),
+    inputTokens: sum(models.map((call) => call.inputTokens)),
+    outputTokens: sum(models.map((call) => call.outputTokens)),
     costUsd,
     costKind:
       costUsd === null

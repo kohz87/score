@@ -18,6 +18,7 @@ import {
   type Sources,
   type Wanted,
 } from './gate-ledger.ts'
+import { placeOfSearch } from './gate-facts.ts'
 import { redact } from '../../redact.ts'
 import { setRun } from './run-row.ts'
 import { allow, type Allowed } from './tools/allowed.ts'
@@ -297,8 +298,7 @@ export function createGate(deps: GateDeps): Gate {
         const who = { agentId, sessionId, jobId, helperId }
         const browser = helperId === undefined ? deps.browser?.now(who) : undefined
         const found = db.read((sqlite) => deps.search?.(sqlite))
-        const search =
-          found && (found.on ? { providerId: found.row.id, origin: found.row.origin } : found)
+        const search = found && placeOfSearch(found)
         const checked = checkCall(asked.name, asked.args, run.table, browser, search)
         if (!checked.ok) return refused(checked.text)
         const place = placeOfCall(checked.call, run.place)

@@ -39,6 +39,7 @@ export type McpErrorCode =
   | 'redirect'
   | 'not_mcp'
   | 'unreadable'
+  | 'program'
 
 export const MCP_SAID: Record<McpErrorCode, string> = {
   address:
@@ -58,16 +59,17 @@ export const MCP_SAID: Record<McpErrorCode, string> = {
   redirect: 'The server points somewhere else, so Score stopped.',
   not_mcp: "This isn't an MCP server.",
   unreadable: "The server's answer couldn't be read.",
+  program: 'The program of this connector isn’t running.',
 }
 
-/** A code only: no word of the server and no address. */
+/** A code only, or a sentence of Score's own: no word of the server and no address. */
 export class McpError extends Error {
   override readonly name = 'McpError'
   readonly code: McpErrorCode
   /** False: the server said no, or never got the request. Then a tool didn't run. */
   readonly maybeDone: boolean
-  constructor(code: McpErrorCode, maybeDone = true) {
-    super(MCP_SAID[code])
+  constructor(code: McpErrorCode, maybeDone = true, said = MCP_SAID[code]) {
+    super(said)
     this.code = code
     this.maybeDone = maybeDone
   }
@@ -90,7 +92,7 @@ export type McpAnswer =
   | { kind: 'failed'; code: McpErrorCode | 'stopped'; maybeDone: boolean }
 
 type Json = Record<string, unknown>
-type Reply = { result: unknown } | { error: string }
+export type Reply = { result: unknown } | { error: string }
 
 export const isObject = (value: unknown): value is Json =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -138,11 +140,39 @@ async function readText(body: ReadableStream<Uint8Array>): Promise<string> {
   return Buffer.concat(pieces).toString('utf8')
 }
 
-const GREETING: Json = {
+export const GREETING: Json = {
   protocolVersion: LATEST_PROTOCOL_VERSION,
   // None: a server may ask for nothing.
   capabilities: {},
   clientInfo: { name: 'Score', version: '1' },
+}
+
+/** The version a server chose in its answer to the greeting. */
+export function versionIn(reply: Reply): string {
+  if ('error' in reply) throw new McpError('unreadable')
+  const version = isObject(reply.result) ? reply.result['protocolVersion'] : undefined
+  if (typeof version !== 'string') throw new McpError('not_mcp')
+  if (!SUPPORTED_PROTOCOL_VERSIONS.includes(version)) throw new McpError('unreadable')
+  return version
+}
+
+/** All pages of a server's list of tools, unchecked, at most 256. */
+export async function allTools(
+  ask: (method: string, params: Json) => Promise<Reply>,
+): Promise<unknown[]> {
+  const tools: unknown[] = []
+  let cursor: string | undefined
+  for (let page = 0; page < MAX_PAGES; page += 1) {
+    const reply = await ask('tools/list', cursor === undefined ? {} : { cursor })
+    const result = 'result' in reply && isObject(reply.result) ? reply.result : {}
+    if (!Array.isArray(result['tools'])) throw new McpError('unreadable')
+    tools.push(...result['tools'].slice(0, MCP_MAX_TOOLS - tools.length))
+    const next = result['nextCursor']
+    if (typeof next !== 'string' || tools.length >= MCP_MAX_TOOLS) break
+    if (next.length > MAX_CURSOR) throw new McpError('unreadable')
+    cursor = next
+  }
+  return tools
 }
 
 class Conversation {
@@ -276,11 +306,7 @@ class Conversation {
       if (error instanceof McpError && error.code === 'unreadable') throw new McpError('not_mcp')
       throw error
     }
-    if ('error' in reply) throw new McpError('unreadable')
-    const version = isObject(reply.result) ? reply.result['protocolVersion'] : undefined
-    if (typeof version !== 'string') throw new McpError('not_mcp')
-    if (!SUPPORTED_PROTOCOL_VERSIONS.includes(version)) throw new McpError('unreadable')
-    this.#version = version
+    this.#version = versionIn(reply)
     await this.#tell({ method: 'notifications/initialized' })
   }
 
@@ -334,19 +360,7 @@ export async function listMcpTools(
   const server = new Conversation(target, MCP_LIST_MS, signal, net)
   try {
     await server.greet()
-    const tools: unknown[] = []
-    let cursor: string | undefined
-    for (let page = 0; page < MAX_PAGES; page += 1) {
-      const reply = await server.ask('tools/list', cursor === undefined ? {} : { cursor })
-      const result = 'result' in reply && isObject(reply.result) ? reply.result : {}
-      if (!Array.isArray(result['tools'])) throw new McpError('unreadable')
-      tools.push(...result['tools'].slice(0, MCP_MAX_TOOLS - tools.length))
-      const next = result['nextCursor']
-      if (typeof next !== 'string' || tools.length >= MCP_MAX_TOOLS) break
-      if (next.length > MAX_CURSOR) throw new McpError('unreadable')
-      cursor = next
-    }
-    return tools
+    return await allTools((method, params) => server.ask(method, params))
   } catch (error) {
     throw readable(error, signal)
   } finally {

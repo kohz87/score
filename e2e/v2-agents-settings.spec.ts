@@ -157,6 +157,15 @@ test.describe('a finger on a phone', () => {
   test('the pills, the reply’s Stop and the context meter in a chat are 44px high', async ({
     page,
   }) => {
+    // The newest chat may have no reply yet that measured its context.
+    await page.route('**/api/agents/*/sessions/*/context', (route) =>
+      route.fulfill({
+        json: {
+          ...{ window: 200_000, used: 50_000, measuredAt: null, model: null, asOfSeq: 0 },
+          ...{ source: 'provider_usage', parts: null, autoCompactAt: null, compactions: 0 },
+        },
+      }),
+    )
     await pair(page)
     await page.goto('/b')
     const small = page.locator(

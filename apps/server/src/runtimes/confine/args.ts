@@ -16,6 +16,8 @@ export interface Confinement {
   programFolders: readonly string[]
   workspace: string
   workspaceWritable: boolean
+  /** More folders it can write in, each added by a person. */
+  writableFolders?: readonly string[]
   /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
   emptyInside?: readonly string[]
   /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
@@ -63,6 +65,7 @@ export interface Handles {
 export const boundPaths = (c: Confinement): string[] => [
   ...(c.network && c.resolvConf !== null ? [c.resolvConf] : []),
   c.workspace,
+  ...(c.writableFolders ?? []),
   ...c.programFolders,
   ...(c.browserRules ? [RULES_FILE[c.browserRules]] : []),
 ]
@@ -105,6 +108,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...['--tmpfs', '/home'],
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
       ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+      ...(c.writableFolders ?? []).flatMap((path) => bindOpen('--bind', path)),
       ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
       ...c.programFolders.flatMap((path) => bindOpen('--ro-bind', path)),
@@ -160,7 +164,8 @@ export function confinementProblem(
   const homes = [homedir(), realPath(homedir()), c.home].filter((path) => path !== null)
   const walls = forbidden.flatMap((path) => [path, realPath(path) ?? path])
 
-  for (const path of [c.workspace, ...c.programFolders]) {
+  const writable = c.writableFolders ?? []
+  for (const path of [c.workspace, ...writable, ...c.programFolders]) {
     const bad = badPath(path)
     if (bad) return bad
     if ([...LIVE, ...WHOLE, ...homes].some((wall) => isInside(path, wall)))
@@ -175,6 +180,13 @@ export function confinementProblem(
     if (bad) return bad
     if (path === c.workspace || !isInside(c.workspace, path))
       return `${path} isn’t in the workspace.`
+  }
+  for (const [index, path] of writable.entries()) {
+    if (SYSTEM.some((wall) => overlaps(path, wall))) return `${path} belongs to the system.`
+    // One of two that hold each other would quietly get the other's rights.
+    const others = [c.workspace, ...writable.slice(0, index), ...c.programFolders]
+    if (others.some((other) => overlaps(path, other)))
+      return `${path} is, holds or lies in another folder that is shown.`
   }
   if (c.workspaceWritable) {
     if (SYSTEM.some((wall) => overlaps(c.workspace, wall)))

@@ -19,6 +19,8 @@ export const WEB_TIMEOUT_MS = 30_000
 
 /** For the whole call: its searches, and going on after a pause. */
 export const WEB_SEARCH_TIMEOUT_MS = 90_000
+/** A search service answers one request with pages alone, and no model writes. */
+export const SERVICE_TIMEOUT_MS = 30_000
 /** What the provider may search within one call. */
 export const SEARCHES_A_CALL = 3
 /** Calls of `web_search` in one turn, those of its helpers with it. */

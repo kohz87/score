@@ -158,12 +158,29 @@
   overflow-wrap: anywhere;
 }
 
+/* A sentence in a tile goes to the tile's edge, as its rows do; one tile alone takes the whole row (owner, 2026-12-24). */
+[data-ui='bold'] .bold-agent-section {
+  --measure: none;
+}
+
+[data-ui='bold'] :is(.bold-agent-tools, .bold-agent-tiles, .bold-agent-pair) > :only-child {
+  grid-column: 1 / -1;
+}
+
 /* Tools (mock-up 26): Can use on the left; Plugins, Reachable on and Score access as one line each on the right. */
 [data-ui='bold'] .bold-agent-tools {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--s4);
   align-items: stretch;
+}
+
+[data-ui='bold'] .bold-agent-tools > .bold-mc {
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-agent-tools > .bold-mc > p {
+  margin: 0;
 }
 
 [data-ui='bold'] .bold-agent-stack {

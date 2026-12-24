@@ -5,10 +5,13 @@ import { afterEach, expect } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { sealer } from '../../src/auth/sealing.ts'
 import { loadConfig } from '../../src/config.ts'
+import type { ConnectorPrograms } from '../../src/connector-programs/programs.ts'
+import type { ScoreDb } from '../../src/db/index.ts'
 import { mcpSecrets, mcpServerRow } from '../../src/domain/mcp-servers/store.ts'
 import { mcpLevel, mcpToolsFor } from '../../src/domain/mcp-servers/tools.ts'
 import { insertProvider } from '../../src/domain/model-providers.ts'
 import { insertScoreAgent } from '../../src/domain/score-agents/store.ts'
+import { registerConnectorProgramRoutes } from '../../src/http/connector-programs.ts'
 import { registerMcpServerRoutes } from '../../src/http/mcp-servers.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { allow } from '../../src/runtimes/score/tools/allowed.ts'
@@ -127,8 +130,13 @@ export const body = {
 }
 export type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
-export async function world(server = new MadeUpServer()) {
+/** `programs`: with connectors that are programs, made over the same database. */
+export async function world(
+  server = new MadeUpServer(),
+  programsOf: (db: ScoreDb) => ConnectorPrograms | undefined = () => undefined,
+) {
   const db = database()
+  const programs = programsOf(db)
   const log: string[] = []
   const answers: string[] = []
   const box = sealer(randomBytes(32))
@@ -152,17 +160,14 @@ export async function world(server = new MadeUpServer()) {
     db,
   })
   apps.push(app)
-  registerMcpServerRoutes(app, {
-    db,
-    secrets,
-    security: {
-      async verify(given: unknown) {
-        await quickPassword(PASSWORD).verify(given)
-        during.password()
-      },
+  const security = {
+    async verify(given: unknown) {
+      await quickPassword(PASSWORD).verify(given)
+      during.password()
     },
-    net: server.fake.net,
-  })
+  }
+  registerMcpServerRoutes(app, { db, secrets, security, net: server.fake.net, programs })
+  if (programs) registerConnectorProgramRoutes(app, { db, programs, security })
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',
@@ -190,6 +195,7 @@ export async function world(server = new MadeUpServer()) {
     secrets,
     toolText: (bytes) => toolText(bytes, redactKeys),
     net: server.fake.net,
+    programs,
   })
   const w = {
     app, db, during, log, answers, secrets, server, request, runner,

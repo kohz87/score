@@ -9,6 +9,7 @@ import {
   type ToolServer,
 } from '@score/contract'
 import { idFromName } from '../providers/providers-model.ts'
+import { HERE } from './program-model.ts'
 
 // Score's own connectors as the page says them (RT.R3-16, prototype V.connectors). No text here calls a tool safe: a level
 // says whether a person is asked, nothing more.
@@ -30,6 +31,10 @@ export const toolsLine = (tools: readonly McpTool[]) => {
 export type ConnectorState = { text: string; tone: 'ok' | 'warn' | 'bad' | 'quiet' }
 /** The chip on a card. Score learns a server's tools only from a test, so a list means it answered then, not now. */
 export function connectorState(server: McpServer): ConnectorState {
+  const { program } = server
+  if (program?.state === 'fetch') return { text: 'Fetch it first', tone: 'warn' }
+  if (program?.state === 'approve') return { text: 'Waits for your approval', tone: 'warn' }
+  if (program?.state === 'broken' || program?.problem) return { text: 'Not working', tone: 'bad' }
   if (server.signIn?.state === 'needed') return { text: 'Sign in', tone: 'warn' }
   if (server.signIn?.state === 'again') return { text: 'Sign in again', tone: 'warn' }
   if (server.signIn?.trouble) return { text: 'Sign-in refused', tone: 'warn' }
@@ -45,6 +50,8 @@ export const hermesState = ({ status }: ToolServer): ConnectorState =>
       ? { text: 'Sign in again', tone: 'warn' }
       : { text: 'Not working', tone: 'bad' }
 export const hostOf = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
+/** Where it is, on its card. */
+export const placeOf = ({ url, program }: McpServer) => (program ? HERE : hostOf(url))
 
 /** What stands under a tool's name besides its description. */
 export function toolNote(tool: McpTool): string | null {

@@ -3,18 +3,22 @@ import {
   type ModelProviderKind,
   type WebSearchChoice,
   type WebSearchConnection,
+  type WebSearchServiceId,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
+import type { ProviderKeyRow } from '../../auth/provider-keys.ts'
 import { listProviderRows, type ModelProviderRow } from '../model-providers.ts'
-import { feeWords, searchFeeOf } from '../prices/search-fee.ts'
+import { feeWords, searchFeeOf, serviceFeeWords } from '../prices/search-fee.ts'
+import { SERVICE_LABELS, serviceRow, type SearchServiceRow } from './services.ts'
 
-// Which connection searches the web for Score's own agents (RT.R3-13): what the person chose, and what that comes to now.
+// What searches the web for Score's own agents (RT.R3-13, RT.R3-14), a connection to a model's provider or a search service:
+// what the person chose, and what that comes to now.
 
 const KEY = 'webSearch.choice'
 /** The kinds whose adapter has a `search` (`providers/`); a test compares the two. */
 export const SEARCH_KINDS: readonly ModelProviderKind[] = ['anthropic', 'openai']
 
-export type HasKey = (this: void, row: ModelProviderRow) => boolean
+export type HasKey = (this: void, row: ProviderKeyRow) => boolean
 
 /** What was never chosen, or can't be read, is `auto`. */
 export function readChoice(sqlite: DatabaseSync): WebSearchChoice {
@@ -46,31 +50,61 @@ export const connectionOf = (row: ModelProviderRow): WebSearchConnection => ({
 
 export type SearchNow =
   /** `model` null: the cheapest one. */
-  { on: true; row: ModelProviderRow; model: string | null } | { on: false; problem: string }
+  | { on: true; by: 'model'; row: ModelProviderRow; model: string | null }
+  /** No model is asked. */
+  | { on: true; by: 'service'; row: SearchServiceRow }
+  | { on: false; problem: string }
+
+/** Whoever searches now, for a person: its name, and what a search costs there. */
+export const whoSearches = (now: Extract<SearchNow, { on: true }>): WebSearchConnection =>
+  now.by === 'model'
+    ? connectionOf(now.row)
+    : { id: now.row.service, label: now.row.label, cost: serviceFeeWords(now.row.service) }
 
 const WHERE = 'in Settings, Connections'
 const off = (problem: string): SearchNow => ({ on: false, problem })
+const LACKS: Readonly<Record<WebSearchServiceId, string>> = {
+  tavily: 'has no usable key',
+  searxng: 'has no address',
+}
+
+/** The service with all it needs, or null. */
+export function usableService(
+  sqlite: DatabaseSync,
+  hasKey: HasKey,
+  service: WebSearchServiceId,
+): SearchServiceRow | null {
+  const row = serviceRow(sqlite, service)
+  return row && (row.key === null || hasKey(row.key)) ? row : null
+}
 
 /** What a search would go through at this moment. */
 export function searchNow(sqlite: DatabaseSync, hasKey: HasKey): SearchNow {
   const choice = readChoice(sqlite)
   if (choice.use === 'off') return off(`Web search is off. A person can turn it on ${WHERE}.`)
+  if (choice.use === 'service') {
+    const { service } = choice
+    const row = usableService(sqlite, hasKey, service)
+    if (row) return { on: true, by: 'service', row }
+    const why = `${SERVICE_LABELS[service]} was chosen for it and ${LACKS[service]}`
+    return off(`Web search is off: ${why}. A person can change that ${WHERE}.`)
+  }
   const rows = searchRows(sqlite, hasKey)
   if (choice.use === 'auto') {
     const [only, second] = rows
     if (!only)
       return off(
-        `Web search is off: it needs a connection to Anthropic or OpenAI with a key. A person can add one ${WHERE}.`,
+        `Web search is off: it needs a connection to Anthropic or OpenAI with a key, or a search service. A person can add one ${WHERE}.`,
       )
     if (second)
       return off(
         `Web search is off: several connections can search. A person can choose one ${WHERE}.`,
       )
-    return { on: true, row: only, model: null }
+    return { on: true, by: 'model', row: only, model: null }
   }
   const row = rows.find(({ id }) => id === choice.providerId)
   return row
-    ? { on: true, row, model: choice.model }
+    ? { on: true, by: 'model', row, model: choice.model }
     : off(
         `Web search is off: the connection chosen for it is gone or has no usable key. A person can choose another ${WHERE}.`,
       )

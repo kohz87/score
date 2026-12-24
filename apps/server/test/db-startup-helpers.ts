@@ -123,6 +123,10 @@ vi.mock('../src/start-server-desks.ts', () => ({
     ...{ screens: {}, removed: () => undefined, close: async () => undefined },
   }),
 }))
+// So have connectors that are programs (test/connector-programs).
+vi.mock('../src/start-server-connector-programs.ts', () => ({
+  buildConnectorPrograms: () => ({ cleanUp: async () => undefined, close: async () => undefined }),
+}))
 // The orchestration executor has its own tests (test/orchestration); startup only needs it to exist.
 vi.mock('../src/domain/orchestration/executor.ts', () => ({
   Orchestrator: class {

@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Sealer } from '../../auth/sealing.ts'
 import type { McpTarget } from '../../net/mcp-client.ts'
-import { registerKnownSecret } from '../../redact.ts'
+import { registerKnownSecret, withoutSecrets } from '../../redact.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
 
 // The outside MCP servers of Score's own agents as stored (RT-runtime.md 7.5): the only SQL on `mcp_servers` and
@@ -144,18 +144,23 @@ export function mcpSecrets(sealer: () => Sealer): McpSecrets {
   }
 }
 
+/** A program on this computer (`connector-programs/`): nothing is ever sent to its address. */
+export const isProgram = ({ url }: Pick<McpServerRow, 'url'>): boolean => url.startsWith('program:')
+
 /** Its host, when a person marked it as one of their own network: the only one that may be a private address. */
 export const localHostOf = ({ local, url }: Pick<McpServerRow, 'local' | 'url'>): string | null =>
   local ? new URL(url).hostname : null
 
 /** Where the calls of a server go, whole, for the card and the grant. What `mcpTarget` never sends isn't in it. */
 export function mcpAddress(url: string): string {
+  if (isProgram({ url })) return url
   const { origin, pathname } = new URL(url)
   return `${origin}${pathname}`
 }
 
 /** Where to call and what to sign in with, both from the same row. */
 export function mcpTarget(row: McpServerRow, secret: string | null): McpTarget {
+  if (isProgram(row)) throw new Error('A program has no address')
   const signIn: Record<string, string> = {}
   if (secret !== null && row.auth === 'bearer') signIn['authorization'] = `Bearer ${secret}`
   if (secret !== null && row.auth === 'header') signIn[row.headerName!.toLowerCase()] = secret
@@ -171,7 +176,9 @@ const spellings = (secret: string): string[] => [secret, JSON.stringify(secret).
 export const holdsMcpSecret = (text: string, secret: string | null): boolean =>
   secret !== null && spellings(secret).some((one) => text.includes(one))
 
-export const withoutMcpSecret = (text: string, secret: string | null): string =>
-  secret === null
-    ? text
-    : spellings(secret).reduce((rest, one) => rest.replaceAll(one, '[redacted]'), text)
+/** All of them in one look: taken out one after another, a longer one that holds a shorter one would no longer be found. */
+export const withoutMcpSecrets = (text: string, secrets: readonly (string | null)[]): string =>
+  withoutSecrets(
+    text,
+    secrets.flatMap((secret) => (secret === null ? [] : spellings(secret))),
+  )

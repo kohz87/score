@@ -2,8 +2,10 @@ import type { ScoreDb } from '../../../db/index.ts'
 import type { SearchModels } from '../../../domain/web-search/models.ts'
 import type { SearchNow } from '../../../domain/web-search/setting.ts'
 import { redactKeys } from '../../../redact-keys.ts'
+import { goesThere } from '../gate-facts.ts'
 import { bookFailure, unlessAborted } from '../read-reply.ts'
 import { searchText, tidyAnswer } from '../search-answer.ts'
+import type { SearchServiceFor } from '../search-services/types.ts'
 import type { SearchProblem, SearchReply, SearchRequest } from '../search-types.ts'
 import { sentenceOf } from '../sentences.ts'
 import type { PaidSearches } from '../turn-store.ts'
@@ -17,10 +19,11 @@ import {
 } from '../types.ts'
 import { take } from './allowed.ts'
 import { SEARCH_CALLS_A_TURN, SEARCHES_A_CALL, WEB_SEARCH_TIMEOUT_MS } from './limits.ts'
+import { searchService } from './service-search.ts'
 import type { ToolResult, ToolRunner } from './types.ts'
 
-// `web_search` (RT.R3-13): a question to a provider that searches, asked by Score itself and never within the agent's own
-// conversation, so an agent on any model can use it. Each request is a paid call of the run: its row is stored before it is
+// `web_search` (RT.R3-13): a question to a provider that searches, or words to a search service (`service-search.ts`), asked by
+// Score itself and never within the agent's own conversation, so an agent on any model can use it. Each request is a paid call of the run: its row is stored before it is
 // sent, under the same spending limits, and settled when it ends.
 
 const SYSTEM =
@@ -65,6 +68,7 @@ export interface WebSearchParts {
   clock: Clock
   provider: ProviderFor
   models: SearchModels
+  serviceFor: SearchServiceFor
   /** What a search goes through at this moment. */
   now(this: void): SearchNow
   /** `toolText` with the keys to remove. */
@@ -174,8 +178,7 @@ export function createWebSearch(parts: WebSearchParts): (paid: PaidSearches) => 
       if (calls > SEARCH_CALLS_A_TURN) return error(TOO_MANY)
       const now = parts.now()
       if (!now.on) return error(now.problem)
-      const { row } = now
-      if (row.id !== call.providerId || row.origin !== call.origin) return error(CHANGED)
+      if (!goesThere(call, now)) return error(CHANGED)
 
       const late = new AbortController()
       const over = new AbortController()
@@ -185,6 +188,16 @@ export function createWebSearch(parts: WebSearchParts): (paid: PaidSearches) => 
       )
       const halt = AbortSignal.any([signal, late.signal])
       try {
+        if (now.by === 'service') {
+          // First: without a key nothing is booked, and no other call waits for this one.
+          const service = parts.serviceFor(now.row)
+          const spend = await paid.spend(halt)
+          if (spend !== 'ok') return error(SPEND[spend])
+          const ends = { halt, stop: signal }
+          const made = await searchService({ service, toolText }, paid, now.row, call.query, ends)
+          return signal.aborted ? error(STOPPED) : made
+        }
+        const { row } = now
         const { search } = parts.provider(row.id)
         if (!search) return error(NO_MODEL)
         const wanted =

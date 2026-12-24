@@ -68,6 +68,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   coding_releases: { agent_id: 'history only', released_by: 'no agent' },
   coding_sessions: { agent_id: 'changed' },
   command_intents: { payload: 'history only', owner: 'no agent' },
+  connector_programs: { args: 'no agent' },
   credentials: { profile: 'hermes only' },
   engine_changes: { agent_id: 'changed' },
   events: { data: 'history only' },
@@ -226,7 +227,7 @@ const NONE =
   `app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   coding_session_totals coding_tokens
-  connector_sign_in_servers connector_sign_ins
+  connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
@@ -234,7 +235,7 @@ const NONE =
   mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media stranger_words task_rooms team_paused_briefs team_paused_tasks
+  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media stranger_words task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state theme_swaps themes tool_results trigger_calls trigger_waits turn_messages wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)
 

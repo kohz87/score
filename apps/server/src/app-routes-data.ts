@@ -24,7 +24,6 @@ import { registerKnowledgeAgentRoutes } from './http/knowledge-agents.ts'
 import { registerKnowledgeRoutes } from './http/knowledge.ts'
 import { registerMcpAccessRoutes } from './http/mcp-access.ts'
 import { registerPriceRoutes } from './http/prices.ts'
-import { registerWebSearchRoutes } from './http/web-search.ts'
 import { registerProfileRoutes } from './http/profiles.ts'
 import { registerReportRoutes } from './http/reports.ts'
 import { registerRoutineRoutes } from './http/routines.ts'
@@ -127,7 +126,6 @@ export function registerDataRoutes({
         }),
       })
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
-    registerWebSearchRoutes(app, { db, ...score.webSearch, ...(clock ? { clock } : {}) })
   }
   registerAgentTabRoutes(app, port, ingest, db, clock)
   registerRunsOnRoutes(app, port, db, clock)

@@ -6,12 +6,12 @@ import { readBaseline, readOverrides } from '../../domain/team-rules.ts'
 import { hidesKeyInJson } from '../../redact-keys.ts'
 import { redact } from '../../redact.ts'
 import { getScoreAgent } from '../../domain/score-agents/store.ts'
-import { feeWords, searchFeeOf } from '../../domain/prices/search-fee.ts'
-import type { SearchNow } from '../../domain/web-search/setting.ts'
+import { whoSearches, type SearchNow } from '../../domain/web-search/setting.ts'
 import { liveGrants } from './grants.ts'
 import { shownCompletely } from './tools/card.ts'
+import type { SearchPlace } from './tools/check-call.ts'
 import type { BrowserFacts, GateFacts, SearchFacts } from './tools/gate-rules.ts'
-import type { BrowserNow, CheckedCall, Place } from './tools/types.ts'
+import type { BrowserNow, CheckedCall, Place, SearchCall } from './tools/types.ts'
 
 // What the gate decides on, read from the database at that moment. What isn't there is null or the stricter answer.
 
@@ -72,9 +72,25 @@ function browserFacts(
 export const SEARCH_OFF_HERE =
   'Web search is off for this agent. A person can turn it on on the agent’s page, under Tools.'
 
+/** Where the words of a search go at this moment. */
+export const placeOfSearch = (now: SearchNow): SearchPlace => {
+  if (!now.on) return now
+  const { origin } = now.row
+  return now.by === 'service'
+    ? { service: now.row.service, origin }
+    : { providerId: now.row.id, origin }
+}
+
+/** Whether the call still goes where it was asked for. */
+export function goesThere(call: SearchCall, now: SearchNow): boolean {
+  const place = placeOfSearch(now)
+  if ('problem' in place || place.origin !== call.origin) return false
+  return 'service' in place ? place.service === call.service : place.providerId === call.providerId
+}
+
 function searchFacts(
   sqlite: DatabaseSync,
-  call: Extract<CheckedCall, { tool: 'web_search' }>,
+  call: SearchCall,
   { agentId }: Asker,
   source: SearchSource | undefined,
 ): SearchFacts | null {
@@ -83,11 +99,11 @@ function searchFacts(
   const none = { same: false, about: '' }
   if (!now.on) return { ...none, unavailable: now.problem }
   if (!getScoreAgent(sqlite, agentId)?.webSearch) return { ...none, unavailable: SEARCH_OFF_HERE }
-  const { id, origin, label } = now.row
+  const { label, cost } = whoSearches(now)
   return {
     unavailable: null,
-    same: id === call.providerId && origin === call.origin,
-    about: `These words go to ${redact(label)}. ${feeWords(searchFeeOf(now.row))}`,
+    same: goesThere(call, now),
+    about: `These words go to ${redact(label)}. ${cost}`,
   }
 }
 

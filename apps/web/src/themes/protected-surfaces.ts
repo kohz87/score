@@ -21,6 +21,9 @@ export const protectedClasses = [
   'bold-make-folder',
   'bold-connector-form',
   'bold-connector-tools',
+  // RT.R3-11: what a program on this computer would run, and a person's yes to it
+  'bold-connector-program',
+  'bold-program-approve',
   'bold-engine-change',
   // RT.R7-6: moving an agent from Hermes, back to it, and leaving it there: the dialog, what stays behind, what starts
   // strict, the commands for Hermes, jobs that would run twice, and what "Remove agent" does in Hermes

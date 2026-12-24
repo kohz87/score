@@ -59,7 +59,7 @@ test('a trusted certificate counts for its own names only', async () => {
   expect(await ask('https://127.0.0.1')).toMatchObject({ said: 'address' })
 })
 
-test('nothing but the pinned client and the desks’ proxy uses these connections, so none is made without the address rules', () => {
+test('nothing but the pinned client and the proxy of desks and programs uses these connections, so none is made without the address rules', () => {
   const src = new URL('../../src/', import.meta.url)
   const users = readdirSync(src, { recursive: true, encoding: 'utf8' }).filter(
     (path) =>
@@ -69,6 +69,8 @@ test('nothing but the pinned client and the desks’ proxy uses these connection
   expect(users.sort()).toEqual([
     'net/pinned-client.ts',
     'net/pinned-deps.ts',
+    // Looked at for RT.R3-11: the same, for connectors that are programs.
+    'start-server-connector-programs.ts',
     // Looked at for R6-8: it hands them to `createDeskProxy`, which reaches the network only through `checkedConnect`.
     'start-server-desks.ts',
   ])

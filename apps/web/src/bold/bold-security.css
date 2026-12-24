@@ -42,17 +42,16 @@
   display: flex;
   flex-direction: column;
   gap: var(--s4);
-  max-width: 620px;
   background: var(--panel);
   color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--r-card);
-  padding: var(--s6) var(--s7);
+  padding: var(--card-y) var(--card-x);
 }
 
-.bold-settings-page .bold-security-first {
-  padding: var(--s6) var(--s6);
-  gap: var(--s4);
+/* The card is as wide as the others; a password needs no line of 900px. */
+.bold-settings-page :is(.bold-security-lock, .bold-security-first) :is(input, form) {
+  max-width: 440px;
 }
 
 .bold-settings-page .bold-security-lock h2,

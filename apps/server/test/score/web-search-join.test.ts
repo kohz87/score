@@ -99,3 +99,44 @@ test('Stop while its card waits sends nothing', async () => {
   await settled(joined, run)
   expect(calls(joined, run).filter((row) => row['purpose'] === 'search')).toEqual([])
 })
+
+test('an agent searches through Tavily, then through a SearXNG: no model in between, and only the first costs', async () => {
+  const { joined, chat } = await world()
+  const url = '/api/settings/web-search'
+  await joined.api('PUT', `${url}/tavily/key`, {
+    ...{ key: 'tvly-made-up-key-of-nobody', password: PASSWORD, acceptReaders: [] },
+  })
+  const go = async () => {
+    const run = await say(joined, chat, 'Go on. [fake:search tides]')
+    const asked = await through(joined, run)
+    const [call] = calls(joined, run).filter((row) => row['purpose'] === 'search')
+    return { run, asked, call }
+  }
+  // A key alone turns nothing on.
+  expect(said(joined, (await go()).run)).toContain('I have no tool web_search here.')
+
+  await joined.api('PUT', url, { use: 'service', service: 'tavily' })
+  const first = await go()
+  expect(first.asked).toHaveLength(1)
+  expect(JSON.stringify(first.asked[0])).toContain('Every web search through Tavily')
+  expect(first.call).toMatchObject({ service: 'tavily', model: null, cost_usd: 0.008 })
+
+  await joined.api('PUT', `${url}/searxng`, { address: 'http://localhost:8888/', local: true })
+  await joined.api('PUT', url, { use: 'service', service: 'searxng' })
+  const second = await go()
+  // Another place for the words asks anew.
+  expect(second.asked).toHaveLength(1)
+  expect(second.call).toMatchObject({ service: 'searxng', cost_usd: 0, searches: 1 })
+  expect(runRow(joined.server.db, second.run)['cost_kind']).toBe('estimated')
+
+  const { items } = await joined.api<{ items: Message[] }>(
+    'GET',
+    `/api/rooms/${chat.roomId}/messages?jobId=${chat.id}`,
+  )
+  const steps = items.flatMap(({ parts }) => parts.filter((part) => part.kind === 'tool'))
+  expect(steps.at(-1)).toMatchObject({
+    ...{ tool: 'web_search', status: 'ok', args: 'tides' },
+    sources: [{ url: 'https://example.com/guide', age: '3 Dec 2026' }, {}, {}],
+  })
+  expect(joined.log.join('')).not.toContain('tvly-made-up')
+})

@@ -46,7 +46,7 @@ export function callText(call: CheckedCall): string {
     case 'web_fetch':
       return call.url
     case 'web_search':
-      return `${call.query}\nWhat it needs to know: ${call.need}`
+      return call.service ? call.query : `${call.query}\nWhat it needs to know: ${call.need}`
     case 'mcp': {
       const { serverId, address, name, args } = call
       return JSON.stringify({ server: serverId, address, tool: name, arguments: args }, null, 2)
@@ -152,6 +152,8 @@ function titleOf(call: CheckedCall, place: Place): string {
   }
 }
 
+const SERVICE = { tavily: 'Tavily', searxng: 'SearXNG' } as const
+
 function covered(call: CheckedCall, place: Place, reason: string, keys: readonly string[]): string {
   switch (call.tool) {
     case 'shell':
@@ -161,7 +163,9 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
     case 'web_fetch':
       return `Every page of ${hostKeyOf(call.url) ?? 'no address'}`
     case 'web_search':
-      return `Every web search through the connection “${call.providerId}”, in this job`
+      return call.service
+        ? `Every web search through ${SERVICE[call.service]} at ${call.origin}, in this job`
+        : `Every web search through the connection “${call.providerId}”, in this job`
     case 'mcp':
       return `The tool ${call.name} of the server ${call.serverId} at ${call.address}, with any arguments, until the tool changes`
     case 'read_file':

@@ -124,8 +124,44 @@ export function checkReach(): string[] {
         letters += word[0].length
         longest = Math.max(longest, letters - 1)
       }
-    if (longest > 75)
+    // In a card of Settings, of an agent's page or of a connector a sentence goes to the card's edge: checkFilled.
+    if (
+      longest > 75 &&
+      !p.closest(
+        '.setmain:not([data-section-page] *), .bold-agent-section, .bold-connectors :is(.card, .bold-connector-form)',
+      )
+    )
       found.push(`reach: a line of ${longest} letters: “${p.textContent!.slice(0, 40)}”`)
+  }
+  return found
+}
+
+/** In a card of Settings, of a connector and on an agent's page (owner, 2026-12-24): a sentence that takes two lines uses the width there is,
+    and a tile that is alone in its row takes the whole row. Runs in the page. */
+export function checkFilled(): string[] {
+  const found: string[] = []
+  const room = (el: Element) => {
+    const style = getComputedStyle(el)
+    return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
+  }
+  for (const p of document.querySelectorAll(
+    ':is(.setmain, .bold-agent-section, .bold-connectors :is(.card, .bold-connector-form)) :is(p, .small.muted)',
+  )) {
+    // The Customizer is a tool as wide as the frame: its sentences keep the length of running text.
+    if (!p.checkVisibility() || !p.parentElement || p.closest('[data-section-page]')) continue
+    const most = parseFloat(getComputedStyle(p).maxWidth)
+    const box = p.getBoundingClientRect()
+    const range = document.createRange()
+    range.selectNodeContents(p)
+    const lines = new Set([...range.getClientRects()].map((line) => Math.round(line.top / 8)))
+    if (lines.size > 1 && Math.abs(box.width - most) <= 1 && room(p.parentElement) - box.width > 40)
+      found.push(`filled: “${p.textContent!.slice(0, 40)}” breaks at ${box.width.toFixed(0)}px`)
+  }
+  for (const row of document.querySelectorAll('.bold-agent-section > div')) {
+    const tiles = [...row.children].filter((el) => el.checkVisibility())
+    if (getComputedStyle(row).display !== 'grid' || tiles.length !== 1) continue
+    const empty = room(row) - tiles[0]!.getBoundingClientRect().width
+    if (empty > 1) found.push(`filled: a tile alone leaves ${empty.toFixed(0)}px of its row empty`)
   }
   return found
 }
