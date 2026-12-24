@@ -133,12 +133,12 @@ test('typing a follow-up brings Send back, and a finished reply shows only Send'
   expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull()
 })
 
-test('the context ring shows the share used by the agent that answered last, and hides when unknown', async () => {
+test('the context ring shows the share used by the agent the message goes to, whoever answered last, and hides when unknown', async () => {
   mount([reply(false)])
-  const ring = await screen.findByRole('button', { name: 'Builder context: 50 % of 200k' })
+  const ring = await screen.findByRole('button', { name: 'Lead context: 50 % of 200k' })
   expect(ring.className).toContain('chat-ctx-ring--normal')
   expect(String(fetchMock.mock.calls.find(([url]) => String(url).includes('/sessions/'))![0])).toBe(
-    '/api/agents/builder/sessions/score-general-builder/context',
+    '/api/agents/lead/sessions/score-general-lead/context',
   )
   cleanup()
   fetchMock.mockImplementation(async (input) =>
@@ -256,20 +256,20 @@ test('/model <name> sets the agent model with the existing PUT', async () => {
   type('/model gpt-6')
   fireEvent.keyDown(box(), { key: 'Enter' })
   await waitFor(() => expect(calls('PUT')).toHaveLength(1))
-  expect(String(calls('PUT')[0]![0])).toBe('/api/agents/builder/model')
+  expect(String(calls('PUT')[0]![0])).toBe('/api/agents/lead/model')
   expect(JSON.parse(String(calls('PUT')[0]![1]!.body))).toEqual({ model: 'gpt-6' })
-  expect(await screen.findByText('Builder now uses gpt-6.')).toBeTruthy()
+  expect(await screen.findByText('Lead now uses gpt-6.')).toBeTruthy()
   expect(calls('POST')).toHaveLength(0)
 })
 
 test('/compress opens the compact confirmation for the agent and runs it, sending nothing to the room', async () => {
   mount([reply(false)])
-  await screen.findByRole('button', { name: /Builder context/ })
+  await screen.findByRole('button', { name: /Lead context/ })
   type('/compress')
   fireEvent.keyDown(box(), { key: 'Enter' })
   fireEvent.keyDown(box(), { key: 'Enter' })
-  const panel = await screen.findByRole('dialog', { name: 'Builder context details' })
-  expect(panel.textContent).toContain('Builder will summarise the older exchanges')
+  const panel = await screen.findByRole('dialog', { name: 'Lead context details' })
+  expect(panel.textContent).toContain('Lead will summarise the older exchanges')
   expect(calls('POST')).toHaveLength(0)
   fireEvent.change(screen.getByLabelText('Exchanges kept word for word'), {
     target: { value: '4' },
@@ -279,11 +279,9 @@ test('/compress opens the compact confirmation for the agent and runs it, sendin
   )
   fireEvent.click(screen.getByRole('button', { name: 'Compact now' }))
   await waitFor(() => expect(calls('POST')).toHaveLength(1))
-  expect(String(calls('POST')[0]![0])).toBe(
-    '/api/agents/builder/sessions/score-general-builder/compact',
-  )
+  expect(String(calls('POST')[0]![0])).toBe('/api/agents/lead/sessions/score-general-lead/compact')
   expect(JSON.parse(String(calls('POST')[0]![1]!.body))).toEqual({ keepRecent: 4 })
-  expect(await screen.findAllByText('Compacting Builder…')).toBeTruthy()
+  expect(await screen.findAllByText('Compacting Lead…')).toBeTruthy()
   expect(box().value).toBe('')
 })
 

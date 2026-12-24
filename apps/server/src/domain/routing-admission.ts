@@ -8,6 +8,7 @@ import { usesRoomSession } from './job-sessions.ts'
 import { roomRunInput, type MessageRun } from './message-runs.ts'
 import { continuationFor, markSummarySent } from './outside-sessions.ts'
 import { joinsRooms } from './room-agents.ts'
+import { messagesOf } from './turn-messages.ts'
 
 // What a turn starts with: its input, its pictures and how its room routes.
 
@@ -56,7 +57,10 @@ export async function freezeInput(ingest: Pick<Ingest, 'submit'>, job: MessageRu
 }
 
 // Only the person's own message carries images; hand-offs between agents send none.
-export function imageIds(sqlite: DatabaseSync, messageId: string): string[] {
+export const imageIds = (sqlite: DatabaseSync, turn: MessageRun): string[] =>
+  turn.hop === 0 ? messagesOf(sqlite, turn).flatMap((id) => imagesIn(sqlite, id)) : []
+
+function imagesIn(sqlite: DatabaseSync, messageId: string): string[] {
   const row = sqlite.prepare('SELECT parts FROM messages WHERE id = ?').get(messageId)
   const parts = z
     .object({ parts: z.string() })

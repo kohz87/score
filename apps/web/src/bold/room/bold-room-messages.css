@@ -314,6 +314,14 @@
   font-size: 13px;
 }
 
+/* Under the bubble, which stands at the right. */
+[data-ui='bold'] .bold-reads-next {
+  margin: 0;
+  text-align: right;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+}
+
 [data-ui='bold'] .bold-room-unavailable {
   border: 1px solid var(--line);
   border-radius: calc(22px * var(--bold-r, 1));

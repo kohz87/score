@@ -59,6 +59,9 @@ export const ExchangeRowSchema = z.object({
     .nullable(),
   held: z.string().nullable(),
   decider_turn_id: z.string().nullable(),
+  /** Kept while others asked in the same turn still work (`asked-together.ts`), and whether the asker was told how it ended. */
+  answer: z.string().nullable(),
+  told: z.union([z.literal(0), z.literal(1)]),
   created_at: z.string(),
   updated_at: z.string(),
 })

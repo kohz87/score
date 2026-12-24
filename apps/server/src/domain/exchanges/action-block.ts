@@ -4,6 +4,8 @@ import type { z } from 'zod'
 export type ScoreActionBlock =
   | { kind: 'none' }
   | { kind: 'action'; action: ExchangeAction }
+  /** Several questions at once: the only actions that go together. */
+  | { kind: 'asks'; asks: ExchangeAction[] }
   | { kind: 'invalid'; notice: string }
 
 // Same rule as parseVerdict: an extra opening marker counts even when it is unterminated or malformed. The parser is
@@ -39,6 +41,14 @@ export function parseScoreAction(sanitizedReply: string): ScoreActionBlock {
     value = JSON.parse(blocks[0]![1]!)
   } catch {
     return invalid("the score-action block wasn't valid JSON.")
+  }
+
+  if (Array.isArray(value)) {
+    const asks = value.map((one) => ExchangeActionSchema.safeParse(one))
+    const good = asks.flatMap(({ data }) => (data?.action === 'ask' ? [data] : []))
+    return good.length > 0 && good.length === asks.length
+      ? { kind: 'asks', asks: good }
+      : invalid('a list may hold only questions (ask), each with to and question.')
   }
 
   const parsed = ExchangeActionSchema.safeParse(value)

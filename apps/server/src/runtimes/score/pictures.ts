@@ -14,22 +14,22 @@ const PartsSchema = z
   .pipe(z.array(z.object({ kind: z.string(), text: z.string().optional() })))
 
 /**
- * Whether the person's message that a turn answers has pictures, and whether it has nothing else. Read from the stored
- * message, so an end after a restart knows it too.
+ * Whether the person's messages that a turn answers have pictures, and whether they have nothing else. Read from the stored
+ * messages, so an end after a restart knows it too.
  */
 export function picturesOf(
   sqlite: DatabaseSync,
   turn: { turnId: string } | { runId: string },
 ): 'none' | 'some' | 'only' {
   const [column, id] = 'turnId' in turn ? ['turn_id', turn.turnId] : ['run_id', turn.runId]
-  const row = sqlite
+  const rows = sqlite
     .prepare(
       `SELECT m.parts FROM message_runs r JOIN messages m ON m.id = r.parent_message_id
+         OR m.id IN (SELECT message_id FROM turn_messages WHERE turn_id = r.turn_id)
        WHERE r.${column} = ? AND r.hop = 0 AND r.purpose IS NULL AND m.author_kind = 'you'`,
     )
-    .get(id) as { parts: string } | undefined
-  if (!row) return 'none'
-  const parts = PartsSchema.parse(row.parts)
+    .all(id) as { parts: string }[]
+  const parts = rows.flatMap((row) => PartsSchema.parse(row.parts))
   if (!parts.some(({ kind }) => kind === 'image')) return 'none'
   const blank = ({ kind, text }: (typeof parts)[number]) => kind === 'text' && !text?.trim()
   return parts.every((part) => part.kind === 'image' || blank(part)) ? 'only' : 'some'

@@ -189,9 +189,14 @@ export function callTools(request: ModelRequest, wanted: readonly Omit<ToolCall,
  * number of this try: a rate limit lets the second one through, a busy model none of its three.
  */
 export function scriptFor(input: string, n = 1): FakeStep[] {
-  const word = [...input.matchAll(/\[fake:(slow|cut|rate-limit|busy|no-usage|page|code)\]/g)].at(
-    -1,
-  )?.[1]
+  const word = [
+    ...input.matchAll(/\[fake:(slow|slow-cut|cut|rate-limit|busy|no-usage|page|code)\]/g),
+  ].at(-1)?.[1]
+  if (word === 'slow-cut')
+    return [
+      ...Array.from({ length: 6 }, () => [say('Some of it. '), { wait: 500 }]).flat(),
+      { cut: true },
+    ]
   if (word === 'slow')
     return [
       ...Array.from({ length: 20 }, (_, i) => [say(`Part ${i + 1}. `), { wait: 500 }]).flat(),

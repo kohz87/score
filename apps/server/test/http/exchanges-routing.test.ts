@@ -107,7 +107,7 @@ test("a Hermes agent's turn gets a capability on the wire only; the database kee
   expect(dump).not.toContain(capability)
 })
 
-test('the addressed agent becomes the holder; an unaddressed message during a live exchange starts nothing', async () => {
+test('the addressed agent becomes the holder; an unaddressed message during a live exchange is the lead’s turn and leaves the work where it is', async () => {
   await send({ text: '@builder Build the feed' })
   await advance(60_000)
   const job = JobSchema.parse(
@@ -125,8 +125,10 @@ test('the addressed agent becomes the holder; an unaddressed message during a li
   const before = turns()
   const stepIn = await send({ text: 'Keep the page size at 25.' })
   expect(stepIn.statusCode).toBe(200)
-  expect(stepIn.json().routedTo).toEqual([])
-  expect(turns()).toBe(before)
+  expect(stepIn.json().routedTo).toEqual(['lead'])
+  expect(turns()).toBe(before + 1)
+  const [now] = (await app.inject({ url: `/api/rooms/${roomId}/jobs`, headers })).json().items
+  expect(now).toMatchObject({ holderAgentId: 'builder' })
 })
 
 test('the team room without a lead refuses an unaddressed message', async () => {

@@ -10,6 +10,7 @@ import { jobEvent } from './exchanges/store.ts'
 import { readRoom } from './rooms-read.ts'
 import { MessageRowSchema, roomRow } from './rooms-rows.ts'
 import { roomChanged } from './rooms-write.ts'
+import { ANSWERS, takeBack } from './turn-messages.ts'
 
 /** A malformed or old-shaped stored value is no speed: one bad row must never break a room's message list. */
 function speedOf(stored: string | null | undefined): MessageSpeed | null {
@@ -216,9 +217,9 @@ function assertDeletable(sqlite: DatabaseSync, roomId: string, messageId: string
   const answering = sqlite
     .prepare(
       `SELECT 1 FROM message_runs r JOIN messages m ON m.id = r.message_id
-       WHERE (r.parent_message_id = ? OR r.chain_id = ?) AND m.deleted_at IS NULL AND m.streaming = 1`,
+       WHERE (r.chain_id = ?1 OR ${ANSWERS('r', '?1')}) AND m.deleted_at IS NULL AND m.streaming = 1`,
     )
-    .get(messageId, messageId)
+    .get(messageId)
   if (answering)
     throw new HttpError(409, 'conflict', 'An agent is still answering this message. Stop it first.')
   return true
@@ -231,32 +232,32 @@ export function deleteMessage(
 ): DomainEventDraft[] {
   if (!assertDeletable(sqlite, roomId, messageId)) return []
   const before = readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at)
-  const job = hideMessage(sqlite, messageId, now)
+  const { job, given } = hideMessage(sqlite, messageId, now)
   return [
     { type: 'message.deleted', data: { roomId, messageId } },
+    ...given,
     ...markStaleSummaries(sqlite, roomId, now),
     ...roomChanged(sqlite, roomId, now, before),
     ...(job ? jobEvent(sqlite, job) : []),
   ]
 }
 /** The writes of a delete, after its checks: queued replies cancelled, the message hidden, its media released. */
-function hideMessage(sqlite: DatabaseSync, messageId: string, now: string): string | null {
-  sqlite
-    .prepare(
-      "UPDATE message_runs SET state = 'failed' WHERE state = 'pending' AND (parent_message_id = ? OR chain_id = ?)",
-    )
-    .run(messageId, messageId)
+function hideMessage(
+  sqlite: DatabaseSync,
+  messageId: string,
+  now: string,
+): { job: string | null; given: DomainEventDraft[] } {
+  const given = takeBack(sqlite, messageId, now)
   sqlite
     .prepare(
       'UPDATE messages SET deleted_at = ?, updated_at = ?, version = version + 1 WHERE id = ?',
     )
     .run(now, now, messageId)
   releaseMessageMedia(sqlite, [messageId])
-  return (
-    sqlite.prepare('SELECT job_id FROM messages WHERE id = ?').get(messageId) as {
-      job_id: string | null
-    }
-  ).job_id
+  const { job_id: job } = sqlite
+    .prepare('SELECT job_id FROM messages WHERE id = ?')
+    .get(messageId) as { job_id: string | null }
+  return { job, given }
 }
 
 /**
@@ -291,9 +292,9 @@ export function clearDirectThread(
   const events: DomainEventDraft[] = []
   for (const id of ids) {
     assertDeletable(sqlite, roomId, id)
-    const job = hideMessage(sqlite, id, now)
+    const { job, given } = hideMessage(sqlite, id, now)
     if (job) jobs.add(job)
-    events.push({ type: 'message.deleted', data: { roomId, messageId: id } })
+    events.push({ type: 'message.deleted', data: { roomId, messageId: id } }, ...given)
   }
   events.push(
     ...markStaleSummaries(sqlite, roomId, now),
