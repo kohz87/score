@@ -193,7 +193,7 @@ type SubagentSummary = {
    `parentCallId` is trusted only when a part with that `callId` exists in the same reply; otherwise the part renders flat.
    `LogLine` (Flow's step log, §briefs) gains the same three optional fields on `kind: 'tool'` lines. */
 type MessagePart =
-  | { kind: 'text'; text: string; via?: 'mcp' } // via: posted by an agent through Score's MCP server (§13); the UI tags it "via MCP"
+  | { kind: 'text'; text: string; via?: 'mcp' | 'telegram' } // via: posted by an agent through Score's MCP server (§13), tagged "via MCP"; or written by the person in Telegram (§32)
   | { kind: 'plan'; lanes: { agentId: AgentId; blocks: LaneBlock[] }[]; briefId: string }
   | { kind: 'tools'; summary: string /* "Ran 6 commands and edited 2 files" */; runId: string }
   | {
@@ -4203,3 +4203,33 @@ And beside them:
   1,000 hits in 5 s; `cut` is then a sentence, else null. The work ends when the browser goes away or asks something else.
 - `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
   browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.
+
+## 32. Telegram (RT.U5-2; schemas in `packages/contract/src/telegram.ts`)
+
+One bot of the person's own. Score asks Telegram for its messages; there is no public address and no webhook. Every route needs a paired
+browser, also the reading one, and there is no tool, hook, app question or MCP call for any of them.
+
+| Route | Needs | Body | Response |
+|---|---|---|---|
+| `GET /api/settings/telegram` | paired browser | | `TelegramSetting` |
+| `PUT /api/settings/telegram` | paired browser, Idempotency-Key | `PutTelegramRequest` `{ roomId?, send? }` | `TelegramSetting`; `404` for a chat that takes no message; `409 conflict` without a bot |
+| `PUT /api/settings/telegram/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23): the bot's token | `TelegramSetting`; refusals as for a provider's key (§23); `400 bad_request` for what isn't a bot's token, `422 refused` when Telegram says so, `503 unreached` |
+| `DELETE /api/settings/telegram` | paired browser, Idempotency-Key, security password | `{ password }` | `TelegramSetting`: token, link and everything queued are gone |
+| `POST /api/settings/telegram/again` | paired browser, Idempotency-Key | | `TelegramSetting`: Score tries again after it stopped |
+| `POST /api/settings/telegram/link` | paired browser, Idempotency-Key | | `TelegramCode` `{ url, code, until }`, the only time the code is told; the one before ends |
+| `POST /api/settings/telegram/link/confirm` | paired browser, Idempotency-Key, security password | `{ userId, password }` | `TelegramSetting`; `409 conflict` when that account isn't the one that is asked about now |
+| `DELETE /api/settings/telegram/link/asked` | paired browser, Idempotency-Key | | `TelegramSetting`: "Not me" |
+| `DELETE /api/settings/telegram/link` | paired browser, Idempotency-Key | | `TelegramSetting`: unlinked, the bot stays |
+| `PUT /api/settings/telegram/approvals` | paired browser, Idempotency-Key; the security password to turn it on | `{ on: true, password }` or `{ on: false }` | `TelegramSetting`; `409 conflict` while nobody is linked |
+| `GET`, `POST /api/fake/telegram` | paired browser, fake mode only | what the made-up person does | what the bot sent |
+
+- `TelegramSetting` `{ bot, last4, keyLost, trouble, person, asks, codeUntil, roomId, goesTo, chats, send, approvals, strangers, queued }`. The
+  token itself is never in an answer. `trouble`: `webhook` (another program gets the bot's messages; Score leaves it alone), `refused` and
+  `blocked` stop Score until `again`; with `unreached` it goes on trying. `asks`: who sent the code; nothing of theirs is read before the yes.
+- `roomId` is what was picked, `goesTo` where a message goes now. `send`: `answers`, `waiting` (also when something waits), `done` (also when a
+  task is done); each holds the ones before it.
+- A message from there is stored as the person's own by the same way as `POST /api/rooms/:id/messages`, with `via: 'telegram'` on its text.
+  What was forwarded, quoted or sent through another bot stands under the person's own words, starts nothing by itself and counts as text of
+  strangers.
+- An approval answered there goes through the same function as `POST /api/approvals/:id`, with `once` or `deny` only. What doesn't fit whole into one
+  message, needs the security password or isn't shown whole on the card is never offered there.

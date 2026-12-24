@@ -88,7 +88,7 @@ test('a new kind of change is found, however it is written', () => {
 /** The identity is made with `randomUUID()` a few lines above, and nothing sends the same one again a day later. */
 const MADE_ABOVE = [
   'http/questions.ts',
-  'http/rooms/message-post-routes.ts',
+  'http/rooms/post-message.ts',
   // The comment's or the review's own id: its row says that it was sent, and the message can't be stored twice.
   'code/comments.ts',
   'code/reviews.ts',

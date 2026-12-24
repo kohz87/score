@@ -1,0 +1,60 @@
+/* The card "Telegram" (RT.U5-2), beside the others of Settings › Connections. What decides something is a protected surface:
+   styles/protected.css keeps it whole under every custom look. */
+[data-ui='bold'] .bold-telegram p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-telegram .row > p.grow {
+  flex-basis: 260px;
+}
+
+[data-ui='bold'] .bold-telegram-ask {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  align-self: stretch;
+  padding: var(--card-y) var(--card-x);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+}
+
+/* Only the script puts the focus here, so that it isn't lost with a button that went away. */
+[data-ui='bold'] .bold-telegram-ask:focus {
+  outline: none;
+}
+
+[data-ui='bold'] .bold-telegram-ask :is(.field, .btn:not(.primary)) {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-telegram-ask .bold-password-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  width: 100%;
+  max-width: 420px;
+}
+
+[data-ui='bold'] .bold-telegram-ask .lab {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-telegram-code {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+[data-ui='bold'] .bold-telegram-approvals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+/* What belongs to a switch stands under its name: the box is 20px, the gap 12px. */
+[data-ui='bold'] .bold-telegram-approvals > p {
+  margin-left: 32px;
+}

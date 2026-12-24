@@ -58,6 +58,7 @@ export const MessageBodySchema = z
     code: CodeAboutRequestSchema.optional(),
   })
   .strict()
+export type MessageBody = z.infer<typeof MessageBodySchema>
 export const ParamsSchema = z.object({ roomId: z.string().min(1).max(256) })
 export const StepParamsSchema = ParamsSchema.extend({
   messageId: z.string().min(1).max(200),

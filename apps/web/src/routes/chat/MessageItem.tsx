@@ -133,6 +133,11 @@ export function MessageItem({
               minute: '2-digit',
             })}
           </time>
+          {/* The server sets it on what came from there, and an agent's own text never has it. */}
+          {author.kind === 'you' &&
+            message.parts.some((part) => part.kind === 'text' && part.via === 'telegram') && (
+              <span className="chat-from-telegram">Telegram</span>
+            )}
           {speed && (
             <span className="chat-speed" title={speed}>
               {speed}

@@ -451,6 +451,13 @@ A connector on your own network may use private addresses, and `http://`, only o
 Tokens and client secrets are sealed in `score.db` with the key in `sealing.key`, like every other secret; sign in again after a restore
 without that key.
 
+### Telegram (RT.U5-2, optional)
+
+Nothing to install and no port to open: Score itself asks `https://api.telegram.org`, so this computer needs to reach that address on
+port 443, and only that one. The token is stored encrypted like a provider's key (`sealing.key`). A bot can have one reader:
+a second Score with the same token, or a webhook, takes the messages away. In fake mode Telegram is made up inside the server.
+After restoring an older database, look at the card: messages Telegram still has come again.
+
 ### Code (RT.U4)
 
 The page Code opens the folder of an agent, or a project. Reading and saving files needs nothing. The terminal, Git and reviews run in
