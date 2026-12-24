@@ -27,7 +27,7 @@ import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
 import { KnowledgeAgentApi } from './knowledge/agent-api.ts'
 import { McpAccessStore } from './mcp/access.ts'
 import { MediaStore } from './media/store.ts'
-import { makeFakePerson } from './fake-person.ts'
+import { removePastAgents } from './runtimes/coding/removal.ts'
 import { CodingRuntime } from './runtimes/coding/service.ts'
 import { locatorForMode } from './runtimes/coding/cli.ts'
 import { fallbackForced, fenceBarrier, UnitBackend } from './runtimes/coding/unit-backend.ts'
@@ -227,7 +227,6 @@ export async function startServer(
       locator: locatorForMode(config.mode, process.env),
       home: config.home,
       policy: rootPolicyFor(config, database),
-      ...(config.mode === 'fake' ? { person: (lifecycle.fakePerson = makeFakePerson()) } : {}),
       onError: (error) => app?.log.error({ err: error }, 'Coding agent run failed'),
     })
     lifecycle.coding = coding
@@ -269,6 +268,12 @@ export async function startServer(
     })
     lifecycle.work = work
     await work.recover()
+    // Nothing is admitted yet, and what was open has ended.
+    await removePastAgents({
+      ...{ coding, db: database, ingest, onRemoved: desks.removed },
+      frozen: () => fenceStore.frozenNotice(),
+      onError: (error) => app?.log.error({ err: error }, 'Removing past agents failed'),
+    })
     const composite = enginePort({ port: guarded, own: work.own })
     const codingRuntime = coding
     const executor = new Orchestrator({

@@ -8,18 +8,15 @@ import type { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 export const CODING_TEAM = {
   cc: { runtime: 'claude-code', permission: 'workspace-write' },
   cx: { runtime: 'codex', permission: 'read-only' },
-  ag: { runtime: 'antigravity', permission: 'workspace-write' },
+  old: { runtime: 'opencode', permission: 'workspace-write' },
   wide: { runtime: 'codex', permission: 'full' },
 } as const
 
 export const stubFacts = (unitHost = true): CodingWorkerFacts => ({
   unitHost: () => unitHost,
+  // An agent of a program that Score doesn't start is of the team, but never a worker.
   agent: (id) =>
-    // Antigravity is a coding agent of the team, but never a worker.
-    id in CODING_TEAM &&
-    ['claude-code', 'codex'].includes(CODING_TEAM[id as keyof typeof CODING_TEAM].runtime)
-      ? CODING_TEAM[id as keyof typeof CODING_TEAM]
-      : undefined,
+    id in CODING_TEAM && id !== 'old' ? CODING_TEAM[id as keyof typeof CODING_TEAM] : undefined,
   report: () => Promise.reject(new Error('not used by validation')),
   checkPolicy: () => {
     throw new Error('not used by validation')

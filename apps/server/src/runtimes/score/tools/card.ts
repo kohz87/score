@@ -45,6 +45,8 @@ export function callText(call: CheckedCall): string {
       return call.command
     case 'web_fetch':
       return call.url
+    case 'web_search':
+      return `${call.query}\nWhat it needs to know: ${call.need}`
     case 'mcp': {
       const { serverId, address, name, args } = call
       return JSON.stringify({ server: serverId, address, tool: name, arguments: args }, null, 2)
@@ -112,6 +114,8 @@ function titleOf(call: CheckedCall, place: Place): string {
         : 'Run a command on this computer'
     case 'web_fetch':
       return 'Open a web page'
+    case 'web_search':
+      return 'Search the web'
     case 'mcp':
       return 'Use a tool of an outside server'
     case 'read_file':
@@ -156,6 +160,8 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
         : 'Exactly this command'
     case 'web_fetch':
       return `Every page of ${hostKeyOf(call.url) ?? 'no address'}`
+    case 'web_search':
+      return `Every web search through the connection “${call.providerId}”, in this job`
     case 'mcp':
       return `The tool ${call.name} of the server ${call.serverId} at ${call.address}, with any arguments, until the tool changes`
     case 'read_file':

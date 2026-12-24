@@ -11,23 +11,6 @@ import { z } from 'zod'
 const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@+-]*$/
 const none = (): CodingModelsResponse => ({ models: [], source: 'none' })
 
-/** `agy models` (1.3.6): one `id<TAB>name` line per model. Anything that isn't that shape is dropped. */
-export function parseAntigravityModels(output: string): CodingModelOption[] {
-  const seen = new Set<string>()
-  const models: CodingModelOption[] = []
-  for (const line of output.split('\n')) {
-    const cells = line.trimEnd().split('\t')
-    const id = cells[0]?.trim()
-    const name = cells[1]?.trim()
-    if (cells.length !== 2 || !id || !name || id.length > 200 || name.length > 200) continue
-    if (!SAFE_ID.test(id) || seen.has(id)) continue
-    seen.add(id)
-    models.push({ id, name })
-    if (models.length >= 200) break
-  }
-  return models
-}
-
 /** Claude Code has no listing command, and a bare word after `claude` runs a prompt: the documented aliases only. */
 export const CLAUDE_CODE_ALIASES: CodingModelOption[] = [
   { id: 'fable', name: 'Fable', description: 'The latest Fable model.' },

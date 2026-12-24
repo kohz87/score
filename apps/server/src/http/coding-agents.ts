@@ -1,15 +1,14 @@
-import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import {
   CodingAgentCreateSchema,
   CODING_EFFORTS,
   CodingAgentPatchSchema,
   CodingAgentSchema,
-  AgentSummarySchema,
   CodingAgentsResponseSchema,
   CodingBackendSchema,
   CodingModelsResponseSchema,
   isPersonalRuntime,
+  PastAgentsSchema,
   RequestedCodingRuntimeSchema,
   CodingRuntimesResponseSchema,
   CodingQuotaResponseSchema,
@@ -22,25 +21,16 @@ import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
-import { readAgent, reconcileAgents } from '../domain/agents.ts'
-import { removeProfile } from '../domain/engine-change/profile-rows.ts'
-import { removeAllNotes } from '../domain/score-agents/memory.ts'
-import { noteRemoved } from '../domain/hermes-copy/leave.ts'
-import { removeAllTicks } from '../domain/skills/store.ts'
-import { syncTeamRoomMembers } from '../domain/team-room.ts'
+import { reconcileAgents } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
 import { isIdTaken } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { driverFor } from '../runtimes/coding/drivers.ts'
 import { instructionsEtag } from '../runtimes/coding/instructions.ts'
+import { forgetPastAgentsNews, pastAgentsNews, removeFromTeam } from '../runtimes/coding/removal.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
-import {
-  getCodingAgent,
-  insertCodingAgent,
-  removeCodingAgent,
-  updateCodingAgent,
-} from '../runtimes/coding/store.ts'
+import { getCodingAgent, insertCodingAgent, updateCodingAgent } from '../runtimes/coding/store.ts'
 import { makeAgentWorkspace } from '../workspace/base.ts'
 import { expandHome, checkRoot } from '../workspace/policy.ts'
 import { sessionKey } from './session.ts'
@@ -103,6 +93,11 @@ export function registerCodingAgentRoutes(
       items: await Promise.all(coding.agents().map((agent) => coding.view(agent))),
     }),
   )
+  app.get('/api/past-agents', async () => PastAgentsSchema.parse({ news: db.read(pastAgentsNews) }))
+  app.delete('/api/past-agents', guard, async (_request, reply) => {
+    db.tx(forgetPastAgentsNews)
+    return reply.code(204).send()
+  })
   app.get('/api/coding-agents/backend', async () => CodingBackendSchema.parse(coding.backend()))
   app.post('/api/coding-agents/backend/check', guard, async () =>
     CodingBackendSchema.parse(await coding.checkBackend()),
@@ -144,8 +139,7 @@ export function registerCodingAgentRoutes(
       throw new HttpError(
         400,
         'acknowledgement_required',
-        driver.acknowledge ??
-          `A ${driver.label} agent can read every file your user can including secrets outside its workspace. Confirm that to add it.`,
+        `A ${driver.label} agent can read every file your user can including secrets outside its workspace. Confirm that to add it.`,
       )
     assertVerified(driver, body.permission)
     if (body.permission === 'full') await requirePassword(request, body.password)
@@ -273,50 +267,7 @@ export function registerCodingAgentRoutes(
 
   app.delete('/api/coding-agents/:agentId', guard, async (request, reply) => {
     const { agentId } = Params.parse(request.params)
-    if (!getCodingAgent(db.sqlite, agentId))
-      throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
-    // Not while any of its runs is unresolved: running or queued, not proven ended, a launch that isn't settled, or a
-    // held group. Its launches keep their routing until then (7.7b §2).
-    if (coding.hasUnresolvedRuns(agentId))
-      throw new HttpError(
-        409,
-        'agent_busy',
-        'This agent still has work Score can’t call finished. Stop it and wait until it has ended first.',
-      )
-    db.tx((sqlite) => {
-      const now = new Date(clock()).toISOString()
-      noteRemoved(sqlite, agentId, now)
-      removeCodingAgent(sqlite, agentId, now)
-      removeProfile(sqlite, agentId, now)
-      // Of the time when it was a Score agent.
-      removeAllNotes(sqlite, agentId)
-      removeAllTicks(sqlite, agentId)
-    })
-    coding.forgetFolder(agentId)
-    deps.onRemoved?.(agentId)
-    // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
-    await ingest.submit({
-      source: `coding:${agentId}`,
-      identity: `removed:${agentId}:${randomUUID()}`,
-      apply({ sqlite, now }) {
-        const previous = readAgent(sqlite, agentId)
-        sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(agentId)
-        return previous
-          ? [
-              {
-                type: 'agent.updated' as const,
-                data: AgentSummarySchema.parse({
-                  ...previous,
-                  served: false,
-                  status: 'offline',
-                  lifecycle: { state: 'removed', incarnationId: randomUUID(), operationId: null },
-                }),
-              },
-              ...syncTeamRoomMembers(sqlite, now, [agentId]),
-            ]
-          : []
-      },
-    })
+    await removeFromTeam(deps, agentId)
     return reply.code(204).send()
   })
 }

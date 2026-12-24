@@ -30,7 +30,6 @@ export class CodingRuntimeWorkers extends CodingRuntimeViews {
       agent: (id) => this.agents().find((agent) => agent.id === id),
       report: (id) => this.workerReport(id),
       checkPolicy: (id, policy) => this.checkWorkerPolicy(id, policy),
-      quota: this.quotaSource(),
     }
   }
 

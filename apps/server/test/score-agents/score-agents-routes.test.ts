@@ -42,6 +42,7 @@ test('a new agent is in the team once, with its engine, and has a Direct chat', 
     network: false,
     workspace: null,
     screen: false,
+    webSearch: true,
   })
   expect(folderProblem).toBeNull()
   expect(await profile()).toEqual(created)

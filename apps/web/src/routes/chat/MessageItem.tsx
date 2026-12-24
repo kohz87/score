@@ -1,7 +1,9 @@
 import type { AgentSummary, Message } from '@score/contract'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { runtimeLabel } from '../../components/runtime-label.ts'
 import { nestSubagentCalls } from '../../components/subagent.ts'
+import { isCodingRuntime } from '../team/quota-view.ts'
 import { agentTextColor } from './agent-text-color.ts'
 import { MessageActions } from './MessageActions.tsx'
 import { MessagePlaceContext, useMessagePlace } from './message-files.ts'
@@ -67,6 +69,7 @@ export function MessageItem({
   const author = message.author
   const agent =
     author.kind === 'agent' ? agents.find((item) => item.id === author.agentId) : undefined
+  const program = isCodingRuntime(agent?.runtime) ? runtimeLabel(agent?.runtime) : null
   const you = author.kind === 'you' && from === undefined
   const shared = message.parts.find((part) => part.kind === 'shared')
   const sharedAgent =
@@ -173,9 +176,9 @@ export function MessageItem({
             </MessagePlaceContext>
           </div>
         )}
-        {writing && <ReplyStatus message={message} />}
+        {writing && <ReplyStatus message={message} program={program} />}
         {!readOnly && message.streaming && !you && !message.id.startsWith('pending-') && (
-          <StopReply message={message} name={name} />
+          <StopReply message={message} name={name} ofProgram={program !== null} />
         )}
         {!readOnly && message.editedBy && (
           <button

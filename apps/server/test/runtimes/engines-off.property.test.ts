@@ -29,7 +29,7 @@ import {
   type Recorder,
 } from './engines-off-helpers.ts'
 
-// RT.E1: whatever is asked, in whatever order, the recorder never sees claude-code or antigravity and nothing stays open.
+// RT.E1: whatever is asked, in whatever order, the recorder never sees claude-code and nothing stays open.
 
 setupCodingRuntime()
 
@@ -42,9 +42,9 @@ beforeEach(async () => {
   await makeRoom()
 })
 
-const AGENTS = ['coder', 'agy1', 'dex'] as const
+const AGENTS = ['coder', 'dex'] as const
 type Agent = (typeof AGENTS)[number]
-const runtimeOf = { coder: 'claude-code', agy1: 'antigravity', dex: 'codex' } as const
+const runtimeOf = { coder: 'claude-code', dex: 'codex' } as const
 
 const settle = () =>
   vi.waitFor(
@@ -98,8 +98,6 @@ const CALLS = {
   runtimes: () => request('GET', '/api/coding-agents/runtimes'),
   models: (agent: Agent) => coding.models(runtimeOf[agent], true),
   quota: (agent: Agent) => request('GET', `/api/coding-agents/${agent}/quota`),
-  usage: (agent: Agent) => coding.usage(runtimeOf[agent]).catch(() => null),
-  refresh: () => coding.quotaSource().refresh(),
   live: async (agent: Agent) => {
     const command = await coding.interactiveCommand(agent)
     // Nothing is run here, so the answer itself is the claim.
@@ -110,15 +108,13 @@ const CALLS = {
 type Call = keyof typeof CALLS
 const NAMES = Object.keys(CALLS) as Call[]
 
-/** Recovery ends an open run from stored rows: it asks the locator nothing, so it can start nothing. */
-const STORED_ONLY: Call[] = ['restart']
-/** Only Antigravity reports usage and quota by running its CLI, so their control asks about it (and is refused). */
-const ANTIGRAVITY_ONLY: Call[] = ['usage', 'refresh', 'quota']
+/** They read stored rows and ask the locator nothing, so they can start nothing. */
+const STORED_ONLY: Call[] = ['restart', 'quota']
 
 // The control: without it a call that silently stopped reaching the locator would make the property pass for nothing.
 // The spy is on the prototype: a restart builds a new locator.
 test.each(NAMES)('the %s call reaches the locator', async (call) => {
-  const agent = ANTIGRAVITY_ONLY.includes(call) ? 'agy1' : 'dex'
+  const agent = 'dex'
   const asked: string[] = []
   if (call === 'retry') await chat(agent)
   const offers = CliLocator.prototype.offers

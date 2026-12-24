@@ -48,7 +48,6 @@
 }
 
 [data-ui='bold'] .bold-quota-label,
-[data-ui='bold'] .bold-quota-group,
 [data-ui='bold'] .bold-quota-window,
 [data-ui='bold'] .bold-quota-sep,
 [data-ui='bold'] .bold-quota-reset,
@@ -289,8 +288,7 @@
   }
 
   [data-ui='bold'] .bold-quota-pill .bold-quota-track,
-  [data-ui='bold'] .bold-quota-pill .bold-quota-left-word,
-  [data-ui='bold'] .bold-quota-pill .bold-quota-group {
+  [data-ui='bold'] .bold-quota-pill .bold-quota-left-word {
     display: none;
   }
 

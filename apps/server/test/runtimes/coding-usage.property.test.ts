@@ -1,7 +1,6 @@
 import fc from 'fast-check'
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { antigravityCounts } from '../../src/runtimes/coding/antigravity-usage.ts'
 import { claudeCounts } from '../../src/runtimes/coding/claude-usage.ts'
 import '../helpers/fast-check-seed.ts'
 
@@ -73,19 +72,4 @@ test('without tokens by model: those of the turn, and a cached share only when i
     counts: [{ model: null, input: 100, cached: 90, cacheWrite: 0, output: 3 }],
   })
   expect(claudeCounts({})).toEqual({})
-})
-
-test('Antigravity: the cached share is part of the input, also where the program counts it apart', () => {
-  const said = { input_tokens: 100, output_tokens: 7, cache_read_tokens: 40 }
-  const count = { model: null, cacheWrite: 0, output: 7, cached: 40 }
-  expect(antigravityCounts({ ...said, total_tokens: 107 }).counts).toEqual([
-    { ...count, input: 100 },
-  ])
-  expect(antigravityCounts({ ...said, total_tokens: 147 }).counts).toEqual([
-    { ...count, input: 140 },
-  ])
-  expect(antigravityCounts({ ...said, cache_read_tokens: 'many' }).counts).toEqual([
-    { ...count, input: 100, cached: null, cacheWrite: null },
-  ])
-  expect(antigravityCounts({ input_tokens: 3 })).toEqual({})
 })

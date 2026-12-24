@@ -3,11 +3,9 @@ import { resetText } from '../team/QuotaMeters.tsx'
 
 // Words for the quota guard (PLAN 8.6): what a held step says about its coding agent's limit.
 
-/** "its 5-hour limit", "its weekly limit", "the Gemini Models 5-hour limit". */
-export function limitPhrase(window: '5 hours' | 'week', group: string | null): string {
-  const base = window === 'week' ? 'weekly limit' : '5-hour limit'
-  return group ? `the ${group} ${base}` : `its ${base}`
-}
+/** "its 5-hour limit", "its weekly limit". */
+export const limitPhrase = (window: '5 hours' | 'week'): string =>
+  window === 'week' ? 'its weekly limit' : 'its 5-hour limit'
 
 const left = (value: number): string => `${Math.round(value)}%`
 

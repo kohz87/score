@@ -13,6 +13,7 @@ import { agentDisplayName, agentMood, agentStateLabel, canTalkTo } from './bold-
 import { pairingProblem } from './bold-errors.ts'
 import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { BoldAddAgent } from './BoldAddAgent.tsx'
+import { PastAgentsNews } from './PastAgentsNews.tsx'
 import { allTasksQuery } from './room/task-queries.ts'
 import { SubagentSetupCard } from './SubagentSetupCard.tsx'
 import './bold-team.css'
@@ -196,6 +197,7 @@ export function BoldTeam() {
             `Couldn’t ${paused ? 'resume' : 'pause'} the team. Try again.`}
         </p>
       )}
+      <PastAgentsNews />
       <SubagentSetupCard />
       {body}
     </section>

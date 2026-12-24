@@ -36,6 +36,7 @@ export function messageFromRow(value: unknown): Message {
     createdAt: row.created_at,
     streaming: row.streaming === 1,
     ...(row.streaming === 1 && row.progress_at ? { progressAt: row.progress_at } : {}),
+    ...(row.streaming === 1 && row.quiet_since ? { quietSince: row.quiet_since } : {}),
     ...(row.edited_by ? { editedBy: row.edited_by } : {}),
     ...(row.edits ? { edits: row.edits } : {}),
     ...(row.job_id ? { jobId: row.job_id } : {}),

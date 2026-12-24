@@ -29,6 +29,7 @@ const profile: AgentProfile = {
   network: false,
   workspace: null,
   screen: false,
+  webSearch: true,
 }
 const ready: SandboxStatus = {
   docker: { ready: true, reason: null },

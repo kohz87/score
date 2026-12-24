@@ -11,6 +11,7 @@ import {
   type KindAdapter,
 } from './kind.ts'
 import { onlyFields } from './sdk-replay.ts'
+import { anthropicSearch } from './search-anthropic.ts'
 
 const Counts = z
   .object({
@@ -38,7 +39,10 @@ const List = z.object({
   ),
 })
 
-export function anthropic({ baseUrl, key }: Connection): KindAdapter {
+const counts = (raw: unknown) => Counts.safeParse(raw).data ?? null
+
+export function anthropic(connection: Connection): KindAdapter {
+  const { baseUrl, key } = connection
   return {
     kind: 'anthropic',
     doneLine: false,
@@ -60,7 +64,8 @@ export function anthropic({ baseUrl, key }: Connection): KindAdapter {
           ),
         )
         .filter((item) => item.type !== 'reasoning' || item.metadata),
-    counts: (raw) => Counts.safeParse(raw).data ?? null,
+    counts,
+    search: anthropicSearch(connection, counts),
     reportedUsd: () => null,
     list: {
       url: `${withoutTrailingSlash(baseUrl)}/models?limit=1000`,

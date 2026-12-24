@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
-import { createAntigravityParser } from '../../src/runtimes/coding/antigravity.ts'
 import { createCodexParser } from '../../src/runtimes/coding/codex.ts'
 import type { CodingEvent } from '../../src/runtimes/coding/types.ts'
 import {
@@ -133,25 +132,6 @@ test('codex: a record dropped or invalid after turn.completed still takes the au
   expect(other.lossReason?.()).toBeTruthy()
 })
 
-test('antigravity: SUCCESS and a non-empty response are eligible, and the response wins over commentary (7.7a section 6)', () => {
-  const result = (status: string, response: string | undefined) =>
-    JSON.stringify({
-      event: 'result',
-      result: { status, ...(response === undefined ? {} : { response }) },
-    })
-  const parse = (status: string, response: string | undefined) =>
-    verdictOf(createAntigravityParser().parse(result(status, response)))
-  expect(parse('SUCCESS', 'The answer.')).toEqual({
-    eligible: true,
-    reply: 'The answer.',
-    reason: null,
-  })
-  expect(parse('SUCCESS', '   ')?.eligible).toBe(false)
-  expect(parse('SUCCESS', undefined)?.eligible).toBe(false)
-  expect(parse('ERROR', 'The answer.')?.eligible).toBe(false)
-  expect(parse('success', 'The answer.')?.eligible).toBe(false)
-})
-
 test('#1: any rejected recognised Codex record takes the authority of the attempt, terminal ones and later ones too', () => {
   const rejected: Record<string, string> = {
     'command with no command': codexLine({
@@ -225,7 +205,7 @@ test('#18: ids, tool details and candidate replies are bounded, and the parser r
   expect(ok.retainedBytes!()).toBeGreaterThanOrEqual(100 * 1024)
 })
 
-test('#18: Claude and Antigravity results and tool details are bounded too', () => {
+test('#18: Claude results and tool details are bounded too', () => {
   const claude = createClaudeParser()
   const events = claude.parse(
     JSON.stringify({

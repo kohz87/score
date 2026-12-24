@@ -24,7 +24,7 @@ import {
   type Recorder,
 } from './engines-off-helpers.ts'
 
-// RT.CC-1, RT.CC-6: at most three turns of Claude Code run at once, and three of Antigravity, and what may start one.
+// RT.CC-1, RT.CC-6: at most three turns of Claude Code run at once, and what may start one.
 
 setupCodingRuntime()
 
@@ -152,33 +152,4 @@ test('a live session opens only when the program says it is signed in, so Score 
     setEnv('SCORE_CODING_FAKE_CLAUDE_LOGIN', answer)
     expect((await coding.interactiveCommand('one')) !== null, answer).toBe(opens)
   }
-})
-
-// RT.CC-2
-test('Antigravity has places of its own, and works for the person or an allowed schedule only', async () => {
-  addClaude('gem', false, 'antigravity')
-  addClaude('gemplanner', true, 'antigravity')
-  await reconcileAgents(ingest, await coding.details())
-  await full()
-  // Claude Code's places are taken, and that is nothing to Antigravity.
-  const rows: [string, Began, boolean][] = [
-    ['gem', 'person', true],
-    ['gem', 'schedule', false],
-    ['gemplanner', 'schedule', true],
-    ['gemplanner', 'trigger', false],
-    ['gemplanner', 'app', false],
-  ]
-  for (const [id, began, goes] of rows) {
-    const start = coding.startRun({ agentId: id, input: 'go on', turnId: handedTurn(id, began) })
-    if (!goes) await expect(start, `${id} ${began}`).rejects.toMatchObject({ code: 'not_its_work' })
-    else {
-      const { runId } = await start
-      await vi.waitFor(() => expect(runRow(runId).status).toBe('completed'), 15_000)
-    }
-  }
-  expect(turnsOf(record, 'antigravity')).toHaveLength(2)
-  // Nobody can tell whether it is signed in, so Score opens no session of it.
-  expect(await coding.interactiveCommand('gem')).toBeNull()
-  for (const id of FIRST) await stop(id)
-  await settled()
 })

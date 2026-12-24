@@ -2,7 +2,7 @@
 // Stand-in for the coding CLIs in tests and fake mode (selected by SCORE_CODING_FAKE_CLI, honoured only in fake mode
 // and under test). It never talks to a model: it prints a hand-made fixture selected by `[fixture:NAME]` in the prompt.
 // `[fixture:subagent]` (claude-code) prints a recorded turn that used a sub-agent (PLAN 8.7).
-// Usage: node fake-cli.mjs <claude-code|codex|antigravity> <the real CLI's arguments…>
+// Usage: node fake-cli.mjs <claude-code|codex> <the real CLI's arguments…>
 import { spawn } from 'node:child_process'
 import {
   appendFileSync,
@@ -18,13 +18,12 @@ import { fakeCodexLogin } from './fake-codex-login.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
 const here = dirname(fileURLToPath(import.meta.url))
-const fixtureNames = { 'claude-code': 'claude', codex: 'codex', antigravity: 'antigravity' }
+const fixtureNames = { 'claude-code': 'claude', codex: 'codex' }
 
 if (args.includes('--version')) {
   const version = process.env.SCORE_CODING_FAKE_VERSION
   if (runtime === 'claude-code') console.log(`${version ?? '2.1.295'} (Claude Code)`)
   else if (runtime === 'codex') console.log(`codex-cli ${version ?? '0.160.1'}`)
-  else if (runtime === 'antigravity') console.log(`${version ?? '1.3.3'}`)
   else process.exit(127)
   process.exit(0)
 }
@@ -57,13 +56,9 @@ if (runtime === 'claude-code' && args[0] === 'auth') {
   process.exit(says === 'out' ? 1 : 0)
 }
 
-// Antigravity takes the prompt as the value of -p; the others read it from stdin.
 let prompt = ''
-if (runtime === 'antigravity') prompt = args[args.indexOf('-p') + 1] ?? ''
-else {
-  process.stdin.setEncoding('utf8')
-  for await (const chunk of process.stdin) prompt += chunk
-}
+process.stdin.setEncoding('utf8')
+for await (const chunk of process.stdin) prompt += chunk
 
 // Claude Code reads the owner's instructions from a file (PLAN 8.8): remember what was in it and how it was protected.
 const appendedPath = args[args.indexOf('--append-system-prompt-file') + 1]
@@ -98,23 +93,9 @@ if (log)
     })}\n`,
   )
 
-// `agy models` lists the models without a prompt (real output captured 2026-10-16).
-if (runtime === 'antigravity' && args[0] === 'models') {
-  process.stdout.write(readFileSync(join(here, 'antigravity-models.txt'), 'utf8'))
-  process.exit(0)
-}
-
-if (runtime === 'antigravity' && prompt === '/usage') {
-  const usage = JSON.parse(readFileSync(join(here, 'antigravity-usage.json'), 'utf8'))
-  delete usage._fixture
-  process.stdout.write(`${JSON.stringify(usage)}\n`)
-  process.exit(0)
-}
-
 const name = /\[fixture:([a-z-]+)\]/.exec(prompt)?.[1] ?? 'basic'
 // A resumed turn may have its own fixture (`<name>-resumed`): lets tests make a resume fail.
-const resumed =
-  args.includes('--resume') || args.includes('resume') || args.includes('--conversation')
+const resumed = args.includes('--resume') || args.includes('resume')
 const base = join(here, `${fixtureNames[runtime]}-${name}`)
 const file =
   resumed && existsSync(`${base}-resumed.jsonl`) ? `${base}-resumed.jsonl` : `${base}.jsonl`

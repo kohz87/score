@@ -462,7 +462,6 @@ export type AttemptView = z.infer<typeof AttemptViewSchema>
 export const QuotaHoldViewSchema = z.object({
   agentId: AgentIdSchema,
   window: z.enum(['5 hours', 'week']),
-  group: z.string().nullable(),
   leftPercent: z.number().min(0).max(100),
   resetsAt: z.iso.datetime(),
   state: z.enum(['held', 'waiting', 'override']),
@@ -557,7 +556,6 @@ export const NeedsYouSchema = z.discriminatedUnion('kind', [
     stepId: z.string(),
     agentId: AgentIdSchema,
     window: z.enum(['5 hours', 'week']),
-    group: z.string().nullable(),
     leftPercent: z.number().min(0).max(100),
     resetsAt: z.iso.datetime(),
   }),

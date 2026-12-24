@@ -1,4 +1,5 @@
 import { ErrorEnvelopeSchema } from '@score/contract'
+import { noteServerDate } from './server-clock.ts'
 import { announceLogout, remoteTransport } from './session.ts'
 
 export class ApiError extends Error {
@@ -111,6 +112,7 @@ export async function apiFetch(path: string, init: RequestInit = {}): Promise<un
     headers,
     credentials: 'same-origin',
   })
+  noteServerDate(response)
   if (!response.ok) {
     const payload: unknown = await response.json().catch(() => null)
     throw failure(path, response.status, payload)

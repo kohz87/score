@@ -175,7 +175,6 @@ const fixtures: Record<string, unknown> = {
         quota: 'Uses your Claude plan quota.',
         message: null,
         unverifiedPermissions: [],
-        warning: null,
       },
     ],
   },
@@ -189,10 +188,10 @@ const fixtures: Record<string, unknown> = {
     quota: {
       runtime: 'claude-code',
       seenAt: fixtureNow,
-      source: 'usage',
+      source: 'turn',
       windows: [
-        { name: '5 hours', group: null, usedPercent: 6, resetsAt: null },
-        { name: 'week', group: null, usedPercent: 78, resetsAt: null },
+        { name: '5 hours', usedPercent: 6, resetsAt: null },
+        { name: 'week', usedPercent: 78, resetsAt: null },
       ],
     },
   },

@@ -176,24 +176,6 @@ test('8.8: a session from before the block existed gets it once when instruction
   expect(logged()[1]!.prompt).toContain(OWNER_TEXT)
 })
 
-test('8.8: Antigravity gets the block before the first message', async () => {
-  await addAgent({
-    id: 'ag',
-    name: 'Ag',
-    runtime: 'antigravity',
-    role: 'Designer',
-    instructions: OWNER_TEXT,
-  })
-  await makeRoom()
-  await say('@ag [fixture:echo] hello')
-  await finished(1)
-  const call = logged()[0]!
-  const prompt = call.args[call.args.indexOf('-p') + 1]!
-  expect(prompt.startsWith('Your name in this team: Ag.')).toBe(true)
-  expect(prompt).toContain(OWNER_TEXT)
-  expect(lastReplyText()).toContain('Received instructions:')
-})
-
 test('8.8: instructions are saved with an etag; a stale one is a conflict that changes nothing', async () => {
   const created = await addAgent({ role: 'Builder', instructions: 'Be careful.' })
   expect(created).toMatchObject({ role: 'Builder', instructions: 'Be careful.' })
@@ -247,9 +229,6 @@ test('3.9.0: effort defaults to null, PATCH sets and clears it per runtime, and 
     expect((await request('PATCH', '/api/coding-agents/coder', { effort })).statusCode).toBe(400)
   const cleared = await request('PATCH', '/api/coding-agents/coder', { effort: null })
   expect(cleared.json().effort).toBeNull()
-  // Antigravity documents no effort flag.
-  await addAgent({ id: 'agy', name: 'Agy', runtime: 'antigravity' })
-  expect((await request('PATCH', '/api/coding-agents/agy', { effort: 'low' })).statusCode).toBe(400)
 })
 
 test('3.14.1: a Claude Code agent’s own advisor: off by default, only a stronger model, off again when the model catches up', async () => {
@@ -285,8 +264,8 @@ test('3.14.1: a Claude Code agent’s own advisor: off by default, only a strong
   const off = await request('PATCH', '/api/coding-agents/coder', { advisorModel: null })
   expect(off.json().advisorModel).toBeNull()
   // Only Claude Code has the setting.
-  await addAgent({ id: 'agy', name: 'Agy', runtime: 'antigravity' })
+  await addAgent({ id: 'cx', name: 'Cx', runtime: 'codex', acknowledgeReads: true })
   expect(
-    (await request('PATCH', '/api/coding-agents/agy', { advisorModel: 'opus' })).statusCode,
+    (await request('PATCH', '/api/coding-agents/cx', { advisorModel: 'opus' })).statusCode,
   ).toBe(400)
 })

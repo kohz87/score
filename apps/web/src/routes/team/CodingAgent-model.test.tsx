@@ -20,7 +20,7 @@ test('the Model card offers Effort: Claude Code lists five levels, Codex the cho
       ['low', 'medium', 'high'],
       {
         models: [{ id: 'm-x', name: 'm-x', efforts: ['low', 'medium', 'high'] }],
-        source: 'cli',
+        source: 'cache',
       },
     ],
   ] as const) {
@@ -86,7 +86,7 @@ test('Codex: choosing a model that does not list the current effort resets it to
     if (path.endsWith('/quota')) return json({ quota: null })
     if (path.includes('/models'))
       return json({
-        source: 'cli',
+        source: 'cache',
         models: [
           { id: 'big', name: 'big', efforts: ['low', 'xhigh'] },
           { id: 'small', name: 'small', efforts: ['low', 'medium'] },

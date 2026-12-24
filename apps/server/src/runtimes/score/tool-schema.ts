@@ -1,5 +1,6 @@
 import type { JSONSchema7 } from 'json-schema'
 import { isObject } from '../../net/mcp-client.ts'
+import { plain, visible } from './tools/plain.ts'
 
 // What a model sees of the schema of an outside server's tool. Nobody read that text, so only the words that say what a call
 // looks like stay: a keyword that isn't named here is left out. Names and values stay, on one line and not long; of the
@@ -12,10 +13,6 @@ const PARAMETER_MAX = 200
 
 type Json = Record<string, unknown>
 
-/** Without line breaks and the invisible marks that turn text around or hide it. */
-const visible = (text: string) => text.toWellFormed().replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]+/gu, ' ')
-/** The same for prose. */
-export const plain = (text: string) => visible(text).replace(/ {2,}/g, ' ').trim()
 /** A cut can leave half a character behind. */
 const cut = (text: string, max: number) => text.slice(0, max).replace(/[\ud800-\udbff]$/, '')
 const nameOf = (name: string) => cut(visible(name), NAME_MAX)

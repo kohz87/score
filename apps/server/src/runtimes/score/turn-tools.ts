@@ -8,10 +8,12 @@ import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { Gate, GateDeps, GateRun } from './gate.ts'
 import { toolSpecs, type ToolFacts } from './tool-specs.ts'
 import { countRefusals, runStep, type ToolDeps } from './tool-step.ts'
+import { take } from './tools/allowed.ts'
 import type { McpToolName } from './tools/names.ts'
+import type { ToolRunner } from './tools/types.ts'
 import type { WorkspaceRules } from './tools/workspace-rules.ts'
 import { callsWithoutKeys } from './transcript.ts'
-import type { ClosableTurnStore } from './turn-store.ts'
+import type { ClosableTurnStore, PaidSearches } from './turn-store.ts'
 import type { Entry, OfferedTools, TurnSpec, TurnTools } from './types.ts'
 
 // The tools of one turn: what the loop offers a model and runs, made from the parts that RT.R3-15 joins.
@@ -22,7 +24,9 @@ export type ToolRun = Omit<GateRun, 'table'> & { runId: string; turnId: string }
 /** Everything about tools that the engine doesn't make itself. */
 export interface EngineTools {
   gate: Gate
-  runners: ToolDeps['runners']
+  runners: Omit<ToolDeps['runners'], 'web_search'>
+  /** The runner of `web_search`, which pays with the calls of the turn or the helper that asks. Left out: none. */
+  webSearch?: ((paid: PaidSearches) => ToolRunner) | undefined
   /** Hand-offs and leading (`team-tools.ts`). */
   ownRunners?: ToolDeps['ownRunners']
   /** Also handed to the gate: where the agent works, by its settings. */
@@ -67,14 +71,23 @@ export const withoutSecrets = (error: unknown): Error =>
     `A tool failed: ${redactBounded(error instanceof Error ? error.message : String(error), 2000)}`,
   )
 
+/** The gate refuses these calls before it. */
+const NO_SEARCH: ToolRunner = {
+  run(allowed) {
+    take(allowed)
+    return Promise.resolve({ state: 'error', text: 'Web search is off.' })
+  },
+}
+
 export function turnTools(
   parts: EngineTools,
   deps: { db: ScoreDb; onError(this: void, error: unknown): void },
   run: ToolRun,
-  store: Pick<ClosableTurnStore, 'toolStarted' | 'toolDone'>,
+  store: Pick<ClosableTurnStore, 'toolStarted' | 'toolDone'> & PaidSearches,
   /** Told by the engine when the run begins to wait for a person, and when that is over. */
   onWaiting: (told: ((on: boolean) => void) | null) => void,
 ): TurnTools {
+  const runners = { ...parts.runners, web_search: parts.webSearch?.(store) ?? NO_SEARCH }
   const refusals = countRefusals(answerTo(deps.db.sqlite, run))
   let toldLeftOut = false
   return {
@@ -104,7 +117,7 @@ export function turnTools(
               {
                 gate: parts.gate,
                 run: { ...where, table },
-                runners: parts.runners,
+                runners,
                 ownRunners: parts.ownRunners,
                 refusals,
                 onError: (error) => deps.onError(withoutSecrets(error)),

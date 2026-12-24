@@ -49,6 +49,9 @@ function previewOf(call: CheckedCall): string {
       return call.command
     case 'web_fetch':
       return call.url
+    // All that goes out.
+    case 'web_search':
+      return `${call.query} — ${call.need}`
     case 'read_file':
     case 'write_file':
     case 'edit_file':
@@ -131,6 +134,7 @@ function askedFor(call: CheckedCall): { tool: string; args: Record<string, unkno
       return { tool: 'browser_navigate', args: { url: call.url } }
     case 'read_file':
     case 'search_files':
+    case 'web_search':
     case 'mcp':
     case 'own':
       return null
@@ -222,7 +226,7 @@ export function showEnd(
   const { runId } = view
   const { changes } = sqlite
     .prepare(
-      `UPDATE tool_calls SET status = ?, ended_at = ?, result_preview = ?,
+      `UPDATE tool_calls SET status = ?, ended_at = ?, result_preview = ?, sources = ?,
          duration_ms = MAX(0, CAST(ROUND((julianday(?) - julianday(started_at)) * 86400000) AS INTEGER))
        WHERE run_id = ? AND seq = ? AND status = 'running'`,
     )
@@ -230,6 +234,7 @@ export function showEnd(
       result.state === 'ok' ? 'ok' : 'error',
       now,
       resultPreview(result.text),
+      result.sources?.length ? JSON.stringify(result.sources) : null,
       now,
       runId,
       seqOf(view),

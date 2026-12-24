@@ -139,22 +139,6 @@ test('Codex: a malformed agent_message invalidates the turn: no result, no hand-
   ).toEqual([])
 })
 
-test('Antigravity: SUCCESS with a response completes on the unit backend', async () => {
-  setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only')
-  await addAgent({
-    id: 'agy1',
-    name: 'Agy',
-    runtime: 'antigravity',
-    permission: 'read-only',
-    acknowledgeReads: true,
-  })
-  await makeRoom()
-  await say('@agy1 [fixture:basic] go')
-  await finished()
-  expect(runs()[0]!.status).toBe('completed')
-  expect(launches()[0]).toMatchObject({ phase: 'settled', runtime: 'antigravity' })
-})
-
 test('the eligible reply still hands off to another agent', async () => {
   await addAgent()
   await makeRoom()

@@ -24,8 +24,14 @@ export interface RunRef extends SessionKey {
   runId: string
   turnId: string
 }
+/** What a web search pays with: a call of the run like the model's own, under the same limits. */
+export interface PaidSearches extends Pick<TurnStore, 'spend' | 'beginCall' | 'endCall'> {
+  /** The `ok` row with its searches, and the run's totals. */
+  commitSearch(n: number, used: { usage: Usage | null; searches: number }): Promise<void>
+}
+
 /** The loop's store, what the tools of the turn write, and `close`: the engine calls it when the turn is over. */
-export interface ClosableTurnStore extends TurnStore {
+export interface ClosableTurnStore extends TurnStore, PaidSearches {
   /** It throws when the run is over: then the tool must not run. */
   toolStarted(call: AskedCall, checked: CheckedCall): Promise<void>
   /** The result, once per call. `callId`: the vendor's. It throws when the run is over: then nothing was stored. */
@@ -143,6 +149,38 @@ export function createTurnStore(
       .catch(() => undefined)
   }
 
+  /** The row of a call that ended well. `searches`: only of a web search. */
+  const settled = (n: number, used: Usage | null, searches?: number) => {
+    const target = targets.get(n)
+    if (!target) throw new Error(`Call ${n} was never begun`)
+    const usage = wholeUsage(used)
+    // Before the transaction: a price is read from the database too.
+    const cost = costOf(deps, target, usage, searches)
+    const settle = (sqlite: DatabaseSync, now: string): boolean =>
+      sqlite
+        .prepare(
+          `UPDATE model_calls SET outcome = 'ok', ended_at = ?, input_tokens = ?, cached_tokens = ?,
+             cache_write_tokens = ?, output_tokens = ?, reasoning_tokens = ?, cost_usd = ?, price_version = ?, cost_kind = ?,
+             searches = ?
+           WHERE run_id = ? AND n = ? AND outcome = 'started'`,
+        )
+        .run(
+          now,
+          usage?.input ?? null,
+          usage?.cachedInput ?? null,
+          usage?.cacheWrite ?? null,
+          usage?.output ?? null,
+          usage?.reasoning ?? null,
+          cost.kind === 'unknown' ? null : cost.usd,
+          cost.kind === 'unknown' ? null : cost.priceVersion,
+          cost.kind,
+          searches ?? null,
+          run.runId,
+          n,
+        ).changes !== 0
+    return { target, settle }
+  }
+
   return {
     history: (maxBytes) => {
       assertOpen()
@@ -178,6 +216,8 @@ export function createTurnStore(
         return next.n
       })
       targets.set(n, target)
+      // The step that asked for a search goes on.
+      if (purpose === 'search') return n
       call = n
       waiting.thinking = ''
       waiting.thinkingStored = 0
@@ -201,32 +241,9 @@ export function createTurnStore(
     async commitStep(n, step) {
       assertOpen()
       await flush(true)
-      const target = targets.get(n)
-      if (!target) throw new Error(`Call ${n} was never begun`)
-      const usage = wholeUsage(step.usage)
-      // Before the transaction: a price is read from the database too.
-      const cost = costOf(deps, target, usage)
+      const { target, settle } = settled(n, step.usage)
       await observe((sqlite, now) => {
-        const { changes } = sqlite
-          .prepare(
-            `UPDATE model_calls SET outcome = 'ok', ended_at = ?, input_tokens = ?, cached_tokens = ?,
-               cache_write_tokens = ?, output_tokens = ?, reasoning_tokens = ?, cost_usd = ?, price_version = ?, cost_kind = ?
-             WHERE run_id = ? AND n = ? AND outcome = 'started'`,
-          )
-          .run(
-            now,
-            usage?.input ?? null,
-            usage?.cachedInput ?? null,
-            usage?.cacheWrite ?? null,
-            usage?.output ?? null,
-            usage?.reasoning ?? null,
-            cost.kind === 'unknown' ? null : cost.usd,
-            cost.kind === 'unknown' ? null : cost.priceVersion,
-            cost.kind,
-            run.runId,
-            n,
-          )
-        if (!changes) return []
+        if (!settle(sqlite, now)) return []
         // A reply that reached its length limit may stop in the middle of a key.
         const text = withoutCutSecret(step.text)
         const { calls = [] } = step
@@ -234,6 +251,15 @@ export function createTurnStore(
           addEntry(sqlite, { ...run, role: 'assistant', text, step: n, calls }, now)
         // The model that answered: after a fallback it isn't the one the turn began with.
         setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model: target.model })
+        return [runDraft(sqlite, run.runId)]
+      })
+    },
+    async commitSearch(n, { usage, searches }) {
+      assertOpen()
+      const { settle } = settled(n, usage, searches)
+      await observe((sqlite, now) => {
+        if (!settle(sqlite, now)) return []
+        setRun(sqlite, run.runId, now, totalsOf(sqlite, run.runId))
         return [runDraft(sqlite, run.runId)]
       })
     },
@@ -331,9 +357,10 @@ function costOf(
   deps: { priceCall: PriceCall; onError: (error: unknown) => void },
   { providerId, model }: ModelTarget,
   usage: Usage | null,
+  searches?: number,
 ): CallCost {
   try {
-    const cost = deps.priceCall({ providerId, model, usage })
+    const cost = deps.priceCall({ providerId, model, usage, ...(searches ? { searches } : {}) })
     if (cost.kind === 'unknown' || (Number.isFinite(cost.usd) && cost.usd >= 0)) return cost
   } catch (error) {
     deps.onError(error)

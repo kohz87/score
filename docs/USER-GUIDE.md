@@ -356,6 +356,12 @@ The gear opens Settings. Its sections, as listed on the left:
 - **Connections**: **Hermes** (whether it is reachable), **Model providers** (sign in, add a key, or add a local model with
   an optional key that goes to Hermes and is never kept in Score), messaging channels, **Your phone** and **Other apps**.
   Each connection can be removed after a confirm.
+  **Web search** lets Score's own agents search the web, whatever model they run on. It goes through your connection to
+  Anthropic or OpenAI, with your key for it. With one such connection it is on by itself; otherwise choose one, or **Off**.
+  The card says what a search costs before the first one: about 1 cent, plus the model, which is the cheapest of that
+  connection unless you choose another. One question may take up to three searches. The cost counts in Reports and against
+  spending limits. An agent asks before its first search in a session, unless approvals are off, and the card shows every
+  word that goes out. In the chat the step lists the pages as links. Each agent's page has its own **Web search** switch.
 - **Tools and triggers**: the tool servers agents use (Score's own can't be removed here), and **Triggers**, which let
   another app start a job by calling an address. **New trigger** walks through **Set up**, **Test call**, **Map fields** and
   **Report back**. Score shows a signing secret once (calls must be signed and arrive within five minutes), shows the
@@ -460,26 +466,23 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
   switch); the others say that they wait for their turn. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
 - *Schedules:* a repeating job starts it at its time only when you tick **May work on schedules** on the agent's page, under **Access**.
   **Run now** is you asking, so it needs no tick. Triggers and apps never start it.
-- *Another engine:* an agent can't be changed to or from Claude Code or Antigravity. Add a new agent for that.
+- *Another engine:* an agent can't be changed to or from Claude Code. Add a new agent for that.
 - *Turning it off* counts at once: nothing new starts, and a turn that runs may end or be stopped. Its agents say **Turned off** until
   you turn it on again.
 
-**Using Antigravity.** The same, with a switch of its own: **Use Antigravity on this computer**. It uses your own Google sign-in and plan.
+**Antigravity is no longer part of Score.** At the first start of this version Score removes its agents, as if you had removed them, and says
+so once on the **Agents** page. Their chats stay, and Reports still counts what they did. For Gemini, add an agent with the **Score runtime** and
+your own Gemini API key.
 
-- *Privacy:* on a personal account Google may use what you send, and people may read it. Turn that off in Antigravity's own settings,
-  and keep client data out.
-- *Signing in:* run `agy` in a terminal on the computer Score runs on. Score can't see whether you are signed in, so it says
-  **Couldn't check**; a turn says so when you aren't.
-- *What it may change:* only Antigravity's own sandbox keeps it in its folder, and what you allowed in Antigravity before stays
-  allowed. With **Workspace write** it can't run commands (no tests or builds); that needs **Full access**.
-- It works in chats and rooms, not as a step of a job or a workflow.
+**When nothing comes.** If Codex or Claude Code has sent nothing for two minutes and no step is open, its reply says so and counts on:
+"Nothing from Codex for 3 min". It goes on waiting; press **Stop** if you don't want to.
 
 An agent of a program that is turned off keeps its
 page, its history and its spend, says **Turned off**, takes no new work, and can be removed.
 
 **What it can read.** The level limits what an agent can **change**, not what it can **read**. Codex can read every file
 your user can, including secrets outside its workspace; Score can't block that. Claude Code can read outside its workspace too, only
-not your Hermes, Score and SSH folders and `.env` files. Antigravity's sandbox is meant to keep it in its folder; Score can't check that. You tick an acknowledgement before the
+not your Hermes, Score and SSH folders and `.env` files. You tick an acknowledgement before the
 agent is created. Start a job asks you to accept what the coding agents in it can read.
 
 **Sessions per job.** A coding agent keeps one session for each job and agent, resumed on every turn, so it
@@ -488,6 +491,6 @@ minutes, and **Stop** works as for other agents.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:
-**Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code and Antigravity, 0 turns it off). Runs
+**Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code, 0 turns it off). Runs
 don't hand it new steps below the floor, and steps already running are never interrupted. A card then asks you to **Use it
 anyway**, **Wait until it resets** or **Stop the run**.

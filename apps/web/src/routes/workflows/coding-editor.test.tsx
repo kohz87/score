@@ -14,7 +14,7 @@ import { createStreamQueryRegistry } from '../../data/resync.ts'
 import { createStreamClient } from '../../data/stream.ts'
 import { BoldRecipesPage } from '../../bold/BoldRecipes.tsx'
 
-// 7.7c-2 #3: the editor offers Claude Code and Codex agents for steps (with their program named), refuses Antigravity
+// 7.7c-2 #3: the editor offers Claude Code and Codex agents for steps (with their program named), refuses OpenCode
 // with the reason, and Validate's coding issues show on the step they are about, with words for what to do.
 
 class Source extends EventTarget {
@@ -36,7 +36,7 @@ const team = [
     role: '',
     style: { color: '#6B4EFF', shape: 'diamond' },
     status: 'idle',
-    runtime: 'antigravity',
+    runtime: 'opencode',
   },
 ]
 const dispose: (() => void)[] = []
@@ -65,7 +65,7 @@ beforeEach(() => {
           definition: { nodes: { id: string; kind: string; agentId?: string }[] }
         }
         validations.push(sent.definition)
-        // What the server's runtime validation answers for a step whose agent is Antigravity.
+        // What the server's runtime validation answers for a step whose agent is OpenCode.
         const bad = sent.definition.nodes.filter((n) => n.agentId === 'coder-c')
         return Promise.resolve(
           json(
@@ -81,7 +81,7 @@ beforeEach(() => {
                     edgeId: null,
                     field: 'agentId',
                     message:
-                      'coder-c is an Antigravity agent, which can’t take workflow steps. Choose a Hermes or Codex agent.',
+                      'coder-c is an OpenCode agent, which can’t take workflow steps. Choose a Hermes or Codex agent.',
                   })),
                 },
           ),
@@ -137,7 +137,7 @@ function mountEditor() {
   )
 }
 
-test('the agent picker offers Claude Code and Codex agents with their program, and refuses Antigravity with the reason', async () => {
+test('the agent picker offers Claude Code and Codex agents with their program, and refuses OpenCode with the reason', async () => {
   mountEditor()
   fireEvent.click(await screen.findByRole('button', { name: /^Agent step Draft the notes/ }))
   const inspector = await screen.findByRole('complementary', { name: 'Selected step' })
@@ -149,7 +149,7 @@ test('the agent picker offers Claude Code and Codex agents with their program, a
     { text: 'builder', disabled: false },
     { text: 'coder-a · Codex', disabled: false },
     { text: 'coder-b · Claude Code', disabled: false },
-    { text: 'coder-c · Antigravity (can’t take workflow steps)', disabled: true },
+    { text: 'coder-c · OpenCode (can’t take workflow steps)', disabled: true },
   ])
   fireEvent.change(picker, { target: { value: 'coder-a' } })
   expect((picker as HTMLSelectElement).value).toBe('coder-a')
@@ -174,9 +174,7 @@ test('Validate’s coding issue shows on the step it is about, with words for wh
     if (!found) throw new Error('no problem line yet')
     return found
   })
-  expect(line.textContent).toMatch(
-    /coder-c is an Antigravity agent, which can’t take workflow steps/,
-  )
+  expect(line.textContent).toMatch(/coder-c is an OpenCode agent, which can’t take workflow steps/)
   fireEvent.click(within(line).getByRole('button', { name: 'Show it' }))
   // The step's settings say what to do.
   expect(
@@ -186,7 +184,7 @@ test('Validate’s coding issue shows on the step it is about, with words for wh
   ).toBeTruthy()
   expect(
     await screen.findByRole('button', {
-      name: /^Agent step Draft the notes, coder-c \(Antigravity\).*, 1 problem$/,
+      name: /^Agent step Draft the notes, coder-c \(OpenCode\).*, 1 problem$/,
     }),
   ).toBeTruthy()
   const save = screen.getByRole('button', { name: /^Save as version/ }) as HTMLButtonElement

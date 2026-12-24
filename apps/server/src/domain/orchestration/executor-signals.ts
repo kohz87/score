@@ -2,7 +2,6 @@ import { ORCH_LIMITS, type OrchReceipt } from '@score/contract'
 import { valueHasCapability } from './capability.ts'
 import { runCommand, type ToolName, parseToolArgs } from './commands.ts'
 import { touch } from './ctx.ts'
-import { getCodingAgent } from '../../runtimes/coding/store.ts'
 import { bumpAdmission } from './ops.ts'
 import { isTerminalStatus, listOrchs } from './store.ts'
 
@@ -64,12 +63,6 @@ export const signalMethods = {
           tool,
         },
       }
-    if (tool === 'orch.assign' && typeof parsed.args.agent === 'string') {
-      const isAntigravity = this.db.read(
-        (sqlite) => getCodingAgent(sqlite, parsed.args.agent as string)?.runtime === 'antigravity',
-      )
-      if (isAntigravity) await this.options.codingFacts?.quota?.refresh().catch(() => undefined)
-    }
     const outcome = await this.mutate((ctx) =>
       runCommand(ctx, agentId, tool, parsed.args, {
         commandsPerAttempt: ORCH_LIMITS.commandsPerLeadAttempt,

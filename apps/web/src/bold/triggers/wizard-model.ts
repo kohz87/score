@@ -133,7 +133,7 @@ export function agentChoice(agents: readonly AgentSummary[]): AgentChoice {
   return { offered, left: here.length - offered.length }
 }
 export const NOT_OFFERED =
-  'Claude Code and Antigravity agents work for you only, so other apps can’t start their work.'
+  'Claude Code agents work for you only, so other apps can’t start their work.'
 
 type Target = { agentId: string } | { teamRoomId: string | null }
 const targetOf = ({ to, agentId, teamRoomId }: Wizard): Target =>

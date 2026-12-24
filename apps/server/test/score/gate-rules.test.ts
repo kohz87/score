@@ -70,6 +70,10 @@ const CALLS: Record<CheckedCall['tool'], CheckedCall> = {
   write_file: { tool: 'write_file', path: 'a.txt', text: 'a' },
   edit_file: { tool: 'edit_file', path: 'a.txt', old: 'a', new: 'b' },
   web_fetch: { tool: 'web_fetch', url: 'https://example.com/a' },
+  web_search: {
+    ...{ tool: 'web_search', query: 'tide tables', need: 'High tide today' },
+    ...{ providerId: 'example', origin: 'https://api.example' },
+  },
   mcp: {
     tool: 'mcp',
     serverId: 'example',
@@ -108,6 +112,8 @@ function expected(tool: CheckedCall['tool'], place: Place, facts: GateFacts, she
   if (tool === 'own') return OWN[String(facts.own)]!
   // At a desk only: `browser-gate.test.ts` has its table.
   if (tool === 'browser') return 'error'
+  // Without what is known of the connection: `web-search-gate.test.ts` has its table.
+  if (tool === 'web_search') return 'error'
   if (tool === 'web_fetch') return off ? 'off' : 'ask'
   return 'table'
 }
@@ -203,7 +209,8 @@ test('at a desk nothing runs that isn’t a browser call, and a browser call run
   const browser: BrowserFacts = {
     ...{ unavailable: null, home: 'docker', site: null, opened: false, element: null },
   }
-  const open = { mode: 'off', mcp: 'run', own: 'allowed', browser } as const
+  const search = { unavailable: null, same: true, about: '' }
+  const open = { mode: 'off', mcp: 'run', own: 'allowed', browser, search } as const
   for (const sandbox of ['docker', 'local', 'desk', 'shared-desk'] as const)
     for (const tool of names(CALLS)) {
       const runs = tool === 'browser' ? sandbox === 'desk' : !sandbox.endsWith('desk')
@@ -300,7 +307,16 @@ test('the force-push names that always ask are the ones the rules hold', () => {
 
 test('the rules import only each other, zod and the hash, and name no clock, process or network', () => {
   for (const file of [
-    ...['check-call', 'browser-call', 'digest', 'card', 'gate-rules', 'grant-scope', 'host-key'],
+    ...[
+      'check-call',
+      'browser-call',
+      'digest',
+      'card',
+      'plain',
+      'gate-rules',
+      'grant-scope',
+      'host-key',
+    ],
   ]) {
     const source = readFileSync(
       new URL(`../../src/runtimes/score/tools/${file}.ts`, import.meta.url),

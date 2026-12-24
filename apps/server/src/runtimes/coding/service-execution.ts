@@ -3,11 +3,10 @@ import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf, promptWithInstructions, withLevelNote } from './instructions.ts'
+import { blockHash, frameOf, promptWithInstructions } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
-import { ownPlanNote } from './service-cli.ts'
 import { CodingRuntimeLaunch } from './service-launch.ts'
 import {
   folderNote,
@@ -27,11 +26,13 @@ import {
 } from './store.ts'
 import {
   eventObservation,
+  heardObservation,
   newTranslation,
   runningObservation,
   translationBytes,
   type TerminalInfo,
 } from './translate.ts'
+import { heard } from './heard.ts'
 import type { CodingEvent } from './types.ts'
 import type { StopReason } from './process.ts'
 
@@ -146,6 +147,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
     let resume = job && !owner ? cliSessionFor(db.sqlite, job, agent.id) : null
     // Event numbers keep counting across attempts: they name the observations, and a fallback's must not collide.
     let index = 0
+    // The records that show nothing in the chat, counted for the same reason.
+    let unshown = 0
     // One wall-clock budget for the whole turn, whichever launch it takes.
     const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
     // An owned run's expiry never exceeds the orchestration's absolute deadline (7.7b §9); the executor's authorise
@@ -164,19 +167,16 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           stopCause(entry.stopBeforeStart),
           stopped(entry.stopBeforeStart),
         ))
-      const parser = driver.createParser({ cwd: checked.real })
+      const parser = heard(driver.createParser({ cwd: checked.real }), () => {
+        ingest
+          .submit(heardObservation(translation, unshown++))
+          .catch((error: unknown) => this.deps.onError?.(error))
+      })
       const command = locator.nativeCommand(driver)
       if (!command.ok)
         return void (await endUnlaunched(command.cause, {
           status: 'failed',
           error: command.message,
-          costKind,
-        }))
-      const lock = await this.lockOf(driver, agent, checked.real, command)
-      if (!lock.ok)
-        return void (await endUnlaunched('cli_missing', {
-          status: 'failed',
-          error: lock.message,
           costKind,
         }))
       if (frozenPolicy) {
@@ -256,34 +256,23 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
           message: input,
         })
       }
-      delivery.prompt = withLevelNote(delivery.prompt, driver.levelNote?.(agent.permission) ?? null)
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
-      const locked = lock.wrap(
-        driver.buildArgs({
-          workspace: checked.real,
-          prompt: delivery.prompt,
-          permission: agent.permission,
-          model,
-          effort: entry.effort ?? agent.effort,
-          sessionId: resume,
-          settingsPath: frozenPolicy?.policy.settings?.path ?? settingsPath,
-          denyPaths: this.denyPaths(),
-          denyFiles: this.denyFiles(),
-          ...subagentDriverOptions(db.sqlite, agent.id, translation.subagentJobId),
-          ...(frozenPolicy ? { worker: true } : {}),
-          ...(delivery.file ? { instructionsFile: delivery.file } : {}),
-          ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
-          ...(advisorModel ? { advisorModel } : {}),
-        }),
-      )
-      if (!locked.ok)
-        return void (await endUnlaunched('cli_missing', {
-          status: 'failed',
-          error: locked.message,
-          costKind,
-        }))
-      const stdin = driver.promptVia === 'stdin' ? delivery.prompt : ''
+      const args = driver.buildArgs({
+        workspace: checked.real,
+        permission: agent.permission,
+        model,
+        effort: entry.effort ?? agent.effort,
+        sessionId: resume,
+        settingsPath: frozenPolicy?.policy.settings?.path ?? settingsPath,
+        denyPaths: this.denyPaths(),
+        denyFiles: this.denyFiles(),
+        ...subagentDriverOptions(db.sqlite, agent.id, translation.subagentJobId),
+        ...(frozenPolicy ? { worker: true } : {}),
+        ...(delivery.file ? { instructionsFile: delivery.file } : {}),
+        ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
+        ...(advisorModel ? { advisorModel } : {}),
+      })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
       let threadId: string | null = null
@@ -310,7 +299,13 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
         entry,
         agent,
         attempt,
-        command: { ...locked.command, stdin },
+        command: {
+          file: command.file,
+          args: [...command.args, ...args],
+          env: { ...locator.childEnv(), ...driver.runEnv },
+          cwd: checked.real,
+          stdin: delivery.prompt,
+        },
         parser,
         retainedBytes: () => translationBytes(translation) + text.size,
         deadline,
@@ -378,8 +373,6 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
-      const own = ownPlanNote(driver, this.person(), info.output)
-      if (own && info.status === 'completed') info.output = `${info.output}\n\n${own}`
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.
       info.group = outcome.groupGone ? 'released' : 'unconfirmed'

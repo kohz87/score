@@ -43,40 +43,33 @@ const WEB = read('apps/web/src', /fixtures|test-data|test-helpers/)
 
 /** An engine's name as a whole string, in SQL too; `score` only beside a runtime or engine: it is an origin as well. */
 const NAME =
-  /['"`](?:hermes|claude-code|codex|antigravity|opencode)['"`]|(?:runtime|engine)\w*(?:\([^)\n]*\))?\s*[!=]==?\s*['"`]score['"`]/g
+  /['"`](?:hermes|claude-code|codex|opencode)['"`]|(?:runtime|engine)\w*(?:\([^)\n]*\))?\s*[!=]==?\s*['"`]score['"`]/g
 const NAMES = {
   'domain/engine/run-records.ts': [1, 'the default of a stored run without a runtime'],
   'domain/hermes-copy/copied-work.ts': [1, 'a copy is of an agent of Hermes'],
   'domain/key-readers.ts': [1, 'a table that needs an answer for every engine'],
   'domain/orchestration/advisor.ts': [1, 'only Claude Code has an advisor'],
-  'domain/orchestration/executor-admission.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-preflight.ts': [2, "the type of a worker's runtime"],
-  'domain/orchestration/executor-signals.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/executor-workflow-preflight.ts': [2, "the type of a worker's runtime"],
-  'domain/orchestration/quota-guard.ts': [1, "Antigravity's quota is read per model group"],
   'domain/orchestration/supported-agents.ts': [2, 'the programs that may take steps'],
   'domain/orchestration/views.ts': [2, "the type of a worker's runtime"],
   'domain/routing-dispatch.ts': [1, 'asks engineOf: only Hermes has outside sessions'],
-  'domain/workflows/agents.ts': [1, 'a display name'],
   'domain/workflows/views-summary.ts': [2, "the type of a worker's runtime"],
   'http/agent-directory.ts': [1, 'asks engineOf: the directory holds Hermes agents'],
   'http/coding-agents.ts': [1, 'only Claude Code has an advisor'],
   'http/subagent-setup.ts': [2, 'asks engineOf, and which control Claude Code has'],
-  'runtimes/coding/antigravity.ts': [1, "the driver's own name"],
   'runtimes/coding/claude-driver.ts': [2, "the driver's own name and efforts"],
   'runtimes/coding/codex-driver.ts': [2, "the driver's own name and program"],
-  'runtimes/coding/drivers.ts': [1, 'the table of drivers'],
+  'runtimes/coding/drivers.ts': [2, 'the table of drivers'],
   'runtimes/coding/models.ts': [1, "Claude Code's model aliases"],
   'runtimes/coding/native-exec.ts': [4, 'finds the native Codex binary'],
-  'runtimes/coding/opencode.ts': [1, "the driver's own name"],
-  'runtimes/coding/quota-floor.ts': [1, "Antigravity's quota is read per model group"],
   'runtimes/coding/service-admission.ts': [1, 'only Claude Code estimates its cost'],
   'runtimes/coding/service-execution.ts': [
     2,
     'only Claude Code estimates its cost and has an advisor',
   ],
   'runtimes/coding/service-stops.ts': [2, 'only Claude Code estimates its cost'],
-  'runtimes/coding/service-views.ts': [12, 'each program reports usage and models its own way'],
+  'runtimes/coding/service-views.ts': [2, 'each program reports usage and models its own way'],
 }
 
 /** Looking an agent up in the coding agents' table. */
@@ -85,12 +78,10 @@ const LOOKUPS = {
   'domain/agents.ts': [3, "the coding agent's own colour, shape and row"],
   'domain/boards/names.ts': [1, 'the name of an author on a board, a removed coding agent’s too'],
   'domain/orchestration/advisor.ts': [1, 'the advisor chosen for a Claude Code agent'],
-  'domain/orchestration/executor-admission.ts': [1, 'Antigravity takes no steps'],
-  'domain/orchestration/executor-signals.ts': [1, 'Antigravity takes no steps'],
   'domain/orchestration/quota-guard.ts': [1, "the agent's quota floor"],
   'http/agents.ts': [1, "the coding agent's own style"],
   'http/chat-efforts.ts': [1, "the coding agent's own effort and model"],
-  'http/coding-agents.ts': [8, "the coding agents' own routes"],
+  'http/coding-agents.ts': [7, "the coding agents' own routes"],
   'http/reports.ts': [1, 'the coding agents behind stored spend, removed ones too'],
   'mcp/access.ts': [1, 'a removed coding agent loses its access'],
 }
@@ -112,7 +103,7 @@ const PORTS = {
 
 /** In the web: a comparison with an engine's name, or a missing runtime read as Hermes (or as "not coding"). */
 const WEB_COMPARISON =
-  /[!=]==?\s*['"`](?:hermes|claude-code|codex|antigravity|opencode)['"`]|!\s*(?:[\w.?]+\.)?runtime\b(?!\w)|\bruntime\s*(?:&&|[!=]==?\s*(?:undefined|null)\b)/g
+  /[!=]==?\s*['"`](?:hermes|claude-code|codex|opencode)['"`]|!\s*(?:[\w.?]+\.)?runtime\b(?!\w)|\bruntime\s*(?:&&|[!=]==?\s*(?:undefined|null)\b)/g
 const WEB_PLACES = {
   'bold/connections/HermesCard.tsx': 1,
   'routes/workflows/workflow-example.ts': 2,
@@ -122,22 +113,18 @@ const WEB_PLACES = {
   'bold/direct/DirectHeader.tsx': 2,
   'bold/hermes-updates/hermes-update-model.ts': 2,
   'bold/models/model-model.ts': 2,
-  'bold/quota/DirectQuotaInfo.tsx': 1,
-  'bold/quota/QuotaPill.tsx': 1,
   'components/runtime-label.ts': 2,
-  'routes/orchestrations/NewOrchestrationDialog.tsx': 1,
   'routes/orchestrations/decision-parts.tsx': 2,
   'routes/team/CodingModelCard.tsx': 4,
-  'routes/team/CodingPermission.tsx': 3,
-  'routes/team/QuotaMeters.tsx': 1,
+  'routes/team/CodingPermission.tsx': 2,
   'routes/team/coding-agent-permissions.ts': 1,
-  'routes/team/quota-view.ts': 7,
+  'routes/team/quota-view.ts': 2,
   'routes/team/turned-off.ts': 2,
   'routes/workflows/NodeAgentSettings.tsx': 2,
   'routes/workflows/node-inspector-helpers.ts': 1,
 }
 /** Lower a number with the places it counted; never raise one. */
-const MOST = { names: 53, lookups: 20, ports: 10, web: 45 }
+const MOST = { names: 37, lookups: 17, ports: 10, web: 33 }
 
 test('server code names an engine only where listed', () => {
   expect(count(SERVER, NAME)).toEqual(listed(NAMES))

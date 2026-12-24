@@ -39,7 +39,7 @@ beforeEach(async () => {
   await makeRoom()
 })
 
-const agentOf = { 'claude-code': 'coder', antigravity: 'agy1' } as const
+const agentOf = { 'claude-code': 'coder' } as const
 const repliesOf = (agent: string) =>
   replies().filter((reply) => reply.author.kind === 'agent' && reply.author.agentId === agent)
 const textOf = (agent: string) => JSON.stringify(repliesOf(agent).at(-1)?.parts ?? [])
@@ -91,11 +91,7 @@ test.each(TURNED_OFF)(
   'a %s turn queued before it was turned off does not start when its place comes',
   async (runtime) => {
     const agent = agentOf[runtime]
-    const offered: ('claude-code' | 'codex' | 'antigravity')[] = [
-      'claude-code',
-      'codex',
-      'antigravity',
-    ]
+    const offered: ('claude-code' | 'codex')[] = ['claude-code', 'codex']
     await rebootWith({ locator: new CliLocator({ fakeCli: record.script, cacheMs: 0, offered }) })
     await say(`@${agent} [fixture:slow] first`)
     const turnsStarted = () => record.started().filter((args) => !args.includes('--version'))

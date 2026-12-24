@@ -72,10 +72,8 @@ export const claudeDriver: CodingDriver = {
   testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355'],
   supported: true,
   quota: 'Uses your Claude plan quota (the CLI’s own login).',
-  promptVia: 'stdin',
   instructions: 'file',
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
-  warning: null,
   // Only its own rules keep it from some folders (`claudeDenyRules`): nothing around it does.
   requiresReadAck: () => true,
   signInStatus: { args: ['auth', 'status'], since: '2.1.295', read: claudeSignedIn },

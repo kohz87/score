@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
-import { createAntigravityParser } from '../../src/runtimes/coding/antigravity.ts'
 import { createCodexParser } from '../../src/runtimes/coding/codex.ts'
 import { fixtureLines } from './coding-fixtures.ts'
 import {
@@ -61,16 +60,6 @@ test('FW #5: Claude Code gets the same final loss check: rejected and unknown re
     JSON.stringify({ type: 'system', subtype: 'hook_started' }),
   ]
   expect(run([...notices, success]).lost).toBeNull()
-})
-
-test('FW #5, RT.CC-2: every Antigravity event Score doesn’t know is loss, and is named', () => {
-  for (const event of ['telemetry', 'mystery']) {
-    const parser = createAntigravityParser()
-    parser.parse(JSON.stringify({ event, x: 1 }))
-    expect(parser.lossReason?.()).toBe(
-      `Antigravity sent something Score doesn’t know (event “${event}”)`,
-    )
-  }
 })
 
 test('FV #3: Codex `error` records are ignorable only as a validated retry notice before the turn ended', () => {

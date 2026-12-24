@@ -9,7 +9,7 @@ application, make sure they are coherent."
 - Talk to the person as **you**; Score speaks as itself ("Score keeps…"), never "we".
 - **British spelling** (colour, organise, cancelled, behaviour, licence as a noun).
 - **Sentence case** for everything (headings, buttons, menu items, tabs): "New orchestration", not "New Orchestration".
-  Product names keep their own case (Hermes, Claude Code, Codex, Antigravity, Tailscale, MCP, Kanban).
+  Product names keep their own case (Hermes, Claude Code, Codex, Tailscale, MCP, Kanban).
 - Buttons are verbs: "Add agent", "Save as new version", "Stop", "Approve". Avoid "OK", "Submit", "Yes/No".
 - No internal words in the UI: no ids like `orchestration_owned`, `send_started`, `incarnation`, `attempt`, `fence`,
   `planner`, `token` (except AI tokens), `brief`, `ingest`, `bridge` (say "Score's plugin in Hermes" where needed),
@@ -33,7 +33,7 @@ application, make sure they are coherent."
 | Say | Meaning | Not |
 |---|---|---|
 | agent | a Hermes profile in Score's team | profile (except in setup/advanced text that must name Hermes profiles), bot |
-| coding agent | Claude Code, Codex or Antigravity added to the team | CLI agent, runtime |
+| coding agent | Claude Code or Codex added to the team | CLI agent, runtime |
 | room | a Chat conversation with one or more agents | channel (channels are messaging apps), thread (a thread is a reply chain) |
 | direct room | a room with one agent | DM, direct |
 | message, reply | what you send / what an agent answers | turn (internal), response |

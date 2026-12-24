@@ -29,7 +29,7 @@ const shot = async (page: Page, name: string) => {
   await page.screenshot({ path: `${shots}/${name}.png`, fullPage: false })
 }
 
-/** Coding agents in front of the real server's team list (and an Antigravity one, which workflows refuse). */
+/** Coding agents in front of the real server's team list (and an OpenCode one, which workflows refuse). */
 async function withCodingAgents(page: Page) {
   await page.route('**/api/agents', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback()
@@ -47,7 +47,7 @@ async function withCodingAgents(page: Page) {
           shape: 'triangle',
           color: '#FFB61E',
         },
-        { id: 'coder-c', runtime: 'antigravity', engine: null, shape: 'diamond', color: '#6B4EFF' },
+        { id: 'coder-c', runtime: 'opencode', engine: null, shape: 'diamond', color: '#6B4EFF' },
       ].map((agent) => ({
         ...template,
         id: agent.id,
@@ -65,7 +65,7 @@ async function withCodingAgents(page: Page) {
   })
 }
 
-test('the editor offers coding agents for a step, refuses Antigravity with the reason, and Validate says what is wrong with a coding step', async ({
+test('the editor offers coding agents for a step, refuses OpenCode with the reason, and Validate says what is wrong with a coding step', async ({
   page,
 }) => {
   await pair(page)
@@ -104,7 +104,7 @@ test('the editor offers coding agents for a step, refuses Antigravity with the r
   await expect(picker.locator('option', { hasText: 'coder-b · Claude Code' })).not.toHaveAttribute(
     'disabled',
   )
-  const refused = picker.locator('option', { hasText: 'coder-c · Antigravity' })
+  const refused = picker.locator('option', { hasText: 'coder-c · OpenCode' })
   await expect(refused).toHaveAttribute('disabled', '')
   await expect(refused).toHaveText(/can’t take workflow steps/)
   await inspector.getByRole('combobox', { name: 'Instruction' }).fill('Build the page.')
@@ -234,7 +234,6 @@ test.describe('a coding step in the live workflow view', () => {
             nodeId: 'draft',
             agentId: 'coder-a',
             window: '5 hours',
-            group: null,
             leftPercent: 6,
             resetsAt: '2026-10-08T12:40:00.000Z',
           },

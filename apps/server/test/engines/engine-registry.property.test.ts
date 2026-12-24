@@ -1,4 +1,4 @@
-import { CodingRuntimeSchema, type AgentDetail } from '@score/contract'
+import { CodingRuntimeSchema, PastProgramSchema, type AgentDetail } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { engineOf, isCodingId, runtimeOfAgent } from '../../src/engines/engine-of.ts'
@@ -50,6 +50,9 @@ function world(rows: Team) {
   return { db, hermes, coding, port: registryOver(db, hermes.port, coding.coding) }
 }
 
+/** Named in stored rows only: no engine of this version (RT.CC-10). */
+const GONE = new Set<string>(['opencode', ...PastProgramSchema.options])
+
 test('engineOf says what the stored row says, removed or not; an id without a row is Hermes', () => {
   fc.assert(
     fc.property(team, (rows) => {
@@ -57,7 +60,7 @@ test('engineOf says what the stored row says, removed or not; an id without a ro
       rows.forEach((stored, at) => {
         const id = IDS[at]!
         // Nobody turned a program off here (RT.CC-5).
-        const expected = !stored ? 'hermes' : stored.runtime === 'opencode' ? null : stored.runtime
+        const expected = !stored ? 'hermes' : GONE.has(stored.runtime) ? null : stored.runtime
         expect(engineOf(db.sqlite, id)).toBe(expected)
         expect(port.engines.engineOf(id)).toBe(expected)
         expect(runtimeOfAgent(db.sqlite, id)).toBe(stored?.runtime ?? 'hermes')

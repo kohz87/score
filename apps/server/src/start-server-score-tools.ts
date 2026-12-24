@@ -9,6 +9,8 @@ import { createSignIns, type SignIns } from './domain/connector-sign-in/sign-ins
 import { mcpServerRow, type McpSecrets } from './domain/mcp-servers/store.ts'
 import type { McpToolForModel } from './domain/mcp-servers/tools.ts'
 import { getScoreAgent } from './domain/score-agents/store.ts'
+import type { SearchModels } from './domain/web-search/models.ts'
+import type { SearchNow } from './domain/web-search/setting.ts'
 import { MadeUpServices } from './fake/connector-services.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { McpAccessStore } from './mcp/access.ts'
@@ -43,8 +45,10 @@ import { createShellTool } from './runtimes/score/tools/shell-tool.ts'
 import { toolText } from './runtimes/score/tools/tool-text.ts'
 import type { Place, ToolRunner } from './runtimes/score/tools/types.ts'
 import { createWebFetch } from './runtimes/score/tools/web-fetch.ts'
+import { createWebSearch } from './runtimes/score/tools/web-search.ts'
 import { readWorkspaceRules } from './runtimes/score/tools/workspace-rules.ts'
 import type { EngineTools, WaitHooks } from './runtimes/score/turn-tools.ts'
+import type { ProviderFor } from './runtimes/score/types.ts'
 import {
   fakeSandboxes,
   liveSandboxes,
@@ -84,6 +88,13 @@ export interface ScoreTools {
   endScreen(this: void, agentId: string): void
 }
 
+/** What a web search goes through now, and what asks there. In fake mode the provider is made up, like the models. */
+export interface WebSearching {
+  now(this: void, sqlite: DatabaseSync): SearchNow
+  provider: ProviderFor
+  models: SearchModels
+}
+
 export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   fake: boolean
   db: ScoreDb
@@ -97,6 +108,8 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   /** Tests only: a made-up network. Fake mode has none, whatever is given here. */
   net?: PinnedDeps | undefined
   media?: Pick<MediaStore, 'store'> | undefined
+  /** Left out: no agent can search the web. */
+  search?: WebSearching | undefined
   desks?: MakeDeskPart | undefined
 }
 
@@ -123,7 +136,7 @@ export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
 }
 
 export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
-  const { fake, db, ingest, clock, secrets, onError, onNote } = deps
+  const { fake, db, ingest, clock, secrets, onError, onNote, search } = deps
   const sandboxes = fake
     ? fakeSandboxes(clock, createFolderWatch({ db, clock, onError }))
     : liveSandboxes(deps)
@@ -189,7 +202,10 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     const { ownRight } = team
     const screen = makeScreens(ownRight)
     const makeGate: MakeGate = (own) =>
-      createGate({ ...common, placeOf, ownRight, browser: screen?.desks, ...own })
+      createGate({
+        ...{ ...common, placeOf, ownRight, browser: screen?.desks, search: search?.now },
+        ...own,
+      })
     const gate = makeGate(common)
     const askPerson = createAskPerson(common)
     const notes = createRunTexts({ db, home: deps.home, clock: () => clock.now(), onError })
@@ -214,6 +230,12 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
           : NO_BROWSER,
         own: createOwnTools({ handlers, askPerson, toolText: text, onError }),
       },
+      webSearch:
+        search &&
+        createWebSearch({
+          ...{ db, clock, provider: search.provider, models: search.models, toolText: text },
+          now: () => db.read(search.now),
+        }),
       ownRunners: team.ownRunners,
       leadBegan: team.leadBegan,
       placeOf,
@@ -224,12 +246,13 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
           ...team.ownRunners.keys(),
         ])
         const hasWorkspace = place.folder !== ''
+        const agent = getScoreAgent(db.sqlite, agentId)
         return {
           hasWorkspace,
           sandboxReady: hasWorkspace && sandboxes.ready(place),
           webFetch: true,
-          browser:
-            screen?.part.unready() === null && getScoreAgent(db.sqlite, agentId)?.screen === true,
+          browser: screen?.part.unready() === null && agent?.screen === true,
+          webSearch: agent?.webSearch === true && search?.now(db.sqlite).on === true,
           own: team.ownSpecs(db.sqlite, { agentId, runId }).filter(({ name }) => served.has(name)),
           mcp: listed.get(runId) ?? [],
         }

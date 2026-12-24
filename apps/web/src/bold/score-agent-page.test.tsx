@@ -35,6 +35,7 @@ const profile: AgentProfile = {
   network: false,
   workspace: null,
   screen: false,
+  webSearch: true,
 }
 function openScoreAgent(profileReply = () => Response.json(profile)) {
   teamState.agentsReply = () => Response.json({ asOfSeq: 1, items: [scoreAgent] })

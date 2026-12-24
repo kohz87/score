@@ -191,8 +191,6 @@ beforeEach(() => {
         return Promise.resolve(Response.json({ models: [], source: 'aliases' }))
       if (url.pathname === '/api/coding-agents/runtimes/codex/models')
         return Promise.resolve(Response.json({ models: [], source: 'aliases' }))
-      if (url.pathname === '/api/coding-agents/runtimes/antigravity/models')
-        return Promise.resolve(Response.json({ models: [], source: 'aliases' }))
       return Promise.resolve(emptyFor(url.pathname))
     }),
   )

@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { claudeDriver, claudeDenyRules } from '../../src/runtimes/coding/claude.ts'
-import { antigravityDriver, parseAntigravityUsage } from '../../src/runtimes/coding/antigravity.ts'
 import { codexDriver } from '../../src/runtimes/coding/codex.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { isTestedVersion } from '../../src/runtimes/coding/drivers.ts'
@@ -148,22 +147,16 @@ test('fake mode never starts a real CLI, whatever the environment says (review: 
   const { codexDriver: codex } = await import('../../src/runtimes/coding/codex.ts')
   const fakeMode = locatorForMode('fake', { PATH: process.env.PATH ?? '' })
   expect((await fakeMode.info()).map((item) => item.state)).toEqual([
-    ...['not_installed', 'not_installed', 'not_installed'],
+    ...['not_installed', 'not_installed'],
   ])
   expect(() => fakeMode.command(codex)).toThrow(/fake mode/)
   expect(() => fakeMode.command(claudeDriver)).toThrow(/fake mode/)
-  expect(() => fakeMode.command(antigravityDriver)).toThrow(/fake mode/)
   // The fake-mode refusal itself holds for every runtime, offered or not.
   const all = new CliLocator({
     disabled: 'Coding agents need a real CLI, which fake mode never starts.',
   })
-  expect((await all.info()).map((item) => item.state)).toEqual([
-    'not_installed',
-    'not_installed',
-    'not_installed',
-  ])
-  for (const driver of [claudeDriver, codex, antigravityDriver])
-    expect(() => all.command(driver)).toThrow(/fake mode/)
+  expect((await all.info()).map((item) => item.state)).toEqual(['not_installed', 'not_installed'])
+  for (const driver of [claudeDriver, codex]) expect(() => all.command(driver)).toThrow(/fake mode/)
   // With the fake script it is the script that runs, never the binary.
   const scripted = locatorForMode('fake', { SCORE_CODING_FAKE_CLI: '/x/fake.mjs' })
   expect(scripted.command(codex)).toEqual({
@@ -173,84 +166,6 @@ test('fake mode never starts a real CLI, whatever the environment says (review: 
   // A live server ignores the override (outside tests).
   const live = locatorForMode('live', { SCORE_CODING_FAKE_CLI: '/x/fake.mjs' })
   expect(live.command(codex)).toEqual({ file: 'codex', args: [] })
-})
-
-test('antigravity argv per permission level; the prompt is in argv, bare slash/dash prompts are wrapped', () => {
-  const args = (permission: 'read-only' | 'workspace-write' | 'full', extra = {}) =>
-    antigravityDriver.buildArgs({ ...base, prompt: 'hello', permission, ...extra })
-  expect(args('read-only')).toEqual([
-    '-p',
-    'hello',
-    '--output-format',
-    'stream-json',
-    '--mode',
-    'plan',
-    '--sandbox',
-  ])
-  expect(args('workspace-write')).toEqual([
-    '-p',
-    'hello',
-    '--output-format',
-    'stream-json',
-    '--mode',
-    'accept-edits',
-    '--sandbox',
-  ])
-  // RT.CC-4: Score's lock is what holds it, and there is none at full access.
-  expect(() => args('full')).toThrow(/doesn’t run Antigravity with full access/)
-  expect(args('read-only', { sessionId: 'abc', model: 'm1' }).slice(-4)).toEqual([
-    '--conversation',
-    'abc',
-    '--model',
-    'm1',
-  ])
-  expect(args('read-only', { prompt: '/usage' })[1]).toBe('Message: /usage')
-  expect(args('read-only', { prompt: '--dangerously-skip-permissions' })[1]).toBe(
-    'Message: --dangerously-skip-permissions',
-  )
-  expect(() => args('read-only', { prompt: 'x'.repeat(100_001) })).toThrow(/too long/)
-  expect(antigravityDriver.promptVia).toBe('argv')
-})
-
-test('antigravity version parsing and the exact tested version', () => {
-  expect(antigravityDriver.parseVersion('1.3.3\n')).toBe('1.3.3')
-  expect(antigravityDriver.parseVersion('agy version 1.3.3')).toBe('1.3.3')
-  expect(antigravityDriver.parseVersion('no version here')).toBeNull()
-  expect(isTestedVersion(antigravityDriver, '1.3.3')).toBe(true)
-  expect(isTestedVersion(antigravityDriver, '1.3.4')).toBe(false)
-})
-
-test('antigravity usage: the live `/usage` response lines become groups; anything else is no reading', () => {
-  const response =
-    'Gemini Models\tWeekly Limit Remaining\t75%\t2026-10-14T02:29:49Z\nGemini Models\tFive Hour Limit Remaining\t87%\t2026-10-11T04:43:48Z\nClaude and GPT models\tFive Hour Limit Remaining\t100%\t2026-10-11T06:00:00Z\n'
-  const reading = parseAntigravityUsage(
-    JSON.stringify({ status: 'SUCCESS', response, command: { name: 'usage' } }),
-  )
-  expect(reading.groups).toEqual([
-    {
-      name: 'Gemini Models',
-      fiveHourRemainingPercent: 87,
-      fiveHourResets: '2026-10-11T04:43:48Z',
-      weeklyRemainingPercent: 75,
-      weeklyResets: '2026-10-14T02:29:49Z',
-    },
-    {
-      name: 'Claude and GPT models',
-      fiveHourRemainingPercent: 100,
-      fiveHourResets: '2026-10-11T06:00:00Z',
-      weeklyRemainingPercent: null,
-      weeklyResets: null,
-    },
-  ])
-  expect(reading.text).toContain('Gemini Models')
-  // The last one is what a version would print that took "/usage" for a question.
-  for (const odd of [
-    'plain words',
-    response,
-    '[]',
-    JSON.stringify({ status: 'SUCCESS', response }),
-  ])
-    expect(parseAntigravityUsage(odd)).toEqual({ groups: [], text: '' })
 })
 
 test('3.9.0: effort is passed only when set and listed for the runtime (chat and worker launches alike)', () => {
@@ -274,4 +189,17 @@ test('3.9.0: effort is passed only when set and listed for the runtime (chat and
   }
   expect(codex({ effort: 'max' }).join(' ')).not.toContain('model_reasoning_effort')
   expect(codex({ effort: 'x"; rm' }).join(' ')).not.toContain('model_reasoning_effort')
+})
+
+// NEW CC-4d
+test('the environment takes levels away from a program and never adds one it doesn’t have', () => {
+  const driver = { ...codexDriver, verifiedPermissions: ['read-only', 'workspace-write'] as const }
+  const levels = (said?: string) =>
+    new CliLocator({
+      env: { PATH: '/bin', ...(said !== undefined && { SCORE_CODING_VERIFIED_CODEX: said }) },
+    }).verifiedPermissions(driver)
+  expect(levels()).toEqual(['read-only', 'workspace-write'])
+  expect(levels('read-only')).toEqual(['read-only'])
+  expect(levels('full')).toEqual([])
+  expect(levels('full, read-only,anything')).toEqual(['read-only'])
 })

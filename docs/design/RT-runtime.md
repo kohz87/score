@@ -536,6 +536,8 @@ Today the base is `~/score-workspaces`, fixed in `http/coding-agents.ts:63`; onl
 11. Check by hand: an old Claude Code job, a Direct chat, a Hermes turn, a Codex turn, Reports, and that no agent work is held.
 
 ### 11.3 Claude Code and Antigravity agents
+
+*RT.CC-10 (2026-12-24): Antigravity is no longer part of Score; what this document says of it is history. `past-programs.ts` in the contract keeps its name for stored rows.*
 The script refuses unless the installation has a `copiedFrom` entry, so it can't run on the original.
 
 | Data of such an agent | Result |

@@ -124,9 +124,6 @@ export const lifecycleMethods = {
         listOrchs(sqlite).some((o) => !isTerminalStatus(o.status)),
       )
       if (live) await this.mutate((ctx) => this.sweep(ctx))
-      // Not awaited unless a queued Antigravity step needs a fresh reading (tests rely on the cycle's tick order).
-      const refreshing = this.refreshQuota()
-      if (refreshing) await refreshing
       const jobs = await this.mutate((ctx) => this.admit(ctx))
       for (const id of jobs) progressed = (await this.dispatch(id)) || progressed
       progressed = (await this.serviceStops()) || progressed
@@ -162,7 +159,6 @@ export const lifecycleMethods = {
           journal: this.options.fence.journal,
           touched: new Set(),
           events: [],
-          ...(this.options.codingFacts?.quota ? { quota: this.options.codingFacts.quota } : {}),
         }
         result = fn(ctx)
         const events = [...ctx.events, ...this.finalize(ctx, staged)]

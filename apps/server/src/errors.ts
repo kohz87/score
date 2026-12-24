@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import { pastProgramRefusal, PastProgramSchema } from '@score/contract'
 import { z, ZodError } from 'zod'
 import { redactLogError } from './logging.ts'
 
@@ -19,6 +20,13 @@ export class HttpError extends Error {
   }
 }
 
+const PAST = new Set(PastProgramSchema.options.map(pastProgramRefusal))
+/** The one refusal of a schema that is written for people: the request names a program of the past. */
+const pastRefusal = (error: unknown): string | undefined =>
+  error instanceof ZodError
+    ? error.issues.find(({ message }) => PAST.has(message))?.message
+    : undefined
+
 export function registerErrorHandlers(app: FastifyInstance): void {
   app.setNotFoundHandler(() => {
     throw new HttpError(404, 'not_found', 'Couldn’t find that address.')
@@ -28,8 +36,11 @@ export function registerErrorHandlers(app: FastifyInstance): void {
     const frameworkError = FrameworkErrorSchema.safeParse(error)
     const status = frameworkError.success ? frameworkError.data.statusCode : undefined
     let response: HttpError
+    const past = pastRefusal(error)
     if (error instanceof HttpError) {
       response = error
+    } else if (past !== undefined) {
+      response = new HttpError(422, 'program_gone', past)
     } else if (
       error instanceof ZodError ||
       (frameworkError.success && frameworkError.data.validation)

@@ -9,13 +9,11 @@ import { db, roomId, workspace } from './coding-runtime-helpers.ts'
 import type { Recorder } from './engines-off-helpers.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
 
-// RT.CC-1, RT.CC-2: Claude Code and Antigravity the programs that work only for the person.
+// RT.CC-1: Claude Code, the program that works only for the person.
 
-/** Starts of a turn; the questions for a version, the help, the sign-in state and the limits are none. */
+/** Starts of a turn; the questions for a version, the help, and the sign-in state are none. */
 export const turnsOf = (record: Recorder, runtime: PersonalCodingRuntime = 'claude-code') =>
-  record
-    .started()
-    .filter(([of, first, prompt]) => of === runtime && first === '-p' && prompt !== '/usage')
+  record.started().filter(([of, first]) => of === runtime && first === '-p')
 
 export function addClaude(
   id: string,

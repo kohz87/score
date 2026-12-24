@@ -2,7 +2,7 @@ export { approvalMessage, activityParts, liveActivityDraft } from './message-run
 export { completeRunMessage } from './message-runs-complete.ts'
 export { roomRunInput } from './message-runs-context.ts'
 export { failMessageRun } from './message-runs-failure.ts'
-export { appendRunMessage, noteRunProgress } from './message-runs-stream.ts'
+export { appendRunMessage, noteProgramHeard, noteRunProgress } from './message-runs-stream.ts'
 export {
   MessageRunSchema,
   attachRunMessage,

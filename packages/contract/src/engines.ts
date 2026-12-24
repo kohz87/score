@@ -87,6 +87,4 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
   },
   codex: { ...CODING_WORKER, outside: true },
   'claude-code': CODING_WORKER,
-  // No steps of jobs: it can leave work behind that it scheduled itself (docs/briefs/7.7b-coding-workers.md).
-  antigravity: { ...CODING_WORKER, worker: false },
 }

@@ -23,7 +23,7 @@ const low = (resetsAt = new Date(Date.now() + 3 * 3_600_000).toISOString()): voi
   saveCodingQuota(h.db.sqlite, 'cc', {
     runtime: 'claude-code',
     seenAt: new Date().toISOString(),
-    windows: [{ name: '5 hours', group: null, usedPercent: 94, resetsAt }],
+    windows: [{ name: '5 hours', usedPercent: 94, resetsAt }],
     source: 'turn',
   })
 const node = (id: string) => wfRunOf(h, id).nodeStates.find((n) => n.nodeId === 'a')!

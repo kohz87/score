@@ -62,7 +62,7 @@ function ScoreNeeds({ score }: { score: AddAgent['score'] }) {
 }
 
 /**
- * One line with the state of the program. Signing in to Codex stands in its place while it is needed; to the others
+ * One line with the state of the program. Signing in to Codex stands in its place while it is needed; to the other
  * the person signs in with the program itself.
  */
 function ProgramNeeds({ draft: { runtime, program } }: { draft: ProgramDraft }) {
@@ -80,7 +80,6 @@ function ProgramNeeds({ draft: { runtime, program } }: { draft: ProgramDraft }) 
         {missing && info?.message && <p>{info.message}</p>}
         {missing && info?.state === 'not_installed' && words && <p>{words.get}</p>}
         {signsInItself && <p>{words.signIn}</p>}
-        {info?.warning && <p role="note">{info.warning}</p>}
         {(missing || problem !== null || signsInItself) && (
           <button
             type="button"

@@ -123,7 +123,6 @@ function needsYouOf(
         nodeId: stepNode.get(step.id) ?? '',
         agentId: hold.agent_id,
         window: hold.window,
-        group: hold.group_name,
         leftPercent: hold.left_percent,
         resetsAt: hold.resets_at,
       })

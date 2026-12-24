@@ -1,4 +1,10 @@
-import type { CodingQuota, CodingQuotaWindow, CodingRuntime, Runtime } from '@score/contract'
+import {
+  PAST_PROGRAMS,
+  type CodingQuota,
+  type CodingQuotaWindow,
+  type CodingRuntime,
+  type Runtime,
+} from '@score/contract'
 
 // A window whose reset time has passed since the reading says nothing about now (owner's live check, 2026-11-12: a
 // reading from Oct 28 still showed "7% left this week"). freshQuota drops its share and reset; missingText then says so.
@@ -54,30 +60,28 @@ export function seenText(value: string, now = new Date()): string {
 }
 
 export const isCodingRuntime = (runtime: Runtime | undefined): runtime is CodingRuntime =>
-  runtime === 'claude-code' || runtime === 'codex' || runtime === 'antigravity'
+  runtime === 'claude-code' || runtime === 'codex'
 
 const PLAN_LABELS: Record<CodingRuntime, string> = {
   'claude-code': 'Claude plan',
   codex: 'ChatGPT plan',
-  antigravity: 'Antigravity',
+  ...PAST_PROGRAMS,
   opencode: 'OpenCode',
 }
 
 const LOGIN_LABELS: Record<CodingRuntime, string> = {
   'claude-code': 'Claude',
   codex: 'ChatGPT',
-  antigravity: 'Antigravity',
+  ...PAST_PROGRAMS,
   opencode: 'OpenCode',
 }
 
 export const planLabel = (runtime: CodingRuntime): string => PLAN_LABELS[runtime]
 export const loginLabel = (runtime: CodingRuntime): string => LOGIN_LABELS[runtime]
 
-/** "5 hours" or "Week", with Antigravity's model group before it. */
-export function windowTitle(window: CodingQuotaWindow): string {
-  const name = window.name === 'week' ? 'Week' : window.name
-  return window.group ? `${window.group}, ${name}` : name
-}
+/** "5 hours" or "Week". */
+export const windowTitle = (window: CodingQuotaWindow): string =>
+  window.name === 'week' ? 'Week' : window.name
 
 /** The compact name in the footer: "5 h" or "week". */
 export const shortWindow = (window: CodingQuotaWindow): string =>
@@ -106,36 +110,19 @@ export type QuotaFloorHit = {
   leftPercent: number
 }
 
-const GEMINI_GROUP = 'Gemini Models'
-const ARGON_GROUP = 'Gemini 4 Argon'
-const CLAUDE_GPT_GROUP = 'Claude and GPT models'
-
-/** The Antigravity group a model draws on; the same rule as apps/server/src/runtimes/coding/quota-floor.ts. */
-export function antigravityGroupOf(model: string | null | undefined): string | null {
-  if (model === null || model === undefined || model.trim() === '') return GEMINI_GROUP
-  const id = model.trim().toLowerCase()
-  if (id.startsWith('gemini-4-argon')) return ARGON_GROUP
-  if (id.startsWith('gemini-')) return GEMINI_GROUP
-  if (id.startsWith('claude-') || id.startsWith('gpt-')) return CLAUDE_GPT_GROUP
-  return null
-}
-
 /**
- * The current window below the floor, using the quota guard's rule (PLAN 8.6): known share, reset still ahead, and for
- * Antigravity only the chosen model's group. The web cannot import the server's implementation, so this mirrors it.
+ * The current window below the floor, using the quota guard's rule (PLAN 8.6): known share, reset still ahead. The web
+ * cannot import the server's implementation (apps/server/src/runtimes/coding/quota-floor.ts), so this mirrors it.
  */
 export function quotaBelowFloor(
   quota: CodingQuota | null | undefined,
   floor: number,
   now: Date | number,
-  model: string | null | undefined,
 ): QuotaFloorHit | null {
   if (!quota || !(floor > 0)) return null
   const nowMs = typeof now === 'number' ? now : now.getTime()
-  const group = quota.runtime === 'antigravity' ? antigravityGroupOf(model) : null
   let worst: QuotaFloorHit | null = null
   for (const window of quota.windows) {
-    if (group !== null && (window.group ?? '').toLowerCase() !== group.toLowerCase()) continue
     if (window.usedPercent === null || window.resetsAt === null) continue
     const reset = Date.parse(window.resetsAt)
     if (!Number.isFinite(reset) || reset <= nowMs) continue
@@ -150,16 +137,14 @@ export function quotaBelowFloor(
   return worst
 }
 
-/** "read after the 14:05 turn" (Claude Code, Codex) or "read 3 min ago" (Antigravity). */
+/** "read after the 14:05 turn" */
 export function quotaReadLine(quota: CodingQuota, now = new Date()): string {
-  if (quota.runtime === 'antigravity') return `read ${seenText(quota.seenAt, now)}`
   const at = resetText(quota.seenAt, now)
   return at ? `read after the ${at} turn` : `read ${seenText(quota.seenAt, now)}`
 }
 
 /** The Chat info sentence: "Read after its 14:05 turn." */
 export function quotaReadSentence(quota: CodingQuota, now = new Date()): string {
-  if (quota.runtime === 'antigravity') return `Read ${seenText(quota.seenAt, now)}.`
   const at = resetText(quota.seenAt, now)
   return at ? `Read after its ${at} turn.` : `Read ${seenText(quota.seenAt, now)}.`
 }
@@ -173,24 +158,9 @@ export function quotaUsageLines(quota: CodingQuota, now = new Date()): string[] 
   })
 }
 
-/** The windows the footer shows: for Antigravity only the agent's own model group (all when the model maps to none). */
-export function footerWindows(
-  quota: CodingQuota,
-  model: string | null | undefined,
-): { group: string | null; windows: CodingQuotaWindow[] } {
-  const group = quota.runtime === 'antigravity' ? antigravityGroupOf(model) : null
-  if (group === null) return { group: null, windows: quota.windows }
-  return {
-    group,
-    windows: quota.windows.filter(
-      (window) => (window.group ?? '').toLowerCase() === group.toLowerCase(),
-    ),
-  }
-}
-
-/** A folded Info section's one-line summary: "62% 5 h · 80% week"; Antigravity names its model group first. */
-export function quotaSummary(windows: CodingQuotaWindow[], group: string | null = null): string {
-  const text = windows
+/** A folded Info section's one-line summary: "62% 5 h · 80% week". */
+export function quotaSummary(windows: CodingQuotaWindow[]): string {
+  return windows
     .map((window) => {
       const left = leftPercent(window)
       return left === null
@@ -198,5 +168,4 @@ export function quotaSummary(windows: CodingQuotaWindow[], group: string | null 
         : `${left}% ${shortWindow(window)}`
     })
     .join(' · ')
-  return group ? `${group}: ${text}` : text
 }
