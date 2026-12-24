@@ -6,16 +6,14 @@ import { oneLine, type ActiveRun, type Attempt } from './service-types.ts'
 import type { LateRefusal } from './service-cli.ts'
 import { CodingRuntimeDelivery } from './service-delivery.ts'
 import type { StoredCodingAgent } from './store.ts'
-import { driverFor } from './drivers.ts'
-import type { CodingDriver, CodingEvent, LineParser } from './types.ts'
+import type { CodingEvent, LineParser } from './types.ts'
 import type { UnitBackend } from './unit-backend.ts'
-import { lockTurn, type Locked, type TurnCommand } from './turn-lock.ts'
 
 interface AttemptLaunchInput {
   entry: ActiveRun
   agent: StoredCodingAgent
   attempt: number
-  command: TurnCommand & { stdin: string }
+  command: { file: string; args: string[]; env: Record<string, string>; cwd: string; stdin: string }
   parser: LineParser
   retainedBytes: () => number
   deadline: number
@@ -42,36 +40,6 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       ...{ agentId: agent.id, roomId: turn.room_id, messageId: turn.parent_message_id },
     })
     return 'left' in folder ? null : (folder.path ?? agent.workspace)
-  }
-
-  /** The person's home. */
-  protected person(): string {
-    return this.deps.person ?? this.deps.policy.home
-  }
-
-  /** The way a turn of this agent is started: as the program itself, or inside Score's lock where that is a must. */
-  protected async lockOf(
-    driver: CodingDriver,
-    agent: StoredCodingAgent,
-    workspace: string,
-    program: { file: string; args: string[] },
-  ): Promise<Locked> {
-    const env = this.deps.locator.childEnv()
-    if (driver.onlyLocked)
-      return (this.deps.lock ?? lockTurn)({
-        ...{ agentId: agent.id, permission: agent.permission, workspace, program },
-        ...{ scoreHome: this.deps.home, person: this.person(), policy: this.deps.policy },
-        lang: env['LANG'],
-      })
-    const { file, args } = program
-    const all = { ...env, ...driver.runEnv }
-    return {
-      ok: true,
-      wrap: (more) => ({
-        ok: true,
-        command: { file, args: [...args, ...more], env: all, cwd: workspace },
-      }),
-    }
   }
 
   protected jobOf(turnId: string): string | null {
@@ -136,9 +104,6 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       stopCause,
       onEvent,
     } = input
-    // Both backends start from here, and this one line stands before them.
-    if (driverFor(agent.runtime).onlyLocked && !command.open)
-      throw new Error('This program runs only inside Score’s lock.')
     let outcome: Attempt
     if (unit) {
       const late: { found: LateRefusal | null } = { found: null }

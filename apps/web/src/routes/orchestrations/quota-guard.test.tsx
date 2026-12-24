@@ -28,7 +28,6 @@ const agents = [
 const hold = {
   agentId: 'builder',
   window: '5 hours' as const,
-  group: null,
   leftPercent: 6,
   resetsAt: '2099-01-01T05:40:00.000Z',
 }
@@ -59,19 +58,18 @@ test('the card says what is held and why, and sends each of the three answers', 
   expect(onAnswer.mock.calls).toEqual([['use_anyway'], ['wait'], ['stop']])
 })
 
-test('a pending answer disables the buttons; a group names the limit', () => {
+test('a pending answer disables the buttons', () => {
   wrap(
     <QuotaLowCard
       arrivalKey="s3"
       what="Write the page"
-      hold={{ ...hold, group: 'Gemini Models' }}
+      hold={hold}
       agents={agents}
       onAnswer={vi.fn()}
       pending
       error={null}
     />,
   )
-  expect(screen.getByText(/the Gemini Models 5-hour limit/)).toBeTruthy()
   for (const name of ['Use it anyway', 'Wait until it resets', 'Stop the run'])
     expect((screen.getByRole('button', { name }) as HTMLButtonElement).disabled).toBe(true)
 })

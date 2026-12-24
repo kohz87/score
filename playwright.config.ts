@@ -55,7 +55,7 @@ const fakeCodingCli = resolve('apps/server/test/fixtures/coding/fake-cli.mjs')
 // Workers inherit this, so specs that need a paired browser can read the pairing link the server logs.
 process.env.SCORE_E2E_HOME = runDir
 process.env.TMPDIR = scratch
-// So do the web servers: neither finds the real claude, agy or codex. e2e/global-teardown.ts fails a run that tried.
+// So do the web servers: neither finds the real claude or codex. e2e/global-teardown.ts fails a run that tried.
 trapRealPrograms(join(runDir, 'no-real-programs'))
 
 const oldHermes = {

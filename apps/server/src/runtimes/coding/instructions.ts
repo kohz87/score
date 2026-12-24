@@ -1,8 +1,8 @@
 import { createHash } from 'node:crypto'
 
 // PLAN 8.8 (decision 94): a coding agent's role and "Personality and instructions". The block below is the one frame
-// every CLI receives; only the way it gets there differs (Claude Code: a file flag; Codex and Antigravity: the first
-// message of a session).
+// every CLI receives; only the way it gets there differs (Claude Code: a file flag; Codex: the first message of a
+// session).
 
 export interface Persona {
   name: string
@@ -41,7 +41,7 @@ export function blockHash(frame: string): string {
 const SEPARATOR = '\n\n---\n\n'
 
 /**
- * The first message of a Codex or Antigravity turn with the instructions in front. `sent` is the hash the session
+ * The first message of a Codex turn with the instructions in front. `sent` is the hash the session
  * last received ('' for a new session). Unchanged ⇒ the message as it is.
  */
 export function promptWithInstructions(options: {
@@ -58,12 +58,4 @@ export function promptWithInstructions(options: {
     ? `Your instructions were updated:\n\n${options.frame}`
     : 'Your instructions were updated: the owner removed your role and instructions. Only Score’s rules apply now.'
   return update + SEPARATOR + options.message
-}
-
-/**
- * The message with what Score asks of the CLI at this level behind it (`CodingDriver.levelNote`). With every message, for the
- * level can change within a session.
- */
-export function withLevelNote(message: string, note: string | null): string {
-  return note ? message + SEPARATOR + note : message
 }

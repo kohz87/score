@@ -1,4 +1,4 @@
-import type { CodingQuota, QuotaHoldView } from '@score/contract'
+import type { QuotaHoldView } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { getCodingAgent, getCodingQuota } from '../../runtimes/coding/store.ts'
 import { belowFloor, type BelowFloor } from '../../runtimes/coding/quota-floor.ts'
@@ -10,20 +10,11 @@ import { addCause, addHistory, type OrchRow, type StepRow } from './store.ts'
 // the step stays `queued` and `orc_quota_holds` says why. Missing, unknown or expired readings never hold anything, and
 // a running step is never touched (this module only decides about steps that have not started).
 
-/** Where the guard reads Antigravity's quota (the cached `/usage`); Claude Code and Codex readings are in the database. */
-export interface QuotaSource {
-  /** The latest `/usage` reading, or null when there is none or it is too old to trust (a failed read never blocks). */
-  antigravity(): CodingQuota | null
-  /** Reads `/usage` again when the cached one is older than 60 s. Never throws. */
-  refresh(): Promise<void>
-}
-
 export interface HoldRow {
   orchestration_id: string
   step_id: string
   agent_id: string
   window: '5 hours' | 'week'
-  group_name: string | null
   left_percent: number
   resets_at: string
   state: 'held' | 'waiting' | 'override'
@@ -39,12 +30,11 @@ export function effectiveFloor(
 }
 
 /**
- * Whether a coding agent is below its floor in this run, now. Not a coding agent, floor 0, no reading, or an Antigravity
- * reading that isn't fresh: null.
+ * Whether a coding agent is below its floor in this run, now. Not a coding agent, floor 0 or no
+ * reading: null.
  */
 export function quotaCheck(
   sqlite: DatabaseSync,
-  source: QuotaSource | undefined,
   o: Pick<OrchRow, 'quota_floor_percent'>,
   agentId: string,
   nowMs: number,
@@ -53,24 +43,18 @@ export function quotaCheck(
   if (!agent) return null
   const floor = effectiveFloor(o, agent.quotaFloorPercent)
   if (floor === 0) return null
-  const quota =
-    agent.runtime === 'antigravity'
-      ? (source?.antigravity() ?? null)
-      : getCodingQuota(sqlite, agentId)
-  return belowFloor(quota, floor, nowMs, agent.model)
+  return belowFloor(getCodingQuota(sqlite, agentId), floor, nowMs)
 }
 
 /** The allowed coding agents (other than `except`) that are not below their floor, for the lead's refusal. */
 export function agentsWithRoom(
   sqlite: DatabaseSync,
-  source: QuotaSource | undefined,
   o: Pick<OrchRow, 'quota_floor_percent' | 'allowed_agents' | 'lead_agent_id'>,
   except: string,
   nowMs: number,
 ): string[] {
   return o.allowed_agents.filter(
-    (id) =>
-      id !== except && id !== o.lead_agent_id && quotaCheck(sqlite, source, o, id, nowMs) === null,
+    (id) => id !== except && id !== o.lead_agent_id && quotaCheck(sqlite, o, id, nowMs) === null,
   )
 }
 
@@ -89,24 +73,21 @@ export const holdsOf = (sqlite: DatabaseSync, orchId: string): HoldRow[] =>
 export const holdView = (row: HoldRow): QuotaHoldView => ({
   agentId: row.agent_id,
   window: row.window,
-  group: row.group_name,
   leftPercent: row.left_percent,
   resetsAt: row.resets_at,
   state: row.state,
 })
 
-/** "the 5-hour limit", "the weekly limit", "the Gemini Models 5-hour limit". */
-export function windowPhrase(window: BelowFloor['window'], group: string | null): string {
-  const base = window === 'week' ? 'weekly limit' : '5-hour limit'
-  return group ? `the ${group} ${base}` : `its ${base}`
-}
+/** "its 5-hour limit", "its weekly limit". */
+export const windowPhrase = (window: BelowFloor['window']): string =>
+  window === 'week' ? 'its weekly limit' : 'its 5-hour limit'
 
 const leftText = (value: number): string => `${Math.round(value * 10) / 10}%`
 
 /** One plain sentence for the lead: "s3 is held: builder has 6% of its 5-hour limit left until 2026-10-17 13:40 UTC." */
 export function heldSentence(stepId: string, agentId: string, below: BelowFloor): string {
   const when = below.resetsAt.replace('T', ' ').slice(0, 16)
-  return `${stepId} is held: ${agentId} has ${leftText(below.leftPercent)} of ${windowPhrase(below.window, below.group)} left until ${when} UTC.`
+  return `${stepId} is held: ${agentId} has ${leftText(below.leftPercent)} of ${windowPhrase(below.window)} left until ${when} UTC.`
 }
 
 function writeHold(
@@ -120,23 +101,13 @@ function writeHold(
 ): void {
   sqlite
     .prepare(
-      `INSERT INTO orc_quota_holds (orchestration_id, step_id, agent_id, window, group_name, left_percent, resets_at, state, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO orc_quota_holds (orchestration_id, step_id, agent_id, window, left_percent, resets_at, state, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (orchestration_id, step_id) DO UPDATE SET agent_id = excluded.agent_id, window = excluded.window,
-         group_name = excluded.group_name, left_percent = excluded.left_percent, resets_at = excluded.resets_at,
+         left_percent = excluded.left_percent, resets_at = excluded.resets_at,
          state = excluded.state`,
     )
-    .run(
-      orchId,
-      stepId,
-      agentId,
-      below.window,
-      below.group,
-      below.leftPercent,
-      below.resetsAt,
-      state,
-      now,
-    )
+    .run(orchId, stepId, agentId, below.window, below.leftPercent, below.resetsAt, state, now)
 }
 
 /** A held step keeps its status (queued, or waiting for a gate); its disposition says why. */
@@ -167,7 +138,6 @@ export function holdStep(
       stepId: step.id,
       agentId: step.agent_id,
       window: below.window,
-      group: below.group,
       leftPercent: below.leftPercent,
       resetsAt: below.resetsAt,
     },
@@ -187,14 +157,13 @@ export function holdStep(
  */
 export function quotaAdmits(
   ctx: Ctx,
-  source: QuotaSource | undefined,
   o: OrchRow,
   step: Pick<StepRow, 'id' | 'agent_id' | 'disposition'>,
 ): boolean {
   const { sqlite, now } = ctx
   const hold = holdOf(sqlite, o.id, step.id)
   if (hold?.state === 'override') return true
-  const below = quotaCheck(sqlite, source, o, step.agent_id, Date.parse(now))
+  const below = quotaCheck(sqlite, o, step.agent_id, Date.parse(now))
   if (below === null) {
     if (hold) {
       sqlite

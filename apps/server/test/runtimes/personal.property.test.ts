@@ -30,7 +30,7 @@ import {
   type Recorder,
 } from './engines-off-helpers.ts'
 
-// RT.CC-1, RT.CC-2: whatever is done in whatever order, a turn of Claude Code or Antigravity starts only for work it may do,
+// RT.CC-1: whatever is done in whatever order, a turn of Claude Code starts only for work it may do,
 // and the program is started with no other words than these. The recorder sees every process, also one that named the program
 // itself. A switch that an older version stored (RT.CC-6) changes nothing of it.
 
@@ -44,8 +44,6 @@ beforeEach(async () => {
   await reboot()
   addClaude('coder')
   addClaude('planner', true)
-  addClaude('gem', false, 'antigravity')
-  addClaude('gemplanner', true, 'antigravity')
   await reconcileAgents(ingest, await coding.details())
   await makeRoom()
 })
@@ -63,13 +61,11 @@ const settle = () =>
 const PROGRAMS = {
   coder: 'claude-code',
   planner: 'claude-code',
-  gem: 'antigravity',
-  gemplanner: 'antigravity',
 } as const
 type Agent = keyof typeof PROGRAMS
 const AGENTS = Object.keys(PROGRAMS) as Agent[]
 const RUNTIMES = PersonalCodingRuntimeSchema.options
-const isPlanner = (agent: Agent) => agent.endsWith('planner')
+const isPlanner = (agent: Agent) => agent === 'planner'
 let made = 0
 /** Each answers how many turns it may start at most. */
 const handed = (began: Began) => async (agent: Agent) => {
@@ -113,11 +109,10 @@ const CALLS = {
   signIn: (agent: Agent) =>
     request('GET', `/api/coding-agents/runtimes/${PROGRAMS[agent]}/sign-in?fresh=1`).then(() => 0),
   models: (agent: Agent) => coding.models(PROGRAMS[agent], true).then(() => 0),
-  limits: (agent: Agent) =>
-    coding.quotaOfRuntime(PROGRAMS[agent]).then(
-      () => 0,
-      () => 0,
-    ),
+  limits: (agent: Agent) => {
+    coding.quotaOfRuntime(PROGRAMS[agent])
+    return 0
+  },
   live: (agent: Agent) => coding.interactiveCommand(agent).then(() => 0),
   preflight: (agent: Agent) => preflightWithUnits(agent).then(() => 0),
   create: (agent: Agent) =>
@@ -132,7 +127,6 @@ const WORK: Call[] = ['chat', 'retry', 'job', 'schedule', 'trigger', 'task', 'ap
 
 const WORDS: Record<PersonalCodingRuntime, string[]> = {
   'claude-code': ['-p', '--version', '--help', 'auth status'],
-  antigravity: ['-p', '--version', '--help', 'models'],
 }
 
 /** What `meta` may still hold: on, off, or nothing anybody can read. */
@@ -143,7 +137,7 @@ const row = fc.constantFrom(
   '{"on":true}',
   '',
 )
-const home = fc.record({ 'claude-code': row, antigravity: row })
+const home = fc.record({ 'claude-code': row })
 function storeRow(runtime: PersonalCodingRuntime, value: string | null): void {
   const key = `coding.switch.${runtime}`
   db.sqlite.prepare('DELETE FROM meta WHERE key = ?').run(key)

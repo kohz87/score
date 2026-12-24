@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import {
   OfferedCodingRuntimeSchema,
+  pastProgramRefusal,
   type CliState,
   type CodingPermission,
   type CodingRuntime,
@@ -35,12 +36,6 @@ export interface CliLocatorOptions {
 
 /** What a real server offers (RT.E1): set by `locatorForMode`. No environment variable widens it. */
 export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = OfferedCodingRuntimeSchema.options
-
-const LEVEL_NAMES: Readonly<Record<CodingPermission, string>> = {
-  'read-only': '“Read only”',
-  'workspace-write': '“Workspace write”',
-  full: '“Full access”',
-}
 
 export interface DetectedCli {
   state: CliState
@@ -119,7 +114,7 @@ export class CliLocator {
 
   /**
    * The levels offered for a driver. The driver lists them; the owner's environment can take some away
-   * (`SCORE_CODING_VERIFIED_ANTIGRAVITY=read-only`), and never adds one (RT.CC-4).
+   * (`SCORE_CODING_VERIFIED_CODEX=read-only`), and never adds one (RT.CC-4).
    */
   verifiedPermissions(driver: CodingDriver): CodingPermission[] {
     const raw = (this.options.env ?? process.env)[
@@ -132,8 +127,6 @@ export class CliLocator {
 
   /** Why this level can't be had for a driver, or null. */
   levelProblem(driver: CodingDriver, level: CodingPermission): string | null {
-    if (!driver.verifiedPermissions.includes(level))
-      return `Score doesn’t run ${driver.label} with ${LEVEL_NAMES[level]}. Choose ${driver.verifiedPermissions.map((offered) => LEVEL_NAMES[offered]).join(' or ')} for this agent.`
     return this.verifiedPermissions(driver).includes(level)
       ? null
       : `${driver.label} is not verified for ${level} access yet.`
@@ -145,9 +138,7 @@ export class CliLocator {
    */
   async help(driver: CodingDriver, args: readonly string[]): Promise<string | null> {
     const answer = await this.ask(driver, args)
-    if (answer?.exitCode !== 0) return null
-    // `agy --help` writes it to stderr (1.6.1, 1.6.3).
-    return answer.stdout.trim() === '' ? answer.stderr : answer.stdout
+    return answer?.exitCode === 0 ? answer.stdout : null
   }
 
   /**
@@ -293,15 +284,14 @@ export class CliLocator {
           unverifiedPermissions: (['read-only', 'workspace-write', 'full'] as const).filter(
             (level) => !this.verifiedPermissions(driver).includes(level),
           ),
-          warning: driver.warning,
         }
       }),
     )
   }
 }
 
-export const turnedOff = ({ label }: CodingDriver): string =>
-  `${label} is turned off in this version of Score.`
+export const turnedOff = ({ runtime, label }: CodingDriver): string =>
+  pastProgramRefusal(runtime) ?? `${label} is turned off in this version of Score.`
 
 /**
  * The locator for a server mode. Fake mode never executes a real CLI, whatever the environment says: it uses the

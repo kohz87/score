@@ -63,8 +63,8 @@ test('the pill shows the 5-hour bar and every window’s own share, and opens Ch
 test('under 25% left the bar turns amber and the reset time joins the pill', async () => {
   stub(
     codingQuota([
-      { name: '5 hours', group: null, usedPercent: 82, resetsAt: '2026-10-16T05:40:00.000Z' },
-      { name: 'week', group: null, usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
+      { name: '5 hours', usedPercent: 82, resetsAt: '2026-10-16T05:40:00.000Z' },
+      { name: 'week', usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
     ]),
   )
   renderPill()
@@ -83,8 +83,8 @@ test('under 25% left the bar turns amber and the reset time joins the pill', asy
 test('below its floor the pill becomes the light protected warning with no plan label', async () => {
   stub(
     codingQuota([
-      { name: '5 hours', group: null, usedPercent: 93, resetsAt: '2026-10-16T05:40:00.000Z' },
-      { name: 'week', group: null, usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
+      { name: '5 hours', usedPercent: 93, resetsAt: '2026-10-16T05:40:00.000Z' },
+      { name: 'week', usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
     ]),
   )
   renderPill()
@@ -194,7 +194,7 @@ test('on a phone the footer keeps the words, drops the bars and gives the quota 
   expect(readFileSync(meter, 'utf8')).not.toMatch(/bold-context-track/)
   expect(phone).toMatch(/\.bold-context-bar \.bold-quota-pill \{[\s\S]*min-height: 44px;/)
   expect(phone).toMatch(
-    /\.bold-quota-pill \.bold-quota-track,[\s\S]*\.bold-quota-left-word,[\s\S]*\.bold-quota-group \{\s*display: none;/,
+    /\.bold-quota-pill \.bold-quota-track,[\s\S]*\.bold-quota-left-word \{\s*display: none;/,
   )
   // It shrinks with an ellipsis instead of widening the page, and the Chat info targets are 44px.
   expect(phone).toMatch(

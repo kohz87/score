@@ -42,7 +42,7 @@ beforeEach(async () => {
   record.clear()
 })
 
-const agentOf = { 'claude-code': 'coder', antigravity: 'agy1' } as const
+const agentOf = { 'claude-code': 'coder' } as const
 
 test.each(TURNED_OFF)('%s: create, version, models, usage and quota', async (runtime) => {
   const made = await request('POST', '/api/coding-agents', {
@@ -80,14 +80,10 @@ test.each(TURNED_OFF)('%s: create, version, models, usage and quota', async (run
     `/api/coding-agents/${agentOf[runtime]}/quota`,
   ]) {
     const quota = await request('GET', url)
-    // Antigravity reads its quota by running the CLI, so it says why it won't; Claude Code's is the last stored one.
-    if (runtime === 'antigravity') expect(quota.json().error.message).toBe(SENTENCE[runtime])
-    else expect(quota.json()).toEqual({ quota: null })
+    // The last stored one: nothing is asked for it.
+    expect(quota.json()).toEqual({ quota: null })
   }
 
-  if (runtime === 'antigravity')
-    await expect(coding.usage(runtime)).rejects.toThrow(SENTENCE[runtime])
-  await coding.quotaSource().refresh()
   expect(await coding.interactiveCommand(agentOf[runtime])).toBeNull()
   const report = await preflightWithUnits(agentOf[runtime])
   expect(report).toMatchObject({
@@ -144,14 +140,13 @@ test('a crashed run with a process record is recovered without starting the CLI'
 })
 
 // As in live mode: no fake CLI, the CLIs found by name. Each stand-in records that it ran.
-test('a locator that finds programs by name starts neither claude nor agy, though both are on PATH', async () => {
+test('a locator that finds programs by name doesn’t start claude, though it is on PATH', async () => {
   const bin = join(dir, 'bin')
   mkdirSync(bin)
   const byName = recorder(dir)
   byName.clear()
   for (const [name, runtime] of [
     ['claude', 'claude-code'],
-    ['agy', 'antigravity'],
     ['codex', 'codex'],
   ]) {
     writeFileSync(
@@ -169,9 +164,9 @@ import(${JSON.stringify(pathToFileURL(byName.script).href)})
   await coding.locator.info()
   for (const runtime of TURNED_OFF) {
     await coding.models(runtime, true)
-    await coding.quotaOfRuntime(runtime).catch(() => null)
+    coding.quotaOfRuntime(runtime)
   }
-  for (const id of ['coder', 'agy1']) expect(await coding.interactiveCommand(id)).toBeNull()
+  expect(await coding.interactiveCommand('coder')).toBeNull()
   nothingTurnedOff(byName)
   // The control: Codex was asked its version by name, so the stand-ins do record.
   expect(byName.runtimes()).toEqual(['codex'])

@@ -5,7 +5,7 @@ export {
   type RunTranslation,
   type TerminalInfo,
 } from './translate-types.ts'
-export { runningObservation } from './translate-runs.ts'
+export { heardObservation, runningObservation } from './translate-runs.ts'
 export { eventObservation } from './translate-events.ts'
 export { terminalObservation } from './translate-terminal.ts'
 export { CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'

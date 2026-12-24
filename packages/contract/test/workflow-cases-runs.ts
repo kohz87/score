@@ -119,7 +119,6 @@ const needsYou = [
     nodeId: 'draft',
     agentId: 'coder',
     window: '5 hours',
-    group: null,
     leftPercent: 6,
     resetsAt: '2026-10-17T13:40:00.000Z',
   },

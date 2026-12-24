@@ -87,19 +87,6 @@ export type ToolDetail =
   | { type: 'write'; path: string; content: string }
   | { type: 'replace'; path: string; oldString: string; newString: string }
   | { type: 'file'; path: string; change: 'add' | 'update' | 'delete' }
-  /** Browser or web tools (Antigravity): a generic browser frame, with the URL when the call named one. */
-  | { type: 'browser'; url: string | null }
-
-export interface UsageReading {
-  groups: {
-    name: string
-    fiveHourRemainingPercent: number | null
-    fiveHourResets: string | null
-    weeklyRemainingPercent: number | null
-    weeklyResets: string | null
-  }[]
-  text: string
-}
 
 export interface LineParser {
   /** One non-empty stdout line. Unknown or malformed lines yield nothing and are counted. */
@@ -118,8 +105,6 @@ export interface LineParser {
 
 export interface DriverRunOptions {
   workspace: string
-  /** The turn's prompt. Drivers with `promptVia: 'argv'` put it in the argument vector; the rest ignore it (stdin). */
-  prompt: string
   permission: CodingPermission
   model: string | null
   /** Reasoning effort for the CLI (`--effort` / `model_reasoning_effort`); null/absent = send nothing. Not part of the worker policy. */
@@ -194,20 +179,12 @@ export interface CodingDriver {
   /** Whether Score can run this CLI at all. */
   readonly supported: boolean
   readonly quota: string
-  /** Where the prompt goes. stdin is the rule; Antigravity's `-p` takes it as an argument (contract §8). */
-  readonly promptVia: 'stdin' | 'argv'
   /** Permission levels live-verified for this CLI. Others are shown disabled and refused (PLAN 7.6). */
   readonly verifiedPermissions: readonly CodingPermission[]
-  /** Extra warning where the CLI is chosen (what it can do beyond editing files). */
-  readonly warning: string | null
   /** Creating an agent needs the "it can read every file you can" acknowledgement. */
   /** True when the agent can read files outside its workspace at this level, so adding it needs the person's
    *  acknowledgement (every runtime today). */
   readonly requiresReadAck: (permission: CodingPermission) => boolean
-  /** What the person is asked to confirm, where it isn't that the agent can read every file of theirs. */
-  readonly acknowledge?: string
-  /** Whether the CLI can print its own quota, and how (never a model turn). */
-  readonly usage?: { args: readonly string[]; parse(output: string): UsageReading }
   /**
    * Its question "am I signed in?", which is never a prompt, and how the answer is read. `since`: the oldest version known
    * to have the question; an older one could take the words for a prompt, so it isn't asked.
@@ -228,19 +205,11 @@ export interface CodingDriver {
   readonly resumeRefusal?: RegExp
   /** Present for the runtimes that can take orchestration steps (7.7b): Claude Code and Codex. */
   readonly worker?: WorkerDeclaration
-  /** The same check of a new version for a runtime that takes no steps (Antigravity, RT.CC-2); `worker` has its own. */
-  readonly helpCheck?: Pick<WorkerDeclaration, 'versions' | 'help'>
   /**
    * How the owner's role and instructions reach the CLI (PLAN 8.8). `file`: the driver has a flag that takes a file.
    * Absent: no such flag, so Score puts the block in front of the first message of a session.
    */
   readonly instructions?: 'file'
-  /** What Score asks of this CLI with every message at a level, in one or two sentences; null for nothing. */
-  levelNote?(permission: CodingPermission): string | null
-  /** Its turns run only inside Score's own lock (RT.CC-4), at every level it offers; without the lock there is no turn. */
-  readonly onlyLocked?: true
-  /** It may keep a plan in its own folder and answer with the address of that; the chat then says so. */
-  readonly keepsOwnPlans?: true
   /** Argument vector after the executable. The prompt is never in it: it goes to stdin. */
   buildArgs(options: DriverRunOptions): string[]
   createParser(options: { cwd: string }): LineParser

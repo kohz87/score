@@ -198,7 +198,6 @@ export class UnitBackendDrive extends UnitBackendProof {
         args: request.command.args,
         env: request.command.env,
         cwd: request.command.cwd,
-        ...(request.command.open ? { open: request.command.open } : {}),
         stdin: request.command.stdin,
       },
       graceMs: request.graceMs,

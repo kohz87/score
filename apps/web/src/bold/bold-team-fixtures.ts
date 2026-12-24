@@ -119,7 +119,6 @@ export const codingRuntimes = [
     quota: 'Uses your Claude plan quota.',
     message: null,
     unverifiedPermissions: [],
-    warning: null,
   },
   {
     runtime: 'codex',
@@ -130,18 +129,6 @@ export const codingRuntimes = [
     quota: 'Uses your ChatGPT plan quota.',
     message: null,
     unverifiedPermissions: [],
-    warning: null,
-  },
-  {
-    runtime: 'antigravity',
-    label: 'Antigravity',
-    state: 'not_installed',
-    version: null,
-    testedVersions: ['1.3.3'],
-    quota: 'Uses your Google plan quota.',
-    message: 'Antigravity is not installed or not on PATH.',
-    unverifiedPermissions: ['full'],
-    warning: null,
   },
 ] as const
 

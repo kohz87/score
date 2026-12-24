@@ -86,7 +86,6 @@ for (const viewport of sizes) {
             stepId: 's3',
             agentId: 'builder',
             window: '5 hours',
-            group: null,
             leftPercent: 12,
             resetsAt: at(30),
           },

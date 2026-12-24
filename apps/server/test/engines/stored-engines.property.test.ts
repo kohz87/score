@@ -1,4 +1,10 @@
-import { CodingRuntimeSchema, isPersonalRuntime } from '@score/contract'
+import {
+  CodingRuntimeSchema,
+  isPersonalRuntime,
+  PAST_PROGRAMS,
+  pastProgramRefusal,
+  PastProgramSchema,
+} from '@score/contract'
 import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { engineOfRuntime } from '../../src/engines/engine-of.ts'
@@ -51,10 +57,11 @@ setupCodingRuntime()
 const STORED = storedRuntimes()
 const LABEL: Record<string, string> = {
   'claude-code': 'Claude Code',
-  antigravity: 'Antigravity',
+  ...PAST_PROGRAMS,
   opencode: 'OpenCode',
 }
-const sentenceOf = (runtime: string) => `${LABEL[runtime]} is turned off in this version of Score.`
+const sentenceOf = (runtime: string) =>
+  pastProgramRefusal(runtime) ?? `${LABEL[runtime]} is turned off in this version of Score.`
 const NOT_RUN = STORED.filter((runtime) => engineOfRuntime(runtime) === null)
 
 let record: Recorder
@@ -77,7 +84,7 @@ interface Shown {
 
 test('the migrations allow exactly the runtimes the code knows', () => {
   expect(STORED).toEqual([...CodingRuntimeSchema.options].sort())
-  expect(NOT_RUN).toEqual(['opencode'])
+  expect(NOT_RUN).toEqual([...PastProgramSchema.options, 'opencode'].sort())
 })
 
 test.each(STORED)(
@@ -240,7 +247,7 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
               ? 'Couldn’t find that agent.'
               : isPersonalRuntime(row.runtime)
                 ? `An agent on ${LABEL[row.runtime]} keeps its engine.`
-                : `${LABEL[row.runtime]} is turned off`,
+                : sentenceOf(row.runtime),
           )
       })
       const listed = async () =>

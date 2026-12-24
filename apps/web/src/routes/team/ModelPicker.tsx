@@ -1,8 +1,4 @@
-import {
-  CodingModelsResponseSchema,
-  type CodingModelOption,
-  type CodingRuntime,
-} from '@score/contract'
+import { CodingModelsResponseSchema, type CodingRuntime } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -10,31 +6,6 @@ import { apiFetch } from '../../data/api.ts'
 const OTHER = '__other__'
 // What the server accepts for a model name (CodingAgentCreateSchema).
 export const MODEL_PATTERN = '[A-Za-z0-9][A-Za-z0-9._:\\/@+\\-]*'
-
-export interface ModelChoices {
-  /** Models that share a family ("Gemini 4 Argon (Low)", "… (High)") sit together under that family's name. */
-  groups: { family: string; models: CodingModelOption[] }[]
-  single: CodingModelOption[]
-}
-
-/** Antigravity names carry the effort in brackets: group by what comes before it, when at least two share it. */
-export function modelChoices(models: CodingModelOption[]): ModelChoices {
-  const familyOf = (name: string) => /^(.+?) \([^()]+\)$/.exec(name)?.[1] ?? null
-  const counts = new Map<string, number>()
-  for (const model of models) {
-    const family = familyOf(model.name)
-    if (family) counts.set(family, (counts.get(family) ?? 0) + 1)
-  }
-  const groups = new Map<string, CodingModelOption[]>()
-  const single: CodingModelOption[] = []
-  for (const model of models) {
-    const family = familyOf(model.name)
-    if (family && (counts.get(family) ?? 0) > 1) {
-      groups.set(family, [...(groups.get(family) ?? []), model])
-    } else single.push(model)
-  }
-  return { groups: [...groups].map(([family, list]) => ({ family, models: list })), single }
-}
 
 export function useCodingModels(runtime: CodingRuntime) {
   return useQuery({
@@ -95,14 +66,8 @@ export function ModelPicker({
   if (models.error || list.length === 0)
     return textField(`${label} (optional, ${ownChoice ?? 'the CLI’s default'} otherwise)`)
 
-  const choices = modelChoices(list)
   const selected = list.find((model) => model.id === value)
   const other = pickedOther || (value !== '' && !selected)
-  const option = (model: CodingModelOption) => (
-    <option key={model.id} value={model.id}>
-      {model.name}
-    </option>
-  )
   return (
     <>
       <label>
@@ -116,12 +81,11 @@ export function ModelPicker({
           }}
         >
           <option value="">{ownChoice ?? 'CLI default'}</option>
-          {choices.groups.map((group) => (
-            <optgroup key={group.family} label={group.family}>
-              {group.models.map(option)}
-            </optgroup>
+          {list.map((model) => (
+            <option key={model.id} value={model.id}>
+              {model.name}
+            </option>
           ))}
-          {choices.single.map(option)}
           <option value={OTHER}>Other…</option>
         </select>
       </label>

@@ -2,7 +2,6 @@ import {
   isPersonalRuntime,
   PERSONAL_TURNS_AT_ONCE,
   type CodingModelsResponse,
-  type CodingUsage,
 } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
@@ -18,9 +17,6 @@ export class CodingRuntimeBase {
   /** Terminal results that are being saved in the background after the first attempts failed (S3-004). */
   protected readonly deliveries = new Map<string, Promise<void>>()
   protected closed = false
-  protected readonly usageCache = new Map<string, { at: number; value: CodingUsage }>()
-  /** When a program last answered its limits command with something that is no reading. */
-  protected readonly usageRefused = new Map<string, number>()
   protected readonly modelsCache = new Map<string, { at: number; value: CodingModelsResponse }>()
   protected readonly shownProblems = new Map<string, { at: number; problem: string | null }>()
   protected readonly admissions = new Map<string, Promise<void>>()

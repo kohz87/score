@@ -133,7 +133,7 @@ test('13 #6, #29: a crash before, during or after any store call leaves nothing 
 test('recovery touches the runs of its own engine only', async () => {
   const made = copyOf()
   const { db } = made
-  const runtimes = ['hermes', 'codex', 'claude-code', 'antigravity', 'opencode']
+  const runtimes = ['hermes', 'codex', 'claude-code', 'opencode']
   for (const runtime of runtimes) storeRun(db, `run-${runtime}`, 'reviewer', runtime)
   storeRun(db, 'run-score', 'lead', 'score')
   const others = rows(db, "SELECT * FROM runs WHERE runtime != 'score'")

@@ -3,14 +3,13 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { ModelPicker, modelChoices } from './ModelPicker.tsx'
+import { ModelPicker } from './ModelPicker.tsx'
 
-const agy = {
-  source: 'cli',
+const known = {
+  source: 'cache',
   models: [
-    { id: 'gemini-4-argon-low', name: 'Gemini 4 Argon (Low)' },
-    { id: 'gemini-4-argon-high', name: 'Gemini 4 Argon (High)' },
-    { id: 'gpt-oss-120b-medium', name: 'GPT-OSS 120B (Medium)' },
+    { id: 'gpt-6.1-sol', name: 'GPT-6.1 Sol' },
+    { id: 'gpt-6.1-terra', name: 'GPT-6.1 Terra' },
   ],
 }
 let reply: () => Response
@@ -18,7 +17,7 @@ let asked: string[]
 beforeEach(() => {
   client = new QueryClient()
   asked = []
-  reply = () => Response.json(agy)
+  reply = () => Response.json(known)
   vi.stubGlobal('fetch', async (path: string) => {
     asked.push(path)
     return reply()
@@ -30,11 +29,11 @@ afterEach(() => {
 })
 
 let client: QueryClient
-function Harness({ start = '', runtime = 'antigravity' as const }) {
+function Harness({ start = '' }) {
   const [value, setValue] = useState(start)
   return (
     <QueryClientProvider client={client}>
-      <ModelPicker runtime={runtime} value={value} onChange={setValue} />
+      <ModelPicker runtime="codex" value={value} onChange={setValue} />
       <output aria-label="saved">{value}</output>
     </QueryClientProvider>
   )
@@ -45,25 +44,16 @@ async function picker(): Promise<HTMLSelectElement> {
 }
 const saved = () => screen.getByLabelText('saved').textContent
 
-test('families with several effort levels group together; a lone model stays on its own', () => {
-  const choices = modelChoices(agy.models)
-  expect(choices.groups.map((group) => [group.family, group.models.length])).toEqual([
-    ['Gemini 4 Argon', 2],
-  ])
-  expect(choices.single.map((model) => model.id)).toEqual(['gpt-oss-120b-medium'])
-})
-
 test('the list opens with CLI default, the models and Other…, and asks the server to look again', async () => {
   render(<Harness />)
   const select = await picker()
-  expect(asked).toEqual(['/api/coding-agents/runtimes/antigravity/models?fresh=1'])
+  expect(asked).toEqual(['/api/coding-agents/runtimes/codex/models?fresh=1'])
   const options = [...select.options].map((option) => option.text)
   expect(options[0]).toBe('CLI default')
   expect(options.at(-1)).toBe('Other…')
-  expect(options).toContain('Gemini 4 Argon (High)')
-  expect(select.querySelector('optgroup')?.label).toBe('Gemini 4 Argon')
-  fireEvent.change(select, { target: { value: 'gemini-4-argon-high' } })
-  expect(saved()).toBe('gemini-4-argon-high')
+  expect(options).toContain('GPT-6.1 Terra')
+  fireEvent.change(select, { target: { value: 'gpt-6.1-terra' } })
+  expect(saved()).toBe('gpt-6.1-terra')
   fireEvent.change(select, { target: { value: '' } })
   expect(saved()).toBe('')
 })
@@ -109,7 +99,7 @@ test('the description and reasoning levels of the chosen model are shown', async
         },
       ],
     })
-  render(<Harness start="gpt-6.1-sol" runtime={'codex' as never} />)
+  render(<Harness start="gpt-6.1-sol" />)
   expect(await screen.findByText('Fast coding model. Reasoning levels: low, high.')).toBeDefined()
 })
 

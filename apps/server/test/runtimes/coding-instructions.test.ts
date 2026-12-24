@@ -1,7 +1,6 @@
 import { expect, test } from 'vitest'
 import { claudeDriver } from '../../src/runtimes/coding/claude.ts'
 import { codexDriver } from '../../src/runtimes/coding/codex.ts'
-import { antigravityDriver } from '../../src/runtimes/coding/antigravity.ts'
 import {
   blockHash,
   frameOf,
@@ -85,13 +84,9 @@ test('Claude Code: the file flag only when there is a file; a refresh only when 
   expect(claudeDriver.instructions).toBe('file')
 })
 
-test('Codex and Antigravity have no instructions flag: their argv ignores the options', () => {
+test('Codex has no instructions flag: its argv ignores the options', () => {
   expect(codexDriver.instructions).toBeUndefined()
-  expect(antigravityDriver.instructions).toBeUndefined()
   expect(codexDriver.buildArgs({ ...base, instructionsFile: '/f.md' })).toEqual(
     codexDriver.buildArgs(base),
-  )
-  expect(antigravityDriver.buildArgs({ ...base, instructionsFile: '/f.md' })).toEqual(
-    antigravityDriver.buildArgs(base),
   )
 })

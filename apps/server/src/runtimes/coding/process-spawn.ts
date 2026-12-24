@@ -1,6 +1,5 @@
-import { spawn, type ChildProcessWithoutNullStreams } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import type { Writable } from 'node:stream'
-import { withOpen } from '../confine/open-paths.mjs'
 import { BoundedDiagnostics } from './note.ts'
 import { GATE_FD, PDEATHSIG_SCRIPT, pdeathsigSupport } from './pdeathsig-exec.ts'
 import { signalGroup, signalPid } from './pidfd-signal.ts'
@@ -68,30 +67,25 @@ export function spawnCli(options: SpawnOptions): CliRun {
       }),
     }
   }
-  const { python } = support
-  const child = withOpen(
-    options.open ?? [],
-    (open) =>
-      spawn(
-        python,
-        [
-          '-I',
-          PDEATHSIG_SCRIPT,
-          String(process.pid),
-          String(GATE_FD),
-          '--',
-          options.file,
-          ...options.args,
-        ],
-        {
-          cwd: options.cwd,
-          env: options.env,
-          // fd 3 is the gate: the launcher runs the CLI only after "g" arrives on it.
-          stdio: ['pipe', 'pipe', 'pipe', 'pipe', ...open],
-          // Own process group, so Stop reaches the tools the CLI started too.
-          detached: true,
-        },
-      ) as ChildProcessWithoutNullStreams,
+  const child = spawn(
+    support.python,
+    [
+      '-I',
+      PDEATHSIG_SCRIPT,
+      String(process.pid),
+      String(GATE_FD),
+      '--',
+      options.file,
+      ...options.args,
+    ],
+    {
+      cwd: options.cwd,
+      env: options.env,
+      // fd 3 is the gate: the launcher runs the CLI only after "g" arrives on it.
+      stdio: ['pipe', 'pipe', 'pipe', 'pipe'],
+      // Own process group, so Stop reaches the tools the CLI started too.
+      detached: true,
+    },
   )
   // A process group id is only ours to signal while we created it and have not seen it empty: once the last member is
   // gone the kernel may hand the same number to an unrelated group, so `groupEmpty` ends all signalling.

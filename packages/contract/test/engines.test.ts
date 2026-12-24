@@ -32,12 +32,10 @@ test('a personal program is offered and works like Codex, with more of the plan 
     expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
     expect(EngineSchema.options).toContain(runtime)
     expect(ChangeableEngineSchema.options).not.toContain(runtime)
-    // It works for the person only: nothing from outside starts it. Antigravity takes no steps of jobs either: it can leave
-    // work behind that it scheduled itself.
+    // It works for the person only: nothing from outside starts it.
     expect(ENGINE_CAPABILITIES[runtime]).toEqual({
       ...ENGINE_CAPABILITIES.codex,
       outside: false,
-      ...(runtime === 'antigravity' && { worker: false }),
     })
     expect(defaultQuotaFloor(runtime)).toBe(20)
   }

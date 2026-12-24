@@ -1,10 +1,10 @@
-import type { Runtime } from '@score/contract'
+import { PAST_PROGRAMS, type Runtime } from '@score/contract'
 
 const labels: Record<Runtime, string> = {
   hermes: 'Hermes',
   'claude-code': 'Claude Code',
   codex: 'Codex',
-  antigravity: 'Antigravity',
+  ...PAST_PROGRAMS,
   opencode: 'OpenCode',
   score: 'Score',
 }

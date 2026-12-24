@@ -170,8 +170,6 @@ function boundDetail(detail: ToolDetail): ToolDetail {
       }
     case 'file':
       return { ...detail, path: cut(detail.path) }
-    case 'browser':
-      return { ...detail, url: detail.url === null ? null : cut(detail.url) }
   }
 }
 
@@ -240,8 +238,6 @@ export function detailBytes(detail: ToolDetail | undefined): number {
       return size(detail.path) + size(detail.oldString) + size(detail.newString)
     case 'file':
       return size(detail.path)
-    case 'browser':
-      return size(detail.url)
   }
 }
 

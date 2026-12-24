@@ -13,7 +13,7 @@ test('a Hermes agent, also one without a runtime, and a Score agent have two tex
 })
 
 test('a coding program takes one text', () => {
-  for (const runtime of ['codex', 'claude-code', 'antigravity', 'opencode'] as const)
+  for (const runtime of ['codex', 'claude-code', 'opencode'] as const)
     expect(personaWords({ runtime })).toEqual({
       title: 'Personality and instructions',
       persona: null,

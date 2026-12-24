@@ -18,7 +18,6 @@ const ROLE_MAX: Readonly<Record<NewEngine, number>> = {
   score: 200,
   codex: 2000,
   'claude-code': 2000,
-  antigravity: 2000,
   hermes: 2000,
 }
 
@@ -153,7 +152,7 @@ export function AddAgentForm({
             checked={program.accepted}
             onChange={(event) => program.setAccepted(event.target.checked)}
           />
-          {accepts(program.runtime, program.label)}
+          {accepts(program.label)}
         </label>
       )}
       <footer className="bold-add-footer">

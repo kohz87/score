@@ -78,7 +78,7 @@ type Runtime =
   | 'hermes'
   | 'claude-code'
   | 'codex'
-  | 'antigravity'
+  | 'antigravity' /* a past program (RT.CC-10): stored rows only */
   | 'opencode'
   | 'score' /* known: every value a stored row may hold; this list only grows */
 type Engine = 'hermes' | 'score' | 'codex' /* offered: what an agent may run on ('score' from R2) */
@@ -232,6 +232,9 @@ type Message = {
   progressAt?:
     | string
     | null /* streaming agent replies: last sign of life from the run (text, tool, reasoning, approval); absent = createdAt. The web shows "Waiting for the model" after 60 s without it. */
+  quietSince?:
+    | string
+    | null /* streaming replies of Codex and Claude Code (RT.CC-10): the server's time since which the program has sent nothing while no step is open; null while one is, or while the turn waits. The web says "Nothing from Codex for 3 min" once CODING_QUIET_AFTER_MS (2 min) have gone by since, by the server's clock (`Date` of its answers). */
   refs: Ref[]
   speed?: {
     ttftMs: number | null
@@ -379,7 +382,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `message.completed`     | `{ messageId, roomId, parts?: MessagePart[], speed?: MessageSpeed \| null }` (final parts replace the cached message's; 3.10.0 `speed` as on `Message`)                                                                                                                                                                             | Chat                                                                                                      |
 | `message.deleted`       | `{ roomId, messageId }` (remove it from the cached messages; Score-side only)                                                                                                                                                                                                                                                       | Chat, Now thread                                                                                          |
 | `message.updated`       | `{ roomId, messageId, editedBy?: MessageId \| null, parts?: MessagePart[] }` (`editedBy`: the original of an edit; `parts`: a summary edited or marked stale, or (PLAN 5.39) the tool and reasoning cards of a reply that is still streaming, replace the cached parts; the cards come before the text, as they stay at completion) | Chat                                                                                                      |
-| `message.progressed`    | `{ roomId, messageId, at }` (a streaming reply's run made a non-text move: tool call, reasoning, approval; set its `progressAt`. Text moves it via `message.delta`)                                                                                                                                                                 | Chat                                                                                                      |
+| `message.progressed`    | `{ roomId, messageId, at, quietSince? }` (a streaming reply's run made a non-text move: tool call, reasoning, approval; set its `progressAt`. Text moves it via `message.delta`. `quietSince`, when it is there, replaces the message's; at most one event in 5 s, except when a step begins or ends)                                                                                                                                                                 | Chat                                                                                                      |
 | `room.deleted`          | `{ id: RoomId }` (PLAN 5.36: the room and everything Score kept for it is gone; drop it from the cached lists and leave its page)                                                                                                                                                                                                   | Chat, Tasks, Now                                                                                          |
 | `session.compacted`     | `SessionCompacted` (PLAN 5.36: the answer to a `…/compact` request; one per `commandId`)                                                                                                                                                                                                                                            | Chat context meter                                                                                        |
 | `room.version.created`  | `RoomVersion` (a rewind hid the anchor and everything after it; the `message.deleted` events for those messages precede it)                                                                                                                                                                                                         | Chat                                                                                                      |
@@ -1422,15 +1425,15 @@ costUsd: number | null; apiPrice?: { usd: number | null; atMost?: true } /* RT.U
 
 ### Coding agents (PLAN 7.2; schemas in `packages/contract/src/coding.ts`; design docs/briefs/7.2-coding-agents.md)
 
-Claude Code, Codex CLI and Antigravity (`agy`, PLAN 7.6; design docs/briefs/7.6-antigravity-agent.md) join the team next to Hermes agents. A coding agent is
+Claude Code and Codex CLI join the team next to Hermes agents. A coding agent is
 an `AgentSummary`/`AgentDetail` like any other with `runtime` set, so rooms, @mentions, hand-offs, Stop, Now, Flow, Watch and
 Reports need no new paths. It takes **room work only**: a Kanban task whose `assignee`/`reviewer` is a coding agent is `422
 unsupported`. Hermes-profile endpoints for an agent id that is a coding agent (`/api/agents/:id/skills`, `/memory`, `/files/…`, `/model`,
 `/routines`, …) answer `409 unsupported`. Rewind is not available for them: a room rewind hides the messages in Score and drops that
 room's CLI session (`skipped: no_session`).
 
-**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200, 201, 204 and 205).** This version starts Codex, Claude Code and
-Antigravity (`OfferedCodingRuntimeSchema`), and nobody can turn one off. A coding program that this version doesn't start, as `opencode`, is turned off: it is never run, not even for its version. `…/runtimes` leaves it out; creating one is
+**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200, 201, 204 and 205).** This version starts Codex and
+Claude Code (`OfferedCodingRuntimeSchema`), and nobody can turn one off. A coding program that this version doesn't start, as `opencode`, is turned off: it is never run, not even for its version. `…/runtimes` leaves it out; creating one is
 `422 cli_not_installed` with the sentence "<label> is turned off in this version of Score."; an existing agent's
 `cli.state` is `not_supported` and `cli.problem` is that sentence; its new turns, job steps and recipe steps are refused
 with it; its model list is empty (`source: 'none'`) and it has no terminal command (opening its live session answers the
@@ -1441,8 +1444,17 @@ the node's `reason` is the sentence) and `try-again` answers `409` with it. `PUT
 `…/models/:agentId` refuse a new value with `422 unsupported` and the sentence; clearing one still works. The rest of this
 section describes every runtime the schemas name.
 
-**Personal runtimes (RT.CC-1, RT.CC-2, RT.CC-6, decisions 200, 201, 204 and 205).** A program in `PersonalCodingRuntimeSchema` (`claude-code`,
-`antigravity`; `isPersonalRuntime`) runs on the person's own sign-in and plan and works only for them. Until RT.CC-6 each had a switch
+**Past programs (RT.CC-10; `packages/contract/src/past-programs.ts`).** `PastProgramSchema` (`antigravity`) names coding programs that were part of Score
+once. Contracts that read stored rows accept it (`RuntimeSchema`, `CodingRuntimeSchema`): chats, Reports and the journey show that work under the name
+in `PAST_PROGRAMS`, and such an agent's runs stay in Reports after it is removed. A request that names one is refused with "Antigravity is no longer part
+of Score. Make an agent with a Gemini key instead.": `422 program_gone` where a coding agent is created and on `…/runtimes/:runtime/…`, `400` with that sentence where only offered engines are read.
+At its start, after every open run has ended, Score removes the agents of such a program as `DELETE /api/coding-agents/:id` does; one with a run whose end isn't
+proven is removed at a later start.
+- `GET /api/past-agents` → `{ news: string | null }`: the one line about it ("Antigravity is no longer part of Score. Gem was removed; its chats are kept."), until
+  **H** `DELETE /api/past-agents` → `204` says that somebody has read it.
+
+**Personal runtimes (RT.CC-1, RT.CC-6, decisions 200, 201, 204 and 205).** A program in `PersonalCodingRuntimeSchema` (`claude-code`;
+`isPersonalRuntime`) runs on the person's own sign-in and plan and works only for them. Until RT.CC-6 each had a switch
 (`/api/coding-agents/switches`, removed); what an older version stored of it, also `off`, is ignored. Score has no route that signs in to such a
 program: `GET …/runtimes/:runtime/sign-in` below only says whether it is signed in.
 
@@ -1451,15 +1463,15 @@ program: `GET …/runtimes/:runtime/sign-in` below only says whether it is signe
 - **Whose work it takes.** Work a person began, also with Run now on a repeating job (`POST /api/routines/:routineId/run`). Work that a repeating job began at its time only when the agent has `maySchedule`. Work that a trigger, an app or another outside request began: never. A
   refused turn fails once with its sentence (`not_its_work`).
 
-- `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'|'antigravity'; label; state:
+- `GET /api/coding-agents/runtimes` → `{ items: CodingRuntimeInfo[] }`: `{ runtime: 'claude-code'|'codex'; label; state:
 'ready'|'not_installed'|'not_supported'|'untested_version'; version: string|null; testedVersions: string[]; quota: string; message:
-string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; warning: string|null }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on (Antigravity too, since RT.CC-2: from `agy --help`; until that check passes it isn't asked for its limits or models either). `unverifiedPermissions` names the levels that can't be chosen: for Antigravity always `full` (RT.CC-4). `SCORE_CODING_VERIFIED_<RUNTIME>` can take levels away and never adds one.
+string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[] }`. Read with `<cli> --version` only (never a prompt). `untested_version` = installed, newer than (or otherwise not one of) the tested versions; since 3.15.3 (decision 157) it runs without asking unless Score's help check (decision 138) finds it changed something Score relies on. `unverifiedPermissions` names the levels that can't be chosen. `SCORE_CODING_VERIFIED_<RUNTIME>` can take levels away and never adds one.
 - **Signed in or not, and signing Codex in (RT.CX-1, RT.CC-6; schemas in `packages/contract/src/coding-sign-in.ts`).** Three routes, each for a paired person (`401 not_paired`), each answering `CodingSignIn` with
   `Cache-Control: no-store`; `:runtime` is an offered one, else `400`:
   - `GET /api/coding-agents/runtimes/:runtime/sign-in[?fresh=1]` → `{ status: 'signed_in'|'signed_out'|'unknown'; run: CodingSignInRun | null }`. `status` is read with `codex login status`: exit code and
     phrase must both be known and agree, anything else is `unknown`; the text itself never leaves the server. It is reused for a minute (`fresh=1` asks again) and not asked while a sign-in runs.
     It answers for every offered program, with `run: null` for the others: for Claude Code it is read with `claude auth status` (only its exit code and its yes or no count, both must agree, and nothing else of the answer is
-    kept or sent), and for Antigravity it is always `unknown`, which has no documented command that says it. `fresh=1` looks for the program and its version again too. The two routes below take `codex` only (`400`).
+    kept or sent). `fresh=1` looks for the program and its version again too. The two routes below take `codex` only (`400`).
   - **H** `POST …/sign-in` `{ password }` → `202`. Needs the security password (`409 password_not_set`, `403 wrong_password`, `429`), like a key and like moving an agent to Codex: it decides whose ChatGPT account
     gets what Codex agents read. Starts `codex login --device-auth`, or finds the one that runs: there is one at a time, so `Idempotency-Key` is not used and no receipt is stored. `409 conflict` when Codex is signed in already
     (Codex signs out before it signs in) or when an earlier program couldn't be stopped; `422 cli_not_installed`; `503 shutting_down`.
@@ -1469,20 +1481,20 @@ string|null; unverifiedPermissions: ('read-only'|'workspace-write'|'full')[]; wa
     `https://auth.openai.com/<path>` without user, port, query or fragment. No code within 60 seconds is `unrecognised`; the whole takes 16 minutes at most.
   - The address and the code are in these answers only: never in `/api/stream` (every paired browser reads it), a log, the database or a file. There is no route to sign out, and no agent tool for any of this.
 - `GET /api/coding-agents` → `{ items: CodingAgent[] }`: `{ id; name; role; instructions: string; instructionsEtag: string; runtime; workspace; permission: 'read-only'|'workspace-write'|'full';
-model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolean; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `maySchedule` (default false) is only a setting of personal runtimes: `true` for another one is `400`. `quotaFloorPercent` (0–50, default **10**, for Claude Code and Antigravity **20**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
+model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolean; cli: { state; version; testedVersions; problem: string|null }; heldGroups: { runId; pgid: number; canRelease: boolean }[]; createdAt }`. `maySchedule` (default false) is only a setting of personal runtimes: `true` for another one is `400`. `quotaFloorPercent` (0–50, default **10**, for Claude Code **20**, 0 = off; PLAN 8.6, decision 91) is the agent's quota floor: runs stop giving it new steps while a limit window of its quota reading has less than that left (see "Quota guard" in §14). `heldGroups` lists process groups of this agent that Score could not prove ended (the agent takes no new turn while there are any); `canRelease` is true when the cause is that Score cannot tell whether the processes are its own.
 - `GET /api/coding-agents/backend` → `CodingBackend` `{ kind: 'unit'|'process-group'; note: string; checks: { name; ok; detail }[]; checkedAt }` (7.7a): how coding runs launch now. `unit` = each run is a supervised systemd user service whose end Score proves from the service's cgroup; `process-group` = the fallback (the CLI dies with Score, tools it started may keep running until Score restarts and stops them). `checks` is the capability check behind the choice (manager reachable, cgroup v2, linger, socket path, unit properties accepted, Python, notify socket). **H** `POST /api/coding-agents/backend/check` `{}` → the same shape after rerunning the check ("Check again"); new runs follow it, a run already started keeps its backend. In `heldGroups`, a held supervised run has `pgid: 0` and `unit` set; `canRelease` is true once Score cannot read the service at all (releasing records a waiver, signals nothing).
-- A Chat reply from a coding agent is **eligible** only when the pinned driver's rule holds (7.7a §6): Claude Code an explicit `success` result with text; Codex a validated final `agent_message` before `turn.completed`, nothing dropped; Antigravity `SUCCESS` with a response; plus a clean exit, a complete record and (supervised) proof the service ended. Otherwise the run is `failed` with a sentence; @mention hand-offs and plan checklists read only the eligible reply. `422 coding_paused` = coding runs are paused: an unreadable journal, a service Score can't account for, a restore or journal fence awaiting review, or (decision 69) the host check failing on an installation that already passed it once — Score pauses instead of falling back to the process-group engine; the coding agent's card says why and offers Check again.
+- A Chat reply from a coding agent is **eligible** only when the pinned driver's rule holds (7.7a §6): Claude Code an explicit `success` result with text; Codex a validated final `agent_message` before `turn.completed`, nothing dropped; plus a clean exit, a complete record and (supervised) proof the service ended. Otherwise the run is `failed` with a sentence; @mention hand-offs and plan checklists read only the eligible reply. `422 coding_paused` = coding runs are paused: an unreadable journal, a service Score can't account for, a restore or journal fence awaiting review, or (decision 69) the host check failing on an installation that already passed it once — Score pauses instead of falling back to the process-group engine; the coding agent's card says why and offers Check again.
 - `423 execution_frozen` (decisions 71–72): while Score holds all agent work (a copied or unresolved home, a lost or unreadable execution journal), every action that would send a run or a Chat reply to an agent, deliver a Stop (a message's, a Flow's or a person's) or deliver an approval answers `423` with the sentence that says why, and sends nothing. Chat replies stay queued. The only way out is `scripts/score installation reset-history`.
 - **Known and offered (RT.R1b).** `CodingRuntimeSchema` is every coding runtime a stored row may hold (`claude-code`, `codex`,
   `antigravity`, `opencode`): agents, runs, reports and quota answers are read with it. `OfferedCodingRuntimeSchema` (`codex`,
-  `claude-code`, `antigravity`) is what this version starts. The create body and the `runtimes/:runtime` routes take a known runtime except `opencode` (`400
+  `claude-code`) is what this version starts. The create body and the `runtimes/:runtime` routes take a known runtime except `opencode` (`400
   bad_request`: it never had a driver here); of those, one that isn't offered is refused with its sentence, as above (`422`,
   nothing starts). The create body narrows to the offered runtimes once the old Add agent form is gone. An
   agent stored as `opencode` reads "OpenCode is turned off in this version of Score." wherever a turned-off one is named.
 - An agent whose runtime isn't offered or switched on has `engine: null`. It stays in lists, rooms, spend and reports, can be edited and
   removed, and never runs: a waiting chat turn fails once with the sentence. A turn of an agent that was removed meanwhile fails
   once with "This agent was removed, so it can’t take new work." (`agent_removed`).
-- **H** `POST /api/coding-agents` `{ id; name; role?; instructions?; runtime; workspace?; permission?; model?; style; quotaFloorPercent?; password?; acknowledgeReads? }` → `201 CodingAgent`. Every coding agent needs `acknowledgeReads: true` (`400 acknowledgement_required`): Codex can read every file the owner's user can (live-checked 2026-10-10), only Claude Code's own rules keep it from some folders, and Antigravity, which sees its own folder only, sends what it reads there to Google. The sentence of the refusal says which. A `permission` listed in the runtime's `unverifiedPermissions` is `422 permission_unverified` (also on PATCH).
+- **H** `POST /api/coding-agents` `{ id; name; role?; instructions?; runtime; workspace?; permission?; model?; style; quotaFloorPercent?; password?; acknowledgeReads? }` → `201 CodingAgent`. Every coding agent needs `acknowledgeReads: true` (`400 acknowledgement_required`): Codex can read every file the owner's user can (live-checked 2026-10-10), and only Claude Code's own rules keep it from some folders. The sentence of the refusal says which. A `permission` listed in the runtime's `unverifiedPermissions` is `422 permission_unverified` (also on PATCH).
   `id` is a profile-style name (`^[a-z0-9][a-z0-9_-]{0,63}$`), unique among all agents, removed ones of either kind included (`409 conflict`; making a Hermes
   agent with the id of a coding agent, removed or not, is refused the same way). `workspace` defaults to
   `<workspace base>/<id>` (created; the base is `GET /api/settings/workspaces`, §10) and follows the Workspace folder rules (no
@@ -1493,7 +1505,7 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   are kept in Score and handed to the CLI; nothing is written into the workspace. `instructionsEtag` identifies the stored text (a hash). A `PATCH` that changes `instructions` must send the
   `instructionsEtag` it started from (`400` without it); a stale one is `409 conflict` with `details: { etag /* current */, instructions /* current text */ }` and the request changes nothing.
   Delivery (every turn Score starts: chat, orchestration worker, workflow step): Claude Code gets `--append-system-prompt-file <file>` (a 0600 file in Score's private folder for the agent, removed after the run;
-  never in the workspace, never on argv) on every turn, with `--system-prompt-snapshot off` on a resumed session so an edit applies; Codex and Antigravity have no such flag, so the same block is put before the
+  never in the workspace, never on argv) on every turn, with `--system-prompt-snapshot off` on a resumed session so an edit applies; Codex has no such flag, so the same block is put before the
   **first** message of a new CLI session and, in a resumed session, again (as "Your instructions were updated") only when role or instructions changed since the block that session last received (a hash per session).
   The block says these are the owner's instructions and that access level and blocked paths still apply; permissions are enforced by CLI flags, never by this text. Empty role and instructions add nothing.
   Editing them never changes an orchestration's approved policy (`policy_changed`): they are not a safety setting.
@@ -1508,20 +1520,15 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   row (agent, run, pid, pgid, the releasing paired browser's session hash, time) and lets the agent take new turns. The runs involved stay `unconfirmed` (a release is not termination evidence).
   A group is held (and `canRelease`) when members of it survive that match no identity Score recorded while it supervised the run (a replacement group may have reused the number), when `/proc`
   cannot be read, or when another boot's table cannot be told apart. Absence is proven only by the kernel (`kill(-pgid, 0)` fails with `ESRCH`) or by another boot, never by a `/proc` listing.
-- Antigravity's quota comes from `agy -p /usage` (no model turn), cached for 60 s (an answer that isn't the reading of that command is dropped, and it isn't asked again for 10 minutes), and reaches the page through the quota
-  routes below (`source: 'usage'`). The raw `…/runtimes/:runtime/usage` route was removed in 3.15.2 (nothing called it).
 - `GET /api/coding-agents/:id/quota` and `GET /api/coding-agents/runtimes/:runtime/quota` → `CodingQuotaResponse` `{ quota: CodingQuota | null }` (PLAN 8.1, decision 82),
-  `CodingQuota` `{ runtime; seenAt; windows: { name: '5 hours'|'week'; group: string|null; usedPercent: number|null; resetsAt: string|null }[]; source: 'usage'|'turn'|'log' }`.
-  One shape for all three CLIs; `usedPercent` is the share used (the web shows "% left"), null = the CLI didn't say. Claude Code: the latest `rate_limit_event` of a turn
+  `CodingQuota` `{ runtime; seenAt; windows: { name: '5 hours'|'week'; usedPercent: number|null; resetsAt: string|null }[]; source: 'turn'|'log' }`.
+  One shape for both CLIs; `usedPercent` is the share used (the web shows "% left"), null = the CLI didn't say. Claude Code: the latest `rate_limit_event` of a turn
   (`unifiedWindows.five_hour|seven_day`, `utilization` 0–1, `resetsAt` epoch seconds), `source: 'turn'`. Codex: the last `rate_limits` line in the tail (last 256 KB) of the session log
   of the run Score started, `$CODEX_HOME/sessions/<y>/<m>/<d>/rollout-*-<threadId>.jsonl` (opened with `O_NOFOLLOW`, regular file owned by the user; no other Codex file is ever read),
-  `source: 'log'`. Antigravity: its `agy -p /usage` reading (`group` set per model group, `remaining` turned into `used`), `source: 'usage'`, only for `…/:id/quota` and `…/runtimes/antigravity/quota`
-  (errors: other runtimes `409 unsupported`; CLI missing `422 cli_not_installed`;
-  nothing readable `502 usage_unavailable`). Claude Code and Codex are stored (table `coding_quota`, latest per agent) and never read from the CLI between turns; `null` until a turn has reported one.
+  `source: 'log'`. Both are stored (table `coding_quota`, latest per agent) and never read from the CLI between turns; `null` until a turn has reported one.
   The `runtimes/:runtime/quota` form answers with the most recent reading of any agent of that runtime. Unknown agent: `404`.
-- `GET /api/coding-agents/runtimes/:runtime/models` → `CodingModelsResponse` `{ models: { id; name; description?: string; efforts?: string[] }[]; source: 'cli'|'cache'|'aliases'|'none' }`
-  (PLAN 8.5, decision 86). The model list the add-agent form and the agent's settings offer; `id` is what `--model` takes. Antigravity: `agy models` (lines `id<TAB>name`, run with no prompt,
-  30 s timeout, strict line pattern; lines that don't match are dropped), `source: 'cli'`. Codex: `$CODEX_HOME/models_cache.json` (default `~/.codex`; opened with `O_NOFOLLOW`, regular file owned by the
+- `GET /api/coding-agents/runtimes/:runtime/models` → `CodingModelsResponse` `{ models: { id; name; description?: string; efforts?: string[] }[]; source: 'cache'|'aliases'|'none' }`
+  (PLAN 8.5, decision 86). The model list the add-agent form and the agent's settings offer; `id` is what `--model` takes. Codex: `$CODEX_HOME/models_cache.json` (default `~/.codex`; opened with `O_NOFOLLOW`, regular file owned by the
   user, at most 2 MB), only `models[].slug|display_name|description|visibility|supported_reasoning_levels` are read (entries whose `visibility` is given and isn't `list` are dropped; the file's account identity
   and every other field are never read, kept or logged), `source: 'cache'`. Claude Code has no listing command (a bare word after `claude` runs a prompt), so the documented aliases `fable`, `opus`,
   `sonnet` come from a constant, `source: 'aliases'`. Ids not matching `[A-Za-z0-9][A-Za-z0-9._:/@+-]*` are dropped. Cached on the server for 5 minutes per runtime, except that `?fresh=1`
@@ -1531,18 +1538,8 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   turn; Stop = SIGINT, SIGTERM after 5 s, SIGKILL after 5 s more; Stop answers `stopped` only once the process group is proven gone within about a second, otherwise `unconfirmed` (the stop goes on in the background). An untested/missing CLI or an unavailable workspace fails the reply with a
   sentence in the room (`422`, never retried). The CLI's pid, process group and start time are stored right after the spawn; a restart first stops what is left of each recorded group (only when pid and start time still match; SIGTERM, then SIGKILL) and then marks running turns `interrupted` ("Score restarted while this ran"); the CLI session id
   is kept so the next message resumes it. Runs carry `runtime` and `costKind`; run ids start with `cr_`.
-- Antigravity (PLAN 7.6; a worker in chats only: no steps of jobs): `agy -p <prompt> --output-format stream-json …` takes the prompt **in argv** (visible to the owner's own user in `ps`,
-  at most 100 000 bytes; a longer turn fails with a sentence). A turn runs **only inside Score's own lock** (RT.CC-4; bwrap, `runtimes/confine/`), whichever
-  way it starts, and no setting turns that off: `agy` sees the system read-only, its program, the agent's folder and `~/.gemini`, the last read-only except for `brain`, `conversations`, `log`, `presence`,
-  `implicit` and `crashes` of `antigravity-cli`, over which lie folders of this one agent (`$SCORE_HOME/coding/<id>/gemini/…`, deleted with the agent). It gets `PATH`, `HOME` and `LANG`, and the network. Permission levels: read-only =
-  `--mode plan --sandbox`, its folder read-only; workspace-write = `--mode accept-edits --sandbox`, its folder writable; but a `.git` in it read-only (Git runs hooks and settings from there later, outside the lock); `full` isn't offered, and an agent that still has it is refused with a sentence and stays as it is. With every message goes one sentence: at read-only that the answer belongs in the reply itself, at workspace-write that commands are refused. Without
-  the system's bwrap, or when a folder of `~/.gemini` is missing or a link, no process starts and the turn is `failed` with a sentence that says what to do. `agy models`, `-p /usage`, `--version` and `--help` run outside the lock. Actions the level refuses come back as `denied_actions` and show as a
-  tool card "Antigravity refused: …" (the turn still completes). The installed version is read before every turn (agy updates itself): a version
-  that wasn't tested runs once its help reads as declared. Its events are read strictly: one that Score doesn't know (an event, a step, a
-  state), one of another conversation or one after the result makes the turn `failed` with a sentence that names it. Cost is unknown (tokens only). It can also browse, generate images and
-  run sub-agents; the Add agent form says so.
 - Security: the CLI gets an allowlisted environment (no Score variables, nothing named `*_API_KEY`/`*TOKEN*`/`*SECRET*`); the prompt goes on stdin,
-  never in argv (except Antigravity, above); output is redacted before it is stored; Claude Code runs with `--strict-mcp-config` (none of the person's own MCP servers, in chats too) and with deny rules for `~/.hermes`, `~/.score`, `~/.ssh` and `.env*`.
+  never in argv; output is redacted before it is stored; Claude Code runs with `--strict-mcp-config` (none of the person's own MCP servers, in chats too) and with deny rules for `~/.hermes`, `~/.score`, `~/.ssh` and `.env*`.
   For Codex and Claude Code the sandbox limits what an agent can change, **not what it can read** (Codex has no read rules): the Add agent form says so.
 
 ### Workspace (Team › agent › Workspace)
@@ -2394,7 +2391,7 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   - A team: its lead gets the turn, one job at a time in the room.
   - An agent: each call is a job of its own in that agent's direct chat (made on first use), with the same source, cap, limits, repeat rule,
     close when answered and report-back. Calls there wait for each other (Next up) and never for what the person writes, nor the other way round.
-  - Which agents: `ENGINE_CAPABILITIES.outside` (Hermes, Score and Codex; Claude Code and Antigravity work for the person only: `400`).
+  - Which agents: `ENGINE_CAPABILITIES.outside` (Hermes, Score and Codex; Claude Code works for the person only: `400`).
     Codex can't report back: `400` with a `reportBack` other than `off`.
   - `Trigger.problem?: string`, on every read: why its calls are refused now. The agent was removed or left in Hermes, its engine
     is turned off, or its chat is archived; the team was deleted or is archived. A call then gets `409 target_gone` with that sentence and writes nothing; nobody else gets it.
@@ -2507,7 +2504,7 @@ Controls and accounting cover observed, Score-started work only.
 
 - **Who may take a step (PLAN 7.7b).** The lead is always a Hermes agent. A step agent may also be a Claude Code or Codex
   coding agent whose permission is `read-only` or `workspace-write`, on a host that runs coding turns as supervised units.
-  Preflight and create answer `422 unsupported_agent` for a coding lead, an Antigravity or `full` agent, and
+  Preflight and create answer `422 unsupported_agent` for a coding lead or a `full` agent, and
   `422 coding_workers_need_units` on a host without units (process-group fallback or a failing capability check).
   Workflows take the same agents from 7.7c on (§15 "Coding agents in workflows").
 - `GET /api/orchestrations/preflight?leadAgentId=&allowedAgents=a,b` → `Preflight` (`checks[]`: listener, lead ready, lead
@@ -2615,24 +2612,22 @@ worker's `policyId`.
 ### Quota guard (PLAN 8.6, decision 91; schemas in `packages/contract/src/orchestration.ts`)
 
 A coding agent whose quota is nearly used up is not given new steps. **Floor**: `quotaFloorPercent` 0–50 (0 = off), per coding agent
-(default 10, for Claude Code and Antigravity 20, §8) and per run (`OrchestrationCreate`, `LimitsDecision`; omitted/`null` = each agent's own floor). An agent is **below its
+(default 10, for Claude Code 20, §8) and per run (`OrchestrationCreate`, `LimitsDecision`; omitted/`null` = each agent's own floor). An agent is **below its
 floor** when any window of its latest `CodingQuota` (§8) has a known `usedPercent` with `100 − usedPercent < floor` **and** a `resetsAt` still
 in the future (a window whose reset time has passed counts as reset). A missing reading, an unknown share or reset time, or a failed read
-**never blocks**. Antigravity: only windows of the model group the agent's model belongs to count (`gemini-4-argon-*` → "Gemini 4 Argon",
-other `gemini-*` and "CLI default" → "Gemini Models", `claude-*` and `gpt-*` → "Claude and GPT models"; an unknown model → all groups); its
-reading is the 60 s cached `/usage`, refreshed before a decision when older. **Running steps are never interrupted.**
+**never blocks**. **Running steps are never interrupted.**
 
 - **At assignment** (`orch.assign` for a coding worker below its floor): the call is refused `quota_low` (receipt `result`: `{ agent, window,
-group, leftPercent, resetsAt, otherAgents[] }`, the allowed agents not below their floor). The lead picks one of them, or calls again with
+leftPercent, resetsAt, otherAgents[] }`, the allowed agents not below their floor). The lead picks one of them, or calls again with
   `ifQuotaLow: "ask_owner"` when no other agent can do the step. With `ask_owner` the step is created **held** (status stays `queued`,
   `disposition: 'quota_low'`, `StepView.quotaHold`) and Needs you gets `quota_low`.
 - **At admission** (a step queued earlier whose agent has dropped below the floor): the step is held the same way and the lead gets a cause
   `step_held` ("s3 is held: builder-claude has 6% of its 5-hour limit left until 3:40 pm") so it can cancel or reassign the step.
-- `NeedsYou` `{ kind: 'quota_low', stepId, agentId, window: '5 hours'|'week', group: string|null, leftPercent, resetsAt }` (workflow runs:
-  `WorkflowNeedsYou` `{ kind: 'quota_low', nodeId, agentId, window, group, leftPercent, resetsAt }`, and `waitingFor: 'quota_low'` on the node).
+- `NeedsYou` `{ kind: 'quota_low', stepId, agentId, window: '5 hours'|'week', leftPercent, resetsAt }` (workflow runs:
+  `WorkflowNeedsYou` `{ kind: 'quota_low', nodeId, agentId, window, leftPercent, resetsAt }`, and `waitingFor: 'quota_low'` on the node).
   Answers: **Use it anyway** (`use_anyway`, this step once), **Wait until it resets** (`wait`; no card while waiting), **Stop the run** (`stop`).
   Workflow runs: `POST /api/workflow-runs/:id/nodes/:nodeId/quota` with the same body.
-- `StepView.quotaHold?: { agentId; window; group; leftPercent; resetsAt; state: 'held'|'waiting'|'override' } | null`; `OrchestrationDetail.quotaFloorPercent?: number|null`.
+- `StepView.quotaHold?: { agentId; window; leftPercent; resetsAt; state: 'held'|'waiting'|'override' } | null`; `OrchestrationDetail.quotaFloorPercent?: number|null`.
 - **Workflows:** a coding step is checked when it would start; below the floor it waits with the same Needs-you item (no lead to re-plan).
 - History kinds: `quota_held`, `quota_override`, `quota_waited`.
 - `OrchAssignArgs` gains `ifQuotaLow?: 'ask_owner'`; `WorkflowRunCreate` gains `quotaFloorPercent?`.
@@ -2954,8 +2949,8 @@ message }`; only `error`s block. Codes: limits (`too_many_nodes`, `too_many_edge
 
 **Runtime validation (PLAN 7.7c).** Validate, save, new versions, preflight and start all call one function,
 `validateWorkflowAgents(definition, team, facts)`, next to the graph rules. It adds three codes, each with the `nodeId` of the
-step and `field: 'agentId'`: `coding_agent_unsupported` (the step's agent is not a Hermes, Claude Code or Codex agent, e.g.
-Antigravity, or no coding runtime is wired), `coding_permission_full` (a Claude Code or Codex agent with `full`
+step and `field: 'agentId'`: `coding_agent_unsupported` (the step's agent is not a Hermes, Claude Code or Codex
+agent, or no coding runtime is wired), `coding_permission_full` (a Claude Code or Codex agent with `full`
 access; steps need `read-only` or `workspace-write`) and `coding_workers_need_units` (the host doesn’t run coding turns as
 supervised units). Graph `gate` nodes have no agent and are never checked. These issues depend on the team and the host, never
 on the definition alone: they are **not** part of a definition, its stored `hash` or its export validation, and readiness of
@@ -3063,7 +3058,7 @@ generation)`: a late result of an earlier generation never replaces the current 
 
 - **Quota guard (PLAN 8.6, "Quota guard" in §14).** `WorkflowRunCreate.quotaFloorPercent?` (0–50) overrides each coding agent's own floor
   for the run (`POST …/limits` takes it too). A coding step whose agent is below its floor when the step would start stays `queued`
-  with its node `running`, shows `waitingFor: 'quota_low'` and lists `quota_low { nodeId, agentId, window, group, leftPercent, resetsAt }`
+  with its node `running`, shows `waitingFor: 'quota_low'` and lists `quota_low { nodeId, agentId, window, leftPercent, resetsAt }`
   in `needsYou`. `POST /api/workflow-runs/:id/nodes/:nodeId/quota` `{ answer: 'use_anyway'|'wait'|'stop', orchestrationRevision }`
   answers it (`use_anyway` once for this step; `wait` goes on by itself after the reset; `stop` stops the run). Steps already
   running are never interrupted; a missing or expired reading never holds a step.

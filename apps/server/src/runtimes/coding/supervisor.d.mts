@@ -16,8 +16,6 @@ export interface SupervisorSpec {
     args: string[]
     env: Record<string, string>
     cwd: string
-    /** Paths the supervisor opens right before the start, for a command that binds them by number (from 4). */
-    open?: readonly string[]
     stdin?: string | null
   }
   /** One escalation grace (ms). */

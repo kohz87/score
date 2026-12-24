@@ -164,14 +164,14 @@ export const assignCommand: Handler = (ctx, o, attempt, args) => {
     return refuse('agent_unavailable', `${agent} is not ready for new work`)
   // The quota guard (8.6): a coding agent below its floor is not given a new step. The lead is told why and who else
   // has room; with `ifQuotaLow: "ask_owner"` the step is created held instead and the person decides.
-  const below = quotaCheck(sqlite, ctx.quota, o, agent, Date.parse(now))
+  const below = quotaCheck(sqlite, o, agent, Date.parse(now))
   const ifQuotaLow = args.ifQuotaLow === 'ask_owner' ? 'ask_owner' : undefined
   if (below && !ifQuotaLow) {
-    const others = agentsWithRoom(sqlite, ctx.quota, o, agent, Date.parse(now))
+    const others = agentsWithRoom(sqlite, o, agent, Date.parse(now))
     return {
       status: 'refused',
       code: 'quota_low',
-      message: `${agent} has ${below.leftPercent}% of ${windowPhrase(below.window, below.group)} left until ${below.resetsAt}, which is under its floor. ${
+      message: `${agent} has ${below.leftPercent}% of ${windowPhrase(below.window)} left until ${below.resetsAt}, which is under its floor. ${
         others.length
           ? `Assign the step to another agent that has room (${others.join(', ')}). `
           : 'No other allowed agent has room. '
@@ -179,7 +179,6 @@ export const assignCommand: Handler = (ctx, o, attempt, args) => {
       result: {
         agent,
         window: below.window,
-        group: below.group,
         leftPercent: below.leftPercent,
         resetsAt: below.resetsAt,
         otherAgents: others,

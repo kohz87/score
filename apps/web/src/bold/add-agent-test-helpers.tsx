@@ -25,7 +25,7 @@ const system = (withHermes: boolean) => ({
 export const codexInfo = (over: Partial<CodingRuntimeInfo> = {}) => ({
   ...{ runtime: 'codex', label: 'Codex', state: 'ready', version: '0.160.1' },
   ...{ testedVersions: ['0.160.1'], quota: '', message: null },
-  ...{ unverifiedPermissions: [], warning: null, ...over },
+  ...{ unverifiedPermissions: [], ...over },
 })
 export const codexAgent = (id: string, cli: object = {}) => ({
   ...{ id, name: id, role: '', instructions: '', instructionsEtag: 'e', runtime: 'codex' },
@@ -68,7 +68,7 @@ export function openAdd(
     'GET coding-agents/runtimes/codex/sign-in': () =>
       Response.json({ status: 'signed_in', run: null }),
     'GET coding-agents/runtimes/codex/models': () =>
-      Response.json({ models: [{ id: 'fast', name: 'Fast' }], source: 'cli' }),
+      Response.json({ models: [{ id: 'fast', name: 'Fast' }], source: 'cache' }),
     ...answers,
   })
   const client = createQueryClient()

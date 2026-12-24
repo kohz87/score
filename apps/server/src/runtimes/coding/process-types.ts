@@ -67,8 +67,6 @@ export interface SpawnOptions {
   args: string[]
   cwd: string
   env: Record<string, string>
-  /** Paths opened right before the start; the program finds them after the gate's number, in this order. */
-  open?: readonly string[]
   stdin: string
   parser: LineParser
   /** Called in order, one at a time; a rejection is the caller's to handle (the run goes on). */

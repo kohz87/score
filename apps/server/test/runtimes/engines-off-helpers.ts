@@ -13,10 +13,9 @@ import { coding, db, ingest, workspace } from './coding-runtime-helpers.ts'
 // RT.E1: what proves a program was never started. The recorder writes down its arguments before anything else (the
 // version and help probes too, which the fake CLI's own log leaves out) and then behaves as the fake CLI.
 
-export const TURNED_OFF = ['claude-code', 'antigravity'] as const
+export const TURNED_OFF = ['claude-code'] as const
 export const SENTENCE = {
   'claude-code': 'Claude Code is turned off in this version of Score.',
-  antigravity: 'Antigravity is turned off in this version of Score.',
 } as const
 
 export interface Recorder {
@@ -73,7 +72,6 @@ export const nothingTurnedOff = (record: Recorder) => {
 export async function seedAgents(): Promise<void> {
   const rows = [
     ['coder', 'claude-code'],
-    ['agy1', 'antigravity'],
     ['dex', 'codex'],
   ] as const
   for (const [id, runtime] of rows)
@@ -83,7 +81,7 @@ export async function seedAgents(): Promise<void> {
       role: '',
       runtime,
       workspace,
-      permission: runtime === 'antigravity' ? 'read-only' : 'workspace-write',
+      permission: 'workspace-write',
       model: null,
       style: { color: '#19C39A', shape: 'hexagon' },
       createdAt: new Date().toISOString(),
@@ -102,7 +100,7 @@ export const openReplies = () =>
     .all() as { agent_id: string }[]
 
 /**
- * Stand-ins named `claude`, `agy` and `codex`, first on PATH: a launch that named a CLI itself, past the locator's fake,
+ * Stand-ins named `claude` and `codex`, first on PATH: a launch that named a CLI itself, past the locator's fake,
  * is recorded too.
  */
 export function trapByName(dir: string, record: Recorder): string {
@@ -110,7 +108,6 @@ export function trapByName(dir: string, record: Recorder): string {
   mkdirSync(bin, { recursive: true })
   for (const [name, runtime] of [
     ['claude', 'claude-code'],
-    ['agy', 'antigravity'],
     ['codex', 'codex'],
   ] as const) {
     writeFileSync(

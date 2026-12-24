@@ -21,7 +21,6 @@ import {
   runs,
   say,
   seedLaunch,
-  setEnv,
 } from './coding-units-runtime-helpers.ts'
 
 beforeEach(beforeEachHarness)
@@ -156,19 +155,12 @@ function storedText(): string {
 }
 
 test('#3 (re-review): the eligibility note is redacted before it reaches SQLite', async () => {
-  setEnv('SCORE_CODING_VERIFIED_ANTIGRAVITY', 'read-only')
-  await addAgent({
-    id: 'agy1',
-    name: 'Agy',
-    runtime: 'antigravity',
-    permission: 'read-only',
-    acknowledgeReads: true,
-  })
+  await addAgent()
   await makeRoom()
-  await say('@agy1 [fixture:deniedsecret] go')
+  await say('@coder [fixture:basic] go')
   await finished()
-  expect(launches()[0]!.eligibility).toBeTruthy()
-  expect(launches()[0]!.eligibility).not.toContain('review-sentinel')
+  backend.noteEligibility(launches()[0]!.launch_id, 'It refused: password=review-sentinel. Done')
+  expect(launches()[0]!.eligibility).toContain('It refused')
   expect(storedText()).not.toContain('review-sentinel')
 })
 

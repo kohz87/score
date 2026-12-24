@@ -1,8 +1,6 @@
-import type { CodingQuota } from '@score/contract'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { quotaCheck, type QuotaSource } from '../../src/domain/orchestration/quota-guard.ts'
 import type { LeadScript } from '../../src/hermes/fake/fake-lead.ts'
-import { insertCodingAgent, saveCodingQuota } from '../../src/runtimes/coding/store.ts'
+import { saveCodingQuota } from '../../src/runtimes/coding/store.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // PLAN 8.6 (decision 91): a coding agent below its quota floor gets no new steps. The lead is refused with the reason (or
@@ -22,7 +20,7 @@ const low = (agentId: string, resetsAt = inMs(3 * 3_600_000), usedPercent = 94):
   saveCodingQuota(h.db.sqlite, agentId, {
     runtime: 'claude-code',
     seenAt: new Date().toISOString(),
-    windows: [{ name: '5 hours', group: null, usedPercent, resetsAt }],
+    windows: [{ name: '5 hours', usedPercent, resetsAt }],
     source: 'turn',
   })
 const steps = () =>
@@ -269,68 +267,5 @@ describe('at admission', () => {
     await expect(
       h.orch.quotaDecision(id, 's1', { answer: 'wait', orchestrationRevision: revision(id) }),
     ).rejects.toMatchObject({ status: 409 })
-  })
-})
-
-describe('Antigravity readings', () => {
-  const usage = (fresh: boolean): QuotaSource => ({
-    antigravity: (): CodingQuota | null =>
-      fresh
-        ? {
-            runtime: 'antigravity',
-            seenAt: new Date().toISOString(),
-            source: 'usage',
-            windows: [
-              {
-                name: '5 hours',
-                group: 'Gemini Models',
-                usedPercent: 40,
-                resetsAt: inMs(3_600_000),
-              },
-              {
-                name: '5 hours',
-                group: 'Claude and GPT models',
-                usedPercent: 97,
-                resetsAt: inMs(3_600_000),
-              },
-            ],
-          }
-        : null,
-    refresh: async () => undefined,
-  })
-  const addAntigravity = (model: string | null) =>
-    insertCodingAgent(h.db.sqlite, {
-      id: 'agy',
-      name: 'agy',
-      role: '',
-      runtime: 'antigravity',
-      workspace: h.workspace,
-      permission: 'read-only',
-      model,
-      style: { color: '#19C39A', shape: 'hexagon' },
-      createdAt: new Date().toISOString(),
-    })
-
-  test('only the model’s own group counts; a failed or stale read never blocks', async () => {
-    h = await workerHarness()
-    addAntigravity('claude-sonnet-5-5-high')
-    const run = { quota_floor_percent: null }
-    const at = Date.now()
-    expect(quotaCheck(h.db.sqlite, usage(true), run, 'agy', at)).toMatchObject({
-      group: 'Claude and GPT models',
-      leftPercent: 3,
-    })
-    expect(quotaCheck(h.db.sqlite, usage(false), run, 'agy', at)).toBeNull()
-    expect(quotaCheck(h.db.sqlite, undefined, run, 'agy', at)).toBeNull()
-    h.db.sqlite.exec("UPDATE coding_agents SET model = NULL WHERE id = 'agy'")
-    expect(quotaCheck(h.db.sqlite, usage(true), run, 'agy', at)).toBeNull()
-    h.db.sqlite.exec(
-      "UPDATE coding_agents SET quota_floor_percent = 0, model = 'claude-opus-5-5-low' WHERE id = 'agy'",
-    )
-    expect(quotaCheck(h.db.sqlite, usage(true), run, 'agy', at)).toBeNull()
-    expect(quotaCheck(h.db.sqlite, usage(true), { quota_floor_percent: 2 }, 'agy', at)).toBeNull()
-    expect(
-      quotaCheck(h.db.sqlite, usage(true), { quota_floor_percent: 10 }, 'agy', at),
-    ).not.toBeNull()
   })
 })

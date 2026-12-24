@@ -65,12 +65,8 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const score = useScoreDraft(who, onAdded)
   const codex = useProgramDraft(who, 'codex', 'Codex', useCodexState(chose('codex')), onAdded)
   const claude = usePersonalDraft(who, 'claude-code', chose('claude-code'), onAdded)
-  const antigravity = usePersonalDraft(who, 'antigravity', chose('antigravity'), onAdded)
   const hermes = useHermesDraft(who)
-  const programs = { codex, 'claude-code': claude, antigravity } satisfies Record<
-    NewProgram,
-    EngineDraft
-  >
+  const programs = { codex, 'claude-code': claude } satisfies Record<NewProgram, EngineDraft>
   const drafts: Record<NewEngine, EngineDraft> = { score, hermes, ...programs }
   const draft = drafts[engine]
   const program = Object.hasOwn(programs, engine) ? programs[engine as NewProgram] : null

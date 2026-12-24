@@ -166,13 +166,11 @@ test('once the agent is gone its calls are refused, the card says so, and nobody
 
 test('who can be chosen: an agent that is there, one or the other, and no program that works for the person only', async () => {
   storeAgent(db, 'mine', 'claude-code')
-  storeAgent(db, 'gravity', 'antigravity')
   storeAgent(db, 'coder', 'codex')
   const team = String(one("SELECT id FROM rooms WHERE role = 'team'")!['id'])
   for (const [over, says] of [
     [{ agentId: 'nobody' }, 'Choose one of your agents.'],
     [{ agentId: 'mine' }, 'works for you only'],
-    [{ agentId: 'gravity' }, 'works for you only'],
     [{ agentId: 'builder', teamRoomId: team }, 'bad_request'],
     [
       { agentId: 'coder', reportBack: { mode: 'fixed', tool: 'add_comment', args: '{}' } },

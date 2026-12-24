@@ -6,7 +6,7 @@ import { useAgentSubagents } from '../subagents/subagent-queries.ts'
 import { ModelRow } from './ModelRow.tsx'
 import { subagentsSummary } from './model-summaries.ts'
 
-/** The helpers an agent may have, a row of Runs on like the others. Codex and Antigravity have no such setting, and the row says so. */
+/** The helpers an agent may have, a row of Runs on like the others. Codex has no such setting, and the row says so. */
 export function SubagentsRow({
   agent,
   open,

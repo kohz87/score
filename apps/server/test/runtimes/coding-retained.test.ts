@@ -48,7 +48,7 @@ test('#4: past the raw limit the rest is dropped, never kept as unlabeled text',
 })
 
 test('#3: a colon before a credential label does not hide it from the redactor', () => {
-  expect(redactNote('Antigravity refused: password=review-sentinel. Done', 400)).not.toContain(
+  expect(redactNote('The program refused: password=review-sentinel. Done', 400)).not.toContain(
     'review-sentinel',
   )
 })

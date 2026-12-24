@@ -1,8 +1,9 @@
 import type { Message } from '@score/contract'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StopIcon } from '../../components/StopIcon.tsx'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
+import { useClock } from '../../data/use-clock.ts'
 import { formatElapsed, stalledFor } from './stall.ts'
 import { useWaitsForYou } from './use-waits-for-you.ts'
 
@@ -17,18 +18,18 @@ function StalledLine({ message, elapsed }: { message: Message; elapsed: number }
   )
 }
 
-function useNow(every: number) {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), every)
-    return () => clearInterval(timer)
-  }, [every])
-  return now
-}
-
-export function StopReply({ message, name }: { message: Message; name: string }) {
-  const now = useNow(5_000)
-  const elapsed = stalledFor(message, now)
+export function StopReply({
+  message,
+  name,
+  ofProgram,
+}: {
+  message: Message
+  name: string
+  /** A coding program writes it: its silence is said in the live line, and there is no Hermes that retries. */
+  ofProgram: boolean
+}) {
+  const now = useClock(5_000)
+  const elapsed = ofProgram ? null : stalledFor(message, now)
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
   async function stop() {
     setState('busy')

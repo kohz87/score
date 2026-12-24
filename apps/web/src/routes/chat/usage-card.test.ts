@@ -34,25 +34,22 @@ test('a dollar cost appears only when the context reports one', () => {
   ).toBe(1.25)
 })
 
-test('an unknown share has no bar value, a low one is amber, and Antigravity names each group', () => {
+test('an unknown share has no bar value, and a low one is amber', () => {
   const card = buildUsageCard(
     undefined,
     'B',
     context,
-    codingQuota(
-      [
-        { name: '5 hours', group: 'Gemini Models', usedPercent: null, resetsAt: null },
-        { name: '5 hours', group: 'Claude and GPT models', usedPercent: 80.5, resetsAt: null },
-      ],
-      { runtime: 'antigravity', source: 'usage' },
-    ),
-    'antigravity',
+    codingQuota([
+      { name: '5 hours', usedPercent: null, resetsAt: null },
+      { name: 'week', usedPercent: 80.5, resetsAt: null },
+    ]),
+    'codex',
     NOW,
   )
   expect(card.quota).toMatchObject({
     windows: [
-      { title: 'Gemini Models, 5 hours', left: null, exact: null, tone: 'ok' },
-      { title: 'Claude and GPT models, 5 hours', left: 20, tone: 'low' },
+      { title: '5 hours', left: null, exact: null, tone: 'ok' },
+      { title: 'Week', left: 20, tone: 'low' },
     ],
   })
 })

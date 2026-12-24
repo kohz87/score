@@ -11,7 +11,6 @@ test('an unconfirmed attempt and its cancel fence are one card with both ways on
       stepId: 's2',
       agentId: 'builder',
       window: '5 hours',
-      group: null,
       leftPercent: 10,
       resetsAt: '2026-10-24T10:30:00.000Z',
     },
