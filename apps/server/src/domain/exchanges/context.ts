@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
+import { ANSWERS, instructionOf, messagesOf } from '../turn-messages.ts'
 import { agentText } from '../message-text.ts'
 import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
@@ -44,10 +45,14 @@ function role(sqlite: DatabaseSync, turn: MessageRun): string {
     return `You are reviewing ${other}'s work (round ${exchange.round}). End with an approval or a send-back.`
   if (exchange.kind === 'review') return `${other} reviewed your work (round ${exchange.round}).`
   if (exchange.kind === 'ask' && exchange.to_agent_id === me)
-    return `${other} asked you a question. Your reply is the answer; it goes back to ${other}.`
+    return `${other} asked you a question or for a piece of work. Your reply is the answer; it goes back to ${other}.`
   if (exchange.kind === 'ask') return `${other} answered your question.`
   return `${other} handed this work to you.`
 }
+
+/** When to ask several at once and when one after the other, for tools and block alike. */
+const SEVERAL =
+  'They work at the same time, and you get one turn with all their answers. You choose: several at once when the parts don’t wait for each other, each with its own files; one after the other when a part needs another’s result or changes the same files (ask one, then the next in the turn you get with the answer). If the person said which, do that.'
 
 /** `reply`: the turn has a question to answer. Score's own agents are offered that tool only then, and told of it only then. */
 function howToAct(coding: boolean, inProcess: boolean, reply: boolean): string {
@@ -61,6 +66,7 @@ function howToAct(coding: boolean, inProcess: boolean, reply: boolean): string {
     return [
       `To route the work, end your final reply with exactly one fenced score-action block holding one JSON action: ${actions}.`,
       'Example:\n```score-action\n{"action":"review","to":"reviewer","note":"Ready for a look."}\n```',
+      `To ask several agents at once, make it a list of ask actions: [{"action":"ask", …}, {"action":"ask", …}]. ${SEVERAL}`,
       'Asked to decide on a paused exchange, use extend {turns, note} or stop_exchange {note} the same way.',
       `No block = no action. ${mention}`,
     ].join('\n')
@@ -68,7 +74,7 @@ function howToAct(coding: boolean, inProcess: boolean, reply: boolean): string {
     ? 'score_approve, score_send_back or score_reply'
     : 'score_approve or score_send_back'
   return [
-    `To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, ${tools} (${actions}). It takes effect when your turn ends, one routing action per turn. Asked to decide on a paused exchange, use score_extend or score_stop_exchange.`,
+    `To route the work, call one Score tool before your turn ends: score_handoff, score_ask, score_review, ${tools} (${actions}). It takes effect when your turn ends, one routing action per turn, but score_ask may be called for several agents. ${SEVERAL} Asked to decide on a paused exchange, use score_extend or score_stop_exchange.`,
     // Tools that run inside Score know the turn they are called from.
     !inProcess
       ? `Pass this capability exactly: ${XTC_CAPABILITY_PLACEHOLDER}. Never write it anywhere else.`
@@ -131,13 +137,13 @@ function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
 function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): string[] {
   const last = lastReply(sqlite, turn, jobId)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
-  const repeated = turn.hop === 0 ? turn.parent_message_id : ''
+  const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
   // `+`: read along the job's own index, so another job's messages in the room are never gone through.
-  const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0 AND id != ?
-    AND NOT (${HAS_SUMMARY}) AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
-      AND q.parent_message_id = messages.id AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ?)`
+  const visible = `+room_id = ? AND job_id = ? AND deleted_at IS NULL AND streaming = 0
+    AND id NOT IN (SELECT value FROM json_each(?)) AND NOT (${HAS_SUMMARY}) AND NOT EXISTS (SELECT 1 FROM message_runs q WHERE q.job_id = messages.job_id AND q.state = 'pending'
+      AND q.agent_id = ? AND q.hop = 0 AND q.turn_id != ? AND ${ANSWERS('q', 'messages.id')})`
   // Nor a message that waits as a turn of its own for this agent: it would do the same twice.
-  const args = [turn.room_id, jobId, repeated, turn.agent_id, turn.turn_id]
+  const args = [turn.room_id, jobId, JSON.stringify(repeated), turn.agent_id, turn.turn_id]
   const NEWEST = 'ORDER BY created_at DESC, id DESC'
   if (last) {
     const missed = missedByLastTurn(sqlite, jobId, last)
@@ -159,7 +165,7 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
     return leftOut(kept, Math.min(dropped, LEFT_OUT_MAX), dropped > LEFT_OUT_MAX)
   }
   // A fresh session in this job: its summary when there is a usable one, else its first message and the latest ones.
-  const summarised = summaryContext(sqlite, turn.room_id, jobId, repeated)
+  const summarised = summaryContext(sqlite, turn.room_id, jobId, ...repeated)
   if (summarised) return fit([summarised])
   const newest = sqlite
     .prepare(`SELECT * FROM messages WHERE ${visible} ${NEWEST} LIMIT ?`)
@@ -211,12 +217,12 @@ export function jobRunInput(
     .filter(Boolean)
     .join('\n')
   const messages = jobMessages(sqlite, turn, job.id)
-  const cross = crossContext(sqlite, turn.room_id, turn.parent_message_id)
+  const cross = crossContext(sqlite, turn.room_id, ...messagesOf(sqlite, turn))
   return [
     preamble,
     ...(cross ? ['', cross] : []),
     ...(messages.length ? ['', 'In this job since your last turn:', ...messages] : []),
     '',
-    turn.input,
+    instructionOf(sqlite, turn),
   ].join('\n')
 }

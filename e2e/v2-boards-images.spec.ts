@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { readFile, writeFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { compareBoardLayers, type Board } from '../packages/contract/src/index.ts'
-import { newBoard, onServer, pngOf, web, windowOn } from './boards-windows.ts'
+import { askFor, newBoard, onServer, pngOf, web, windowOn } from './boards-windows.ts'
 import { pair } from './pair.ts'
 import { makeWorker } from './score-worker.ts'
 
@@ -74,26 +74,22 @@ test('one window pastes, the other drops files and an agent draws at the same mo
   await writeFile(files[1]!, pngOf(300, 100, RED))
   await copyPicture(first, pngOf(1_600, 900, RED))
 
-  const which = first.getByRole('combobox', { name: 'Which agent' })
-  await expect(async () => {
-    if (await which.isVisible()) await which.selectOption(agent, { timeout: 1_000 })
-    await expect(button(first, `Ask Worker ${agent.slice(-4)}`)).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout: 20_000 })
+  await askFor(first, `Worker ${agent.slice(-4)}`)
   await first.getByRole('textbox', { name: 'What to draw' }).fill('[fake:draw]')
   await button(first, `Ask Worker ${agent.slice(-4)}`).click()
   const area = (await canvasOf(first).boundingBox())!
   await canvasOf(first).focus()
-  await first.mouse.move(area.x + 300, area.y + 500)
+  await first.mouse.move(area.x + 300, area.y + 350)
   await Promise.all([
     first.keyboard.press('Control+v'),
-    dropFiles(second, files, area.x + 700, area.y + 300),
+    dropFiles(second, files, area.x + 950, area.y + 300),
   ])
   await expect(item(first, 'Plan 2.5')).toBeVisible({ timeout: 30_000 })
   await expect.poll(async () => (await onServer(page, board)).items.length).toBe(6)
   const { items } = await onServer(page, board)
   const of = (text: string) => items.find((one) => one.text === text)!
   // Around the pointer, 480 wide; the dropped ones side by side, the small one in its own size.
-  expect(of('Image')).toMatchObject({ x: 60, y: 365, w: 480, h: 270, image: { w: 1_600, h: 900 } })
+  expect(of('Image')).toMatchObject({ x: 60, y: 215, w: 480, h: 270, image: { w: 1_600, h: 900 } })
   expect(of('floor plan')).toMatchObject({ w: 480, h: 320 })
   expect(of('logo')).toMatchObject({ x: of('floor plan').x + 500, y: of('floor plan').y, w: 300 })
 
@@ -115,7 +111,7 @@ test('one window pastes, the other drops files and an agent draws at the same mo
   await expect(async () => {
     const server = asShown(await onServer(page, board))
     expect(server).toContainEqual(
-      expect.objectContaining({ text: 'Image', place: [70, 345, 560, 315] }),
+      expect.objectContaining({ text: 'Image', place: [70, 195, 560, 315] }),
     )
     expect(server).toContainEqual(expect.objectContaining({ text: 'Our mark', picture: 300 }))
     expect(await shown(first)).toEqual(server)
@@ -126,7 +122,7 @@ test('one window pastes, the other drops files and an agent draws at the same mo
   await button(first, 'Undo').click()
   await expect
     .poll(async () => (await onServer(page, board)).items.find(({ text }) => text === 'Image'))
-    .toMatchObject({ x: 70, y: 345, w: 480, h: 270 })
+    .toMatchObject({ x: 70, y: 195, w: 480, h: 270 })
   await Promise.all([first.context().close(), second.context().close()])
 })
 

@@ -741,9 +741,12 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   `exchanges` (D3.3, every room people talk in: agents act with the exchange actions of
   §11; a prose `@name` from an agent hands nothing off and gets a `notice` part `mention_not_handoff`). In an
   `exchanges` room a person's message goes to the addressed agents, else the lead (`409 no_lead` in the team room
-  without one); unaddressed into a job with a live exchange it is a step in: the next turn of the job reads it. When the work ends
-  without another turn, it goes to the lead then, as a turn (RT.U1-17). The addressed agent
-  becomes the job's holder. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
+  without one), also while others work or an exchange waits (RT.U3-17): it is at once a turn of each agent it is for, or that
+  agent's very next turn if it is at work, whatever way the present one ends. What waits for one agent is read together in one
+  turn, oldest first; another model, a plan first, a paused request, or a turn whose input is already fixed makes a turn of its
+  own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
+  for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
+  it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
 'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
   - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
     (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
@@ -2251,8 +2254,14 @@ must be the turn's agent. Answer `200 ExchangeReceipt { status: "staged" | "refu
 `score_handoff`, `score_ask`, `score_review`, `score_approve`, `score_send_back`, `score_reply` (toolset
 `score_exchanges`); when the model omits `command_id` the plugin derives one from the capability, action and arguments,
 so an exact repeat is idempotent. Coding agents send the same `ExchangeAction` JSON as exactly one fenced
-` ```score-action ` block in their authoritative final reply (no capability: the turn is known); zero blocks = no action,
+` ```score-action ` block in their authoritative final reply, or a list of only `ask` actions in it (no capability: the turn is known); zero blocks = no action,
 more than one opening marker or an invalid body = no action and a visible notice.
+
+One routing action per turn, but `ask` may be staged for several agents, once for each (RT.U3-17); any other second one is
+refused with `action_limit`. They work at the same time. The asker gets one turn when each has answered, failed or been stopped,
+with every result named. A failed one waits for the person as before (`turn_failed`: try again, reassign, stop) and holds nobody
+back; if it answers later, the asker gets a further turn with that answer. An answer held at a cap counts as given: the turn back
+waits at that cap. A question alone behaves as it always did.
 
 **Tool-call argument digest** (PLAN 11.1d). A `post_tool_call` event's payload may carry `args_digest`: sha256 hex of the
 call's arguments as canonical JSON (sorted keys, no spaces, UTF-8, `ensure_ascii=False`), stored on
@@ -3732,7 +3741,15 @@ without gaps), stores it with its author and tells everybody. All of these need 
 | **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
 | **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
 | **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
+| **H** `POST /api/boards/:id/chats` `{ agentId }` | The chat this board has with this agent, made when there is none: → `Room`, `201` when it was made, `200` when it was there. `404` for an unknown board or agent, `409` for an agent that takes no work |
 | **H** `POST /api/boards/:id/undo` `{ changeId, seq }`, `{ changeId, seqs }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+
+**Chats of a board** (decision 206). What is asked in the bar of a board is an ordinary message in the chat that board has with
+that agent: a room with that one agent, `role: 'room'`, `Room.boardId` = the board (absent for every other room), named
+"Board: <name>", with the agent's name behind it when that name is taken. The model and the effort chosen on the board are those
+of this room (`PUT /api/rooms/:roomId/models|efforts/:agentId`), so the agent and its other chats keep theirs. The room is
+renamed with the board unless the person gave it another name; it stays, as an ordinary chat, when the board is deleted; when
+the chat is deleted the next ask makes a new one with a new id.
 
 `404 not_found` for a board that isn't there or was deleted.
 

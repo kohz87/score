@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { oneLine, storable } from './texts.ts'
+import { AgentIdSchema } from './types.ts'
 
 // Contract section 28 (RT.U2): boards on which people and agents draw at the same moment. A board is never saved whole: every
 // act is one small change, and the server gives each its number (`seq`), which counts up by one on that board.
@@ -334,6 +335,9 @@ export const BoardUndoResponseSchema = z.object({
   stayed: z.array(z.object({ seq: BoardSeqSchema, reason: z.string().min(1) })),
 })
 export type BoardUndoResponse = z.infer<typeof BoardUndoResponseSchema>
+
+/** The chat that a board has with one agent: `POST …/chats` makes it when there is none. */
+export const BoardChatRequestSchema = z.strictObject({ agentId: AgentIdSchema })
 
 /** `board.changed`: changes of one board, in the order of their numbers. */
 export const BoardChangedSchema = z.object({

@@ -7,11 +7,12 @@ import { reserveMessageRun } from '../message-runs-turns.ts'
 import { agentText } from '../message-text.ts'
 import { parseMessage } from '../parse.ts'
 import { messageFromRow } from '../rooms-messages.ts'
+import { ANSWERS } from '../turn-messages.ts'
 import { jobState } from './job-state.ts'
 import { updateJob } from './store.ts'
 
-// A message the person writes without a name while agents are at work steps in: it starts nothing, and the next turn reads
-// it (brief 11.0 §4.4). Whether a turn has read it is told by the order in which Score wrote things down (`ingest_keys`),
+// What the person writes gets a turn at once (turn-messages.ts); the other agents are told of it as talk in the room, each in
+// its next turn. Whether a turn has read it is told by the order in which Score wrote things down (`ingest_keys`),
 // not by the clock: a turn's input is fixed some time before its reply begins, and both can share a millisecond.
 
 const PointSchema = z.object({ pos: z.number(), at: z.string() })
@@ -85,9 +86,8 @@ export function missedByLastTurn(
 }
 
 /**
- * The work of a job has ended and the person stepped in after its last turn was given its input, so no turn will read it.
- * The message then goes where one without a name goes when nobody is at work: to the lead, as a turn. Null when there is no
- * such message, or something is still to come that will read it (a turn, an exchange that is paused).
+ * A message that no turn was made for: Score before RT.U3-17 kept one without a name for whoever ran next. When nothing runs
+ * any more it goes to the lead, as a turn. Null when there is none, or a turn is still to come that will read it.
  */
 export function giveUnreadStepIn(
   sqlite: DatabaseSync,
@@ -97,17 +97,13 @@ export function giveUnreadStepIn(
   now: string,
 ): { agentId: string; drafts: DomainEventDraft[] } | null {
   if (jobState(sqlite, job.id, ending?.turnId ?? '') === 'working') return null
-  const open = sqlite
-    .prepare("SELECT 1 FROM exchanges WHERE job_id = ? AND state NOT IN ('done', 'stopped')")
-    .get(job.id)
-  if (open) return null
   const last = jobReadUpTo(sqlite, job.id)
   if (!last) return null
   const unread = postedAfter(sqlite, job.id, last).flatMap((id) => {
     const row = sqlite
       .prepare(
         `SELECT * FROM messages WHERE id = ? AND NOT EXISTS (
-           SELECT 1 FROM message_runs t WHERE t.job_id = messages.job_id AND t.parent_message_id = messages.id)`,
+           SELECT 1 FROM message_runs t WHERE t.job_id = messages.job_id AND ${ANSWERS('t', 'messages.id')})`,
       )
       .get(id)
     const message = row === undefined ? null : messageFromRow(row)

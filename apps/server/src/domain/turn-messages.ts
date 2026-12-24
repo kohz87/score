@@ -1,0 +1,136 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import type { DomainEventDraft } from '../hub/ingest.ts'
+import { agentAdmits } from './agent-lifecycle.ts'
+import { createBrief } from './brief-links.ts'
+import { MessageRunSchema, reserveMessageRun, type MessageRun } from './message-runs-turns.ts'
+
+// Which of the person's messages a turn answers (RT.U3-17). What they write while an agent works waits as one turn of that
+// agent, however many messages it is, and is read in the order it was written.
+
+/** SQL: the message `message` is one that the turn `turn` (an alias of message_runs) answers. */
+export const ANSWERS = (turn: string, message: string): string =>
+  `(${turn}.parent_message_id = ${message} OR EXISTS (SELECT 1 FROM turn_messages g
+     WHERE g.turn_id = ${turn}.turn_id AND g.message_id = ${message}))`
+
+const RowsSchema = z.array(z.object({ message_id: z.string(), input: z.string() }))
+const rowsOf = (sqlite: DatabaseSync, turnId: string) =>
+  RowsSchema.parse(
+    sqlite
+      .prepare('SELECT message_id, input FROM turn_messages WHERE turn_id = ? ORDER BY rowid')
+      .all(turnId),
+  )
+
+export function messagesOf(
+  sqlite: DatabaseSync,
+  turn: Pick<MessageRun, 'turn_id' | 'parent_message_id'>,
+): string[] {
+  const rows = rowsOf(sqlite, turn.turn_id)
+  return rows.length ? rows.map((row) => row.message_id) : [turn.parent_message_id]
+}
+
+/** What the turn is told to do: every message it answers, one after the other. */
+export function instructionOf(
+  sqlite: DatabaseSync,
+  turn: Pick<MessageRun, 'turn_id' | 'input'>,
+): string {
+  const rows = rowsOf(sqlite, turn.turn_id)
+  // The turn's own input stands for its first message: a retry may have added to it.
+  return [turn.input, ...rows.slice(1).map((row) => row.input)].join('\n\n')
+}
+
+type Ask = Parameters<typeof reserveMessageRun>[1]
+const add = (sqlite: DatabaseSync, turnId: string, messageId: string, input: string) =>
+  sqlite
+    .prepare('INSERT INTO turn_messages (turn_id, message_id, input) VALUES (?, ?, ?)')
+    .run(turnId, messageId, input)
+
+/**
+ * Gives a message of the person to an agent: into the turn that already waits for it, else as a turn of its own. Only the
+ * newest waiting turn may take it, or a later message would be read before an earlier one; and only one that is of the same
+ * kind and hasn't been given its input. Returns whether a turn was made.
+ */
+export function giveMessage(sqlite: DatabaseSync, ask: Ask, now: string): boolean {
+  const newest = sqlite
+    .prepare(
+      `SELECT t.* FROM message_runs t JOIN messages m ON m.id = ?
+       WHERE t.job_id = m.job_id AND t.room_id = ? AND t.agent_id = ? AND t.state = 'pending' AND t.hop = 0
+         AND t.purpose IS NULL ORDER BY t.created_at DESC, t.rowid DESC LIMIT 1`,
+    )
+    .get(ask.parentMessageId, ask.roomId, ask.agentId)
+  const turn = newest === undefined ? null : MessageRunSchema.parse(newest)
+  const takes =
+    turn !== null &&
+    turn.admission_input === null &&
+    turn.alternative_of === null &&
+    turn.plan_first === 0 &&
+    !ask.planFirst &&
+    turn.model === (ask.model ?? null) &&
+    turn.provider === (ask.provider ?? null) &&
+    rowsOf(sqlite, turn.turn_id).length > 0 &&
+    // A request the person paused waits for them; what they write now doesn't.
+    sqlite
+      .prepare('SELECT 1 FROM briefs WHERE id = ? AND paused_at IS NOT NULL')
+      .get(turn.chain_id) === undefined
+  if (takes) add(sqlite, turn.turn_id, ask.parentMessageId, ask.input)
+  else {
+    const turnId = reserveMessageRun(sqlite, ask, now).slice('reply:'.length)
+    add(sqlite, turnId, ask.parentMessageId, ask.input)
+  }
+  return !takes
+}
+
+/** A further attempt of a turn answers the same messages, without one that was deleted since. */
+export function copyMessages(sqlite: DatabaseSync, from: string, to: string): void {
+  sqlite
+    .prepare(
+      `INSERT OR IGNORE INTO turn_messages (turn_id, message_id, input)
+       SELECT ?, g.message_id, g.input FROM turn_messages g JOIN messages m ON m.id = g.message_id AND m.deleted_at IS NULL
+       WHERE g.turn_id = ? ORDER BY g.rowid`,
+    )
+    .run(to, from)
+}
+
+/**
+ * A message is taken back or written anew: the turns that wait to answer it end. What else such a turn was to answer gets a turn of its own, at
+ * the same place in the line.
+ */
+export function takeBack(sqlite: DatabaseSync, messageId: string, now: string): DomainEventDraft[] {
+  const drafts: DomainEventDraft[] = []
+  const waiting = z.array(MessageRunSchema).parse(
+    sqlite
+      .prepare(
+        `SELECT t.* FROM message_runs t WHERE t.state = 'pending' AND (t.chain_id = ?1 OR t.parent_message_id = ?1
+             OR t.turn_id IN (SELECT turn_id FROM turn_messages WHERE message_id = ?1))`,
+      )
+      .all(messageId),
+  )
+  for (const turn of waiting) {
+    sqlite.prepare("UPDATE message_runs SET state = 'failed' WHERE turn_id = ?").run(turn.turn_id)
+    if (turn.hop !== 0) continue
+    const [first, ...rest] = rowsOf(sqlite, turn.turn_id).filter(
+      (row) => row.message_id !== messageId,
+    )
+    if (!first || !agentAdmits(sqlite, turn.agent_id)) continue
+    const again = reserveMessageRun(
+      sqlite,
+      {
+        ...{ parentMessageId: first.message_id, chainId: first.message_id, input: first.input },
+        ...{ roomId: turn.room_id, agentId: turn.agent_id, hop: 0, agents: turn.agents },
+        ...(turn.model ? { model: turn.model } : {}),
+        ...(turn.provider ? { provider: turn.provider } : {}),
+        retryNonce: `without:${messageId}`,
+      },
+      turn.created_at,
+    ).slice('reply:'.length)
+    for (const row of [first, ...rest]) add(sqlite, again, row.message_id, row.input)
+    drafts.push(
+      ...createBrief(
+        sqlite,
+        { id: first.message_id, roomId: turn.room_id, text: first.input },
+        now,
+      ),
+    )
+  }
+  return drafts
+}

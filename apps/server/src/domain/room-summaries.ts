@@ -114,19 +114,19 @@ export function summaryContext(
   sqlite: DatabaseSync,
   roomId: string,
   jobId: string,
-  excludeId: string,
+  ...excluded: string[]
 ): string | null {
   const summary = usableSummary(sqlite, roomId, jobId)
   if (!summary) return null
   const after = sqlite
     .prepare(
-      `SELECT * FROM messages WHERE +room_id = ? AND job_id = ? AND deleted_at IS NULL AND id != ?
+      `SELECT * FROM messages WHERE +room_id = ? AND job_id = ? AND deleted_at IS NULL AND id NOT IN (SELECT value FROM json_each(?))
          AND NOT (${HAS_SUMMARY}) AND (created_at, id) > (?, ?) ORDER BY created_at DESC, id DESC LIMIT ?`,
     )
     .all(
       roomId,
       jobId,
-      excludeId,
+      JSON.stringify(excluded),
       summary.boundary.createdAt,
       summary.boundary.id,
       MAX_TAIL_MESSAGES,

@@ -30,6 +30,8 @@ export function makeGive(
     agentId: string | null
     messageId: string
     jobId: string
+    /** Tells this giving from an earlier one after the same message. */
+    nonce?: string
   },
   drafts: DomainEventDraft[],
   now: string,
@@ -77,7 +79,7 @@ export function makeGive(
         ...(from.agentId ? { fromAgentId: from.agentId } : {}),
         exchangeId,
         // One completion can give the same agent two turns (an answer back and a hand-off): one per exchange.
-        retryNonce: exchangeId ?? 'job',
+        retryNonce: from.nonce ?? exchangeId ?? 'job',
       },
       now,
     )

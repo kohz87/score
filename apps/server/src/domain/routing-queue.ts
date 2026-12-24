@@ -11,7 +11,10 @@ import { FROM_TRIGGER_SQL } from './work/lanes.ts'
 const lineOf = (turn: string) => `(SELECT j.id FROM jobs j JOIN rooms r ON r.id = j.room_id
   WHERE j.id = ${turn}.job_id AND r.role = 'direct' AND ${FROM_TRIGGER_SQL})`
 
-/** The turns that may start now, oldest first: one per (room, agent) and line, none that is paused or held. */
+/** What a person wrote goes before what agents wait for (RT.U3-17), then the oldest. */
+const ORDER = (turn: string) => `(${turn}.hop > 0 OR ${turn}.purpose IS NOT NULL)`
+
+/** The turns that may start now, the person's first: one per (room, agent) and line, none that is paused or held. */
 export function queuedTurns(sqlite: DatabaseSync): MessageRun[] {
   return z.array(MessageRunSchema).parse(
     sqlite
@@ -30,12 +33,12 @@ export function queuedTurns(sqlite: DatabaseSync): MessageRun[] {
             AND ${lineOf('active')} IS ${lineOf('q')}
         ) AND NOT EXISTS (
           SELECT 1 FROM message_runs earlier WHERE earlier.room_id = q.room_id AND earlier.agent_id = q.agent_id
-            AND earlier.state = 'pending' AND (earlier.created_at, earlier.rowid) < (q.created_at, q.rowid)
+            AND earlier.state = 'pending' AND (${ORDER('earlier')}, earlier.created_at, earlier.rowid) < (${ORDER('q')}, q.created_at, q.rowid)
             AND ${lineOf('earlier')} IS ${lineOf('q')}
             AND NOT EXISTS (
               SELECT 1 FROM briefs held WHERE held.id = earlier.chain_id AND held.paused_at IS NOT NULL
             )
-        ) ORDER BY q.created_at, q.rowid`,
+        ) ORDER BY ${ORDER('q')}, q.created_at, q.rowid`,
       )
       .all(),
   )

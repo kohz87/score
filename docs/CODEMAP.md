@@ -124,6 +124,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-more/SubagentsCard.tsx` — the agent's subagent ceiling: Allow, At once, Model, Steps, Time (Hermes) or on/off (Claude Code).
 - `apps/web/src/bold/agent-more/agent-more-helpers.tsx` — shared agent-detail test agent, fetch stub, mount and lifecycle state for the split card suites.
 - `apps/web/src/bold/boards/` — the page of boards (RT.U2), at `/b/boards` and `/b/boards/:boardId`.
+- `apps/web/src/bold/boards/bar/` — the chat bar over a board (RT.U3-15).
 - `apps/web/src/bold/chats/` — bold chat list, room head and picker, chat information and run controls.
 - `apps/web/src/bold/connections/` — Settings › Connections cards for Hermes, model providers, channels, phone pairing and other apps.
 - `apps/web/src/bold/direct/` — one-to-one chat with an agent, split test suites and their shared test helpers.
@@ -150,6 +151,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/subagents/job-subagent-cache.ts` — applies `subagents.changed` to the cached jobs.
 - `apps/web/src/bold/subagents/subagents.css` — subagent card, control and side-panel styles.
 - `apps/web/src/bold/choice-menu.ts` — the choice-menu behaviour shared by the subagent and effort controls: arrow keys, Home/End, outside click, Escape, focus on the checked choice.
+- `apps/web/src/bold/use-keyboard-room.ts` — tells the shell how much of the page a phone's keyboard covers.
 - `apps/web/src/bold/efforts/` — effort per chat on screen (decision 178): `/effort` labels, queries, the command, the context bar and Members controls, This chat, the agent's chats list.
 - `apps/web/src/bold/room/agent-model-query.ts` — `useAgentModel`: the agent's own model, read once for the context bar and This chat.
 - `apps/web/src/bold/efforts/effort-queries.ts` — the chat's efforts kept live by `effort.changed` (with the last `reason: model` notice), the agent's efforts, and the PUT.
@@ -352,13 +354,18 @@ likely to be the entry point for a change.
 - `apps/web/src/components/code-editor-lines.ts` — what Code adds to the shared editor: numbers, marks, going to a line, and a text that changes without moving the page.
 - `apps/web/src/data/folder-files.ts` — reading a file of a folder, its conflicts and failures in words, for Workspace, Files and Code.
 - `apps/web/src/bold/boards/BoardsPage.tsx`, `apps/web/src/bold/boards/BoardMenu.tsx`, `apps/web/src/bold/boards/BoardGone.tsx` — the page with its title; the select of boards, with New, Rename and Delete; what stands there when somebody deleted the open board.
-- `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, menu, status and panel.
-- `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row with Undo, Keys and Export, and without the panel what an agent just drew under Undo; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
+- `apps/web/src/bold/boards/OpenBoard.tsx` — one open board: joins tools, canvas, bar, menu and status.
+- `apps/web/src/bold/boards/BoardTools.tsx`, `apps/web/src/bold/boards/BoardStatus.tsx`, `apps/web/src/bold/boards/CardMenu.tsx` — the tool row with Undo, Keys and Export, and what an agent just drew under Undo; "Not connected" under the canvas; the ⋯ menu of a card with its layers.
 - `apps/web/src/bold/boards/BoardCanvas.tsx`, `apps/web/src/bold/boards/BoardItemView.tsx`, `apps/web/src/bold/boards/BoardLines.tsx`, `apps/web/src/bold/boards/BoardQuestion.tsx` — the canvas; one card with its author; the arrows; the question when two wrote, or when the card is gone.
-- `apps/web/src/bold/boards/AskToDraw.tsx`, `apps/web/src/bold/boards/draw-request.ts` — the panel that asks an agent, with what stands under it; the words of that message.
+- `apps/web/src/bold/boards/draw-request.ts` — the words of the message that asks an agent to draw, and what goes along about the chosen cards (pure).
+- `apps/web/src/bold/boards/bar/BoardBar.tsx`, `apps/web/src/bold/boards/bar/AskField.tsx`, `apps/web/src/bold/boards/bar/board-bar.css` — the bar over the canvas: who can be asked, folded or not; the field with what stands under it; their look.
+- `apps/web/src/bold/boards/bar/BoardAgentMenu.tsx`, `apps/web/src/bold/boards/bar/BoardModelMenu.tsx` — which agent, with the way to the switch of one that may not draw; its model and effort on this board, in the menu of Chats.
+- `apps/web/src/bold/boards/bar/BoardTalk.tsx`, `apps/web/src/bold/boards/bar/talk-model.ts` — the line over the bar: it works (with Stop), it asks something, its last answer; what that line says of the messages (pure).
+- `apps/web/src/bold/boards/bar/board-ask.ts` — what is typed and on its way, by board, outside the page (no React); `apps/web/src/bold/boards/bar/board-chats.ts` — the chats of a board, made at the first ask or choice of a model; `apps/web/src/bold/boards/bar/use-bar-room.ts` — how much of the canvas the bar covers.
+- `apps/web/src/bold/boards/bar/board-test-chats.ts` — scripted chats of boards for the unit tests.
 - `apps/web/src/bold/boards/board-model.ts`, `apps/web/src/bold/boards/board-copy.ts`, `apps/web/src/bold/boards/board-questions.ts`, `apps/web/src/bold/boards/board-view.ts` — what one browser knows of a board and what is drawn of it (pure): the server’s copy, one’s own waiting changes, the text being typed, the drag.
 - `apps/web/src/bold/boards/board-session.ts`, `apps/web/src/bold/boards/use-board.ts` — loading, listening, sending and catching up for one board; the same as a hook.
-- `apps/web/src/bold/boards/board-store.ts`, `apps/web/src/bold/boards/remembered.ts` — what isn’t on the server yet, kept in the tab; the board opened last and the agent asked last.
+- `apps/web/src/bold/boards/board-store.ts`, `apps/web/src/bold/boards/remembered.ts` — what isn’t on the server yet, kept in the tab; the board opened last, the agent asked last, whether the bar is folded, the answer that was closed.
 - `apps/web/src/bold/boards/board-geometry.ts`, `apps/web/src/bold/boards/use-board-pointer.ts` — edges, sizes, zoom and places (pure); dragging one card or all chosen ones, and the frame that Shift draws.
 - `apps/web/src/bold/boards/use-board-zoom.ts`, `apps/web/src/bold/boards/board-pinch.ts` — how large the board is drawn; two fingers move and zoom it around their middle (pure part with its property test).
 - `apps/web/src/bold/boards/board-size.ts`, `apps/web/src/bold/boards/BoardGrips.tsx`, `apps/web/src/bold/boards/use-board-size.ts`, `apps/web/src/bold/boards/board-grips.css` — larger and smaller by corners, sides and keys, one arithmetic for every kind, and where to press (pure); the corners as drawn; the same on the page (RT.U2-10).
@@ -373,15 +380,16 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/boards/use-board-clipboard.ts`, `apps/web/src/bold/boards/board-clip.ts` — copy, cut and paste by the browser’s own events and from the card’s menu; what is written to the clipboard and what is taken from it, checked (pure).
 - `apps/web/src/bold/boards/board-group.ts`, `apps/web/src/bold/boards/board-choice.ts`, `apps/web/src/bold/boards/use-board-choice.ts` — several cards at once: where they go and one step for all; which are chosen (pure); the same on the page.
 - `apps/web/src/bold/boards/board-layers.ts` — in which order frames are sent so that a paste keeps which lies on which (pure). `apps/web/src/bold/boards/BoardChoosing.tsx` — the row under the canvas while “Choose several” is on (RT.U2-9).
-- `apps/web/src/bold/boards/use-board-drop.ts`, `apps/web/src/bold/boards/board-sight.ts` — files dropped on the canvas; from the window to the board and back.
-- `apps/web/src/bold/boards/boards.css`, `apps/web/src/bold/boards/board-canvas.css`, `apps/web/src/bold/boards/board-images.css` — the page and its panel; canvas, cards and questions; images and those on their way.
+- `apps/web/src/bold/boards/use-board-drop.ts`, `apps/web/src/bold/boards/board-sight.ts` — files dropped on the canvas; from the window to the board and back, and what shows above the bar.
+- `apps/web/src/bold/boards/boards.css`, `apps/web/src/bold/boards/board-canvas.css`, `apps/web/src/bold/boards/board-images.css` — the page; canvas, cards and questions; images and those on their way.
 - `apps/web/src/bold/boards/board-test-server.ts`, `apps/web/src/bold/boards/board-test-undo.ts`, `apps/web/src/bold/boards/boards-test-helpers.tsx` — a scripted server of boards for unit and browser tests; its undo; the page on it. `apps/web/src/bold/boards/board-test-browser.ts` — a browser with a slow or cut connection for the tests of the session.
 - `e2e/v2-boards-page.spec.ts`, `e2e/boards-app.ts` — the page measured at six widths, dragging, fingers and a cut connection, on scripted boards.
-- `e2e/v2-boards-keys.spec.ts` — keys, the click beside an arrow, frames in frames, an agent’s run taken back with and without the panel, the list of keys and the downloaded files, on the same scripted boards (RT.U2-5).
+- `e2e/v2-boards-keys.spec.ts` — keys, the click beside an arrow, frames in frames, an agent’s run taken back, the list of keys and the downloaded files, on the same scripted boards (RT.U2-5).
 - `e2e/v2-boards-pictures.spec.ts` — images at 1440/1000/390px, dark and light: chosen, on their way, failed; the menu; 200 images measured. On scripted boards (RT.U2-8).
 - `e2e/v2-boards-several.spec.ts` — several cards by mouse, Shift and touch at 1440/1000/390px, dark and light, a cancelled upload, the order of pasted frames, and 2,000 cards measured. On scripted boards (RT.U2-9).
 - `e2e/v2-boards-size.spec.ts`, `e2e/v2-boards-size-touch.spec.ts`, `e2e/boards-size.ts` — each kind made larger and smaller with mouse and keys, no word cut, 2,000 cards measured; with a finger, and how a chosen card looks at 1440/390px, dark and light; the board and helpers for both. On scripted boards (RT.U2-10).
 - `e2e/v2-boards-images.spec.ts` — a real paste, a real drop and an agent in two windows, cards copied to another board, and the picture inside the exported files, on the real server (RT.U2-8). `e2e/boards-windows.ts` — windows, boards and pictures for it and for `v2-boards.spec.ts`.
+- `e2e/v2-boards-bar.spec.ts`, `e2e/v2-boards-bar-look.spec.ts` — the chat bar on the real server (model, talk, Stop, a request, keys); how it lies over a board at 390/1000/1440/1920px, dark and light, in every look, and by finger, on scripted boards (RT.U3-15).
 - `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — from an empty board to an exported SVG by keys alone, undo in one window while the other works, and two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
 - `apps/web/src/bold/connectors/` — the Connectors page.
 - `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: the grid, or one connector (`?connector=`) or one Hermes tool server (`?hermes=`).
@@ -811,6 +819,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/StartedBy.tsx` — trigger source card and report-back line.
 - `apps/web/src/bold/room/BoldTeamRoom-helpers.tsx` — shared fixtures, setup and DOM probes for the split BoldTeamRoom tests.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — draws the conversation: messages, topic dividers, system lines, rows where messages are missing, and the jump to a linked message.
+- `apps/web/src/bold/room/ReadsNext.tsx` — under the person's message while it waits: who reads it next.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
 - `apps/web/src/bold/room/chat-run.ts` — what a chat's loaded pages are together: one run of messages, and where some are missing (`use-message-pages.test.ts`, the merging).
@@ -898,7 +907,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/message-edit/send-edit.ts` — sending: the rewind, then the post, each with its own key and retry.
 - `apps/web/src/bold/message-edit/MessageEditBox.tsx` — the box: text, attachments, what sending replaces, buttons, every question and notice; `EditQuestion.tsx` — one question in its place.
 - `apps/web/src/bold/message-edit/use-edit-button.tsx` — the Edit button, and the question when another message is still being edited.
-- `apps/web/src/bold/message-edit/use-edit-in-view.ts` — keeps the box and its buttons in sight, above a phone's keyboard.
+- `apps/web/src/bold/message-edit/use-edit-in-view.ts` — keeps the box and its buttons in sight.
 - `apps/web/src/bold/message-edit/use-message-edits.tsx` — the edited messages in a chat's list (also once hidden) and what became of them elsewhere.
 - `apps/web/src/bold/message-edit/message-edit.css` — the box (`bold-edit-` classes) and the shell while a phone's keyboard is up.
 - `apps/web/src/bold/message-edit/edit-test-helpers.tsx` — a chat and a server for its tests; `message-edit.property.test.tsx` — any order of steps.
@@ -928,6 +937,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ComposerAttachments.tsx` — attachment tray, upload progress and Knowledge save chips.
 - `apps/web/src/routes/chat/ComposerToPicker.tsx` — recipient chips, add-person menu and plan-first toggle.
 - `apps/web/src/routes/chat/ComposerAttachControls.tsx` — file input, attach menu, voice button and command shortcuts.
+- `apps/web/src/routes/chat/SendArrow.tsx`, `apps/web/src/routes/chat/use-growing-text.ts`, `apps/web/src/routes/chat/stop-replies.ts` — the round send button's arrow, a field that grows with its text, and stopping replies: shared by the message box and the bar of a board.
 - `apps/web/src/routes/chat/ComposerSendControls.tsx` — context rings, stop and send controls.
 - `apps/web/src/routes/chat/use-composer-room.ts` — room message state, stop replies, subject and context-ring state.
 - `apps/web/src/routes/chat/use-composer-menu.ts` — command query, slash/mention suggestions and menu selection.
@@ -940,7 +950,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeterRing.tsx` — ring level, percentage helper and animated ring face.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
-- `apps/web/src/routes/chat/message-item-types.ts` — expansion and tool-part types shared by message rendering.
+- `apps/web/src/routes/chat/message-item-types.ts` — file and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
@@ -952,10 +962,15 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/named-file.ts` — which words name a file.
 - `apps/web/src/routes/chat/named-file.test.ts` — names, line numbers, and words that are no file.
 - `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
-- `apps/web/src/routes/chat/step-model.ts` — one-line steps: the verb for a tool name and where each call sits in its run (pure).
-- `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the step verb and run places.
-- `apps/web/src/routes/chat/StepHead.tsx` — the head drawn once above a run of steps (agent, working or done, count).
-- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail and the spinner (classic and bold).
+- `apps/web/src/routes/chat/step-model.ts` — the work of a reply (pure): its runs of thoughts and steps, a step's verb and how it ended, the words of the run's line.
+- `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the runs, the verbs and the words of the line.
+- `apps/web/src/routes/chat/StepRun.tsx` — a run of thoughts and steps under one line that opens and closes it (agent, working or done, count, what failed, the current step), with "Hide steps" under the last.
+- `apps/web/src/routes/chat/Thought.tsx` — one thought of a run: its first words, the whole of it when opened.
+- `apps/web/src/routes/chat/step-folds.ts` — which runs, steps and thoughts the person opened or closed, for as long as the window is open (with `step-folds.property.test.tsx`).
+- `apps/web/src/routes/chat/use-step-open.ts` — one step or thought open or not, for its `details`.
+- `apps/web/src/routes/chat/hold-place.ts` — keeps the pressed line where it is while something folds or opens.
+- `apps/web/src/routes/chat/chat-run.css` — the run's line at the top of the chat, its rail and its foot (classic and bold).
+- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows and the spinner (classic and bold).
 - `apps/web/src/routes/chat/chat-step-detail.css` — the inside of an opened step, with the change card.
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
@@ -1666,6 +1681,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/ops-storage.ts` — storage accounting and coding reserve sizing.
 - `apps/server/src/domain/exchanges/apply.ts` — re-exports the exchange turn settlement, job state and stop entry points.
 - `apps/server/src/domain/message-runs.ts` — run domain facade re-exporting turn, stream, card, completion, context and failure modules.
+- `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
+- `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
@@ -1688,7 +1705,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
 - `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
 - `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
-- `apps/server/src/domain/exchanges/step-ins.ts` — the person's message that came too late for the last turn of the work: found, and given to the lead as a turn.
+- `apps/server/src/domain/exchanges/step-ins.ts` — what a turn has read of the person's messages; one that no turn was made for (Score before RT.U3-17) goes to the lead.
+- `apps/server/src/domain/exchanges/asked-together.ts` — several agents asked in one turn: when all have ended, and the one turn that tells the asker.
+- `apps/server/src/domain/exchanges/who-works.ts` — whether work is going on in a job, and who takes a message there without a lead.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
 - `apps/server/src/domain/exchanges/lead-decision.ts` — applies the room lead's decision on a budget pause.
 - `apps/server/src/domain/exchanges/exchange-answers.ts` — answers, reviews, hand-offs and questions between agents.
@@ -1763,7 +1782,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
-- `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
+- `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
 - `apps/server/src/http/folder-files.ts` — tree, file, entries and move of a folder: the one set of file routes, for an agent's Workspace page and for Code; the check of the root.
 - `apps/server/src/http/code-guard.ts` — `codeRoutes`: every route of Code is made in it, and asks twice whether the browser is paired.
@@ -2058,6 +2077,8 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
+- `apps/server/test/http/room-talk.property.test.ts` — the person writes at any moment of sends, ends, failures, Stops, retries, restarts and deletes (made-up clock); `room-talk.test.ts` by example; `room-talk-helpers.ts` a room whose agents work until the test ends them.
+- `apps/server/test/domain/asked-together.property.test.ts` — several asked in one turn: any order of ends, caps, Stop, a lead that is gone.
 - `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold, and every 30 seconds; a deleted chat.
 - `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
@@ -2109,7 +2130,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/score-schedule.property.test.ts` — the contract's schedule of Score's jobs against the server's parser.
 - `apps/server/test/domain/work/` — tests of starting, queueing and closing work; `old-queue.ts` is the queue before RT.R5-2.
 - `apps/server/test/domain/repeating/` — their tests; `clock.property.test.ts` has the jumping clocks, crashes and two runners; `waiting.test.ts` what changes while a run waits.
-- `apps/server/test/domain/boards/` — boards: `converge.property.test.ts` (three writers, lost answers, cut connections), `undo.property.test.ts`, `changes.test.ts` (who wins, limits), `undo.test.ts` (each reason to stay), `place.property.test.ts`, `tidy.test.ts`, `reset-history.test.ts`, `images.test.ts`, `size.test.ts`, `media-kept.property.test.ts` (the real clean-up of files beside random boards); `helpers.ts` holds a browser's copy, `random.ts` the random changes.
+- `apps/server/test/domain/boards/` — boards: `board-chats.property.test.ts` (one chat for a board and an agent, its model its own), `converge.property.test.ts` (three writers, lost answers, cut connections), `undo.property.test.ts`, `changes.test.ts` (who wins, limits), `undo.test.ts` (each reason to stay), `place.property.test.ts`, `tidy.test.ts`, `reset-history.test.ts`, `images.test.ts`, `size.test.ts`, `media-kept.property.test.ts` (the real clean-up of files beside random boards); `helpers.ts` holds a browser's copy, `random.ts` the random changes.
 - `apps/server/test/score/boards-join.test.ts` — boards on a whole server in fake mode: the sample, the agent that draws, the clean-up, one boards object.
 - `apps/server/test/http/boards.test.ts` — the routes of boards: pairing, no author in a body, events, a full list.
 - `apps/server/test/http/apps.test.ts` — the routes of apps: pairing, one app for one key, the page, deleting and bringing back, today's use.
@@ -2396,6 +2417,7 @@ likely to be the entry point for a change.
 - `e2e/bold-connections-look-helpers.ts` — shared setup and journey helpers for the bold Connections, Tools and Look specs.
 - `e2e/bold-library-editor-helpers.ts` — shared library-editor navigation, note creation and zip-reading helpers.
 - `e2e/bold-library-helpers.ts` — shared bold Library navigation, note, file and zip helpers.
+- `e2e/v2-step-runs.spec.ts` — a run of 60 steps at 1440 and 390px, dark and light: folded, open, closed from the middle and from its end, while it goes on, the place kept, another page and a reload.
 - `e2e/v2-steps.spec.ts` — one-line steps in the room at 1440, 1000 and 390px, dark and light: height, ellipsis, keyboard, rail, sub-agent, reduced motion.
 - `e2e/bold-chat-quota.spec.ts` — a coding agent's direct chat: quota pill, Chat info section and `/status` (decision 186).
 - `e2e/bold-room-fixtures.ts` — contract-shaped room routes and page-opening helpers used by bold-room specs.

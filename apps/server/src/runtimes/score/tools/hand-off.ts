@@ -24,7 +24,8 @@ type Kind = ExchangeAction['action']
 
 const COMMON =
   'Use this for your current turn in a Score exchange. The action takes effect when the turn ends, and only if the turn ' +
-  'completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back); to replace a second ' +
+  'completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back), except that score_ask ' +
+  'may be called once for each of several agents: they work at the same time and all answers come back together. To replace a second ' +
   "one, pass replaces with the first action's command id. score_approve and score_send_back are only for the reviewer of " +
   'an open review.'
 const REPLY =
@@ -33,7 +34,7 @@ const DECIDE =
   'Only when Score asked you, as the lead, to decide on a paused exchange; once per exchange.'
 const WORDS: Record<Kind, string> = {
   handoff: 'Hand work on to another agent.',
-  ask: 'Ask another agent a question.',
+  ask: 'Ask another agent a question or for a piece of work. To ask several at once, call it for each of them.',
   review: 'Ask another agent to review the work.',
   approve: 'Approve the work you are reviewing.',
   send_back: 'Send reviewed work back for changes.',

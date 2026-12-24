@@ -3,7 +3,8 @@ import type { ModelRequest, ToolCall } from './types.ts'
 
 // What the made-up model of fake mode does with tools: `[fake:tool]` runs a command, `[fake:dangerous]` one that the person
 // is asked about, `[fake:lead]` leads two steps to their end (`[fake:lead-asks]`: the first of them has to ask the person),
-// `[fake:handoff] a b` hands the work from one of the two to the other, for ever, `[fake:handoff 3] a b` three times. `[fake:remember …]` keeps a note and
+// `[fake:handoff] a b` hands the work from one of the two to the other, for ever, `[fake:handoff 3] a b` three times. `[fake:ask a b c]` asks
+// them all in one turn, and each takes a while. `[fake:remember …]` keeps a note and
 // `[fake:recall]` says its notes, `[fake:skill name]` loads a skill, `[fake:delegate 3]` has three helpers run a command
 // (`[fake:delegate-asks 3]`: the first of them has to ask the person; `[fake:delegate-save 3]`: each saves a page).
 // `[fake:save coffee.html]` saves made-up files with a command, `[fake:write notes.md page.md]` reads, writes and then edits
@@ -11,7 +12,7 @@ import type { ModelRequest, ToolCall } from './types.ts'
 
 const WORDS = [
   ...(['tool', 'save', 'write', 'write-key'] as const),
-  ...(['dangerous', 'lead', 'lead-asks', 'handoff'] as const),
+  ...(['dangerous', 'lead', 'lead-asks', 'handoff', 'ask'] as const),
   ...(['remember', 'recall', 'skill', 'delegate', 'delegate-asks', 'delegate-save'] as const),
 ] as const
 export type FakeToolWord = (typeof WORDS)[number]
@@ -49,6 +50,7 @@ export function toolReply(word: FakeToolWord, input: string, request: ModelReque
       `Draft the work.${word === 'lead-asks' ? ' [fake:dangerous]' : ''}`,
     )
   if (word === 'handoff') return handOffReply(input, resultsOf(request), offered)
+  if (word === 'ask') return askReply(input, resultsOf(request), offered('score_ask'))
   const last = resultsOf(request).at(-1)
   if (word === 'write' || word === 'write-key')
     return writeReply(input, resultsOf(request).length, word === 'write-key', offered)
@@ -145,6 +147,16 @@ function handOffReply(
   const to = me === one ? two : one
   if (!to || !offered('score_handoff')) return { say: 'I can hand nothing over here.' }
   return { call: [{ name: modelName('score_handoff'), args: { to, note: `Go on. ${words}` } }] }
+}
+
+/** Asks everybody named at once. */
+function askReply(input: string, results: { ok: boolean }[], offered: boolean): FakeToolReply {
+  if (results.length > 0)
+    return { say: results.every((one) => one.ok) ? 'I asked them all.' : 'I could not ask.' }
+  const names = [...input.matchAll(/\[fake:ask ([^\]]*)\]/g)].at(-1)?.[1]?.split(' ') ?? []
+  if (!names.length || !offered) return { say: 'I can ask nobody here.' }
+  const question = 'What do you find? [fake:slow]'
+  return { call: names.map((to) => ({ name: modelName('score_ask'), args: { to, question } })) }
 }
 
 const STEP_LINE = /^- (s\d+) \[([a-z_]+)/gm

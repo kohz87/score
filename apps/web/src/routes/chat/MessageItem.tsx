@@ -1,5 +1,5 @@
 import type { AgentSummary, Message } from '@score/contract'
-import { Fragment, useState, type CSSProperties, type ReactNode } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { nestSubagentCalls } from '../../components/subagent.ts'
 import { agentTextColor } from './agent-text-color.ts'
@@ -7,11 +7,28 @@ import { MessageActions } from './MessageActions.tsx'
 import { MessagePlaceContext, useMessagePlace } from './message-files.ts'
 import { Part, partKey } from './MessageParts.tsx'
 import { StopReply } from './MessageStopReply.tsx'
-import type { Expansion, ToolPart } from './message-item-types.ts'
+import type { ToolPart } from './message-item-types.ts'
 import { ReplyStatus } from './ReplyStatus.tsx'
 import { speedLine } from './speed-format.ts'
-import { StepHead } from './StepHead.tsx'
-import { cutRunHead, stepPlaces } from './step-model.ts'
+import { StepRunView } from './StepRun.tsx'
+import { stepRuns } from './step-model.ts'
+
+/** The runs of a reply by the part each begins with. PLAN 8.7: a sub-agent's calls are drawn inside its Agent card. */
+function workOf(message: Message) {
+  const { parts } = message
+  const tools = parts.filter((part): part is ToolPart => part.kind === 'tool')
+  const { top, children } = nestSubagentCalls(tools)
+  const inside = new Set(tools.filter((tool) => !top.includes(tool)))
+  return {
+    nested: (part: ToolPart) => (part.callId && children.get(part.callId)) || [],
+    runAt: new Map(
+      stepRuns(parts, inside, message.streaming).map((run) => [
+        run.members[0]!,
+        { run, keys: run.members.map((index) => `${message.id}/${partKey(parts, index)}`) },
+      ]),
+    ),
+  }
+}
 
 export function MessageItem({
   message,
@@ -64,24 +81,32 @@ export function MessageItem({
     bold && sharedAgent
       ? ({ '--shared-color': sharedAgent.style.color } as CSSProperties)
       : undefined
-  const [expansion, setExpansion] = useState<Expansion>({ open: false, version: 0 })
   const showActions =
     !message.streaming &&
     !message.id.startsWith('pending-') &&
     !message.parts.some((part) => part.kind === 'summary')
-  const cards = message.parts.filter((part) => part.kind === 'tool').length
-  // PLAN 8.7: a sub-agent's calls are drawn inside its Agent card, not beside it.
-  const nesting = (() => {
-    const tools = message.parts.filter((part): part is ToolPart => part.kind === 'tool')
-    const { top, children } = nestSubagentCalls(tools)
-    return { children, hidden: new Set(tools.filter((tool) => !top.includes(tool))) }
-  })()
-  const places = stepPlaces(message.parts, nesting.hidden, message.streaming)
-  const cutHead = cutRunHead(message.parts, places)
+  const work = useMemo(() => workOf(message), [message])
   const stepColor = shownGlyph?.style.color
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   // Quiet figures under a finished agent reply; nothing while it is still being written.
   const speed = !you && !message.streaming ? speedLine(message.speed) : null
+  const drawPart = (index: number) => {
+    const part = message.parts[index]!
+    return (
+      <Part
+        key={partKey(message.parts, index)}
+        approvalPointerIds={approvalPointerIds}
+        nested={part.kind === 'tool' ? work.nested(part) : []}
+        part={part}
+        agents={agents}
+        message={message}
+        authorName={name}
+        readOnly={readOnly || locked}
+        previous={readOnly}
+        bold={bold}
+      />
+    )
+  }
   return (
     <article
       id={`message-${message.id}`}
@@ -122,56 +147,25 @@ export function MessageItem({
             aria-atomic="false"
             style={{ '--step-color': stepColor ?? 'var(--agent-unknown)' } as CSSProperties}
           >
-            {cards >= 3 && (
-              <button
-                type="button"
-                className="chat-expand-all"
-                onClick={() =>
-                  setExpansion((current) => ({
-                    open: current.version === 0 ? true : !current.open,
-                    version: current.version + 1,
-                  }))
-                }
-              >
-                {expansion.version > 0 && expansion.open ? 'Collapse all' : 'Expand all'}
-              </button>
-            )}
             <MessagePlaceContext value={here}>
               {message.parts.map((part, index) => {
-                if (part.kind === 'tool' && nesting.hidden.has(part)) return null
-                const place = places.get(index)
-                // The head and the part keep fixed slots under the part's own key: nothing wraps a run, so a step
-                // that stops or starts being first is not remounted and stays open.
-                return (
-                  <Fragment key={partKey(message.parts, index)}>
-                    {place?.first && (
-                      <StepHead
-                        name={shownName}
-                        color={stepColor ? agentTextColor(stepColor) : 'inherit'}
-                        place={place}
-                        cut={index === cutHead}
-                        live={message.streaming}
-                      />
-                    )}
-                    <Part
-                      approvalPointerIds={approvalPointerIds}
-                      nested={
-                        part.kind === 'tool' && part.callId
-                          ? (nesting.children.get(part.callId) ?? [])
-                          : []
-                      }
-                      place={place}
-                      part={part}
-                      agents={agents}
+                const run = work.runAt.get(index)
+                if (run)
+                  return (
+                    <StepRunView
+                      key={partKey(message.parts, index)}
                       message={message}
-                      expansion={expansion}
-                      authorName={name}
-                      readOnly={readOnly || locked}
-                      previous={readOnly}
-                      bold={bold}
-                    />
-                  </Fragment>
-                )
+                      run={run.run}
+                      keys={run.keys}
+                      nested={work.nested}
+                      name={shownName}
+                      color={stepColor ? agentTextColor(stepColor) : 'inherit'}
+                      agent={agent}
+                    >
+                      {run.run.members.map(drawPart)}
+                    </StepRunView>
+                  )
+                return part.kind === 'tool' || part.kind === 'thinking' ? null : drawPart(index)
               })}
             </MessagePlaceContext>
           </div>

@@ -1,7 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ExchangeAction } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { tellAsker } from './asked-together.ts'
 import { release } from './budget.ts'
+import { fromPerson } from './decisions.ts'
 import { stopExchanges } from './exchange-stops.ts'
 import { exchangeRow, jobRow, updateExchange } from './store.ts'
 import { leadExtensionMax, raiseTurnLimit } from './turn-limits.ts'
@@ -26,7 +28,15 @@ export function leadDecision(
     ]
   }
   if (decision?.action === 'stop_exchange')
-    return stopExchanges(sqlite, [exchangeId], `${lead} stopped it`, now).drafts
+    return [
+      ...stopExchanges(sqlite, [exchangeId], `${lead} stopped it`, now).drafts,
+      ...tellAsker(
+        sqlite,
+        exchangeId,
+        fromPerson(sqlite, { id: exchange.job_id, room_id: exchange.room_id }),
+        now,
+      ),
+    ]
   // No decision: the pause goes back to the person, and the lead isn't offered again.
   return updateExchange(sqlite, exchangeId, { decider_turn_id: null, lead_extended: 1 }, now)
 }

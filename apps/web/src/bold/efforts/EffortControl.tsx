@@ -13,6 +13,9 @@ import { useModelChoices } from '../models/use-model-choices.ts'
 import './efforts.css'
 import '../models/models.css'
 
+/** With fewer models than this all are in sight. */
+const SEARCH_FROM = 6
+
 /** Runs `/effort <args>` for an agent in this chat, from `useRunEffort` (its note and Undo come with it). */
 export type RunEffort = (agent: AgentSummary, args: string) => Promise<void>
 /** Runs `/model <args>` for an agent in this chat, from `useRunModel`. */
@@ -46,6 +49,7 @@ export function EffortChoice({
   showWhenOwn = false,
   placement = 'up',
   align = 'start',
+  onBoard = false,
 }: ChatTagState & {
   className: string
   label: string
@@ -56,6 +60,8 @@ export function EffortChoice({
   placement?: 'up' | 'down'
   /** Which edge of the button the choices line up with: a tag at the right of a panel opens leftward. */
   align?: 'start' | 'end'
+  /** In the bar of a board (RT.U3-15): the agent's own first, a field to search the models, no slash commands. */
+  onBoard?: boolean
 }) {
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState<{ part: 'effort' | 'model'; message: string | null } | null>(
@@ -67,7 +73,8 @@ export function EffortChoice({
   const menuId = useId()
   const levels = useAgentEfforts(agent.id)
   const efforts = levels.data
-  const choices = useModelChoices(agent, open ? '' : null)
+  const [search, setSearch] = useState('')
+  const choices = useModelChoices(agent, open ? search : null)
   // The choices are ready once the agent's efforts and models have answered, or the efforts read failed (the menu then says so).
   const ready = (Boolean(efforts) || levels.isError) && choices.ready
   useChoiceMenu({ open, setOpen, button, menu, ready })
@@ -102,7 +109,9 @@ export function EffortChoice({
         aria-label={label}
         aria-disabled={saving || undefined}
         onClick={() => {
-          if (!saving) setOpen((value) => !value)
+          if (saving) return
+          setSearch('')
+          setOpen((value) => !value)
         }}
       >
         {children}
@@ -115,7 +124,18 @@ export function EffortChoice({
           onKeyDown={(event) => onChoiceMenuKeyDown(event, menu.current)}
         >
           <div className="bold-me-part-title">MODEL</div>
+          {onBoard && (search || choices.models.length > SEARCH_FROM) && (
+            <input
+              type="search"
+              className="bold-me-search"
+              aria-label={`Search ${name}’s models`}
+              placeholder="Search the models"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          )}
           <ModelPartPicker
+            onBoard={onBoard}
             name={name}
             choices={choices}
             current={model}
@@ -123,6 +143,7 @@ export function EffortChoice({
           />
           <div className="bold-me-part-title">EFFORT</div>
           <EffortPicker
+            onBoard={onBoard}
             name={name}
             levels={efforts?.levels ?? null}
             own={efforts ? efforts.own : undefined}

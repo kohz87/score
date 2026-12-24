@@ -26,6 +26,7 @@ import { useChatRun } from './use-chat-run.tsx'
 import { isNewer, isSending } from '../../routes/chat/page-bound.ts'
 import { useMessageEdits } from '../message-edit/use-message-edits.tsx'
 import { RoomFilesProvider } from '../chats/RoomFilesProvider.tsx'
+import { ReadsNext } from './ReadsNext.tsx'
 import { RoomTyping } from './RoomTyping.tsx'
 import { useRoomLiveCards } from './use-room-live-cards.ts'
 import { useSubagentCards } from '../subagents/use-subagent-cards.ts'
@@ -259,6 +260,7 @@ export function RoomMessageStream({
               readOnly={readOnly}
             >
               {extras?.below}
+              <ReadsNext messageId={message.id} jobs={jobs} agents={agents} />
               {requestLines.linesAt(message.id)}
               {/* 3.24.0: a needs-you card for this message (or the end of its topic) is drawn right after it. */}
               <NeedsSlot id={slotIds.message(message.id)} />

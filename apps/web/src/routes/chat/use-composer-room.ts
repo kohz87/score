@@ -1,10 +1,9 @@
 import type { AgentSummary } from '@score/contract'
 import { skipToken, useQuery, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { apiFetch } from '../../data/api.ts'
-import { newId } from '../../data/ids.ts'
 import type { Notice, Snapshot } from './composer-types.ts'
 import { messagesQuery } from './queries.ts'
+import { stopReplies as stopThese } from './stop-replies.ts'
 
 export function useComposerRoom({
   roomId,
@@ -38,13 +37,9 @@ export function useComposerRoom({
   async function stopReplies() {
     setStopping(true)
     try {
-      await Promise.all(
-        writing.map((item) =>
-          apiFetch(
-            `rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(item.id)}/stop`,
-            { method: 'POST', headers: { 'Idempotency-Key': newId() }, body: '{}' },
-          ),
-        ),
+      await stopThese(
+        roomId,
+        writing.map(({ id }) => id),
       )
     } catch {
       setNotice({ kind: 'error', text: 'Couldn’t stop the reply. It may have just finished.' })
@@ -54,12 +49,13 @@ export function useComposerRoom({
     }
   }
 
-  // The agent the meter and /usage speak about: the first "To" chip, else whoever answered last, else the lead.
+  // The agent the meter and /usage speak about: the first "To" chip, else the lead, whose turn a message without
+  // a name is (RT.U3-17); in a room without one whoever answered last.
   const lastReplier = (items ?? []).find((item) => item.author.kind === 'agent')?.author
   const subject =
     to[0] ??
-    (lastReplier?.kind === 'agent' ? lastReplier.agentId : null) ??
-    (leadAgentId && agents.some((agent) => agent.id === leadAgentId) ? leadAgentId : null)
+    (leadAgentId && agents.some((agent) => agent.id === leadAgentId) ? leadAgentId : null) ??
+    (lastReplier?.kind === 'agent' ? lastReplier.agentId : null)
   const subjectAgent = agents.find((agent) => agent.id === subject)
   const finishedReplies = (items ?? []).filter((item) => !item.streaming).length
   // One ring per addressed agent (PLAN 5.36), or the subject when nobody is addressed.

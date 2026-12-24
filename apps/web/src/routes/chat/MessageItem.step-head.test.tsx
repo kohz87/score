@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render } from '@testing-library/react'
 import fc from 'fast-check'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
 import { MessageItem } from './MessageItem.tsx'
 import { partKey } from './MessageParts.tsx'
@@ -18,9 +18,11 @@ const tool = (name: string, more: object = {}): MessagePart =>
     ...more,
   }) as MessagePart
 const calls = (n: number) => Array.from({ length: n }, (_, i) => tool(`call-${i}`))
+const text: MessagePart = { kind: 'text', text: 'Looking now.' }
 const thought: MessagePart = { kind: 'thinking', text: 'hm' }
+let reply = 0
 const make = (parts: MessagePart[], streaming = false): Message => ({
-  id: 'reply-1',
+  id: `reply-${reply}`,
   roomId: 'general',
   author: { kind: 'agent', agentId: 'builder' },
   to: [],
@@ -40,6 +42,7 @@ const heads = () =>
 const targets = () =>
   [...document.querySelectorAll('.chat-step-target')].map((target) => target.textContent)
 
+beforeEach(() => void (reply += 1))
 afterEach(cleanup)
 
 test('a call with no arguments shows its full tool name as the target', () => {
@@ -58,15 +61,17 @@ test('property: with empty arguments the target is the full tool name', () => {
   )
 })
 
-test('the head is not announced on its own inside a streaming reply', () => {
-  show([tool('read', { status: 'running' })], true)
-  const head = document.querySelector('.chat-step-head')!
-  expect(head.closest('[aria-live="polite"]')).not.toBeNull()
-  expect(head.getAttribute('aria-live')).toBe('off')
+test('neither the head nor a step is announced inside a streaming reply; the agent’s words are', () => {
+  show([thought, tool('read', { status: 'running' }), text], true)
+  const nearest = (selector: string) =>
+    document.querySelector(selector)!.closest('[aria-live]')!.getAttribute('aria-live')
+  for (const one of ['.chat-step-head', '.chat-thinking', '.chat-tool'])
+    expect(nearest(one)).toBe('off')
+  expect(nearest('.chat-md, .chat-text')).toBe('polite')
 })
 
 test('under the cap the count is exact, and at the cap it is a floor', () => {
-  show(calls(29), true)
+  show([...calls(29), text], true)
   expect(heads()).toEqual(['builder done · 29 steps'])
   cleanup()
   show(calls(30), true)
@@ -85,7 +90,7 @@ test('nested calls count toward the cap', () => {
 })
 
 test('only the last run can have been cut', () => {
-  show([...calls(20), thought, ...calls(9), tool('last'), thought], true)
+  show([...calls(20), text, ...calls(9), tool('last'), text, thought], true)
   expect(heads()).toEqual(['builder done · 20 steps', 'builder  working · 10+ steps'])
 })
 

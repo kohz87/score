@@ -23,8 +23,9 @@ _BYTE_LIMITS = {"note": 4000, "question": 4000, "text": 8000}
 _COMMON = (
     "Use this for your current turn in a Score exchange. The capability is in this turn's instructions from Score; "
     "copy it exactly and never put it in a note. The action takes effect when the turn ends, and only if the turn "
-    "completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back); to replace a "
-    "second one, pass replaces with the first action's command id. score_approve and score_send_back are only for the "
+    "completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back), except that "
+    "score_ask may be called once for each of several agents: they work at the same time and all answers come back "
+    "together. To replace a second one, pass replaces with the first action's command id. score_approve and score_send_back are only for the "
     "reviewer of an open review. score_reply marks the answer to a question you were asked; otherwise the whole final "
     "reply is the answer."
 )
@@ -94,7 +95,8 @@ SCHEMAS = {
         "Hand work on to another agent.", ("note", _NOTE_PROP), ["to", "note"]
     ),
     "score_ask": _routing_schema(
-        "Ask another agent a question.", ("question", _QUESTION_PROP), ["to", "question"]
+        "Ask another agent a question or for a piece of work. To ask several at once, call it for each of them.",
+        ("question", _QUESTION_PROP), ["to", "question"]
     ),
     "score_review": _routing_schema(
         "Ask another agent to review the work.", ("note", _NOTE_PROP), ["to", "note"]

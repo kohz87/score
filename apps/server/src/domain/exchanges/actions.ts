@@ -15,8 +15,8 @@ import { leadExtensionMax } from './turn-limits.ts'
 import { hasCapabilityText, hashXtc } from './capability.ts'
 
 // Staging an agent's action (docs/briefs/11.0-bold.md §4.2–§4.4). A call is checked at once and answered with a
-// receipt; nothing happens until the turn completes (apply.ts). One routing action per turn; a second one must name
-// the first in `replaces`.
+// receipt; nothing happens until the turn completes (apply.ts). One routing action per turn, but questions to several
+// agents go together; any other second one must name the first in `replaces`.
 
 export const TurnSchema = z.object({
   turn_id: z.string(),
@@ -270,42 +270,57 @@ export function stageAction(
   }
   const why = whyNot(sqlite, turn, action)
   if (why) return record('refused', refusal(action, commandId, why[0], why[1]))
-  // One routing action per turn, and one reply: a later one must say which earlier one it replaces.
-  const earlier = z
+  // One routing action per turn, and one reply: a later one must say which earlier one it replaces. Questions to different
+  // agents stand beside each other.
+  const same = z
     .array(StoredSchema)
     .parse(
       sqlite
         .prepare("SELECT * FROM exchange_actions WHERE turn_id = ? AND state = 'staged'")
         .all(turn.turn_id),
     )
-    .find(
+    .filter(
       (row) => actionGroup(row.action as ExchangeAction['action']) === actionGroup(action.action),
     )
-  if (earlier) {
-    const replaces = 'replaces' in action ? action.replaces : undefined
-    if (action.action !== 'reply' && replaces !== earlier.command_id)
-      return record(
-        'refused',
-        refusal(
-          action,
-          commandId,
-          'action_limit',
-          `You already chose an action this turn (${earlier.command_id}). To change it, pass replaces: ${earlier.command_id}.`,
-        ),
-      )
+  const replaces = 'replaces' in action ? action.replaces : undefined
+  const replaced = (row: (typeof same)[number]) =>
+    action.action === 'reply' || row.command_id === replaces
+  const beside = same.filter((row) => !replaced(row))
+  const clash = beside.find(
+    (row) =>
+      row.action !== 'ask' ||
+      action.action !== 'ask' ||
+      (JSON.parse(row.args) as { to: string }).to === action.to,
+  )
+  if (clash) {
+    const what =
+      clash.action === 'ask' && action.action === 'ask'
+        ? `You already ask ${action.to} something this turn`
+        : 'You already chose an action this turn'
+    const how =
+      beside.length === 1
+        ? `To change it, pass replaces: ${clash.command_id}.`
+        : 'Several questions can go together, but nothing else beside them.'
+    return record(
+      'refused',
+      refusal(action, commandId, 'action_limit', `${what} (${clash.command_id}). ${how}`),
+    )
+  }
+  for (const row of same.filter(replaced))
     sqlite
       .prepare(
         "UPDATE exchange_actions SET state = 'replaced' WHERE turn_id = ? AND command_id = ?",
       )
-      .run(turn.turn_id, earlier.command_id)
-  }
+      .run(turn.turn_id, row.command_id)
   return record(
     'staged',
     ExchangeReceiptSchema.parse({
       status: 'staged',
       commandId,
       action: action.action,
-      message: plainReceipt(sqlite, turn, action),
+      message:
+        plainReceipt(sqlite, turn, action) +
+        (beside.length > 0 ? ' All answers come to you together.' : ''),
     }),
   )
 }

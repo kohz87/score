@@ -154,10 +154,7 @@ test('Undo still knows one’s own acts after another page was open', async () =
   await waitFor(() => expect(board.copy.items.size).toBe(2))
 })
 
-test('what an agent just drew has a button of its own, for a minute', async () => {
-  vi.stubGlobal('matchMedia', () => ({
-    ...{ matches: false, addEventListener() {}, removeEventListener() {} },
-  }))
+test('what an agent just drew has a button with Undo, for a minute, and the focus goes to the board', async () => {
   await openBoards([board])
   expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
   vi.useFakeTimers()
@@ -165,32 +162,6 @@ test('what an agent just drew has a button of its own, for a minute', async () =
     for (const x of [0, 200])
       board.act({ type: 'add', item: testCard({ x, y: 400 }) }, agentOf('designer'), 'run-1')
   }
-  act(draw)
-  act(() => void vi.advanceTimersByTime(59_000))
-  expect(button('Undo what designer drew')).toBeDefined()
-  act(() => void vi.advanceTimersByTime(1_000))
-  expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
-  act(draw)
-  vi.useRealTimers()
-  expect(board.copy.items.size).toBe(6)
-  fireEvent.click(button('Undo what designer drew'))
-  await waitFor(() => expect(board.copy.items.size).toBe(2))
-  expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
-})
-
-test('without the panel the button stands with Undo, for the same minute, and the focus goes to the board', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    ...{
-      matches: query === '(max-width: 1180px)',
-      addEventListener() {},
-      removeEventListener() {},
-    },
-  }))
-  await openBoards([board])
-  expect(screen.queryByText('Ask an agent to draw')).toBeNull()
-  vi.useFakeTimers()
-  const draw = () =>
-    board.act({ type: 'add', item: testCard({ y: 400 }) }, agentOf('designer'), 'run-1')
   act(() => void draw())
   act(() => void vi.advanceTimersByTime(59_000))
   expect(button('Undo').parentElement!.contains(button('Undo what designer drew'))).toBe(true)
@@ -198,6 +169,7 @@ test('without the panel the button stands with Undo, for the same minute, and th
   expect(screen.queryByRole('button', { name: /^Undo what/ })).toBeNull()
   act(() => void draw())
   vi.useRealTimers()
+  expect(board.copy.items.size).toBe(6)
   fireEvent.click(button('Undo what designer drew'))
   expect(document.activeElement).toBe(canvas())
   await waitFor(() => expect(board.copy.items.size).toBe(2))

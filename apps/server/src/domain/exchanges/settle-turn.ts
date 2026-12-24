@@ -7,6 +7,7 @@ import type { MessageRun } from '../message-runs.ts'
 import { parseMessage } from '../parse.ts'
 import { actionGroup, redactSettledActions, roomMembers, stageAction, turnById } from './actions.ts'
 import { parseScoreAction } from './action-block.ts'
+import { tellAsker } from './asked-together.ts'
 import { answerExchange, route } from './exchange-answers.ts'
 import { makeGive } from './give.ts'
 import { jobState } from './job-state.ts'
@@ -83,19 +84,19 @@ export function settleExchangeTurn(
 
   if (coding && status === 'completed') {
     const block = parseScoreAction(reply)
-    if (block.kind === 'action') {
-      const receipt = stageAction(
-        sqlite,
-        { turn, commandId: 'block', action: block.action, channel: 'block' },
-        now,
-      )
+    const wanted =
+      block.kind === 'action' ? [block.action] : block.kind === 'asks' ? block.asks : []
+    for (const [i, action] of wanted.entries()) {
+      const commandId = i === 0 ? 'block' : `block-${i + 1}`
+      const receipt = stageAction(sqlite, { turn, commandId, action, channel: 'block' }, now)
       if (receipt.status === 'refused')
         notices.push({
           kind: 'notice',
           code: 'action_ignored',
           text: `Score ignored this reply's action: ${receipt.message}`,
         })
-    } else if (block.kind === 'invalid')
+    }
+    if (block.kind === 'invalid')
       notices.push({ kind: 'notice', code: 'action_ignored', text: block.notice })
   }
 
@@ -112,6 +113,14 @@ export function settleExchangeTurn(
     giveUnreadStepIn(sqlite, { id: jobId, roomId, agents }, { turnId, agentId: me }, now)?.drafts ??
     []
   const give = makeGive(sqlite, { ...mapping, agentId: me, messageId, jobId }, drafts, now)
+  // One of several questions of a turn has ended: its asker goes on once the others have too.
+  const tell = () => {
+    if (exchange?.kind !== 'ask' || exchange.to_agent_id !== me) return []
+    // A turn that never began has no reply stored yet.
+    const replied = sqlite.prepare('SELECT 1 FROM messages WHERE id = ?').get(messageId)
+    const after = replied ? messageId : mapping.parent_message_id
+    return tellAsker(sqlite, exchange.id, { ...mapping, agentId: me, messageId: after }, now)
+  }
 
   // The room lead's turn deciding a budget pause ("Let lead decide").
   const decided = sqlite
@@ -163,7 +172,10 @@ export function settleExchangeTurn(
           now,
           `${me}'s turn ${why}`,
         ),
+        ...tell(),
       )
+    // Whatever way a turn ends, what the person wrote goes on, unless they stopped it.
+    if (why === 'failed') drafts.push(...unread())
     drafts.push(
       ...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now),
     )
@@ -175,7 +187,7 @@ export function settleExchangeTurn(
 
   // 1. The exchange this turn worked in, from the side of whoever it was opened to.
   if (exchange && exchange.to_agent_id === me && exchange.state === 'live')
-    drafts.push(...answerExchange(sqlite, exchange, routing, marked, reply, give, now))
+    drafts.push(...answerExchange(sqlite, exchange, routing, marked, reply, give, now), ...tell())
   else if (
     exchange?.kind === 'review' &&
     exchange.from_agent_id === me &&
@@ -194,17 +206,14 @@ export function settleExchangeTurn(
       ),
     )
 
-  // 2. The routing action, unless it was the verdict handled above; against the exchange as step 1 left it.
+  // 2. The routing action, unless it was the verdict handled above; against the exchange as step 1 left it. Only questions
+  // come several at a time: they start together.
   const current = exchange ? exchangeRow(sqlite, exchange.id) : null
   let routed: string | null = null
-  if (routing?.action === 'handoff' || routing?.action === 'ask' || routing?.action === 'review') {
-    const sent = route(
-      sqlite,
-      { me, jobId, turnId: mapping.turn_id, exchange: current },
-      routing,
-      give,
-      now,
-    )
+  for (const { args } of actions) {
+    if (args.action !== 'handoff' && args.action !== 'ask' && args.action !== 'review') continue
+    const from = { me, jobId, turnId: mapping.turn_id, exchange: current }
+    const sent = route(sqlite, from, args, give, now)
     drafts.push(...sent.drafts)
     routed = sent.exchangeId
   }

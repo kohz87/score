@@ -30,6 +30,12 @@ export async function windowOn(
   await expect(page.locator('.board-canvas')).toBeVisible()
   return page
 }
+/** The bar of this window asks this agent. */
+export async function askFor(page: Page, name: string) {
+  await page.getByRole('button', { name: /^(Agent: .*Change|Choose an agent)$/ }).click()
+  await page.getByRole('menuitemradio', { name, exact: true }).click()
+  await expect(page.getByRole('button', { name: `Ask ${name}`, exact: true })).toBeVisible()
+}
 export async function onServer(page: Page, id: string): Promise<Board> {
   return BoardSchema.parse(await (await page.request.get(`/api/boards/${id}`)).json())
 }

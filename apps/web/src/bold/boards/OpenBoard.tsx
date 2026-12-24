@@ -2,8 +2,8 @@ import type { AgentSummary } from '@score/contract'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { newId } from '../../data/ids.ts'
-import { useMediaQuery } from '../../data/use-media.ts'
-import { AskToDraw } from './AskToDraw.tsx'
+import { askOf } from './bar/board-ask.ts'
+import { BoardBar } from './bar/BoardBar.tsx'
 import { clipOf, fits, freshClip, middleOf, noteOf, TEXT_CUT, TOO_MANY } from './board-clip.ts'
 import type { Clip, Pasted } from './board-clip.ts'
 import { covers, linkNear, newCard, ZOOM, zoomed } from './board-geometry.ts'
@@ -15,7 +15,7 @@ import { BoardChoosing } from './BoardChoosing.tsx'
 import { BoardGone } from './BoardGone.tsx'
 import { BoardStatus } from './BoardStatus.tsx'
 import { BoardTools, EXPORT_BUTTON, KEYS_BUTTON } from './BoardTools.tsx'
-import { middleOfSight, sightOf } from './board-sight.ts'
+import { middleOfSight, sightOf, STAGE } from './board-sight.ts'
 import { ImageChooser } from './BoardUploads.tsx'
 import { joinedWords } from './board-words.ts'
 import { CardMenu } from './CardMenu.tsx'
@@ -29,14 +29,13 @@ import { useBoardDrop } from './use-board-drop.ts'
 import { useBoardFit } from './use-board-fit.ts'
 import { useBoardImages } from './use-board-images.ts'
 import { useBoardKeys } from './use-board-keys.ts'
-import { NO_LIST } from '../bold-shell-model.ts'
 import { focusBack } from '../move-from-hermes/MoveFrame.tsx'
 import { useBoard } from './use-board.ts'
 import { useBoardPointer } from './use-board-pointer.ts'
 import { useBoardSize } from './use-board-size.ts'
 import { useBoardZoom } from './use-board-zoom.ts'
 
-/** One board: tools, canvas and the panel beside it. Its `key` is the board's id. */
+/** One board: tools, canvas and the bar over it. Its `key` is the board's id. */
 export function OpenBoard({
   boardId,
   name,
@@ -55,7 +54,6 @@ export function OpenBoard({
   const [exporting, setExporting] = useState(false)
   /** The list of the keys is open; the focus goes back to where it was opened. */
   const [listing, setListing] = useState<typeof KEYS_BUTTON | typeof CANVAS | null>(null)
-  const noPanel = useMediaQuery(NO_LIST)
   /** For a screen reader; the same words said twice are heard twice. */
   const [said, setSaid] = useState({ words: '', nth: 0 })
   const say = useCallback((words: string) => setSaid(({ nth }) => ({ words, nth: nth + 1 })), [])
@@ -263,7 +261,7 @@ export function OpenBoard({
     },
   })
 
-  if (phase === 'deleted') return <BoardGone model={model} />
+  if (phase === 'deleted') return <BoardGone model={model} asked={askOf(boardId).now().text} />
   if (!model || !view)
     return (
       <div className="board-note">
@@ -281,7 +279,7 @@ export function OpenBoard({
       <button
         key={runId}
         type="button"
-        className={noPanel ? 'board-tool' : 'btn ghost'}
+        className="board-tool"
         onClick={() => {
           session.undoRun(runId, () => say('Undone.'))
           // The button goes now.
@@ -310,10 +308,10 @@ export function OpenBoard({
         onKeys={() => setListing(KEYS_BUTTON)}
         onExport={() => setExporting(true)}
       >
-        {noPanel && drawn.length > 0 && <span className="board-drawn">{drawn}</span>}
+        {drawn.length > 0 && <span className="board-drawn">{drawn}</span>}
       </BoardTools>
-      <div className="board-cols">
-        <div className="board-work">
+      <div className="board-work">
+        <div className={STAGE}>
           <BoardCanvas
             model={model}
             view={view}
@@ -354,47 +352,52 @@ export function OpenBoard({
               Nothing here yet. Add a sticky, paste an image, or ask an agent to draw.
             </p>
           )}
-          {menu !== null && choice.ids.has(menu.id) && (
-            <CardMenu
-              key={menu.id}
-              cardId={menu.id}
-              count={choice.ids.size}
-              image={view.byId.get(menu.id)?.image !== undefined}
-              back={menu.byKey ? scroller : undefined}
-              onEdit={() => edit(menu.id)}
-              onLayer={(to) => {
-                session.act((now) => acted(now, { type: 'layer', id: menu.id, to }))
-                say(to === 'front' ? 'Brought to the front.' : 'Sent to the back.')
-              }}
-              onSeveral={choice.taps ? undefined : () => choice.setTaps(true)}
-              onCopy={clipboard.copy}
-              onPaste={() => {
-                const { x, y, w, h } = view.byId.get(menu.id)!
-                void clipboard.paste({ x: x + w / 2 + 40, y: y + h / 2 + 40 })
-              }}
-              onDuplicate={duplicate}
-              onDelete={remove}
-              onClose={closeMenu}
-            />
-          )}
-          {choice.taps && (
-            <BoardChoosing
-              count={choice.ids.size}
-              onDone={() => {
-                choice.setTaps(false)
-                scroller.current?.focus({ preventScroll: true })
-              }}
-            />
-          )}
-          <BoardStatus
-            connected={connected}
-            waiting={unsentOf(model)}
-            error={error}
-            notice={model.notice}
-            onNotice={() => session.act((now) => ({ ...now, notice: null }))}
+          <BoardBar
+            board={{ id: boardId, name }}
+            chosen={[...choice.ids].flatMap((id) => view.byId.get(id) ?? [])}
+            say={say}
+            onLeave={() => scroller.current?.focus({ preventScroll: true })}
           />
         </div>
-        <AskToDraw board={{ id: boardId, name }}>{drawn}</AskToDraw>
+        {menu !== null && choice.ids.has(menu.id) && (
+          <CardMenu
+            key={menu.id}
+            cardId={menu.id}
+            count={choice.ids.size}
+            image={view.byId.get(menu.id)?.image !== undefined}
+            back={menu.byKey ? scroller : undefined}
+            onEdit={() => edit(menu.id)}
+            onLayer={(to) => {
+              session.act((now) => acted(now, { type: 'layer', id: menu.id, to }))
+              say(to === 'front' ? 'Brought to the front.' : 'Sent to the back.')
+            }}
+            onSeveral={choice.taps ? undefined : () => choice.setTaps(true)}
+            onCopy={clipboard.copy}
+            onPaste={() => {
+              const { x, y, w, h } = view.byId.get(menu.id)!
+              void clipboard.paste({ x: x + w / 2 + 40, y: y + h / 2 + 40 })
+            }}
+            onDuplicate={duplicate}
+            onDelete={remove}
+            onClose={closeMenu}
+          />
+        )}
+        {choice.taps && (
+          <BoardChoosing
+            count={choice.ids.size}
+            onDone={() => {
+              choice.setTaps(false)
+              scroller.current?.focus({ preventScroll: true })
+            }}
+          />
+        )}
+        <BoardStatus
+          connected={connected}
+          waiting={unsentOf(model)}
+          error={error}
+          notice={model.notice}
+          onNotice={() => session.act((now) => ({ ...now, notice: null }))}
+        />
       </div>
       <ImageChooser field={chooser} onFiles={(files) => addImages(files, null)} />
       <p className="bold-sr-only" role="status">

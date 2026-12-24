@@ -24,13 +24,14 @@ const agentPath = (agentId: string) => `agents/${encodeURIComponent(agentId)}/ch
 export type RoomModels = Omit<ChatModelsResponse, 'asOfSeq'>
 
 /**
- * One chat's models, kept live by `model.changed` (decision 182). The GET has no stream position of its own use, so a
+ * One chat's models, kept live by `model.changed` (decision 182). Null: a chat that isn't made yet has none. The GET has no stream position of its own use, so a
  * replayed event only sets an agent's model to what it says, and replaying in order ends on the newest one.
  */
-export function roomModelsQuery(roomId: string) {
+export function roomModelsQuery(roomId: string | null) {
   return defineStreamQuery<RoomModels>({
     key: ['bold', 'models', 'room', roomId],
     async fetch(signal) {
+      if (roomId === null) return { asOfSeq: 0, data: { items: [] } }
       const { asOfSeq, items } = ChatModelsResponseSchema.parse(
         await apiFetch(roomPath(roomId), { signal }),
       )
@@ -40,7 +41,7 @@ export function roomModelsQuery(roomId: string) {
     reduce(data, event) {
       if (event.type !== 'model.changed') return data
       const change = ModelChangedSchema.parse(event.data)
-      if (change.roomId !== roomId) return data
+      if (roomId === null || change.roomId !== roomId) return data
       const others = data.items.filter((item) => item.agentId !== change.agentId)
       if (change.model === null) return { items: others }
       const known = data.items.find((item) => item.agentId === change.agentId)
@@ -56,7 +57,7 @@ export function roomModelsQuery(roomId: string) {
   })
 }
 
-export function useRoomModels(roomId: string) {
+export function useRoomModels(roomId: string | null) {
   return useStreamQuery(roomModelsQuery(roomId)).data ?? { items: [] }
 }
 

@@ -43,7 +43,7 @@ export function BoardTools({
   onZoom: (zoom: number) => void
   onKeys: () => void
   onExport: () => void
-  /** What stands with Undo: what agents have just drawn, where there is no panel for it. */
+  /** What stands with Undo: what agents have just drawn. */
   children?: ReactNode
 }) {
   return (
