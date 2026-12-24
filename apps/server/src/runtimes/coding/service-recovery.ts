@@ -1,5 +1,6 @@
 import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { z } from 'zod'
+import { endLeftProgramTools } from '../../domain/open-tools.ts'
 import { CodingRuntimeStops } from './service-stops.ts'
 import { ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
 import { newTranslation } from './translate.ts'
@@ -63,6 +64,7 @@ export class CodingRuntime extends CodingRuntimeStops {
         ...(unresolved.has(row.id) ? { group: 'unconfirmed' as const } : {}),
       })
     }
+    db.tx((sqlite) => endLeftProgramTools(sqlite, new Date().toISOString()))
     // Launches whose end is proven but whose run was already terminal (a crash between the result and `settled`).
     if (recovered && unit)
       for (const launch of recovered.launches)

@@ -36,3 +36,14 @@ test('a step of a Score agent reads "ok" only when the server said ok', () => {
   // A program's step without a report counts as done, as before.
   expect(stepEnd(step('running'), false, false)).toBe('ok')
 })
+
+test('NEW R3-12j: a program’s step that was cut off with its turn may have finished; one that failed has failed', () => {
+  for (const words of [
+    'The turn ended; whether this finished is unknown',
+    'Stopped; whether this finished is unknown',
+    'Score restarted; whether this finished is unknown',
+  ])
+    expect(stepEnd(step('error', words), false, false)).toBe('unknown')
+  expect(stepEnd(step('error', 'exit 1'), false, false)).toBe('error')
+  expect(stepEnd(step('error', "The person didn't allow this."), false, false)).toBe('error')
+})

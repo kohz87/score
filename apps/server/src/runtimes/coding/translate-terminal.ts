@@ -1,6 +1,7 @@
 import { endRunningSubagentsOf } from '../../domain/subagent-rows.ts'
 import { keepCodingTokens } from '../../domain/coding-tokens.ts'
 import { completeRunMessage } from '../../domain/message-runs.ts'
+import { endProgramTools } from '../../domain/open-tools.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
@@ -48,6 +49,8 @@ export function terminalObservation(
       }
       // The CLI's own time to first token beats Score's measurement.
       if (usage?.ttftMs !== undefined) applyCliTtft(sqlite, runId, usage.ttftMs, now)
+      // Before the reply is completed: it shows them.
+      endProgramTools(sqlite, runId, info.status, now)
       // Stop ends a subagent with no word from it. Nothing of this run is still working.
       const stoppedSubagents = translation.subagentJobId
         ? endRunningSubagentsOf(sqlite, translation.subagentJobId, agentId, now)
