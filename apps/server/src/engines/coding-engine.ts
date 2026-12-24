@@ -8,8 +8,9 @@ export function codingEngine(coding: CodingRuntime): AgentEngine {
     agents: () => coding.details(),
     startRun: (req) => coding.startRun(req),
     stopRun: (req) => coding.stopRun(req),
-    // Its access level is fixed per agent: it never waits for a decision or an answer.
-    deliverDecision: () => Promise.resolve('not_pending'),
+    // Claude Code asks before what its level doesn't allow (RT.CC-11); it has no question of another kind.
+    deliverDecision: ({ approvalId, runId, requestId, choice }) =>
+      Promise.resolve(coding.decide({ approvalId, runId, requestId, choice })),
     answerQuestion: () => Promise.resolve('not_pending'),
     // It has no history to rewind: the room hides the messages in Score, and the program's session for this room is dropped,
     // so its next turn starts fresh instead of remembering what was undone.

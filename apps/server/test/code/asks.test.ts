@@ -243,7 +243,9 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
   expect(naming(/['"`][^'"`\n]*\/asks(?:\.ts)?['"`]/)).toEqual([
     ...['code/command.ts', 'code/remote/push-pull.ts'],
     // The made-up remote of fake mode, and the one place that joins the parts of Code.
-    ...['fake/samples/code/remote.ts', routes, 'start-server-code.ts'],
+    ...['fake/samples/code/remote.ts', routes],
+    // Another folder of that name: what Claude Code asks (RT.CC-11).
+    ...['runtimes/coding/service-asks.ts', 'start-server-code.ts'],
   ])
   expect(naming(/['"`][^'"`\n]*(?:code|\.)\/command(?:\.ts)?['"`]/)).toEqual([
     ...[routes, 'start-server-code.ts'],

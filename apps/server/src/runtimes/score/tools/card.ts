@@ -228,7 +228,7 @@ const SYNTAX = /\$\(|[`|;&<>\n]|\\u\{/
 const NESTED = /<<|\$[('{]|`/
 
 /** Where the hidden parts are in the real text; null when that can't be said in exactly one way. */
-function hiddenParts(real: string, redacted: string): [number, number][] | null {
+export function hiddenParts(real: string, redacted: string): [number, number][] | null {
   if (real.includes(MARK)) return null
   const parts = redacted.split(MARK)
   const first = parts.shift()!
@@ -339,12 +339,14 @@ export function shownCompletely(
   call: CheckedCall,
   redact: (text: string) => string,
   check: CommandCheck | null,
+  /** More than a row of the approvals holds, for a card whose text is kept elsewhere (RT.CC-11). */
+  maxBytes: number = CARD_MAX_BYTES,
 ): Shown {
   const real = callText(call)
   const redacted = redact(real)
   const text = escapeUnseen(redacted)
   // Measured as `redactBounded` cuts, so what passes is stored whole.
-  if (Buffer.byteLength(text) > CARD_MAX_BYTES) return { ok: false, why: 'too_long' }
+  if (Buffer.byteLength(text) > maxBytes) return { ok: false, why: 'too_long' }
   const hidden = hiddenParts(real, redacted)
   // The row's own redacting must find nothing more in the escaped text.
   if (!hidden || redact(text) !== text) return { ok: false, why: 'hidden_text' }

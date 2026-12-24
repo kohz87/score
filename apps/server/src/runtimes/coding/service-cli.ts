@@ -143,16 +143,35 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     ]
   }
 
+  /**
+   * What no program may change, beside `denyPaths` (RT.CC-11). `settings`: Claude Code's own, which it has to read. `folders`:
+   * what else the policy keeps every workspace out of. Not in `denyPaths`, which is a part of what was approved for a worker.
+   */
+  protected denyWrites(): { folders: string[]; settings: string[] } {
+    const { home, alsoForbidden = [] } = this.deps.policy
+    const env = this.deps.locator.childEnv()
+    const own = [join(home, '.claude'), env['CLAUDE_CONFIG_DIR'] ?? ''].filter(Boolean)
+    const others = [...alsoForbidden, env['CODEX_HOME'] ?? ''].filter(Boolean)
+    return {
+      folders: inBothForms(others.filter((folder) => !own.includes(folder))),
+      settings: inBothForms([...own, join(home, '.claude.json')]),
+    }
+  }
+
   /** Folders the policy keeps off limits, in lexical and resolved form. */
   protected denyPaths(): string[] {
-    return this.deps.policy.forbidden.flatMap((folder) => {
-      const forms = [resolve(folder)]
-      try {
-        forms.push(realpathSync(folder))
-      } catch {
-        // not created yet: only the lexical form exists
-      }
-      return forms
-    })
+    return inBothForms(this.deps.policy.forbidden)
   }
+}
+
+function inBothForms(paths: readonly string[]): string[] {
+  return paths.flatMap((path) => {
+    const lexical = resolve(path)
+    try {
+      return [lexical, realpathSync(path)]
+    } catch {
+      // not created yet: only the lexical form exists
+      return [lexical]
+    }
+  })
 }

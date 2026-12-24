@@ -1180,6 +1180,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
+- `apps/web/src/routes/chat/score-approval-program.test.tsx` — the card of a question of Claude Code, and the words for its access levels (RT.CC-11).
 - `apps/web/src/routes/chat/step-end.test.ts` — how a Score agent's step ended: refused, may have finished, never a guessed "ok".
 - `apps/web/src/routes/team/turned-off.ts` — whether a coding agent's tool is turned off, and the server's sentence.
 - `apps/web/src/bold/room/turned-off-choices.test.tsx`, `apps/web/src/routes/workflows/engine-off-texts.test.tsx` — turned-off agents are not offered; refused coding steps name their own engine.
@@ -2016,10 +2017,25 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-views.ts` — agent views/details, quota readings and model listings.
 - `apps/server/src/runtimes/coding/service-workers.ts` — coding-worker facts, reports and policy checks.
 - `apps/server/src/runtimes/coding/service-delivery.ts` — durable terminal-result delivery and retry.
-- `apps/server/src/runtimes/coding/service-launch.ts` — room/job helpers, run wrapper and unit/process launch attempts.
+- `apps/server/src/runtimes/coding/service-launch.ts` — room/job helpers, run wrapper, `requestStop` and unit/process launch attempts.
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
+- `apps/server/src/runtimes/coding/service-asks.ts` — which turns may ask the person, the program's version check for it, and Stop and answers for a question (RT.CC-11).
+- `apps/server/src/runtimes/coding/asks/` — Claude Code's permission questions as approvals of Score (RT.CC-11).
+- `apps/server/src/runtimes/coding/asks/ask-bridge.mjs` — the small MCP server that Claude Code starts itself; it passes a question on and waits. Node only, no import of Score.
+- `apps/server/src/runtimes/coding/asks/ask-socket.ts` — the private socket of the bridge: one token for one launch, one connection.
+- `apps/server/src/runtimes/coding/asks/ask-session.ts` — what may be said on that socket, and its limits.
+- `apps/server/src/runtimes/coding/asks/question.ts` — judges one question: refused, or what its card shows, warns of and what "always" covers; web pages.
+- `apps/server/src/runtimes/coding/asks/judge-command.ts`, `judge-file.ts`, `judge-tool.ts` — the same for whatever runs a command, for files that are written, and for every other tool, known or not.
+- `apps/server/src/runtimes/coding/asks/question-types.ts` — what they share: the question, its card, its keys, the sentences.
+- `apps/server/src/runtimes/coding/asks/shown.ts` — a text with its keys hidden, or null when more than a key would be hidden.
+- `apps/server/src/runtimes/coding/asks/scripts.ts` — whether a command runs files the agent can change: then there is no "always".
+- `apps/server/src/runtimes/coding/asks/files.ts` — where a path leads and what stands in a script, read from the disk.
+- `apps/server/src/runtimes/coding/asks/protected.ts` — the files Score keeps from every agent and the settings none may write, found in paths and in commands.
+- `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).
+- `apps/server/src/runtimes/coding/asks/asks.ts` — `CodingAsks`: from a question to its one answer.
+- `apps/server/src/runtimes/coding/asks/turn-clock.ts` — a turn's time, which stands still while a question waits.
 - `apps/server/src/runtimes/coding/service-recovery.ts` — restart recovery, shutdown and the final `CodingRuntime` class.
 - `apps/server/src/runtimes/coding/claude.ts` — public Claude Code driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/claude-schemas.ts` — Claude Code stream-json schemas and ignore lists.
@@ -2230,6 +2246,11 @@ likely to be the entry point for a change.
 - `apps/server/test/http/shares-helpers.ts` — shared shares test setup, security password, room/message factories and public page helpers.
 - `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
+- `apps/server/test/runtimes/coding-asks.test.ts`, `coding-units-runtime-asks.test.ts` — Claude Code's questions through the whole app, started directly and as a unit (RT.CC-11); setup in `coding-asks-helpers.ts`.
+- `apps/server/test/runtimes/coding-asks.property.test.ts`, `coding-ask-socket.property.test.ts`, `coding-ask-question.property.test.ts` — any order of questions, answers and ends; hostile input on the socket; what a card shows and what is never asked.
+- `apps/server/test/runtimes/coding-ask-hidden.property.test.ts`, `coding-ask-guards.property.test.ts` — no code behind something like a key; settings, unknown tools, folders below, scripts; setup in `coding-ask-question-helpers.ts`.
+- `apps/server/test/runtimes/coding-asks-waits.test.ts` — places and notes while cards wait, scripts that change, the end of "always".
+- `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
 - `apps/server/test/runtimes/coding-quiet.property.test.ts` — any order of records, steps, silence, Stop and restart: since when a program is silent (RT.CC-10).
@@ -2435,6 +2456,7 @@ likely to be the entry point for a change.
 - `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude` and `codex` (RT.CC-5).
 - `scripts/past-programs-static.test.mjs` — a program that left Score is named in one source file and in the tests of old homes (RT.CC-10).
 - `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
+- `e2e/score-claude-code-asks.spec.ts` — Claude Code's questions as cards: Approve, Don’t, several at once, a long file, the bell, Stop, on a phone too (RT.CC-11).
 - `e2e/engines-off.spec.ts` — how an agent of a coding tool this version doesn’t start (OpenCode) looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.

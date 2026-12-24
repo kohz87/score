@@ -16,6 +16,7 @@ import {
 } from '../../domain/versions.ts'
 import { HttpError } from '../../errors.ts'
 import type { RoomRouteDeps } from './context.ts'
+import { endGrantsOfJob } from '../../runtimes/coding/asks/store.ts'
 import { rewinding } from './rewind-guard.ts'
 import { ParamsSchema } from './route-schemas.ts'
 
@@ -159,6 +160,10 @@ export function registerRewindRoutes(app: FastifyInstance, deps: RoomRouteDeps):
           // Re-checked inside the transaction: new work may have been queued while Hermes was being asked.
           const again = rewindScope(sqlite, roomId, anchor)
           if (again.blocked) throw new HttpError(409, 'conflict', again.blocked)
+          // What a program was allowed for the job may have been a part of what is taken back (RT.CC-11).
+          const jobId = jobOfMessage(sqlite, anchor)
+          if (jobId)
+            for (const { agentId } of scope.agents) endGrantsOfJob(sqlite, agentId, jobId, now)
           created = createVersion(
             sqlite,
             {

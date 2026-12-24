@@ -13,7 +13,8 @@ import type { UnitBackend } from './unit-backend.ts'
 
 export interface CodingRuntimeDeps {
   db: ScoreDb
-  ingest: Pick<Ingest, 'submit'>
+  /** `onCommitted`: without it no program asks the person anything. */
+  ingest: Pick<Ingest, 'submit'> & Partial<Pick<Ingest, 'onCommitted'>>
   locator: CliLocator
   /** Score's home: per-agent settings files live under `<home>/coding/<agent>/`. */
   home: string
@@ -21,6 +22,10 @@ export interface CodingRuntimeDeps {
   policy: RootPolicy
   onError?: (error: unknown) => void
   maxTurnMs?: number
+  /** Test seam: how long questions wait (RT.CC-11). */
+  askTimes?: { waitMs?: number; turnWaitMs?: number; graceMs?: number }
+  /** Where the line for questions is made; absent: the user's runtime folder. */
+  askDir?: string
   graceMs?: number
   /** First wait before a failed terminal result is saved again (doubles each time). */
   terminalRetryMs?: number
@@ -86,6 +91,18 @@ export interface ActiveRun {
   jobId?: string
   /** Decision 178: this chat's effort for the agent, over its own. */
   effort?: string
+  /** A step of an orchestration or workflow, whoever started that: nobody sits at it. */
+  unattended?: boolean
+  /** This version of the program can't ask the way Score knows. */
+  cantAsk?: boolean
+  /** A question of it waits for the person now. */
+  asking?: boolean
+  /** It has its place, or needs none any more. */
+  begun?: boolean
+  /** What its chat was last told of what it waits for. */
+  told?: string | null
+  /** Nothing of the turn is allowed any more, and its clock stops. */
+  endAsks?: () => void
   /** Set once the process (or unit) exists. */
   process?: { stop(reason?: StopReason): void }
   /** Stop asked while the turn was still waiting for the agent's previous turn. */

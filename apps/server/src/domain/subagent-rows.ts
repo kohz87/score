@@ -38,7 +38,8 @@ const asView = (sqlite: DatabaseSync, row: z.infer<typeof RowSchema>): SubagentR
     tokens: row.tokens,
   })
 
-const rowEvent = (sqlite: DatabaseSync, id: string): DomainEventDraft[] => {
+/** The row as it is now, for whoever changed what it is told from. */
+export const subagentDraft = (sqlite: DatabaseSync, id: string): DomainEventDraft[] => {
   const row = sqlite.prepare('SELECT * FROM subagents WHERE id = ?').get(id)
   return row === undefined
     ? []
@@ -56,7 +57,7 @@ export function startSubagent(
        ON CONFLICT (id) DO NOTHING`,
     )
     .run(row.id, row.jobId, row.profile, redactBounded(row.goal, 500), row.now).changes
-  return added ? [...addSubagentUse(sqlite, row.jobId), ...rowEvent(sqlite, row.id)] : []
+  return added ? [...addSubagentUse(sqlite, row.jobId), ...subagentDraft(sqlite, row.id)] : []
 }
 
 export function endSubagentRow(
@@ -68,7 +69,7 @@ export function endSubagentRow(
   const changed = sqlite
     .prepare("UPDATE subagents SET state = ?, ended_at = ? WHERE id = ? AND state = 'running'")
     .run(state, now, id).changes
-  return changed ? rowEvent(sqlite, id) : []
+  return changed ? subagentDraft(sqlite, id) : []
 }
 
 /**
@@ -103,7 +104,7 @@ export function setSubagentCost(
       'UPDATE subagents SET cost_usd = ?, tokens = ? WHERE id = ? AND (cost_usd IS NOT ? OR tokens IS NOT ?)',
     )
     .run(usd, tokens, id, usd, tokens).changes
-  return changed ? rowEvent(sqlite, id) : []
+  return changed ? subagentDraft(sqlite, id) : []
 }
 
 export function subagentRowsOf(sqlite: DatabaseSync, jobId: string): SubagentRow[] {

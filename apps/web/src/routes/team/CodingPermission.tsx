@@ -43,10 +43,11 @@ export function PermissionPicker({
   /** Levels Score has not live-verified for this CLI: shown, but not selectable. */
   unverified: readonly CodingPermission[]
 }) {
+  const labels = permissionLabels(runtime)
   return (
     <fieldset className="team-coding-permission" data-protected="any">
       <legend>Permission</legend>
-      {(Object.keys(permissionLabels) as CodingPermission[]).map((level) => (
+      {(Object.keys(labels) as CodingPermission[]).map((level) => (
         <label key={level}>
           <input
             type="radio"
@@ -55,7 +56,7 @@ export function PermissionPicker({
             disabled={unverified.includes(level) && value !== level}
             onChange={() => onChange(level)}
           />{' '}
-          {permissionLabels[level]}
+          {labels[level]}
           {unverified.includes(level) && (
             <span className="team-muted"> (not verified for {runtime} yet)</span>
           )}

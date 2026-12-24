@@ -91,9 +91,9 @@ function stateOf(sqlite: DatabaseSync) {
       "SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND tbl_name = 'approvals' ORDER BY name",
     ),
     links: all('PRAGMA foreign_key_list(approvals)'),
-    // The tables of today; the new ones are in `db-score-tools.test.ts`.
+    // The tables of the rebuild's day; newer ones are in `db-score-tools.test.ts` and `coding-asks.property.test.ts`.
     pointing: all(
-      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT IN ('approvals', 'score_grants', 'score_tool_runs') AND sql LIKE '%approvals%' ORDER BY name",
+      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT IN ('approvals', 'score_grants', 'score_tool_runs', 'coding_asks', 'coding_grants', 'coding_allows') AND sql LIKE '%approvals%' ORDER BY name",
     ),
   }
 }

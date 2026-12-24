@@ -214,11 +214,23 @@
     --card-most: 50dvh;
   }
 
+  /* A coding program's question says more still (RT.CC-11): with less room its answers would be cut. */
+  [data-ui='bold']
+    .bold-approval:has(
+      > .bold-approval-body--score > :is(.score-approval-fact, .score-approval-open)
+    ) {
+    --card-most: 64dvh;
+  }
+
+  [data-ui='bold'] .bold-approval-body--score > .bold-request-head {
+    flex: none;
+  }
+
   [data-ui='bold'] .bold-approval-body--score {
     overflow-y: auto;
   }
 
-  [data-ui='bold'] .bold-approval-body--score > .score-approval-call {
+  [data-ui='bold'] .bold-approval-body--score > .score-approval-call:not([data-open]) {
     flex: 0 1 auto;
     min-height: 44px;
   }

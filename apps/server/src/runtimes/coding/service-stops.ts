@@ -3,7 +3,6 @@ import type { StopOutcome } from '../../domain/engine/stop-outcome.ts'
 import { HttpError } from '../../errors.ts'
 import { CodingRuntimeAdmission } from './service-admission.ts'
 import { stopCauseOf, type StopReason } from './process.ts'
-import type { ActiveRun } from './service-types.ts'
 import { getCodingAgent } from './store.ts'
 import { newTranslation } from './translate.ts'
 
@@ -112,14 +111,6 @@ export class CodingRuntimeStops extends CodingRuntimeAdmission {
       .prepare('SELECT job_id FROM message_runs WHERE run_id = ?')
       .get(runId) as { job_id: string } | undefined
     return row?.job_id ?? null
-  }
-
-  protected requestStop(entry: ActiveRun, reason: StopReason): void {
-    if (entry.process) entry.process.stop(reason)
-    else {
-      entry.stopBeforeStart ??= reason
-      this.places.look()
-    }
   }
 
   /** A stop asked outside any live process (a recorded group): its cause goes to the hook like any other. */

@@ -85,7 +85,7 @@ const IN_FOLDER: readonly CheckedCall['tool'][] = [
 ]
 
 /** `*` is any text, `?` any one character. It walks instead of using an expression, whose time could explode. */
-function globMatches(glob: readonly string[], text: readonly string[]): boolean {
+export function globMatches(glob: readonly string[], text: readonly string[]): boolean {
   let g = 0
   let t = 0
   let star = -1

@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { homedir } from 'node:os'
 import {
   CodingAgentCreateSchema,
@@ -21,6 +22,7 @@ import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
+import { closeAgentApprovals } from '../domain/approval-runs.ts'
 import { reconcileAgents } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
 import { isIdTaken } from '../engines/engine-of.ts'
@@ -210,7 +212,7 @@ export function registerCodingAgentRoutes(
       body.permission === 'full' && order.indexOf(body.permission) > order.indexOf(agent.permission)
     if (raising) await requirePassword(request, body.password)
     const workspace = body.workspace ? await workspaceFor(agentId, body.workspace) : undefined
-    db.tx((sqlite) => {
+    const moved = db.tx((sqlite) => {
       // The agent may have changed while we awaited; never write a permission decided from a stale read.
       const current = getCodingAgent(sqlite, agentId)
       if (!current) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
@@ -246,7 +248,19 @@ export function registerCodingAgentRoutes(
           : {}),
         ...(body.maySchedule !== undefined ? { maySchedule: body.maySchedule } : {}),
       })
+      const { permission = current.permission } = body
+      return (
+        permission !== current.permission || (workspace ?? current.workspace) !== current.workspace
+      )
     })
+    // What it asks was asked for the old level or folder (RT.CC-11). An answer in between counts for nothing: it is held
+    // against the settings of now.
+    if (moved)
+      await ingest.submit({
+        source: `coding:${agentId}`,
+        identity: `moved:${randomUUID()}`,
+        apply: ({ sqlite, now }) => closeAgentApprovals(sqlite, agentId, now),
+      })
     await publish(agentId)
     return CodingAgentSchema.parse(await coding.view(getCodingAgent(db.sqlite, agentId)!))
   })

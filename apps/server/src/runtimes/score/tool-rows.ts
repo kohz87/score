@@ -3,8 +3,11 @@ import { HttpError } from '../../errors.ts'
 
 // Deleting what the tools of Score runs left behind, always before the runs, sessions and jobs these rows point at.
 
-/** The Score runs of a room: those of its sessions, and those that answer in it. Takes the room as `?1`. */
-const ROOM_RUNS = `SELECT id FROM runs WHERE runtime = 'score' AND (
+/**
+ * The runs of a room that have rows of tools: Score's own, of its sessions and those that answer in it, and those of a coding
+ * program that asked something (RT.CC-11). Takes the room as `?1`.
+ */
+const ROOM_RUNS = `SELECT id FROM runs WHERE (runtime = 'score' OR id IN (SELECT run_id FROM coding_asks)) AND (
   (profile, session_id) IN (SELECT agent_id, session_id FROM score_sessions WHERE room_id = ?1)
   OR id IN (SELECT run_id FROM message_runs WHERE room_id = ?1))`
 
