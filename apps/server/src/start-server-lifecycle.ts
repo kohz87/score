@@ -1,6 +1,7 @@
 import { rmSync } from 'node:fs'
 import type { Server } from 'node:net'
 import type { FastifyInstance } from 'fastify'
+import type { ConnectorPrograms } from './connector-programs/programs.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
 import type { acquireHomeLock, ScoreDb } from './db/index.ts'
@@ -44,6 +45,7 @@ export class ServerLifecycle {
   outbox: ApprovalOutbox | undefined
   port: HermesPort | undefined
   priceJob: PriceJob | undefined
+  programs: Pick<ConnectorPrograms, 'close'> | undefined
   signIns: Pick<SignIns, 'start' | 'stop'> | undefined
   retention: NodeJS.Timeout | undefined
   score: ScoreEngine | undefined
@@ -103,6 +105,7 @@ export class ServerLifecycle {
         await this.score?.close()
         // After the agents: nobody opens one any more.
         await this.desks?.close()
+        await this.programs?.close()
         await this.coding?.close()
         this.fakeMode?.removeFolders()
         await this.outbox?.stop()

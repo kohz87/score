@@ -1,8 +1,8 @@
-import { randomUUID } from 'node:crypto'
 import type { Sealer } from '../../auth/sealing.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { PinnedDeps } from '../../net/pinned-client.ts'
+import { connectorsChanged } from '../mcp-servers/changed.ts'
 import { listMcpServerRows, type McpSecrets } from '../mcp-servers/store.ts'
 import { createSignInFlow } from './flow.ts'
 import { createConnectorKeys } from './keys.ts'
@@ -27,16 +27,7 @@ export function createSignIns({
   onError(this: void, error: unknown): void
 }) {
   const seals = signInSeals(sealer)
-  const changed = (ids: readonly string[]) => {
-    if (ids.length === 0) return
-    ingest
-      .submit({
-        source: 'connectors',
-        identity: randomUUID(),
-        apply: () => ids.map((id) => ({ type: 'connector.updated' as const, data: { id } })),
-      })
-      .catch(onError)
-  }
+  const changed = connectorsChanged(ingest, onError)
   const parts = { db, seals, now, net, changed }
   const keys = createConnectorKeys({ ...parts, secrets })
   const flow = createSignInFlow(parts)

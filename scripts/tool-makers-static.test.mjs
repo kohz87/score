@@ -10,6 +10,8 @@ const ROOT = 'apps/server/src'
 const JOIN = 'start-server-score-tools.ts'
 const SANDBOXES = 'start-server-score-sandboxes.ts'
 
+const PROGRAMS = 'start-server-connector-programs.ts'
+
 /** Each maker: where it is defined, and every other file that may name it, with the reason. */
 const MAKERS = {
   createGate: ['runtimes/score/gate.ts', { [JOIN]: 'makes the one gate' }],
@@ -37,6 +39,12 @@ const MAKERS = {
     { [JOIN]: 'with the gate’s permission for that one file' },
   ],
   createTurnTools: ['domain/mcp-servers/listing.ts', { [JOIN]: 'lists servers before a turn' }],
+  createKeeper: ['connector-programs/keeper.ts', { [PROGRAMS]: 'live mode' }],
+  createProgramMaker: ['connector-programs/maker.ts', { [PROGRAMS]: 'live mode' }],
+  startProgram: [
+    'connector-programs/box-start.ts',
+    { 'connector-programs/keeper.ts': 'after a person’s yes' },
+  ],
   createDockerSandbox: ['runtimes/score/sandbox/docker-run.ts', { [SANDBOXES]: 'live mode' }],
   createLocalSandbox: ['runtimes/score/sandbox/local-run.ts', { [SANDBOXES]: 'live mode' }],
   createFakeSandbox: ['runtimes/score/sandbox/fake-sandbox.ts', { [SANDBOXES]: 'fake mode' }],

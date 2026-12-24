@@ -3,6 +3,7 @@ import { providerKeys, type EnvironmentKeys, type ProviderKeys } from './auth/pr
 import { homeSealer } from './auth/sealing.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
+import { connectorsChanged } from './domain/mcp-servers/changed.ts'
 import { listProviderRows } from './domain/model-providers.ts'
 import { providerRef } from './domain/model-provider-ref.ts'
 import { createPriceCall } from './domain/prices/cost.ts'
@@ -27,6 +28,7 @@ import type { SearchServiceFor } from './runtimes/score/search-services/types.ts
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { AskerDeps } from './apps/ask.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
+import { buildConnectorPrograms } from './start-server-connector-programs.ts'
 import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
 import { buildScoreTools, type MakeDeskPart, type ScoreTools } from './start-server-score-tools.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
@@ -109,6 +111,12 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     ...{ secrets: mcpSecrets(() => sealer), sealer: () => sealer, programs: deps.programs },
     workspaceMaxGb: config.workspaceMaxGb,
     ...{ installationId: deps.installationId ?? null, media, desks: deps.desks },
+    connectorPrograms: buildConnectorPrograms({
+      onChange: (id) => connectorsChanged(ingest, onError)([id]),
+      ...{ config, db, clock, onError, sealer: () => sealer },
+      installationId: deps.installationId ?? null,
+      madeUp: deps.programs !== undefined,
+    }),
     onNote: deps.onNote ?? (() => undefined),
     search: {
       ...{ now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels, serviceFor },

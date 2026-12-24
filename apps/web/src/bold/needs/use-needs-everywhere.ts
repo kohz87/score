@@ -8,7 +8,8 @@ import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { useAsks } from '../code/asks-queries.ts'
-import { useEndedSignIns } from '../connectors/sign-in-queries.ts'
+import type { WaitingProgram } from '../connectors/program-model.ts'
+import { useWaitingConnectors } from '../connectors/sign-in-queries.ts'
 import type { EndedSignIn } from '../connectors/sign-in-model.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
 import { isEveryoneRoom } from '../room/room-model.ts'
@@ -23,6 +24,8 @@ export type NeedsEverywhere = {
   asks: CodeAsk[]
   /** Connectors that wait for a new sign-in. */
   signIns: EndedSignIn[]
+  /** Programs on this computer that wait for a person's yes. */
+  programs: WaitingProgram[]
   /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
   /** Every source has answered. */
@@ -66,7 +69,7 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const workflows = useStreamQuery(workflowRunsQuery)
   const fence = useFence()
   const code = useAsks()
-  const signIns = useEndedSignIns()
+  const connectors = useWaitingConnectors()
   const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.
@@ -149,19 +152,20 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   return {
     sections,
     asks,
-    signIns: signIns.ended,
-    total: total + signIns.ended.length,
+    signIns: connectors.signIns,
+    programs: connectors.programs,
+    total: total + connectors.signIns.length + connectors.programs.length,
     ready:
       jobsKnown &&
       !fence.isPending &&
       !code.isPending &&
-      !signIns.isPending &&
+      !connectors.isPending &&
       reads.every((read) => read.status === 'success'),
     // A chat with no jobs after the read finished is a failed read, not an empty chat.
     incomplete:
       fence.isError ||
       code.isError ||
-      signIns.isError ||
+      connectors.isError ||
       code.data?.hidden === true ||
       unread > 0 ||
       reads.some((read) => read.status === 'error') ||

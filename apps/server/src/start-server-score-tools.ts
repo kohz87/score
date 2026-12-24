@@ -3,6 +3,7 @@ import type { SandboxStatus } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
 import { createRunTexts } from './code/run-texts.ts'
 import type { Sealer } from './auth/sealing.ts'
+import type { ConnectorPrograms } from './connector-programs/programs.ts'
 import type { ScoreDb } from './db/index.ts'
 import { createTurnTools } from './domain/mcp-servers/listing.ts'
 import { createSignIns, type SignIns } from './domain/connector-sign-in/sign-ins.ts'
@@ -84,7 +85,12 @@ export interface ScoreTools {
   /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */
   person: PersonBox
   /** For the routes of MCP servers. `net` is undefined in live mode: the real network. */
-  mcp: { secrets: McpSecrets; signIns: SignIns; net: PinnedDeps | undefined }
+  mcp: {
+    secrets: McpSecrets
+    signIns: SignIns
+    net: PinnedDeps | undefined
+    programs: ConnectorPrograms | undefined
+  }
   /** The agent has no screen any more: what is known of its pages goes, and its desk stops. */
   endScreen(this: void, agentId: string): void
 }
@@ -113,6 +119,8 @@ export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
   /** Left out: no agent can search the web. */
   search?: WebSearching | undefined
   desks?: MakeDeskPart | undefined
+  /** Connectors that are programs here. Left out: none runs. */
+  connectorPrograms?: ConnectorPrograms | undefined
 }
 
 /** The tools of fake mode that would leave this computer. */
@@ -139,6 +147,7 @@ export function placeOf(sqlite: DatabaseSync, agentId: string): Place | null {
 
 export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const { fake, db, ingest, clock, secrets, onError, onNote, search } = deps
+  const programs = deps.connectorPrograms
   const sandboxes = fake
     ? fakeSandboxes(clock, createFolderWatch({ db, clock, onError }))
     : liveSandboxes(deps)
@@ -164,8 +173,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         db,
         secrets,
         keys,
-        clock,
-        net,
+        ...{ clock, net, programs },
         leftOut: (serverId, why) =>
           onNote(`The MCP server ${serverId} was left out of a turn: ${why}`),
       })
@@ -223,7 +231,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         web_fetch: fake ? fakeAnswer('A made-up page.') : createWebFetch({ toolText: text, net }),
         mcp: fake
           ? fakeAnswer('A made-up answer.')
-          : createMcpTool({ db, secrets, keys, toolText: text, net }),
+          : createMcpTool({ db, secrets, keys, toolText: text, net, programs }),
         browser: screen
           ? createBrowserTool({
               ...{ ...screen, ...hooks, clock, keepPicture, toolText: text },
@@ -278,7 +286,11 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         (await inTime(clock, sandboxes.stop(runId), STOP_MS)) ?? 'unconfirmed',
       // Together, and neither keeps the other from working.
       async cleanUp() {
-        await Promise.all([sandboxes.cleanUp(), screen?.part.cleanUp?.().catch(onError)])
+        await Promise.all([
+          sandboxes.cleanUp(),
+          screen?.part.cleanUp?.().catch(onError),
+          programs?.cleanUp().catch(onError),
+        ])
       },
       answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
       runEnded(runId) {
@@ -306,7 +318,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       localOffer: (on) => sandboxes.localOffer(on),
     },
     person: personBox(sandboxes),
-    mcp: { secrets, signIns, net },
+    mcp: { secrets, signIns, net, programs },
     endScreen(agentId) {
       if (!screens) return
       screens.desks.forget(agentId)

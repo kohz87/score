@@ -214,7 +214,12 @@ const TO_A_DESK = {
   joinDesks: ['desks/desk-join.ts', 'start-server-desks.ts'],
   createDesks: ['desks/desks.ts', 'start-server-desks.ts'],
   createFakeDesks: ['desks/fake-desks.ts', 'start-server-desks.ts'],
-  createDeskProxy: ['desks/proxy/desk-proxy.ts', 'start-server-desks.ts'],
+  createDeskProxy: [
+    'desks/proxy/desk-proxy.ts',
+    // Of its own, for connectors that are programs (RT.R3-11): it leads out of their boxes and to no browser.
+    'start-server-connector-programs.ts',
+    'start-server-desks.ts',
+  ],
   createBrowserLines: ['desks/browser-lines.ts', 'desks/desk-join.ts'],
   createScoreLease: ['desks/desk-join.ts', 'desks/score-lease.ts'],
   createWire: ['desks/browser-lines.ts', 'desks/browser/wire.ts'],

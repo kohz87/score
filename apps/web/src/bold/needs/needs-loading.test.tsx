@@ -12,6 +12,7 @@ vi.mock('./use-needs-everywhere.ts', () => ({
     sections: [],
     asks: [],
     signIns: [],
+    programs: [],
     total: 0,
     ready: useSyncExternalStore(
       (listener) => {
