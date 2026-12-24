@@ -33,7 +33,6 @@ export class ServerLifecycle {
   dualServer: DualServer | undefined
   fakeMode: FakeMode | undefined
   fakeVaultDir: string | undefined
-  fakePerson: string | undefined
   guideApp: FastifyInstance | undefined
   holdRecovery: { stop(): Promise<void> } | undefined
   homeLock: ReturnType<typeof acquireHomeLock> | undefined
@@ -102,7 +101,6 @@ export class ServerLifecycle {
         await this.desks?.close()
         await this.coding?.close()
         this.fakeMode?.removeFolders()
-        if (this.fakePerson) rmSync(this.fakePerson, { recursive: true, force: true })
         await this.outbox?.stop()
       } finally {
         await this.denialSweep

@@ -8,7 +8,7 @@ test('who can read a key, for every engine and every fact (design 5.3)', () => {
     for (const confinedScoreLocal of [false, true])
       for (const engine of [...EngineSchema.options, null]) {
         const named = keyReaders([agent('lead', engine)], { codexConfined, confinedScoreLocal })
-        // Claude Code runs as the person's own account; Antigravity's lock hides the keys (RT.CC-4); both since they came back (decisions 200, 201).
+        // Claude Code runs as the person's own account (decision 200).
         const reads =
           engine === 'codex'
             ? !codexConfined

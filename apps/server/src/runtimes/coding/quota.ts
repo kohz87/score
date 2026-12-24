@@ -1,4 +1,4 @@
-import type { CodingQuota, CodingQuotaWindow, CodingUsage } from '@score/contract'
+import type { CodingQuotaWindow } from '@score/contract'
 import {
   closeSync,
   constants,
@@ -48,7 +48,6 @@ export function claudeQuotaFromRecord(value: unknown): QuotaWindows | null {
     if (window)
       windows.push({
         name,
-        group: null,
         usedPercent: clampPercent(window.utilization * 100),
         resetsAt: isoFromSeconds(window.resetsAt),
       })
@@ -97,7 +96,6 @@ export function codexQuotaFromTail(tail: string): QuotaWindows | null {
       if (window && name)
         windows.push({
           name,
-          group: null,
           usedPercent: clampPercent(window.used_percent),
           resetsAt: window.resets_at === undefined ? null : isoFromSeconds(window.resets_at),
         })
@@ -187,44 +185,5 @@ function readTail(path: string): string | null {
     return null
   } finally {
     if (fd !== null) closeSync(fd)
-  }
-}
-
-/** Antigravity's `/usage` reading as meters: its "remaining" share becomes "used"; a reset time that isn't a date is dropped. */
-export function quotaFromUsage(usage: CodingUsage): CodingQuota {
-  const resets = (value: string | null): string | null => {
-    if (value === null) return null
-    const time = Date.parse(value)
-    return Number.isNaN(time) ? null : new Date(time).toISOString()
-  }
-  const windows: QuotaWindows = []
-  for (const group of usage.groups) {
-    const name = group.name.slice(0, 100)
-    if (!name) continue
-    const weekly = group.weeklyRemainingPercent !== null || group.weeklyResets !== null
-    // 1.4.0 lists groups with a weekly limit only (Gemini 4 Argon): no empty 5-hour meter beside their weekly one. A
-    // group with no readings at all keeps one unknown meter, so it doesn't silently disappear.
-    if (group.fiveHourRemainingPercent !== null || group.fiveHourResets !== null || !weekly)
-      windows.push({
-        name: '5 hours',
-        group: name,
-        usedPercent:
-          group.fiveHourRemainingPercent === null ? null : 100 - group.fiveHourRemainingPercent,
-        resetsAt: resets(group.fiveHourResets),
-      })
-    if (weekly)
-      windows.push({
-        name: 'week',
-        group: name,
-        usedPercent:
-          group.weeklyRemainingPercent === null ? null : 100 - group.weeklyRemainingPercent,
-        resetsAt: resets(group.weeklyResets),
-      })
-  }
-  return {
-    runtime: usage.runtime,
-    seenAt: usage.fetchedAt,
-    windows: windows.slice(0, 24),
-    source: 'usage',
   }
 }

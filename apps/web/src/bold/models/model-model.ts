@@ -30,7 +30,6 @@ export const isCodingAgent = (agent: Pick<AgentSummary, 'runtime'>) =>
 const PROGRAMS: Record<string, { name: string; plan: string }> = {
   'claude-code': { name: 'Claude Code', plan: 'your Claude plan' },
   codex: { name: 'Codex', plan: 'your ChatGPT plan' },
-  antigravity: { name: 'Antigravity', plan: 'your Google plan' },
 }
 export const programName = (runtime: string | undefined) =>
   PROGRAMS[runtime ?? '']?.name ?? runtime ?? 'its program'

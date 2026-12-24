@@ -22,8 +22,6 @@
   width: auto;
 }
 
-/* Antigravity's limits left: one plain line per model group, no bullets (the facts column is right-aligned). */
-
 /* "May work on schedules" (RT.CC-1). */
 .team-coding-schedules p {
   margin: 4px 0 0;

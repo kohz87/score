@@ -63,18 +63,18 @@ describe('the runtime validation of a workflow', () => {
   test('Validate reports every coding agent that can’t take a step, per node, and accepts Claude Code and Codex', async () => {
     await boot()
     const refused = await post('/api/workflows/validate', {
-      definition: withAgents('cc', 'cx', 'ag', 'wide'),
+      definition: withAgents('cc', 'cx', 'old', 'wide'),
     })
     expect(refused.statusCode).toBe(200)
     const result = ValidationResultSchema.parse(refused.json())
     expect(result.ok).toBe(false)
     expect(codes(result)).toEqual([
-      'coding_agent_unsupported:s-ag',
+      'coding_agent_unsupported:s-old',
       'coding_permission_full:s-wide',
     ])
     expect(result.issues.every((issue) => issue.field === 'agentId')).toBe(true)
     expect(result.issues.map((issue) => issue.message).join(' ')).toMatch(
-      /ag is an Antigravity agent/,
+      /old is an OpenCode agent/,
     )
     const accepted = await post('/api/workflows/validate', { definition: withAgents('cc', 'cx') })
     expect(ValidationResultSchema.parse(accepted.json())).toMatchObject({ ok: true, issues: [] })
@@ -90,11 +90,11 @@ describe('the runtime validation of a workflow', () => {
 
   test('save and a new version answer 422 invalid_definition with the same issues', async () => {
     await boot()
-    const bad = withAgents('ag')
+    const bad = withAgents('old')
     const saved = await post('/api/workflows', { definition: bad })
     expect(saved.statusCode).toBe(422)
     expect(saved.json().error.code).toBe('invalid_definition')
-    expect(codes(saved.json().error.details.result)).toEqual(['coding_agent_unsupported:s-ag'])
+    expect(codes(saved.json().error.details.result)).toEqual(['coding_agent_unsupported:s-old'])
     const ok = await post('/api/workflows', { definition: withAgents('cc') })
     expect(ok.statusCode).toBe(201)
     const { workflowId } = ok.json() as { workflowId: string }

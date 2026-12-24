@@ -1,6 +1,5 @@
 import type { CodingQuota, CodingQuotaWindow } from '@score/contract'
 import {
-  footerWindows,
   freshQuota,
   leftExact,
   missingText,
@@ -24,10 +23,8 @@ export type AgentQuotaView = {
   floor: QuotaFloor
   /** The window below the agent's floor now (reset still ahead), null when none or when the floor is unknown. */
   below: QuotaFloorHit | null
-  /** The windows the footer shows: the agent's own model group for Antigravity, all of them otherwise. */
+  /** The windows the footer shows. */
   footer: CodingQuotaWindow[]
-  /** The Antigravity model group the footer is about; null for the other CLIs. */
-  group: string | null
   primary: CodingQuotaWindow | null
   now: Date
 }
@@ -38,8 +35,6 @@ export function buildQuotaView(input: {
   failed: boolean
   pending: boolean
   floor: QuotaFloor
-  /** The coding agent's own model (null = none: Score's default group), never the summary's display id. */
-  model: string | null
   now: Date
 }): AgentQuotaView {
   const { floor, now } = input
@@ -50,18 +45,14 @@ export function buildQuotaView(input: {
   else if (quota === null) phase = 'none'
   else phase = quota.windows.length === 0 ? 'empty' : 'ready'
   const shown = phase === 'ready' ? (quota ?? null) : null
-  const part = shown ? footerWindows(shown, input.model) : { group: null, windows: [] }
+  const footer = shown?.windows ?? []
   return {
     phase,
     quota: shown,
     floor,
-    below:
-      shown && floor.kind === 'known'
-        ? quotaBelowFloor(shown, floor.percent, now, input.model)
-        : null,
-    footer: part.windows,
-    group: part.group,
-    primary: primaryQuotaWindow(part.windows),
+    below: shown && floor.kind === 'known' ? quotaBelowFloor(shown, floor.percent, now) : null,
+    footer,
+    primary: primaryQuotaWindow(footer),
     now,
   }
 }
@@ -97,6 +88,5 @@ export function pillLabel(view: AgentQuotaView, plan: string, read: string | nul
     }% floor`
   const windows = pillWindows(view)
   if (windows.length === 0) return `${plan} quota`
-  const group = view.group ? `${view.group}: ` : ''
-  return `${plan} quota: ${group}${windows.map(spoken).join(', ')}${read ? `, ${read}` : ''}`
+  return `${plan} quota: ${windows.map(spoken).join(', ')}${read ? `, ${read}` : ''}`
 }

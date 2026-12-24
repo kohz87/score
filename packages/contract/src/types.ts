@@ -1,4 +1,4 @@
-import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
+import { CostKindSchema, RuntimeSchema, storedEngine } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
 import { AgentStatusSchema } from './agent-status.ts'
@@ -64,7 +64,7 @@ export const AgentSummarySchema = z.object({
   model: z.object({ id: z.string().min(1), label: z.string() }).nullable(),
   served: z.boolean(),
   /** Who runs its new turns; null = a removed engine. The server always sets it; absent only in rows stored before RT.R1b. */
-  engine: EngineSchema.nullable().optional(),
+  engine: storedEngine.optional(),
   /** Absent = a Hermes profile. Coding agents (PLAN 7.2) carry their CLI here. */
   runtime: RuntimeSchema.optional(),
   /** Coding agents: one line for the agent card, e.g. "Claude Code · uses your Claude plan quota". */
@@ -450,14 +450,14 @@ export const MessageSchema = z.object({
   refs: z.array(RefSchema),
   /** Streaming agent replies: when the run last did anything (text, tool, reasoning, approval). Absent = since `createdAt`. */
   progressAt: z.iso.datetime().nullish(),
+  /** RT.CC-10, a coding program's: since when it has sent nothing, by the server's clock; null while a step of it is open. */
+  quietSince: z.iso.datetime().nullish(),
   /** Set on the original when a later message of the same sender corrected it (edit and resend). */
   editedBy: z.string().min(1).nullish(),
   /** Set on the corrected message: the id of the message it replaces. */
   edits: z.string().min(1).nullish(),
-  /**
-   * The job (thread) the message belongs to (PLAN 11.1b). Always set on messages Score sends; when storing, absent
-   * means the room's default job.
-   */
+  /** The job (thread) the message belongs to (PLAN 11.1b). Always set on messages Score sends; when storing, absent
+   * means the room's default job. */
   jobId: z.string().min(1).nullish(),
   /**
    * 2.4.0: on a reply written again for the same message (Retry, Try another): the id of the first reply of the group.

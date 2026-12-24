@@ -103,5 +103,3 @@ test('fix-l: a credential label clipped off a huge tool result never leaves its 
   ])
   expect(stored).not.toContain('v'.repeat(200))
 })
-
-// ---------------------------------------------------------------------------------------------------- Antigravity (7.6)

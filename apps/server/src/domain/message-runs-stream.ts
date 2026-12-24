@@ -191,3 +191,40 @@ export function noteRunProgress(
     ? [{ type: 'message.progressed', data: { roomId: row.room_id, messageId: row.id, at } }]
     : []
 }
+
+/** The clock of a silence is set again at most this often: a program can send many records a second. */
+const HEARD_EVERY_MS = 5_000
+
+/**
+ * A coding program began to run or sent a record, whatever it holds: from now on it is silent, unless a step of it is open
+ * (RT.CC-10). Every change is announced, so an open page and one that loads now count from the same time.
+ */
+export function noteProgramHeard(
+  sqlite: DatabaseSync,
+  runId: string,
+  at: string,
+  stepOpen: boolean,
+): DomainEventDraft[] {
+  const row = sqlite
+    .prepare(
+      `SELECT m.id, m.room_id, m.quiet_since FROM message_runs r JOIN messages m ON m.id = r.message_id
+       WHERE r.run_id = ? AND m.streaming = 1`,
+    )
+    .get(runId) as { id: string; room_id: string; quiet_since: string | null } | undefined
+  if (!row) return []
+  const before = row.quiet_since
+  if (stepOpen ? before === null : before !== null && isRecent(before, at)) return []
+  const quietSince = stepOpen ? null : at
+  sqlite.prepare('UPDATE messages SET quiet_since = ? WHERE id = ?').run(quietSince, row.id)
+  return [
+    {
+      type: 'message.progressed',
+      data: { roomId: row.room_id, messageId: row.id, at, quietSince },
+    },
+  ]
+}
+/** The computer's clock may have been set back since: that is not recent. */
+const isRecent = (before: string, at: string) => {
+  const passed = Date.parse(at) - Date.parse(before)
+  return passed >= 0 && passed < HEARD_EVERY_MS
+}

@@ -1,7 +1,12 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { CodingAgentsReportSchema, type CodingRuntime } from '@score/contract'
+import {
+  CodingAgentsReportSchema,
+  isPastProgram,
+  PastProgramSchema,
+  type CodingRuntime,
+} from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
@@ -64,7 +69,7 @@ type Run = {
 }
 const run = fc.record({
   agent: fc.constantFrom('coder', 'fixer'),
-  runtime: fc.constantFrom<CodingRuntime>('claude-code', 'codex', 'antigravity'),
+  runtime: fc.constantFrom<CodingRuntime>('claude-code', 'codex', ...PastProgramSchema.options),
   day: fc.nat(3),
   open: fc.boolean(),
   // Money some limit counts: never seen here.
@@ -124,7 +129,7 @@ test('U36-a, U36-b: rows, models and days add up to the total; no price is no am
           ({ model }) =>
             (one.runtime !== 'codex' && model === MODELS[0]) ||
             (one.runtime === 'codex' && model === MODELS[1]) ||
-            (one.runtime === 'antigravity' && model === MODELS[1]),
+            (isPastProgram(one.runtime) && model === MODELS[1]),
         ),
       )
       expect(report.usd === null).toBe(has.length === 0)

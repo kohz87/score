@@ -27,7 +27,6 @@ test('Add agent lists the CLIs and creates a coding agent that shows up as a tea
   ).toEqual([
     ['claude-code', 'ready'],
     ['codex', 'ready'],
-    ['antigravity', 'ready'],
   ])
   expect(runtimes[0].quota).toMatch(/Claude plan quota/)
   const agent = await addAgent()

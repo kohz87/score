@@ -153,7 +153,6 @@ export const orchestrationCases = [
     {
       agentId: 'builder',
       window: '5 hours',
-      group: null,
       leftPercent: 6,
       resetsAt: '2026-10-17T13:40:00.000Z',
       state: 'held',
@@ -197,7 +196,11 @@ export const orchestrationCases = [
   ['CostSourceSchema', 'claude-code', 'gemini'],
   ['WorkerReadinessSchema', 'reach_unverifiable', 'fine'],
   ['CodingReachAcknowledgementSchema', { policyIds: [orcPolicyId] }, { policyIds: ['x'] }],
-  ['CodingWorkerPreflightSchema', orcWorker, { ...orcWorker, runtime: 'antigravity' }],
+  [
+    'CodingWorkerPreflightSchema',
+    orcWorker,
+    { ...orcWorker, runtime: contract.PastProgramSchema.options[0] },
+  ],
   [
     'PolicyRemapDecisionSchema',
     { agentId: 'builder', policyId: orcPolicyId, orchestrationRevision: 2 },

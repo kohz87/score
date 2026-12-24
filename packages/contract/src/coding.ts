@@ -1,20 +1,28 @@
 import { z } from 'zod'
 import { AgentIdSchema, AgentStyleSchema } from './types.ts'
 import { ProfileNameSchema } from './profiles.ts'
+import { PastProgramSchema, pastProgramRefusal } from './past-programs.ts'
 
-// §8 Coding agents (PLAN 7.2, 7.6): Claude Code, Codex CLI and Antigravity (agy) as team members.
+// §8 Coding agents (PLAN 7.2): Claude Code and Codex CLI as team members.
 
 /** Known coding runtimes: every value `coding_agents.runtime` ever allowed (RT.R1b), for reading stored rows. */
-export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity', 'opencode'])
+export const CodingRuntimeSchema = z.enum([
+  'claude-code',
+  'codex',
+  ...PastProgramSchema.options,
+  'opencode',
+])
 export type CodingRuntime = z.infer<typeof CodingRuntimeSchema>
 /** What this version starts. */
-export const OfferedCodingRuntimeSchema = z.enum(['codex', 'claude-code', 'antigravity'])
+export const OfferedCodingRuntimeSchema = z.enum(['codex', 'claude-code'], {
+  error: ({ input }) => pastProgramRefusal(input),
+})
 export type OfferedCodingRuntime = z.infer<typeof OfferedCodingRuntimeSchema>
 /**
- * The programs that work only for the person (RT.CC-1, RT.CC-2): on their own plan, for work they began or a schedule they
+ * The programs that work only for the person (RT.CC-1): on their own plan, for work they began or a schedule they
  * allowed, a few turns at once, and an agent of one keeps it. Nothing turns one off (RT.CC-6, decision 205).
  */
-export const PersonalCodingRuntimeSchema = z.enum(['claude-code', 'antigravity'])
+export const PersonalCodingRuntimeSchema = z.enum(['claude-code'])
 export type PersonalCodingRuntime = z.infer<typeof PersonalCodingRuntimeSchema>
 export const isPersonalRuntime = (runtime: unknown): runtime is PersonalCodingRuntime =>
   PersonalCodingRuntimeSchema.safeParse(runtime).success
@@ -22,11 +30,15 @@ export const isPersonalRuntime = (runtime: unknown): runtime is PersonalCodingRu
 export const PERSONAL_TURNS_AT_ONCE = 3
 /** How the sentence of a turn begins that waits only for a free place: on the agent's page and, as `typing`, in its chat. */
 export const WAITS_FOR_PLACE = 'Waiting for its turn'
+/** A coding program that sent nothing for this long, with no step open, is said to be silent (RT.CC-10). */
+export const CODING_QUIET_AFTER_MS = 2 * 60_000
 /**
  * What a request may name: a runtime Score has a driver for. One that isn't offered is refused with its own sentence
- * (`422 cli_not_installed`) rather than as a malformed request; `opencode` never had a driver.
+ * (`422 cli_not_installed`) rather than as a malformed request, and one of the past with why.
  */
-export const RequestedCodingRuntimeSchema = CodingRuntimeSchema.exclude(['opencode'])
+export const RequestedCodingRuntimeSchema = CodingRuntimeSchema.extract(['claude-code', 'codex'], {
+  error: ({ input }) => pastProgramRefusal(input),
+})
 export type RequestedCodingRuntime = z.infer<typeof RequestedCodingRuntimeSchema>
 
 /** `read-only` reads; `workspace-write` (default) edits inside the workspace; `full` needs the security password. */
@@ -56,8 +68,6 @@ export const CodingRuntimeInfoSchema = z.object({
   message: z.string().nullable(),
   /** Permission levels Score has not verified for this CLI yet: shown disabled and refused on create/patch. */
   unverifiedPermissions: z.array(CodingPermissionSchema),
-  /** A warning to show where the CLI is chosen (what it can do beyond editing files), or null. */
-  warning: z.string().nullable(),
 })
 export type CodingRuntimeInfo = z.infer<typeof CodingRuntimeInfoSchema>
 export const CodingRuntimesResponseSchema = z.object({ items: z.array(CodingRuntimeInfoSchema) })
@@ -75,8 +85,7 @@ const InstructionsSchema = z.string().max(CODING_INSTRUCTIONS_MAX)
 
 /**
  * Reasoning effort per coding runtime (3.9.0, decision 147). Claude Code: `claude --help` 2.1.311 "--effort <level>
- * (low, medium, high, xhigh, max)". Codex: `model_reasoning_effort`; the chosen model's own list wins when known. Antigravity
- * documents no effort flag. A level is also a strict `^[a-z]{1,12}$` word: it travels on argv.
+ * (low, medium, high, xhigh, max)". Codex: `model_reasoning_effort`; the chosen model's own list wins when known. A level is also a strict `^[a-z]{1,12}$` word: it travels on argv.
  */
 export const CODING_EFFORTS: Partial<Record<CodingRuntime, readonly string[]>> = {
   'claude-code': ['low', 'medium', 'high', 'xhigh', 'max'],
@@ -200,9 +209,8 @@ export const CodingAgentCreateSchema = z
     password: z.string().max(1024).optional(),
     /**
      * Codex can read every file the owner's user can (its sandbox limits writes and commands, not reads; live-checked
-     * 2026-10-10). Creating one needs this acknowledgement (owner decision: allow with a clear warning), and so do Claude
-     * Code (RT.CC-1), which only its own rules keep from some folders, and Antigravity (RT.CC-2): Score's lock keeps it in
-     * its folder (RT.CC-4), but it uses the network and its own Google sign-in.
+     * 2026-10-10). Creating one needs this acknowledgement (owner decision: allow with a clear warning), and so does Claude
+     * Code (RT.CC-1), which only its own rules keep from some folders.
      */
     acknowledgeReads: z.literal(true).optional(),
   })
@@ -239,32 +247,11 @@ export const CodingAgentPatchSchema = z
 export type CodingAgentPatch = z.infer<typeof CodingAgentPatchSchema>
 
 /**
- * Antigravity's own quota (`agy -p /usage`, PLAN 7.6): per model group the 5-hour and weekly share still available.
- * A group's numbers are null when the CLI's table did not carry them; `text` is always the (redacted) table as printed.
- */
-export const CodingUsageGroupSchema = z.object({
-  name: z.string(),
-  fiveHourRemainingPercent: z.number().min(0).max(100).nullable(),
-  fiveHourResets: z.string().nullable(),
-  weeklyRemainingPercent: z.number().min(0).max(100).nullable(),
-  weeklyResets: z.string().nullable(),
-})
-export const CodingUsageSchema = z.object({
-  runtime: CodingRuntimeSchema,
-  fetchedAt: z.iso.datetime(),
-  groups: z.array(CodingUsageGroupSchema),
-  text: z.string(),
-})
-export type CodingUsage = z.infer<typeof CodingUsageSchema>
-
-/**
- * A coding CLI's own quota meters (PLAN 8.1, decision 82). One shape for all three CLIs. `usedPercent` is the share of
- * the window already used (the web shows "% left"); null when the CLI didn't say. `group` names the model group
- * (Antigravity) and is null otherwise.
+ * A coding CLI's own quota meters (PLAN 8.1, decision 82). One shape for all CLIs. `usedPercent` is the share of the
+ * window already used (the web shows "% left"); null when the CLI didn't say.
  */
 export const CodingQuotaWindowSchema = z.object({
   name: z.enum(['5 hours', 'week']),
-  group: z.string().min(1).max(100).nullable(),
   usedPercent: z.number().min(0).max(100).nullable(),
   resetsAt: z.iso.datetime().nullable(),
 })
@@ -272,7 +259,7 @@ export const CodingQuotaSchema = z.object({
   runtime: CodingRuntimeSchema,
   seenAt: z.iso.datetime(),
   windows: z.array(CodingQuotaWindowSchema).max(24),
-  source: z.enum(['usage', 'turn', 'log']),
+  source: z.enum(['turn', 'log']),
 })
 export type CodingQuotaWindow = z.infer<typeof CodingQuotaWindowSchema>
 export type CodingQuota = z.infer<typeof CodingQuotaSchema>
@@ -281,8 +268,7 @@ export const CodingQuotaResponseSchema = z.object({ quota: CodingQuotaSchema.nul
 export type CodingQuotaResponse = z.infer<typeof CodingQuotaResponseSchema>
 
 /**
- * The models a coding CLI offers (PLAN 8.5, decision 86). `source`: `cli` = the CLI's own listing command, `cache` = the
- * model cache the CLI keeps, `aliases` = a fixed list of documented names, `none` = nothing readable (free text only).
+ * The models a coding CLI offers (PLAN 8.5, decision 86). `source`: `cache` = the model cache the CLI keeps, `aliases` = a fixed list of documented names, `none` = nothing readable (free text only).
  */
 export const CodingModelOptionSchema = z.object({
   id: z.string().min(1).max(200),
@@ -292,7 +278,7 @@ export const CodingModelOptionSchema = z.object({
 })
 export const CodingModelsResponseSchema = z.object({
   models: z.array(CodingModelOptionSchema).max(200),
-  source: z.enum(['cli', 'cache', 'aliases', 'none']),
+  source: z.enum(['cache', 'aliases', 'none']),
 })
 export type CodingModelOption = z.infer<typeof CodingModelOptionSchema>
 export type CodingModelsResponse = z.infer<typeof CodingModelsResponseSchema>

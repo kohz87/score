@@ -15,7 +15,7 @@ import {
 import { coding, dir, rebootWith, setEnv, setupCodingRuntime } from './coding-runtime-helpers.ts'
 import { addClaude } from './personal-helpers.ts'
 
-// RT.CC-5: Claude Code and Antigravity are always offered, so nothing but these rules keeps a test, an
+// RT.CC-5: Claude Code is always offered, so nothing but these rules keeps a test, an
 // e2e server or fake mode from the real programs of this computer.
 
 setupCodingRuntime()

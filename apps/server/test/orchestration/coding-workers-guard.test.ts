@@ -20,7 +20,7 @@ const team = [
   { id: 'builder', runtime: 'hermes' as const },
   { id: 'cc', runtime: 'claude-code' as const },
   { id: 'cx', runtime: 'codex' as const },
-  { id: 'ag', runtime: 'antigravity' as const },
+  { id: 'old', runtime: 'opencode' as const },
   { id: 'wide', runtime: 'codex' as const },
 ]
 const facts = (unitHost: boolean): CodingWorkerFacts => ({
@@ -29,7 +29,7 @@ const facts = (unitHost: boolean): CodingWorkerFacts => ({
     ({
       cc: { runtime: 'claude-code', permission: 'workspace-write' },
       cx: { runtime: 'codex', permission: 'read-only' },
-      ag: { runtime: 'antigravity', permission: 'workspace-write' },
+      old: { runtime: 'opencode', permission: 'workspace-write' },
       wide: { runtime: 'codex', permission: 'full' },
     })[id],
   // The guard never asks for a policy: these two are not reached.
@@ -55,8 +55,8 @@ test('the orchestration guard: Claude Code and Codex may take steps, nothing els
   expect(codeOf(() => assertOrchestrationWorkers('cc', ['builder'], team, facts(true)))).toBe(
     'unsupported_agent',
   )
-  // Antigravity and `full` are refused, whatever the host.
-  expect(codeOf(() => assertOrchestrationWorkers('lead', ['ag'], team, facts(true)))).toBe(
+  // `full` is refused, and a program that Score doesn't start, whatever the host.
+  expect(codeOf(() => assertOrchestrationWorkers('lead', ['old'], team, facts(true)))).toBe(
     'unsupported_agent',
   )
   expect(codeOf(() => assertOrchestrationWorkers('lead', ['wide'], team, facts(true)))).toBe(

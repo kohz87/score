@@ -1,7 +1,7 @@
 import { endSubagentRow, startSubagent } from '../../domain/subagent-rows.ts'
 import { SubagentSummarySchema, type SubagentSummary } from '@score/contract'
 import { z } from 'zod'
-import { appendRunMessage, liveActivityDraft, noteRunProgress } from '../../domain/message-runs.ts'
+import { appendRunMessage, liveActivityDraft, noteProgramHeard } from '../../domain/message-runs.ts'
 import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
@@ -41,8 +41,6 @@ export function eventObservation(
       const row = readRun(sqlite, runId)
       if (runLifecycle.isTerminal(row.status)) return []
       const drafts: DomainEventDraft[] = []
-      const progress = noteRunProgress(sqlite, runId, now, { announce: event.kind !== 'text' })
-      drafts.push(...progress)
       translation.seq++
       const seq = translation.seq
       switch (event.kind) {
@@ -235,6 +233,7 @@ export function eventObservation(
         case 'result':
           break
       }
+      drafts.push(...noteProgramHeard(sqlite, runId, now, translation.calls.size > 0))
       return drafts
     },
   }

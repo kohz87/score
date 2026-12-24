@@ -53,8 +53,8 @@ export function codingRecord(overrides: Partial<CodingAgent> = {}): CodingAgent 
 
 export function codingQuota(
   windows: CodingQuotaWindow[] = [
-    { name: '5 hours', group: null, usedPercent: 38, resetsAt: '2026-10-16T05:40:00.000Z' },
-    { name: 'week', group: null, usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
+    { name: '5 hours', usedPercent: 38, resetsAt: '2026-10-16T05:40:00.000Z' },
+    { name: 'week', usedPercent: 20, resetsAt: '2026-10-21T05:40:00.000Z' },
   ],
   overrides: Partial<CodingQuota> = {},
 ): CodingQuota {

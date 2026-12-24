@@ -1,4 +1,4 @@
-// RT.CC-5: Claude Code and Antigravity are always offered, so every run that starts a Score for a test
+// RT.CC-5: the coding programs are always offered, so every run that starts a Score for a test
 // must keep it from the real programs of this computer. What the guard does is tested in
 // apps/server/test/runtimes/no-real-programs.test.ts; here, that every such run has it.
 import { readdirSync, readFileSync } from 'node:fs'

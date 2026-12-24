@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
@@ -30,8 +30,8 @@ test('8.1: Claude Code keeps the latest rate-limit windows of a turn, read back 
     runtime: 'claude-code',
     source: 'turn',
     windows: [
-      { name: '5 hours', group: null, usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
-      { name: 'week', group: null, usedPercent: 78, resetsAt: '2026-10-17T03:00:00.000Z' },
+      { name: '5 hours', usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
+      { name: 'week', usedPercent: 78, resetsAt: '2026-10-17T03:00:00.000Z' },
     ],
   })
   expect(Date.now() - Date.parse(quota.seenAt)).toBeLessThan(60_000)
@@ -94,52 +94,7 @@ test('8.1: Codex with no log at all has no quota', async () => {
   expect((await request('GET', '/api/coding-agents/cx/quota')).json()).toEqual({ quota: null })
 })
 
-test('8.1: Antigravity’s quota is its /usage reading as meters per model group', async () => {
-  await addAgent({
-    id: 'ag',
-    name: 'Ag',
-    runtime: 'antigravity',
-    permission: 'read-only',
-  })
-  const response = await request('GET', '/api/coding-agents/ag/quota')
-  expect(response.statusCode, response.body).toBe(200)
-  const { quota } = response.json()
-  expect(quota.source).toBe('usage')
-  expect(quota.windows[0]).toEqual({
-    name: '5 hours',
-    group: 'Gemini Models',
-    usedPercent: 13,
-    resetsAt: '2026-10-11T04:43:48.000Z',
-  })
-  const byRuntime = await request('GET', '/api/coding-agents/runtimes/antigravity/quota')
-  expect(byRuntime.json().quota.windows).toEqual(quota.windows)
-})
-
 // PLAN 8.5 (decision 86): the model picker's lists.
-test('8.5: Antigravity models come from `agy models` (no prompt), are cached, and fresh=1 asks again', async () => {
-  const calls = () =>
-    readFileSync(log, 'utf8')
-      .split('\n')
-      .filter(Boolean)
-      .map((line) => JSON.parse(line) as { args: string[] })
-      .filter((entry) => entry.args[0] === 'models')
-  const first = await request('GET', '/api/coding-agents/runtimes/antigravity/models')
-  expect(first.statusCode, first.body).toBe(200)
-  const body = first.json()
-  expect(body.source).toBe('cli')
-  expect(body.models).toHaveLength(13)
-  expect(body.models[1]).toEqual({ id: 'gemini-4-argon-high', name: 'Gemini 4 Argon (High)' })
-  expect(calls()).toHaveLength(1)
-  expect(calls()[0]!.args).toEqual(['models'])
-  await request('GET', '/api/coding-agents/runtimes/antigravity/models')
-  expect(calls()).toHaveLength(1)
-  await request('GET', '/api/coding-agents/runtimes/antigravity/models?fresh=1')
-  expect(calls()).toHaveLength(2)
-  expect(
-    (await request('GET', '/api/coding-agents/runtimes/antigravity/models?fresh=yes')).statusCode,
-  ).toBe(400)
-})
-
 test('8.5: Claude Code gets the aliases without running anything; Codex reads only its model cache', async () => {
   const alias = await request('GET', '/api/coding-agents/runtimes/claude-code/models')
   expect(alias.json()).toMatchObject({ source: 'aliases' })

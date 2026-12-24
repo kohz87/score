@@ -167,7 +167,12 @@ export function reduceMessages(
       if (message.id !== update.data.messageId) return message
       // The browser's own clock for the stall notice: the server's clock may differ on a LAN.
       if (update.type === 'message.progressed')
-        return { ...message, progressAt: new Date().toISOString() }
+        return {
+          ...message,
+          progressAt: new Date().toISOString(),
+          // The server's own time: every page counts from the same (RT.CC-10).
+          ...(update.data.quietSince !== undefined && { quietSince: update.data.quietSince }),
+        }
       if (update.type === 'message.completed')
         return {
           ...message,

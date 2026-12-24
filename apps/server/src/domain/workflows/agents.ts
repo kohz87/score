@@ -1,4 +1,5 @@
 import { isCodingRuntime } from '../../engines/engine-of.ts'
+import { engineLabel } from '../../engines/labels.ts'
 import type { AgentSummary, ValidationIssue, ValidationResult } from '@score/contract'
 import { DIRECT_ONLY } from '../room-agents.ts'
 import {
@@ -13,12 +14,6 @@ import {
 // host runs coding turns as units can change without the definition changing, and a stored version stays valid data.
 
 type TeamMember = Pick<AgentSummary, 'id' | 'runtime' | 'engine'>
-
-const LABELS: Record<string, string> = {
-  antigravity: 'Antigravity',
-  'claude-code': 'Claude Code',
-  codex: 'Codex',
-}
 
 /** The agent nodes whose agent is a coding agent of the team (in node order, once per node). */
 export function codingNodesOf(
@@ -64,7 +59,7 @@ export function validateWorkflowAgents(
     if (kind === 'agent' && agentId !== undefined && engineLacks(byId.get(agentId), 'worker'))
       issue('coding_agent_unsupported', id, DIRECT_ONLY([agentId], 'take workflow steps'))
   for (const node of codingNodesOf(definition, team)) {
-    const label = LABELS[node.runtime] ?? node.runtime
+    const label = engineLabel(node.runtime)
     const agent = facts?.agent(node.agentId)
     if (!WORKER_RUNTIMES.includes(node.runtime) || agent === undefined) {
       issue(

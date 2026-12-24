@@ -1,7 +1,4 @@
 import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
-import { execFile } from 'node:child_process'
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   isPersonalRuntime,
   PERSONAL_TURNS_AT_ONCE,
@@ -11,23 +8,18 @@ import {
   type CodingModelsResponse,
   type CodingQuota,
   type CodingQuotaWindow,
-  type CodingUsage,
   type CodingRuntime as RuntimeId,
 } from '@score/contract'
 import { z } from 'zod'
 import { sessionOwner } from '../../domain/job-sessions.ts'
-import type { QuotaSource } from '../../domain/orchestration/quota-guard.ts'
-import { HttpError } from '../../errors.ts'
-import { redactBounded } from '../../redact.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { driverFor } from './drivers.ts'
 import { instructionsEtag } from './instructions.ts'
-import { aliasModels, parseAntigravityModels, readCodexModels } from './models.ts'
-import { quotaFromUsage, readCodexQuota } from './quota.ts'
+import { aliasModels, readCodexModels } from './models.ts'
+import { readCodexQuota } from './quota.ts'
 import { CodingRuntimeProcesses } from './service-processes.ts'
 import type { ActiveRun } from './service-types.ts'
-import type { CliLocator, DetectedCli } from './cli.ts'
-import type { CodingDriver } from './types.ts'
+import type { CliLocator } from './cli.ts'
 import {
   forgetCliSession,
   getCodingAgent,
@@ -38,8 +30,6 @@ import {
   type StoredCodingAgent,
 } from './store.ts'
 import { turnedOff } from './cli.ts'
-
-const USAGE_REFUSED_MS = 10 * 60_000
 
 export class CodingRuntimeViews extends CodingRuntimeProcesses {
   /** The sentence for an agent whose engine is turned off (RT.E1): its chat settings are refused with it. */
@@ -64,8 +54,6 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!agent) return null
     const driver = driverFor(agent.runtime)
     if (!this.deps.locator.offers(driver)) return null
-    // A session in a terminal would run outside Score's lock (RT.CC-4).
-    if (driver.onlyLocked) return null
     const program = this.deps.locator.interactive(driver)
     if (!program) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
@@ -247,7 +235,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
             ? null
             : readCodexQuota(locator.childEnv().CODEX_HOME, threadId, new Date())
       }
-      if (windows === null || runtime === 'antigravity') return
+      if (windows === null) return
       saveCodingQuota(this.deps.db.sqlite, agent.id, {
         runtime,
         seenAt: new Date().toISOString(),
@@ -259,93 +247,20 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     }
   }
 
-  /** The stored quota of one agent; Antigravity's is read from its own `/usage` (cached for a minute). */
-  async quotaOf(agent: StoredCodingAgent): Promise<CodingQuota | null> {
-    if (agent.runtime === 'antigravity') return quotaFromUsage(await this.usage('antigravity'))
+  /** The stored quota of one agent. */
+  quotaOf(agent: StoredCodingAgent): CodingQuota | null {
     return getCodingQuota(this.deps.db.sqlite, agent.id)
   }
 
   /** The newest reading among the live agents of a runtime (the add-agent form, before any agent exists). */
-  async quotaOfRuntime(runtime: RuntimeId): Promise<CodingQuota | null> {
-    if (runtime === 'antigravity') return quotaFromUsage(await this.usage('antigravity'))
+  quotaOfRuntime(runtime: RuntimeId): CodingQuota | null {
     return latestCodingQuota(this.deps.db.sqlite, runtime)
   }
 
   /**
-   * What the quota guard reads (PLAN 8.6): Antigravity's cached `/usage`, refreshed when older than a minute. A
-   * refresh that fails drops the reading at once (and so does age past two minutes), so a failed read never holds a
-   * step (docs/API-CONTRACT.md "Quota guard"). The Quota card calls `usage()`, which throws then, so nothing shows it.
-   */
-  quotaSource(): QuotaSource {
-    return {
-      antigravity: () => {
-        const cached = this.usageCache.get('antigravity')
-        return cached && Date.now() - cached.at < 120_000 ? quotaFromUsage(cached.value) : null
-      },
-      refresh: async () => {
-        if (!this.agents().some((agent) => agent.runtime === 'antigravity')) return
-        await this.usage('antigravity').catch(() => this.usageCache.delete('antigravity'))
-      },
-    }
-  }
-
-  /** A version Score wasn't tested with is asked for its limits or models only once its help reads as declared. */
-  private async asDocumented(driver: CodingDriver, cli: DetectedCli): Promise<void> {
-    if (cli.state !== 'untested_version' || cli.version === null) return
-    const problem = await this.versionProblemShown(driver, cli.version)
-    if (problem) throw new HttpError(422, 'untested_cli_version', problem)
-  }
-
-  /**
-   * The CLI's own quota (Antigravity `/usage`): one short process, no model turn, cached for a minute. A new
-   * version passes the help check first, like for a turn. After an answer that is no reading it isn't asked again for ten
-   * minutes: a version that took "/usage" for a question would spend the person's plan each time.
-   */
-  async usage(runtime: RuntimeId): Promise<CodingUsage> {
-    const driver = driverFor(runtime)
-    if (!driver.usage)
-      throw new HttpError(409, 'unsupported', `${driver.label} has no quota reading.`)
-    const cached = this.usageCache.get(runtime)
-    if (cached && Date.now() - cached.at < 60_000) return cached.value
-    const refused = this.usageRefused.get(runtime)
-    if (refused !== undefined && Date.now() - refused < USAGE_REFUSED_MS)
-      throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
-    const cli = await this.deps.locator.detect(driver, { fresh: true })
-    if (cli.state === 'not_installed' || cli.state === 'not_supported')
-      throw new HttpError(422, 'cli_not_installed', cli.message ?? 'The CLI isn’t available.')
-    await this.asDocumented(driver, cli)
-    const { file, args } = this.deps.locator.command(driver)
-    const cwd = join(this.deps.home, 'coding')
-    mkdirSync(cwd, { recursive: true, mode: 0o700 })
-    const output = await new Promise<string>((done, fail) =>
-      execFile(
-        file,
-        [...args, ...driver.usage!.args],
-        { cwd, env: this.deps.locator.childEnv(), timeout: 20_000, maxBuffer: 256 * 1024 },
-        (error, stdout) => (error ? fail(error) : done(stdout)),
-      ),
-    ).catch(() => {
-      throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
-    })
-    const reading = driver.usage.parse(output)
-    if (!reading.text) {
-      this.usageRefused.set(runtime, Date.now())
-      throw new HttpError(502, 'usage_unavailable', `${driver.label} didn’t report its quota.`)
-    }
-    const value: CodingUsage = {
-      runtime,
-      fetchedAt: new Date().toISOString(),
-      groups: reading.groups,
-      text: redactBounded(reading.text, 8000),
-    }
-    this.usageCache.set(runtime, { at: Date.now(), value })
-    return value
-  }
-
-  /**
    * The models the form offers for a CLI (PLAN 8.5, decision 86), cached for 5 minutes unless `fresh`. Never an error:
-   * anything unreadable is `none`, and the form falls back to a free-text field. Never sends a prompt: Antigravity's
-   * `agy models` is a listing command, Codex's list is a file, Claude Code's is a constant.
+   * anything unreadable is `none`, and the form falls back to a free-text field. Never starts a
+   * program for it: Codex's list is a file, Claude Code's is a constant.
    */
   async models(runtime: RuntimeId, fresh = false): Promise<CodingModelsResponse> {
     // Before the cache, which may be from when it was on.
@@ -361,22 +276,6 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
         if (aliases) value = aliases
         else if (runtime === 'codex')
           value = readCodexModels(this.deps.locator.childEnv().CODEX_HOME)
-        else if (runtime === 'antigravity') {
-          await this.asDocumented(driver, cli)
-          const { file, args } = this.deps.locator.command(driver)
-          const cwd = join(this.deps.home, 'coding')
-          mkdirSync(cwd, { recursive: true, mode: 0o700 })
-          const output = await new Promise<string>((done, fail) =>
-            execFile(
-              file,
-              [...args, 'models'],
-              { cwd, env: this.deps.locator.childEnv(), timeout: 30_000, maxBuffer: 256 * 1024 },
-              (error, stdout) => (error ? fail(error) : done(stdout)),
-            ),
-          )
-          const models = parseAntigravityModels(output)
-          if (models.length) value = { models, source: 'cli' }
-        }
       }
     } catch (error) {
       this.deps.onError?.(error)

@@ -21,7 +21,7 @@ import {
 } from './service-types.ts'
 import { cliSessionFor, getCodingAgent } from './store.ts'
 import { newTranslation } from './translate.ts'
-import { forgetAgentFolder } from './turn-lock.ts'
+import { forgetAgentFolder } from './agent-folder.ts'
 
 export class CodingRuntimeAdmission extends CodingRuntimeExecution {
   /**
@@ -261,7 +261,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
   }
 
   /**
-   * Deletes what Score kept on disk for an agent that was removed (its settings file, Antigravity's folders). Not while
+   * Deletes what Score kept on disk for an agent that was removed (its settings file). Not while
    * something of it may still run: the next start of Score looks again.
    */
   forgetFolder(agentId: string): void {

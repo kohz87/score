@@ -85,9 +85,7 @@ test('Chat info lists every window with its share, bar and reset, then how it wa
 
 test('under 25% left the Info bar is amber', async () => {
   stub(
-    codingQuota([
-      { name: '5 hours', group: null, usedPercent: 85, resetsAt: '2026-10-16T05:40:00.000Z' },
-    ]),
+    codingQuota([{ name: '5 hours', usedPercent: 85, resetsAt: '2026-10-16T05:40:00.000Z' }]),
     codingRecord({ quotaFloorPercent: 5 }),
   )
   renderInfo()
@@ -99,11 +97,7 @@ test('under 25% left the Info bar is amber', async () => {
 })
 
 test('below its floor Chat info adds the protected stop notice and both ways out', async () => {
-  stub(
-    codingQuota([
-      { name: '5 hours', group: null, usedPercent: 93, resetsAt: '2026-10-16T05:40:00.000Z' },
-    ]),
-  )
+  stub(codingQuota([{ name: '5 hours', usedPercent: 93, resetsAt: '2026-10-16T05:40:00.000Z' }]))
   renderInfo()
   const section = await quotaSection()
   const notice = within(section)
@@ -132,37 +126,4 @@ test('a read error keeps its words and draws no bar', async () => {
   const section = await quotaSection()
   expect(within(section).getByText('Quota couldn’t be read.')).toBeTruthy()
   expect(within(section).queryByRole('meter')).toBeNull()
-})
-
-test('Antigravity names each model group and reads its live age in minutes', async () => {
-  const antigravity = codingSummaryAgent('antigravity', { model: null })
-  stub(
-    codingQuota(
-      [
-        {
-          name: '5 hours',
-          group: 'Gemini Models',
-          usedPercent: 12,
-          resetsAt: '2026-10-16T05:40:00.000Z',
-        },
-        {
-          name: 'week',
-          group: 'Gemini 4 Argon',
-          usedPercent: 46,
-          resetsAt: '2026-10-21T05:40:00.000Z',
-        },
-      ],
-      { runtime: 'antigravity', source: 'usage' },
-    ),
-    codingRecord({ runtime: 'antigravity', model: 'gemini-2.5-pro' }),
-  )
-  renderInRoom(<DirectQuotaInfo agent={antigravity} runtime="antigravity" />)
-  const section = await quotaSection('Quota · Antigravity')
-
-  expect(within(section).getByRole('meter', { name: 'Gemini Models, 5 hours left' })).toBeTruthy()
-  expect(within(section).getByRole('meter', { name: 'Gemini 4 Argon, Week left' })).toBeTruthy()
-  expect(within(section).getByText('Read 30 min ago.')).toBeTruthy()
-  expect(
-    within(section).getByText('Shared with every agent on the same Antigravity login.'),
-  ).toBeTruthy()
 })

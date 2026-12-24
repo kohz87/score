@@ -65,7 +65,7 @@ test('a card that was open is closed for the person, and an answer to it afterwa
 test('recovery leaves the tools, cards and runs of the other engines alone', async () => {
   const made = copyOf()
   const { db } = made
-  const engines = ['hermes', 'codex', 'claude-code', 'antigravity', 'opencode', 'score']
+  const engines = ['hermes', 'codex', 'claude-code', 'opencode', 'score']
   for (const engine of engines) {
     storeRun(db, `run-${engine}`, engine === 'score' ? 'lead' : 'reviewer', engine)
     db.sqlite

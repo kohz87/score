@@ -11,8 +11,6 @@ import { leftPercent, resetText, seenText } from './quota-view.ts'
 
 export { leftPercent, resetText, seenText } from './quota-view.ts'
 
-const windowLabel = (window: CodingQuotaWindow): string =>
-  window.group ? `${window.group}, ${window.name}` : window.name
 const level = (left: number | null): 'plenty' | 'low' | 'out' =>
   left === null || left > 25 ? 'plenty' : left > 10 ? 'low' : 'out'
 
@@ -21,11 +19,11 @@ function Meter({ window, floor }: { window: CodingQuotaWindow; floor?: number | 
   const resets = resetText(window.resetsAt)
   return (
     <li className="quota-row">
-      <span className="quota-name">{windowLabel(window)}</span>
+      <span className="quota-name">{window.name}</span>
       <span
         className="quota-bar"
         role="meter"
-        aria-label={`${windowLabel(window)} left`}
+        aria-label={`${window.name} left`}
         aria-valuemin={0}
         aria-valuemax={100}
         {...(left === null ? {} : { 'aria-valuenow': left })}
@@ -54,11 +52,7 @@ export function QuotaMeters({
   const name = runtimeLabel(runtime) ?? runtime
   if (quota === null)
     return (
-      <p className="team-muted">
-        {runtime === 'antigravity'
-          ? 'Antigravity didn’t report its limits.'
-          : `${name} reports its limits after its first reply. Nothing yet.`}
-      </p>
+      <p className="team-muted">{name} reports its limits after its first reply. Nothing yet.</p>
     )
   if (quota.windows.length === 0)
     return <p className="team-muted">{name} didn’t report limits Score can read.</p>
@@ -66,21 +60,17 @@ export function QuotaMeters({
     <div className="quota" role="group" aria-label={`${name} limits`}>
       <ul className="quota-list">
         {quota.windows.map((window) => (
-          <Meter key={`${window.group ?? ''}|${window.name}`} window={window} floor={floor} />
+          <Meter key={window.name} window={window} floor={floor} />
         ))}
       </ul>
-      {floor || quota.source !== 'usage' ? (
-        <div className="quota-notes">
-          {floor ? (
-            <p className="team-muted quota-seen">
-              The red mark is the floor: runs stop giving this agent new steps below {floor}% left.
-            </p>
-          ) : null}
-          {quota.source !== 'usage' && (
-            <p className="team-muted quota-seen">As of {seenText(quota.seenAt)}.</p>
-          )}
-        </div>
-      ) : null}
+      <div className="quota-notes">
+        {floor ? (
+          <p className="team-muted quota-seen">
+            The red mark is the floor: runs stop giving this agent new steps below {floor}% left.
+          </p>
+        ) : null}
+        <p className="team-muted quota-seen">As of {seenText(quota.seenAt)}.</p>
+      </div>
     </div>
   )
 }

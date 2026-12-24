@@ -54,6 +54,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/bold-team-fixtures.ts` — shared Team test agents, runtimes, operations and response fixtures.
 - `apps/web/src/bold/bold-team-helpers.tsx` — shared Team test fetch stub, render setup, lifecycle state and removal helpers.
 - `apps/web/src/bold/BoldTeam.tsx` — the Agents page: compact cards (the whole card opens the agent; a small Message), Add agent, the ⋯ menu with Pause everyone and the line while it holds, subagent setup.
+- `apps/web/src/bold/PastAgentsNews.tsx` — the one line about agents Score removed by itself, until it is read (RT.CC-10).
 - `apps/web/src/bold/SubagentSetupCard.tsx` — the Agents page's subagent setup card: GET, Apply, Not now and errors.
 - `apps/web/src/bold/SubagentSetupCard.test.tsx` — subagent setup card responses, Apply filtering, dismissal and errors.
 - `apps/web/src/bold/bold-team.css` — Team and one-agent style entry; imports the area stylesheets in cascade order.
@@ -547,7 +548,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/engine-change-queries.ts` — preview and change of an engine.
 - `apps/web/src/bold/agent-page/engine-change.css` — that dialog.
 - `apps/web/src/bold/agent-page/engine-change.test.tsx` — blockers, both directions, a blocker that appears meanwhile.
-- `apps/web/src/bold/agent-page/engine-stays.test.tsx` — the sentence where an engine is chosen: none is changed to or from Claude Code or Antigravity.
+- `apps/web/src/bold/agent-page/engine-stays.test.tsx` — the sentence where an engine is chosen: none is changed to or from Claude Code.
 - `apps/web/src/bold/direct/Welcome.tsx` — the one-to-one welcome with privacy note and starter questions.
 - `apps/web/src/bold/direct/RemovedDirect.tsx` — the one-to-one of an agent that left the team, to read only; `RemovedDirect.test.tsx` opens it by link and from Search.
 - `apps/web/src/bold/direct/CallStrip.tsx` — the call of a trigger that is open in this agent's chat, apart from the person's own thread; `direct-calls.test.tsx`.
@@ -711,7 +712,7 @@ likely to be the entry point for a change.
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
   - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
-  - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code, Antigravity): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
+  - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
@@ -928,6 +929,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/bold-room-job-controls.css` — knowledge backdrop, job fold, questions, reply versions and team pickers.
 - `apps/web/src/bold/room/bold-room-job-bar.css` — job bar, Next up, busy dialog and job-strip states.
 - `apps/web/src/data/api.ts` — API request wrapper and session handling.
+- `apps/web/src/data/server-clock.ts` — the server’s time, from the `Date` of its answers; `use-clock.ts` — a line that counts on by itself.
 - `apps/web/src/data/load-failure.ts` — `loadFailure`: the one true sentence for a read that failed, by its answer; every guarded read uses it.
 - `apps/web/src/data/load-failure.test.tsx` — its property over 401, 403, 404, 413, 5xx and no connection.
 - `apps/web/src/components/LoadProblem.tsx` — that sentence on a page, with the way to pair and Try again.
@@ -1143,7 +1145,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/team/CodingFacts.tsx` — CLI, workspace and quota facts for the personality card.
 - `apps/web/src/routes/team/CodingModelCard.tsx` — model card, model/effort/advisor editor and advisor select.
 - `apps/web/src/routes/team/CodingPermission.tsx` — read-access warning and permission picker.
-- `apps/web/src/routes/team/CodingPermission.test.tsx` — the two levels of Antigravity in their own words, and an agent that still has full access (RT.CC-4).
+- `apps/web/src/routes/team/CodingPermission.test.tsx` — the three levels, and what full access switches off.
 - `apps/web/src/routes/team/coding-agent-permissions.ts` — permission labels, names and read-access helper.
 - `apps/web/src/routes/team/coding-agent-queries.ts` — coding-agent list/runtime queries and patch mutation.
 - `apps/web/src/routes/team/quota-view.ts` — pure quota helpers shared by the Team page and the chat: left %, reset and read text, plan labels, tone, below-floor rule, `/usage` lines.
@@ -1435,7 +1437,7 @@ likely to be the entry point for a change.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime and its tools (permissions, tool names, host keys).
-- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, two gaps that were closed later (`open-gaps.test.ts`), and what Antigravity may see (`antigravity.property.test.ts`).
+- `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, two gaps that were closed later (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime, driver, supervisor, socket, unit and systemd test suites, split by feature; shared setup in feature-specific helper modules and recorded CLI lines in `coding-fixtures.ts`.
 - `apps/server/test/themes/` — theme route, package, CSS and store tests split by feature, plus shared package fixtures and store-swap fault-injection helpers.
 - `apps/server/test/workspace/` — workspace policy, listing, reading, writing, entry, opening and new-folder tests split by feature; shared setup lives in `workspace-fixtures.ts`.
@@ -1447,7 +1449,6 @@ likely to be the entry point for a change.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
 - `apps/server/src/visible-text.ts` — text without what nobody sees: finds hidden characters, and makes one clean line for a prompt.
 - `apps/server/src/start-server.ts` — server wiring orchestration and the public startup exports.
-- `apps/server/src/fake-person.ts` — a made-up home of a person, so that fake mode shows Antigravity inside the real lock.
 - `apps/server/src/start-server-background.ts` — hold recovery, delivery, retention and spend sweeps, certificate renewal and log rotation.
 - `apps/server/src/start-server-apps.ts` — `buildServerApps`: the one store of apps, the one asker, the tools' share of them, and who tells open pages how a refresh went.
 - `apps/server/src/start-server-code.ts` — `buildServerCode`: the parts of Code with their routes, its clean-up, and its end before the sandboxes and the database; `codeOf` says where its box is.
@@ -1502,7 +1503,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
-- `apps/server/test/runtimes/personal-turns.test.ts`, `personal.property.test.ts`, `coding-places.property.test.ts`, `personal-helpers.ts` — Claude Code and Antigravity: three turns at once, whose work they take, random orders of restarts and starts, an old stored switch that changes nothing.
+- `apps/server/test/runtimes/personal-turns.test.ts`, `personal.property.test.ts`, `coding-places.property.test.ts`, `personal-helpers.ts` — Claude Code: three turns at once, whose work they take, random orders of restarts and starts, an old stored switch that changes nothing.
 - `apps/server/test/http/personal-programs.test.ts` — both are there in every home, what is shown of their sign-in and how rarely they are asked (RT.CC-6).
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — engines that a version leaves out are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/test/runtimes/no-real-programs.test.ts`, `apps/server/test/helpers/no-real-programs.ts`, `no-real-programs-setup.ts` — stand-ins for the real coding programs, first on the PATH of every test run (server tests and Playwright); a run that starts one is red (RT.CC-5).
@@ -1967,7 +1968,6 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-workers.ts` — coding-worker facts, reports and policy checks.
 - `apps/server/src/runtimes/coding/service-delivery.ts` — durable terminal-result delivery and retry.
 - `apps/server/src/runtimes/coding/service-launch.ts` — room/job helpers, run wrapper and unit/process launch attempts.
-- `apps/server/src/runtimes/coding/turn-lock.ts` — `lockTurn`: the lock around every turn of Antigravity, its refusals, and the folders kept for one agent (RT.CC-4).
 - `apps/server/src/runtimes/coding/service-execution.ts` — the per-turn preparation, attempt loop and terminal decision.
 - `apps/server/src/runtimes/coding/service-admission.ts` — idempotent run admission and unresolved-run checks.
 - `apps/server/src/runtimes/coding/service-stops.ts` — Stop controls for live, recorded and queued runs.
@@ -1981,10 +1981,12 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex-schemas.ts` — Codex JSONL record schemas and ignore lists.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
 - `apps/server/src/runtimes/coding/claude-usage.ts` — tokens of a Claude Code turn by model, sub-agents included.
-- `apps/server/src/runtimes/coding/antigravity-usage.ts` — tokens of an Antigravity turn.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
-- `apps/server/src/runtimes/coding/opencode.ts` — names OpenCode for agents stored with it; it has no program.
+- `apps/server/src/runtimes/coding/gone-program.ts` — names a coding program that Score doesn’t start (one of the past, or OpenCode) for the agents and runs stored with it.
+- `apps/server/src/runtimes/coding/removal.ts` — an agent leaves the team in one write, for the person and for Score itself; `removePastAgents` at the start, and the news about it (RT.CC-10).
+- `apps/server/src/runtimes/coding/agent-folder.ts` — what Score keeps for one agent (`coding/<id>`), deleted with it.
+- `apps/server/src/runtimes/coding/heard.ts` — tells of records of a program that show nothing in the chat, so they still end a silence (RT.CC-10).
 - `apps/server/src/runtimes/coding/units.ts` — coding unit plumbing facade and re-exports.
 - `apps/server/src/runtimes/coding/supervisor.mjs` — in-unit supervisor entry point, wire protocol and re-export facade.
 - `apps/server/src/runtimes/coding/supervisor-child.mjs` — child-exit waiting and process-group signals.
@@ -2022,8 +2024,6 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
 - `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
-- `apps/server/src/runtimes/confine/antigravity.ts` — the one kind that sees a folder of the person’s home: `~/.gemini` read-only, six folders of one agent over it, and why that is refused (RT.CC-4).
-- `apps/server/src/runtimes/confine/open-paths.mjs` (`.d.mts`) — opens folders right before a start and closes them after it; also for the supervisor, which is plain JavaScript.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
 - `apps/server/src/runtimes/confine/probe-script.ts` — the shell script the probe runs inside, and how its answers are read.
@@ -2181,12 +2181,8 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
-- `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).
-- `apps/server/test/runtimes/help-channel.test.ts` — a program’s help is read from the channel it comes on (RT.CC-4).
-- `apps/server/test/runtimes/coding-antigravity-plan.test.ts` — what Score asks for in “Read only”, and the sentence about a plan in the program's own folder (RT.CC-3).
-- `apps/server/test/runtimes/turn-lock.test.ts` — the lock of Antigravity without a process: the whole command line, every refusal, the agent’s folders (RT.CC-4).
-- `apps/server/test/runtimes/turn-lock-turns.test.ts`, `turn-lock-units.test.ts` — whole turns in the real bwrap, in the fallback and in supervised units; `turn-lock-standin.ts` is the made-up program and home, `test/helpers/lock-parent.ts` a Score that is killed.
-- `apps/server/test/runtimes/turn-lock-helpers.ts` — `withoutLock`, for tests about a turn and not about its lock.
+- `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
+- `apps/server/test/runtimes/coding-quiet.property.test.ts` — any order of records, steps, silence, Stop and restart: since when a program is silent (RT.CC-10).
 - `apps/server/test/hermes/live/sqlite-helpers.ts` — shared fixture lifecycle, reader tracking and source setup for the SQLite suites.
 - `apps/server/test/hermes/live/sse-client-helpers.ts` — shared SSE frames, fake response/connection factories and timer cleanup.
 - `apps/server/test/hermes/live/gateway/` — fake-gateway and live gateway tests, including the feature-split translate and recovery suites.
@@ -2240,6 +2236,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/subagents.ts` — subagents: setup, limits, rows and events (section 19).
 - `packages/contract/src/orchestration-limits.ts` — the decision that changes a run's limits.
 - `packages/contract/src/run-kinds.ts` — the known runtimes, the offered engines and a run's cost kind.
+- `packages/contract/src/past-programs.ts` — coding programs that were part of Score once: the only place with their names, the refusal, the news (RT.CC-10).
 - `packages/contract/src/engines.ts` — what each engine can do (`ENGINE_CAPABILITIES`).
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
@@ -2380,8 +2377,9 @@ likely to be the entry point for a change.
 - `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
 - `scripts/tool-makers-static.test.mjs` — who may make a sandbox, a runner or an MCP client, and who under `runtimes/score/` may start a process or open a connection.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
-- `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude`, `agy` and `codex` (RT.CC-5).
-- `e2e/score-claude-code.spec.ts` — Claude Code and Antigravity: their rows in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
+- `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude` and `codex` (RT.CC-5).
+- `scripts/past-programs-static.test.mjs` — a program that left Score is named in one source file and in the tests of old homes (RT.CC-10).
+- `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
 - `e2e/engines-off.spec.ts` — how an agent of a coding tool this version doesn’t start (OpenCode) looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.

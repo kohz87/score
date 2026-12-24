@@ -616,7 +616,6 @@ export const WorkflowNeedsYouSchema = z.discriminatedUnion('kind', [
     nodeId: NodeIdSchema,
     agentId: AgentIdSchema,
     window: z.enum(['5 hours', 'week']),
-    group: z.string().nullable(),
     leftPercent: z.number().min(0).max(100),
     resetsAt: z.iso.datetime(),
   }),

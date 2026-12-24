@@ -21,7 +21,6 @@ afterEach(() => {
 const agent = codingSummaryAgent()
 const w = (name: '5 hours' | 'week', used: number | null, resetsAt: string | null = null) => ({
   name,
-  group: null,
   usedPercent: used,
   resetsAt,
 })
@@ -103,40 +102,6 @@ test('a failed refresh shows the error state in the section and in its folded su
   await waitFor(() => expect(toggle.textContent).toContain('couldn’t be read'))
   expect(toggle.textContent).not.toContain('7%')
   expect(toggle.closest('section')!.querySelector('.bold-info-needs')).toBeNull()
-})
-
-test('Antigravity with no model of its own reads the default group, not a display id', async () => {
-  const antigravity = codingSummaryAgent('antigravity', {
-    model: { id: 'default', label: 'Default' },
-  })
-  stubQuota({
-    quota: codingQuota(
-      [
-        { name: '5 hours', group: 'Gemini Models', usedPercent: 12, resetsAt: null },
-        {
-          name: '5 hours',
-          group: 'Claude and GPT models',
-          usedPercent: 97,
-          resetsAt: '2026-10-16T05:40:00.000Z',
-        },
-      ],
-      { runtime: 'antigravity', source: 'usage' },
-    ),
-    record: codingRecord({ runtime: 'antigravity', model: null }),
-  })
-  renderInRoom(<DirectQuotaInfo agent={antigravity} runtime="antigravity" />)
-  const el = await section('Quota · Antigravity')
-  // The Claude/GPT group is nearly spent, but this agent draws on the Gemini group: no stop notice.
-  await waitFor(() => expect(within(el).getByText(/Below 10% \(its floor\)/)).toBeTruthy())
-  expect(el.querySelector('.bold-quota-floor-note')).toBeNull()
-})
-
-test('a null Antigravity reading is the no-reading sentence', async () => {
-  const antigravity = codingSummaryAgent('antigravity')
-  stubQuota({ quota: null, record: codingRecord({ runtime: 'antigravity' }) })
-  renderInRoom(<DirectQuotaInfo agent={antigravity} runtime="antigravity" />)
-  const el = await section('Quota · Antigravity')
-  expect(within(el).getByText('Quota · not reported.')).toBeTruthy()
 })
 
 test('the stop notice ends when the window resets', async () => {

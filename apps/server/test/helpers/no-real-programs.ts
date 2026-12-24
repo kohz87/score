@@ -1,11 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { delimiter, join } from 'node:path'
 
-// Claude Code and Antigravity are on until somebody turns them off (RT.CC-5), so "off" no longer keeps a test server from
-// the real programs of this computer. Whatever a test starts gets a PATH where stand-ins come first: they do nothing but
+// Claude Code is always offered (RT.CC-5), so nothing else keeps a test server from the real programs of this computer. Whatever a test starts gets a PATH where stand-ins come first: they do nothing but
 // write down that they were started, and a run that started one is red.
 
-export const REAL_PROGRAMS = ['claude', 'agy', 'codex'] as const
+export const REAL_PROGRAMS = ['claude', 'codex'] as const
 const RECORD = 'started.txt'
 const quoted = (text: string) => `'${text.replaceAll("'", `'\\''`)}'`
 

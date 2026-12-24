@@ -9,8 +9,10 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
-const quota = (windows: CodingQuota['windows'], source: CodingQuota['source'] = 'turn') =>
-  ({ runtime: 'claude-code', seenAt: '2026-10-16T05:30:00.000Z', source, windows }) as CodingQuota
+const quota = (windows: CodingQuota['windows']): CodingQuota => ({
+  ...{ runtime: 'claude-code', seenAt: '2026-10-16T05:30:00.000Z', source: 'turn' },
+  windows,
+})
 
 test('a meter shows "% left" from the used share, with the reset time and "as of"', () => {
   process.env.TZ = 'Asia/Singapore'
@@ -20,8 +22,8 @@ test('a meter shows "% left" from the used share, with the reset time and "as of
     <QuotaMeters
       runtime="claude-code"
       quota={quota([
-        { name: '5 hours', group: null, usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
-        { name: 'week', group: null, usedPercent: 78, resetsAt: '2099-01-01T05:40:00.000Z' },
+        { name: '5 hours', usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
+        { name: 'week', usedPercent: 78, resetsAt: '2099-01-01T05:40:00.000Z' },
       ])}
     />,
   )
@@ -41,27 +43,13 @@ test('an unknown share is "?", not a number, and the bar has no value', () => {
   render(
     <QuotaMeters
       runtime="codex"
-      quota={quota([{ name: 'week', group: null, usedPercent: null, resetsAt: null }])}
+      quota={quota([{ name: 'week', usedPercent: null, resetsAt: null }])}
     />,
   )
   expect(screen.getByText('? left')).toBeDefined()
   const meter = screen.getByRole('meter', { name: 'week left' })
   expect(meter.hasAttribute('aria-valuenow')).toBe(false)
   expect(meter.getAttribute('aria-valuetext')).toBe('unknown')
-})
-
-test('Antigravity groups name their model group and do not claim an "as of" time', () => {
-  render(
-    <QuotaMeters
-      runtime="antigravity"
-      quota={quota(
-        [{ name: '5 hours', group: 'Gemini Models', usedPercent: 13, resetsAt: null }],
-        'usage',
-      )}
-    />,
-  )
-  expect(screen.getByRole('meter', { name: 'Gemini Models, 5 hours left' })).toBeDefined()
-  expect(screen.queryByText(/As of/)).toBeNull()
 })
 
 test('no reading yet and unreadable limits say so in plain words', () => {
@@ -74,9 +62,7 @@ test('no reading yet and unreadable limits say so in plain words', () => {
 })
 
 test('helpers: left share is clamped, the compact line and relative times', () => {
-  expect(
-    leftPercent({ name: 'week', group: null, usedPercent: 130 as number, resetsAt: null }),
-  ).toBe(0)
+  expect(leftPercent({ name: 'week', usedPercent: 130 as number, resetsAt: null })).toBe(0)
   expect(resetText(null)).toBe(null)
   expect(resetText('not a date')).toBe(null)
   const now = new Date('2026-10-16T06:00:00.000Z')
@@ -90,8 +76,8 @@ test('the floor is marked on each bar and explained once (PLAN 8.6)', () => {
       runtime="claude-code"
       floor={10}
       quota={quota([
-        { name: '5 hours', group: null, usedPercent: 94, resetsAt: '2099-01-01T05:40:00.000Z' },
-        { name: 'week', group: null, usedPercent: 20, resetsAt: '2099-01-01T05:40:00.000Z' },
+        { name: '5 hours', usedPercent: 94, resetsAt: '2099-01-01T05:40:00.000Z' },
+        { name: 'week', usedPercent: 20, resetsAt: '2099-01-01T05:40:00.000Z' },
       ])}
     />,
   )
@@ -109,9 +95,7 @@ test('with the floor off there is no mark and no extra line', () => {
     <QuotaMeters
       runtime="claude-code"
       floor={0}
-      quota={quota([
-        { name: '5 hours', group: null, usedPercent: 94, resetsAt: '2099-01-01T05:40:00.000Z' },
-      ])}
+      quota={quota([{ name: '5 hours', usedPercent: 94, resetsAt: '2099-01-01T05:40:00.000Z' }])}
     />,
   )
   expect(container.querySelectorAll('.quota-floor')).toHaveLength(0)

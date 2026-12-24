@@ -15,10 +15,10 @@ import {
 import { addClaude } from '../runtimes/personal-helpers.ts'
 import { recorder, serverLocator, type Recorder } from '../runtimes/engines-off-helpers.ts'
 
-// RT.CC-1, RT.CC-6: Claude Code and Antigravity are there like Codex, and what is shown of their sign-in.
+// RT.CC-1, RT.CC-6: Claude Code is there like Codex, and what is shown of its sign-in.
 setupCodingRuntime()
 const PASSWORD = 'made-up-password-0004'
-const RUNTIMES = ['claude-code', 'antigravity'] as const
+const RUNTIMES = ['claude-code'] as const
 const signIn = (runtime: string) => `/api/coding-agents/runtimes/${runtime}/sign-in`
 
 let record: Recorder
@@ -44,7 +44,7 @@ test.each([null, '{"on":true,"atOnce":1}', '{"on":false,"atOnce":2}', '{"on":1}'
     await rebootWith({ locator: serverLocator(record) })
     const listed = (await request('GET', '/api/coding-agents/runtimes')).json().items
     expect(listed.map((item: { runtime: string }) => item.runtime).sort()).toEqual([
-      ...['antigravity', 'claude-code', 'codex'],
+      ...['claude-code', 'codex'],
     ])
     for (const runtime of RUNTIMES) {
       expect((await make(runtime, runtime)).json()).toMatchObject({
@@ -100,7 +100,6 @@ test('a program is asked no more often than Codex, and never at the start (RT.CC
   now += 10_000
   await look()
   for (const [of, word] of once) expect(asked(of, word), of).toBe(1)
-  expect(asked('antigravity', '--version')).toBeLessThanOrEqual(asked('codex', '--version'))
 })
 
 test('an unpaired browser doesn’t see whether one is signed in', async () => {
@@ -135,11 +134,6 @@ test('of its sign-in only the state is shown, and Score has no way to start one'
     expect((await request('POST', signIn(runtime), { password: PASSWORD })).statusCode).toBe(400)
   expect((await request('GET', signIn('opencode'))).statusCode).toBe(400)
   expect(record.started()).toEqual([])
-})
-
-test('nobody can tell whether Antigravity is signed in, and only its version is asked for (RT.CC-2)', async () => {
-  expect(await status('antigravity', '?fresh=1')).toEqual({ status: 'unknown', run: null })
-  expect(record.started()).toEqual([['antigravity', '--version']])
 })
 
 test('Check again finds a program that was installed or replaced since the last look', async () => {

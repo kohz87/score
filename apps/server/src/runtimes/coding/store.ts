@@ -231,7 +231,7 @@ const QuotaRowSchema = z.object({
   agent_id: z.string(),
   runtime: CodingRuntimeSchema,
   seen_at: z.iso.datetime(),
-  source: z.enum(['usage', 'turn', 'log']),
+  source: z.enum(['turn', 'log']),
   windows: z.string(),
 })
 const toQuota = (value: unknown): CodingQuota | null => {

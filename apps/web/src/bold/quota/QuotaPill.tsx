@@ -26,10 +26,10 @@ function Track({ left, tone }: { left: number; tone: string }) {
 }
 
 /** The words that stand in for a bar: no reading yet, a failed read, nothing the CLI reported. */
-function idleText(view: AgentQuotaView, runtime: CodingRuntime): string {
+function idleText(view: AgentQuotaView): string {
   if (view.phase === 'loading') return 'reading…'
   if (view.phase === 'error') return 'couldn’t be read'
-  if (view.phase === 'none' && runtime !== 'antigravity') return 'shows after its first turn'
+  if (view.phase === 'none') return 'shows after its first turn'
   // Every window it shows has reset since the reading (3.38.1): say that, not "not reported".
   const reset = view.footer.map(missingText)
   if (reset.length > 0 && reset.every((text) => text !== 'not reported')) return reset[0]!
@@ -62,7 +62,6 @@ function NormalPill({ view }: { view: AgentQuotaView }) {
   return (
     <>
       <span className="bold-quota-label">Quota</span>
-      {view.group && <span className="bold-quota-group">{view.group}</span>}
       <Track left={left} tone={tone} />
       <b>
         {leftPercent(primary)}%<span className="bold-quota-left-word"> left</span>
@@ -75,7 +74,7 @@ function NormalPill({ view }: { view: AgentQuotaView }) {
         </>
       ) : (
         rest.map((window) => (
-          <Fragment key={`${window.group ?? ''}|${window.name}`}>
+          <Fragment key={window.name}>
             <span className="bold-quota-sep">·</span>
             <Share window={window} />
           </Fragment>
@@ -107,7 +106,7 @@ export function QuotaPill({
   const bars = view.phase === 'ready' && view.primary !== null
   const label = bars
     ? pillLabel(view, planLabel(runtime), read)
-    : `${planLabel(runtime)} quota, ${idleText(view, runtime)}`
+    : `${planLabel(runtime)} quota, ${idleText(view)}`
 
   return (
     <button
@@ -129,7 +128,7 @@ export function QuotaPill({
       ) : bars ? (
         <NormalPill view={view} />
       ) : (
-        <span className="bold-quota-idle">Quota · {idleText(view, runtime)}</span>
+        <span className="bold-quota-idle">Quota · {idleText(view)}</span>
       )}
     </button>
   )

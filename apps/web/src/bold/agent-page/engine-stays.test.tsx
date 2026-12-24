@@ -7,18 +7,17 @@ import { disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
 import { CodingSections } from './CodingSections.tsx'
 import { SubagentsRow } from './SubagentsRow.tsx'
 
-// RT.CC-2: no agent is changed or moved to Claude Code or Antigravity, or from them. Where the choice would be, one sentence
-// says so.
+// RT.CC-2: no agent is changed or moved to Claude Code, or from it. Where the choice would be, one sentence says so.
 
 afterEach(() => {
   disposeRoomTest()
   vi.unstubAllGlobals()
 })
-const NEW = 'For Claude Code or Antigravity, add a new agent.'
+const NEW = 'For Claude Code, add a new agent.'
 
 test.each([
   ['claude-code', 'Claude Code'],
-  ['antigravity', 'Antigravity'],
+  ['claude-code', 'Claude Code'],
   ['codex', null],
 ] as const)('the page of an agent on %s', async (runtime, label) => {
   serve({
@@ -51,7 +50,7 @@ test('moving an agent from Hermes', () => {
 
 test.each([
   ['codex', 'Codex'],
-  ['antigravity', 'Antigravity'],
+  ['claude-code', 'Claude Code'],
 ] as const)(
   'without a subagent setting the row names the program of the agent: %s',
   async (runtime, label) => {

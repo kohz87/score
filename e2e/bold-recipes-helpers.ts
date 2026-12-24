@@ -108,7 +108,7 @@ export async function withCodingAgents(page: Page) {
           shape: 'triangle',
           color: '#FFB61E',
         },
-        { id: 'coder-c', runtime: 'antigravity', engine: null, shape: 'diamond', color: '#6B4EFF' },
+        { id: 'coder-c', runtime: 'opencode', engine: null, shape: 'diamond', color: '#6B4EFF' },
       ].map((agent) => ({
         ...template,
         id: agent.id,

@@ -55,7 +55,7 @@ test('an OpenCode agent from before shows as turned off', async ({ page }) => {
       await page.goto('/b/agents?add=agent')
       const dialog = page.getByRole('dialog', { name: 'Add an agent' })
       await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
-        ...['Score runtime', 'Codex', 'Claude Code', 'Antigravity'],
+        ...['Score runtime', 'Codex', 'Claude Code'],
       ])
     } finally {
       await removeCodingAgent(page, id)

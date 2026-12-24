@@ -75,6 +75,8 @@ export const MessageProgressedSchema = z.object({
   roomId: z.string().min(1),
   messageId: z.string().min(1),
   at: z.iso.datetime(),
+  /** The reply's new `quietSince`. Absent: the reply is not of a coding program. */
+  quietSince: z.iso.datetime().nullable().optional(),
 })
 export type MessageProgressed = z.infer<typeof MessageProgressedSchema>
 

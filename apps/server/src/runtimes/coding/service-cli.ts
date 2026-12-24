@@ -2,29 +2,11 @@ import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { driverFor } from './drivers.ts'
 import { isPersonalRuntime } from '@score/contract'
-import { OWN_FOLDER } from '../confine/antigravity.ts'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { helpMismatch } from './help-check.ts'
 import { CodingRuntimeBase } from './service-base.ts'
 import type { ActiveRun } from './service-types.ts'
 import { getCodingAgent, type StoredCodingAgent } from './store.ts'
-
-/**
- * What the chat adds when an answer of Antigravity names a file in the program's own folder: in "Read only" it may keep a plan
- * there. Only the answer's words are looked at; the folder is never opened.
- */
-export function ownPlanNote(
-  { keepsOwnPlans, label }: Pick<ReturnType<typeof driverFor>, 'keepsOwnPlans' | 'label'>,
-  home: string,
-  answer: string | null | undefined,
-): string | null {
-  if (!keepsOwnPlans || !answer) return null
-  const folder = join(home, OWN_FOLDER)
-  // As a path, as a link writes it, and short.
-  return [folder, encodeURI(folder), `~/${OWN_FOLDER}`].some((at) => answer.includes(`${at}/`))
-    ? `${label} kept a plan of its own in its own folder, which Score doesn’t open.`
-    : null
-}
 
 /** Why a turn's program isn't started after all: the cause for an executor, the sentence for the person. */
 export interface LateRefusal {
@@ -130,7 +112,7 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     driver: ReturnType<typeof driverFor>,
     version: string,
   ): Promise<string | null> {
-    const check = driver.worker ?? driver.helpCheck
+    const check = driver.worker
     if (!check || check.versions.includes(version)) return null
     if (this.checkedVersions().has(`${driver.runtime}@${version}`)) return null
     // The version read fresh, so the help that decides belongs to the version recorded (the cached reading may be stale).
@@ -139,10 +121,10 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
       return `${driver.label} changed while Score was checking it (now ${now.version ?? 'unknown'}). Try again.`
     const help = await this.deps.locator.help(driver, check.help.args)
     if (help === null)
-      return `Score couldn’t read ${driver.label} ${version}’s help to check ${driver.worker ? 'what it reads on its own, so it can’t say what a step could reach' : 'that it still works the way Score starts it'}.`
+      return `Score couldn’t read ${driver.label} ${version}’s help to check what it reads on its own, so it can’t say what a step could reach.`
     const changed = helpMismatch(help, check.help)
     if (changed)
-      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score ${driver.worker ? 'can’t say what a step could reach' : 'doesn’t start it'}. Score needs an update for this version.`
+      return `${driver.label} ${version} no longer describes ${changed} the way Score relies on, so Score can’t say what a step could reach. Score needs an update for this version.`
     this.deps.db.sqlite
       .prepare(
         'INSERT OR IGNORE INTO checked_cli_versions (runtime, version, checked_at) VALUES (?, ?, ?)',
@@ -157,9 +139,7 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     return [
       join(home, '.claude', '.credentials*'),
       join(home, '.codex', 'auth*'),
-      // Antigravity's sign-in and config live under ~/.gemini (no deny rules in agy itself: Score's lock is the barrier).
-      join(home, OWN_FOLDER, 'antigravity-cli', '**'),
-      join(home, OWN_FOLDER, '**'),
+      join(home, '.gemini', '**'),
     ]
   }
 

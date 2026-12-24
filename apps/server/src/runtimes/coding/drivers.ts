@@ -1,15 +1,23 @@
-import type { CodingRuntime } from '@score/contract'
-import { antigravityDriver } from './antigravity.ts'
+import {
+  PAST_PROGRAMS,
+  PastProgramSchema,
+  type CodingRuntime,
+  type PastProgram,
+} from '@score/contract'
 import { claudeDriver } from './claude.ts'
 import { codexDriver } from './codex.ts'
-import { opencodeDriver } from './opencode.ts'
+import { goneProgram } from './gone-program.ts'
 import type { CodingDriver } from './types.ts'
+
+const past = Object.fromEntries(
+  PastProgramSchema.options.map((name) => [name, goneProgram(name, PAST_PROGRAMS[name])]),
+) as Record<PastProgram, CodingDriver>
 
 export const DRIVERS: Record<CodingRuntime, CodingDriver> = {
   'claude-code': claudeDriver,
   codex: codexDriver,
-  antigravity: antigravityDriver,
-  opencode: opencodeDriver,
+  ...past,
+  opencode: goneProgram('opencode', 'OpenCode'),
 }
 export const driverFor = (runtime: CodingRuntime): CodingDriver => DRIVERS[runtime]
 

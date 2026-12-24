@@ -6,7 +6,7 @@ process.env.TZ = 'UTC'
 
 export default defineConfig({
   test: {
-    // No test may start the real claude, agy or codex of this computer (RT.CC-5).
+    // No test may start the real claude or codex of this computer (RT.CC-5).
     globalSetup: ['./test/helpers/no-real-programs-setup.ts'],
     setupFiles: [
       './test/helpers/no-network.ts',

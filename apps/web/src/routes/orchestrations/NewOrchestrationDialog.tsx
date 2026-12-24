@@ -193,11 +193,7 @@ export function NewOrchestrationDialog({
                 <label key={agent.id} className="orch-check">
                   <input
                     type="checkbox"
-                    disabled={
-                      agent.runtime === 'antigravity' ||
-                      turnedOff.has(agent.id) ||
-                      isDirectOnly(agent)
-                    }
+                    disabled={turnedOff.has(agent.id) || isDirectOnly(agent)}
                     checked={allowed.includes(agent.id)}
                     onChange={(event) =>
                       setAllowed((list) =>
