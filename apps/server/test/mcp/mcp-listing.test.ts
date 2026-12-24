@@ -33,6 +33,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   'knowledge.search': { query: 'x' },
   'knowledge.read': { path: 'a.md' },
   'knowledge.write': { path: 'a.md', body: 'x' },
+  'knowledge.tag': { path: 'a.md', add: ['x'] },
   'boards.list': {},
   'boards.read': { board: 'b1' },
   'boards.change': { board: 'b1', changes: [{ type: 'add', text: 'x' }] },
@@ -78,6 +79,7 @@ function make({ enabled = true, writesEnabled = true, begin, ...offer }: Setup =
             search: reach('knowledge'),
             read: reach('knowledge'),
             write: reach('knowledge'),
+            tag: reach('knowledge'),
           },
         }),
     ...(offer.orchestrator === false
@@ -146,7 +148,7 @@ test('with MCP access off, no tool reaches its handler', async () => {
 test('with writing off, only the writing tools are refused', async () => {
   const writing = [
     ...['rooms.post', 'tasks.comment', 'tasks.create', 'tasks.finish', 'tasks.block'],
-    ...['knowledge.write', 'boards.change', 'apps.set_data', 'apps.new_version'],
+    ...['knowledge.write', 'knowledge.tag', 'boards.change', 'apps.set_data', 'apps.new_version'],
   ]
   for (const name of Object.keys(ARGS))
     expect(await refusal(name, { writesEnabled: false }), name).toEqual(

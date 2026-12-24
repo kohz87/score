@@ -85,7 +85,7 @@ for (const size of sizes) {
       await openLibrary(page, size)
       await page
         .getByRole('navigation', { name: 'Library notes' })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('treeitem', { name: new RegExp(`^${name}`) })
         .click()
       const again = editor(page, path).locator('.cm-lp-table table')
       await expect
@@ -143,7 +143,7 @@ for (const size of sizes) {
       await openLibrary(page, size)
       await page
         .getByRole('navigation', { name: 'Library notes' })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('treeitem', { name: new RegExp(`^${name}`) })
         .click()
       await expect.poll(tableWidth).toBeGreaterThan(width + 60)
       await expect.poll(rowHeight).toBeGreaterThan(height + 25)
@@ -190,7 +190,7 @@ for (const size of sizes) {
       await openLibrary(page, size)
       await page
         .getByRole('navigation', { name: 'Library notes' })
-        .getByRole('button', { name: new RegExp(`^${name}`) })
+        .getByRole('treeitem', { name: new RegExp(`^${name}`) })
         .click()
       const table = editor(page, path).locator('.cm-lp-table table')
       await expect(table.getByRole('columnheader', { name: 'Qty' })).toBeVisible()

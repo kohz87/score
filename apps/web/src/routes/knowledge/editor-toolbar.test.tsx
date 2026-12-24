@@ -8,7 +8,14 @@ import { EditorToolbar } from './EditorToolbar.tsx'
 import { MarkdownEditor } from './MarkdownEditor.tsx'
 
 const NOTES: KnowledgeNoteSummary[] = [
-  { path: 'projects/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
+  {
+    path: 'projects/Plan.md',
+    title: 'Plan',
+    mtime: '',
+    lastAuthor: null,
+    tags: [],
+    access: 'edit' as const,
+  },
 ]
 
 let latest = ''

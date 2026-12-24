@@ -6,6 +6,8 @@ import {
   BridgeKnowledgeReadResponseSchema,
   BridgeKnowledgeSearchRequestSchema,
   BridgeKnowledgeSearchResponseSchema,
+  BridgeKnowledgeTagRequestSchema,
+  BridgeKnowledgeTagResponseSchema,
   BridgeKnowledgeWriteRequestSchema,
   BridgeKnowledgeWriteResponseSchema,
 } from '@score/contract'
@@ -65,6 +67,12 @@ export function registerBridgeKnowledgeRoutes(
     const body = BridgeKnowledgeAppendRequestSchema.parse(request.body)
     return BridgeKnowledgeWriteResponseSchema.parse(
       await api.append(writer(request), body.path, body.text),
+    )
+  })
+  app.post('/bridge/v1/knowledge/tag', options, async (request) => {
+    const { path, add, remove } = BridgeKnowledgeTagRequestSchema.parse(request.body)
+    return BridgeKnowledgeTagResponseSchema.parse(
+      await api.tag(writer(request), path, { add, remove }),
     )
   })
 }

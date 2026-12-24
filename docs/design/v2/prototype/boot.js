@@ -1,6 +1,6 @@
 'use strict';
 // Boot: build the sample state, restore what the viewer had before a reload, route on the hash.
-function seed() { const s = {view: 'chats', agents: JSON.parse(JSON.stringify(AG)), toast: null, modal: null, more: false}; SEEDS.forEach(f => f(s)); return s; }
+function seed() { const s = {view: 'home', agents: JSON.parse(JSON.stringify(AG)), toast: null, modal: null, more: false}; SEEDS.forEach(f => f(s)); return s; }
 function fromHash() { const h = location.hash.slice(1); if (NAV.some(n => n[0] === h) && h !== S.view) { if (S.panel && S.panel.mode === 'full') S.panel.mode = 'open'; S.view = h; } render(); }
 addEventListener('hashchange', fromHash);
 function start(data) {

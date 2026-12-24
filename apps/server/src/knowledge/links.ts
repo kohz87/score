@@ -51,6 +51,9 @@ function splitTarget(target: string): { note: string; heading: string | null } {
   return { note: target.slice(0, hash).trim(), heading: target.slice(hash + 1) }
 }
 
+/** The note a link names, without its heading: `Folder/Name`. */
+export const linkedNote = (target: string): string => splitTarget(target).note
+
 function withoutMd(value: string): string {
   return value.replace(/\.md$/i, '')
 }
@@ -116,8 +119,9 @@ function linkTextFor(to: string, after: NoteIndex): string {
 }
 
 /**
- * Rewrites links in `text` that resolve to `from` so they point at `to`. `before` is the note index before the
- * move, `after` the one after. Headings and aliases are kept. Returns the new text and the count.
+ * Rewrites links in `text` that resolve to `from` so they point at `to`, and links to other notes that the move would
+ * break (their name now fits two notes). `before` is the note index before the move, `after` the one after. Headings
+ * and aliases are kept. Returns the new text and the count.
  */
 export function rewriteLinks(
   text: string,
@@ -131,10 +135,12 @@ export function rewriteLinks(
   let cursor = 0
   let count = 0
   for (const link of parseWikilinks(text)) {
-    if (resolveLink(link.target, notePath, before) !== from) continue
     const { note, heading } = splitTarget(link.target)
     if (note === '') continue // `[[#heading]]` inside the moved note stays
-    const next = `${linkTextFor(to, after)}${heading === null ? '' : `#${heading}`}`
+    const led = resolveLink(link.target, notePath, before)
+    if (led === null) continue
+    if (led !== from && resolveLink(link.target, notePath, after) === led) continue
+    const next = `${linkTextFor(led === from ? to : led, after)}${heading === null ? '' : `#${heading}`}`
     const alias = link.alias === null ? '' : `|${link.alias}`
     out += `${text.slice(cursor, link.start)}[[${next}${alias}]]`
     cursor = link.end

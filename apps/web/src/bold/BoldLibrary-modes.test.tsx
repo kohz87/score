@@ -124,6 +124,7 @@ test('Used in lists the chats that link the note, one row for each chat, and not
       }),
     ],
   }
+  pageWidth(1300)
   mount()
   const card = (await screen.findByRole('heading', { name: 'Used in' })).closest('section')!
   const link = await within(card).findByRole('link', { name: 'Team room' })
@@ -133,6 +134,7 @@ test('Used in lists the chats that link the note, one row for each chat, and not
 })
 
 test('Used in says so when no chat links the note', async () => {
+  pageWidth(1300)
   mount()
   expect(await screen.findByText('No chat links this note yet.')).toBeDefined()
 })

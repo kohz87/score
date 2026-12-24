@@ -248,7 +248,8 @@ def test_register_keeps_knowledge_tools_when_exchange_registration_fails(monkeyp
     monkeypatch.setattr(score_bridge.exchanges, "register_tools", lambda ctx: (_ for _ in ()).throw(RuntimeError()))
     monkeypatch.setattr("score_bridge.client.ScoreClient", lambda *a, **k: (_ for _ in ()).throw(RuntimeError()))
     score_bridge.register(Ctx())
-    assert names == ["knowledge_search", "knowledge_read", "knowledge_list", "knowledge_write", "knowledge_append"]
+    assert names == ["knowledge_search", "knowledge_read", "knowledge_list", "knowledge_write", "knowledge_append",
+                     "knowledge_tag"]
 
 
 def test_lead_decision_tools_send_extend_and_stop_exchange(bridge):

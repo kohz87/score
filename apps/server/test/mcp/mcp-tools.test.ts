@@ -43,6 +43,7 @@ test('end to end with the SDK client: tools list, rooms and tasks are scoped to 
       'knowledge.read',
       'knowledge.search',
       'knowledge.write',
+      'knowledge.tag',
       'rooms.list',
       'rooms.post',
       'tasks.block',

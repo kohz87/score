@@ -51,7 +51,7 @@ def run(handler, **args):
     return json.loads(handler(args))
 
 
-def test_registers_five_tools_with_public_register_tool():
+def test_registers_six_tools_with_public_register_tool():
     seen = []
 
     class Ctx:
@@ -60,7 +60,7 @@ def test_registers_five_tools_with_public_register_tool():
 
     knowledge.register_tools(Ctx())
     assert [s["name"] for s in seen] == ["knowledge_search", "knowledge_read", "knowledge_list",
-                                         "knowledge_write", "knowledge_append"]
+                                         "knowledge_write", "knowledge_append", "knowledge_tag"]
     for s in seen:
         assert s["toolset"] == "score_knowledge" and callable(s["handler"])
         assert s["schema"]["parameters"]["type"] == "object"
@@ -82,7 +82,7 @@ def test_package_register_adds_tools_even_when_hooks_cannot_start(monkeypatch):
     monkeypatch.setattr(score_bridge, "_sender", None)
     monkeypatch.setattr("score_bridge.client.ScoreClient", lambda *a, **k: (_ for _ in ()).throw(RuntimeError()))
     score_bridge.register(Ctx())
-    assert len(tools) == 13
+    assert len(tools) == 14
 
 
 def test_search_read_list_write_append_shapes_and_request_bodies(bridge):
@@ -97,10 +97,12 @@ def test_search_read_list_write_append_shapes_and_request_bodies(bridge):
     bridge.reply = lambda op, body: {"etag": "e2", "path": "a.md"}
     assert run(h["knowledge_write"], path="a.md", body="b", expected_etag=None)["etag"] == "e2"
     assert run(h["knowledge_append"], path="a.md", text="c")["path"] == "a.md"
+    assert run(h["knowledge_tag"], path="a.md", add=["design"])["path"] == "a.md"
     bodies = [(c[0].rsplit("/", 1)[1], c[2]) for c in bridge.calls if "/knowledge/" in c[0]]
     assert bodies == [("search", {"query": "x", "limit": 5}), ("read", {"path": "a.md"}), ("list", {}),
                       ("write", {"path": "a.md", "body": "b", "expectedEtag": None}),
-                      ("append", {"path": "a.md", "text": "c"})]
+                      ("append", {"path": "a.md", "text": "c"}),
+                      ("tag", {"path": "a.md", "add": ["design"], "remove": []})]
     # The producer token authenticates; no agent id travels in the body.
     assert all(c[1] == "producer" for c in bridge.calls if "/knowledge/" in c[0])
     assert all("agent" not in json.dumps(b) for _, b in bodies)
@@ -114,6 +116,9 @@ def test_search_read_list_write_append_shapes_and_request_bodies(bridge):
     ("knowledge_write", {"path": "a.md", "body": "x"}, "expected_etag is required"),
     ("knowledge_write", {"path": "a.md", "body": "x", "expected_etag": 3}, "expected_etag must be string or null"),
     ("knowledge_append", {"path": "a.md", "text": "x", "agent_id": "other"}, "unknown argument: agent_id"),
+    ("knowledge_tag", {"path": "a.md", "add": "design"}, "add must be array"),
+    ("knowledge_tag", {"path": "a.md", "add": [1]}, "add must be a list of strings"),
+    ("knowledge_tag", {"path": "a.md", "remove": ["x"] * 51}, "remove has too many items"),
 ])
 def test_schema_validation_never_reaches_the_bridge(bridge, name, args, message):
     out = run(handlers(bridge)[name], **args)

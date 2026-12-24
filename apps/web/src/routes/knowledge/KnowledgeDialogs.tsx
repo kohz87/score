@@ -12,17 +12,27 @@ import { baseName, normalizeNewPath } from './knowledge-paths.ts'
 
 export function Modal({
   title,
+  className,
   onClose,
   children,
 }: {
   title: string
+  className?: string
   onClose: () => void
   children: ReactNode
 }) {
   const titleId = useId()
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    ref.current?.querySelector<HTMLElement>('input, button')?.focus()
+    const before = document.activeElement
+    const dialog = ref.current
+    dialog?.querySelector<HTMLElement>('input, button')?.focus()
+    return () => {
+      // Back to what opened it, unless somebody is elsewhere already.
+      const now = document.activeElement
+      if (before instanceof HTMLElement && (!now || now === document.body || dialog?.contains(now)))
+        before.focus()
+    }
   }, [])
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
@@ -30,7 +40,7 @@ export function Modal({
       onClose()
     } else if (event.key === 'Tab') {
       const controls = ref.current?.querySelectorAll<HTMLElement>(
-        'input, button:not(:disabled), a[href]',
+        'input:not(:disabled), select:not(:disabled), button:not(:disabled), a[href]',
       )
       const first = controls?.[0]
       const last = controls?.[controls.length - 1]
@@ -52,7 +62,7 @@ export function Modal({
     >
       <div
         ref={ref}
-        className="kn-dialog"
+        className={className ? `kn-dialog ${className}` : 'kn-dialog'}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -285,13 +295,11 @@ export function FolderMoveDialog({
   )
 }
 
-/** 3.14.5 (owner): delete a folder, with what is in it after this confirmation. */
+/** Deleting a folder keeps what is in it: it goes to the Inbox, and that is said before. */
 export function FolderDeleteDialog({
   path,
   notes,
   files,
-  unversionedFiles,
-  gitAvailable,
   folders,
   busy,
   error,
@@ -301,10 +309,6 @@ export function FolderDeleteDialog({
   path: string
   notes: number
   files: number
-  /** Files stored without history (over 10 MB, or not versioned): gone for good (review). */
-  unversionedFiles: number
-  /** Without git nothing here has history. */
-  gitAvailable: boolean
   folders: number
   busy: boolean
   error: unknown
@@ -312,31 +316,33 @@ export function FolderDeleteDialog({
   onClose: () => void
 }) {
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
-  const parts = [
+  const kept = [
     notes > 0 && plural(notes, 'note', 'notes'),
     files > 0 && plural(files, 'file', 'files'),
-    folders > 0 && plural(folders, 'folder', 'folders'),
   ].filter(Boolean)
+  const isInbox = /^inbox$/i.test(path)
   return (
     <Modal title={`Delete the folder ${path.split('/').pop()}?`} onClose={onClose}>
       <p>
-        {parts.length === 0
-          ? 'The folder is empty.'
-          : `Everything in it goes too: ${parts.join(', ')}. ${
-              !gitAvailable
-                ? 'Git isn’t available for Knowledge, so none of it can be restored.'
-                : `Notes stay in Knowledge’s history unless .gitignore excludes them${
-                    unversionedFiles > 0
-                      ? `; ${plural(unversionedFiles, 'file has', 'files have')} no history and ${unversionedFiles === 1 ? 'is' : 'are'} gone for good`
-                      : ''
-                  }.`
-            }`}
+        {kept.length === 0
+          ? folders === 0
+            ? 'The folder is empty.'
+            : `Its ${plural(folders, 'empty folder goes', 'empty folders go')} too.`
+          : isInbox
+            ? 'The notes of a deleted folder go to the Inbox, so the Inbox can only go when it is empty.'
+            : `Its ${kept.join(' and ')} move to the Inbox, and links to them follow. Nothing is deleted but the folder${folders > 0 ? ` and ${plural(folders, 'folder', 'folders')} in it` : ''}.`}
       </p>
       {error != null && <p role="alert">{knowledgeFailure(error, 'delete the folder')}</p>}
       <div className="kn-actions">
-        <button type="button" className="kn-primary" disabled={busy} onClick={onConfirm}>
-          {busy ? 'Deleting…' : parts.length === 0 ? 'Delete folder' : 'Delete folder and contents'}
-        </button>
+        {!(isInbox && kept.length > 0) && (
+          <button type="button" className="kn-primary" disabled={busy} onClick={onConfirm}>
+            {busy
+              ? 'Deleting…'
+              : kept.length === 0
+                ? 'Delete folder'
+                : 'Delete folder, keep the notes'}
+          </button>
+        )}
         <button type="button" onClick={onClose}>
           Cancel
         </button>

@@ -20,6 +20,12 @@ export type NoteWorkspaceProps = {
   onShare?: () => void
   /** Whether the page is wide enough for text and formatted text side by side. */
   roomForSplit: boolean
+  /** Whether it has room for the column with the properties; else they are a sheet. */
+  sideFits: boolean
+  /** Moves the note into that folder ('' = the top level). */
+  onFolder: (folder: string) => void
+  /** Shows the notes with that tag. */
+  onTag?: (tag: string) => void
   /** Settings' switch for agents (undefined until it is read). */
   agentAccess: boolean | undefined
   /** The card that says where the note is used. */

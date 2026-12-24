@@ -1971,7 +1971,8 @@ Score's DB only indexes them. Paths are POSIX, relative to the vault; notes end 
 tools (§11, task 6.4) and are attributed in git and in `knowledge.changed`.
 
 - `GET /api/knowledge` → `KnowledgeInfo` `{ vault; notes; gitAvailable; agentAccess; moveIssue }`. `moveIssue` is null, or `{ state: 'pending' | 'conflicted'; from; to; message }` for an interrupted move: `pending` is retried automatically (backoff), `conflicted` means recovery could not prove the destination is the moved file and waits for the owner. While one exists, `POST /api/knowledge/move` answers `409 move_pending`. **H** `POST /api/knowledge/move-issue/dismiss` → `KnowledgeInfo` abandons the plan (files untouched).
-- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[] }` (`{ path; title; mtime; lastAuthor }`)
+- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[] }` (`{ path; title; mtime; lastAuthor; tags; access }`; for `tags` and
+  `access` see "Tags" and "What agents may do" below; `KnowledgeNote` and the document summaries carry `access` too, notes `tags`)
 - `GET /api/knowledge/notes/*path` → `KnowledgeNote` `{ path; title; frontmatter; body; etag; mtime; links: { target;
 path | null }[]; backlinks: { path; title }[]; lastAuthor; versioned; history }`. `versioned` is `false` when the note's path is Git-ignored and untracked (a `.gitignore` or global ignore rule excludes it): Score saves it but never force-adds it, so it has no history (owner decision 80); it is also `false` when Git is unavailable (the same truth as a save's `git_unavailable`). Tracked notes keep history even if a rule later matches them. `history` (same values as a save's) says where the current content stands: `git_unavailable`, `not_versioned`, `failed` when the file differs from Git's last commit (a save's commit did not land, or the file was edited outside Score and not yet recorded), else `unchanged`. The editor shows "Save to history again" for `failed`, also after a reload. Title: frontmatter `title`, else the first `# H1`, else
   the file name. Wikilinks `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` resolve Obsidian-style (exact path,
@@ -1995,7 +1996,9 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   outside Score since the last scan are included).
 - **H** `DELETE /api/knowledge/notes/*path` → `204` (owner only; agents have no delete).
 - `GET /api/knowledge/search?q=&limit=` (limit ≤ 50, default 20) → `{ items: { path; title; snippet }[] }`: FTS5-ranked;
-  the query is tokenised into quoted terms (no FTS syntax from the user); `[[`/`]]` in `snippet` mark matches.
+  the query is tokenised into quoted terms (no FTS syntax from the user); `[[`/`]]` in `snippet` mark matches. It finds title,
+  text, folder and tags, and files also by name; `#tag` finds only notes with that tag (or one that starts like it), and
+  words beside it must be in the note too.
 - `GET /api/knowledge/notes/*path/history` → `{ items: { commit; at; author; message }[] }` (newest first; empty with
   `gitAvailable: false`). `GET /api/knowledge/notes/*path/versions/:commit` → `{ commit; body }`.
 - **H** `POST /api/knowledge/notes/*path/restore` `{ commit }` → `{ etag; path }` (a new commit with that version).
@@ -2070,6 +2073,37 @@ written[]; skipped[]; history }` in one commit "Unzipped <name>.zip". The zip is
   document path returns its extracted text as `body` (`kind: 'document'`, `notice` when the text is missing or cut at
   256 KiB); `knowledge_list` adds `documents`. Agents cannot upload or delete documents; their write tools stay
   notes-only (`400 not_a_note`).
+  **Tags (RT.U2-12).** They live in the note's own frontmatter, `tags`, as a list or as one text (`a, b` or `a b`), the way
+  Obsidian writes them, so other programs keep reading them. One rule says what a tag is, `knowledgeTag()` in
+  `packages/contract/src/knowledge-tags.ts`, for server, page and tools: lower case, letters and digits of any language, `-`,
+  `_` and `/`; spaces and every other sign become one `-`, a leading `#` goes; at least one letter or digit, at most 64
+  characters. Tags are indexed on the server. Only notes have tags: a PDF, a picture or a table has no place for them that
+  other programs would read too.
+- **H** `POST /api/knowledge/tags` `{ path; add?; remove? }` (≤ 50 each) → a save's answer + `tags`. It changes `tags` in the
+  note as it is now, under the vault's lock, so text saved meanwhile stays; every other key, the order, the comments and the
+  text stay as written. `409 properties_unreadable`, and nothing written, when the block at the top of the note isn't valid.
+  The page's editor takes the new etag over when only the properties changed; other text is still a `412` and a question.
+  **What agents may do (RT.U2-12).** One right for each note or file: `access` = `edit` (read and change), `read`, or `none`
+  (not see it). Without one it is `edit`, as the switches say. For a file `edit` means `read`: agents never change files. It
+  is kept in Score's database, not in the note, where an agent could change it, and follows a move, a rename, a folder and a
+  restore. The switches (all of Knowledge, one agent) are checked first.
+- **H** `PUT /api/knowledge/access` `{ path; access }` → the same. `404` for what isn't there.
+- `none` means missing, by name too: every agent tool (bridge and MCP) and every read over HTTP without a paired browser
+  answers exactly as for a note that never was. It is left out of lists, folder names that only it would show, search, links
+  and backlinks; a `[[link]]` to it in another note reads `[[hidden note 3]]` (the third link of that note) and is put back
+  when the agent writes the note. Words that only mention its name, and ordinary Markdown links, are that note's own text and
+  stay. Creating or appending under its name answers `409 name_unavailable`. After a delete or a move the old name stays
+  hidden as long as nobody makes a note there again. Exports, history, older versions and `?download=1` need a paired
+  browser; with Knowledge off for agents, so does every read (`401 not_paired`).
+- `read`: `write`, `append` and `tag` answer `403 read_only`.
+- Outside this rule: a program that may read the vault's folder on disk itself (an agent with a terminal there).
+  **Deleting a folder (RT.U2-12).** **H** `DELETE /api/knowledge/folders/*path?to=inbox` → `KnowledgeFolderToInboxResponse`
+  `{ inbox; moved: { from; to }[]; updatedNotes; skipped; leftBehind: { path; reason }[] }`: every note and file in it moves to
+  `Inbox` (the one there is, whatever its capitals; a taken name gets ` (2)`), links follow, then the empty folders go. What
+  can't move stays where it is, with its folder, and is named in `leftBehind`. `409 inbox_in_use` for an Inbox that isn't
+  empty. The page uses this one, no longer `?contents=1`.
+  **Moving (RT.U2-12).** With `updateLinks` a move also rewrites a bare `[[Name]]` that leads to **another** note and would
+  lead elsewhere, or nowhere, once two notes share the name.
   **Export (PLAN 6.7).** Notes and documents can be taken out of the vault.
 - `GET /api/knowledge/notes/*path?download=1` -> the note's `.md` bytes exactly as stored (frontmatter included),
   `Content-Type: text/markdown; charset=utf-8`, `Content-Disposition: attachment` (UTF-8 `filename*`), `nosniff`.
@@ -2220,13 +2254,15 @@ event may carry `kanbanDenial: { patternKey: string; commandDigest: string; task
 when the plugin verified the unattended dangerous-command denial; the server shows it as a view-only approval card.
 `enabled.kanbanGrants` in `hello` is reserved and always `false` until Hermes offers a one-shot grant API.
 
-**Knowledge tools** (§12, task 6.4). `POST /bridge/v1/knowledge/{search|read|list|write|append}`, auth `Bearer
+**Knowledge tools** (§12, task 6.4). `POST /bridge/v1/knowledge/{search|read|list|write|append|tag}`, auth `Bearer
 <producerToken>` (JSON body). The agent is the producer's `profile`; nothing in the body names an agent. Requests/responses
 are `Bridge*Knowledge*` in `packages/contract/src/knowledge.ts`:
 `search {query ≤500, limit 1-20}` → `{ items: {path; title; snippet}[] }`; `read {path}` → `{ path; title; body; etag;
 truncated }` (body ≤ 256 KiB); `list {folder?}` → `{ folders; notes: {path; title; mtime}[]; truncated }` (≤ 200 entries);
 `write {path; body; expectedEtag | null}` (null creates) → `{ etag; path }`; `append {path; text}` → `{ etag; path }` (server-side,
-creates a missing note). Errors use the standard envelope: `403 knowledge_off` (global or per-agent switch off; message
+creates a missing note); `tag {path; add?; remove?}` → `{ etag; path; tags; … }` (as `POST /api/knowledge/tags`; counts as a write).
+`read` also says `tags` and `mayEdit`, `list` the `tags` of each note. The right of each note (§12) holds for every tool:
+`403 read_only`, `409 name_unavailable`, and `404` for a note the agent may not see. Errors use the standard envelope: `403 knowledge_off` (global or per-agent switch off; message
 "Knowledge is turned off for agents"), `404 not_found`, `400 bad_path|not_a_note`, `409 conflict` / `409 exists` with
 `details.etag` (the current etag, so the model re-reads), `409 too_long_to_replace` (the note is over 256 KiB, so `read` gave
 only its start; `write` never replaces such a note), `413 payload_too_large` (> 256 KiB per write),
@@ -2345,6 +2381,7 @@ tool results with `isError` and text `<code>: <message>`.
 | `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
+| `knowledge.tag` `{ path; add?; remove? }` | access + writes | As §11 `tag`: adds and takes away tags, nothing else in the note |
 | `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
 | `apps.list`, `apps.read` `{ app; page_from?; data_from? }` | access | The apps (id, name, version); one app: the page of the version that runs, its data as JSON text, what won’t work, and how an app is written (§29). An answer stays under 60 KB; `page_next` and `data_next` say where a longer one goes on. Keys are taken out |
 | `apps.set_data` `{ app; version; data }` | access + writes | Replaces the data whole: any JSON of at most 1 MB. Only for the agent that made the app and those that renew it (`403 not_your_app`). `version` is the one it was made for; when another one runs by now it goes in all the same, and the answer says so |

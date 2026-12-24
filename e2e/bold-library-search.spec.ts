@@ -19,7 +19,7 @@ for (const size of sizes) {
       const word = `zebrafinch${name.replace(/\W/g, '')}`
       const path = await createNote(page, name, `# ${name}\n\n${word} sings.\n`)
       await unfold(page)
-      await page.getByPlaceholder('Search knowledge').fill(word)
+      await page.getByPlaceholder('Search notes and tags').fill(word)
       const results = page.getByRole('region', { name: 'Search results' })
       await results.getByRole('button', { name: new RegExp(name) }).click()
       await expect(editor(page, path)).toBeVisible()

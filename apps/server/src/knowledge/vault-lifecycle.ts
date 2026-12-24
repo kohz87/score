@@ -63,6 +63,7 @@ export const lifecycleMethods = {
           message: 'Create vault',
           author: 'you',
         })
+      this.fillTags()
       await this.scan(false)
       await this.docs
         .reconcileHistory()

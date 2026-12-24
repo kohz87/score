@@ -5,6 +5,7 @@ import { expect, test } from '@playwright/test'
 import {
   createNote,
   editor,
+  noteDetails,
   openLibrary,
   pickFrom,
   readZip,
@@ -51,10 +52,10 @@ for (const size of sizes) {
         table.getByRole('button', { name: notesName.replace(/\.md$/i, ''), exact: true }),
       ).toBeVisible()
 
-      // 3.22.0: a phone's Knowledge page shows the Files view or the list; Back returns to the list with Search.
-      const backToList = page.getByRole('button', { name: /Back to the notes/ })
+      // 3.22.0: a phone's Knowledge page shows the Files view or the list; ‹ Files returns to the list with Search.
+      const backToList = page.getByRole('button', { name: '‹ Files' })
       if (await backToList.isVisible()) await backToList.click()
-      await page.getByPlaceholder('Search knowledge').fill(word)
+      await page.getByPlaceholder('Search notes and tags').fill(word)
       const results = page.getByRole('region', { name: 'Search results' })
       await results
         .getByRole('button', { name: new RegExp(pdfName.replaceAll('.', '\\.')) })
@@ -88,7 +89,7 @@ for (const size of sizes) {
         timeout: 30_000,
       })
 
-      const listBack = page.getByRole('button', { name: /Back to the notes/ })
+      const listBack = page.getByRole('button', { name: '‹ Files' })
       if (await listBack.isVisible()) await listBack.click()
       await pickFrom(page, 'More for Knowledge', 'Export everything…')
       const dialog = page.getByRole('dialog', { name: 'Export all of Knowledge' })
@@ -231,8 +232,9 @@ for (const size of sizes) {
         `${folder}/private-note`,
         '# Private note\n\nKept on disk only.\n',
       )
+      const details = await noteDetails(page)
       await expect(page.getByTestId('not-in-history')).toHaveText('Not kept in history')
-      await page.getByRole('button', { name: 'History', exact: true }).click()
+      await details.getByRole('button', { name: 'History', exact: true }).click()
       await expect(page.getByTestId('history-not-kept')).toContainText(
         '.gitignore excludes this folder',
       )
