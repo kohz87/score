@@ -89,7 +89,6 @@
   flex-direction: column;
   align-items: stretch;
   gap: var(--gap-line);
-  --chat-parts-gap: var(--gap-line);
 }
 
 [data-ui='bold'] .bold-message .chat-text {
@@ -103,18 +102,31 @@
   line-height: inherit;
 }
 
-/* A run of steps (chat-steps.css): the space between two rows is part of the lower row, so the rail has no break. */
 [data-ui='bold'] .bold-message .chat-message-parts details.chat-step.chat-card {
   padding: 0;
   line-height: 1.45;
 }
 
-[data-ui='bold'] .bold-message .chat-message-parts details.chat-step.chat-card.chat-step--run {
-  padding: var(--gap-line) 0 0 var(--s4);
+/* The line of a run (chat-run.css) rests at the very top of the chat: a sticky box stays inside the scroller's padding. */
+[data-ui='bold'] .bold-message .chat-step-head {
+  top: calc(-1 * var(--col-top));
+  font-size: 13px;
+  color: var(--muted);
 }
 
-[data-ui='bold'] .bold-message .chat-step-head {
-  padding: 0 0 0 var(--s4);
+/* A custom look's top fade (bold-theme.css) lies under it. */
+:root[data-look='custom'] [data-ui='bold'] .bold-message .chat-run {
+  position: relative;
+  z-index: 1;
+}
+
+[data-ui='bold'] .bold-message .chat-run-foot > button {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-message .chat-run-foot > button:hover {
+  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-message .chat-step.chat-card > summary {
@@ -130,7 +142,7 @@
   }
 }
 
-[data-ui='bold'] .bold-message .chat-message-parts .chat-step + .chat-text {
+[data-ui='bold'] .bold-message .chat-message-parts .chat-run + .chat-text {
   margin-top: var(--gap-line);
 }
 
@@ -328,23 +340,6 @@
   color: var(--ink);
   font-family: var(--font-d);
   font-size: 20px;
-}
-
-/* The thought process is a quiet line that opens, not a box of its own. */
-[data-ui='bold'] .bold-message .chat-message-parts details.chat-thinking.chat-card {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  font-size: var(--text-quiet);
-  color: var(--muted);
-}
-
-@media (pointer: coarse) {
-  [data-ui='bold'] .bold-message .chat-thinking > summary {
-    min-height: 44px;
-    align-content: center;
-  }
 }
 
 /* The shell's buttons take the ink around them. This one lies on a ground of its own, and its ink belongs to that ground. */

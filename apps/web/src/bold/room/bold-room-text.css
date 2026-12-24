@@ -173,19 +173,6 @@
   color: var(--bad);
 }
 
-[data-ui='bold'] .bold-message .chat-expand-all {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--muted);
-  font-size: var(--text-quiet);
-  font-weight: 500;
-}
-
-[data-ui='bold'] .bold-message .chat-expand-all:hover {
-  color: var(--ink);
-}
-
 [data-ui='bold'] .bold-message .chat-plan-start-button {
   background: var(--ink);
   color: var(--bg);

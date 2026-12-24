@@ -1,9 +1,6 @@
-/* RT.U1-2: one-line steps. A tool call is one line that opens on click; a run of calls shares one coloured rail.
-   Both the classic pages and the bold room draw these, so every bold-only token falls back to a classic one. */
-
-.chat-message-parts {
-  --chat-parts-gap: 10px;
-}
+/* RT.U1-2: one-line steps. A tool call is one line that opens on click. RT.U1-37: an agent's consecutive thoughts and
+   steps stand on one coloured rail under a line that opens and closes them (chat-run.css). Both the classic pages and the
+   bold room draw these, so every bold-only token falls back to a classic one. */
 
 /* In Score's own look the bold shell picks dark or light by itself, so the classic card border (which follows the
    device) can be a light line on a dark ground. A custom look or a pack keeps the token the Customizer sets. */
@@ -24,27 +21,6 @@
   padding: 3px 0;
 }
 
-/* A step of a run: on the rail, pulled up over the parts' gap so the line is unbroken. A sub-agent's nested calls
-   have no rail of their own (their list already draws one). */
-.chat-message-parts details.chat-step.chat-card.chat-step--run {
-  margin-top: calc(-1 * var(--chat-parts-gap));
-  border-left: 2px solid var(--step-color);
-  padding-left: 14px;
-}
-
-.chat-step-head {
-  flex: 1 1 100%;
-  align-self: stretch;
-  border-left: 2px solid var(--step-color);
-  padding: 0 0 3px 14px;
-  font-size: 13px;
-  color: var(--muted, var(--ink-muted));
-}
-
-.chat-step-head .chat-step-spin {
-  margin: 0 3px;
-}
-
 .chat-step.chat-card > summary {
   position: relative;
   display: flex;
@@ -58,6 +34,8 @@
   font-size: 13px;
   cursor: pointer;
   list-style: none;
+  /* A step reached by keyboard comes out from under the run's line, which stays at the top. */
+  scroll-margin-top: 60px;
 }
 
 .chat-step.chat-card > summary::-webkit-details-marker {
@@ -134,10 +112,13 @@
 
 .chat-step-chevron::before {
   content: '›';
+  display: inline-block;
+  transition: transform 120ms ease;
 }
 
-.chat-step[open] > summary .chat-step-chevron::before {
-  content: '⌄';
+:is(.chat-step[open] > summary, .chat-step-head[aria-expanded='true'])
+  > .chat-step-chevron::before {
+  transform: rotate(90deg);
 }
 
 .chat-step-spin {
@@ -160,6 +141,10 @@
 @media (prefers-reduced-motion: reduce) {
   .chat-step-spin {
     animation: none;
+  }
+
+  .chat-step-chevron::before {
+    transition: none;
   }
 }
 

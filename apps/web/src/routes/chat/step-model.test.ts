@@ -1,7 +1,16 @@
 import type { MessagePart } from '@score/contract'
 import fc from 'fast-check'
 import { describe, expect, test } from 'vitest'
-import { cutRunHead, STEP_CAP, stepPlaces, stepVerb } from './step-model.ts'
+import {
+  currentStep,
+  firstWords,
+  runTrouble,
+  startsOpen,
+  STEP_CAP,
+  stepRuns,
+  stepVerb,
+  type StepEnd,
+} from './step-model.ts'
 
 type ToolStatus = 'running' | 'ok' | 'error'
 
@@ -47,41 +56,75 @@ describe('stepVerb', () => {
   })
 })
 
-describe('stepPlaces', () => {
-  test('one run of three calls has one head and one tail', () => {
-    const parts = [text, tool('read'), tool('grep'), tool('bash')]
-    const places = stepPlaces(parts, new Set(), false)
-    expect([...places.keys()]).toEqual([1, 2, 3])
-    expect(places.get(1)).toEqual({ first: true, last: false, count: 3, running: false })
-    expect(places.get(2)).toEqual({ first: false, last: false, count: 3, running: false })
-    expect(places.get(3)).toEqual({ first: false, last: true, count: 3, running: false })
-  })
+const none = new Set<MessagePart>()
 
-  test('a text part between calls starts a new run', () => {
-    const parts = [tool('read'), text, tool('read')]
-    const places = stepPlaces(parts, new Set(), false)
-    expect(places.get(0)).toEqual({ first: true, last: true, count: 1, running: false })
-    expect(places.get(2)).toEqual({ first: true, last: true, count: 1, running: false })
+describe('stepRuns', () => {
+  test('thoughts and steps up to the next text are one run, in their order', () => {
+    const parts = [text, thinking, tool('read'), tool('grep'), thinking, text, tool('bash')]
+    expect(stepRuns(parts, none, false)).toEqual([
+      { members: [1, 2, 3, 4], steps: 2, working: false, open: false, cut: false },
+      { members: [6], steps: 1, working: false, open: false, cut: false },
+    ])
   })
 
   test('a hidden part neither appears nor breaks a run', () => {
-    const hiddenCall = tool('edit')
-    const parts = [tool('read'), hiddenCall, thinking, tool('grep')]
-    const places = stepPlaces(parts, new Set<MessagePart>([hiddenCall, thinking]), false)
-    expect([...places.keys()]).toEqual([0, 3])
-    expect(places.get(0)?.count).toBe(2)
-    expect(places.get(3)).toEqual({ first: false, last: true, count: 2, running: false })
+    const hidden = [tool('edit'), { ...text }]
+    const runs = stepRuns([tool('read'), ...hidden, tool('grep')], new Set(hidden), false)
+    expect(runs.map((run) => run.members)).toEqual([[0, 3]])
   })
 
-  test('a run is running only while the message streams', () => {
-    const parts = [tool('read', 'running'), tool('grep', 'ok')]
-    expect(stepPlaces(parts, new Set(), true).get(0)?.running).toBe(true)
-    expect(stepPlaces(parts, new Set(), false).get(0)?.running).toBe(false)
+  test('a run works while a step runs or while nothing has followed it, and only in a live reply', () => {
+    const working = (parts: MessagePart[], live: boolean) =>
+      stepRuns(parts, none, live).map((run) => run.working)
+    expect(working([tool('read', 'running'), text], true)).toEqual([true])
+    expect(working([tool('read')], true)).toEqual([true])
+    expect(working([tool('read'), text], true)).toEqual([false])
+    expect(working([tool('read', 'running')], false)).toEqual([false])
   })
 
-  test('an empty list gives no places', () => {
-    expect(stepPlaces([], new Set(), true).size).toBe(0)
+  test('up to three steps stand open while the reply is written, also between two steps after words', () => {
+    const opens = (parts: MessagePart[], live: boolean) =>
+      stepRuns(parts, none, live).map(startsOpen)
+    const three = [tool('a'), thinking, tool('b'), tool('c')]
+    expect(opens(three, true)).toEqual([true])
+    expect(opens([...three, text], true)).toEqual([true])
+    expect(opens([...three, tool('d')], true)).toEqual([false])
+    expect(opens([...three, text, tool('d')], true)).toEqual([false, true])
+    expect(opens(three, false)).toEqual([false])
   })
+
+  test('an empty list gives no runs', () => {
+    expect(stepRuns([], none, true)).toEqual([])
+  })
+})
+
+test('the line says what the agent is at, and nothing when the cap left it out', () => {
+  const now = (parts: MessagePart[]) => currentStep(parts, stepRuns(parts, none, true)[0]!)
+  const running = { ...tool('bash', 'running'), args: 'pnpm  test\n--run' } as MessagePart
+  expect(now([running, tool('read')])).toBe('Command pnpm test --run')
+  expect(now([tool('read')])).toBe('Read read')
+  expect(now([tool('read'), thinking])).toBe('Thinking…')
+  expect(now(Array.from({ length: STEP_CAP }, () => tool('read')))).toBeNull()
+})
+
+test('the first words of a thought leave its marks out', () => {
+  expect(firstWords('\n**Checking the page**\n\nIt has…')).toBe('Checking the page')
+  expect(firstWords('## `size` is wrong')).toBe('size is wrong')
+  expect(firstWords('…')).toBe('')
+})
+
+test('property: the line counts every step that did not end well, once', () => {
+  const ends = fc.constantFrom<StepEnd>('running', 'ok', 'error', 'unknown', 'refused')
+  fc.assert(
+    fc.property(fc.array(ends), (all) => {
+      const said = [...(runTrouble(all) ?? '').matchAll(/\d+/g)].reduce(
+        (n, [d]) => n + Number(d),
+        0,
+      )
+      expect(said).toBe(all.filter((end) => end !== 'ok' && end !== 'running').length)
+      expect(runTrouble(all)).not.toBe('')
+    }),
+  )
 })
 
 const partArb: fc.Arbitrary<MessagePart> = fc.oneof(
@@ -107,13 +150,13 @@ const caseArb: fc.Arbitrary<Case> = fc.array(partArb, { maxLength: 30 }).chain((
     })),
 )
 
-/** The drawn tool calls, read as runs, computed without stepPlaces. */
+/** The drawn thoughts and calls, read as runs, computed without stepRuns. */
 function expectedRuns({ parts, hidden }: Case): number[][] {
   const runs: number[][] = []
   let run: number[] = []
   parts.forEach((part, index) => {
     if (hidden.has(part)) return
-    if (part.kind === 'tool') {
+    if (part.kind !== 'text') {
       run.push(index)
       return
     }
@@ -124,46 +167,44 @@ function expectedRuns({ parts, hidden }: Case): number[][] {
   return runs
 }
 
-describe('stepPlaces properties', () => {
-  test('keys are exactly the drawn tool calls, and each run has one head and one tail with its length', () => {
+const isStep = (c: Case) => (index: number) => c.parts[index]!.kind === 'tool'
+
+describe('stepRuns properties', () => {
+  test('every drawn thought and step stands in exactly one run, in order, and its steps are counted', () => {
     fc.assert(
       fc.property(caseArb, (c) => {
-        const places = stepPlaces(c.parts, c.hidden, c.live)
-        const runs = expectedRuns(c)
-        const drawn = runs.flat().sort((a, b) => a - b)
-        expect([...places.keys()].sort((a, b) => a - b)).toEqual(drawn)
-        for (const run of runs) {
-          const heads = run.filter((i) => places.get(i)?.first)
-          const tails = run.filter((i) => places.get(i)?.last)
-          expect(heads).toEqual([run[0]])
-          expect(tails).toEqual([run[run.length - 1]])
-          for (const i of run) expect(places.get(i)?.count).toBe(run.length)
-        }
+        const runs = stepRuns(c.parts, c.hidden, c.live)
+        const expected = expectedRuns(c)
+        expect(runs.map((run) => run.members)).toEqual(expected)
+        expect(runs.map((run) => run.steps)).toEqual(
+          expected.map((run) => run.filter(isStep(c)).length),
+        )
       }),
       { numRuns: 150 },
     )
   })
 
-  test('with live false nothing is running', () => {
+  test('with live false nothing works and nothing stands open', () => {
     fc.assert(
       fc.property(caseArb, (c) => {
-        const places = stepPlaces(c.parts, c.hidden, false)
-        for (const place of places.values()) expect(place.running).toBe(false)
+        for (const run of stepRuns(c.parts, c.hidden, false))
+          expect([run.working, run.open, startsOpen(run)]).toEqual([false, false, false])
       }),
       { numRuns: 150 },
     )
   })
 
-  test('a live run is running exactly when one of its calls is', () => {
+  test('a live run works exactly when one of its calls does or nothing was drawn after it', () => {
     fc.assert(
       fc.property(caseArb, (c) => {
-        const places = stepPlaces(c.parts, c.hidden, true)
-        for (const run of expectedRuns(c)) {
-          const running = run.some((i) => {
+        fc.pre(c.parts.filter((part) => part.kind === 'tool').length < STEP_CAP)
+        const drawn = c.parts.findLastIndex((part) => !c.hidden.has(part))
+        for (const run of stepRuns(c.parts, c.hidden, true)) {
+          const running = run.members.some((i) => {
             const part = c.parts[i]!
             return part.kind === 'tool' && part.status === 'running'
           })
-          for (const i of run) expect(places.get(i)?.running).toBe(running)
+          expect(run.working).toBe(running || run.members.at(-1) === drawn)
         }
       }),
       { numRuns: 150 },
@@ -193,7 +234,7 @@ const cappedArb = fc
     fc.tuple(
       fc.oneof(
         { weight: 9, arbitrary: fc.constant(null).map(() => tool('read')) },
-        { weight: 1, arbitrary: fc.constant(null).map((): MessagePart => ({ ...thinking })) },
+        { weight: 1, arbitrary: fc.constantFrom(thinking, text).map((part) => ({ ...part })) },
       ),
       fc.boolean(),
     ),
@@ -205,14 +246,13 @@ const cappedArb = fc
     live: false,
   }))
 
-test('property: from the cap on, counting hidden calls, the cut run is the last drawn one', () => {
+test('property: from the cap on, counting hidden calls, the cut run is the last drawn one with a step', () => {
   fc.assert(
     fc.property(cappedArb, (c) => {
       const all = c.parts.filter((part) => part.kind === 'tool').length
-      const last = expectedRuns(c).at(-1)?.[0] ?? null
-      expect(cutRunHead(c.parts, stepPlaces(c.parts, c.hidden, false))).toBe(
-        all < STEP_CAP ? null : last,
-      )
+      const last = expectedRuns(c).findLast((run) => run.some(isStep(c)))
+      const cut = stepRuns(c.parts, c.hidden, false).filter((run) => run.cut)
+      expect(cut.map((run) => run.members)).toEqual(all < STEP_CAP || !last ? [] : [last])
     }),
     { numRuns: 150 },
   )

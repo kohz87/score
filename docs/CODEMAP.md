@@ -946,7 +946,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/ContextMeterRing.tsx` — ring level, percentage helper and animated ring face.
 - `apps/web/src/routes/chat/ContextMeterCountdown.tsx` — animated compaction token countdown.
 - `apps/web/src/routes/chat/MessageItem.tsx` — chat message composition.
-- `apps/web/src/routes/chat/message-item-types.ts` — expansion and tool-part types shared by message rendering.
+- `apps/web/src/routes/chat/message-item-types.ts` — file and tool-part types shared by message rendering.
 - `apps/web/src/routes/chat/MessageToolCard.tsx` — a tool or sub-agent call as a one-line step (a `details`: mark, verb, target; `StepDetail` inside).
 - `apps/web/src/routes/chat/StepDetail.tsx` — the inside of an opened step: what was asked, then a change card, coloured code or folded output (whole once opened); its files are links.
 - `apps/web/src/routes/chat/StepDetail.test.tsx` — change card, code colours, Show all, a cut result, and that no line of a change is lost (property).
@@ -958,10 +958,15 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/named-file.ts` — which words name a file.
 - `apps/web/src/routes/chat/named-file.test.ts` — names, line numbers, and words that are no file.
 - `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
-- `apps/web/src/routes/chat/step-model.ts` — one-line steps: the verb for a tool name and where each call sits in its run (pure).
-- `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the step verb and run places.
-- `apps/web/src/routes/chat/StepHead.tsx` — the head drawn once above a run of steps (agent, working or done, count).
-- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows, the coloured rail and the spinner (classic and bold).
+- `apps/web/src/routes/chat/step-model.ts` — the work of a reply (pure): its runs of thoughts and steps, a step's verb and how it ended, the words of the run's line.
+- `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the runs, the verbs and the words of the line.
+- `apps/web/src/routes/chat/StepRun.tsx` — a run of thoughts and steps under one line that opens and closes it (agent, working or done, count, what failed, the current step), with "Hide steps" under the last.
+- `apps/web/src/routes/chat/Thought.tsx` — one thought of a run: its first words, the whole of it when opened.
+- `apps/web/src/routes/chat/step-folds.ts` — which runs, steps and thoughts the person opened or closed, for as long as the window is open (with `step-folds.property.test.tsx`).
+- `apps/web/src/routes/chat/use-step-open.ts` — one step or thought open or not, for its `details`.
+- `apps/web/src/routes/chat/hold-place.ts` — keeps the pressed line where it is while something folds or opens.
+- `apps/web/src/routes/chat/chat-run.css` — the run's line at the top of the chat, its rail and its foot (classic and bold).
+- `apps/web/src/routes/chat/chat-steps.css` — one-line step rows and the spinner (classic and bold).
 - `apps/web/src/routes/chat/chat-step-detail.css` — the inside of an opened step, with the change card.
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
@@ -2397,6 +2402,7 @@ likely to be the entry point for a change.
 - `e2e/bold-connections-look-helpers.ts` — shared setup and journey helpers for the bold Connections, Tools and Look specs.
 - `e2e/bold-library-editor-helpers.ts` — shared library-editor navigation, note creation and zip-reading helpers.
 - `e2e/bold-library-helpers.ts` — shared bold Library navigation, note, file and zip helpers.
+- `e2e/v2-step-runs.spec.ts` — a run of 60 steps at 1440 and 390px, dark and light: folded, open, closed from the middle and from its end, while it goes on, the place kept, another page and a reload.
 - `e2e/v2-steps.spec.ts` — one-line steps in the room at 1440, 1000 and 390px, dark and light: height, ellipsis, keyboard, rail, sub-agent, reduced motion.
 - `e2e/bold-chat-quota.spec.ts` — a coding agent's direct chat: quota pill, Chat info section and `/status` (decision 186).
 - `e2e/bold-room-fixtures.ts` — contract-shaped room routes and page-opening helpers used by bold-room specs.

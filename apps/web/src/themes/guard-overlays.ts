@@ -17,6 +17,7 @@ export const KNOWN_OVERLAYS = [
   '.kn-toolbar',
   '.chat-version-bar',
   '.chat-doc-table',
+  '.chat-step-head',
   '.chat-toast',
   '.bold-rail',
   '.bold-tabbar',

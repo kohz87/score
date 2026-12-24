@@ -1,0 +1,145 @@
+/* RT.U1-37: a run of thoughts and steps under its one line (StepRun.tsx). */
+
+.chat-run {
+  flex: 1 1 100%;
+  align-self: stretch;
+  box-sizing: border-box;
+  min-width: 0;
+  /* The parts wrap: without this a long command makes the run as wide as itself. */
+  max-width: 100%;
+  /* Its line lies over its own steps only. */
+  isolation: isolate;
+}
+
+.chat-run:not(.chat-run--bare) {
+  border-left: 2px solid var(--step-color);
+  padding-left: 14px;
+}
+
+/* While its steps are under it, it stays at the top of the chat. */
+.chat-step-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 4px 10px;
+  width: 100%;
+  min-height: 40px;
+  padding: 4px 12px;
+  border: 1px solid var(--chat-card-border);
+  border-radius: 10px;
+  background: var(--panel, var(--card));
+  color: var(--muted, var(--ink-muted));
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: start;
+  cursor: pointer;
+}
+
+.chat-step-head:hover {
+  background: var(--field, var(--subtle));
+}
+
+.chat-step-head:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.chat-step-head .chat-step-spin {
+  margin: 0 3px;
+}
+
+.chat-step-head > .chat-step-chevron {
+  margin-left: auto;
+}
+
+.chat-run-trouble {
+  color: var(--bad, var(--agent-coral-text));
+}
+
+/* What the agent is at while its steps are folded: one line, cut. */
+.chat-run-now {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink2, var(--chat-secondary));
+}
+
+.chat-run-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+}
+
+.chat-run--bare > .chat-run-body {
+  padding-top: 0;
+}
+
+/* Folded: out of sight and out of reach, but still there for the browser's own search. */
+.chat-run-body[hidden] {
+  content-visibility: hidden;
+  padding: 0;
+}
+
+@supports not (content-visibility: hidden) {
+  .chat-run-body[hidden] {
+    display: none;
+  }
+}
+
+.chat-run-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.chat-run-foot > button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: var(--muted, var(--ink-muted));
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.chat-run-foot > button:hover {
+  color: var(--ink);
+}
+
+.chat-run-foot > button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+  border-radius: 10px;
+}
+
+@media (pointer: coarse) {
+  .chat-step-head,
+  .chat-run-foot > button {
+    min-height: 44px;
+  }
+}
+
+/* On a phone the current step gets a line of its own under the count. */
+@media (max-width: 600px) {
+  .chat-step-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .chat-run-now {
+    grid-row: 2;
+  }
+
+  .chat-step-head > .chat-step-chevron {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}

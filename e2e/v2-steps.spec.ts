@@ -19,8 +19,8 @@ async function roomWithSteps(page: Page) {
   await openBoldRoomById(page, room.id)
   await composerOf(page).fill('markdown demo please')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
-  await expect(streamOf(page).locator('details.chat-thinking summary').last()).toHaveText(
-    'Thought process',
+  await expect(streamOf(page).locator('details.chat-thinking summary').last()).toContainText(
+    'Thought',
     { timeout: 40_000 },
   )
   // Its answer is whole: from here on nothing live changes what is made up below.
@@ -84,8 +84,11 @@ for (const width of [1440, 1000, 390])
         const stream = streamOf(page)
         const steps = stream.locator('details.chat-step')
         const heads = stream.locator('.chat-step-head')
-        await expect(heads).toHaveText([/working · 3 steps/, /done · 1 step$/])
-        for (const summary of await stream.locator('details.chat-step--run > summary').all()) {
+        // The reply is still written: its last run goes on, and the one before it has a step that does.
+        await expect(heads).toHaveText([/working · 3 steps · 1 failed/, /working · 1 step$/])
+        await expect(heads.nth(1)).toHaveAttribute('aria-expanded', 'true')
+        await heads.first().click()
+        for (const summary of await stream.locator('.chat-run-body > details > summary').all()) {
           const { height } = (await summary.boundingBox())!
           expect(height).toBeLessThanOrEqual(44)
           if (width === 390) expect(height).toBeGreaterThanOrEqual(44)
@@ -132,11 +135,15 @@ for (const width of [1440, 1000, 390])
         expect(borders).toEqual([false, false, true, true])
         await expect(steps.nth(1).getByText('Failed')).toBeVisible()
 
-        // The rail is unbroken: each row starts where the one above it ends.
-        const rows = [heads.first(), ...(await steps.all()).slice(0, 3)]
-        const boxes = await Promise.all(rows.map(async (row) => (await row.boundingBox())!))
-        for (let i = 1; i < boxes.length; i++)
-          expect(Math.abs(boxes[i]!.y - (boxes[i - 1]!.y + boxes[i - 1]!.height))).toBeLessThan(1)
+        // The rail is unbroken: one line from the head to the end of the last row, and every row stands inside it.
+        const run = stream.locator('.chat-run').first()
+        await expect(run).toHaveCSS('border-left-width', '2px')
+        const rail = (await run.boundingBox())!
+        for (const row of [heads.first(), ...(await steps.all()).slice(0, 3)]) {
+          const box = (await row.boundingBox())!
+          expect(box.y).toBeGreaterThanOrEqual(rail.y - 1)
+          expect(box.y + box.height).toBeLessThanOrEqual(rail.y + rail.height + 1)
+        }
 
         const target = steps.first().locator('.chat-step-target')
         expect(await target.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true)

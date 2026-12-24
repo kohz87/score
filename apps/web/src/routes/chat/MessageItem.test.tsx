@@ -12,8 +12,10 @@ const tool = (name: string, status: 'running' | 'ok' | 'error' = 'ok'): MessageP
   result: `${name} result`,
   status,
 })
+// What a person opens is kept by the message's id, so every test has a message of its own.
+let reply = 0
 const make = (parts: MessagePart[], streaming = false): Message => ({
-  id: 'reply-1',
+  id: `reply-${reply}`,
   roomId: 'general',
   author: { kind: 'agent', agentId: 'builder' },
   to: [],
@@ -26,6 +28,7 @@ const make = (parts: MessagePart[], streaming = false): Message => ({
 })
 let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>
 beforeEach(() => {
+  reply += 1
   fetchMock = vi.fn(async () => new Response('{"ok":true}'))
   vi.stubGlobal('fetch', fetchMock)
 })
@@ -112,24 +115,29 @@ test('a failed tool says so, and a running one only counts as running while the 
   expect(screen.queryByText('Running')).toBeNull()
 })
 
-test('thinking is collapsed and labelled by the reply state', () => {
-  const parts: MessagePart[] = [{ kind: 'thinking', text: 'first the tests' }]
+test('a thought is collapsed, says its first words, and is labelled by the reply state', () => {
+  const parts: MessagePart[] = [{ kind: 'thinking', text: '**First the tests**\nthen the page' }]
   const { rerender } = render(<MessageItem message={make(parts, true)} agents={[]} />)
   // The status line says it as well, under the reply.
   expect(screen.getAllByText('Thinking…')).toHaveLength(2)
-  expect(screen.getByText('Thinking…', { selector: 'summary' }).closest('details')!.open).toBe(
-    false,
-  )
+  const summary = () => screen.getByText('First the tests').closest('summary')!
+  expect(summary().textContent).toContain('Thinking…')
+  expect(summary().closest('details')!.open).toBe(false)
   rerender(<MessageItem message={make(parts)} agents={[]} />)
-  expect(screen.getByText('Thought process')).toBeTruthy()
+  expect(summary().textContent).toContain('Thought')
+  // One line already: no line above it.
+  expect(document.querySelector('.chat-step-head')).toBeNull()
 })
 
-test('Expand all appears with three tool cards and opens then closes them all', () => {
+test('Expand all appears with three steps of an open run and opens then closes them all', () => {
   render(<MessageItem message={make([tool('a'), tool('b')])} agents={[]} />)
-  expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull()
+  expect(document.querySelector('.chat-run-foot')).toBeNull()
   cleanup()
-  render(<MessageItem message={make([tool('a'), tool('b'), tool('c')])} agents={[]} />)
+  const message = { ...make([tool('a'), tool('b'), tool('c')]), id: 'expand-all' }
+  render(<MessageItem message={message} agents={[]} />)
   const open = () => [...document.querySelectorAll('details')].map((item) => item.open)
+  expect(screen.queryByRole('button', { name: 'Expand all' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'builder done · 3 steps' }))
   fireEvent.click(screen.getByRole('button', { name: 'Expand all' }))
   expect(open()).toEqual([true, true, true])
   fireEvent.click(screen.getByRole('button', { name: 'Collapse all' }))
@@ -140,7 +148,9 @@ test('a streaming reply has a Stop button that posts to the stop route', async (
   render(<MessageItem message={make([{ kind: 'text', text: 'working' }], true)} agents={[]} />)
   fireEvent.click(screen.getByRole('button', { name: 'Stop reply from builder' }))
   await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-  expect(String(fetchMock.mock.calls[0]![0])).toBe('/api/rooms/general/messages/reply-1/stop')
+  expect(String(fetchMock.mock.calls[0]![0])).toBe(
+    `/api/rooms/general/messages/reply-${reply}/stop`,
+  )
   cleanup()
   render(<MessageItem message={make([{ kind: 'text', text: 'done' }])} agents={[]} />)
   expect(screen.queryByRole('button', { name: /^Stop reply/ })).toBeNull()

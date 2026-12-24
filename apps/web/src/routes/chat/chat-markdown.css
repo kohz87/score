@@ -180,7 +180,6 @@
   white-space: pre-wrap;
   color: var(--ink-muted);
 }
-.chat-expand-all,
 .chat-stop-reply {
   border: 1px solid var(--hairline);
   background: var(--card);

@@ -7,13 +7,14 @@ import { STEP_CAP } from './step-model.ts'
 const read = (path: string) => readFileSync(join(__dirname, path), 'utf8')
 
 test('every token the classic pages do not define falls back to one they do', () => {
-  const css = (read('chat-steps.css') + read('chat-step-detail.css')).replace(
-    /\/\*[\s\S]*?\*\//g,
-    '',
-  )
+  const css = (
+    read('chat-steps.css') +
+    read('chat-run.css') +
+    read('chat-step-detail.css')
+  ).replace(/\/\*[\s\S]*?\*\//g, '')
   const tokens = read('../../styles/tokens.css')
-  // Set by MessageItem or by this file itself.
-  const local = new Set(['--step-color', '--chat-parts-gap'])
+  // Set by MessageItem.
+  const local = new Set(['--step-color'])
   const known = (name: string) => local.has(name) || tokens.includes(`${name}:`)
   // `[data-ui='bold']` rules may use the bold shell's own tokens.
   const shared = css

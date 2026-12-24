@@ -1,11 +1,12 @@
 import type { AgentSummary } from '@score/contract'
-import { useState } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { subagentLine } from '../../components/subagent.ts'
-import type { Expansion, ToolPart } from './message-item-types.ts'
+import type { ToolPart } from './message-item-types.ts'
 import { StepDetail } from './StepDetail.tsx'
-import { stepEnd, stepVerb, type StepPlace } from './step-model.ts'
+import { stepEnd, stepVerb } from './step-model.ts'
+import { nestedKey } from './StepRun.tsx'
+import { useStepOpen } from './use-step-open.ts'
 
 const STATUS_LABEL = {
   running: 'Running',
@@ -18,36 +19,30 @@ const MARK = { ok: '✓', error: '✕', unknown: '?', refused: '✕' } as const
 
 export function ToolCard({
   part,
-  expansion,
+  at,
+  member = at,
   live,
   nested = [],
   agent,
-  place,
 }: {
   part: ToolPart
-  expansion: Expansion
+  /** `<message>/<part>`, and more for a sub-agent's call: what is kept open is kept by it. */
+  at: string
+  /** The step of the run that a sub-agent's call is inside of. */
+  member?: string
   live: boolean
   /** The calls a sub-agent made under this Agent call (PLAN 8.7), shown inside the card. */
   nested?: ToolPart[]
   agent?: AgentSummary | undefined
-  /** Set for a call drawn in the reply itself (on its run's rail); a sub-agent's nested calls have none. */
-  place?: StepPlace | undefined
 }) {
-  const [open, setOpen] = useState(false)
-  const [seen, setSeen] = useState(expansion.version)
-  if (seen !== expansion.version) {
-    // Adjusting state while rendering: Expand all / Collapse all overrides what was opened by hand.
-    setSeen(expansion.version)
-    setOpen(expansion.open)
-  }
+  const { open, props } = useStepOpen(at, member)
   const status = stepEnd(part, live, agent !== undefined && agentCan(agent, 'ownProviders'))
   const sub = part.subagent
   const taskLine = sub && part.args
   return (
     <details
-      className={`chat-card chat-tool chat-tool--${status}${sub ? ' chat-tool--subagent' : ''} chat-step${place ? ' chat-step--run' : ''}`}
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      className={`chat-card chat-tool chat-tool--${status}${sub ? ' chat-tool--subagent' : ''} chat-step`}
+      {...props}
     >
       <summary title={part.tool}>
         <span className="chat-step-mark" aria-hidden>
@@ -80,7 +75,13 @@ export function ToolCard({
       {nested.length > 0 && (
         <div className="chat-subagent-calls" aria-label="Sub-agent tool calls">
           {nested.map((call, index) => (
-            <ToolCard key={call.callId ?? index} part={call} expansion={expansion} live={live} />
+            <ToolCard
+              key={call.callId ?? index}
+              part={call}
+              at={nestedKey(at, index)}
+              member={member}
+              live={live}
+            />
           ))}
         </div>
       )}
