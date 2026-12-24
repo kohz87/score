@@ -1,11 +1,16 @@
 import { RunSummarySchema } from '@score/contract'
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
+import { folderOfRun } from '../../src/code/run-folder.ts'
+import { createCodeScreen } from '../../src/code/screen.ts'
 import { activityParts } from '../../src/domain/message-runs.ts'
 import { readWatch } from '../../src/domain/watch-frames.ts'
+import { LEFT_FOLDER } from '../../src/runtimes/coding/service-types.ts'
+import { folderKey } from '../../src/workspace/agent-workspace.ts'
 import {
   addAgent,
+  app,
   calls,
   coding,
   db,
@@ -203,6 +208,48 @@ test('3.20.0: the launch check applies to the room’s workspace too (folder rep
   expect(runs()[0]).toMatchObject({ status: 'failed' })
   expect(runs()[0]!.error).toMatch(/workspace is unavailable/)
   expect(runs()[0]!.error).toContain(`can’t work in ${home}.`)
+})
+
+test('U4-13: a message written in Code has its folder: the turn works there, never beside another folder’s, and not at all once the agent left it', async () => {
+  await addAgent()
+  const shared = await sharedWorkspace('shared4', ['coder'])
+  writeFileSync(join(shared.path, 'a.ts'), 'one\n')
+  const { roomId: direct, id: jobId } = (await request('POST', '/api/agents/coder/chats', {})).json() // prettier-ignore
+  const engines = { listAgents: async () => [], offReason: () => null }
+  const files = async (ref: string) => {
+    const root = ref === `project:${shared.id}` ? shared.path : workspace
+    return { root, key: folderKey(root), workspace: { has: async () => true } }
+  }
+  const folders = { openFiles: files, nameOf: async () => 'shared' } as never
+  Object.assign(app, { code: { screen: createCodeScreen({ db, folders, engines }) } })
+  const ask = (text: string, folder: string, root: string) =>
+    request('POST', `/api/rooms/${direct}/messages`, {
+      ...{ text, jobId },
+      code: { folder, root, path: 'a.ts', lines: { from: 1, to: 1, text: 'the chosen line' } },
+    })
+  const both = [
+    await ask('first', `project:${shared.id}`, shared.path),
+    await ask('second', 'agent:coder', workspace),
+  ]
+  expect(both.map(({ statusCode, body }) => [statusCode, body.includes('chosen')])).toEqual([[200, false], [200, false]]) // prettier-ignore
+  await finished(2)
+  expect(calls().map(({ cwd }) => cwd)).toEqual([shared.path, workspace])
+  expect(calls()[0]!.prompt).toContain('the chosen line')
+  expect(folderOfRun(db.sqlite, 'coder', runs()[0]!.id)).toBe(folderKey(shared.path))
+  expect(folderOfRun(db.sqlite, 'coder', runs()[1]!.id)).toBe('agent:coder')
+  // Taken out of the project between the message and its turn.
+  const real = coding as unknown as { executeRun: (...args: unknown[]) => Promise<void> }
+  const original = real.executeRun.bind(coding)
+  real.executeRun = async (...args: unknown[]) => {
+    db.sqlite.prepare('DELETE FROM workspace_agents').run()
+    return original(...args)
+  }
+  const before = launches
+  await ask('third', `project:${shared.id}`, shared.path)
+  await finished(3)
+  expect(launches).toBe(before)
+  expect(runs()[2]).toMatchObject({ status: 'failed', error: LEFT_FOLDER })
+  expect((await ask('fourth', `project:${shared.id}`, shared.path)).statusCode).toBe(409)
 })
 
 test('the next turn in the same room resumes the CLI session; another room does not', async () => {

@@ -14,6 +14,7 @@ import {
   IntentRow,
   KIND,
   TERMINAL_NOTE,
+  LEFT_FOLDER,
   UNRESOLVED_NOTE,
   folderNote,
   oneLine,
@@ -109,8 +110,13 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
         notice: refusal.notice,
         cause: refusal.cause,
       })
-    // The room's shared workspace (3.20.0) unless an orchestration worker, which keeps the folder its policy froze.
-    const folder = req.owner ? agent.workspace : this.workspaceFor(agent, this.roomOf(req.turnId))
+    // The folder of the message or the room unless an orchestration worker, which keeps the folder its policy froze.
+    const folder = req.owner ? agent.workspace : this.workspaceFor(agent, req.turnId)
+    if (folder === null)
+      throw new HttpError(422, 'workspace_unavailable', LEFT_FOLDER, {
+        notice: LEFT_FOLDER,
+        cause: 'workspace_unavailable',
+      })
     const checked = await checkRoot(folder, this.deps.policy)
     if (!checked.ok)
       throw new HttpError(422, 'workspace_unavailable', checked.reason, {

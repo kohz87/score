@@ -5,13 +5,16 @@ import {
   CodeAskSchema,
   CodeCommandRestSchema,
   CodeCommandSchema,
+  CodeFolderAgentsSchema,
   CodeFolderListSchema,
   CodePresenceSchema,
   GitCommittedSchema,
   GitDiscardedSchema,
   GitStateSchema,
+  JobSchema,
   type CodeComment,
   type CodeReview,
+  type Message,
 } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
@@ -190,6 +193,46 @@ test('the sample: builder edits the file one comments on, and reviewer answers w
   await expect.poll(async () => (await reviews())[0]!.state, { timeout: 20_000 }).toBe('answered')
   const lines = (await comments()).filter(({ by }) => by.id === 'reviewer')
   expect(lines.map(({ line }) => line).sort((a, b) => a - b)).toEqual([6, 12])
+}, 60_000)
+
+test('U4-13: what is written in Code goes to the agent’s own chat with folder, file and lines, and it changes that file', async () => {
+  const { ok, send, folders, server } = await start()
+  const root = (await folders()).find(({ ref }) => ref === PROJECT)!.root!
+  const before = readFileSync(path.join(root, FEED), 'utf8')
+  // Reviewer is in the project too, but as a Score agent it works in its own folder.
+  const { agents } = CodeFolderAgentsSchema.parse(await ok('GET', `${code(PROJECT)}/agents`))
+  expect(agents).toEqual([{ agentId: 'builder', can: 'write' }])
+  const { roomId, id: jobId } = JobSchema.parse(await ok('POST', '/api/agents/builder/chats', {}))
+  const about = {
+    ...{ folder: PROJECT, root, path: FEED },
+    lines: { from: 4, to: 7, text: before.split('\n').slice(3, 7).join('\n') },
+  }
+  const url = `/api/rooms/${roomId}/messages`
+  const post = (over: object) => send('POST', url, { text: 'Sort them.', jobId, code: { ...about, ...over } }) // prettier-ignore
+  for (const path of ['../../etc/passwd', '.env', 'none.ts', '/etc/passwd'])
+    expect((await post({ path })).statusCode, path).toBeGreaterThanOrEqual(400)
+  expect((await post({ root: '/tmp' })).json()).toMatchObject({ error: { code: 'workspace_changed' } }) // prettier-ignore
+  const team = (await ok('GET', '/api/team-room')) as { room: { id: string } }
+  const inTeam = await send('POST', `/api/rooms/${team.room.id}/messages`, { text: 'Hi', code: about }) // prettier-ignore
+  expect(inTeam.statusCode).toBe(400)
+  // Nothing of those was stored.
+  const count = 'SELECT COUNT(*) AS n FROM messages WHERE job_id = ?'
+  expect(server.db.sqlite.prepare(count).get(jobId)!['n']).toBe(0)
+
+  const { message } = (await post({})).json<{ message: Message }>()
+  const lines = { from: 4, to: 7 }
+  expect(message.parts).toEqual([
+    { kind: 'text', text: 'Sort them.' },
+    { ...{ kind: 'code', folder: PROJECT, name: 'score', worksIn: AGENT }, path: FEED, lines },
+  ])
+  const turn = 'SELECT input, message_id FROM message_runs WHERE parent_message_id = ?'
+  const { input, message_id: answer } = server.db.sqlite.prepare(turn).get(message.id) as { input: string; message_id: string } // prettier-ignore
+  expect(input).toContain(about.lines.text)
+  const changes = () => send('GET', `/api/code/messages/${answer}/changes`)
+  await expect.poll(async () => (await changes()).json<{ state?: string }>().state, { timeout: 20_000 }).toBe('stands') // prettier-ignore
+  expect(readFileSync(path.join(root, FEED), 'utf8')).not.toBe(before)
+  await ok('POST', `/api/code/messages/${answer}/changes`, { to: 'undone' })
+  expect(readFileSync(path.join(root, FEED), 'utf8')).toBe(before)
 }, 60_000)
 
 test('usage: a comment and a review are turns like one in a chat, with their tokens, and Reports counts them', async () => {

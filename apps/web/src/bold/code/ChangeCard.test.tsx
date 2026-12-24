@@ -22,8 +22,8 @@ const answer = (over: Partial<Message> = {}) =>
 const changes: CodeRunChanges = {
   ...{ folder: 'agent:builder', count: 2, state: 'stands', reason: null, commands: false },
   files: [
-    { path: 'docs/up.md', inside: true, lines: [' ## Up', '-Run it.', '+Back up first.'], more: false }, // prettier-ignore
-    { path: 'CHANGELOG.md', inside: true, lines: ['+## 2.4'], more: true },
+    { path: 'docs/up.md', inside: true, lines: [' ## Up', '-Run it.', '+Back up first.'], more: false, added: 1, removed: 1 }, // prettier-ignore
+    { path: 'CHANGELOG.md', inside: true, lines: ['+## 2.4'], more: true, added: 9, removed: 0 },
   ],
 }
 function serve(first: CodeRunChanges | null, onPost?: (to: string) => Response) {

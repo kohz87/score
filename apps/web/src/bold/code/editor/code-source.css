@@ -120,3 +120,9 @@
     align-items: center;
   }
 }
+
+/* Lines that were changed on the disk under the reader. */
+[data-ui='bold'] .code-editor .cm-line.cm-fresh {
+  background: color-mix(in srgb, var(--agent-jade) 14%, transparent);
+  box-shadow: inset 3px 0 0 var(--agent-jade);
+}

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { isMac } from '../../../routes/knowledge/EditorToolbarControls.tsx'
 
-export type CodeKey = 'file' | 'search' | 'find' | 'replace' | 'line'
+export type CodeKey = 'file' | 'search' | 'find' | 'replace' | 'line' | 'ask'
 
 /** Which of Code's keys this is, wherever on the page it is pressed; null for all others. */
 export function codeKey(event: KeyboardEvent, mac = isMac()): CodeKey | null {
@@ -14,6 +14,7 @@ export function codeKey(event: KeyboardEvent, mac = isMac()): CodeKey | null {
   if (event.shiftKey) return null
   if (mod && key === 'p') return 'file'
   if (mod && key === 'f') return 'find'
+  if (mod && key === 'i') return 'ask'
   if (!mac && mod && key === 'h') return 'replace'
   if (event.ctrlKey && !event.metaKey && key === 'g') return 'line'
   return null

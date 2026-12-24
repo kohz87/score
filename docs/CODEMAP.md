@@ -336,12 +336,17 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/code/editor/find-panel.ts`, `apps/web/src/bold/code/editor/find-hits.ts`, `apps/web/src/bold/code/editor/slow-pattern.ts`, `apps/web/src/bold/code/editor/slow-pattern.worker.ts`, `apps/web/src/bold/code/editor/run-pattern.ts`, `apps/web/src/bold/code/editor/code-find.css` — find and replace: its panel; exact hits and their count; an expression is tried in a worker first.
 - `apps/web/src/bold/code/editor/QuickBox.tsx`, `apps/web/src/bold/code/editor/GoToFile.tsx`, `apps/web/src/bold/code/editor/rank-files.ts`, `apps/web/src/bold/code/editor/GoToLine.tsx`, `apps/web/src/bold/code/editor/KeyList.tsx`, `apps/web/src/bold/code/editor/use-code-keys.ts`, `apps/web/src/bold/code/editor/quick-box.css` — the small windows: a file (which is nearest, pure), a line, the list of keys; the keys of the page.
 - `apps/web/src/bold/code/editor/SearchFiles.tsx`, `apps/web/src/bold/code/editor/search-files.css` — the search in all files.
+- `apps/web/src/bold/code/editor/fresh-lines.ts` — the marks on lines that were changed on the disk under the reader, and which lines those are (pure).
 - `apps/web/src/components/code-languages.ts`, `apps/web/src/components/php-mode.ts` — the language of a file by its name, each grammar loaded when it is needed; PHP over the C family.
 - `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
 - `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of a question's row; its commands as they run; pieces of output and the arrow keys (pure).
-- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Git or Review, or the sentence why neither works here; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Agent, Git or Review, with a sentence in the place of Git where it doesn't work; tree and side as a column or a sheet.
+- `apps/web/src/bold/code/agent/` — the side's first part (RT.U4-13): an agent beside the files, in the same Direct chat as under Chats.
+- `apps/web/src/bold/code/agent/AgentPart.tsx`, `apps/web/src/bold/code/agent/AgentTalk.tsx`, `apps/web/src/bold/code/agent/AskBar.tsx`, `apps/web/src/bold/code/agent/code-agent.css` — who is asked; the chat's stream and composer; around its box: what goes along, model and effort, what the agent may do here, questions at once.
+- `apps/web/src/bold/code/agent/on-screen.ts`, `apps/web/src/bold/code/agent/use-asked.ts`, `apps/web/src/bold/code/agent/code-here.ts` — what goes along with a message, from which both the chips and the request are made (pure); who can be asked here and who was asked last; how the chat's change card leads into the open folder.
+- `apps/web/src/bold/code/agent/SideHandle.tsx`, `apps/web/src/bold/code/agent/use-side-room.ts`, `apps/web/src/bold/code/agent/side-width.ts` — the side's width: its edge, by mouse and arrows; what is measured and kept; the numbers (pure).
 - `apps/web/src/bold/code/GitPanel.tsx` — Git of a folder with what an act did or why not, and the history; one file per card: `BranchCard.tsx`, `ChangesCard.tsx` with `DiscardedRows.tsx` (what can be had back) and `CommitForm.tsx` (with `UnsavedDialog.tsx`).
-- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — the changes of one file in the editor's place; asking for a review, the reviews and their findings (`FindingList.tsx`).
+- `apps/web/src/bold/code/DiffView.tsx`, `apps/web/src/bold/code/RunDiffView.tsx`, `apps/web/src/bold/code/DiffLines.tsx`, `apps/web/src/bold/code/ReviewPanel.tsx` — in the editor's place: the changes of one file since the commit, those of one answer, and the lines both are drawn with; asking for a review, the reviews and their findings (`FindingList.tsx`).
 - `apps/web/src/bold/code/ChangeCard.tsx`, `apps/web/src/bold/code/change-queries.ts`, `apps/web/src/bold/code/change-card.css` — "Changed 2 files" under an agent's message, with undo, and "Open in Code" for a job's file; `diff-colors.css` is the two pairs of colours that it shares with Code.
 - `apps/web/src/bold/code/AuthorDialog.tsx`, `apps/web/src/bold/code/CommitAuthorCard.tsx`, `apps/web/src/bold/code/code-form.css` — whose name stands on commits: the dialog, its line in Settings › Workspaces, and the forms of Code's dialogs.
 - `apps/web/src/bold/code/use-git-acts.ts`, `apps/web/src/bold/code/code-git-api.ts` — every act with the commit and file versions that were on the screen, its refusal and what is different since; the requests of Git, reviews and the author. `save-and-commit.ts`: saves and stages the texts of tabs before a commit, whatever an agent writes meanwhile.
@@ -976,6 +981,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
+- `apps/web/src/routes/chat/CodeAbout.tsx`, `apps/web/src/routes/chat/code-about.css` — under a message written in Code: the folder, the file and the lines that went along.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
 - `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
@@ -1206,6 +1212,7 @@ likely to be the entry point for a change.
 - `apps/server/src/code/comments.ts` — comments on lines: list, add, send once, resolve, and the agent's answer under the line; `comment-store.ts` is its table, `comment-place.ts` where a comment stands in today's file (pure).
 - `apps/server/src/code/reviews.ts` — "Ask reviewer", the state of a review and its findings as comments, with `ReviewGit`, what it needs of Git; `review-store.ts` is its table, `review-diff.ts` the attached changes (pure), `findings.ts` reads `path:line: text` (pure).
 - `apps/server/src/code/to-agent.ts` — a message that Code writes into an agent's Direct chat, and who can be asked; `agent-words.ts` its words (pure).
+- `apps/server/src/code/screen.ts` — a message written in Code: who can be asked in a folder and whether they may write there, the check of its folder, file and lines, and the note only the agent reads.
 - `apps/server/src/code/replies.ts` — what became of such a message, from the runs it started, and `followReplies`, which looks again when one goes on and after a start.
 - `apps/server/src/code/run-changes.ts` — the files a run changed, noted when each step is stored; undoing them and bringing them back; `run-files.ts` is one such file: how it stands, and what it would become; `undo-run.ts` is a text before and after recorded diffs (pure).
 - `apps/server/src/code/run-texts.ts` — what stood in a file before Score's own agent wrote it first: noted before the write, in `$SCORE_HOME/code/before` and `run_texts`; `run-texts-tidy.ts` takes it away again. `kept-copies.ts` is how such copies and those of discards lie on the disk. Its routes: `apps/server/src/http/code-changes.ts`.
@@ -1682,6 +1689,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/apply.ts` — re-exports the exchange turn settlement, job state and stop entry points.
 - `apps/server/src/domain/message-runs.ts` — run domain facade re-exporting turn, stream, card, completion, context and failure modules.
 - `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
+- `apps/server/src/domain/turn-folder.ts` — the folder a turn works in, when its message was written in Code.
 - `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
@@ -2234,6 +2242,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
 - `packages/contract/src/code-search.ts` — names and words of the files of a folder of Code (section 30).
 - `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
+- `packages/contract/src/code-about.ts` — what goes along with a message written in Code: the request and the message's part (sections 5 and 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
 - `packages/contract/src/app-guide.ts` — what an agent is told about writing an app, with an example that is tested.
 - `packages/contract/src/texts.ts` — texts as the database keeps them, and on one line.

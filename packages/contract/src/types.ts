@@ -2,6 +2,7 @@ import { CostKindSchema, EngineSchema, RuntimeSchema } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
 import { AgentStatusSchema } from './agent-status.ts'
+import { CodeAboutPartSchema } from './code-about.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
@@ -380,6 +381,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     agentId: AgentIdSchema,
     path: z.string().min(1).max(4096),
   }),
+  CodeAboutPartSchema,
   z.object({ kind: z.literal('approval'), approvalId: z.string().min(1) }),
   // PLAN 11.2: a reference to another job, frozen when sent; the agent gets `summary`, never the transcript.
   z.object({

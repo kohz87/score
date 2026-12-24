@@ -3,7 +3,9 @@ import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { agentAdmits } from './agent-lifecycle.ts'
 import { createBrief } from './brief-links.ts'
+import { isCodingId } from '../engines/engine-of.ts'
 import { MessageRunSchema, reserveMessageRun, type MessageRun } from './message-runs-turns.ts'
+import { turnFolder } from './turn-folder.ts'
 
 // Which of the person's messages a turn answers (RT.U3-17). What they write while an agent works waits as one turn of that
 // agent, however many messages it is, and is read in the order it was written.
@@ -40,6 +42,12 @@ export function instructionOf(
 }
 
 type Ask = Parameters<typeof reserveMessageRun>[1]
+/** Where the agent would work for this message; the same text for the same folder. */
+function placeOf(sqlite: DatabaseSync, { agentId, roomId }: Ask, messageId: string): string | null {
+  if (!isCodingId(sqlite, agentId)) return null
+  const folder = turnFolder(sqlite, { agentId, roomId, messageId })
+  return 'left' in folder ? folder.left : folder.path
+}
 const add = (sqlite: DatabaseSync, turnId: string, messageId: string, input: string) =>
   sqlite
     .prepare('INSERT INTO turn_messages (turn_id, message_id, input) VALUES (?, ?, ?)')
@@ -68,6 +76,8 @@ export function giveMessage(sqlite: DatabaseSync, ask: Ask, now: string): boolea
     turn.model === (ask.model ?? null) &&
     turn.provider === (ask.provider ?? null) &&
     rowsOf(sqlite, turn.turn_id).length > 0 &&
+    // One turn works in one folder.
+    placeOf(sqlite, ask, turn.parent_message_id) === placeOf(sqlite, ask, ask.parentMessageId) &&
     // A request the person paused waits for them; what they write now doesn't.
     sqlite
       .prepare('SELECT 1 FROM briefs WHERE id = ? AND paused_at IS NOT NULL')

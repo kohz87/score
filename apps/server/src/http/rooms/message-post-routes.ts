@@ -53,6 +53,9 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
     const attached = await resolveAttachments(body.attachments ?? [], media, workspaces, known)
     const mediaIds = attached.mediaIds
     const room = db.read((sqlite) => readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at))
+    const before = original?.parts.find((part) => part.kind === 'code')
+    if (body.code && room.kind !== 'direct')
+      throw new HttpError(400, 'bad_request', 'A file of Code goes only to one agent’s own chat.')
     const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
     const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
     const route = routeMessage(body.text, to, room, known, atWork?.agentId)
@@ -70,6 +73,19 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
             : { model: typedModel },
         )
       }
+    // Before anything is done for this message: a folder or a file that isn't the agent's to see ends it here.
+    const [asked] = route.routedTo
+    const screen = app.code?.screen
+    if (body.code && (!screen || asked === undefined))
+      throw new HttpError(409, 'conflict', 'Code isn’t available here.')
+    const seen =
+      !screen || asked === undefined
+        ? null
+        : body.code
+          ? await screen.about(asked, body.code)
+          : before
+            ? await screen.again(asked, before)
+            : null
     // A rewind may have started while agents and attachments were being prepared (awaits above): checked again before
     // any external side effect and, below, inside the transaction.
     assertNotRewinding(roomId)
@@ -155,6 +171,7 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
           to,
           parts: [
             { kind: 'text', text: body.text },
+            ...(seen ? [seen.part] : []),
             ...attached.parts,
             ...(body.refs ?? []).map((ref) => freezeRef(sqlite, ref.jobId, now)),
           ],
@@ -194,9 +211,10 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
                 chainId: id,
                 hop: 0,
                 input:
-                  agentId === planner
-                    ? route.input + (notes.get(agentId) ?? '') + teamNote + PLAN_FIRST_ADDENDUM
-                    : route.input + (notes.get(agentId) ?? ''),
+                  route.input +
+                  (seen?.note ?? '') +
+                  (notes.get(agentId) ?? '') +
+                  (agentId === planner ? teamNote + PLAN_FIRST_ADDENDUM : ''),
                 agents: known,
                 ...(agentId === planner ? { planFirst: true } : {}),
                 ...(modelOf.has(agentId) ? modelOf.get(agentId) : {}),

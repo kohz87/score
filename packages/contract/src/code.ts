@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BoardAuthorSchema } from './boards.ts'
+import { FolderRefSchema } from './code-about.ts'
 import { oneLine, storable } from './texts.ts'
 import { AgentIdSchema } from './types.ts'
 
@@ -26,13 +27,6 @@ const id = z.string().regex(/^[A-Za-z0-9_-]{1,100}$/)
 const path = z.string().min(1).max(4096)
 /** Of a request: what a database gives back as it was sent. */
 const sentPath = path.refine((value) => storable(value) === value, 'This path can’t be read.')
-
-/** `agent:<id>`, the agent's own folder, or `project:<id>`, a shared one. In an address it is encoded. */
-export const FolderRefSchema = z
-  .string()
-  .max(220)
-  .regex(/^(?:agent|project):[^\p{Cc}]+$/u)
-export type FolderRef = z.infer<typeof FolderRefSchema>
 
 const yesOrWhy = <Yes extends string, No extends string>(yes: Yes, no: readonly [No, ...No[]]) =>
   z.discriminatedUnion('state', [
@@ -317,6 +311,18 @@ export const CodeCommentPatchSchema = z.union([
 ])
 export type CodeCommentPatch = z.infer<typeof CodeCommentPatchSchema>
 
+/** `GET …/agents`: whom the person can ask in this folder. One that can't open it isn't in the list. */
+export const CodeFolderAgentsSchema = z.object({
+  agents: z.array(
+    z.object({
+      agentId: AgentIdSchema,
+      /** `read`: it is allowed to read here, not to change. */
+      can: z.enum(['write', 'read']),
+    }),
+  ),
+})
+export type CodeFolderAgents = z.infer<typeof CodeFolderAgentsSchema>
+
 /** Agents that change a file of this folder right now. `line`: of the last change; null when it isn't known. */
 export const CodePresenceSchema = z.object({
   agents: z.array(
@@ -340,6 +346,9 @@ export const CodeRunChangesSchema = z.object({
         /** The first lines of its diff, each with its ` `, `+` or `-`. */
         lines: z.array(z.string()),
         more: z.boolean(),
+        /** How many lines were added and removed, step by step. */
+        added: count,
+        removed: count,
       }),
     )
     .max(100),
@@ -354,6 +363,9 @@ export const CodeRunChangesSchema = z.object({
   commands: z.boolean(),
 })
 export type CodeRunChanges = z.infer<typeof CodeRunChangesSchema>
+/** `GET /api/code/messages/:id/changes/file?path=`: all that the run changed in one of them, as unified diffs one after the other. */
+export const CodeRunDiffSchema = z.object({ path, diff: z.string() })
+export type CodeRunDiff = z.infer<typeof CodeRunDiffSchema>
 /** `POST` to the same address: `409 conflict` when a file isn't what the run, or the undoing, left. */
 export const CodeRunChangesRequestSchema = z.strictObject({ to: z.enum(['undone', 'stands']) })
 export type CodeRunChangesRequest = z.infer<typeof CodeRunChangesRequestSchema>

@@ -2,11 +2,12 @@ import { foldState } from '@codemirror/language'
 import { historyField } from '@codemirror/commands'
 import type { EditorView } from '@codemirror/view'
 import type { KeptPlace } from '../../../components/CodeEditor.tsx'
+import { freshLines } from './fresh-lines.ts'
 
 // Where the person was in each open file, what they folded and what they can undo, for as long as the window lives: another tab
 // or page and back is not a new start. The text itself is tabs-session.ts's.
 
-export const KEPT_FIELDS = { history: historyField, folds: foldState }
+export const KEPT_FIELDS = { history: historyField, folds: foldState, fresh: freshLines }
 const MOST = 20
 const places = new Map<string, KeptPlace>()
 

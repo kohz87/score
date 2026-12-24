@@ -14,9 +14,6 @@ export function codeLink(ref: string, path?: string, line?: number): string {
   return `/b/code/${encodeURIComponent(ref)}${search && `?${search}`}`
 }
 
-export const aboutWords = (path: string) => `About ${path}: `
-export const draftAbout = (agentId: string, path: string) => draftFor(agentId, aboutWords(path))
-
 /** Begins a message in the agent's direct chat. What the person was writing there stays (fixed-bugs-1 #28). */
 export async function draftFor(agentId: string, words: string): Promise<void> {
   const { room } = DirectChatsResponseSchema.parse(
@@ -26,8 +23,9 @@ export async function draftFor(agentId: string, words: string): Promise<void> {
   if (loadDraft(roomId).trim() === '') saveDraft(roomId, words)
 }
 
-type Remembered = 'folder' | `${'sendTo' | 'reviewer' | 'discarded'}.${string}`
-/** Small things kept on this device: the folder opened last, whom comments and reviews went to, which ways back are hidden. */
+type Remembered =
+  'folder' | 'part' | 'sideWidth' | `${'agent' | 'sendTo' | 'reviewer' | 'discarded'}.${string}`
+/** Small things kept on this device: the folder and the part of the side opened last, how wide the side is, whom questions, comments and reviews went to, which ways back are hidden. */
 export function remembered(what: Remembered): string | null {
   try {
     return window.localStorage.getItem(`score.code.${what}`)

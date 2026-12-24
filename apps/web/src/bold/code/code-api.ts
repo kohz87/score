@@ -5,6 +5,7 @@ import {
   CodeCommentListSchema,
   CodeCommentSchema,
   CodeFileNamesSchema,
+  CodeFolderAgentsSchema,
   CodeFolderListSchema,
   CodePresenceSchema,
   CodeSearchSchema,
@@ -106,6 +107,8 @@ export const readGit = async (key: FolderKey, signal?: AbortSignal) =>
 
 export const readPresence = async (ref: string, signal: AbortSignal) =>
   CodePresenceSchema.parse(await apiFetch(`${baseOf(ref)}/presence`, { signal })).agents
+export const readFolderAgents = async (ref: string, signal: AbortSignal) =>
+  CodeFolderAgentsSchema.parse(await apiFetch(`${baseOf(ref)}/agents`, { signal })).agents
 export const readComments = async (ref: string, path: string, signal: AbortSignal) =>
   CodeCommentListSchema.parse(
     await apiFetch(`${baseOf(ref)}/comments?path=${encodeURIComponent(path)}`, { signal }),

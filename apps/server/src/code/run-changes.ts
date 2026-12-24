@@ -1,4 +1,4 @@
-import type { CodeRunChanges, CodeRunFile, FolderRef } from '@score/contract'
+import type { CodeRunChanges, CodeRunDiff, CodeRunFile, FolderRef } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { editorFramesOf } from '../domain/watch-read.ts'
@@ -47,6 +47,8 @@ export interface RunChangesDeps {
 export interface RunChanges {
   /** Null: there is no such message, or its run changed no file. */
   of(messageId: string): Promise<CodeRunChanges | null>
+  /** All that the run changed in one of its files. Null: nothing is known of it. */
+  diffOf(messageId: string, path: string): Promise<CodeRunDiff | null>
   /** Undo, or bring back what was undone. All files, or none. */
   turn(messageId: string, to: 'undone' | 'stands'): Promise<CodeRunChanges>
   /** Where a file lies that a run changed, by the name the agent gave it. Null: nobody knows, or Score doesn't open it. */
@@ -188,13 +190,16 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
           const shown = lines.slice(0, room)
           room -= shown.length
           const inside = folder !== null && named(agentId, folder.files, path) === path
-          return { path, inside, lines: shown, more: lines.length > shown.length }
+          const count = (sign: string) => lines.filter((line) => line.startsWith(sign)).length
+          const more = lines.length > shown.length
+          return { path, inside, lines: shown, more, added: count('+'), removed: count('-') }
         }),
       }
     }
+    const diffsOf = (path: string) => files.find((file) => file.path === path)?.diffs ?? []
     let back = false
     const unknown = (why: string) => ({
-      ...{ state: 'unknown' as const, steps: null, folder: undefined },
+      ...{ diffsOf, state: 'unknown' as const, steps: null, folder: undefined },
       answer: () => answer('unknown', `Can’t be ${back ? 'brought back' : 'undone'} here: ${why}`),
     })
     if (run.state !== 'completed' && run.state !== 'failed')
@@ -211,7 +216,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const undone = !isChanged && stand.every(isUndone)
     back = undone
     if (isChanged || !stand.every((one) => one.now.etag === leftOf(one) || isUndone(one)))
-      return { answer, state: 'changed' as const, steps: null }
+      return { answer, diffsOf, state: 'changed' as const, steps: null }
 
     // Those that are undone already, when the last time ended in the middle, stay as they are.
     const all: Step[] = []
@@ -223,13 +228,20 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const steps = all.filter(({ now, to }) => etagOrNull(to) !== now.etag)
     if (steps.length === 0) return unknown('the files are the same as before.')
     const state = undone ? ('undone' as const) : ('stands' as const)
-    return { answer, state, steps, all, folder: folder.files, ref: folder.ref, runId }
+    return { answer, diffsOf, state, steps, all, folder: folder.files, ref: folder.ref, runId }
   }
 
   return {
     async of(messageId) {
       const found = await read(messageId)
       return found && found.answer(found.state)
+    },
+
+    async diffOf(messageId, path) {
+      const diffs = (await read(messageId))?.diffsOf(path) ?? []
+      return diffs.length === 0
+        ? null
+        : { path, diff: diffs.map((one) => one.trimEnd()).join('\n') }
     },
 
     async turn(messageId, to) {

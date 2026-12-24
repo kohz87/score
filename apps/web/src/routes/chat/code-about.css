@@ -1,0 +1,20 @@
+/* Under the person's words: what they had open in Code. */
+.chat-code-about {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 6px;
+  font-family: var(--font-m);
+  font-size: 12px;
+  line-height: 1.5;
+  opacity: 0.8;
+}
+
+.chat-code-about span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.chat-code-about span:nth-child(n + 3)::before {
+  content: '· ';
+}

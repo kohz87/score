@@ -48,9 +48,9 @@ async function lines(page: Page) {
 }
 
 for (const [width, height, tree, side] of [
-  [1440, 900, 220, 320],
-  [1280, 800, 220, 280],
-  [1180, 800, 180, 280],
+  [1440, 900, 220, 400],
+  [1280, 800, 220, 400],
+  [1180, 800, 180, 400],
   [900, 800, null, null],
   [390, 844, null, null],
 ] as const)
@@ -85,13 +85,13 @@ for (const [width, height, tree, side] of [
       }
       const box = async (name: string) =>
         (await page.getByRole('complementary', { name }).boundingBox())!
-      const sheet = async (name: 'Files' | 'Git', run: () => Promise<void>) => {
+      const sheet = async (name: 'Files' | 'Agent and Git', run: () => Promise<void>) => {
         if (tree !== null) return run()
-        await button(page, name).click()
+        await button(page, name === 'Files' ? name : 'Agent · Git').click()
         await expect(page.getByRole('dialog', { name })).toBeVisible()
         await run()
       }
-      const away = async (name: 'Files' | 'Git') => {
+      const away = async (name: 'Files' | 'Agent and Git') => {
         if (tree === null) await page.getByRole('dialog', { name }).getByRole('button', { name: 'Close' }).click() // prettier-ignore
       }
       await expect(page.getByText('is in this file')).toBeVisible()
@@ -99,7 +99,7 @@ for (const [width, height, tree, side] of [
       await look('file')
       if (tree !== null) {
         expect((await box('Files')).width).toBe(tree)
-        expect((await box('Git')).width).toBe(side)
+        expect((await box('Agent and Git')).width).toBe(side)
         expect((await page.locator('.code-term').boundingBox())!.height).toBe(190)
       }
       await sheet('Files', () => look('tree'))
@@ -116,8 +116,8 @@ for (const [width, height, tree, side] of [
       await look('rename')
       await button(page, 'Cancel').click()
       await away('Files')
-      await sheet('Git', () => look('git'))
-      await away('Git')
+      await sheet('Agent and Git', () => look('git'))
+      await away('Agent and Git')
 
       await button(page, `Folder: score`).click()
       await look('folders')
