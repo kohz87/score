@@ -67,8 +67,13 @@ const review = {
 
 const runChanges = {
   ...{ folder, count: 1, state: 'stands', reason: null, commands: true },
-  files: [{ path: 'src/feed.ts', inside: true, lines: ['-a', '+b'], more: false }],
+  files: [
+    { path: 'src/feed.ts', inside: true, lines: ['-a', '+b'], more: false, added: 1, removed: 1 },
+  ],
 } satisfies Contract.CodeRunChanges
+
+const lines = { from: 4, to: 5, text: 'a\nb' }
+const about = { folder, root: '/work/score', path: 'src/feed.ts', lines }
 
 /** Every request, each with a value that is taken. */
 export const requests = [
@@ -87,6 +92,7 @@ export const requests = [
   ],
   ['CodeCommentPatchSchema', { resolved: true }],
   ['CodeReviewRequestSchema', reviewed],
+  ['CodeAboutRequestSchema', about],
 ] as const satisfies ReadonlyArray<readonly [keyof typeof contract, object]>
 
 const rest = {
@@ -168,7 +174,19 @@ export const codeCases = [
     { folder: 'agent:builder', path: 'src/a.ts' },
     { folder: 'builder', path: 'src/a.ts' },
   ],
+  ['CodeRunDiffSchema', { path: 'a', diff: '', why: null }, { path: 'a', diff: '' }],
   ['CodeRunChangesRequestSchema', { to: 'undone' }, { to: 'changed' }],
+  ['CodeAboutRequestSchema', about, { ...about, path: null }],
+  [
+    'CodeAboutPartSchema',
+    { kind: 'code', folder, name: 'score', worksIn: folder, path: 'a', lines: { from: 1, to: 1 } },
+    { kind: 'code', folder, name: 'score', worksIn: folder, path: 'a', lines: { from: 2, to: 1 } },
+  ],
+  [
+    'CodeFolderAgentsSchema',
+    { agents: [{ agentId: 'builder', can: 'read' }] },
+    { agents: [{ agentId: 'builder', can: 'none' }] },
+  ],
   ['CodeReviewRequestSchema', reviewed, { ...reviewed, base: '-x' }],
   ['CodeReviewSchema', review, reviewed],
   ['CodeReviewListSchema', { reviews: [review] }, {}],

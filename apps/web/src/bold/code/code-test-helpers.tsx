@@ -1,3 +1,4 @@
+import type { Room } from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { EditorView } from '@codemirror/view'
 import { act, fireEvent, render, screen } from '@testing-library/react'
@@ -6,7 +7,9 @@ import { vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
 import { createStreamClient } from '../../data/stream.ts'
+import { TestChats } from '../boards/bar/board-test-chats.ts'
 import { agent } from '../boards/boards-test-helpers.tsx'
+import { remember } from './code-links.ts'
 import type { TestCode } from './code-test-server.ts'
 import { CodePage } from './CodePage.tsx'
 
@@ -18,12 +21,33 @@ export function measureNothing() {
   Range.prototype.getBoundingClientRect = () => new DOMRect()
 }
 
+function directWith(chats: TestChats, agentId: string): Room {
+  const id = `direct-${agentId}`
+  const known = chats.rooms.find((room) => room.id === id)
+  if (known) return known
+  const room: Room = {
+    ...{ id, name: agentId, kind: 'direct', leadAgentId: agentId, members: [agentId] },
+    ...{ unread: 0, activeAgents: [], channels: [] },
+  }
+  chats.rooms.push(room)
+  return room
+}
+
 class Source extends EventTarget {
   close() {}
 }
 
-export function openCode(code: TestCode, path = '/b/code') {
+export function openCode(
+  code: TestCode,
+  path = '/b/code',
+  {
+    chats = new TestChats(),
+    /** What was shown last in the side; null: as this device remembers it. */
+    part = 'git',
+  }: { chats?: TestChats; part?: 'agent' | 'git' | 'review' | null } = {},
+) {
   measureNothing()
+  if (part) remember('part', part)
   // jsdom doesn't open a dialog.
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
@@ -62,12 +86,12 @@ export function openCode(code: TestCode, path = '/b/code') {
       })
     if (url.pathname.endsWith('/direct'))
       return Response.json({
-        ...{ asOfSeq: 0, chats: [] },
-        room: {
-          ...{ id: 'direct-builder', name: 'builder', kind: 'direct', leadAgentId: 'builder' },
-          ...{ members: ['builder'], unread: 0, activeAgents: [], channels: [] },
-        },
+        ...{ asOfSeq: 0, chats: [], room: directWith(chats, url.pathname.split('/')[3]!) },
       })
+    const body = init.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : null
+    const key = new Headers(init.headers).get('Idempotency-Key')
+    const ofChats = await chats.answer(url, method, body, key, () => undefined)
+    if (ofChats) return ofChats
     return Response.json({ error: { code: 'not_found', message: 'No.' } }, { status: 404 })
   })
   const client = createStreamClient({
@@ -94,17 +118,22 @@ export function openCode(code: TestCode, path = '/b/code') {
       </StreamContext>
     </QueryClientProvider>,
   )
+  let seq = 0
+  function tell(type: string, data: unknown) {
+    seq += 1
+    const frame = { seq, ts: '2026-12-23T08:00:00.000Z', type, data }
+    act(() => {
+      source.dispatchEvent(
+        new MessageEvent(type, { data: JSON.stringify(frame), lastEventId: String(seq) }),
+      )
+    })
+  }
+  chats.tell = tell
   return {
     ...view,
     router,
-    tell(type: string, data: unknown) {
-      const frame = { seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data }
-      act(() => {
-        source.dispatchEvent(
-          new MessageEvent(type, { data: JSON.stringify(frame), lastEventId: '1' }),
-        )
-      })
-    },
+    chats,
+    tell,
     /** Holds the answers of an address back; the answer lets them go. */
     hold(part: string): () => void {
       let free = () => {}

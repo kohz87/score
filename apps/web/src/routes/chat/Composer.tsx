@@ -11,7 +11,7 @@ import { ComposerToPicker } from './ComposerToPicker.tsx'
 import { attachmentKey } from './attachments.ts'
 import { loadDraft, saveDraft } from './composer-model.ts'
 import { createLocalCommandRunner } from './composer-local-command.ts'
-import { useComposerSend, useOnItsWay } from './composer-send.ts'
+import { useComposerSend, useOnItsWay, type Send, type SentOnce } from './composer-send.ts'
 import type { ComposerProps, Notice } from './composer-types.ts'
 import { useGrowingText } from './use-growing-text.ts'
 import { useComposerMenu } from './use-composer-menu.ts'
@@ -42,11 +42,12 @@ export function Composer({
   resolveJob,
   onClosedJob,
   topicCommands,
+  goesAlong,
   footer,
 }: ComposerProps) {
   const queryClient = useQueryClient()
   const textarea = useRef<HTMLTextAreaElement>(null)
-  const sendKey = useRef<{ signature: string; key: string } | null>(null)
+  const sendKey = useRef<SentOnce | null>(null)
   const ids = useId()
   const [text, setText] = useState(() => initialText ?? loadDraft(draftScope ?? roomId))
   const [caret, setCaret] = useState(0)
@@ -54,7 +55,7 @@ export function Composer({
   const [planFirst, setPlanFirst] = useState(false)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
-  const latestSend = useRef<(force?: boolean) => Promise<void>>(async () => {})
+  const latestSend = useRef<Send>(async () => {})
   // The box's first row (who gets it): the footer draws it in here, above the text (RT.U1-8).
   const [head, setHead] = useState<HTMLDivElement | null>(null)
   const mounted = useRef(true)
@@ -161,6 +162,7 @@ export function Composer({
     hold,
     orchestrate,
     topicCommands,
+    goesAlong,
     references,
     resolveJob,
     onSent,
@@ -369,7 +371,10 @@ export function Composer({
       </form>
       {roomMode &&
         footer &&
-        footer({ to, subject, finishedReplies, compactSignal, compactSubject, head })}
+        footer({
+          ...{ to, subject, finishedReplies, compactSignal, compactSubject, head },
+          say: (words) => void send(false, words),
+        })}
     </div>
   )
 }

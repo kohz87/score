@@ -201,6 +201,19 @@ button.acard:hover{border-color:var(--mut)}
 .term{height:190px;flex:none;border-top:1px solid var(--ln2);display:flex;flex-direction:column;background:var(--bg2)}
 .termout{flex:1;margin:0;padding:8px 12px;font-size:12px;overflow:auto;white-space:pre-wrap;color:var(--soft)}
 .cside{width:320px;flex:none;border-left:1px solid var(--ln2);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:12px;background:var(--p1)}
+/* code: the agent part */
+.cresizer{width:6px;flex:none;cursor:col-resize;background:var(--ln2);touch-action:none}.cresizer:hover,.cresizer.drag,.cresizer:focus-visible{background:#7c6cf2;outline:none}
+.casegrow{display:flex;gap:8px;align-items:center;flex:none}.casegrow .seg{display:flex;flex:1}.casegrow .seg button{flex:1;text-align:center;padding:5px 12px}
+.cside.agent{overflow:hidden;padding:12px 0 0}.cside.agent .casegrow{padding:0 14px}
+.caagent{flex:1;min-height:0;display:flex;flex-direction:column}
+.cahead{display:flex;align-items:center;gap:8px;padding:2px 14px 12px;border-bottom:1px solid var(--ln2)}.cahead select{min-width:0}
+.castream{flex:1;min-height:0;overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:14px}
+.castream>*{flex:none}.castream .you{max-width:88%;align-self:flex-end;background:var(--p3);border:0;border-radius:14px;padding:9px 13px}.yrefs{font-size:11px;opacity:.75;margin-top:6px}.castream .tm{display:none}
+.cabar{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}.catips{display:flex;gap:6px;flex-wrap:wrap}
+.canote{font-size:12px;color:var(--mut)}.linkish{text-decoration:underline;color:var(--soft)}
+.crefs{display:flex;gap:6px;flex-wrap:wrap}.cref{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--ln);border-radius:8px;padding:2px 8px;font-size:12px;color:var(--soft)}.cref.on{border-color:#7c6cf2;color:var(--ink)}.cref button{color:var(--mut);padding:0 2px;font-size:14px;line-height:1}
+.cafile{display:flex;align-items:center;gap:8px;width:100%;padding:9px 12px;font-size:12px;text-align:left;border-top:1px solid var(--ln2)}.cafile:hover:not(:disabled){background:var(--p3)}.cplus{color:var(--build)}.cminus{color:#ec5f7e}
+.editor{position:relative;overflow:hidden}.cmarks{position:absolute;inset:0;pointer-events:none}.cmarks i{position:absolute;left:0;right:0;height:20px;background:rgba(47,191,143,.13);border-left:3px solid var(--build)}
 /* knowledge */
 .kwrap{flex:1;min-width:0;display:flex}
 .ktree{width:250px;flex:none;border-right:1px solid var(--ln2);padding:12px 10px;overflow:auto}
@@ -311,7 +324,7 @@ button.acard:hover{border-color:var(--mut)}
 .moregrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px}
 .moregrid .nav{width:auto}
 .toast{position:fixed;bottom:calc(20px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:8px 16px;border-radius:999px;font-weight:600;z-index:30;max-width:90vw;text-align:center}
-@media (max-width:1280px){.cside{width:280px}.kside{display:none}.wfinsp{width:300px}}
+@media (max-width:1280px){.cside{max-width:360px}.kside{display:none}.wfinsp{width:300px}}
 @media (max-width:1180px){.jobs{display:none}.jobsel{display:inline-block}.ctree{width:180px}.bask{display:none}}
 @media (max-width:900px){
  .panel{display:none;position:fixed;inset:0;z-index:15;width:auto!important;padding-top:env(safe-area-inset-top,0px)}
@@ -320,7 +333,7 @@ button.acard:hover{border-color:var(--mut)}
  .kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}
  .wfside,.ctree,.ktree,.stageside{display:none}
  .wfbody,.stagewrap{flex-direction:column}.wfinsp{width:auto;border-left:0;border-top:1px solid var(--ln2)}
- .cside{display:none}.kbody.k-split{grid-template-columns:minmax(0,1fr)}.k-split .kprev{display:none}
+ .cside{display:none}.cside.open{display:flex;position:fixed;inset:0;z-index:15;width:auto!important;max-width:none;border:0;padding-top:calc(12px + env(safe-area-inset-top,0px))}.cresizer{display:none}.kbody.k-split{grid-template-columns:minmax(0,1fr)}.k-split .kprev{display:none}
  .setwrap{flex-direction:column}.setnav{width:auto;flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--ln2)}
  .room{min-width:0}
 }

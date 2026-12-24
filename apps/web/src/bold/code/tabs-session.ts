@@ -3,7 +3,6 @@ import {
   canSave,
   closed,
   fileOf,
-  holdsWork,
   isUnder,
   keptMine,
   loaded,
@@ -187,11 +186,9 @@ export function createTabsSession({ api, storage, newId, sentence, later }: Tabs
       return save(key, path, disk?.gone === false && disk.etag === null)
     },
     takeTheirs: (key: FolderKey, path: string) => put(tookTheirs(state.model, key, path)),
-    /** The folder may have changed: the file on the screen, and those with something to lose. */
+    /** The folder may have changed: every open file, so that no tab shows a text that is past. */
     lookAgain(key: FolderKey) {
-      const { open, current } = tabsOf(state.model, key)
-      for (const file of open)
-        if (file.path === current || holdsWork(file)) void look(key, file.path)
+      for (const { path } of tabsOf(state.model, key).open) void look(key, path)
     },
     look: (key: FolderKey, path: string) => void look(key, path),
     /** The window goes. True: something would be lost, so the browser asks. */

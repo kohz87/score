@@ -30,6 +30,7 @@ import {
 } from '@codemirror/view'
 import { languageOf } from '../../../components/code-languages.ts'
 import { findPanel, showReplace } from './find-panel.ts'
+import { freshLines } from './fresh-lines.ts'
 import { indentOf } from './indent-of.ts'
 import { wordsOfFile } from './suggestions.ts'
 import './code-source.css'
@@ -84,11 +85,17 @@ export function openFind(view: EditorView, replace = false): boolean {
 
 const isStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
-export function sourceExtensions(text: string, path: string, goToLine: () => void): Extension {
+export function sourceExtensions(
+  text: string,
+  path: string,
+  goToLine: () => void,
+  ask: () => void = () => {},
+): Extension {
   const unit = indentOf(text)
   const language = languageOf(path)
   return [
     highlightSpecialChars(),
+    freshLines,
     drawSelection({ cursorBlinkRate: isStill() ? 0 : 1200 }),
     EditorState.allowMultipleSelections.of(true),
     highlightActiveLine(),
@@ -118,6 +125,13 @@ export function sourceExtensions(text: string, path: string, goToLine: () => voi
         ...{ key: 'Ctrl-g', preventDefault: true },
         run: () => {
           goToLine()
+          return true
+        },
+      },
+      {
+        ...{ key: 'Mod-i', preventDefault: true },
+        run: () => {
+          ask()
           return true
         },
       },

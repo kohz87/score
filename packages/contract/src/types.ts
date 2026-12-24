@@ -1,7 +1,9 @@
 import { CostKindSchema, RuntimeSchema, storedEngine } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
+import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
+import { CodeAboutPartSchema } from './code-about.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
@@ -10,33 +12,7 @@ import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 export const AgentIdSchema = z.string().min(1)
 export type AgentId = z.infer<typeof AgentIdSchema>
 
-export const ShapeSchema = z.enum([
-  'circle-dot',
-  'triangle',
-  'diamond',
-  'square',
-  'hexagon',
-  'star',
-  'pill',
-  'cross',
-  // PLAN 10.2 (owner 2026-10-19: "various shape like cloud, cylinder etc, so there's a lot more options").
-  'cloud',
-  'cylinder',
-  'heart',
-  'drop',
-  'bolt',
-  'moon',
-  'leaf',
-  'blob',
-  'shield',
-  'octagon',
-  'bubble',
-  'gem',
-  // 2.2.0 (owner 2026-10-26, the "agents with eyes" mock-up): its two shapes Score lacked.
-  'ball',
-  'flower',
-])
-export type Shape = z.infer<typeof ShapeSchema>
+export * from './agent-shapes.ts'
 
 export const AgentStyleSchema = z.object({
   color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
@@ -382,6 +358,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     agentId: AgentIdSchema,
     path: z.string().min(1).max(4096),
   }),
+  CodeAboutPartSchema,
   z.object({ kind: z.literal('approval'), approvalId: z.string().min(1) }),
   // PLAN 11.2: a reference to another job, frozen when sent; the agent gets `summary`, never the transcript.
   z.object({

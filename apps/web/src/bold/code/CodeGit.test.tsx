@@ -217,7 +217,7 @@ test('a risky command opens its card; no leaves the command refused in the termi
   expect(screen.queryByText('Command waits for your answer.')).toBeNull()
 })
 
-test('a folder without Git, linked, or without a box has its sentence and no buttons', async () => {
+test('a folder without Git, linked, or without a box has its sentence in the place of Git', async () => {
   const off = { state: 'off', reason: 'Docker isn’t ready on this computer.' } as const
   const reasons = {
     none: 'This folder has no Git repository.',
@@ -231,9 +231,13 @@ test('a folder without Git, linked, or without a box has its sentence and no but
     const { code } = sampleCode()
     code.folders.splice(0, 9, new TestFolder({ ref: 'project:score', name: 'score', ...over }))
     openCode(code, SCORE)
-    const side = await screen.findByRole('complementary', { name: 'Git' })
+    const side = await screen.findByRole('complementary', { name: 'Agent and Git' })
     expect(await within(side).findByText(over.git?.reason ?? off.reason)).toBeTruthy()
-    expect(within(side).queryAllByRole('button')).toEqual([])
+    // The agent is there without Git too (RT.U4-13); of Git itself nothing can be pressed.
+    const names = within(side)
+      .queryAllByRole('button')
+      .map(({ textContent }) => textContent)
+    expect(names).toEqual(['Agent', 'Git'])
     cleanup()
   }
 })

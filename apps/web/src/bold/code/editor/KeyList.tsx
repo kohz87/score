@@ -7,12 +7,14 @@ export const FIND_KEY = () => keys('Mod-F')
 export const FILE_KEY = () => keys('Mod-P')
 export const SEARCH_KEY = () => keys('Mod-Shift-F')
 export const LINE_KEY = () => keys('Ctrl-G')
+export const ASK_KEY = () => keys('Mod-I')
 
 const list = () =>
   [
     ['Save', SAVE_KEY()],
     ['Go to a file', FILE_KEY()],
     ['Go to a line', LINE_KEY()],
+    ['Ask about these lines, or the file', ASK_KEY()],
     ['Find in this file', FIND_KEY()],
     ['Find and replace', keys('Ctrl-H', 'Alt-Mod-F')],
     ['Search in all files', SEARCH_KEY()],

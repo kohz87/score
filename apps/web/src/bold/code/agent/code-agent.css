@@ -1,0 +1,310 @@
+/* Code, the part with an agent (RT.U4-13), from the approved mock-up's `.caagent`: one line on top, the talk, and the bar. Only
+   the talk scrolls. */
+[data-ui='bold'] .code-side.code-side:has(> .code-agent) {
+  overflow: hidden;
+  padding: var(--s3) 0 0;
+  gap: 0;
+}
+
+[data-ui='bold'] .code-side:has(> .code-agent) > .code-seg {
+  margin: 0 var(--s3);
+}
+
+[data-ui='bold'] .code-agent {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .code-agent-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-bottom: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .code-agent-head .code-select {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  text-overflow: ellipsis;
+}
+
+[data-ui='bold'] .code-agent-head a.code-pill {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .code-agent-none {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s3);
+  padding: var(--s4) var(--s3);
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] p.code-agent-none {
+  display: block;
+}
+
+[data-ui='bold'] .code-agent > .code-agent-stream {
+  flex: 1;
+  min-height: 0;
+  padding: var(--s4) var(--s3);
+  overflow-x: hidden;
+}
+
+[data-ui='bold'] .code-agent-stream .code-quiet {
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+/* The actions of an answer are as wide as the column, and a bubble may come right under them. */
+@media (hover: hover) and (pointer: fine) {
+  [data-ui='bold'] .code-agent > .code-agent-stream {
+    --gap-block: calc(30px + var(--s3));
+  }
+}
+
+/* All five actions of an answer have room in the narrow column. */
+[data-ui='bold']
+  .code-agent-stream
+  .bold-message
+  > .bold-acts:not(.chat-message--you + .bold-acts) {
+  left: 0;
+  max-width: 100%;
+}
+
+[data-ui='bold'] .code-agent-stream .bold-acts > .bold-act {
+  padding: 0 var(--s2);
+}
+
+[data-ui='bold'] .code-agent-pass {
+  align-self: flex-start;
+  margin-top: var(--s2);
+}
+
+/* The bar */
+[data-ui='bold'] .code-agent > .code-agent-bar {
+  position: relative;
+  flex: none;
+  width: auto;
+  padding: 0 var(--s3) var(--s3);
+}
+
+/* What stands around the box is drawn after it, and shown before it. */
+[data-ui='bold'] .code-agent-bar > .chat-composer {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-ui='bold'] .code-agent-bar .code-ask-bar {
+  display: contents;
+}
+
+[data-ui='bold'] .code-ask-bar > :is(p, .code-tips) {
+  order: -1;
+  margin-bottom: var(--s2);
+}
+
+[data-ui='bold'] .code-ask-bar > p {
+  order: -2;
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+
+[data-ui='bold'] .code-ask-bar :is(.link, .link:hover) {
+  display: inline;
+  min-height: 0;
+  color: inherit;
+  font-size: inherit;
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .code-tips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* The chips over the text, and the model in the row under it. */
+[data-ui='bold'] .code-agent-bar .chat-composer-head {
+  display: contents;
+}
+
+[data-ui='bold'] .code-agent-bar .chat-composer-box--room {
+  grid-template-areas:
+    'head head head'
+    'note note note'
+    'text text text'
+    'attach attach attach'
+    'plus model send';
+}
+
+[data-ui='bold'] .code-chips {
+  grid-area: head;
+  min-width: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+[data-ui='bold'] .code-chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 26px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding-left: var(--s2);
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-chip[data-part='lines'] {
+  border-color: var(--code-mark);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-chip-name {
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-m);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] :is(.code-chip button, .code-chip-back) {
+  flex: none;
+  min-width: 24px;
+  min-height: 26px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .code-chip-back {
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+[data-ui='bold'] :is(.code-chip button, .code-chip-back):hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-chips-note {
+  grid-area: note;
+  color: var(--tag-ink);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .code-agent-model {
+  grid-area: model;
+  min-width: 0;
+}
+
+/* The choices open over the whole width of the bar. */
+[data-ui='bold'] .code-agent-model .bold-effort-choice {
+  position: static;
+  max-width: 100%;
+}
+
+[data-ui='bold'] .code-agent-bar .bold-me-menu {
+  left: var(--s3);
+  bottom: calc(100% + var(--s2));
+  width: calc(100% - 2 * var(--s3));
+  max-height: min(56vh, 480px);
+}
+
+/* So does what the context meter says. */
+[data-ui='bold'] .code-agent-bar .chat-ctx {
+  position: static;
+}
+
+[data-ui='bold'] .code-agent-bar .bold-context-bar .chat-ctx-panel {
+  right: var(--s3);
+  bottom: calc(100% + var(--s2));
+  left: var(--s3);
+  width: auto;
+}
+
+[data-ui='bold'] .code-agent-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 32px;
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 12px;
+}
+
+[data-ui='bold'] .code-agent-pick:is(:hover, [aria-expanded='true']) {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-agent-pick svg {
+  flex: none;
+}
+
+/* The edge that is dragged */
+[data-ui='bold'] .code-handle {
+  flex: none;
+  width: 6px;
+  background: var(--line2);
+  cursor: col-resize;
+  touch-action: none;
+}
+
+[data-ui='bold'] .code-handle:is(:hover, :active, :focus-visible) {
+  background: var(--code-mark);
+  outline: none;
+}
+
+/* Without room for the side beside the text, the button that opens it stands at the end of the tabs. */
+[data-ui='bold'] .code-tabs-row {
+  flex: none;
+  display: flex;
+}
+
+[data-ui='bold'] .code-tabs-row > .code-tabs {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-ui='bold'] .code-side-open {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 0 var(--s4);
+  border-bottom: 1px solid var(--line2);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] :is(.code-chip, .code-chip button, .code-chip-back, .code-agent-pick) {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .code-chip button {
+    min-width: 40px;
+  }
+}

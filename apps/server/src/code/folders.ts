@@ -49,6 +49,8 @@ export interface CodeFolders {
   ): Promise<OpenFiles | ClosedFolder>
   /** With the name, Git and the box. Looking at the box can take a while when Docker doesn't answer. */
   openFolder(ref: FolderRef): Promise<OpenFolder | ClosedFolder>
+  /** What a person calls it: its agent's name, or the project's. */
+  nameOf(ref: FolderRef): Promise<string>
   /** The agents' folders, then the projects. One that can't be opened is in it too, with the reason. */
   list(): Promise<CodeFolder[]>
   /**
@@ -155,6 +157,7 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
 
   return {
     openFiles,
+    nameOf,
     async openFolder(ref) {
       const files = await openFiles(ref)
       if (isClosed(files)) return files
@@ -191,7 +194,8 @@ export function createCodeFolders(deps: CodeFoldersDeps): CodeFolders {
   }
 }
 
-const canWrite = (root: string): Promise<boolean> =>
+/** Whether Score itself, and so whoever works as it, may write there. */
+export const canWrite = (root: string): Promise<boolean> =>
   access(root, constants.W_OK).then(
     () => true,
     () => false,

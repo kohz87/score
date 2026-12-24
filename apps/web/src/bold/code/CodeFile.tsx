@@ -1,13 +1,11 @@
 import type { AgentSummary, CodePresence, GitLogEntry } from '@score/contract'
-import { lazy, Suspense, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { Place } from '../../components/code-editor-lines.ts'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { isImagePath, isPdfPath, type Fixed } from '../../data/folder-files.ts'
 import { agentDisplayName } from '../bold-agents.ts'
-import { boldOneToOneLink } from '../bold-links.ts'
+import { partsOf, type Screen, type Shown } from './agent/on-screen.ts'
 import { fileAddress } from './code-api.ts'
-import { draftAbout } from './code-links.ts'
 import { useComments } from './code-queries.ts'
 import { nameOf, sizeOf, written } from './code-words.ts'
 import { CommentForm } from './CommentForm.tsx'
@@ -42,6 +40,13 @@ export interface CodeFileProps {
   log: readonly GitLogEntry[]
   /** Why nothing can be saved here now; null when it can. */
   locked: string | null
+  /** What is on the screen, and the lines that are chosen. */
+  shown: Shown
+  screen: Screen
+  /** The one who is asked in this folder. */
+  asked: AgentSummary | undefined
+  /** Opens the part with the agent, to write there. */
+  onAsk: () => void
   /** Where in this file to go. */
   goTo: Place | null
   onPlace: (place: Place) => void
@@ -111,23 +116,26 @@ function TextFile({
   presence,
   log,
   locked,
+  shown,
+  screen,
+  asked,
+  onAsk,
   goTo,
   onPlace,
 }: CodeFileProps & { file: OpenFile & { text: string } }) {
-  const navigate = useNavigate()
   const { ref } = partsOfKey(folder)
   const { path, note } = file
   const [cursor, setCursor] = useState({ line: 1, column: 1 })
   const [box, setBox] = useState<'line' | 'keys' | null>(null)
   const acts = useRef<EditorActs>(null)
   const why = locked ?? (file.fixed && WHY_FIXED[file.fixed])
-  const [asking, setAsking] = useState<'busy' | 'failed' | null>(null)
+  const choice = useSyncExternalStore(screen.subscribe, screen.get)
+  const chosen = partsOf(shown, { ...choice, off: null }).lines
   const here = presence.filter((one) => one.path === path)
   const faces = here.flatMap((one) => {
     const agent = agents.find(({ id }) => id === one.agentId)
     return agent ? [{ agent, line: one.line }] : []
   })
-  const reader = faces[0]?.agent ?? receivers[0]
   const comments = useComments(ref, path, true)
   const marks = useMemo(() => {
     const at = new Map<number, number>()
@@ -141,39 +149,26 @@ function TextFile({
   const save = () => void session.save(folder, path)
   // A comment begun on another line keeps its words.
   const comment = (line: number) => session.note(folder, path, { line, text: note?.text ?? '' })
-  async function ask() {
-    if (!reader || asking === 'busy') return
-    setAsking('busy')
-    try {
-      await draftAbout(reader.id, path)
-      void navigate(boldOneToOneLink(reader.id))
-    } catch {
-      setAsking('failed')
-    }
-  }
+  // A new question: what was changed for the last one has been seen.
+  useEffect(() => screen.onSent(() => acts.current?.settle()), [screen])
   useCodeKeys({
     find: () => acts.current?.find(false),
     replace: () => acts.current?.find(true),
     line: () => setBox('line'),
+    ask: onAsk,
   })
   return (
     <>
       <FileBar
-        {...{ file, faces, cursor, reader }}
-        asking={asking === 'busy'}
+        {...{ file, faces, cursor, chosen, onAsk }}
+        reader={asked}
         readOnly={why !== null}
         onLine={() => setBox('line')}
         onFind={() => acts.current?.find(false)}
         onKeys={() => setBox('keys')}
         onComment={() => comment(cursor.line)}
-        onAsk={() => void ask()}
         onSave={save}
       />
-      {asking === 'failed' && (
-        <p className="code-warn" role="alert">
-          The chat couldn’t be opened. Try again.
-        </p>
-      )}
       {why !== null && <p className="code-warn">{why}</p>}
       {file.problem && (
         <p className="code-warn" role="alert">
@@ -191,7 +186,7 @@ function TextFile({
       <FileConflict
         key={file.disk?.etag}
         file={file}
-        who={reader && faces.length > 0 ? agentDisplayName(reader) : null}
+        who={faces[0] ? agentDisplayName(faces[0].agent) : null}
         locked={why !== null}
         onKeepMine={() => void session.keepMine(folder, path)}
         onTakeTheirs={() => session.takeTheirs(folder, path)}
@@ -214,8 +209,10 @@ function TextFile({
             lines={{
               ...{ marks, goTo, readOnly: why !== null, onLine: comment },
               onCursor: (line, column) => setCursor({ line, column }),
+              onChosen: (lines) => screen.choose(shown, lines),
             }}
             onGoToLine={() => setBox('line')}
+            onAskLines={onAsk}
             onReady={(ready) => {
               acts.current = ready
             }}

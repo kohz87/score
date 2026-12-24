@@ -1,6 +1,7 @@
 import {
   CodeRunChangesRequestSchema,
   CodeRunChangesSchema,
+  CodeRunDiffSchema,
   CodeRunFileSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
@@ -28,6 +29,12 @@ export function registerCodeChangesRoutes(
       const found = await changes.of(Params.parse(request.params).id)
       if (!found) throw new HttpError(404, 'not_found', 'This message changed no files.')
       return CodeRunChangesSchema.parse(found)
+    })
+    scope.get('/api/code/messages/:id/changes/file', async (request) => {
+      const { path } = Place.parse(request.query)
+      const found = await changes.diffOf(Params.parse(request.params).id, path)
+      if (!found) throw new HttpError(404, 'not_found', 'These changes aren’t kept any more.')
+      return CodeRunDiffSchema.parse(found)
     })
     scope.get('/api/code/runs/:id/place', async (request) => {
       const { path } = Place.parse(request.query)

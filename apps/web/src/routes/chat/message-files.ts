@@ -35,6 +35,8 @@ export type RoomFiles = {
   /** The key of the place the person is at now; null once the chat is closed. Outlives a message that is drawn anew. */
   placeNow: () => string | null
 }
+/** Set where a chat stands on another page: the search of the address under which Chats has it. Files open there. */
+export const FilesPlaceContext = createContext<string | null>(null)
 export const RoomFilesContext = createContext<RoomFiles | null>(null)
 
 /** What the parts of one message need to know of it. */

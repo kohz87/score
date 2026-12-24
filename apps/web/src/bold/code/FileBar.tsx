@@ -1,7 +1,8 @@
 import type { AgentSummary } from '@score/contract'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
-import { FIND_KEY, LINE_KEY, SAVE_KEY } from './editor/KeyList.tsx'
+import { linesWords } from '../../routes/chat/CodeAbout.tsx'
+import { ASK_KEY, FIND_KEY, LINE_KEY, SAVE_KEY } from './editor/KeyList.tsx'
 import { canSave, isUnsaved, type OpenFile } from './tabs-model.ts'
 
 /** Over the text: who is in the file, where the cursor is, and what one does with the file. Save is always the last. */
@@ -10,7 +11,7 @@ export function FileBar({
   faces,
   cursor,
   reader,
-  asking,
+  chosen,
   readOnly,
   onLine,
   onFind,
@@ -24,7 +25,8 @@ export function FileBar({
   cursor: { line: number; column: number }
   /** Who can be asked about it. */
   reader: AgentSummary | undefined
-  asking: boolean
+  /** Lines of it are chosen. */
+  chosen: { from: number; to: number } | null
   readOnly: boolean
   onLine: () => void
   onFind: () => void
@@ -47,6 +49,9 @@ export function FileBar({
             {line !== null && <span className="code-quiet">line {line}</span>}
           </span>
         ))}
+        {faces.length === 0 && reader && !chosen && (
+          <span className="code-quiet code-hint">Select lines to ask about them</span>
+        )}
         <span className="code-gap" />
         <button
           type="button"
@@ -60,14 +65,23 @@ export function FileBar({
           Find
         </button>
         <Pill label={`Comment on line ${cursor.line}`} short="Comment" onClick={onComment} />
-        {reader && (
+        {reader && chosen ? (
+          <button
+            type="button"
+            className="code-pill code-ask-lines"
+            data-first=""
+            title={`Ask ${agentDisplayName(reader)} about these lines (${ASK_KEY()})`}
+            onClick={onAsk}
+          >
+            Ask about {linesWords(chosen)}
+          </button>
+        ) : reader ? (
           <Pill
             label={`Ask ${agentDisplayName(reader)} about this file`}
             short={`Ask ${agentDisplayName(reader)}`}
-            disabled={asking}
             onClick={onAsk}
           />
-        )}
+        ) : null}
         <button
           type="button"
           className="code-round code-keys-open"
@@ -100,26 +114,9 @@ export function FileBar({
 }
 
 /** Says all of it where there is room, and always to a screen reader. `label` begins with `short`. */
-function Pill({
-  label,
-  short,
-  disabled,
-  onClick,
-}: {
-  label: string
-  short: string
-  disabled?: boolean
-  onClick: () => void
-}) {
+function Pill({ label, short, onClick }: { label: string; short: string; onClick: () => void }) {
   return (
-    <button
-      type="button"
-      className="code-pill"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <button type="button" className="code-pill" aria-label={label} title={label} onClick={onClick}>
       {short}
       <span className="code-long">{label.slice(short.length)}</span>
     </button>

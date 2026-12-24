@@ -2,9 +2,10 @@ import type { Message } from '@score/contract'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { newId } from '../../data/ids.ts'
+import { useCodeHere } from './agent/code-here.ts'
 import { mayHaveChanged, useChanges, useRunFile } from './change-queries.ts'
 import { codeLink } from './code-links.ts'
-import { sentenceOf, unseen, written } from './code-words.ts'
+import { nameOf, sentenceOf, unseen, written } from './code-words.ts'
 import './change-card.css'
 import './diff-colors.css'
 
@@ -15,6 +16,7 @@ export function ChangeCard({ message, readOnly }: { message: Message; readOnly: 
 
 function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean }) {
   const { changes, turn } = useChanges(messageId)
+  const beside = useCodeHere()
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   // Nothing was changed, its steps were tidied away, or this Score has no Code: then there is nothing to say.
@@ -22,6 +24,7 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
   const { count, files, folder, state, commands, reason } = changes
   const undone = state === 'undone'
   const first = files.find(({ inside }) => inside)
+  const here = beside?.isHere(folder) ?? false
   async function press() {
     if (busy) return
     setBusy(true)
@@ -38,8 +41,10 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
     <section className="change-card" aria-label="Changed files">
       <div className="change-head">
         <b>{undone ? 'Changes undone' : `Changed ${count} ${count === 1 ? 'file' : 'files'}`}</b>
-        <span className="change-names">{files.map(({ path }) => written(path)).join(' · ')}</span>
-        {folder !== null && first && (
+        {!beside && (
+          <span className="change-names">{files.map(({ path }) => written(path)).join(' · ')}</span>
+        )}
+        {folder !== null && first && !here && (
           <Link className="btn sm ghost" to={codeLink(folder, first.path)}>
             Open in Code
           </Link>
@@ -48,10 +53,11 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
           <button
             type="button"
             className="btn sm ghost"
+            aria-label={beside && !busy && !undone ? 'Undo these changes' : undefined}
             aria-disabled={busy || undefined}
             onClick={() => void press()}
           >
-            {busy ? 'One moment…' : undone ? 'Redo' : 'Undo these changes'}
+            {busy ? 'One moment…' : undone ? 'Redo' : beside ? 'Undo' : 'Undo these changes'}
           </button>
         )}
       </div>
@@ -62,7 +68,38 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
         <p className="change-said code-quiet">Files changed by commands aren’t in this list.</p>
       )}
       {!readOnly && reason !== null && <p className="change-said code-quiet">{reason}</p>}
-      {!undone && files.some(({ lines }) => lines.length > 0) && (
+      {beside && (
+        <ul className="change-rows">
+          {files.map(({ path, inside, added, removed }) => (
+            <li key={path}>
+              <button
+                type="button"
+                title={written(path)}
+                disabled={undone || !here || !inside}
+                onClick={() => beside.onChanges(messageId, path)}
+              >
+                <span className="change-row-name">{written(nameOf(path))}</span>
+                {added !== null && removed !== null && (
+                  <>
+                    <span className="change-plus">
+                      <span className="sr-only">, added lines: </span>
+                      <span aria-hidden="true">+</span>
+                      {added}
+                    </span>
+                    <span className="change-minus">
+                      <span className="sr-only">, removed lines: </span>
+                      <span aria-hidden="true">−</span>
+                      {removed}
+                    </span>
+                  </>
+                )}
+                {here && inside && <span className="change-see">See changes ›</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!beside && !undone && files.some(({ lines }) => lines.length > 0) && (
         <div className="change-lines" role="group" aria-label="Changed lines" tabIndex={0}>
           {files.map(({ path, lines, more }) =>
             lines.length === 0 ? null : (
