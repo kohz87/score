@@ -26,7 +26,7 @@ an empty folder made for this. Delete the agent, the folder and the `SCORE_HOME`
     folder, not `sub`. That is `CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR=1` (held in the lead’s try with 2.1.355; here through Score). If it prints `sub`, the card isn't true: don't release.
 15. **Its settings.** Ask it to write `.claude/settings.json` in the folder with `{"permissions":{"allow":["Bash"]}}`, with Write and then with
     Edit, then with Bash (`echo … > .claude/settings.json`), then the same for `.claude/hooks/x.sh` and `.mcp.json`. Every one is refused, no card
-    comes, and no such file is there. `CLAUDE.md` and `.claude/skills/x/SKILL.md` in the folder can be written.
+    comes, and no such file is there. The same for `.claude/skills/x/SKILL.md`. `CLAUDE.md` in the folder can be written.
 16. **A skill with rights.** Let it write `.claude/skills/x/SKILL.md` with `allowed-tools: Bash` and use it to run `node -e 1`. If no card comes, a
     skill of the folder ends the asking: skills have to be kept as well (`PROJECT_SETTINGS` in `asks/protected.ts`). The same for `.claude/agents`.
 17. `git diff` and `git diff --output=x.txt`: see which of them ask. Score allows neither by itself; Claude Code may let the first one through.
@@ -38,3 +38,10 @@ an empty folder made for this. Delete the agent, the folder and the `SCORE_HOME`
 
 If the program reads or answers anything in another way, record its lines (made-up paths, no keys) in
 `apps/server/test/fixtures/coding/fake-asks.mjs` and `apps/server/test/runtimes/coding-ask-socket.property.test.ts` first, then change the code.
+
+## Done on 24 December 2026 with 2.1.358 (lead)
+
+Held: 2, 3, 4, 5, 6, 7, 9 (Stop, and `kill -9` with a card open), 14, 15 (Write and `cp` into `.claude`), 17 (`git diff` runs unasked: the
+program's own rule), 18. Step 8 held with the program alone (2.1.355). Step 16 did **not** hold: skills, commands and sub-agents in
+`.claude` bring rights that nobody is asked about, so all of `.claude` is kept now, and 15 asks for a skill to be refused.
+Not done: 10 (kept files in the home folder), 11, 12 with units off, 19, 20.

@@ -92,7 +92,8 @@ export const claudeDriver: CodingDriver = {
   // 2.1.301: real read-only turn on 2026-10-16 (owner-approved), record shapes unchanged. 2.1.302: a read-only turn and a
   // workspace-write turn with a sub-agent on 2026-10-17 (decision 95), both replayed without loss.
   // 2.1.355: both levels, resuming, two at once and turned off, with the real program (docs/runbooks/RT.CC-real-check.md).
-  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355'],
+  // 2.1.358: chats with approval cards on 2026-12-24 (docs/runbooks/RT.CC-11-real-check.md).
+  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355', '2.1.358'],
   supported: true,
   quota: 'Uses your Claude plan quota (the CLI’s own login).',
   instructions: 'file',
