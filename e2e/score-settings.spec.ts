@@ -106,7 +106,8 @@ test('"Runs without asking" takes the password; a changed tool asks again', asyn
   await page.reload()
   await expect(row).toContainText('Changed since you allowed it: asks again')
   await expect(level).toHaveValue('ask')
-  await page.unroute(/\/api\/mcp-servers(\/|\?|$)/)
+  // Waits for a request that is still on its way through it.
+  await page.unrouteAll({ behavior: 'wait' })
 })
 
 test('an engine change stops at a blocker, and goes through without one', async () => {
