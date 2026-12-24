@@ -9,6 +9,7 @@ import {
   type Point,
 } from './board-geometry.ts'
 import { keyAct, type KeyState } from './board-keys.ts'
+import { openPart } from './board-sight.ts'
 import type { BoardView } from './board-view.ts'
 import { cardWords, linkWords } from './board-words.ts'
 
@@ -60,13 +61,7 @@ export function useBoardKeys(board: BoardKeys) {
     const [area, box] = [scroller.current, chosen !== null && view ? boxOf(view, chosen) : null]
     if (!area || !box) return
     const scaled = { x: box.x * zoom, y: box.y * zoom, w: box.w * zoom, h: box.h * zoom }
-    const sight = {
-      x: area.scrollLeft,
-      y: area.scrollTop,
-      w: area.clientWidth,
-      h: area.clientHeight,
-    }
-    const { x, y } = scrolledTo(sight, scaled)
+    const { x, y } = scrolledTo(openPart(area), scaled)
     area.scrollLeft = x
     area.scrollTop = y
   })

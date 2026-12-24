@@ -83,6 +83,7 @@ export const boardCases = [
   ],
   ['StoredBoardChangeSchema', storedChange, { ...storedChange, by: undefined }],
   ['BoardSummarySchema', summary, { ...summary, seq: -1 }],
+  ['BoardChatRequestSchema', { agentId: 'builder' }, { agentId: 'builder', model: 'deep' }],
   ['BoardListSchema', { boards: [summary] }, { boards: [{}] }],
   ['BoardSchema', { ...summary, items: [item], links: [link] }, summary],
   ['BoardNameRequestSchema', { name: 'Plan' }, { name: 'x'.repeat(121) }],

@@ -3,7 +3,7 @@
 @import './board-grips.css';
 
 /* Boards (RT.U2-4), from the prototype's `.btools`, `.bcanvas`, `.bitem`, `.bby` and `.bask`; the room between things is
-   that of the shell (space.css). The page is one screen at every width: only the canvas and the panel scroll. */
+   that of the shell (space.css). The page is one screen at every width: only the canvas scrolls. */
 [data-ui='bold'] .main:has(.board-page) {
   min-height: 0;
   padding: 0;
@@ -184,7 +184,9 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   inset: 0;
   display: grid;
   place-content: center;
-  padding: var(--s5);
+  /* Over the whole canvas, not as wide as a paragraph. */
+  max-width: none;
+  padding: var(--s5) var(--s5) calc(var(--s5) + var(--board-covered, 0px));
   color: var(--muted);
   text-align: center;
   pointer-events: none;
@@ -285,49 +287,6 @@ body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
 /* In a low window the list scrolls and has the focus: its ring is inside, whole. */
 [data-ui='bold'] .bold-move-body:has(.board-keys):focus-visible {
   outline-offset: -2px;
-}
-
-/* The panel */
-[data-ui='bold'] .board-ask {
-  flex: none;
-  width: 250px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-  overflow-y: auto;
-  padding: var(--s4);
-  border-left: 1px solid var(--line2);
-  background: var(--deep);
-  color: var(--muted);
-  font-size: var(--text-quiet);
-}
-
-[data-ui='bold'] .board-ask h2 {
-  color: var(--ink);
-  font-size: 14px;
-  font-weight: 700;
-  letter-spacing: 0;
-}
-
-[data-ui='bold'] .board-ask form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s3);
-}
-
-[data-ui='bold'] .board-ask textarea {
-  width: 100%;
-  padding: var(--s2) var(--s3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-in);
-  resize: vertical;
-  background: var(--panel);
-  color: var(--ink);
-  font-size: 14px;
-}
-
-[data-ui='bold'] .board-ask .board-select {
-  max-width: none;
 }
 
 @media (max-width: 1180px) {

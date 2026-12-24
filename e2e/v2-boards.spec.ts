@@ -7,7 +7,7 @@ import {
   type Board,
 } from '../packages/contract/src/index.ts'
 import { openLine } from './cut-line.ts'
-import { newBoard, onServer, web, windowOn } from './boards-windows.ts'
+import { askFor, newBoard, onServer, web, windowOn } from './boards-windows.ts'
 import { pair } from './pair.ts'
 import { makeWorker } from './score-worker.ts'
 
@@ -85,11 +85,7 @@ test('two windows and an agent draw at the same moment, one is cut off in betwee
   await expect(item(first, 'Draft notes')).toBeVisible()
   await expect(item(second, 'Draft notes')).toBeVisible()
   const name = `Worker ${agent.slice(-4)}`
-  await expect(async () => {
-    const which = first.getByRole('combobox', { name: 'Which agent' })
-    if (await which.isVisible()) await which.selectOption(agent, { timeout: 1_000 })
-    await expect(button(first, `Ask ${name}`)).toBeVisible({ timeout: 1_000 })
-  }).toPass({ timeout: 20_000 })
+  await askFor(first, name)
 
   // The second window loses its connection and goes on; meanwhile the first one draws and asks the agent to.
   line.cut()

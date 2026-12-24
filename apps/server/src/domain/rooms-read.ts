@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { RoomSchema, type Room } from '@score/contract'
 import { z } from 'zod'
+import { boardOfRoom } from './boards/board-room-id.ts'
 import { defaultJobId } from './job-sessions.ts'
 import { unreadOf } from './message-reads.ts'
 import { autoSummaryOf } from './room-summaries.ts'
@@ -15,6 +16,7 @@ export function readRoom(
 ): Room {
   const row = roomRow(sqlite, id)
   const own = defaultJobId(sqlite, id)
+  const boardId = boardOfRoom(id)
   const unread = own ? unreadOf(sqlite, own) : 0
   const activeAgents = busyAgents(
     row,
@@ -38,6 +40,7 @@ export function readRoom(
     autoSummary: autoSummaryOf(row.auto_summary),
     role: row.role,
     routing: row.routing,
+    ...(boardId === null ? {} : { boardId }),
     ...(row.role === 'team' ? { everyone: row.team_everyone === 1 } : {}),
   })
 }

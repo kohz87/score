@@ -1,9 +1,7 @@
 import {
   BoardListSchema,
   BoardSummarySchema,
-  DirectChatsResponseSchema,
   McpAccessSchema,
-  PostMessageResponseSchema,
   type AgentSummary,
   type BoardList,
   type McpAccess,
@@ -14,8 +12,6 @@ import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
 import { agentCan } from '../agent-page/engine-sections.ts'
-import { createDirectChat } from '../direct/direct-queries.ts'
-import { currentChat } from '../direct/direct-model.ts'
 
 // The list of boards, its three writes, and the agents that may draw (RT.U2-4).
 
@@ -95,25 +91,16 @@ export function useDrawers(agents: readonly AgentSummary[]) {
       const access = reads[at]?.data
       return access !== undefined && mayDraw(agent, access)
     }),
+    /** By agent: whether it may draw; undefined while that is being read, null when it couldn't be read. */
+    may: new Map(
+      agents.map((agent, at) => {
+        const { data, isError } = reads[at]!
+        return [agent.id, data ? mayDraw(agent, data) : isError ? null : undefined] as const
+      }),
+    ),
     pending: reads.some((read) => read.isPending),
     /** Only when nothing could be read: otherwise the others are there to choose from. */
     error: reads.length && reads.every((read) => read.isError) ? reads[0]!.error : null,
     retry: () => reads.forEach((read) => void read.refetch()),
   }
-}
-
-/** An ordinary message in the agent's direct chat: limits, Stop, costs and history are those of any message. */
-export async function askInDirectChat(agentId: string, text: string, key: string): Promise<void> {
-  const { chats } = DirectChatsResponseSchema.parse(
-    await apiFetch(`agents/${encodeURIComponent(agentId)}/direct`),
-  )
-  const { current } = currentChat(chats, null)
-  const chat = current ?? (await createDirectChat(agentId))
-  PostMessageResponseSchema.parse(
-    await apiFetch(`rooms/${encodeURIComponent(chat.roomId)}/messages`, {
-      method: 'POST',
-      headers: { 'Idempotency-Key': key },
-      body: JSON.stringify({ text, to: [agentId], jobId: chat.id }),
-    }),
-  )
 }

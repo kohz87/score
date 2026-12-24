@@ -7,6 +7,7 @@ import {
   BoardSchema,
   BoardSummarySchema,
   BoardUndoResponseSchema,
+  RoomSchema,
   type StreamEvent,
 } from '@score/contract'
 import Fastify, { type FastifyInstance, type InjectOptions } from 'fastify'
@@ -30,7 +31,8 @@ beforeEach(() => {
   const pairing = new PairingService()
   app.decorate('pairing', pairing)
   cookie = `${SESSION_COOKIE}=${pairing.createSession()}`
-  registerBoardRoutes(app, { ...server, clock: () => server.clock.now })
+  const agents = async () => ['builder', 'designer'].map((id) => ({ id, name: `The ${id}` }))
+  registerBoardRoutes(app, { ...server, agents, clock: () => server.clock.now })
 })
 afterEach(() => app.close())
 
@@ -79,6 +81,27 @@ test('a board is made, renamed, drawn on, read, undone and deleted, and everybod
   expect(events.at(-1)!.data).toEqual({ id, name: 'Release 2.5', deleted: true })
 })
 
+test('a board has one chat with an agent, made at the first question and named after the board', async () => {
+  const { id } = await make()
+  const chat = (agentId: string, board = id) =>
+    send('POST', `/api/boards/${board}/chats`, { agentId })
+  const first = await chat('builder')
+  expect(first.statusCode).toBe(201)
+  const room = RoomSchema.parse(first.json())
+  expect(room).toMatchObject({
+    ...{ name: 'Board: Release 2.4 plan', kind: 'room', role: 'room', routing: 'exchanges' },
+    ...{ leadAgentId: 'builder', members: ['builder'], boardId: id },
+  })
+  const again = await chat('builder')
+  expect([again.statusCode, again.json().id]).toEqual([200, room.id])
+  expect((await chat('designer')).json().name).toBe('Board: Release 2.4 plan · The designer')
+  expect((await chat('nobody')).statusCode).toBe(404)
+  expect((await chat('builder', 'no-board')).statusCode).toBe(404)
+  await send('PATCH', `/api/boards/${id}`, { name: 'Release 2.5' })
+  expect((await chat('builder')).json()).toMatchObject({ id: room.id, name: 'Board: Release 2.5' })
+  expect((await chat('designer')).json().name).toBe('Board: Release 2.5 · The designer')
+})
+
 test('the person takes back all that an agent’s run did', async () => {
   const { id } = await make()
   const add = () => done(server, id, BUILDER, { type: 'add', item: card() }, 'run-1')
@@ -114,6 +137,7 @@ test('a browser that isn’t paired gets 401 from every route, reading as well a
     ['GET', at],
     ['PATCH', at, { name: 'Mine' }],
     ['DELETE', at],
+    ['POST', `${at}/chats`, { agentId: 'builder' }],
     ['GET', `${at}/changes?since=0`],
     ['POST', `${at}/changes`, { changes: [change] }],
     ['POST', `${at}/undo`, { changeId: randomUUID(), seq: 1 }],

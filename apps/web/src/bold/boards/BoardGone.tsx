@@ -1,7 +1,7 @@
 import type { BoardModel } from './board-model.ts'
 
-/** Somebody deleted the open board: what was typed on it and isn't anywhere else can still be read. */
-export function BoardGone({ model }: { model: BoardModel | null }) {
+/** Somebody deleted the open board: what was typed on it and isn't anywhere else can still be read. `asked`: in its bar. */
+export function BoardGone({ model, asked }: { model: BoardModel | null; asked: string }) {
   const texts = [
     ...(model?.questions.map(({ mine }) => mine) ?? []),
     ...(model?.waiting.flatMap(({ change, typed }) =>
@@ -12,6 +12,7 @@ export function BoardGone({ model }: { model: BoardModel | null }) {
           : [],
     ) ?? []),
     ...(model?.draft ? [model.draft.text] : []),
+    ...(asked.trim() ? [asked] : []),
   ]
   return (
     <div className="board-note" role="status">

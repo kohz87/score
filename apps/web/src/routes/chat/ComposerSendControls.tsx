@@ -2,6 +2,7 @@ import type { AgentSummary } from '@score/contract'
 import { StopIcon } from '../../components/StopIcon.tsx'
 import { offersCompact } from '../../bold/direct-only.ts'
 import { ContextMeter } from './ContextMeter.tsx'
+import { SendArrow } from './SendArrow.tsx'
 
 export function ComposerSendControls({
   roomMode,
@@ -71,22 +72,7 @@ export function ComposerSendControls({
           className="chat-send"
           disabled={!text.trim() || Boolean(hold) || pending || uploading > 0}
         >
-          {roomMode ? (
-            <>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-                <path
-                  d="M12 19V5M6 11l6-6 6 6"
-                  stroke="currentColor"
-                  strokeWidth="2.6"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span className="chat-sr-only">Send</span>
-            </>
-          ) : (
-            'Send'
-          )}
+          {roomMode ? <SendArrow /> : 'Send'}
         </button>
       )}
     </span>

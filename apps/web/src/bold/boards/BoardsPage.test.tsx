@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { agentOf, testCard, TestBoard } from './board-test-server.ts'
-import { agent, cardWith, openBoards } from './boards-test-helpers.tsx'
+import { cardWith, openBoards } from './boards-test-helpers.tsx'
 import { actsOfTab } from './use-board.ts'
 
 const DRAFT = testCard({ text: 'Draft notes' })
@@ -216,42 +216,11 @@ test('boards are made, renamed and deleted from the select', async () => {
   ])
 })
 
-test('an agent is asked by a message in its direct chat; the one asked last comes first', async () => {
-  const agents = [agent('builder'), agent('designer'), agent('reviewer')]
-  const options = { agents, drawers: ['builder', 'designer'] }
-  const stage = await openBoards([board], options)
-  const who = await screen.findByRole<HTMLSelectElement>('combobox', { name: 'Which agent' })
-  expect([...who.options].map(({ text }) => text)).toEqual(['builder', 'designer'])
-  fireEvent.change(who, { target: { value: 'designer' } })
-  fireEvent.change(screen.getByRole('textbox', { name: 'What to draw' }), {
-    target: { value: 'Add the steps after launch' },
-  })
-  press('Ask designer')
-  await waitFor(() => expect(stage.posts).toHaveLength(2))
-  expect(stage.posts[1]).toEqual({
-    path: 'POST /api/rooms/direct-designer/messages',
-    body: {
-      ...{ to: ['designer'], jobId: 'chat-1' },
-      text: "On the board 'Release 2.4 plan' (`board-1`): Add the steps after launch",
-    },
-  })
-  expect(await screen.findByText(/^Asked designer\./)).toBeDefined()
-  stage.unmount()
-  await openBoards([board], options)
-  expect(await screen.findByRole('button', { name: 'Ask designer' })).toBeDefined()
-})
-
-test('when no agent may draw, the panel says what to turn on', async () => {
-  await openBoards([board], { drawers: [] })
-  const link = await screen.findByRole('link', { name: 'Turn on Score’s tools for an agent first' })
-  expect(link.getAttribute('href')).toBe('/b/agents/builder#agent-score-access')
-})
-
 test('a list that can’t be read isn’t called empty, neither of agents nor of boards', async () => {
   const broken = new Set(['/api/agents', '/api/boards'])
   await openBoards([board], { path: '/b/boards/board-1', broken })
   expect(await screen.findByText(/which agents may draw/)).toBeDefined()
-  expect(screen.queryByText(/Turn on Score’s tools/)).toBeNull()
+  expect(screen.queryByText(/Turn on drawing/)).toBeNull()
   expect(screen.queryByText('No boards yet')).toBeNull()
   broken.clear()
   fireEvent.click(screen.getByRole('button', { name: /try again|retry/i }))

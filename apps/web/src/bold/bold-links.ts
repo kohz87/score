@@ -48,6 +48,11 @@ export function boldAgentRoutinesLink(agentId: string): string {
   return `/b/agents/${encodeURIComponent(agentId)}#agent-routines`
 }
 
+/** RT.U3-15: a group chat, such as the one a board has with an agent. */
+export function boldRoomLink(roomId: string): string {
+  return boldQuery({ room: roomId })
+}
+
 /** 11.10e Library: open a note. */
 export function boldNoteLink(path: string): string {
   return boldQuery({ note: path })

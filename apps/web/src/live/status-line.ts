@@ -20,6 +20,7 @@ export type StatusInput = {
 }
 
 const CALLING = 'Calling '
+const THINKING = 'Thinking…'
 const WRITING = 'Writing the reply…'
 
 /** "Calling `tool()`…", with the tool name cut (not the code-style marks) when the line would be too long. */
@@ -43,11 +44,14 @@ export function statusLine(input: StatusInput): string | null {
   if (running?.kind === 'tool') return callingLine(running.tool)
   if (input.typing?.startsWith(WAITS_FOR_PLACE)) return input.typing
   if (last?.kind === 'text' && last.text.trim() !== '') return WRITING
-  if (last?.kind === 'thinking') return 'Thinking…'
+  if (last?.kind === 'thinking') return THINKING
   if (input.typing) return WRITING
-  if (input.working || parts.length > 0) return 'Thinking…'
+  if (input.working || parts.length > 0) return THINKING
   return null
 }
+
+/** The line changes with every step then, and goes back and forth. */
+export const isStepLine = (line: string) => line === THINKING || line.startsWith(CALLING)
 
 /** The text split on the code-style marks of a tool name: odd entries are code. */
 export function statusSegments(line: string): string[] {

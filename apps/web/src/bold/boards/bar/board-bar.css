@@ -1,0 +1,339 @@
+/* The chat bar over a board (RT.U3-15). It stands in the stage, which is a size container: what opens from it is never higher
+   than the stage. The box itself has the look of the message box of Chats (bold-room-composer.css). */
+[data-ui='bold'] .board-bar {
+  position: absolute;
+  z-index: 1;
+  /* Its edges are the lines of the page. */
+  right: var(--head-x);
+  bottom: var(--s4);
+  left: var(--head-x);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s2);
+  max-width: 720px;
+  margin-inline: auto;
+  /* The canvas goes on beside and between its parts. */
+  pointer-events: none;
+}
+
+[data-ui='bold'] .board-bar > * {
+  pointer-events: auto;
+}
+
+[data-ui='bold'] .board-bar-box.chat-composer-box--room {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'text text'
+    'problem problem'
+    'picks send';
+  row-gap: 0;
+  padding: var(--s3) var(--s3) var(--s3) var(--s4);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+}
+
+[data-ui='bold'] .board-bar-box.chat-composer-box--room > textarea {
+  box-sizing: border-box;
+  min-height: calc(1.5em + var(--s2));
+  max-height: min(calc(9em + var(--s2)), 45cqh);
+}
+
+[data-ui='bold'] .board-bar-problem {
+  grid-area: problem;
+  color: var(--bad);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-bar-row {
+  grid-area: picks;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+  min-width: 0;
+  margin-left: calc(-1 * var(--s2));
+}
+
+[data-ui='bold'] .board-bar-box .board-bar-end {
+  align-self: end;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .board-bar-menu,
+[data-ui='bold'] .board-bar-row .bold-effort-choice {
+  /* What they open is as wide as the box, not as the button. */
+  position: static;
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+[data-ui='bold'] .board-bar-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--btn-h);
+  padding: 0 var(--s2);
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .board-bar-pick > svg {
+  flex: none;
+}
+
+[data-ui='bold']
+  :is(.board-bar-pick, .board-bar-icon):is(
+    :hover,
+    [aria-expanded='true']:not([aria-label^='Fold'])
+  ) {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .board-bar-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .board-bar-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--btn-h);
+  height: var(--btn-h);
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 18px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .board-bar-about {
+  display: inline-flex;
+  flex: 0 2 auto;
+  align-items: center;
+  min-width: 0;
+  height: 32px;
+  padding-left: var(--s3);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .board-bar-about .board-bar-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* What the two buttons open */
+[data-ui='bold'] .board-bar-list,
+[data-ui='bold'] .board-bar .bold-me-menu {
+  position: absolute;
+  z-index: 30;
+  bottom: calc(100% + var(--s2));
+  left: 0;
+  box-sizing: border-box;
+  width: min(420px, 100%);
+  max-height: calc(100cqh - var(--board-covered, 0px) - var(--s2));
+  min-height: min(180px, 60cqh);
+  overflow-y: auto;
+}
+
+[data-ui='bold'] .board-bar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: var(--s2);
+  border-radius: calc(20px * var(--bold-r, 1));
+  background: var(--field);
+  box-shadow: var(--menu-shadow);
+}
+
+[data-ui='bold'] .board-bar-list > * {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: calc(14px * var(--bold-r, 1));
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .board-bar-list > :is(:hover, [aria-checked='true']) {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .board-bar-list small {
+  flex: none;
+  margin-left: auto;
+  color: var(--ink2);
+  font-size: var(--text-quiet);
+  text-decoration: underline;
+}
+
+/* The talk: one line each */
+[data-ui='bold'] .board-talk {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s2) 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink2);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-talk > svg {
+  flex: none;
+}
+
+[data-ui='bold'] .board-talk-words {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .board-talk-link {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 var(--s2);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .board-talk-stop {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .board-talk-asks {
+  border-color: var(--need-line);
+  background: var(--need-bg);
+  color: var(--need-title);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .board-talk-asks .board-talk-link {
+  color: inherit;
+}
+
+/* Folded to one line, and what stands there when nobody can be asked */
+[data-ui='bold'] .board-bar-line,
+[data-ui='bold'] .board-bar-note {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--panel);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 14%);
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .board-bar-line {
+  align-self: center;
+  width: min(360px, 100%);
+  justify-content: space-between;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .board-bar-line > svg {
+  flex: none;
+  transform: rotate(180deg);
+}
+
+[data-ui='bold'] .board-bar-note {
+  position: relative;
+  justify-content: space-between;
+  padding-block: var(--s2);
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .board-bar {
+    bottom: var(--s2);
+  }
+
+  [data-ui='bold']
+    .board-bar
+    :is(.board-bar-pick, .board-bar-icon, .board-talk-stop, .board-talk-link) {
+    min-width: 44px;
+    height: 44px;
+  }
+
+  [data-ui='bold'] .board-bar .board-bar-box.chat-composer-box--room .chat-send {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* The two picks share one line; the chosen cards have one of their own: beside them nothing of it would be left. */
+  [data-ui='bold'] .board-bar-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(44px, auto));
+    justify-content: start;
+  }
+
+  [data-ui='bold'] .board-bar-about {
+    grid-column: 1 / -1;
+    justify-self: start;
+    max-width: 100%;
+    order: -1;
+    height: 44px;
+    margin: var(--s1) 0 0 var(--s2);
+  }
+}
+
+/* A phone's keyboard is up for the bar: the page ends above it, and the bar of pages gives its place. */
+html[data-keyboard] body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
+  height: calc(100dvh - var(--keyboard, 0px));
+  min-height: 0;
+}
+
+@media (max-width: 600px) {
+  html[data-keyboard] [data-ui='bold'] .main:has(.board-page) {
+    padding-bottom: 0;
+  }
+}
