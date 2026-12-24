@@ -338,7 +338,7 @@ export async function startServer(
       config,
       port: composite,
       coding,
-      ...{ score, desks, work, boards, apps },
+      ...{ score, desks, work, boards, apps, madeUpTelegram: fake?.telegram },
       code: fake?.code ?? codeOf(config, score),
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),

@@ -311,7 +311,14 @@ export type SubagentSummary = z.infer<typeof SubagentSummarySchema>
 
 export const MessagePartSchema = z.discriminatedUnion('kind', [
   // `via: 'mcp'` marks a message an agent posted through Score's MCP server (PLAN 7.4d); the UI shows a "via MCP" tag.
-  z.object({ kind: z.literal('text'), text: z.string(), via: z.literal('mcp').optional() }),
+  // `via: 'telegram'`: the person wrote it there (RT.U5-2); "Telegram" stands beside its time.
+  z.object({
+    kind: z.literal('text'),
+    text: z.string(),
+    via: z.enum(['mcp', 'telegram']).optional(),
+    // Words of others that the person passed on. They name no agent, and an edit of the message keeps them as they are.
+    strangers: z.literal(true).optional(),
+  }),
   z.object({
     kind: z.literal('plan'),
     lanes: z.array(z.object({ agentId: AgentIdSchema, blocks: z.array(LaneBlockSchema) })),

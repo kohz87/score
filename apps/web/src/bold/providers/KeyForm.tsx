@@ -12,6 +12,8 @@ const KEY = /^[\x21-\x7e]{16,512}$/
 /** What the key is for. Neither function may keep what it is given: not in a cache, not in a mutation. */
 export interface KeyTarget {
   label: string
+  /** What it is called there; else "key". */
+  noun?: 'token'
   /** A key is there, so it can be removed. */
   stored: boolean
   save(this: void, body: PutModelKeyRequest): Promise<unknown>
@@ -42,6 +44,7 @@ export function KeyForm({
   const keyField = useRef<HTMLInputElement>(null)
   const passwordField = useRef<HTMLInputElement>(null)
   const id = useId()
+  const { noun = 'key' } = target
   useEffect(() => keyField.current?.focus(), [])
 
   const list = readers.isError ? undefined : readers.data
@@ -95,13 +98,13 @@ export function KeyForm({
     <form
       className="bold-key-panel"
       data-protected="block"
-      aria-label={`Key for ${target.label}`}
+      aria-label={`${noun === 'token' ? 'Token' : 'Key'} for ${target.label}`}
       autoComplete="off"
       onSubmit={submit}
     >
       <div className="bold-key-fields">
         <label>
-          <span className="lab">API key</span>
+          <span className="lab">{noun === 'token' ? 'Token' : 'API key'}</span>
           <input
             ref={keyField}
             className="field"
@@ -116,7 +119,7 @@ export function KeyForm({
         </label>
         {key !== '' && !KEY.test(key) && (
           <p className="small muted">
-            A key has 16 to 512 letters, digits and signs, without spaces.
+            A {noun} has 16 to 512 letters, digits and signs, without spaces.
           </p>
         )}
         {problemAt('key')}
@@ -164,11 +167,11 @@ export function KeyForm({
       </div>
       {problemAt('form')}
       <p className="small muted">
-        A key is stored encrypted on the Score server and never shown again.
+        A {noun} is stored encrypted on the Score server and never shown again.
       </p>
       <div className="row wrap">
         <button type="submit" className="btn primary" disabled={!ready}>
-          {busy ? 'Working…' : 'Save key'}
+          {busy ? 'Working…' : `Save ${noun}`}
         </button>
         <button type="button" className="btn ghost" onClick={onClose}>
           Cancel

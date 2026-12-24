@@ -739,6 +739,7 @@ likely to be the entry point for a change.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
   - `providers-test-utils.tsx` and the `*.test.ts(x)` files — a made-up server; every state, the panel in any order, the cards.
+- `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
 - `apps/web/src/bold/BoldConnections.tsx` — Settings › Connections composition.
 - `apps/web/src/bold/connections/HermesCard.tsx` — Hermes reachability, version, gateway and agent-count card.
 - `apps/web/src/bold/connections/ModelProvidersCard.tsx` — "Hermes providers": the providers in Hermes, their list, connection panels, removal and local-model form.
@@ -1257,6 +1258,12 @@ likely to be the entry point for a change.
 - `apps/server/src/code/run-texts.ts` — what stood in a file before Score's own agent wrote it first: noted before the write, in `$SCORE_HOME/code/before` and `run_texts`; `run-texts-tidy.ts` takes it away again. `kept-copies.ts` is how such copies and those of discards lie on the disk. Its routes: `apps/server/src/http/code-changes.ts`.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
+- `apps/server/src/telegram/` — Telegram (RT.U5-2). `api.ts` is the only file with the address and the token; `service.ts` runs the four loops (fetch, deal, send words, send files). In: `poll.ts`, `updates.ts` (reads one update), `take.ts` (stores it once, with the offset), `bundle.ts` (what is one message), `work.ts` (gives it to the chat; /stop and /status first), `stop.ts` (/stop), `downloads.ts` (files, beside the loop), `old.ts` ("Still do this?" and what ends without a yes), `commands.ts`, `press.ts` (buttons), `link.ts` (the code and the yes), `where.ts` (which chat; the one place for the main agent), `files.ts`. Out: `answers.ts`, `waiting.ts` (what waits, and the approvals switch), `cards.ts` (questions with buttons, from the first to the last), `names.ts`, `chains.ts` (what a message led to), `approval-text.ts`, `plain-command.ts` (which commands get buttons), `plain-programs.ts` (the programs it knows), `plain-files.ts` (what a command writes, and where), `plain-places.ts` (where it goes and copies to), `plain-numbers.ts` (what the shell calculates), `split.ts`, `outbox.ts`, `send.ts`, `bell.ts`. `store.ts` is the bot's row.
+- `apps/server/src/app-telegram.ts` — puts Telegram together: the service, its routes, and the made-up one in fake mode; `app-key-door.ts` is the key door with everything it needs.
+- `apps/server/src/http/telegram.ts` — the routes of the card (section 32).
+- `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
+- `apps/server/src/domain/approval-decision.ts` — `decideApproval`: one answer to an approval, from Score or from Telegram.
+- `apps/server/src/fake/telegram.ts`, `telegram-routes.ts` — a made-up Telegram inside the server, and the person at its other end.
 - `apps/server/src/db/` — Score SQLite open, migrate, lock, FTS and epochs.
 - `apps/server/src/domain/` — room, task, approval, report, profile and other domain rules.
 - `apps/server/src/domain/model-provider-ref.ts` — `providerRef`: what the rest of Score may know of a model provider, never its key.
@@ -1622,7 +1629,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/rooms/route-schemas.ts` — zod schemas for room, message and query inputs.
 - `apps/server/src/http/rooms/room-routes.ts` — room catalogue, team-room, create/update/delete and room-detail routes.
 - `apps/server/src/http/rooms/message-read-routes.ts` — message page reads, deletion and clearing a direct thread.
-- `apps/server/src/http/rooms/message-post-routes.ts` — posting a message, attachments, routing and message persistence.
+- `apps/server/src/http/rooms/message-post-routes.ts` — the route that posts a message (`post-message.ts` does it).
 - `apps/server/src/http/rooms/message-run-routes.ts` — retry and stop for a message's run.
 - `apps/server/src/http/rooms/rewind-routes.ts` — rewind plan and rewind routes.
 - `apps/server/src/http/rooms/rewind-guard.ts` — shared rewind-in-progress guard.
@@ -2160,6 +2167,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
 - `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`, `refresh.test.ts`, `tell-refreshes.test.ts` (open pages hear how a refresh went), `ask.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes. For the browser specs: `apps-stage.ts`, the real routes over a store of their own; `reach-server.ts`, the same beside Score's built page, for the ways out; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker; comments, presence and reviews with `comment-helpers.ts`, a scripted agent and a made-up Git.
@@ -2337,6 +2345,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/web-search.ts`, `web-sources.ts` — the setting for web search; a page as a link (section 24).
+- `packages/contract/src/telegram.ts` — the card "Telegram" (section 32); `approval-words.ts` — the words of a Score agent's question, the same on the card and in Telegram.
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.
 - `packages/contract/src/index.ts` — public contract exports and version.
@@ -2420,6 +2429,7 @@ likely to be the entry point for a change.
 - `packages/contract/test/boards.test.ts` — boards schema tests: limits, no author in a request, texts and names.
 - `packages/contract/test/schemas-agent-tabs.test.ts` — memory and team skill requests.
 - `packages/contract/test/schemas-cases-agent-tabs.ts` — their cases.
+- `packages/contract/test/schemas-cases-telegram.ts` — the card "Telegram": one of each request, and the setting.
 - `packages/contract/test/own-work.test.ts` — tasks and jobs Score keeps: older tabs, older rows, schedules, dependencies.
 
 ## hermes-plugin/score_bridge
@@ -2600,6 +2610,7 @@ likely to be the entry point for a change.
 - `e2e/score-memory-folder.spec.ts` — memory in Knowledge with mouse, keyboard and finger: moves in and out, what is read, history and forget; `SCORE_MEMORY_SHOTS=<folder>` takes pictures.
 - `e2e/score-tasks-drag.spec.ts` — cards moved with a real mouse and finger, every column to every other.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
+- `e2e/score-telegram.spec.ts` — Telegram from the token to an approval answered there, commands, a file, trouble, disconnecting (made up inside the server).
 - `e2e/score-repeating.spec.ts` — a Score agent's job: run, off, move.
 - `apps/web/src/bold/recipe-step/` — a step's own model and effort (decision 183): the row pills, the two selects in the step settings, and the pure `setStepPin`.
 - `apps/web/src/bold/BoldRecipes-step-model.test.tsx` — a step's model and effort: pills, choices, saved into the definition, cleared.

@@ -9,6 +9,7 @@ import { PhoneCard } from './connections/PhoneCard.tsx'
 import { EndpointsCard } from './providers/EndpointsCard.tsx'
 import { EnginesCard } from './providers/EnginesCard.tsx'
 import { PricesCard } from './providers/PricesCard.tsx'
+import { TelegramCard } from './telegram/TelegramCard.tsx'
 import { WebSearchCard } from './providers/WebSearchCard.tsx'
 
 /** PLAN 11.9a: Settings › Connections, rebuilt from the prototype's sConn() and board 15. */
@@ -28,6 +29,7 @@ export function BoldConnections({
       <WebSearchCard />
       <PricesCard />
       <PhoneCard />
+      <TelegramCard />
       {!withoutHermes && (
         <>
           <h3 className="setgroup">For Hermes agents</h3>

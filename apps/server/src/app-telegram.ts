@@ -1,0 +1,64 @@
+import type { FastifyInstance } from 'fastify'
+import type { BuildAppOptions } from './app-options.ts'
+import type { ApprovalOutbox } from './domain/approval-outbox.ts'
+import { decideApproval } from './domain/approval-decision.ts'
+import type { ScoreDb } from './db/index.ts'
+import type { Ingest } from './hub/ingest.ts'
+import type { KeyDoorDeps } from './http/key-door.ts'
+import type { RoomRouteDeps } from './http/rooms/context.ts'
+import { postMessage } from './http/rooms/post-message.ts'
+import { stopMessage } from './http/rooms/stop-message.ts'
+import { registerTelegramRoutes } from './http/telegram.ts'
+import type { MediaStore } from './media/store.ts'
+import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
+import type { ScoreParts } from './start-server-score.ts'
+import { fileReader } from './telegram/files.ts'
+import { createTelegramService } from './telegram/service.ts'
+import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
+
+const never = () => Promise.reject(new PinnedError('network'))
+/** For fake mode without a made-up Telegram: the real address isn't even looked up. */
+const NO_NETWORK: PinnedDeps = {
+  ...{ ownAddresses: () => [], lookup: never, connect: never, secure: never },
+}
+
+/**
+ * Joins the person's Telegram bot with the rest (RT.U5-2). It posts, stops and answers through the very functions that the
+ * routes of the page use, so the same rules count there. Fake mode has a made-up Telegram and never the real address.
+ */
+export function registerTelegram(
+  app: FastifyInstance,
+  deps: {
+    db: ScoreDb
+    ingest: Ingest
+    media: MediaStore
+    workspaces: AgentWorkspaces
+    score: Pick<ScoreParts, 'keys'>
+    clock: () => number
+    rooms: RoomRouteDeps
+    outbox: ApprovalOutbox
+    disabled: () => readonly string[]
+    keyDoor: KeyDoorDeps
+    fake: boolean
+    madeUp: BuildAppOptions['madeUpTelegram']
+  },
+): void {
+  const { db, ingest, media, workspaces, score, clock, rooms, outbox, disabled, keyDoor } = deps
+  const net = deps.fake ? (deps.madeUp?.net ?? NO_NETWORK) : undefined
+  const service = createTelegramService({
+    ...{ db, ingest, media, clock, net, keys: score.keys },
+    post: (roomId, body, from) =>
+      postMessage({ ...rooms, screen: () => app.code?.screen, log: app.log }, roomId, body, from),
+    stop: (roomId, messageId) => stopMessage(rooms, roomId, messageId),
+    decide: (asked, also) => decideApproval({ db, ingest, outbox, disabled, clock }, asked, also),
+    approvals: () => ({ disabled: disabled() }),
+    readFile: fileReader({ media, workspaces }),
+    onError: (error) => app.log.error({ err: error }, 'Telegram failed'),
+  })
+  app.decorate('telegram', service)
+  app.addHook('preClose', async () => {
+    await service.stop()
+  })
+  registerTelegramRoutes(app, { ...keyDoor, db, service, net, clock })
+  if (deps.fake) deps.madeUp?.join(app)
+}

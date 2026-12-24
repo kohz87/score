@@ -386,6 +386,7 @@ The gear opens Settings. Its sections, as listed on the left:
   connection unless you choose another. One question may take up to three searches. The cost counts in Reports and against
   spending limits. An agent asks before its first search in a session, unless approvals are off, and the card shows every
   word that goes out. In the chat the step lists the pages as links. Each agent's page has its own **Web search** switch.
+  **Telegram** lets you write with your agents from your phone: see [Telegram](#telegram).
 - **Tools and triggers**: the tool servers agents use (Score's own can't be removed here), and **Triggers**, which let
   another app start a job by calling an address. **New trigger** walks through **Set up**, **Test call**, **Map fields** and
   **Report back**. Score shows a signing secret once (calls must be signed and arrive within five minutes), shows the
@@ -414,6 +415,33 @@ The gear opens Settings. Its sections, as listed on the left:
 - **Advanced**: every Hermes setting, with pending changes listed before they apply.
 - **System**: Score's version and updates, **Backups** and restore, **Library access**, **Shares** (read-only links, which
   you can revoke), terminal access, **Logs** and **Pause everyone**.
+
+### Telegram
+
+You need a bot of your own:
+
+1. In Telegram, write `/newbot` to **@BotFather** and choose a name. It answers with a token.
+2. In Score, open Settings, **Connections**, **Telegram**, **Add token**, and type the token and your security password.
+3. Choose **Link my Telegram**, open the bot with the link from the card, and press **Start**. Start without the link does nothing.
+4. Back on the card, check that the name and number are yours, and say **Yes, that's me** with your password.
+5. Write to the bot. Your messages go to your main agent, or to the chat you choose on the card.
+
+Begin with an agent's name, `@builder …`, to write to that agent directly.
+
+Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
+files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`
+changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
+`/stop @name` does it for that agent; when nothing runs in your chat, `/stop` says where work goes on.
+Score can't read voice messages, videos and stickers yet: with or without words under them, they start nothing and a line says so.
+A file with something in it that looks like a key stays in Score. Changing a message in Telegram changes nothing in
+Score. What you forward, and every file, counts as words of others: an agent works on it only together with words of your own.
+
+Nobody but you gets an answer from the bot, and groups are not read. Telegram only says that something waits for you, unless
+you turn on **Answer approvals from Telegram**: then the whole question comes there, with **Approve** and **Don't**. What needs
+your password, is too long for one message, has a hidden part, or is a command that Score can't judge for sure (such as `sudo`, `ssh`
+or a shell in a shell) is answered in Score. Telegram can read what goes through a bot. While Score is
+off, Telegram keeps your messages for a day; what is older than an hour asks **Still do this?** first, and a line says so when it ends without your yes after another day.
+**Disconnect** takes the token, the link and what waits to be sent out of Score.
 
 ### Look
 

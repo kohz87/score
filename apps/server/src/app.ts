@@ -29,6 +29,8 @@ import { registerCollaborationRoutes } from './app-routes-collaboration.ts'
 import { registerTaskHoldParking } from './app-task-parking.ts'
 import { registerWorkRoutes } from './app-routes-work.ts'
 import { registerSystemAndSessionRoutes } from './app-routes-system.ts'
+import { keyDoorOf } from './app-key-door.ts'
+import { registerTelegram } from './app-telegram.ts'
 
 export { routePort }
 export { buildBridgeApp } from './app-bridge.ts'
@@ -68,6 +70,7 @@ export function buildApp({
   hermesCopy,
   orchestrator,
   terminal,
+  madeUpTelegram,
 }: BuildAppOptions): FastifyInstance {
   const logging = logger ?? process.env.NODE_ENV !== 'test'
   const port = routePort({
@@ -245,14 +248,15 @@ export function buildApp({
           config.mode === 'fake' ? { perSession: 1000, overall: 1000 } : undefined,
         )
       : undefined)
+  // Without the directory of routePort, which answers from what Score last knew.
+  const freshPort = enginePort({ port: hermes, db, coding })
   registerSystemAndSessionRoutes({
     app,
     config,
     db,
     ingest,
     port,
-    // Without the directory of routePort, which answers from what Score last knew.
-    freshPort: enginePort({ port: hermes, db, coding }),
+    freshPort,
     coding,
     score,
     desks,
@@ -267,5 +271,14 @@ export function buildApp({
     https,
     terminal,
   })
+  // It keeps a key and reads files of its home, so only a server that owns its home has it.
+  if (collaboration && approvalsOutbox && score && db && ingest && mediaStore && ownsHome)
+    registerTelegram(app, {
+      ...{ db, ingest, media: mediaStore, workspaces, score, clock: clock ?? Date.now },
+      ...{ rooms: collaboration.rooms, outbox: approvalsOutbox },
+      ...{ keyDoor: keyDoorOf(score, freshPort, securityPassword), fake: config.mode === 'fake' },
+      disabled: () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
+      madeUp: madeUpTelegram,
+    })
   return app
 }

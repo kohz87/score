@@ -22,8 +22,6 @@ _CREDENTIAL_PATH = re.compile(
 _PATCH_PATHS = re.compile(r"^(?:\*\*\* (?:Update|Add|Delete) File:|\*\*\* Move to:|---|\+\+\+)\s+(?:[ab]/)?(\S.*?)\s*$", re.M)
 _NAMES = ("password", "passwd", "secret", "token", "apikey", "accesskey", "privatekey",
           "clientsecret", "authorization", "cookie", "credential")
-_ASSIGNMENT = re.compile(
-    r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''', re.I)
 # A run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word.
 _KEY_BODY = re.compile(r"(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}")
 
@@ -50,7 +48,7 @@ _PATTERNS = (
     # key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
     (re.compile(r"sk-[A-Za-z0-9_-]{32,}"), lambda m: _REDACTED if _KEY_BODY.search(m[0]) else m[0]),
     (re.compile(r"ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}"), _REDACTED),
-    (re.compile(r'''(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
+    (re.compile(r'''(\b(?:key|token|secret|password)["']?(?:\s*[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
 )
 
 
@@ -84,10 +82,51 @@ _AWS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
 _GOOGLE_OR_XAI_KEY = re.compile(r"AIza[A-Za-z0-9_-]{35}|xai-[A-Za-z0-9]{20,}")
 
 
+# The same rule as `withoutAssigned` in `redact.ts` (U5-2v), where it is explained.
+_ASSIGNED = re.compile(
+    r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''')
+_NAMED = re.compile(r'''(?<![\w-])["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*''')
+_VALUE = re.compile(
+    r'''(?:\\"(?:[^"\\\r\n]|\\[^"])*\\"(?=["']?(?:[\s&,;}\]]|$))|"[^"\r\n]*"|'[^'\r\n]*')(?:[\\"']*[\w-]+)*|[^\s&,;}\]]+''')
+_ENDS_AS_NAME = re.compile(r'''([\w-]+)["']?[=:]\Z''')
+_GAP = re.compile(r"\s*")
+_SIGN = re.compile(r'''["']?\s*(?::|=(?![=>]))\s*''')
+_CLOSES = re.compile(r'''[^"']["']\Z''')
+
+
+def _end_of(value: str) -> int:
+    return len(value) - (len(value) > 1 and value[0] not in "\"'\\" and _CLOSES.search(value[-2:]) is not None)
+
+
+def _without_assigned(text: str) -> str:
+    found = [(m.start(3), m.start(3) + _end_of(m[3])) for m in _ASSIGNED.finditer(text) if credential_key(m[2])]
+    start = 0
+    while named := _NAMED.search(text, start):
+        start = named.end()
+        if not credential_key(named[1]):
+            continue
+        while not text.startswith(_REDACTED, start) and (match := _VALUE.match(text, start)):
+            value = match[0]
+            last = _ENDS_AS_NAME.search(value[-100:])
+            is_name = last is not None and credential_key(last[1])
+            end = start + (len(value) if is_name else _end_of(value))
+            found.append((start, end))
+            following = (_GAP if is_name else _SIGN).match(text, end)
+            start = following.end() if following else end
+            if not following:
+                break
+    result, copied = [], 0
+    for at, end in sorted(found):
+        if at >= copied:
+            result += [text[copied:at], _REDACTED]
+        copied = max(copied, end)
+    return "".join(result) + text[copied:]
+
+
 def local_redact(text: str) -> str:
     for pattern, replacement in _PATTERNS:
         text = pattern.sub(replacement, text)
-    text = _ASSIGNMENT.sub(lambda m: m[1] + _REDACTED if credential_key(m[2]) else m[0], text)
+    text = _without_assigned(text)
     return _GOOGLE_OR_XAI_KEY.sub(_REDACTED, _AWS_KEY_ID.sub(_REDACTED, text))
 
 

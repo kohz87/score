@@ -97,6 +97,9 @@ export const protectedClasses = [
   'bold-connect-panel',
   // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
   'bold-key-panel',
+  // RT.U5-2: the bot in Telegram: the code, whose account it is, unlinking, disconnecting, and answering approvals there
+  'bold-telegram-ask',
+  'bold-telegram-approvals',
   // RT.CX-1: signing Codex in: the address, the one-time code and the security password
   'bold-sign-in',
   'bold-tool-add',

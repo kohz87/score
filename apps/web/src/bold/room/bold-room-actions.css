@@ -93,7 +93,10 @@
     opacity: 0;
   }
 
-  [data-ui='bold'] .bold-message:has(> .chat-message--you :is(.chat-edited, .chat-imported-chip)) {
+  [data-ui='bold']
+    .bold-message:has(
+      > .chat-message--you :is(.chat-edited, .chat-imported-chip, .chat-from-telegram)
+    ) {
     margin-top: 20px;
   }
 }

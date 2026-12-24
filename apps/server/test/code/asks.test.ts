@@ -266,6 +266,8 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
     'code/asks.ts',
     // Only which address was pushed to with a yes.
     ...['code/remote/known-addresses.ts', 'code/tidy.ts'],
+    // Only that one waits, for the line in Telegram (RT.U5-2).
+    'telegram/waiting.ts',
   ])
   expect(naming(/api\/code\/asks/)).toEqual([routes])
   const { text } = texts.find(({ name }) => name === routes)!
