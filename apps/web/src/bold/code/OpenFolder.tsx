@@ -1,6 +1,6 @@
-import type { AgentSummary, CodeFolder } from '@score/contract'
-import { useState, type ReactNode } from 'react'
-import { LoadProblem } from '../../components/LoadProblem.tsx'
+import type { AgentSummary, CodeFolder, CodeSearchHit } from '@score/contract'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { Place } from '../../components/code-editor-lines.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
 import { useSharedWorkspaces } from '../workspaces-queries.ts'
 import { written } from './code-words.ts'
@@ -12,18 +12,23 @@ import { CodePanel } from './CodePanel.tsx'
 import { CodeSide } from './CodeSide.tsx'
 import { CodeTabs } from './CodeTabs.tsx'
 import { CodeTerminal } from './CodeTerminal.tsx'
-import { CodeTree, type Entry } from './CodeTree.tsx'
+import type { Entry } from './CodeTree.tsx'
 import { useCodeEvents, useGit, usePresence, useTabs } from './code-queries.ts'
+import { GoToFile } from './editor/GoToFile.tsx'
+import { forgetPlaces } from './editor/kept-places.ts'
+import { useCodeKeys } from './editor/use-code-keys.ts'
 import { DiffView } from './DiffView.tsx'
 import { EntryDialog } from './EntryDialog.tsx'
 import type { EntryAct } from './EntryMenu.tsx'
+import { FilesColumn, NO_SEARCH } from './FilesColumn.tsx'
 import { tabsOf, workUnder, type FolderKey } from './tabs-model.ts'
 import { troubleKey } from './tabs-session.ts'
-import { lettersOf, useCodeTree } from './use-code-tree.ts'
+import { useCodeTree } from './use-code-tree.ts'
 
 /** From here down the tree and the side are sheets (code-page.css). */
 const SHEETS = '(width <= 900px)'
-const TOP: Entry = { path: '', kind: 'folder' }
+/** A finger doesn't want the keys of a phone over the text it has just opened. */
+const isTouch = () => window.matchMedia?.('(pointer: coarse)').matches ?? false
 
 /** One folder: its files at the left, the open ones and the terminal in the middle, Git at the right. */
 export function OpenFolder({
@@ -49,9 +54,11 @@ export function OpenFolder({
   const sheet = useMediaQuery(SHEETS)
   const [shown, setShown] = useState<'tree' | 'side' | null>(null)
   const [dialog, setDialog] = useState<{ act: EntryAct; entry: Entry } | null>(null)
-  const [goTo, setGoTo] = useState<{ line: number } | null>(
-    first?.line == null ? null : { line: first.line },
+  const [goTo, setGoTo] = useState<{ path: string; place: Place } | null>(
+    first?.line == null ? null : { path: first.path, place: { line: first.line } },
   )
+  const [searching, setSearching] = useState(NO_SEARCH)
+  const [choosing, setChoosing] = useState(false)
   /** In the place of the editor: what was changed in one file. */
   const [diff, setDiff] = useState<{ path: string; staged: boolean } | null>(null)
   const [askShown, setAskShown] = useState<string | null>(null)
@@ -75,14 +82,35 @@ export function OpenFolder({
   const receivers = agents.filter(({ id }) => working.includes(id))
   const branch = git.data ? (git.data.branch ?? 'no branch') : null
 
-  function show(path: string, typing = false, line = 1) {
+  useEffect(() => {
+    forgetPlaces(`${folderKey}\n`, new Set(open.map(({ path }) => troubleKey(folderKey, path))))
+  }, [folderKey, open])
+
+  /** Without a place the file is only shown, where it was read last. */
+  function show(path: string, place: Place | null = null) {
     session.open(folderKey, path)
     tree.reveal(path)
     setShown(null)
     setDiff(null)
-    // The keyboard goes on in the file; a finger or a mouse doesn't want the keys of a phone.
-    setGoTo(typing ? { line } : null)
+    setGoTo(place && { path, place })
   }
+  const showHit = (path: string, { line, column, match }: CodeSearchHit) =>
+    show(path, { line, column, length: match.length, quiet: isTouch() })
+  function goToFile() {
+    setShown(null)
+    setChoosing(true)
+  }
+  useCodeKeys(
+    on
+      ? {
+          file: goToFile,
+          search() {
+            setSearching((now) => ({ ...now, view: 'search', asked: now.asked + 1 }))
+            if (sheet) setShown('tree')
+          },
+        }
+      : {},
+  )
   function done(act: EntryAct, entry: Entry, path: string) {
     if (act === 'rename') {
       session.rename(folderKey, entry.path, path)
@@ -93,7 +121,7 @@ export function OpenFolder({
     } else {
       tree.reveal(path)
       if (act === 'new-folder') tree.toggle(path, true)
-      else show(path, true)
+      else show(path, { line: null })
     }
     tree.refresh()
   }
@@ -104,56 +132,6 @@ export function OpenFolder({
       <span className="sr-only">Branch </span>
       {written(branch)}
     </span>
-  )
-  const files = (
-    <>
-      {!sheet && (
-        <div className="code-tree-head">
-          {select}
-          {at}
-        </div>
-      )}
-      {!on ? (
-        <p className="code-note">No files to show.</p>
-      ) : (
-        <>
-          {tree.top.isPending && (
-            <p className="code-note" role="status">
-              Loading…
-            </p>
-          )}
-          {tree.top.isError && (
-            <LoadProblem
-              className="code-note"
-              error={tree.top.error}
-              what="the files of this folder"
-              onRetry={() => void tree.top.refetch()}
-            />
-          )}
-          {tree.top.data && tree.rows.length === 0 && (
-            <p className="code-note">This folder is empty.</p>
-          )}
-          <CodeTree
-            tree={tree}
-            current={current}
-            letters={lettersOf(git.data)}
-            writable={locked === null}
-            onOpen={show}
-            onAct={act}
-          />
-          {locked === null && tree.top.data && (
-            <div className="code-tree-new">
-              <button type="button" className="code-pill" onClick={() => act('new-file', TOP)}>
-                New file…
-              </button>
-              <button type="button" className="code-pill" onClick={() => act('new-folder', TOP)}>
-                New folder…
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </>
   )
   return (
     <>
@@ -178,14 +156,35 @@ export function OpenFolder({
           open={shown === 'tree'}
           onClose={() => setShown(null)}
         >
-          {files}
+          <FilesColumn
+            {...{ on, tree, current, searching }}
+            folder={folderKey}
+            head={
+              !sheet && (
+                <div className="code-tree-head">
+                  {select}
+                  {at}
+                </div>
+              )
+            }
+            git={git.data}
+            writable={locked === null}
+            onSearching={setSearching}
+            onGoToFile={goToFile}
+            onOpen={(path, typing) => show(path, typing ? { line: null } : null)}
+            onHit={showHit}
+            onAct={act}
+          />
         </CodePanel>
         <div className="code-main">
           <CodeTabs
             folder={folderKey}
             model={model}
             session={session}
-            onChoose={() => setDiff(null)}
+            onChoose={() => {
+              setDiff(null)
+              setGoTo(null)
+            }}
           />
           <div className="code-file">
             {diff ? (
@@ -209,8 +208,8 @@ export function OpenFolder({
                 presence={presence}
                 log={git.data?.log ?? []}
                 locked={locked}
-                goTo={goTo}
-                onLine={(line) => setGoTo({ line })}
+                goTo={goTo?.path === file.path ? goTo.place : null}
+                onPlace={(place) => setGoTo({ path: file.path, place })}
               />
             ) : (
               <p className="code-note">
@@ -251,13 +250,27 @@ export function OpenFolder({
             diff={diff?.path ?? null}
             onDiff={({ path, staged, unstaged }) => {
               setDiff({ path, staged: staged && !unstaged })
+              setGoTo(null)
               setShown(null)
             }}
             onAsk={setAskShown}
-            onOpen={(path, line) => show(path, true, line)}
+            onOpen={(path, line) => show(path, { line })}
           />
         </CodePanel>
       </div>
+      {choosing && (
+        <GoToFile
+          folder={folderKey}
+          open={[...open]
+            .sort((a, b) => Number(b === file) - Number(a === file))
+            .map(({ path }) => path)}
+          onOpen={(path, line) => {
+            setChoosing(false)
+            show(path, { line })
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
       {ask && (
         <AskDialog
           key={ask.id}

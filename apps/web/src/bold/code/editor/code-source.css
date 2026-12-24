@@ -1,0 +1,122 @@
+/* The editor of Code over the shared one (RT.U4-13): the line one is on, brackets, folds and suggestions. */
+[data-ui='bold'] .code-editor {
+  /* The selection lies under it and has to be seen through. */
+  --code-line: color-mix(in srgb, var(--ink) 6%, transparent);
+}
+
+[data-ui='bold'] .code-editor .cm-activeLine {
+  background: var(--code-line);
+}
+
+[data-ui='bold'] .code-editor .cm-activeLineGutter {
+  background: var(--code-line);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-editor .cm-cursor {
+  border-left: 2px solid var(--ink);
+  margin-left: -1px;
+}
+
+/* Another file or window has the keyboard: the place is still seen. */
+[data-ui='bold'] .code-editor .cm-editor:not(.cm-focused) .cm-cursorLayer {
+  visibility: visible;
+  animation: none;
+  opacity: 0.45;
+}
+
+[data-ui='bold'] .code-editor .cm-editor .cm-selectionLayer .cm-selectionBackground {
+  background: color-mix(in srgb, var(--code-mark) 34%, transparent);
+}
+
+[data-ui='bold'] .code-editor .cm-selectionMatch {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--code-mark) 18%, transparent);
+}
+
+[data-ui='bold'] .code-editor .cm-editor.cm-focused .cm-matchingBracket {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--code-mark) 30%, transparent);
+  outline: 1px solid var(--code-mark);
+}
+
+[data-ui='bold'] .code-editor .cm-editor.cm-focused .cm-nonmatchingBracket {
+  border-radius: 3px;
+  background: var(--agent-coral-tint);
+}
+
+[data-ui='bold'] .code-editor .cm-foldGutter {
+  width: 18px;
+}
+
+[data-ui='bold'] .code-editor .cm-foldGutter .cm-gutterElement {
+  display: grid;
+  place-items: center;
+}
+
+[data-ui='bold'] .code-fold {
+  width: 6px;
+  height: 6px;
+  border: solid currentcolor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+
+/* What can be folded is said when the pointer is there; what is folded, always. */
+[data-ui='bold'] .code-fold[data-open] {
+  transform: rotate(45deg) translate(-1px, -1px);
+  opacity: 0;
+}
+
+[data-ui='bold'] .code-editor .cm-gutters:hover .code-fold[data-open],
+[data-ui='bold'] .code-editor .cm-activeLineGutter .code-fold[data-open] {
+  opacity: 0.8;
+}
+
+[data-ui='bold'] .code-editor .cm-foldPlaceholder {
+  margin: 0 var(--s1);
+  padding: 0 var(--s2);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .code-editor .cm-tooltip-autocomplete > ul {
+  max-height: 240px;
+  font-family: var(--font-m);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-editor .cm-tooltip.cm-tooltip-autocomplete {
+  padding: var(--s1);
+  border-radius: 12px;
+}
+
+[data-ui='bold'] .code-editor .cm-tooltip-autocomplete > ul > li {
+  padding: var(--s1) var(--s2);
+  border-radius: 8px;
+}
+
+[data-ui='bold'] .code-editor .cm-completionMatchedText {
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (hover: none) {
+  [data-ui='bold'] .code-fold[data-open] {
+    opacity: 0.8;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-editor .cm-foldGutter {
+    width: 28px;
+  }
+
+  [data-ui='bold'] .code-editor .cm-tooltip-autocomplete > ul > li {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}

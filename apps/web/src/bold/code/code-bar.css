@@ -1,0 +1,156 @@
+/* The bar over an open file: who is in it, the place of the cursor, and what one does (RT.U4-13). */
+[data-ui='bold'] .code-bar {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2) var(--s3);
+  padding: var(--s2) var(--s4);
+  border-bottom: 1px solid var(--line2);
+  background: var(--deep);
+  font-size: 13px;
+}
+
+/* What doesn't fit goes to a second line; Save stays at the end of the first. */
+[data-ui='bold'] .code-bar-rest {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: inherit;
+  min-height: 32px;
+}
+
+[data-ui='bold'] .code-here {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] :is(.code-here, .code-comment) svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+[data-ui='bold'] .code-state {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .code-save {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+/* It has to be there for screen readers before it says something, and takes no gap. */
+[data-ui='bold'] .code-state:empty {
+  margin-right: calc(-1 * var(--s3));
+}
+
+/* Where the cursor is: read far more often than pressed. */
+[data-ui='bold'] .code-at {
+  min-height: 32px;
+  padding: 0 var(--s1);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .code-at:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-round {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-round:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-at {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .code-round {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* Shorter words; that a text isn't saved is seen on its tab and on the button. */
+@media (max-width: 1599px) {
+  [data-ui='bold'] .code-long {
+    display: none;
+  }
+
+  [data-ui='bold'] .code-state {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  [data-ui='bold'] .code-save {
+    position: relative;
+    gap: 0;
+  }
+}
+
+/* The rarer ones go to the second line first. */
+@media (max-width: 1360px) {
+  [data-ui='bold'] .code-bar-rest > .code-pill {
+    order: 1;
+  }
+
+  [data-ui='bold'] .code-keys-open {
+    order: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .code-bar {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s1) var(--s2);
+    padding: var(--s1) var(--s3);
+  }
+
+  /* Save stands behind the others in the second line. */
+  [data-ui='bold'] .code-bar-rest {
+    display: contents;
+  }
+
+  [data-ui='bold'] .code-save {
+    order: 2;
+    margin-left: auto;
+  }
+
+  /* No keyboard to press them on. */
+  [data-ui='bold'] .code-keys-open {
+    display: none;
+  }
+
+  /* While one searches, the text has the room. */
+  [data-ui='bold']
+    .code-file:has(.code-find)
+    :is(.code-under, .code-here, .code-bar-rest > .code-pill) {
+    display: none;
+  }
+}

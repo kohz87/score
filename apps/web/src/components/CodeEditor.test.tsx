@@ -31,7 +31,7 @@ test('without `lines` there are no numbers and long lines wrap; with them a line
   expect(document.querySelector('.cm-lineWrapping')).toBeNull()
   expect(document.querySelector('.cm-code-marks [title="1 comment"]')).not.toBeNull()
   rerender(shown({ line: 3 }))
-  expect(lines.onCursor).toHaveBeenLastCalledWith(3)
+  expect(lines.onCursor).toHaveBeenLastCalledWith(3, 1)
   fireEvent.keyDown(editor().contentDOM, { key: 's', ctrlKey: true })
   expect(onSave).toHaveBeenCalledTimes(1)
 })

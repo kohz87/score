@@ -39,7 +39,8 @@ test('a save goes to the folder and file it was typed for, with the etag that wa
   const { code, score } = sampleCode()
   openCode(code, `${at}?path=package.json`)
   await screen.findByLabelText('Text of package.json', {}, { timeout: 10_000 })
-  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull()
+  // It is always there, and quiet while there is nothing to save (RT.U4-13).
+  expect((await button('Save')).hasAttribute('disabled')).toBe(true)
   typeAll('mine')
   expect(await screen.findByRole('tab', { name: 'package.json, not saved' })).toBeTruthy()
   // The same path in another folder is another file, and this text waits.
@@ -60,7 +61,7 @@ test('a save goes to the folder and file it was typed for, with the etag that wa
     'PUT /api/code/folders/agent:builder/file',
     'PUT /api/code/folders/project:score/file',
   ])
-  await waitFor(() => expect(screen.queryByRole('button', { name: 'Save' })).toBeNull())
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save' }).hasAttribute('disabled')).toBe(true)) // prettier-ignore
 }, 30_000)
 
 test('the file changes meanwhile: followed without changes, else the person chooses', async () => {

@@ -61,39 +61,6 @@
   overflow: auto;
 }
 
-[data-ui='bold'] .code-bar {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--s2) var(--s3);
-  padding: var(--s2) var(--s4);
-  border-bottom: 1px solid var(--line2);
-  background: var(--deep);
-  font-size: 13px;
-}
-
-[data-ui='bold'] .code-here {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s2);
-}
-
-[data-ui='bold'] :is(.code-here, .code-comment) svg {
-  flex: none;
-  width: 16px;
-  height: 16px;
-}
-
-[data-ui='bold'] .code-state {
-  color: var(--muted);
-}
-
-/* It has to be there for screen readers before it says something, and takes no gap. */
-[data-ui='bold'] .code-state:empty {
-  margin-right: calc(-1 * var(--s3));
-}
-
 [data-ui='bold'] .code-conflict {
   flex: none;
   display: flex;
@@ -360,24 +327,7 @@
   }
 }
 
-/* Where not all of them fit in one line, "Save" stays beside who is here. */
-@media (max-width: 1180px) {
-  [data-ui='bold'] .code-bar:has([data-first]) .code-pill:not([data-first]) {
-    order: 1;
-  }
-}
-
 @media (max-width: 600px) {
-  /* Who is here has a line of its own, the buttons the next. */
-  [data-ui='bold'] .code-bar:not(:has([data-first])) .code-gap {
-    flex: 1 0 100%;
-    margin-top: calc(-1 * var(--s2));
-  }
-
-  [data-ui='bold'] .code-bar:not(:has([data-first], .code-here)) .code-gap {
-    display: none;
-  }
-
   [data-ui='bold'] .code-conflict > p:first-child {
     flex-basis: 100%;
   }

@@ -1,5 +1,6 @@
 @import './code-tree.css';
 @import './code-file.css';
+@import './code-bar.css';
 @import './code-terminal.css';
 
 /* Code (RT.U4-7), from the prototype's `.codewrap` and what follows it; the room between things is that of the shell

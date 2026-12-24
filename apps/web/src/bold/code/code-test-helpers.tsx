@@ -12,14 +12,24 @@ import { CodePage } from './CodePage.tsx'
 
 // The page of Code on a scripted server, for the tests beside it.
 
+/** jsdom lays nothing out, and the editor measures its text. */
+export function measureNothing() {
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList
+  Range.prototype.getBoundingClientRect = () => new DOMRect()
+}
+
 class Source extends EventTarget {
   close() {}
 }
 
 export function openCode(code: TestCode, path = '/b/code') {
+  measureNothing()
   // jsdom doesn't open a dialog.
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute('open', '')
+  }
+  HTMLDialogElement.prototype.close = function () {
+    this.removeAttribute('open')
   }
   const source = new Source()
   const agents = [agent('builder'), agent('reviewer', '#FFB61E'), agent('designer', '#FF6B8A')]

@@ -4,8 +4,10 @@ import {
   CodeCommandSchema,
   CodeCommentListSchema,
   CodeCommentSchema,
+  CodeFileNamesSchema,
   CodeFolderListSchema,
   CodePresenceSchema,
+  CodeSearchSchema,
   GitStateSchema,
   WorkspaceTreeSchema,
   WorkspaceWriteResponseSchema,
@@ -57,7 +59,8 @@ export const tabsApi: TabsApi = {
       if (isImagePath(path) || isPdfPath(path)) return await seen(key, path)
       const file = await fetchFileAt(fileAddress(key, path))
       if (file.kind === 'binary') return { kind: 'other', reason: file.reason, size: file.size }
-      return { kind: 'text', etag: file.etag, ...withoutEnds(file.content) }
+      const { etag, fixed } = file
+      return { kind: 'text', etag, fixed, ...withoutEnds(file.content) }
     } catch (error) {
       if (error instanceof ApiError && error.status === 404) return { kind: 'gone' }
       throw error
@@ -74,6 +77,23 @@ export const tabsApi: TabsApi = {
 
 export const readTree = async (key: FolderKey, path: string, signal: AbortSignal) =>
   WorkspaceTreeSchema.parse(await apiFetch(withPath(key, 'tree', path), { signal })).entries
+/** The paths of all files, for "Go to a file". */
+export const readNames = async (key: FolderKey, signal: AbortSignal) =>
+  CodeFileNamesSchema.parse(await apiFetch(at(key, 'files'), { signal }))
+export interface SearchWords {
+  text: string
+  matchCase: boolean
+  wholeWord: boolean
+}
+export const searchFiles = async (
+  key: FolderKey,
+  { text, matchCase, wholeWord }: SearchWords,
+  signal: AbortSignal,
+) => {
+  const how = `${matchCase ? '&case=1' : ''}${wholeWord ? '&word=1' : ''}`
+  const address = `${at(key, 'search')}&text=${encodeURIComponent(text)}${how}`
+  return CodeSearchSchema.parse(await apiFetch(address, { signal }))
+}
 export const makeEntry = (key: FolderKey, path: string, kind: 'file' | 'dir', id: string) =>
   post(at(key, 'entries'), { path, kind }, id)
 export const moveEntry = (key: FolderKey, from: string, to: string, id: string) =>

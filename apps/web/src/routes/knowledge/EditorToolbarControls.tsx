@@ -7,7 +7,8 @@ import {
   type ReactNode,
 } from 'react'
 
-const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
+export const isMac = () =>
+  typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 /** `Mod-Shift-x` -> `Ctrl+Shift+X` (⌘ on a Mac). */
 export function shortcutLabel(keys: string): string {
   return keys
