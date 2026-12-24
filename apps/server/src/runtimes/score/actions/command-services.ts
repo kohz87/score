@@ -54,7 +54,10 @@ export function kindsOfService(name: string, args: Args): Kind[] | null {
     const said = saidBy(args)
     const deeds = said.some((word) => DELETES.test(word)) || flagged(args, /^--delete$/)
     const named = kindsOfWords(said).filter((kind) => !['read', 'draft', 'meeting'].includes(kind))
-    if (!deeds && named.length === 0 && !secretIn(args) && said.some((word) => VERBS.has(word)))
+    // `ps:scale` scales: what stands before the colon is only what it is about.
+    const [first = ''] = args.filter((arg) => !arg.startsWith('-'))
+    const verbs = /^[\w-]+(?::[\w-]+)+$/.test(first) ? wordsOf(first.replace(/^.*:/, '')) : said
+    if (!deeds && named.length === 0 && !secretIn(args) && verbs.some((word) => VERBS.has(word)))
       return ['read']
     return [
       ...(DEPLOYS.has(name) ? (['publish'] as const) : (['unknown'] as const)),

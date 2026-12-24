@@ -9,6 +9,7 @@ import { runDraft } from '../../domain/engine/run-records.ts'
 import { approvalMessage } from '../../domain/message-runs.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import {
+  forbiddenNow,
   isOpen,
   judge,
   look,
@@ -83,6 +84,7 @@ export interface GateDeps extends Sources {
 interface Waiting {
   approvalId: string
   runId: string
+  wanted: Wanted
   digest: string
   /** Makes the call look at its row. It says nothing about the answer. */
   wake(): void
@@ -93,6 +95,8 @@ const REFUSED: Record<Exclude<Seen, 'go' | 'stopped'>, string> = {
   refused: "The person didn't allow this.",
   expired: "Nobody answered within an hour, so this wasn't allowed.",
   changed: "The agent's settings changed.",
+  never:
+    "The person's rule for this is Never by now. Don't try it another way. Say what you would have done, and leave it to them.",
   pending: UNCHECKED,
 }
 /** The question of the table, with what was read for it at that moment. */
@@ -110,9 +114,13 @@ export function createGate(deps: GateDeps): Gate {
   const iso = () => new Date(clock.now()).toISOString()
 
   ingest.onCommitted((events) => {
-    for (const event of events)
+    for (const event of events) {
       if (event.type === 'approval.updated')
         for (const call of waiting.values()) if (call.approvalId === event.data.id) call.wake()
+      // A rule may have changed: what it forbids now asks nobody any more.
+      if (event.type === 'home.changed')
+        for (const call of waiting.values()) closeForbidden(call, 'keep')
+    }
   })
 
   const submit = async (
@@ -204,6 +212,7 @@ export function createGate(deps: GateDeps): Gate {
     waiting.set(wanted.requestId, {
       approvalId,
       runId: wanted.runId,
+      wanted,
       digest: callDigest(wanted.checked, wanted.place),
       wake: onAbort,
     })
@@ -242,6 +251,26 @@ export function createGate(deps: GateDeps): Gate {
       } catch (error) {
         onError(error)
       }
+  }
+
+  /** Whether a yes to this card would start nothing. Then it is closed, and says why, before any answer to it can count. */
+  const closeForbidden = ({ wanted, approvalId }: Waiting, unread: 'keep' | 'close'): boolean => {
+    let why: Parameters<typeof closeApproval>[2] | null
+    try {
+      why = db.read((sqlite) => forbiddenNow(sqlite, wanted, deps))
+    } catch (error) {
+      onError(error)
+      why = unread === 'close' ? 'cancelled' : null
+    }
+    if (why === null) return false
+    const reason = why
+    submit(wanted, (sqlite) => closeApproval(sqlite, approvalId, reason, iso())).catch(
+      (error: unknown) => {
+        onError(error)
+        return giveUp(wanted, approvalId)
+      },
+    )
+    return true
   }
 
   const askPerson = async (
@@ -333,9 +362,8 @@ export function createGate(deps: GateDeps): Gate {
       if (!call || call.approvalId !== approvalId || call.runId !== runId || closed.has(runId))
         return 'not_pending'
       const row = readApprovalRow(db.sqlite, approvalId)
-      return row?.command_digest === call.digest && row.choices.includes(choice)
-        ? 'applied'
-        : 'not_pending'
+      if (row?.command_digest !== call.digest || !row.choices.includes(choice)) return 'not_pending'
+      return choice !== 'deny' && closeForbidden(call, 'close') ? 'not_pending' : 'applied'
     },
     ended(requestId, state) {
       db.tx((sqlite) => {

@@ -57,7 +57,8 @@ export type Covers = 'usual' | 'this' | 'once' | { programs: readonly string[] }
 
 export type GateDecision =
   | { do: 'run'; by: 'table' | 'off' | 'go_ahead' | 'profile' | 'grant'; grantKey?: string }
-  | { do: 'block'; text: string }
+  /** `rule`: a rule of the person for the main agent forbids it. */
+  | { do: 'block'; text: string; rule?: true }
   | { do: 'error'; text: string }
   | {
       do: 'ask'

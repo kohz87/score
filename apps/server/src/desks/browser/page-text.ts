@@ -32,10 +32,15 @@ const WORDS: Record<Element['kind'], string> = {
 }
 
 /** An element as the card names it. The page's own word is in quotes, and none inside can end them. */
-export const targetOf = (element: Pick<Element, 'kind' | 'name'>): string =>
-  element.name
-    ? `${WORDS[element.kind]} ${quoted(element.name)}`
-    : `${WORDS[element.kind]} without a name`
+export const targetOf = ({
+  kind,
+  role,
+  name,
+}: Pick<Element, 'kind' | 'name'> & Partial<Pick<Element, 'role'>>): string => {
+  // A tab is pressed like a button but leads somewhere like a link, and the rules tell them apart.
+  const word = kind === 'button' && role === 'tab' ? 'tab' : WORDS[kind]
+  return name ? `${word} ${quoted(name)}` : `${word} without a name`
+}
 
 /** `https://shop.example:443` as a person reads it. */
 export const siteName = (hostKey: string): string => URL.parse(hostKey)?.origin ?? 'another place'

@@ -3667,7 +3667,8 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
 completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
-(Score was), `settings_changed`, `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
+(Score was), `settings_changed`, `rule_never` (the main agent’s rule for it is Never by now, §31: a yes on its way then counts for nothing,
+and `delivery` is `not_pending`), `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
 absent while the approval waits, once it was answered, and for every other origin. `sandbox.folder` is null for an agent without a folder.
 
 A coding program's own permission question (Claude Code, RT.CC-11) is such an approval too, with `program`: its `name`, `words` (how

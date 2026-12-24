@@ -50,7 +50,11 @@ export function registerTelegram(
     post: (roomId, body, from) =>
       postMessage({ ...rooms, screen: () => app.code?.screen, log: app.log }, roomId, body, from),
     stop: (roomId, messageId) => stopMessage(rooms, roomId, messageId),
-    decide: (asked, also) => decideApproval({ db, ingest, outbox, disabled, clock }, asked, also),
+    async decide(asked, also) {
+      const answered = await decideApproval({ db, ingest, outbox, disabled, clock }, asked, also)
+      const after = await outbox.settled(asked.approvalId)
+      return after ?? answered
+    },
     approvals: () => ({ disabled: disabled() }),
     readFile: fileReader({ media, workspaces }),
     onError: (error) => app.log.error({ err: error }, 'Telegram failed'),

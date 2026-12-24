@@ -206,6 +206,7 @@ describe('how it ended', () => {
         ['stopped', /^The agent was stopped/],
         ['restarted', /^Score restarted/],
         ['settings_changed', /settings changed/],
+        ['rule_never', /^Your rule for this is “Never” now, so it wasn’t done\./],
         ['run_ended', /turn ended/],
         ['cancelled', /went wrong in Score/],
       ] as const
@@ -214,6 +215,11 @@ describe('how it ended', () => {
       { ...over, status: 'withdrawn', closedReason },
       words,
     ]),
+    [
+      'a yes that crossed a rule set to Never',
+      { ...over, status: 'withdrawn', closedReason: 'rule_never', delivery: 'not_pending' },
+      /^Your rule for this is “Never” now/,
+    ],
     ['a late answer', { ...over, delivery: 'not_pending' }, new RegExp(TOO_LATE)],
   ])('%s', (_name, state, words) => {
     const { text } = show(scoreApproval(state))

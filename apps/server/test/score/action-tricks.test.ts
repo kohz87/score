@@ -181,3 +181,90 @@ test('NEW U5-1v: what a script is given is none of its name, and without a netwo
     ['npm run test:delete', 'draft read'],
   ])
 })
+
+test('NEW U5-1x: a deed is found behind a wrapper of the project and behind words such as build', () => {
+  const publish = [
+    ...['./gradlew publish', './gradlew publishPlugins', './mvnw deploy', 'npm run build:deploy'],
+    ...['npm run build-and-deploy', 'npm run build:publish', 'yarn build:release'],
+    ...['make build-push', 'make clean-and-publish', 'yarn workspace web deploy', 'hugo deploy'],
+    ...['dotnet nuget push x.nupkg', 'mkdocs gh-deploy', 'python3 -m mkdocs gh-deploy'],
+    ...['cargo xtask deploy', 'bundle exec fastlane release', 'yarn workspace web build:deploy'],
+    ...['deno task deploy', 'pnpm wrangler deploy', 'ninja -C out publish'],
+    ...['cmake --build . --target deploy', 'npm run dev:deploy'],
+  ]
+  for (const command of publish)
+    for (const place of [NET, HERE])
+      expect([command, shell(command, place)]).toEqual([command, holds('publish')])
+  expect(shell('npm run dev:send')).toEqual(holds('send'))
+  for (const command of [
+    ...['bin/rails db:drop', 'rails db:drop', './bin/rails db:reset', 'python3 manage.py flush'],
+    ...['./manage.py flush', 'php artisan migrate:fresh', 'npx rails db:drop', 'npm run db:reset'],
+    ...['bundle exec rails db:drop', 'dotnet ef database drop'],
+  ])
+    expect([command, shell(command)]).toEqual([command, holds('delete')])
+  expect(shell('python3 manage.py sendtestemail a@x.example')).toEqual(holds('send'))
+  // What only builds, tests or shows goes on running.
+  commands(
+    all(
+      [
+        ...['./gradlew build', './mvnw test', 'npm run build', 'npm run test:deploy', 'make'],
+        ...[
+          'npm run lint:publish',
+          'npm run dry:deploy',
+          'yarn workspace web test:deploy',
+          'yarn workspace web test',
+          'make clean',
+        ],
+        ...['bin/rails test', 'bin/rails db:migrate', 'python3 manage.py migrate', 'hugo'],
+        ...['dotnet publish', 'dotnet build', 'mkdocs build', 'cargo xtask codegen'],
+        ...['bundle exec rspec', 'pnpm vitest delete', 'npm run dev', 'npm run mock:send'],
+      ],
+      'draft read',
+    ),
+  )
+  // The yes for one target of a wrapper isn't one for the others.
+  const code = (command: string) =>
+    sortCall({ tool: 'shell', command, timeoutMs: 1 }, NET, { outside: true }).code
+  for (const name of [
+    './gradlew test',
+    './gradlew build',
+    'yarn workspace web test',
+    'yarn workspace web run build',
+  ])
+    expect([name, code(name)]).toEqual([name, [name]])
+})
+
+test('NEW U5-1x: opening an address of a hook sends, and heroku’s ps:scale and ps:stop don’t read', () => {
+  const hooks = [
+    ...['https://hooks.zapier.com/hooks/catch/1/2/?text=hi', 'https://hooks.zapier.com/hooks/1/2'],
+    ...['https://maker.ifttt.com/trigger/x/with/key/y', 'https://HOOKS.slack.com./services/T/B/x'],
+    ...[
+      'https://discord.com/api/webhooks/1/x',
+      'https://discordapp.com/api/v10/webhooks/1/x?wait=1',
+    ],
+    ...['https://slack.com/api/conversations.archive?channel=x', 'https://hook.eu1.make.com/abc'],
+    ...['https://slack.com/api/chat.postMessage?text=x', 'https://slack.com//api/%63hat.delete'],
+  ]
+  for (const url of hooks) {
+    expect([url, shell(`curl "${url}"`)]).toEqual([url, holds('send')])
+    expect([url, shell(`wget -qO- '${url}'`)]).toEqual([url, holds('send')])
+    expect([url, sorted({ tool: 'web_fetch', url })]).toEqual([url, holds('send')])
+    expect([url, mcp('fetch', { url })]).toEqual([url, holds('send')])
+  }
+  for (const url of [
+    ...[
+      'https://slack.com/api/conversations.list?limit=5',
+      'https://slack.com/api/users.info?user=x',
+    ],
+    ...['https://slack.com/help', 'https://hooks.zapier.com/', 'https://discord.com/channels/1'],
+    'https://x.example/?next=https://hooks.zapier.com/a',
+  ])
+    expect([url, shell(`curl "${url}"`)]).toEqual([url, 'read'])
+  for (const command of [
+    'heroku ps:scale web=0',
+    'heroku ps:stop web',
+    'heroku ps:scale web=0 logs',
+  ])
+    expect([command, shell(command)]).toEqual([command, holds('publish')])
+  commands(all(['heroku ps', 'heroku logs', 'heroku pg:info', 'heroku apps:info'], 'read'))
+})

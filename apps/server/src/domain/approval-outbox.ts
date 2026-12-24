@@ -1,6 +1,7 @@
-import { BridgeDecisionAckRequestSchema, type BridgeDecision } from '@score/contract'
+import { BridgeDecisionAckRequestSchema, type Approval, type BridgeDecision } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
@@ -12,6 +13,7 @@ import type { Ingest, DomainEventDraft } from '../hub/ingest.ts'
 import {
   actionable,
   approvalDraft,
+  approvalView,
   closedUnanswered,
   deliverable,
   DeliveryRowSchema,
@@ -21,6 +23,9 @@ import {
   refreshApproval,
   type DeliveryRow,
 } from './approval-store.ts'
+
+/** An answer arrives in a few milliseconds; who waits for it isn't kept longer than this. */
+const [SETTLE_MS, SETTLE_LOOK_MS] = [3000, 10]
 
 export function finishDelivery(
   sqlite: DatabaseSync,
@@ -170,6 +175,20 @@ export class ApprovalOutbox {
       this.flight = undefined
     })
     return this.flight
+  }
+  /** The approval once its answer has arrived or couldn't. It waits a moment at most: null then, or while the outbox is off. */
+  async settled(approvalId: string): Promise<Approval | null> {
+    const { sqlite } = this.deps.db
+    const until = Date.now() + SETTLE_MS
+    for (;;) {
+      const state = readDelivery(sqlite, approvalId)?.state
+      if (state !== 'intent' && state !== 'delivering')
+        return approvalView(sqlite, readApprovalRow(sqlite, approvalId)!)
+      if (this.stopped || !this.started || Date.now() >= until) return null
+      // A round that was under way may not have seen it, so there may be another one.
+      this.wake()
+      await sleep(SETTLE_LOOK_MS)
+    }
   }
   private async dispatch(): Promise<void> {
     const due = z

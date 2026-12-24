@@ -32,6 +32,7 @@ const CLOSED: Record<Exclude<ApprovalClosedReason, 'expired'>, string> = {
   stopped: 'The agent was stopped before you answered, so nothing was run.',
   restarted: 'Score restarted before you answered, so nothing was run.',
   settings_changed: 'The agent’s settings changed before you answered, so nothing was run.',
+  rule_never: 'Your rule for this is “Never” now, so it wasn’t done.',
   run_ended: 'The agent’s turn ended before you answered, so nothing was run.',
   cancelled: 'Something went wrong in Score, so this was closed and nothing was run.',
 }
@@ -41,6 +42,7 @@ function scoreChip(approval: Approval): Chip | null {
   const { closedReason, decision, delivery, status } = approval
   if (delivery === 'intent' || delivery === 'delivering') return null
   const neutral = (text: string): Chip => ({ tone: 'neutral', text, at: decision?.at ?? null })
+  if (closedReason === 'rule_never') return neutral(CLOSED.rule_never)
   if (delivery === 'not_pending') return neutral(TOO_LATE)
   if (delivery === 'unknown') return neutral('Score doesn’t know whether your answer arrived.')
   if (delivery === 'failed') return null

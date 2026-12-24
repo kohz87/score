@@ -153,7 +153,12 @@ function kindsOfStarted(program: Program, scene: Scene): Kind[] {
   if (!path.includes('/') || SYSTEM.test(path))
     return [...kinds, ...kindsOfProgram(name, args, scene)]
   // A file of its own may still be one of the programs Score knows, as `node_modules/.bin/tsc` or `~/bin/gh` is.
-  const known = kindsOfKnown(name, args, scene) ?? kindsOfService(name, args) ?? []
+  // So may the wrapper a project brings along: `./gradlew publish`.
+  const known =
+    kindsOfKnown(name, args, scene) ??
+    kindsOfService(name, args) ??
+    kindsOfProject(name, args, scene, (does, rest) => kindsOfProgram(does, rest, scene)) ??
+    []
   return [...kinds, ...known, ...kindsOfFile(path, scene)]
 }
 

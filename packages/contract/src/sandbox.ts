@@ -53,12 +53,13 @@ export type ScreensStatus = z.infer<typeof ScreensStatusSchema>
 
 /**
  * Why an approval of a Score agent ended without an answer. `cancelled`: an error in Score. `run_ended`: the turn ended in
- * another way than by Stop or a restart.
+ * another way than by Stop or a restart. `rule_never`: the person's rule for it is Never by now, so a yes that came later did nothing.
  */
 export const ApprovalClosedReasonSchema = z.enum([
   'stopped',
   'restarted',
   'settings_changed',
+  'rule_never',
   'run_ended',
   'expired',
   'cancelled',

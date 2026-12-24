@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { noteWeb, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
-import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
+import { RULE_NEVER, SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
 import { bringsWords, sortCall } from './actions/kinds.ts'
 import { withRules } from './actions/rules.ts'
@@ -39,7 +39,7 @@ export interface Sources {
   /** Left out: nobody can search the web. */
   search?: SearchSource | undefined
 }
-export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'stopped'
+export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'never' | 'stopped'
 
 /** Takes the run, the agent, the session and the job. */
 const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
@@ -111,7 +111,9 @@ export function look(
   if (row.status === 'pending') return 'pending'
   if (row.status === 'expired') return 'expired'
   if (row.closed_reason === SETTINGS_CHANGED) return 'changed'
+  if (row.closed_reason === RULE_NEVER) return 'never'
   const { digest, decision } = judge(sqlite, wanted, sources)
+  if (row.status === 'approved' && decision.do === 'block' && decision.rule) return 'never'
   return row.status === 'approved' &&
     row.origin === 'score-agent' &&
     row.profile === wanted.agentId &&
@@ -126,6 +128,17 @@ export function look(
     decision.do !== 'error'
     ? 'go'
     : 'refused'
+}
+
+/** Why a yes to this card would start nothing any more; null: it would, or what is in the way isn't a setting. */
+export function forbiddenNow(
+  sqlite: DatabaseSync,
+  wanted: Wanted,
+  sources: Sources,
+): typeof RULE_NEVER | typeof SETTINGS_CHANGED | null {
+  const { decision } = judge(sqlite, wanted, sources)
+  if (decision.do !== 'block') return null
+  return decision.rule ? RULE_NEVER : SETTINGS_CHANGED
 }
 
 /** The card a call waited for, and the key that "for this session" is kept under, as it was asked. */

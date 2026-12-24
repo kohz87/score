@@ -47,6 +47,7 @@ export function withRules(
   if (never.length)
     return {
       do: 'block',
+      rule: true,
       text: `The person's rule for ${named(never)} is Never. Don't try it another way. Say what you would have done, and leave it to them.`,
     }
   const asks = kinds

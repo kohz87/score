@@ -149,6 +149,17 @@ test('a request is in exactly one state, whatever the server sends', () => {
   )
 })
 
+test('NEW U5-1z: a yes that crossed a rule set to Never leaves a line that says so, never “allowed”', () => {
+  const approval = ask(1, {
+    ...HAPPENS.tooLate[0],
+    status: 'withdrawn',
+    closedReason: 'rule_never',
+  })
+  expect(requestState(approval)).toBe('ended')
+  expect(endedWords(approval)).toBe('Your rule for this is “Never” now, so it wasn’t done')
+  expect(answerWords(approval)).not.toContain('allowed')
+})
+
 test('after an answer the next in line comes, and after the last one the oldest', () => {
   const list = [ask(1), ask(2), ask(3)]
   expect([1, 2, 3, 9].map((n) => afterAnswer(list, `a${n}`))).toEqual([null, 'a3', null, null])
