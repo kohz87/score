@@ -24,7 +24,7 @@ import {
   preflightWithUnits,
   recorder,
   seedAgents,
-  serverLocator,
+  codexOnly,
   trapByName,
   type Recorder,
 } from './engines-off-helpers.ts'
@@ -37,7 +37,7 @@ let record: Recorder
 beforeEach(async () => {
   record = recorder(dir)
   setEnv('PATH', `${trapByName(dir, record)}:${process.env['PATH']}`)
-  await rebootWith({ locator: serverLocator(record) })
+  await rebootWith({ locator: codexOnly(record) })
   await seedAgents()
   await makeRoom()
 })
@@ -80,7 +80,7 @@ const CALLS = {
          VALUES (?, ?, 'score', ?, 'running', NULL, ?, ?, ?)`,
       )
       .run(id, agent, `turn-${id}`, now, now, runtimeOf[agent])
-    await rebootWith({ locator: serverLocator(record) })
+    await rebootWith({ locator: codexOnly(record) })
     await coding.recover()
     expect(runRow(id).status).not.toBe('running')
   },
@@ -121,7 +121,6 @@ test.each(NAMES)('the %s call reaches the locator', async (call) => {
   const agent = ANTIGRAVITY_ONLY.includes(call) ? 'agy1' : 'dex'
   const asked: string[] = []
   if (call === 'retry') await chat(agent)
-  coding.locator.invalidate()
   const offers = CliLocator.prototype.offers
   vi.spyOn(CliLocator.prototype, 'offers').mockImplementation(function (this: CliLocator, driver) {
     asked.push(driver.runtime)

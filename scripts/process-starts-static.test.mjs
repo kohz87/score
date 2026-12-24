@@ -144,22 +144,18 @@ test('the live session asks the locator whether the engine is offered before it 
   )
 })
 
-// RT.CC-1, RT.CC-2: what else than its switch could decide about Claude Code or Antigravity.
 const mentions = (pattern) => sources.filter((file) => pattern.test(file.text)).map((f) => f.rel)
 
-test('one switch decides about a switched program, written by one route and read where the real locator is made', () => {
-  expect(mentions(/coding\.switch\./)).toEqual(['engines/switches.ts'])
-  expect(mentions(/\bwriteSwitch\(/).sort()).toEqual([
-    'engines/switches.ts',
-    'http/coding-switches.ts',
-  ])
+// RT.CC-6: which programs this server starts is said by the contract's list alone.
+test('no stored switch is read, and the running server makes its locator from its mode alone', () => {
+  expect(mentions(/coding\.switch\b/)).toEqual([])
   expect(mentions(/\bnew CliLocator\(/)).toEqual(['runtimes/coding/cli.ts'])
   expect(mentions(/\blocatorForMode\(/).sort()).toEqual([
     'runtimes/coding/cli.ts',
     'start-server.ts',
   ])
   const start = sources.find((file) => file.rel === 'start-server.ts').text
-  expect(start).toMatch(/locatorForMode\([^)]*\(id\) => readSwitch\(database\.sqlite, id\)\.on\)/)
+  expect(start).toContain('locatorForMode(config.mode, process.env),')
 })
 
 test('an app that asks a model, and a request from outside, have no way to a coding program', () => {

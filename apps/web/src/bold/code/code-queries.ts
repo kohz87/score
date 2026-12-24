@@ -144,8 +144,9 @@ function sessionOf(client: QueryClient): TabsSession {
       return workspaceFailure(error, 'save this file')
     },
     later(run, ms) {
-      const timer = window.setTimeout(run, ms)
-      return () => window.clearTimeout(timer)
+      // Not through `window`: a later wait may begin when a test has taken its window away.
+      const timer = setTimeout(run, ms)
+      return () => clearTimeout(timer)
     },
   })
   window.addEventListener('beforeunload', (event) => {

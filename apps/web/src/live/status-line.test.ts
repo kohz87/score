@@ -37,7 +37,7 @@ describe('statusLine', () => {
   })
 
   it('says that a turn waits for its place, until something of the reply is there (RT.CC-1)', () => {
-    const waits = `${WAITS_FOR_PLACE}: one Claude Code turn runs at a time`
+    const waits = `${WAITS_FOR_PLACE}: 3 Claude Code turns run at a time`
     expect(waits.length).toBeLessThanOrEqual(STATUS_MAX)
     expect(statusLine({ typing: waits, working: true })).toBe(waits)
     expect(statusLine({ typing: null, working: true })).toBe('Thinking…')

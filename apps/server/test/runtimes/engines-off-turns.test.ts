@@ -22,7 +22,7 @@ import {
   openRuns,
   recorder,
   seedAgents,
-  serverLocator,
+  codexOnly,
   type Recorder,
 } from './engines-off-helpers.ts'
 
@@ -34,7 +34,7 @@ setupCodingRuntime()
 let record: Recorder
 beforeEach(async () => {
   record = recorder(dir)
-  await rebootWith({ locator: serverLocator(record) })
+  await rebootWith({ locator: codexOnly(record) })
   await seedAgents()
   await makeRoom()
 })

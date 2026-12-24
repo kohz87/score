@@ -63,7 +63,7 @@ const all = readdirSync(root, { recursive: true, encoding: 'utf8' })
 const used = new Set(all.map((one) => kindOf(one.source)))
 const retired = new Set(INTERNAL_OBSERVATION_SOURCES.map((source) => `'${source}'`))
 /** No code writes it any more; an older database still has its keys. */
-const OLD = ["'approval-sweep'"]
+const OLD = ["'approval-sweep'", "'coding-switch'"]
 
 test('each kind of change in the code goes after a day, or says why it stays', () => {
   expect(used.size).toBeGreaterThan(40)

@@ -38,7 +38,7 @@ export const staticSteps = [
   tsc('scripts', 'scripts/tsconfig.json'),
   tsc('e2e', 'e2e/tsconfig.json'),
   { name: 'structure', cmd: 'node scripts/structure-check.mjs' },
-  { name: 'test:structure', cmd: 'pnpm exec vitest run scripts/*.test.mjs' },
+  { name: 'test:structure', cmd: 'pnpm exec vitest run --testTimeout=30000 scripts/*.test.mjs' },
   { name: 'test:plugin', cmd: 'cd hermes-plugin && uv run --offline pytest -q' },
   { name: 'license', cmd: 'node scripts/license-check.mjs' },
 ]

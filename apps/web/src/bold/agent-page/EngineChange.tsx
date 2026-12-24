@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useModelProviders } from '../providers/provider-queries.ts'
-import { NEEDS_NEW_AGENT } from '../providers/switch-model.ts'
+import { NEEDS_NEW_AGENT } from '../providers/personal-programs.ts'
 import { focusSoon } from '../RemoveConfirm.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import {

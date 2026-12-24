@@ -1,3 +1,4 @@
+import { isPersonalRuntime } from '@score/contract'
 import { useId, type FormEvent } from 'react'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { accepts } from '../routes/team/coding-agent-permissions.ts'
@@ -9,6 +10,7 @@ import { MoreOptions } from './BoldAddAgentOptions.tsx'
 import type { NewEngine } from './bold-add-agent-types.ts'
 import { FolderRights } from './FolderChoice.tsx'
 import { SettingRefusal } from './PasswordField.tsx'
+import { PERSONAL_WORDS } from './providers/personal-programs.ts'
 import type { AddAgent } from './use-add-agent.ts'
 
 /** The longest text an engine takes for what the agent does. */
@@ -138,6 +140,11 @@ export function AddAgentForm({
       </div>
       {preview && <BlockReasons hermes={hermes} name={form.name} />}
       {draft === score && <FolderRights value={score.folder} />}
+      {program && isPersonalRuntime(program.runtime) && (
+        <p className="small coding-add-context" data-protected="block">
+          {PERSONAL_WORDS[program.runtime].about}
+        </p>
+      )}
       {program && (
         <label className="check coding-acknowledge" data-protected="any">
           <input

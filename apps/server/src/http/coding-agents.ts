@@ -9,6 +9,7 @@ import {
   CodingAgentsResponseSchema,
   CodingBackendSchema,
   CodingModelsResponseSchema,
+  isPersonalRuntime,
   RequestedCodingRuntimeSchema,
   CodingRuntimesResponseSchema,
   CodingQuotaResponseSchema,
@@ -29,7 +30,6 @@ import { removeAllTicks } from '../domain/skills/store.ts'
 import { syncTeamRoomMembers } from '../domain/team-room.ts'
 import { HttpError } from '../errors.ts'
 import { isIdTaken } from '../engines/engine-of.ts'
-import { isSwitched } from '../engines/switches.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { driverFor } from '../runtimes/coding/drivers.ts'
@@ -182,7 +182,7 @@ export function registerCodingAgentRoutes(
     const body = CodingAgentPatchSchema.parse(request.body)
     const agent = getCodingAgent(db.sqlite, agentId)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
-    if (body.maySchedule !== undefined && !isSwitched(agent.runtime))
+    if (body.maySchedule !== undefined && !isPersonalRuntime(agent.runtime))
       throw new HttpError(400, 'bad_request', 'This runtime has no setting for schedules.')
     if (body.effort) {
       const allowed = CODING_EFFORTS[agent.runtime]

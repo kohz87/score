@@ -9,13 +9,13 @@ interface Waiting {
 
 /**
  * How many turns of a program run at once, all its agents together (RT.CC-1). A turn keeps its place until it has ended; the
- * others wait in the order they came. Nothing here launches: `has` is what a launch asks.
+ * others wait in the order they came.
  */
 export class CodingPlaces {
   private readonly taken = new Map<CodingRuntime, Set<string>>()
   private readonly waiting = new Map<CodingRuntime, Waiting[]>()
 
-  /** `limitOf`: null for a program that has no limit of its own. Read every time, so a changed setting counts at once. */
+  /** `limitOf`: null for a program that has no limit of its own. */
   constructor(private readonly limitOf: (runtime: CodingRuntime) => number | null) {}
 
   /** Runs `turn` once it has a place, or without one when it gave up meanwhile. */
@@ -40,16 +40,11 @@ export class CodingPlaces {
     }
   }
 
-  /** Whether the run may start its program as far as places go. */
-  has(runtime: CodingRuntime, runId: string): boolean {
-    return this.limitOf(runtime) === null || this.taken.get(runtime)?.has(runId) === true
-  }
-
   isWaiting(runtime: CodingRuntime, runId: string): boolean {
     return this.waiting.get(runtime)?.some((one) => one.runId === runId) ?? false
   }
 
-  /** Lets go on whoever can: after a turn ended, one was stopped, or the setting changed. */
+  /** Lets go on whoever can: after a turn ended or one was stopped. */
   look(): void {
     for (const [runtime, line] of this.waiting) {
       const taken = this.taken.get(runtime) ?? new Set<string>()

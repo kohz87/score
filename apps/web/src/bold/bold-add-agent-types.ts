@@ -2,13 +2,13 @@ import {
   PROFILE_IMPORT_MAX_BYTES,
   type AgentStyle,
   type RunsOn,
-  type SwitchedCodingRuntime,
+  type PersonalCodingRuntime,
 } from '@score/contract'
 import type { WorksOnChoice } from './bold-add-agent.ts'
 
 /** A coding program on this computer, which signs in itself. */
-export type NewProgram = 'codex' | SwitchedCodingRuntime
-/** What a new agent can run on. Hermes only while there is one, and a switched program only while it is on. */
+export type NewProgram = 'codex' | PersonalCodingRuntime
+/** What a new agent can run on. Hermes only while there is one. */
 export type NewEngine = 'score' | 'hermes' | NewProgram
 
 export const ENGINES: readonly {

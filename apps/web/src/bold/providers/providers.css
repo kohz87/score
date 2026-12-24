@@ -29,6 +29,11 @@
   font-weight: 600;
 }
 
+/* A long web address in a note may break, or it pushes the table out of its card on a phone. */
+[data-ui='bold'] .bold-engines td .small {
+  overflow-wrap: anywhere;
+}
+
 [data-ui='bold'] :is(.bold-state-chip, .bold-endpoint-kind) {
   display: inline-block;
   padding: 3px var(--s3);

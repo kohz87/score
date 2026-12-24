@@ -56,6 +56,8 @@ test.each([
       'EngineHow it signs inStatus',
       'Score runtimeAPI keys belowNeeds an endpoint',
       `CodexSign in with ChatGPT, inside Codex${text}`,
+      // Its own state, not that of Codex: here nobody could tell.
+      expect.stringMatching(/^Claude Code.*Couldn’t check$/),
       expect.stringMatching(/^HermesCurrent engine, while the move happens/),
     ]),
   )

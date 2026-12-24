@@ -1,4 +1,4 @@
-import type { AgentDetail } from '@score/contract'
+import { isPersonalRuntime, type AgentDetail } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
@@ -12,7 +12,7 @@ import { CodingModelCard } from '../../routes/team/CodingModelCard.tsx'
 import { CodingPersonality } from '../../routes/team/CodingPersonality.tsx'
 import { AgentQuota } from '../../routes/team/QuotaMeters.tsx'
 import { turnedOffReason } from '../../routes/team/turned-off.ts'
-import { isSwitchedRuntime, SWITCH_WORDS } from '../providers/switch-model.ts'
+import { PERSONAL_WORDS } from '../providers/personal-programs.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { changeableEngine } from './engine-change-model.ts'
@@ -91,9 +91,9 @@ export function CodingSections({
                   <EngineChange agent={agent} from={engine} />
                 </PartRow>
               )}
-              {isSwitchedRuntime(coding.runtime) && (
+              {isPersonalRuntime(coding.runtime) && (
                 <PartRow label="Engine">
-                  {SWITCH_WORDS[coding.runtime].label}
+                  {PERSONAL_WORDS[coding.runtime].label}
                   <span className="small muted bold-row-note">
                     This can’t be changed. For another engine, add a new agent.
                   </span>
