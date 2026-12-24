@@ -51,11 +51,14 @@ export function useConnectorAgents() {
   })
 }
 export function useTestConnector() {
+  const client = useQueryClient()
   const keep = useKeepConnector()
   return useMutation({
     mutationFn: async (id: string) =>
       McpServerSchema.parse(await apiFetch(`${pathOf(id)}/test`, send('POST', {}))),
     onSuccess: keep,
+    // What a program wrote before it ended is on its page.
+    onError: () => client.invalidateQueries({ queryKey: connectorsQuery.queryKey }),
   })
 }
 export function useRemoveConnector() {

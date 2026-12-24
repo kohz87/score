@@ -421,6 +421,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/SignInPanel.tsx` — the sign-in of one connector: begin, "again", sign out. `SignInFields.tsx` — the return address to copy and the fields of a typed client. `GoogleSignIn.tsx` — Gmail and Google Calendar in three steps.
 - `apps/web/src/bold/connectors/SignedIn.tsx` — the page a service sends people back to: takes the code out of the address and sends it once.
 - `apps/web/src/bold/connectors/sign-in-model.ts` — which address can't be returned to and what to do, Google's ticks, the sign-ins that ended (pure); `sign-in-queries.ts` — its requests, and what the bell reads. Also the lines about another site, trouble and what a sign-in still covers. Tests: `sign-in.test.tsx`, `sign-in-lines.test.tsx`.
+- `apps/web/src/bold/connectors/ProgramForm.tsx` — adding or changing a connector that is a program; `ProgramVariables.tsx` and `ProgramFolders.tsx` are its rows, `ProgramPanel.tsx` is its page: what would run, Fetch, the yes, what it wrote.
+- `apps/web/src/bold/connectors/program-model.ts` — its words, warnings and requests (pure); `program-queries.ts` — its writes; `programs.test.tsx`.
 - `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
 - `apps/web/src/bold/connectors/score-connectors.test.tsx` — adding, ticking, levels, a changed tool, no secret kept.
 - `apps/web/src/bold/BoldShellNotices.tsx` — global fence and Hermes-version notices shown outside Settings.
@@ -1397,6 +1399,13 @@ likely to be the entry point for a change.
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
 - `apps/server/src/http/mcp-servers.ts` — their routes.
+- `apps/server/src/http/mcp-server-view.ts` — how a connector and its tools are shown, and that no secret stands in their words.
+- `apps/server/src/connector-programs/` — connectors that are programs on this computer (RT.R3-11): `programs.ts` (joins the rest; what a person can do), `words.ts` (what a command means, pure), `store.ts` (rows, digest, sealed values, the yes), `maker.ts` (copy or fetch the code), `code-folder.ts` (copying and hashing it), `place.ts` (its folders), `keeper.ts` (start, stop, crash, limits), `line.ts` (MCP over its input and output), `types.ts`.
+- `apps/server/src/connector-programs/box/` — `program.mjs`, the first program inside the box; `box-start.ts`, one folder up, makes the box.
+- `apps/server/src/http/connector-programs.ts` — the routes to add, change, fetch and approve one.
+- `apps/server/src/start-server-connector-programs.ts` — the only place that makes them: live, fake or none.
+- `apps/server/src/fake/connector-programs.ts` — the same in fake mode: two tools, no process.
+- `apps/server/test/connector-programs/` — their tests: any order of start, stop and crash (`keeper.property`, with `made-up-programs.ts`), the box's command (`box-command.property`), copy and fetch (`maker`), rows (`store`), routes (`program-routes`), and a real bwrap box (`program-real`, with `example-server.mjs`).
 - `apps/server/src/domain/connector-sign-in/` — connectors a person signs in to (RT.R3-10): `sign-ins.ts` (joins the rest), `flow.ts` (begin, return), `ending.ts` (sign out, removed, revoke), `clients.ts` (who Score is at a service; stored once it worked), `pending.ts` (who may come back, in memory), `keys.ts` (what a connector is called with; renews one at a time), `renewal.ts` (one renewal, as narrow as the service takes it), `store.ts` (its tables), `view.ts` (what the page may see, and whether it leads elsewhere), `seals.ts` (secrets at rest), `google.ts` (Gmail and Google Calendar; no tool that sends), `strangers.ts` (where words of strangers got to, and the one question every writer of memory asks).
 - `apps/server/src/mcp/handlers/stranger-words.ts` — the same for Score's own tools: what an answer shows, and what may be written into a note.
 - `apps/server/src/net/same-site.ts` — whether two hosts belong to one owner, by their names (pure).
@@ -2280,6 +2289,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
 - `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
+- `packages/contract/src/connector-program.ts` — connectors that are programs: what is shown, and the requests to add, change, fetch and approve.
 - `packages/contract/src/connector-sign-in.ts` — signing in to a connector: states, requests, Google's rights and scopes, which addresses can be returned to; `mcp-server-id.ts` — the id both files use.
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
@@ -2538,6 +2548,7 @@ likely to be the entry point for a change.
 - `e2e/score-calls.spec.ts` — how many calls wait behind the bell's card, and the steps of agents that ask each other in words.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-connectors.spec.ts` — signing in to made-up services and Google, the bell's card, signing out; pictures with `SCORE_CONNECTORS_OUT`.
+- `e2e/score-programs.spec.ts` — connectors that are programs: add, approve, change, fetch, copy; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.

@@ -28,6 +28,7 @@ import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
 import { registerMcpServerRoutes } from './http/mcp-servers.ts'
+import { registerConnectorProgramRoutes } from './http/connector-programs.ts'
 import { registerMcpSignInRoutes } from './http/mcp-sign-ins.ts'
 import { registerModelProviderRoutes } from './http/model-providers.ts'
 import { registerSessionRoutes } from './http/session.ts'
@@ -96,6 +97,10 @@ export function registerSystemAndSessionRoutes({
   if (score && db) {
     const { sandboxes, mcp } = score.tools
     registerMcpServerRoutes(app, { db, ...mcp, security: securityPassword, clock })
+    if (mcp.programs)
+      registerConnectorProgramRoutes(app, {
+        ...{ db, programs: mcp.programs, security: securityPassword },
+      })
     registerMcpSignInRoutes(app, { db, ...mcp, security: securityPassword, clock })
     registerModelProviderRoutes(app, {
       db,

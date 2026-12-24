@@ -79,6 +79,8 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'command_files',
     'command_intents',
     'command_looks',
+    'connector_program_runs',
+    'connector_programs',
     'connector_sign_in_servers',
     'connector_sign_ins',
     'credentials',

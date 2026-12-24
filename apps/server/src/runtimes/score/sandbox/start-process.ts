@@ -7,14 +7,14 @@ import type { DockerChild, StartDocker } from './docker-client.ts'
 
 // The only file of this folder that starts a process (scripts/process-starts-static.test.mjs).
 
-function asChild(child: ChildProcess, stdin: Buffer | undefined): DockerChild {
+function asChild(child: ChildProcess, stdin: Buffer | undefined, talk = false): DockerChild {
   const ended = new Promise<number | null>((resolve) => {
     child.on('error', () => resolve(null))
     child.on('close', (code) => resolve(code))
   })
   // A program that ends without reading its input isn't an error of ours.
   child.stdin?.on('error', () => undefined)
-  child.stdin?.end(stdin)
+  if (!talk) child.stdin?.end(stdin)
   return {
     onOutput(listener) {
       child.stdout?.on('data', (chunk: Buffer) => listener('out', chunk))
@@ -40,6 +40,8 @@ export interface HeldChild extends DockerChild {
   readonly identity: MemberIdentity | null
   /** All that came on the status pipe so far, at every new piece. Set it before anything is awaited. */
   onStatus(listener: (text: string) => void): void
+  /** With `talk`: writes to its input. Null closes that. */
+  say?(text: string | null): void
   /** Lets it go on. Without this it ends when Score does, or when it is killed. */
   go(): void
 }
@@ -48,16 +50,22 @@ export interface HeldChild extends DockerChild {
 export type StartHeld = (
   file: string,
   args: readonly string[],
-  options: { env: Record<string, string>; open: readonly number[]; stdin?: Buffer },
+  /** `talk`: its input stays open (`say`). */
+  options: {
+    env: Record<string, string>
+    open: readonly number[]
+    stdin?: Buffer
+    talk?: boolean
+  },
 ) => HeldChild
 
-export const startHeld: StartHeld = (file, args, { env, open, stdin }) => {
+export const startHeld: StartHeld = (file, args, { env, open, stdin, talk }) => {
   const child = spawn(file, args, {
     cwd: '/',
     env,
     detached: true,
     // Without input it is /dev/null: Node's pipes are sockets, and a program can't open those by name.
-    stdio: [stdin ? 'pipe' : 'ignore', 'pipe', 'pipe', 'pipe', 'pipe', ...open],
+    stdio: [stdin || talk ? 'pipe' : 'ignore', 'pipe', 'pipe', 'pipe', 'pipe', ...open],
   })
   const gate = child.stdio[HELD.gate] as Writable | undefined
   const status = child.stdio[HELD.status] as Readable | undefined
@@ -66,7 +74,13 @@ export const startHeld: StartHeld = (file, args, { env, open, stdin }) => {
   // Read before anything else can happen: until Node has taken its exit, the number can't be somebody else's.
   const startTime = child.pid === undefined ? null : processStart(child.pid)
   return {
-    ...asChild(child, stdin),
+    ...asChild(child, stdin, talk),
+    ...(talk && {
+      say: (text: string | null) =>
+        void (text === null
+          ? child.stdin?.end()
+          : child.stdin?.writable && child.stdin.write(text)),
+    }),
     identity: startTime === null ? null : { pid: child.pid!, startTime },
     onStatus(listener) {
       let text = ''

@@ -1,9 +1,11 @@
 import { z } from 'zod'
+import { ConnectorProgramSchema } from './connector-program.ts'
 import { ConnectorSignInSchema } from './connector-sign-in.ts'
 import { McpServerIdSchema } from './mcp-server-id.ts'
 import { AgentIdSchema } from './types.ts'
 
-// Outside MCP servers of Score's own agents, over http only (RT-runtime.md 7.5; contract section 24). A secret is only ever in
+// Outside MCP servers of Score's own agents, over http (RT-runtime.md 7.5; contract section 24) or as a program of this
+// computer (RT.R3-11, `connector-program.ts`). A secret is only ever in
 // a request; an answer says whether there is one.
 
 export { McpServerIdSchema }
@@ -45,7 +47,8 @@ export type McpTool = z.infer<typeof McpToolSchema>
 export const McpServerSchema = z.object({
   id: McpServerIdSchema,
   label: Label,
-  url: Url,
+  /** `program://…` for a program: a name for exactly what a person approved. No request can hold one. */
+  url: z.url({ protocol: /^(?:https?|program)$/ }).max(500),
   local: z.boolean(),
   auth: McpAuthSchema,
   headerName: HeaderName.nullable(),
@@ -55,6 +58,8 @@ export const McpServerSchema = z.object({
   tools: z.array(McpToolSchema),
   /** Null: it takes no sign-in in the browser, as far as Score knows. Left out by an older server. */
   signIn: ConnectorSignInSchema.optional(),
+  /** Left out: it has an address. */
+  program: ConnectorProgramSchema.optional(),
 })
 export type McpServer = z.infer<typeof McpServerSchema>
 export const McpServersResponseSchema = z.object({ items: z.array(McpServerSchema) })

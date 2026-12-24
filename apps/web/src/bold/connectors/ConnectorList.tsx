@@ -6,7 +6,7 @@ import { focusSoon } from '../RemoveConfirm.tsx'
 import {
   connectorState,
   hermesState,
-  hostOf,
+  placeOf,
   toolsLine,
   type ConnectorState,
 } from './connector-model.ts'
@@ -14,6 +14,8 @@ import { useConnectors, useKeepConnector } from './connector-queries.ts'
 import { ConnectorForm } from './ConnectorForm.tsx'
 import { GoogleSignIn } from './GoogleSignIn.tsx'
 import { HermesToolAdd } from './HermesToolAdd.tsx'
+import { HERE } from './program-model.ts'
+import { ProgramForm } from './ProgramForm.tsx'
 import { googleMissing } from './sign-in-model.ts'
 
 export const StateChip = ({ state }: { state: ConnectorState }) => (
@@ -40,7 +42,9 @@ export function ConnectorList({
   const servers = useConnectors()
   const hermes = useConnections()
   const keep = useKeepConnector()
-  const [adding, setAdding] = useState<'score' | 'hermes' | 'google' | null>(null)
+  const [adding, setAdding] = useState<'service' | 'program' | 'hermes-tool' | 'google' | null>(
+    null,
+  )
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (focusTitle) title.current?.focus()
@@ -48,6 +52,11 @@ export function ConnectorList({
   const close = () => {
     setAdding(null)
     focusSoon('connector-add')
+  }
+  const Form = adding === 'program' ? ProgramForm : ConnectorForm
+  const added = (server: McpServer) => {
+    keep(server)
+    onOpen(server.id)
   }
   const problems = (
     <>
@@ -81,7 +90,7 @@ export function ConnectorList({
             type="button"
             className="btn ghost bold-connector-acts"
             id="connector-add"
-            onClick={() => setAdding('score')}
+            onClick={() => setAdding('service')}
           >
             <span aria-hidden="true">+</span> Add your own
           </button>
@@ -94,28 +103,39 @@ export function ConnectorList({
       {adding !== null && adding !== 'google' && (
         <>
           <div className="seg bold-connector-for" role="group" aria-label="Which agents it is for">
-            {(['score', 'hermes'] as const).map((kind) => (
+            {(['service', 'hermes-tool'] as const).map((kind) => (
               <button
                 key={kind}
                 type="button"
-                className={adding === kind ? 'on' : undefined}
-                aria-pressed={adding === kind}
+                className={
+                  (kind === 'hermes-tool') === (adding === 'hermes-tool') ? 'on' : undefined
+                }
+                aria-pressed={(kind === 'hermes-tool') === (adding === 'hermes-tool')}
                 onClick={() => setAdding(kind)}
               >
-                {kind === 'score' ? 'Agents on Score’s own engine' : 'Hermes agents'}
+                {kind === 'service' ? 'Agents on Score’s own engine' : 'Hermes agents'}
               </button>
             ))}
           </div>
-          {adding === 'score' ? (
-            <ConnectorForm
-              onDone={(server) => {
-                keep(server)
-                onOpen(server.id)
-              }}
-              onClose={close}
-            />
-          ) : (
+          {adding !== 'hermes-tool' && (
+            <div className="seg bold-connector-for" role="group" aria-label="What it is">
+              {(['service', 'program'] as const).map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={adding === kind ? 'on' : undefined}
+                  aria-pressed={adding === kind}
+                  onClick={() => setAdding(kind)}
+                >
+                  {kind === 'service' ? 'A service with an address' : HERE}
+                </button>
+              ))}
+            </div>
+          )}
+          {adding === 'hermes-tool' ? (
             <HermesToolAdd onClose={close} />
+          ) : (
+            <Form onDone={added} onClose={close} />
           )}
         </>
       )}
@@ -193,8 +213,8 @@ function ScoreCard({
       state={connectorState(server)}
       line={
         server.tools.some((tool) => !tool.gone)
-          ? `${hostOf(server.url)} · ${toolsLine(server.tools)}`
-          : hostOf(server.url)
+          ? `${placeOf(server)} · ${toolsLine(server.tools)}`
+          : placeOf(server)
       }
       onOpen={() => onOpen(server.id)}
     >

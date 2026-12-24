@@ -3707,6 +3707,10 @@ absent while the approval waits, once it was answered, and for every other origi
 | `PATCH /api/mcp-servers/:id` | paired browser, Idempotency-Key; the security password with a `url`, a `secret` or `local: true` | `PatchMcpServerRequest` (any of `label, url, local, auth, headerName, secret`, and `password`) | `McpServer` |
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
+| `POST /api/mcp-servers/programs` | paired browser, the security password | `CreateProgramRequest` `{ id, label, command, args, env: { name, value }[], network, folders, source?, password }` | `201` `McpServer` with `program`. Nothing has run |
+| `PUT /api/mcp-servers/:id/program` | paired browser, the security password | `PutProgramRequest`: all of it as it should be, without `id` and `label`; an `env` without `value` keeps the stored one | `McpServer`; the yes and what was allowed for its tools are gone |
+| `POST /api/mcp-servers/:id/program/fetch` | paired browser | `FetchProgramRequest` `{ digest }` | `McpServer` with the fetched code; nothing of it has run |
+| `POST /api/mcp-servers/:id/program/approve` | paired browser, the security password | `ApproveProgramRequest` `{ digest, password }` | `McpServer`; it may start now |
 | `POST /api/mcp-servers/:id/sign-in` | paired browser, the security password | `StartSignInRequest` `{ clientId?, clientSecret?, password, shown?: { host, wider } }` | `StartSignInResponse` `{ address }`: the service's page, where this browser goes now |
 | `POST /api/mcp-sign-ins/google` | paired browser, the security password | `StartGoogleSignInRequest` `{ rights: GoogleRight[], clientId?, clientSecret?, password }` | the same; makes the connectors for Gmail and Google Calendar that are missing |
 | `POST /api/mcp-sign-ins/finish` | the paired browser that began it | `FinishSignInRequest` `{ state, code?, error?, iss? }` | `FinishSignInResponse` `{ ids }`: the connectors that are signed in now; their tools are read |
@@ -3717,6 +3721,21 @@ absent while the approval waits, once it was answered, and for every other origi
 
 - `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools, signIn? }`. **No answer holds the secret or a part of it**,
   only `hasSecret`. `auth` is `none`, `bearer` or `header`; `headerName` goes with `header` only, and a secret with both but not `none`.
+- **Programs on this computer** (RT.R3-11, `connector-program.ts`). `program?` of `McpServer` is `ConnectorProgram` `{ command, args, env, network,
+  folders, source, fetches, code, state, digest, running, problem, said }`. `env` has the names alone: **no answer holds a value**, and values of 8 or more
+  characters are taken out of `said` and out of what tools answer. `url` is `program://<id>/<digest>`, which no request can contain.
+  - `command` and `args` are a list of words; no shell reads them. `state`: `fetch` (its code isn't here), `approve` (a person has to say yes) or `ready`.
+  - `digest` covers command, arguments, names and values, network, folders, source and the code itself. The yes is for one digest: another one waits
+    for a new yes, sets every tool to `ask` and ends what was allowed. `fetch` and `approve` with an older digest are `409 conflict` with the `McpServer` in `details`.
+  - `npx` and `uvx` are never run. Score reads the package from their words, needs one fixed version (`name@1.2.3`), fetches it once
+    in a box of its own without running its scripts, and starts that copy. `fetches` names it.
+  - `source` is a folder that is copied when the program is stored; only the copy runs. Without one, only `node`, `python3` and programs under `/usr` run.
+  - Its box has a folder of its own that stays, the folders in `folders` (read-only unless `write`), and no network or, with `internet`, public
+    addresses on the ports 80 and 443 only.
+  - It starts when a tool is needed and ends after 10 minutes without a call and with Score. At most 6 run. After 3 crashes in 10 minutes it stays off until `test`. A call
+    has 60 s and 5 MB, as for a server with an address.
+  - `test`, agents, levels and `DELETE` are the same as for the others; `PATCH` takes only `label`. Refusals: `422 bad_program` with a sentence, `409 conflict`, `502 mcp_error`.
+    The four requests take no Idempotency-Key.
 - **Signing in to one** (RT.R3-10, the authorization rules of MCP 2025-11-25). `signIn?` of `McpServer` is `ConnectorSignIn`
   `{ state, group, with, host, typesClient, clientId, clientKept, rights, since, elsewhere, wider, trouble, stillCovers }`; without it the connector takes none, or none is
   known yet: `test` finds out from a 401 and then answers `needed`. `state`: `needed`, `signed_in` or `again` (the service takes the

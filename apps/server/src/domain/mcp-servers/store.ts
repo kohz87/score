@@ -144,18 +144,23 @@ export function mcpSecrets(sealer: () => Sealer): McpSecrets {
   }
 }
 
+/** A program on this computer (`connector-programs/`): nothing is ever sent to its address. */
+export const isProgram = ({ url }: Pick<McpServerRow, 'url'>): boolean => url.startsWith('program:')
+
 /** Its host, when a person marked it as one of their own network: the only one that may be a private address. */
 export const localHostOf = ({ local, url }: Pick<McpServerRow, 'local' | 'url'>): string | null =>
   local ? new URL(url).hostname : null
 
 /** Where the calls of a server go, whole, for the card and the grant. What `mcpTarget` never sends isn't in it. */
 export function mcpAddress(url: string): string {
+  if (isProgram({ url })) return url
   const { origin, pathname } = new URL(url)
   return `${origin}${pathname}`
 }
 
 /** Where to call and what to sign in with, both from the same row. */
 export function mcpTarget(row: McpServerRow, secret: string | null): McpTarget {
+  if (isProgram(row)) throw new Error('A program has no address')
   const signIn: Record<string, string> = {}
   if (secret !== null && row.auth === 'bearer') signIn['authorization'] = `Bearer ${secret}`
   if (secret !== null && row.auth === 'header') signIn[row.headerName!.toLowerCase()] = secret

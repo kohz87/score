@@ -22,6 +22,7 @@ import { createProvider } from './runtimes/score/providers/create.ts'
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { AskerDeps } from './apps/ask.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
+import { buildConnectorPrograms } from './start-server-connector-programs.ts'
 import type { SandboxPrograms } from './start-server-score-sandboxes.ts'
 import { buildScoreTools, type MakeDeskPart, type ScoreTools } from './start-server-score-tools.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
@@ -97,6 +98,11 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     ...{ secrets: mcpSecrets(() => sealer), sealer: () => sealer, programs: deps.programs },
     workspaceMaxGb: config.workspaceMaxGb,
     ...{ installationId: deps.installationId ?? null, media, desks: deps.desks },
+    connectorPrograms: buildConnectorPrograms({
+      ...{ config, db, clock, onError, sealer: () => sealer },
+      installationId: deps.installationId ?? null,
+      madeUp: deps.programs !== undefined,
+    }),
     onNote: deps.onNote ?? (() => undefined),
     search: { now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels },
   })

@@ -19,6 +19,17 @@ const server = {
   agentIds: ['builder'],
   tools: [tool],
 }
+const program = {
+  ...{ command: 'npx', args: ['-y', 'notes@1.2.3'], env: ['NOTES_TOKEN'], network: 'none' },
+  ...{ folders: [{ path: '/srv/notes', write: false }], source: null, code: null, state: 'fetch' },
+  fetches: { from: 'npm', name: 'notes', version: '1.2.3' },
+  ...{ digest: 'a'.repeat(64), running: false, problem: null, said: '' },
+}
+const putProgram = {
+  ...{ command: 'node', args: ['server.mjs'], network: 'internet', source: '~/my-server' },
+  ...{ folders: [], env: [{ name: 'NOTES_TOKEN', value: 'made-up' }], password: 'example' },
+}
+const createProgram = { ...putProgram, id: 'notes', label: 'Notes' }
 const signIn = {
   ...{
     state: 'again',
@@ -111,6 +122,22 @@ export const scoreToolCases = [
   ['McpToolLevelSchema', 'run', 'always'],
   ['McpToolSchema', tool, { ...tool, digest: 'short' }],
   ['McpServerSchema', server, { ...server, url: 'file:///etc/example' }],
+  ['ProgramNetworkSchema', 'internet', 'host'],
+  ['ProgramFolderSchema', { path: '/srv/notes', write: true }, { path: 'notes', write: true }],
+  ['ConnectorProgramSchema', program, { ...program, env: [{ name: 'NOTES_TOKEN', value: 'x' }] }],
+  ['CreateProgramRequestSchema', createProgram, { ...createProgram, password: undefined }],
+  [
+    'PutProgramRequestSchema',
+    { ...putProgram, env: [{ name: 'NOTES_TOKEN' }] },
+    // What can't be seen can't be approved.
+    { ...putProgram, args: ['server.mjs\u202e'] },
+  ],
+  ['FetchProgramRequestSchema', { digest: 'a'.repeat(64) }, {}],
+  [
+    'ApproveProgramRequestSchema',
+    { digest: 'a'.repeat(64), password: 'example' },
+    { digest: 'a'.repeat(64) },
+  ],
   ['ConnectorSignInSchema', signIn, { ...signIn, rights: ['gmail.send'] }],
   ['GoogleRightSchema', 'gmail.read', 'gmail.send'],
   [
