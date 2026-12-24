@@ -202,10 +202,11 @@ export function actionable(
     return (
       sqlite
         .prepare(
-          `SELECT 1 FROM runs WHERE id = ? AND profile = ? AND runtime = 'score'
+          `SELECT 1 FROM runs WHERE id = ? AND profile = ?
+             AND (runtime = 'score' OR EXISTS (SELECT 1 FROM coding_asks WHERE approval_id = ?))
              AND status IN ('queued', 'running', 'waiting_for_approval')`,
         )
-        .get(row.run_id, row.profile) !== undefined
+        .get(row.run_id, row.profile, row.id) !== undefined
     )
   if (row.target_kind === 'run_request') {
     const value = sqlite
@@ -280,6 +281,20 @@ export function approvalRoomIds(
   return rows.map((row) => row.room_id).sort()
 }
 
+const AskRow = z.object({
+  program: z.string(),
+  shown: z.string(),
+  words: z.string().nullable(),
+  hides: z.int().transform((value) => value === 1),
+})
+/** What a coding program asked, whole: the row of the approval holds only the beginning of a long one. */
+function askOf(sqlite: DatabaseSync, id: string) {
+  const row = sqlite
+    .prepare('SELECT program, shown, words, hides FROM coding_asks WHERE approval_id = ?')
+    .get(id)
+  return row === undefined ? null : AskRow.parse(row)
+}
+
 export function approvalView(
   sqlite: DatabaseSync,
   row: ApprovalRow,
@@ -288,6 +303,7 @@ export function approvalView(
   const closedReason = closedReasonOf(sqlite, row)
   const target = row.linked_to ? readApprovalRow(sqlite, row.linked_to) : undefined
   // A task Score keeps waits in Needs you while a card of its work is open (RT.R5-5).
+  const ask = row.origin === 'score-agent' ? askOf(sqlite, row.id) : null
   const scoreTask = row.run_id && !row.kanban_task_id ? taskOfRun(sqlite, row.run_id) : null
   return ApprovalSchema.parse({
     id: row.id,
@@ -301,12 +317,13 @@ export function approvalView(
       ? { subagentId: row.hook_session_id }
       : {}),
     title: (row.description.split('\n')[0] || row.pattern_keys[0] || '').slice(0, 120),
-    command: row.command,
+    command: ask?.shown ?? row.command,
     cwd: null,
     description: row.description,
     choices: row.choices,
     // As it was asked, never the agent's settings of now.
     ...(row.place ? { sandbox: row.place, grant: row.grant_text } : {}),
+    ...(ask ? { program: { name: ask.program, words: ask.words, hides: ask.hides } } : {}),
     ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,
     expiresAt: row.expires_at,

@@ -74,7 +74,16 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
     try {
       await this.executeRun(temporary, entry, admitted, input, job, model)
     } finally {
+      entry.endAsks?.()
       for (const file of temporary) rmSync(file, { force: true })
+    }
+  }
+
+  protected requestStop(entry: ActiveRun, reason: StopReason): void {
+    if (entry.process) entry.process.stop(reason)
+    else {
+      entry.stopBeforeStart ??= reason
+      this.places.look()
     }
   }
 

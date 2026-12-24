@@ -7,6 +7,8 @@ export const protectedClasses = [
   // RT.R3-16: a Score agent's question: the whole call, why it asks, where it would run, the answers and what they cover
   'score-approval',
   'score-approval-call',
+  'score-approval-open',
+  'score-approval-fact',
   'score-approval-why',
   'score-approval-place',
   'score-approval-until',

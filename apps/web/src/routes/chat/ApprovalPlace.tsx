@@ -9,6 +9,7 @@ import {
   isLongCall,
   jobGrant,
   placeLine,
+  programFacts,
   UNKNOWN_PLACE,
   waitsUntil,
 } from './score-approval-model.ts'
@@ -16,7 +17,15 @@ import './score-approval.css'
 import '../../bold/bold-score-approval.css'
 
 /** The whole call. One that doesn't fit scrolls inside the card, and then says where it ends and takes the keyboard. */
-function WholeCall({ command }: { command: string }) {
+function WholeCall({
+  command,
+  opens = false,
+}: {
+  command: string
+  /** A file can be hundreds of lines: the box can be opened to its full height. */
+  opens?: boolean
+}) {
+  const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const [hidden, setHidden] = useState(false)
   // Only the drawn card knows what its width, tabs and wide letters make of the text; the guess covers the time before.
@@ -38,17 +47,35 @@ function WholeCall({ command }: { command: string }) {
     return () => watcher.disconnect()
   }, [command])
   const long = hidden || isLongCall(command)
-  return (
+  const call = (
     <div
       ref={box}
       className="score-approval-call"
       data-protected="block"
       data-long={long || undefined}
+      data-open={open || undefined}
       {...(long ? { tabIndex: 0, role: 'group', 'aria-label': 'The whole call' } : {})}
     >
       <code dir="ltr">{command}</code>
       {long && <span className="score-approval-end">End of the call</span>}
     </div>
+  )
+  if (!opens) return call
+  return (
+    <>
+      {call}
+      {(long || open) && (
+        <button
+          type="button"
+          className="score-approval-open"
+          data-protected="any"
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Show less' : `Show all ${command.split('\n').length} lines`}
+        </button>
+      )}
+    </>
   )
 }
 
@@ -137,7 +164,14 @@ export function ScoreApprovalParts({
           <b>{agentName}</b> {waits ? 'needs you' : 'asked you'} · {approvalKind(approval)}
         </span>
       )}
-      {approval.command !== '' && <WholeCall command={approval.command} />}
+      {approval.command !== '' && (
+        <WholeCall command={approval.command} opens={approval.program !== undefined} />
+      )}
+      {programFacts(approval).map((fact) => (
+        <p key={fact} className="score-approval-fact" data-protected="any">
+          {fact}
+        </p>
+      ))}
       {reasons.length > 1 ? (
         <ul className="score-approval-why" data-protected="any" aria-label="Why it asks">
           {reasons.map((reason, index) => (

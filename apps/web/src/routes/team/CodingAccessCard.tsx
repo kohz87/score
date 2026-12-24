@@ -24,7 +24,7 @@ export function CodingAccessCard({
         <>
           <p className="team-model-name">{permissionNames[coding.permission]}</p>
           <p className="team-muted-strong">
-            {permissionMeaning[coding.permission]}{' '}
+            {permissionMeaning(coding.permission, coding.runtime)}{' '}
             {coding.quotaFloorPercent > 0
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}

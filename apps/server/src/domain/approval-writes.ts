@@ -126,6 +126,20 @@ export function insertScoreApproval(sqlite: DatabaseSync, ask: ScoreApproval): v
   })
 }
 
+/**
+ * The card of what a coding program asks (RT.CC-11). The row holds only the beginning of a long call: the whole of it stands in
+ * `coding_asks.shown`, written with it, and that is what every card gets.
+ */
+export function insertProgramApproval(
+  sqlite: DatabaseSync,
+  ask: ScoreApproval & { toolCallId: string; subagentId: string | null },
+): void {
+  insertScoreApproval(sqlite, { ...ask, command: redactBounded(ask.command, 2048) })
+  sqlite
+    .prepare('UPDATE approvals SET tool_call_id = ?, hook_session_id = ? WHERE id = ?')
+    .run(ask.toolCallId, ask.subagentId, ask.id)
+}
+
 // Capture changes once and emit the final projection, including links revealed by a hidden target.
 export function mutate(
   sqlite: DatabaseSync,

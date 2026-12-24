@@ -13,6 +13,8 @@ const KINDS: Readonly<Record<string, string>> = {
   'Run a command on this computer': 'Command',
   'Open a web page': 'Web page',
   'Use a tool of an outside server': 'Connector',
+  'Write a file': 'File',
+  'Change a file': 'File',
 }
 /** A browser's title names the act and the site, which the call itself says too; the kind is where it would happen. */
 const BROWSERS: Partial<Record<ApprovalPlaceKind, string>> = {
@@ -42,8 +44,14 @@ const PLACES: Record<ApprovalPlaceKind, string> = {
 }
 export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 /** Where the call would run, as it was when the agent asked; null when nobody can say. */
-export function placeLine({ sandbox }: Pick<Approval, 'sandbox'>): string | null {
+export function placeLine({
+  sandbox,
+  program,
+}: Pick<Approval, 'sandbox' | 'program'>): string | null {
   if (!sandbox?.kind) return null
+  // A coding program has none of the sandboxes of Score's own agents (RT.CC-11).
+  if (program)
+    return `Runs on this computer as you, outside any sandbox. Folder: ${sandbox.folder ?? 'none'}`
   // A browser has a way out of its own and sees no folder: the agent's network and folder say nothing about it.
   if (BROWSERS[sandbox.kind]) return PLACES[sandbox.kind]
   return [
@@ -73,3 +81,18 @@ export const isLongCall = (command: string) =>
 
 export const waitsUntil = ({ expiresAt }: Pick<Approval, 'expiresAt'>) =>
   expiresAt === null ? null : `Waits until ${clock(expiresAt)}`
+
+/** What only the card of a coding program's question has to say (RT.CC-11); empty for every other one. */
+export function programFacts({
+  program,
+  subagentId,
+}: Pick<Approval, 'program' | 'subagentId'>): string[] {
+  if (!program) return []
+  return [
+    ...(program.hides
+      ? ['Something that looks like a key is hidden above. What you allow still has it.']
+      : []),
+    ...(program.words ? [`The agent calls it: “${program.words}”`] : []),
+    ...(subagentId ? ['A subagent of this agent asks.'] : []),
+  ]
+}

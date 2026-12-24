@@ -230,6 +230,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
       runId,
       turnId: req.turnId,
       ...(owner ? { owner } : {}),
+      ...(req.owner ? { unattended: true } : {}),
       ...(req.jobId ? { jobId: req.jobId } : {}),
       ...(req.effort ? { effort: req.effort } : {}),
       ended: new Promise<boolean>((resolve) => {

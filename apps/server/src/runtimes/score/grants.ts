@@ -44,6 +44,7 @@ export type GrantScope =
 
 /** Ends grants in the caller's transaction. Ending one twice changes nothing. */
 export function endGrants(sqlite: DatabaseSync, where: GrantScope, at: string): void {
+  endProgramGrants(sqlite, where, at)
   const end = 'UPDATE score_grants SET ended_at = ? WHERE ended_at IS NULL AND'
   if (where === 'team') sqlite.prepare(`${end} TRUE`).run(at)
   else if (where === 'shared-browser')
@@ -76,4 +77,14 @@ export function endGrants(sqlite: DatabaseSync, where: GrantScope, at: string): 
       .prepare(`${end} agent_id = ? AND session_id = ? AND created_at >= ?`)
       .run(at, where.agentId, where.sessionId, where.since)
   else sqlite.prepare(`${end} agent_id = ?`).run(at, where.agentId)
+}
+
+/** What a coding program was allowed for a job (RT.CC-11). It has no browser, connector or session of Score's. */
+function endProgramGrants(sqlite: DatabaseSync, where: GrantScope, at: string): void {
+  const end = 'UPDATE coding_grants SET ended_at = ? WHERE ended_at IS NULL'
+  if (where === 'team') sqlite.prepare(end).run(at)
+  else if (where === 'shared-browser') return
+  else if ('jobId' in where) sqlite.prepare(`${end} AND job_id = ?`).run(at, where.jobId)
+  else if ('agentId' in where && !('only' in where) && !('sessionId' in where))
+    sqlite.prepare(`${end} AND agent_id = ?`).run(at, where.agentId)
 }

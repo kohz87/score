@@ -438,7 +438,7 @@ ChatGPT plan, so install Codex first and sign it in (below). A name and a tick f
 options** has the model, the folder and **What it may change**:
 
 - **Read only**: looks at files, changes nothing;
-- **Workspace write**: edits files in its workspace (the default);
+- **Workspace write**: edits files in its workspace (the default). Claude Code asks you before anything else (below);
 - **Full access**: no sandbox, anything it is told runs as your user. It needs the security password, and so does raising
   an agent to it later.
 
@@ -464,6 +464,13 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
   a worker in jobs, but it can't lead a team.
 - *Careful with your plan:* one turn runs at a time for all Claude Code agents together (you can choose up to 3 under the
   switch); the others say that they wait for their turn. A new agent stops taking steps of runs when less than 20 percent of a limit is left.
+- *It asks you first.* On **Workspace write**, Claude Code edits files in its folder. Before a command, a web page or a file elsewhere it asks: a
+  card in the chat and under the bell shows the whole of it, and the turn waits. **Approve** allows it once, **Always for this job** allows
+  the very same thing again in this job (for a web page: that site), **Don’t** refuses it and the agent goes on without. What you allow runs
+  on this computer as you, outside any sandbox, so it can reach all your files. After an hour without an answer it is refused.
+- *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins and `.env` files are refused. Score looks for them in
+  a command as it is written; it can't see what a script does by itself. Schedules, triggers, apps and steps of runs have nobody to ask,
+  so there it is refused as well. **Read only** has nothing to ask for, and **Full access** never asks.
 - *Schedules:* a repeating job starts it at its time only when you tick **May work on schedules** on the agent's page, under **Access**.
   **Run now** is you asking, so it needs no tick. Triggers and apps never start it.
 - *Another engine:* an agent can't be changed to or from Claude Code. Add a new agent for that.

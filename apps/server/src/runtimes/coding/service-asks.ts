@@ -1,0 +1,219 @@
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { ApprovalChoice } from '@score/contract'
+import { originOfTurn } from '../../domain/work/origin.ts'
+import { AskSocket } from './asks/ask-socket.ts'
+import { CodingAsks } from './asks/asks.ts'
+import { TurnClock } from './asks/turn-clock.ts'
+import type { driverFor } from './drivers.ts'
+import { helpMismatch } from './help-check.ts'
+import type { StopReason } from './process.ts'
+import { CodingRuntimeLaunch } from './service-launch.ts'
+import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
+import type { StoredCodingAgent } from './store.ts'
+
+const BRIDGE_FILE = fileURLToPath(new URL('./asks/ask-bridge.mjs', import.meta.url))
+/** Claude Code ends a call of a tool that is silent this long; its own limit is 30 minutes, shorter than a card waits. */
+const TOOL_WAIT_MS = 4_000_000
+
+type Driver = ReturnType<typeof driverFor>
+
+/** Whether a turn may ask, and what it needs for it (RT.CC-11). */
+export interface TurnAsks {
+  /** The program's file of MCP servers for this launch, with the bridge in it. */
+  configFor(attempt: number, temporary: string[]): Promise<string | null>
+  /** When what started the program ends it, whatever Score's own clock says. */
+  hardDeadline: number
+  end(): void
+}
+
+/** The program's questions to the person: which turns may ask, over what, and what ends it. */
+export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
+  private readonly line: AskSocket
+  /** Made for the first turn that may ask. */
+  private asks: CodingAsks | null = null
+  private noMore = false
+  /** Per version: whether its help still describes how it asks. */
+  private readonly canAsk = new Map<string, boolean>()
+
+  constructor(deps: CodingRuntimeDeps) {
+    super(deps)
+    this.line = new AskSocket({
+      runtimeDir: deps.askDir ?? process.env['XDG_RUNTIME_DIR'] ?? tmpdir(),
+      onError: deps.onError,
+    })
+  }
+
+  private asking(): CodingAsks | null {
+    const { db, ingest, onError, askTimes, policy } = this.deps
+    // Who can't hear of an answer can't ask.
+    if (this.noMore || ingest.onCommitted === undefined) return null
+    this.asks ??= new CodingAsks({
+      ...{ db, onError, ...askTimes },
+      ingest: { submit: ingest.submit, onCommitted: ingest.onCommitted },
+      kept: () => ({
+        ...{ folders: this.denyPaths(), files: this.denyFiles() },
+        ...{ home: policy.home, real: realOf },
+      }),
+    })
+    return this.asks
+  }
+
+  /** The engine's `deliverDecision`: the person's answer to a card of a program. */
+  decide(req: {
+    approvalId: string
+    runId: string | null
+    requestId: string
+    choice: ApprovalChoice
+  }): 'applied' | 'not_pending' {
+    return this.asks?.answered(req) ?? 'not_pending'
+  }
+
+  protected override requestStop(entry: ActiveRun, reason: StopReason): void {
+    // First of all: an answer that comes while the program is being stopped allows nothing.
+    this.asks?.stop(entry.runId)
+    super.requestStop(entry, reason)
+  }
+
+  protected closeAsks(): void {
+    this.noMore = true
+    this.asks?.close()
+    this.line.close()
+  }
+
+  /**
+   * The room and job of a turn that a person watches, or null. Only their own message, in a chat or room, and what agents hand
+   * on from it: nobody sits at a schedule, a trigger, an app, a step of a job's run or a summary Score writes by itself.
+   */
+  private watchedJob(entry: ActiveRun): string | null {
+    if (entry.unattended) return null
+    const { sqlite } = this.deps.db
+    const turn = sqlite
+      .prepare('SELECT job_id, purpose FROM message_runs WHERE turn_id = ?')
+      .get(entry.turnId) as { job_id: string | null; purpose: string | null } | undefined
+    if (!turn?.job_id || turn.purpose !== null) return null
+    return originOfTurn(sqlite, entry.turnId) === 'person' ? turn.job_id : null
+  }
+
+  /** Null: this turn doesn't ask, and what would ask is refused by the program as before. */
+  protected async asksOf(
+    entry: ActiveRun,
+    agent: StoredCodingAgent,
+    driver: Driver,
+    folder: string,
+    turnMs: number,
+  ): Promise<TurnAsks | null> {
+    if (!driver.asks || agent.permission !== 'workspace-write') return null
+    const asks = this.asking()
+    if (!asks) return null
+    const jobId = this.watchedJob(entry)
+    if (jobId === null) return null
+    if (!(await this.versionAsks(driver))) {
+      entry.cantAsk = true
+      return null
+    }
+    const clock = new TurnClock(
+      turnMs,
+      () => this.requestStop(entry, 'timeout'),
+      this.deps.askTimes?.turnWaitMs,
+    )
+    const { runId } = entry
+    const asker = asks.begin({
+      runId,
+      agentId: agent.id,
+      jobId,
+      label: driver.label,
+      folder,
+      clock,
+    })
+    const tokens: string[] = []
+    const end = () => {
+      clock.stop()
+      asks.stop(runId)
+      for (const token of tokens) this.line.forget(token)
+    }
+    if (!asker) {
+      end()
+      return null
+    }
+    return {
+      hardDeadline: Date.now() + TurnClock.hardMs(turnMs, this.deps.askTimes?.turnWaitMs),
+      end,
+      configFor: async (attempt, temporary) => {
+        try {
+          const socket = await this.line.listen()
+          const token = this.line.expect(asker)
+          tokens.push(token)
+          const dir = join(this.deps.home, 'coding', agent.id)
+          mkdirSync(dir, { recursive: true, mode: 0o700 })
+          const file = (kind: string, value: unknown): string => {
+            const path = join(dir, `${kind}-${runId}-${attempt}.json`)
+            temporary.push(path)
+            // Never into a file that is there already: it could be open to others.
+            writeFileSync(path, JSON.stringify(value), { mode: 0o600, flag: 'wx' })
+            return path
+          }
+          const ticket = file('ask', { socket, token })
+          return file('mcp', {
+            mcpServers: {
+              score: {
+                ...{ type: 'stdio', command: process.execPath, args: [BRIDGE_FILE, ticket] },
+                timeout: TOOL_WAIT_MS,
+              },
+            },
+          })
+        } catch (error) {
+          this.deps.onError?.(error)
+          return null
+        }
+      },
+    }
+  }
+
+  /** A version Score wasn't tried with has to describe the flags as declared. What can't be read counts as "no". */
+  private async versionAsks(driver: Driver): Promise<boolean> {
+    const check = driver.asks!
+    const { version } = await this.deps.locator.detect(driver)
+    if (version === null) return false
+    if (check.versions.includes(version)) return true
+    const key = `${driver.runtime}@${version}`
+    const known = this.canAsk.get(key)
+    if (known !== undefined) return known
+    const help = await this.deps.locator.help(driver, check.help.args)
+    // Not remembered: the next turn may be able to read it.
+    if (help === null) return false
+    const can = helpMismatch(help, check.help) === null
+    this.canAsk.set(key, can)
+    return can
+  }
+
+  /** The sentence under the reply, the first time a version can't ask; null afterwards. */
+  protected async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string | null> {
+    if (!entry.cantAsk) return null
+    const { version } = await this.deps.locator.detect(driver)
+    const key = `cant_ask:${driver.runtime}@${version ?? 'unknown'}`
+    const { changes } = this.deps.db.sqlite
+      .prepare("INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING")
+      .run(key)
+    return Number(changes) === 0
+      ? null
+      : `${driver.label} ${version ?? ''} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`
+  }
+}
+
+/** Where a path leads through links, also when its last parts aren't there yet. */
+function realOf(path: string): string {
+  let above = path
+  const below: string[] = []
+  for (;;)
+    try {
+      return join(realpathSync(above), ...below)
+    } catch {
+      const parent = dirname(above)
+      if (parent === above) return path
+      below.unshift(above.slice(parent.length).replace(/^\//, ''))
+      above = parent
+    }
+}

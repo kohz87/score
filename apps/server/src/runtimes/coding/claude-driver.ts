@@ -82,8 +82,14 @@ export const claudeDriver: CodingDriver = {
   },
   buildArgs(options: DriverRunOptions) {
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
-    // Never answer a permission prompt: what the mode doesn't allow is refused.
-    args.push('--permission-prompts', 'none')
+    const asks = options.permission === 'workspace-write' && !options.worker && options.askConfig
+    // What the mode doesn't allow is asked through Score's bridge (RT.CC-11), and refused where nobody could answer.
+    if (asks)
+      args.push(
+        ...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'],
+        ...['--mcp-config', asks],
+      )
+    else args.push('--permission-prompts', 'none')
     switch (options.permission) {
       case 'read-only':
         // Only the reading tools exist at all; dontAsk refuses anything else.
@@ -110,6 +116,8 @@ export const claudeDriver: CodingDriver = {
       [
         ...claudeDenyRules(options.denyPaths, options.denyFiles),
         ...(options.subagentsOff ? ['Agent', 'Task'] : []),
+        // It appears once somebody answers prompts, and Score has no place for its questions yet.
+        ...(asks ? ['AskUserQuestion'] : []),
       ].join(','),
     )
     if (options.model) args.push('--model', options.model)
@@ -124,6 +132,31 @@ export const claudeDriver: CodingDriver = {
     // worker's checked flags: sent on every turn of an agent with its own advisor set, and a CLI without it fails that turn visibly.
     if (options.advisorModel) args.push('--advisor', options.advisorModel)
     return args
+  },
+  asks: {
+    // 2.1.355: tried by the lead with these arguments (2026-12-24, docs/runbooks/RT.CC-11-real-check.md).
+    versions: ['2.1.355'],
+    help: {
+      args: ['--help'],
+      flags: [
+        {
+          flag: '--permission-prompts',
+          // `--permission-prompt-tool` has no entry of its own.
+          phrases: ['"host" (the SDK host or --permission-prompt-tool)'],
+        },
+        { flag: '--mcp-config', phrases: ['Load MCP servers from JSON files or strings'] },
+        {
+          flag: '--strict-mcp-config',
+          phrases: [
+            [
+              'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+              'Only use built-in MCP servers and those from --mcp-config, ignoring all other MCP configurations',
+            ],
+          ],
+        },
+        { flag: '--disallowed-tools', phrases: ['list of tool names to deny'] },
+      ],
+    },
   },
   worker: {
     // Checked against `claude --help` of 2.1.296 (the installed CLI, 2026-10-13); 2.1.295 is the pinned test version.

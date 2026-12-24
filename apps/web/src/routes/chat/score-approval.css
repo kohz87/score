@@ -30,6 +30,23 @@
   box-shadow: inset 0 0 0 1px var(--need-line, currentcolor);
 }
 
+.score-approval-call[data-open] {
+  max-height: none;
+}
+
+button.score-approval-open.score-approval-open {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 /* The characters in the order they were sent: letters of a right-to-left script must not move the ones beside them. */
 .score-approval-call > code {
   display: block;
@@ -51,6 +68,7 @@
 }
 
 .score-approval-why,
+.score-approval-fact,
 .score-approval-place,
 .score-approval-until,
 .score-approval-grant,
@@ -89,7 +107,8 @@ ul.score-approval-why {
 
 /* A finger needs 44px. */
 @media (max-width: 900px) {
-  .score-approval-answers > button.btn.btn {
+  .score-approval-answers > button.btn.btn,
+  button.score-approval-open.score-approval-open {
     min-height: 44px;
   }
 }

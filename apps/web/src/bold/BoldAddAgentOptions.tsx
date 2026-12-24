@@ -92,7 +92,7 @@ function ProgramOptions({ draft }: { draft: ProgramDraft }) {
             runs as your user.
           </p>
         ) : (
-          <p className="small muted">{permissionMeaning[permission]}</p>
+          <p className="small muted">{permissionMeaning(permission, runtime)}</p>
         )}
         {draft.full && (
           <div className="security-password" data-protected="any">

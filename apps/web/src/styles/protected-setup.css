@@ -108,6 +108,9 @@
     min-height: 40px !important;
     overflow: hidden auto !important;
   }
+  html[data-look='custom'] .score-approval-call[data-protected][data-open] {
+    max-height: none !important;
+  }
   html[data-look='custom'] [data-protected] .score-approval-call[data-protected] > code {
     display: block !important;
     font-family: var(--font-m) !important;
@@ -120,6 +123,7 @@
   }
   html[data-look='custom']
     :is(
+      .score-approval-fact,
       .score-approval-why,
       .score-approval-place,
       .score-approval-until,

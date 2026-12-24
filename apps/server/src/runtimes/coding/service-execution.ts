@@ -7,7 +7,7 @@ import { blockHash, frameOf, promptWithInstructions } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
-import { CodingRuntimeLaunch } from './service-launch.ts'
+import { CodingRuntimeAsks } from './service-asks.ts'
 import {
   folderNote,
   refusesResume,
@@ -37,7 +37,7 @@ import { heard } from './heard.ts'
 import type { CodingEvent } from './types.ts'
 import type { StopReason } from './process.ts'
 
-export class CodingRuntimeExecution extends CodingRuntimeLaunch {
+export class CodingRuntimeExecution extends CodingRuntimeAsks {
   protected async executeRun(
     temporary: string[],
     entry: ActiveRun,
@@ -159,7 +159,11 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
     const turnMs = this.deps.maxTurnMs ?? 30 * 60_000
     // An owned run's expiry never exceeds the orchestration's absolute deadline (7.7b §9); the executor's authorise
     // refuses the release if that deadline has moved earlier or passed by then.
-    const deadline = Math.min(Date.now() + turnMs, owner?.deadlineAt ?? Infinity)
+    // A turn that may ask has a clock of its own, which stands still while a question waits (RT.CC-11).
+    const asks = await this.asksOf(entry, agent, driver, checked.real, turnMs)
+    if (asks) entry.endAsks = asks.end
+    const deadline =
+      asks?.hardDeadline ?? Math.min(Date.now() + turnMs, owner?.deadlineAt ?? Infinity)
     for (let attempt = 0; attempt < 2; attempt++) {
       let result: Extract<CodingEvent, { kind: 'result' }> | undefined
       // One terminal per attempt (re-review 6 #1): the first result stands, a second one is loss, never a replacement.
@@ -201,6 +205,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
             costKind,
           }))
       }
+      const askConfig = (await asks?.configFor(attempt, temporary)) ?? null
       // Not a visible queued -> running step for a turn that has been stopped already.
       if (entry.stopBeforeStart)
         return void (await endUnlaunched(
@@ -278,6 +283,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
         ...(delivery.file ? { instructionsFile: delivery.file } : {}),
         ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
         ...(advisorModel ? { advisorModel } : {}),
+        ...(askConfig ? { askConfig } : {}),
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
@@ -379,6 +385,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLaunch {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
+      const cantAsk = info.status === 'completed' ? await this.cantAskNote(entry, driver) : null
+      if (cantAsk) info.notice = cantAsk
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.
       info.group = outcome.groupGone ? 'released' : 'unconfirmed'

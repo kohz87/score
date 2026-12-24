@@ -128,7 +128,9 @@ test('a run is stopped and answered by the engine stored on it, whatever its age
           choice: 'once',
         } as unknown as Parameters<typeof engine.deliverDecision>[0]
         await engine.deliverDecision(decision)
-        expect(hermes.calls.splice(0)).toHaveLength(runtime === 'hermes' ? 1 : 0)
+        const answered = (calls: { method: string }[]) => calls.splice(0).map((call) => call.method)
+        expect(answered(hermes.calls)).toHaveLength(runtime === 'hermes' ? 1 : 0)
+        expect(answered(coding.calls)).toEqual(runtime === 'hermes' ? [] : ['decide'])
       }
     }),
     { numRuns: 25 },
