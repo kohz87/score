@@ -3,7 +3,7 @@ import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { engineOfRuntime } from '../../src/engines/engine-of.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import { isSwitched } from '../../src/engines/switches.ts'
+import { isSwitched, writeSwitch } from '../../src/engines/switches.ts'
 import { readAgent, reconcileAgents } from '../../src/domain/agents.ts'
 import { returnToHermes } from '../../src/domain/hermes-copy/back.ts'
 import { copiedWork } from '../../src/domain/hermes-copy/copied-work.ts'
@@ -66,6 +66,9 @@ let record: Recorder
 beforeEach(async () => {
   record = recorder(dir)
   await rebootWith({ locator: serverLocator(record) })
+  // On until a person turns them off (RT.CC-5), as here.
+  for (const runtime of STORED)
+    if (isSwitched(runtime)) writeSwitch(db.sqlite, runtime, { on: false })
 })
 
 const publish = async () => reconcileAgents(ingest, await coding.details())

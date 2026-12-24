@@ -15,6 +15,7 @@ import {
   nothingTurnedOff,
   recorder,
   serverLocator,
+  turnBothOff,
   type Recorder,
 } from './engines-off-helpers.ts'
 
@@ -56,6 +57,7 @@ const step = () =>
 async function restartTurnedOff(): Promise<void> {
   await h.orch.idle()
   coding.locator = serverLocator(record)
+  turnBothOff(h.db.sqlite)
   delete orchestrator.releaseChecks
   await h.restart()
 }
@@ -145,6 +147,7 @@ test('the release check names a turned-off engine, not a changed agent', async (
   addCodingAgent(h, 'old', 'claude-code')
   const report = await h.coding.workerFacts().report('old')
   coding.locator = serverLocator(record)
+  turnBothOff(h.db.sqlite)
   await h.restart()
   expect(h.coding.workerFacts().checkPolicy('old', report.policy!)).toEqual({
     ok: false,

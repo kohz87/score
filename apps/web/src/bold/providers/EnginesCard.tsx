@@ -1,4 +1,4 @@
-import type { SwitchedCodingRuntime } from '@score/contract'
+import type { CodingRuntimeInfo, SwitchedCodingRuntime } from '@score/contract'
 import type { ReactNode } from 'react'
 import { useSystemStatus } from '../../routes/settings/settings-queries.ts'
 import { CodexSignIn } from './CodexSignIn.tsx'
@@ -99,13 +99,18 @@ function EngineRow({
   )
 }
 
+/** Why it isn't there, and where it comes from. */
+const notThere = (info: CodingRuntimeInfo | undefined, get: string) =>
+  info?.state === 'not_installed' ? [info.message, get].filter(Boolean).join(' ') : info?.message
+
 /** Score never signs in to it: it says how the person does. */
 function SwitchedRow({ runtime }: { runtime: SwitchedCodingRuntime }) {
   const { info, installed, problem, signedIn, state, checking, checkAgain } =
     useSwitchedState(runtime)
-  const { label, how, signIn } = SWITCH_WORDS[runtime]
+  const { label, how, get, signIn } = SWITCH_WORDS[runtime]
   const note =
-    problem ?? (state === CHECKING ? null : installed ? (signedIn ? null : signIn) : info?.message)
+    problem ??
+    (state === CHECKING ? null : installed ? (signedIn ? null : signIn) : notThere(info, get))
   return (
     <EngineRow
       name={label}

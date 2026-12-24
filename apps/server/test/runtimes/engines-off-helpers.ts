@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { expect } from 'vitest'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
+import type { DatabaseSync } from 'node:sqlite'
+import { writeSwitch } from '../../src/engines/switches.ts'
 import { CliLocator, locatorForMode } from '../../src/runtimes/coding/cli.ts'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import type { CodingRuntimeDeps } from '../../src/runtimes/coding/service.ts'
@@ -55,16 +57,25 @@ await import(${JSON.stringify(pathToFileURL(FAKE_CLI).href)})
   }
 }
 
-/** The locator a real server builds, in fake mode, with the recorder as the fake CLI. */
+/** The locator of a server where both switches are off, in fake mode, with the recorder as the fake CLI. */
 export const serverLocator = (record: Recorder): CliLocator =>
   locatorForMode('fake', { ...process.env, SCORE_CODING_FAKE_CLI: record.script })
+
+/** What a person did on such a server (RT.CC-5: they are on until then). */
+export function turnBothOff(sqlite: DatabaseSync): void {
+  for (const runtime of TURNED_OFF) writeSwitch(sqlite, runtime, { on: false })
+}
 
 export const nothingTurnedOff = (record: Recorder) => {
   for (const runtime of TURNED_OFF) expect(record.runtimes()).not.toContain(runtime)
 }
 
-/** Agents of the turned-off engines (and Codex) as a 3.x database holds them: straight in, never through the form. */
+/**
+ * Agents of the turned-off engines (and Codex) as a 3.x database holds them: straight in, never through the form. A person
+ * has turned the two off (RT.CC-5).
+ */
 export async function seedAgents(): Promise<void> {
+  turnBothOff(db.sqlite)
   const rows = [
     ['coder', 'claude-code'],
     ['agy1', 'antigravity'],

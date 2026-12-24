@@ -11,6 +11,7 @@ import {
   nothingTurnedOff,
   recorder,
   serverLocator,
+  turnBothOff,
   type Recorder,
 } from './engines-off-helpers.ts'
 import { mkdtempSync, rmSync } from 'node:fs'
@@ -27,6 +28,7 @@ beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'score-off-'))
   record = recorder(dir)
   h = await workerHarness({ coding: { locator: serverLocator(record) } })
+  turnBothOff(h.db.sqlite)
   addCodingAgent(h, 'old', 'claude-code')
   addCodingAgent(h, 'dex', 'codex')
 })

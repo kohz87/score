@@ -77,6 +77,7 @@ function ProgramNeeds({ draft: { runtime, program } }: { draft: ProgramDraft }) 
           {ready ? (words?.plan ?? 'Ready · uses your ChatGPT plan') : (problem ?? state.text)}
         </p>
         {missing && info?.message && <p>{info.message}</p>}
+        {missing && info?.state === 'not_installed' && words && <p>{words.get}</p>}
         {signsInItself && <p>{words.signIn}</p>}
         {info?.warning && <p role="note">{info.warning}</p>}
         {(missing || problem !== null || signsInItself) && (

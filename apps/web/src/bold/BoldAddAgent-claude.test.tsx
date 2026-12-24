@@ -10,7 +10,7 @@ import {
 } from './add-agent-test-helpers.tsx'
 import { button, field } from './providers/providers-test-utils.tsx'
 
-// Add an agent with Claude Code (RT.CC-1): in the list only while its switch is on.
+// Add an agent with Claude Code (RT.CC-1): in the list while it is installed and nobody turned it off (RT.CC-5).
 
 const info = codexInfo({ runtime: 'claude-code', label: 'Claude Code', version: '2.1.300' })
 const served = (on: boolean, signedIn = 'signed_in') => ({
@@ -36,11 +36,48 @@ const served = (on: boolean, signedIn = 'signed_in') => ({
 const engines = () =>
   [...(field('Engine') as unknown as HTMLSelectElement).options].map((one) => one.textContent)
 
-test('off: it isn’t in the list, and nothing asks for it', async () => {
+test('turned off: it isn’t in the list, and nothing asks for it', async () => {
   const { sent } = openAdd(served(false))
-  await waitFor(() => expect(sent.some(({ path }) => path === 'coding-agents/switches')).toBe(true))
+  await waitFor(() => expect(sent.some(({ path }) => path === 'coding-agents/runtimes')).toBe(true))
   expect(engines()).toEqual(['Score runtime', 'Codex'])
   expect(sent.some(({ path }) => path.includes('claude-code'))).toBe(false)
+})
+
+test('not installed: it is no engine to pick, and no program is asked for its sign-in (RT.CC-5)', async () => {
+  const gone = { ...info, state: 'not_installed', version: null, message: 'Not there.' }
+  const { sent } = openAdd({
+    ...served(true),
+    'GET coding-agents/runtimes': () => Response.json({ items: [codexInfo(), gone] }),
+  })
+  await waitFor(() => expect(sent.some(({ path }) => path === 'coding-agents/runtimes')).toBe(true))
+  await Promise.resolve()
+  expect(engines()).toEqual(['Score runtime', 'Codex'])
+  expect(sent.some(({ path }) => path === 'coding-agents/switches')).toBe(false)
+})
+
+test('gone since it was chosen: it stays chosen and says so, and nothing can be added (RT.CC-5)', async () => {
+  let there = true
+  openAdd({
+    ...served(true, 'signed_out'),
+    'GET coding-agents/runtimes': () =>
+      Response.json({
+        items: [
+          codexInfo(),
+          there ? info : { ...info, state: 'not_installed', version: null, message: 'Not there.' },
+        ],
+      }),
+  })
+  await screen.findByRole('option', { name: 'Claude Code' })
+  type('Engine', 'claude-code')
+  type('Name', 'rev')
+  await screen.findByText('Not signed in')
+  there = false
+  fireEvent.click(button('Check again'))
+  expect(await screen.findByText('You get it at claude.com/claude-code.')).toBeDefined()
+  expect(screen.getByText('Not there.')).toBeDefined()
+  expect(engines()).toEqual(['Score runtime', 'Codex', 'Claude Code'])
+  fireEvent.click(screen.getByRole('checkbox', { name: /Claude Code can read any file/ }))
+  expect(button('Add agent').disabled).toBe(true)
 })
 
 test('on: it is added like Codex, with its own words and the tick about reading files', async () => {
@@ -83,7 +120,7 @@ test('not signed in: how to do it, and no button that would', async () => {
 })
 
 // RT.CC-2
-test('Antigravity: only its own switch lists it; nobody knows if it is signed in, and a level says what it can’t do', async () => {
+test('Antigravity: listed by itself while the other is off; nobody knows if it is signed in, and a level says what it can’t do', async () => {
   const agy = codexInfo({ runtime: 'antigravity', label: 'Antigravity', version: '1.4.0' })
   const { by, router } = openAdd({
     ...served(false),

@@ -22,7 +22,6 @@ import { isSwitched, readSwitch } from '../../engines/switches.ts'
 import { driverFor } from './drivers.ts'
 import { instructionsEtag } from './instructions.ts'
 import { aliasModels, parseAntigravityModels, readCodexModels } from './models.ts'
-import { resolveOnPath } from './native-exec.ts'
 import { quotaFromUsage, readCodexQuota } from './quota.ts'
 import { CodingRuntimeProcesses } from './service-processes.ts'
 import type { ActiveRun } from './service-types.ts'
@@ -66,14 +65,14 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!this.deps.locator.offers(driver)) return null
     // A session in a terminal would run outside Score's lock (RT.CC-4).
     if (driver.onlyLocked) return null
-    const file = resolveOnPath(driver.executable, this.deps.locator.childEnv().PATH)
-    if (!file) return null
+    const program = this.deps.locator.interactive(driver)
+    if (!program) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
     if (!checked.ok) return null
     // Started signed out, a switched program opens its own sign-in, and Score starts none (RT.CC-1).
     if (isSwitched(agent.runtime) && (await this.deps.locator.signedIn(driver)) !== 'signed_in')
       return null
-    return this.deps.locator.offers(driver) ? { file, args: [], cwd: checked.real } : null
+    return this.deps.locator.offers(driver) ? { ...program, cwd: checked.real } : null
   }
 
   agents(): StoredCodingAgent[] {

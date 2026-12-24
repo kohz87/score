@@ -95,10 +95,10 @@ const switchesQuery = {
   staleTime: 0,
 }
 
-/** The coding programs that only the person's switch turns on (RT.CC-1). */
-export function useCodingSwitches() {
+/** The coding programs that a person can turn off (RT.CC-1). To read this asks each whether it is signed in. */
+export function useCodingSwitches(wanted = true) {
   const client = useQueryClient()
-  const query = useQuery(switchesQuery)
+  const query = useQuery({ ...switchesQuery, enabled: wanted })
   const put = async (work: () => Promise<CodingSwitch[]>) => {
     const items = await work()
     await client.cancelQueries({ queryKey: switchesQuery.queryKey })
@@ -130,10 +130,10 @@ export function useCodingSwitches() {
   }
 }
 
-/** A program that a switch turned on, in the same shape as Codex. */
+/** A program with a switch, in the same shape as Codex. */
 export function useSwitchedState(runtime: SwitchedCodingRuntime, wanted = true) {
   const { looking, ...program } = useProgram((one) => one === runtime, wanted)
-  const { query, checkAgain } = useCodingSwitches()
+  const { query, checkAgain } = useCodingSwitches(wanted)
   const [asking, setAsking] = useState(false)
   const status = query.data?.find((one) => one.runtime === runtime)?.program?.signedIn ?? 'unknown'
   const { programs, info, problem } = program

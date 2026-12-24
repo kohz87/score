@@ -1421,8 +1421,8 @@ unsupported`. Hermes-profile endpoints for an agent id that is a coding agent (`
 `/routines`, …) answer `409 unsupported`. Rewind is not available for them: a room rewind hides the messages in Score and drops that
 room's CLI session (`skipped: no_session`).
 
-**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200 and 201).** This version starts Codex, and Claude Code and
-Antigravity only while the switch of each is on (below). With its switch off a program is turned off: it is never run, not even for its version. `…/runtimes` leaves them out; creating one is
+**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200, 201 and 204).** This version starts Codex, and Claude Code and
+Antigravity unless a person turned the switch of each off (below). With its switch off a program is turned off: it is never run, not even for its version. `…/runtimes` leaves them out; creating one is
 `422 cli_not_installed` with the sentence "<label> is turned off in this version of Score." (one with a switch: "<label> is turned off.
 You can turn it on in Settings › Connections."); an existing agent's
 `cli.state` is `not_supported` and `cli.problem` is that sentence; its new turns, job steps and recipe steps are refused
@@ -1434,15 +1434,15 @@ the node's `reason` is the sentence) and `try-again` answers `409` with it. `PUT
 `…/models/:agentId` refuse a new value with `422 unsupported` and the sentence; clearing one still works. The rest of this
 section describes every runtime the schemas name.
 
-**Switched runtimes (RT.CC-1, RT.CC-2, decisions 200 and 201; schemas in `packages/contract/src/coding-switches.ts`).** A program in
-`SwitchedCodingRuntimeSchema` (`claude-code`, `antigravity`) starts only while a person's switch for it is on; each has its own. It is off until then, also in a home
-from before. The switch is kept in Score's database; no environment variable or other setting changes it. Both routes are for a
+**Switched runtimes (RT.CC-1, RT.CC-2, RT.CC-5, decisions 200, 201 and 204; schemas in `packages/contract/src/coding-switches.ts`).** A program in
+`SwitchedCodingRuntimeSchema` (`claude-code`, `antigravity`) starts only while its switch is on; each has its own. It is on until a person turns it off, also in a home
+from before that stored nothing about it; a stored `off` stays, and one that nobody can read counts as off. The switch is kept in Score's database; no environment variable or other setting changes it. Both routes are for a
 paired person (`401 not_paired`) and answer with `Cache-Control: no-store`:
 
 - `GET /api/coding-agents/switches[?fresh=1]` → `{ items: CodingSwitch[] }`: `{ runtime; label; on; atOnce: 1–3; program: { state; version; message; signedIn:
-'signed_in'|'signed_out'|'unknown' } | null }`. `program` is null while it is off: the program isn't even asked for its version. `signedIn` is always `unknown` for Antigravity, which has no documented command that says it. For Claude Code it is read with `claude auth status`: only its exit code and its
-  yes or no count, both must agree, and nothing else of the answer is kept or sent. It is reused for 30 seconds; `fresh=1` asks again. Score has no route that signs in to such a program.
-- **H** `PATCH /api/coding-agents/switches/:runtime` `{ on?; atOnce?; password? }` (at least one of the first two) → `CodingSwitch`. Turning it on needs the security password (`409 password_not_set`,
+'signed_in'|'signed_out'|'unknown' } | null }`. `program` is null while it is off: the program isn't even asked for its version. One that isn't installed is on with `state: 'not_installed'` and a `message`, as in `…/runtimes`. `signedIn` is always `unknown` for Antigravity, which has no documented command that says it. For Claude Code it is read with `claude auth status`: only its exit code and its
+  yes or no count, both must agree, and nothing else of the answer is kept or sent. It is reused for a minute, as for Codex, and so is the version; `fresh=1` asks again. Nothing is asked when Score starts, unless there is an agent of the program. Score has no route that signs in to such a program.
+- **H** `PATCH /api/coding-agents/switches/:runtime` `{ on?; atOnce?; password? }` (at least one of the first two) → `CodingSwitch`. Turning it on again needs the security password (`409 password_not_set`,
   `403 wrong_password`, `429`); turning it off and `atOnce` don't. Off counts at once: nothing new starts, a turn that waits ends with the sentence, a running one goes on and can be stopped.
 - **One turn at a time.** `atOnce` (1 at first) is how many turns of all its agents together run at once, in chats, jobs and workflows. The others stay `queued` in the order they came; the agent's `activity`
   is "Waiting for its turn: one <label> turn runs at a time", and its chat gets the same sentence as `typing` until the turn has come.
