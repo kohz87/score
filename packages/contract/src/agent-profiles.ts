@@ -37,6 +37,8 @@ export const AgentProfileSchema = z.object({
   workspace: z.string().nullable(),
   /** "Screen and browser": the agent may use a browser on a screen of its own. */
   screen: z.boolean(),
+  /** "Web search": the agent may search the web while a connection for that is chosen in Settings. */
+  webSearch: z.boolean(),
 })
 export type AgentProfile = z.infer<typeof AgentProfileSchema>
 
@@ -68,6 +70,7 @@ export const PatchAgentProfileRequestSchema = z
     workspace: z.string().min(1).max(4096).nullable().optional(),
     /** Needs no password: nothing is opened without a card. */
     screen: z.boolean().optional(),
+    webSearch: z.boolean().optional(),
     /** The security password: for the two settings that let commands reach more, and for another folder of a `local` agent. */
     password: z.string().min(1).max(1024).optional(),
   })

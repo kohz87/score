@@ -104,6 +104,7 @@ test('a switch over the kind of tool needs no default', () => {
       case 'write_file':
       case 'edit_file':
       case 'web_fetch':
+      case 'web_search':
       case 'mcp':
       case 'own':
       case 'browser':

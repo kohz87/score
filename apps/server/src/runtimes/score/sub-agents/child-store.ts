@@ -106,6 +106,7 @@ export async function openChildStore(
         await store.commitStep(n, step).finally(paid)
         if (step.text.trim() !== '') last = step.text
       },
+      commitSearch: (n, used) => store.commitSearch(n, used).finally(paid),
       close() {
         paid()
         return store.close()

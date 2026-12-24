@@ -4,7 +4,9 @@ import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
 import { taskReply } from './fake-task-tools.ts'
+import { madeUpSearch } from './fake-search.ts'
 import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
+import type { SearchReply, SearchRequest } from './search-types.ts'
 import {
   LIMITS,
   ModelError,
@@ -99,6 +101,11 @@ export class FakeProvider implements ModelProvider {
   async listModels(signal: AbortSignal): Promise<ModelOption[]> {
     signal.throwIfAborted()
     return structuredClone(MODELS)
+  }
+
+  search(req: SearchRequest): Promise<SearchReply> {
+    req.signal.throwIfAborted()
+    return Promise.resolve(madeUpSearch(req))
   }
 }
 

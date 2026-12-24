@@ -1,0 +1,38 @@
+/* The sources of a web search in an opened step (RT.R3-13). Both shells draw it, like chat-step-detail.css. */
+.chat-step-sources {
+  margin: 0;
+  padding: 8px 12px;
+  list-style: none;
+  border-bottom: 1px solid var(--chat-card-border);
+  font-family: var(--font-b, var(--font-body));
+  font-size: 13px;
+  white-space: normal;
+}
+
+.chat-step-sources li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 10px;
+  padding-block: 3px;
+}
+
+.chat-step-sources a {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.chat-step-sources span {
+  color: var(--muted, var(--ink-muted));
+  font-size: 12px;
+}
+
+@media (max-width: 900px) {
+  .chat-step-sources a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

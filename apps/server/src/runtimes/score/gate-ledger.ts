@@ -1,7 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
-import { readFacts, type BrowserSource, type Facts, type OwnRight } from './gate-facts.ts'
+import {
+  readFacts,
+  type BrowserSource,
+  type Facts,
+  type OwnRight,
+  type SearchSource,
+} from './gate-facts.ts'
 import { callDigest, canonicalJson, placeOfCall, sha256 } from './tools/digest.ts'
 import { decide, type GateDecision } from './tools/gate-rules.ts'
 import { modelName } from './tools/names.ts'
@@ -24,6 +30,8 @@ export interface Sources {
   ownRight: OwnRight
   /** Left out: nobody has a browser. */
   browser?: BrowserSource | undefined
+  /** Left out: nobody can search the web. */
+  search?: SearchSource | undefined
 }
 export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'stopped'
 
@@ -64,13 +72,11 @@ export function judge(
       shown: null,
       settings: '',
     }
-  const facts = readFacts(sqlite, checked, wanted, sources.ownRight, {
-    home: now,
-    source: sources.browser,
-  })
+  const desk = { home: now, source: sources.browser }
+  const facts = readFacts(sqlite, checked, wanted, sources.ownRight, desk, sources.search)
   const { approvalOf, shown, mode, never, goAhead, mcp } = facts
   const screen = facts.browser && facts.browser.unavailable
-  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen])
+  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search])
   return { digest, decision: decide(checked, place, facts), approvalOf, shown, settings }
 }
 

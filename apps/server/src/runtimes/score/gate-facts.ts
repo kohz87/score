@@ -6,9 +6,11 @@ import { readBaseline, readOverrides } from '../../domain/team-rules.ts'
 import { hidesKeyInJson } from '../../redact-keys.ts'
 import { redact } from '../../redact.ts'
 import { getScoreAgent } from '../../domain/score-agents/store.ts'
+import { feeWords, searchFeeOf } from '../../domain/prices/search-fee.ts'
+import type { SearchNow } from '../../domain/web-search/setting.ts'
 import { liveGrants } from './grants.ts'
 import { shownCompletely } from './tools/card.ts'
-import type { BrowserFacts, GateFacts } from './tools/gate-rules.ts'
+import type { BrowserFacts, GateFacts, SearchFacts } from './tools/gate-rules.ts'
 import type { BrowserNow, CheckedCall, Place } from './tools/types.ts'
 
 // What the gate decides on, read from the database at that moment. What isn't there is null or the stricter answer.
@@ -23,6 +25,9 @@ export interface BrowserSource {
   /** The browser this session uses, or the one that is named. */
   now(who: { agentId: string; sessionId: string }, desk?: BrowserNow['desk']): BrowserNow
 }
+
+/** What a web search goes through at this moment. */
+export type SearchSource = (sqlite: DatabaseSync) => SearchNow
 
 /** Who asks. A helper has no browser: there is one desk, and one drives it. */
 export interface Asker {
@@ -64,6 +69,28 @@ function browserFacts(
   }
 }
 
+export const SEARCH_OFF_HERE =
+  'Web search is off for this agent. A person can turn it on on the agent’s page, under Tools.'
+
+function searchFacts(
+  sqlite: DatabaseSync,
+  call: Extract<CheckedCall, { tool: 'web_search' }>,
+  { agentId }: Asker,
+  source: SearchSource | undefined,
+): SearchFacts | null {
+  const now = source?.(sqlite)
+  if (!now) return null
+  const none = { same: false, about: '' }
+  if (!now.on) return { ...none, unavailable: now.problem }
+  if (!getScoreAgent(sqlite, agentId)?.webSearch) return { ...none, unavailable: SEARCH_OFF_HERE }
+  const { id, origin, label } = now.row
+  return {
+    unavailable: null,
+    same: id === call.providerId && origin === call.origin,
+    about: `These words go to ${redact(label)}. ${feeWords(searchFeeOf(now.row))}`,
+  }
+}
+
 export function readFacts(
   sqlite: DatabaseSync,
   call: CheckedCall,
@@ -71,6 +98,7 @@ export function readFacts(
   ownRight: OwnRight,
   /** Where the agent works by its settings, and what is known of the desks. */
   desk: { home: Place; source: BrowserSource | undefined } | null = null,
+  search?: SearchSource,
 ): Facts {
   const { mode, goAhead, never } = readBaseline(sqlite)
   const { withoutGoAhead, extraNever } = readOverrides(sqlite, who.agentId)
@@ -86,6 +114,7 @@ export function readFacts(
     mcp: call.tool === 'mcp' ? mcpLevel(sqlite, who.agentId, call) : null,
     own: call.tool === 'own' ? ownRight(sqlite, who.agentId, call.name) : null,
     browser: call.tool === 'browser' && desk ? browserFacts(sqlite, call, who, desk) : null,
+    search: call.tool === 'web_search' ? searchFacts(sqlite, call, who, search) : null,
     shown: shownOn(call, command),
   }
 }

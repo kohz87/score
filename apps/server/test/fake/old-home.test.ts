@@ -33,8 +33,14 @@ test('an old home keeps every chat, board, app and file, and its agents are Scor
      WHERE r.status = 'running' AND r.id LIKE 'fake-run:%'`,
   )
   expect([begun !== undefined, more]).toEqual([true, []])
+  // Every column of that time: a later migration may add one to these tables.
+  const kept = Object.entries(KEPT).map(([table, columns]) => {
+    if (columns !== '*') return [table, columns] as const
+    const names = rowsIn(home, `SELECT name FROM pragma_table_info('${table}')`)
+    return [table, names.map(({ name }) => `"${String(name)}"`).join(', ')] as const
+  })
   const read = () =>
-    Object.entries(KEPT).map(
+    kept.map(
       ([table, columns]) =>
         [
           table,
