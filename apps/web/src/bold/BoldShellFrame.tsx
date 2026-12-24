@@ -34,6 +34,7 @@ import { DeleteToast } from '../routes/chat/DeleteToast.tsx'
 import { JobUndoToast } from './room/JobUndoToast.tsx'
 import { HermesCheckNotice, ShellFenceNotice } from './BoldShellNotices.tsx'
 import { SHARED_BROWSER_LINK } from './bold-links.ts'
+import { useHomeKept } from './home/home-queries.ts'
 import { PHONE, viewOf } from './bold-shell-model.ts'
 
 export function BoldShellFrame() {
@@ -47,6 +48,7 @@ export function BoldShellFrame() {
   const badge = needsBadge(needs.total, needs.incomplete)
   const needsLabel = needsName(needs.total, needs.incomplete)
   const panel = useNeedsPanel()
+  const hasMain = Boolean(useHomeKept().data?.main)
   const systemLight = useMediaQuery('(prefers-color-scheme: light)')
   const look = useLook()
   const preview = usePreview()
@@ -102,7 +104,7 @@ export function BoldShellFrame() {
   // The room fills the window: body.fit stops the page scrolling and lets the room and side panel scroll inside. Only
   // the room: Agents, Knowledge and Settings are ordinary pages, and a fixed-height frame clipped them below the fold on phones.
   // The player screen is an ordinary page, even though it belongs to Room in the navigation.
-  const fit = view === 'room' && location.pathname === '/b'
+  const fit = (view === 'room' && location.pathname === '/b') || (view === 'home' && hasMain)
   useEffect(() => {
     const body = shellRef.current?.ownerDocument.body
     if (!fit || !body) return
@@ -180,6 +182,7 @@ export function BoldShellFrame() {
     badge,
     needsLabel,
     inert: sheetOpen,
+    hasMain,
     moreRef: moreTrigger,
     onGo: go,
     needsOpen: panel.open,

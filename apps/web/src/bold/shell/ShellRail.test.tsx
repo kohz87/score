@@ -21,6 +21,7 @@ function props(overrides: Partial<NavProps> = {}): NavProps {
     onNeeds: vi.fn(),
     bellRef: createRef<HTMLButtonElement>(),
     inert: false,
+    hasMain: false,
     onGo: vi.fn(),
     moreOpen: false,
     onMore: vi.fn(),
@@ -38,6 +39,7 @@ test('the rail lists the destinations in the prototype’s order, and nothing it
   // RT.U1-30: the bell has no word of its own, only its number, and stands first.
   expect(labels).toEqual([
     '3',
+    'Home',
     'Chats',
     'Tasks',
     'Workflows',
@@ -171,6 +173,14 @@ test('the phone bar holds the phone destinations, then More, then Settings', () 
   expect(nav.querySelector('.bold-tab-count')?.textContent).toBe('3')
 })
 
+test('with a main agent the phone bar begins with Home, in the place of Screens', () => {
+  render(<ShellTabBar {...props({ view: 'home', hasMain: true })} />)
+  const nav = screen.getByRole('navigation', { name: 'Main' })
+  const labels = Array.from(nav.querySelectorAll('button')).map((button) => button.textContent)
+  expect(labels).toEqual(['Home', 'Chats', 'Tasks', '3', 'More', 'Settings'])
+  expect(screen.getByRole('button', { name: 'Home' }).getAttribute('aria-current')).toBe('page')
+})
+
 test('More reports its open state and calls onMore; Settings in the bar goes to settings', () => {
   const p = props({ moreOpen: true })
   render(<ShellTabBar {...p} />)
@@ -198,7 +208,7 @@ test('More lists every destination, Search and Terminal, and a pick closes the s
   )
   const sheet = screen.getByRole('dialog', { name: 'Go to' })
   expect(sheet.isConnected).toBe(true)
-  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(14)
+  expect(sheet.querySelectorAll('.bold-more-item')).toHaveLength(15)
   expect(screen.getByRole('button', { name: 'Agents' }).getAttribute('aria-current')).toBe('page')
   expect(screen.getByRole('button', { name: 'Settings' }).getAttribute('data-protected')).toBe(
     'raised',

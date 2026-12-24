@@ -9,6 +9,8 @@ import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
 import { whoWorks } from '../../domain/exchanges/who-works.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
 import { resolveAlias } from '../../domain/model-aliases.ts'
+import { homeChanged, mainAgent } from '../../domain/main-agent/main.ts'
+import { noteSent } from '../../domain/main-agent/sent.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
 import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
@@ -56,9 +58,16 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
     const before = original?.parts.find((part) => part.kind === 'code')
     if (body.code && room.kind !== 'direct')
       throw new HttpError(400, 'bad_request', 'A file of Code goes only to one agent’s own chat.')
+    if (body.home && room.kind !== 'direct')
+      throw new HttpError(400, 'bad_request', 'Home writes only to one agent’s own chat.')
     const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
     const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
     const route = routeMessage(body.text, to, room, known, atWork?.agentId)
+    // On Home the person speaks to one agent. A name further on in the sentence is somebody they speak of.
+    const main = db.read(mainAgent)
+    const own = room.leadAgentId
+    if (own && route.routedTo.length && (body.home || (main !== null && main.jobId === workIn)))
+      route.routedTo = [own]
     let command: CommandResult | null = modelCommand(route.model)
     // `/model <alias>` names the model the alias stands for on each recipient (aliases belong to a profile).
     const typedModel = route.model ?? body.model
@@ -237,6 +246,10 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
               now,
             ),
           )
+        if (body.home && own && own !== main?.agentId) {
+          noteSent(sqlite, id, own, now)
+          drafts.push(homeChanged(sqlite))
+        }
         // It may have to wait: who reads it next is told with the job.
         if (atWork && message.jobId) drafts.push(...jobEvent(sqlite, message.jobId))
         return drafts

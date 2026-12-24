@@ -1,6 +1,7 @@
 import { expect, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, showInfo, streamOf } from './bold-chat-helpers.ts'
 import type { FrameKind } from './alignment-frame.ts'
+import { homePlaces } from './alignment-home.ts'
 import { approval, exchange, roomJobs } from './bold-needs-you-helpers.ts'
 import { openBoldRoomWith } from './bold-room-fixtures.ts'
 import { makeWorker, send } from './score-worker.ts'
@@ -156,6 +157,7 @@ const settings = [
 
 export const samplePlaces: Place[] = [
   { name: 'chat-room', open: room },
+  ...homePlaces,
   ...['Results', 'Files', 'Activity', 'Info'].map((name): Place => ({
     name: `panel-${name.toLowerCase()}`,
     open: async (page) => {

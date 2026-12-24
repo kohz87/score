@@ -7,6 +7,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
+import { chainsWithNews, tellGiver } from '../main-agent/tell.ts'
 import { directChat } from '../work/direct-chat.ts'
 import { canStartQueued, startQueued, takeCall } from '../work/queue.ts'
 import { openingRun, workOpen } from './belongs.ts'
@@ -184,6 +185,10 @@ export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerD
     const now = facts()
     if (now.hold !== null) return
     const before = db.read(newestTurn)
+    // What came of work that the main agent gave out, before anything new starts.
+    await each(db.read(chainsWithNews), async (chain) => {
+      await submit((sqlite, at) => tellGiver(sqlite, chain, at))
+    })
     const seen = new Set<string>()
     const broken = new Set<string>()
     const fresh = () => db.read((sqlite) => nextReady(sqlite, broken)).filter((id) => !seen.has(id))

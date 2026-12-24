@@ -6,6 +6,7 @@ import { visualFixturesReports } from './visual-fixtures-reports.ts'
 import { visualFixturesRooms } from './visual-fixtures-rooms.ts'
 import { visualFixturesRules, visualFixturesSettings } from './visual-fixtures-settings.ts'
 export const visualFixtures: Record<string, unknown> = {
+  '/api/home': { asOfSeq: 47, main: null, candidates: [], passed: [], sent: [] },
   '/api/mcp-servers': { items: [] },
   '/api/past-agents': { news: null },
   ...visualFixturesCore,

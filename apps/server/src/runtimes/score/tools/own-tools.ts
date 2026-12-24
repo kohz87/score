@@ -1,5 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { GIVE_TOOLS } from '../../../domain/main-agent/give.ts'
+import { mainAgent } from '../../../domain/main-agent/main.ts'
+import { homeTurn } from '../../../domain/main-agent/passed.ts'
+import { GIVE } from '../../../domain/main-agent/team-text.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
@@ -37,9 +41,15 @@ export interface OwnCaller {
 const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
   [
     ...[...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS],
-    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS],
+    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS, ...GIVE_TOOLS],
   ].map((tool) => [tool.name, tool]),
 )
+const CREATE = TASK_MAKE_TOOLS[0]!.name
+/** What these parts can serve to Score's own agents: `tasks.give` is in no list of the MCP server. */
+export const servedTools = (handlers: HandlerDeps): readonly OwnTool[] => [
+  ...ownTools(handlers),
+  ...GIVE_TOOLS,
+]
 /** Only for a turn that works on a task of its agent. */
 const ENDS_A_TASK: ReadonlySet<string> = new Set(TASK_END_TOOLS.map(({ name }) => name))
 
@@ -85,6 +95,8 @@ const SAME_CHAT = 'Your reply already goes to this chat.'
  */
 export function ownRight(sqlite: DatabaseSync, agentId: string, name: string): GateFacts['own'] {
   if (name === ASK_PERSON.name) return 'allowed'
+  // It comes with being the main agent, and with nothing else. In which turn, `tasks.give` looks at itself.
+  if (name === GIVE) return mainAgent(sqlite)?.agentId === agentId ? 'allowed' : 'not_allowed'
   const tool = OFFERED.get(name)
   if (!tool) return null
   const { enabled, writesEnabled } = mcpAccessState(sqlite, agentId)
@@ -97,14 +109,19 @@ export function ownToolSpecs(
   { agentId, runId }: Pick<OwnCaller, 'agentId' | 'runId'>,
 ): OwnToolSpec[] {
   const onTask = worksOnTask(sqlite, agentId, runId)
-  return [...OFFERED.values(), ASK_PERSON]
-    .filter(({ name }) => onTask || !ENDS_A_TASK.has(name))
-    .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
-    .map(({ name, description, input }) => ({
-      name,
-      description: DESCRIPTIONS[name] ?? description,
-      parameters: parametersOf(z.strictObject(input)),
-    }))
+  const gives = homeTurn(sqlite, { agentId, runId }) !== null
+  return (
+    [...OFFERED.values(), ASK_PERSON]
+      .filter(({ name }) => onTask || !ENDS_A_TASK.has(name))
+      // One way to make a task: `tasks.create` waits for the person, who has just asked for it here.
+      .filter(({ name }) => name !== (gives ? CREATE : GIVE))
+      .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
+      .map(({ name, description, input }) => ({
+        name,
+        description: DESCRIPTIONS[name] ?? description,
+        parameters: parametersOf(z.strictObject(input)),
+      }))
+  )
 }
 
 const CallerRow = z.object({ jobId: z.string(), roomId: z.string(), turnId: z.string() })
@@ -186,7 +203,7 @@ export function createOwnTools({
       }
 
       // Also only what these parts can serve: without a knowledge base there are no knowledge tools.
-      const tool = ownTools(handlers).find(({ name }) => name === call.name && OFFERED.has(name))
+      const tool = servedTools(handlers).find(({ name }) => name === call.name && OFFERED.has(name))
       if (!tool) return answer('error', NOT_AVAILABLE)
       const checked = checkedArguments(z.strictObject(tool.input), call.args)
       if (!checked.ok) return answer('error', checked.text)
@@ -197,7 +214,7 @@ export function createOwnTools({
       const caller: Caller = { agentId, via: 'engine', runId, reply, assertOpen }
       try {
         // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
-        assertSwitches(handlers.access.get(agentId), tool.writes)
+        if (tool.name !== GIVE) assertSwitches(handlers.access.get(agentId), tool.writes)
         if (tool.name === 'knowledge.write' && typeof checked.args['expectedEtag'] === 'string') {
           const { path } = checked.args as { path: string }
           // Asked for the note as it is now; when it changed since the agent read it, the etag says so.

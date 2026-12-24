@@ -1,0 +1,75 @@
+/* RT.U5-1: work that waits for the person's Start, under the reply that gave it out. */
+[data-ui='bold'] .bold-home-ask {
+  box-sizing: border-box;
+  /* In line with the words above it: past the agent's mark. */
+  --in: calc(22px + var(--s3));
+  width: min(560px, 100% - var(--in));
+  margin: 10px 0 0 var(--in);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-home-ask > * + * {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-home-ask p {
+  margin-bottom: 0;
+}
+
+[data-ui='bold'] .bold-home-ask-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  font-size: var(--text-quiet);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-home-ask-who {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The whole title: the person says yes to it. */
+[data-ui='bold'] .bold-home-ask-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-home-ask-words {
+  max-height: min(360px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3) var(--s4);
+  border-radius: 10px;
+  background: var(--field);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-home-ask-error {
+  color: var(--bad, var(--you));
+}
+
+[data-ui='bold'] .bold-home-ask-do {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .bold-home-ask > .bold-home-ask-do {
+  margin-top: var(--s3);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .bold-home-ask-do > * {
+    min-height: 44px;
+  }
+}

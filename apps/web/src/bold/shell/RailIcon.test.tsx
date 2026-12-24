@@ -7,6 +7,7 @@ import { RailIcon, type IconName } from './RailIcon.tsx'
 afterEach(cleanup)
 
 const NAMES: Record<IconName, true> = {
+  home: true,
   room: true,
   tasks: true,
   workflows: true,

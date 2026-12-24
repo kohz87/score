@@ -1,0 +1,344 @@
+/* RT.U5-1: Home (prototype: home.js, .hwrap, .hside, .hwork). The chat column is the chats' own; here is what only Home has. */
+[data-ui='bold'] .bold-home-head > .agent-glyph {
+  --glyph-tile-size: 32px;
+  --glyph-svg-size: 32px;
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+
+[data-ui='bold'] .bold-home-head p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-home-quiet {
+  flex: none;
+  font-size: var(--text-quiet);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-home-error {
+  flex-basis: 100%;
+  color: var(--bad, var(--you));
+}
+
+[data-ui='bold'] .bold-home-note {
+  padding: var(--s6) var(--head-x);
+}
+
+[data-ui='bold'] .bold-home-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The side: rooms and agents. */
+[data-ui='bold'] .bold-home-side {
+  flex: none;
+  width: 250px;
+  box-sizing: border-box;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  padding: 18px var(--s3);
+  border-left: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .bold-home-side section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .bold-home-side h2 {
+  flex: none;
+  margin-bottom: var(--s1);
+}
+
+[data-ui='bold'] .bold-home-new {
+  min-height: 44px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-home-new:hover {
+  background: var(--panel);
+  color: var(--ink);
+}
+
+@media (max-width: 1100px) {
+  [data-ui='bold'] .bold-home-side {
+    display: none;
+  }
+}
+
+/* Work given to somebody. */
+[data-ui='bold'] .bold-home-work {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-sizing: border-box;
+  /* In line with the words above it: past the agent's mark. */
+  --in: calc(22px + var(--s3));
+  width: min(440px, 100% - var(--in));
+  min-height: 40px;
+  margin: 10px 0 0 var(--in);
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+}
+
+[data-ui='bold'] .bold-home-work:hover {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .bold-home-work-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-home-mark {
+  flex: none;
+  box-sizing: border-box;
+  display: inline-grid;
+  place-items: center;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  color: var(--build);
+  line-height: 1;
+}
+
+[data-ui='bold'] .bold-home-mark.is-busy {
+  border: 2px solid var(--muted);
+  border-right-color: transparent;
+  animation: bold-home-turn 0.8s linear infinite;
+}
+
+[data-ui='bold'] .bold-home-mark.is-waiting {
+  border: 2px solid var(--muted);
+}
+
+[data-ui='bold'] .bold-home-mark.is-stopped {
+  background: var(--you);
+}
+
+@keyframes bold-home-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui='bold'] .bold-home-mark.is-busy {
+    animation: none;
+  }
+}
+
+/* What went to another agent from here. */
+[data-ui='bold'] .bold-home-sent {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-block);
+}
+
+[data-ui='bold'] .bold-home-mine {
+  align-self: flex-end;
+  max-width: min(560px, 85%);
+  padding: var(--s3) var(--s4);
+  border-radius: 14px;
+  background: var(--field);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-home-mine > .bold-home-quiet {
+  display: block;
+}
+
+[data-ui='bold'] .bold-home-theirs {
+  display: flex;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-home-words {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-home-sent .chat-md > :first-child {
+  margin-top: 0;
+}
+
+[data-ui='bold'] .bold-home-sent .chat-md > :last-child {
+  margin-bottom: 0;
+}
+
+[data-ui='bold'] .bold-home-state {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-home-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  font-size: var(--text-quiet);
+  color: var(--muted);
+}
+
+/* The message box: who gets it stands in the row of the buttons, between + and Send. */
+[data-ui='bold'] .bold-home-composer .chat-composer-box--room {
+  grid-template-areas:
+    'text text text'
+    'attach attach attach'
+    'plus head send';
+}
+
+[data-ui='bold'] .bold-home-hint {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-home-to {
+  position: relative;
+  display: inline-flex;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-home-to-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  max-width: 220px;
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink2);
+  font: inherit;
+  font-size: var(--text-quiet);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-home-to-btn > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-home-to-menu {
+  top: auto;
+  bottom: calc(100% + var(--s1));
+  left: 0;
+  right: auto;
+  /* On a phone the button stands beyond the +. */
+  width: min(300px, calc(100vw - 104px));
+  max-height: min(420px, 50dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-home-to-menu p {
+  margin: var(--s2) 0 0;
+  padding: 0 var(--s3);
+  font-size: 12px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-home-to-menu .mi {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-home-to-menu .mi[aria-current] {
+  font-weight: 600;
+}
+
+/* No main agent yet. */
+[data-ui='bold'] .bold-home-choose > header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* As wide as the page, sentence and cards (decision 218): however few there are, they fill the row, all as high as the highest. */
+[data-ui='bold'] .bold-home-choose p {
+  max-width: none;
+}
+
+[data-ui='bold'] .bold-home-choose ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--card-w), 100%), 1fr));
+  gap: var(--gap-card);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-home-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-home-pick .bold-home-name,
+[data-ui='bold'] .bold-home-pick .bold-home-quiet {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-home-choose li > .btn {
+  align-self: flex-start;
+  margin-top: auto;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .bold-home-to-btn,
+  [data-ui='bold'] .bold-home-open,
+  [data-ui='bold'] .bold-home-work {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-home-wide,
+  [data-ui='bold'] .bold-home-hint {
+    display: none;
+  }
+
+  [data-ui='bold'] .bold-home-head .bold-room-head-main {
+    flex-basis: 0;
+  }
+}

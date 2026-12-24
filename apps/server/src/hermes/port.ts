@@ -54,6 +54,8 @@ export const TaskActionRequestSchema = z
     ]),
     /** The column the person saw the task in; a Score task that has left it isn't moved. */
     from: TaskColumnSchema.optional(),
+    /** Its `updatedAt` when the person read it; a Score task that says something else since isn't started. */
+    seen: z.iso.datetime().optional(),
     text: z
       .string()
       .max(2000)

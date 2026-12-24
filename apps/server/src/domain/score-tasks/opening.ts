@@ -20,7 +20,7 @@ export interface Opening {
 }
 
 /** Every line marked, so that nothing in a note reads as Score's or the person's own words. */
-const quoted = (text: string): string =>
+export const quoted = (text: string): string =>
   text
     .slice(0, MAX_NOTE)
     .replace(/[\uD800-\uDBFF]$/, '')

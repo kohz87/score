@@ -1,11 +1,12 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { viewOf } from '../bold-shell-model.ts'
-import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
+import { phoneItems, RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 
 // RT.U1-1: grouping keeps every item once, in group order, for any subset of the items.
 const itemArb: fc.Arbitrary<RailItem> = fc.record({
   view: fc.constantFrom(
+    'home',
     'room',
     'agents',
     'code',
@@ -62,18 +63,16 @@ test('the page of each destination, and what lies under it, marks that destinati
   }
 })
 
-test('the shipped rail has the twelve destinations in four groups, and only the phone items are flagged', () => {
+test('the shipped rail has the thirteen destinations in four groups, and the phone’s bar has three', () => {
   const groups = railGroups(RAIL_ITEMS)
   expect(groups.map((group) => group.map((item) => item.label))).toEqual([
-    ['Chats', 'Tasks', 'Workflows'],
+    ['Home', 'Chats', 'Tasks', 'Workflows'],
     ['Code', 'Knowledge', 'Boards', 'Apps'],
     ['Screens', 'Agents', 'Reports'],
     ['Connectors', 'Settings'],
   ])
-  expect(RAIL_ITEMS.filter((item) => item.phone).map((item) => item.label)).toEqual([
-    'Chats',
-    'Tasks',
-    'Screens',
-  ])
+  const phone = (hasMain: boolean) => phoneItems(hasMain).map((item) => item.label)
+  expect(phone(false)).toEqual(['Chats', 'Tasks', 'Screens'])
+  expect(phone(true)).toEqual(['Home', 'Chats', 'Tasks'])
   expect(new Set(RAIL_ITEMS.map((item) => item.view)).size).toBe(RAIL_ITEMS.length)
 })

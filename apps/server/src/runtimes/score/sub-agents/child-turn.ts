@@ -59,7 +59,7 @@ export const helperFacts = (facts: ToolFacts): ToolFacts => ({
 
 /** The parent's system text without who the parent is: its Persona, its memory, and the first line, which says who reads it. */
 export function childSystem(agentId: string, spec: TurnSpec): string {
-  const whole = buildSystem({ ...spec, persona: '', memory: '', helpers: '' })
+  const whole = buildSystem({ ...spec, persona: '', home: '', memory: '', helpers: '' })
   const rest = whole.slice(whole.indexOf('\n'))
   return `You are a helper of ${agentId}. Do this one task and answer with the result. Nobody else reads it.${rest}`
 }

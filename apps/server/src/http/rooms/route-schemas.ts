@@ -56,6 +56,8 @@ export const MessageBodySchema = z
       .optional(),
     /** RT.U4-13: what the person had before them in Code. Only for the one agent of a Direct chat. */
     code: CodeAboutRequestSchema.optional(),
+    /** RT.U5-1: written on Home, to the main agent or straight to another one. Only into a Direct chat. */
+    home: z.literal(true).optional(),
   })
   .strict()
 export const ParamsSchema = z.object({ roomId: z.string().min(1).max(256) })

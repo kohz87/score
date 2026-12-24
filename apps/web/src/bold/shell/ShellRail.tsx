@@ -2,12 +2,14 @@ import { ScoreMark } from '../../components/ScoreMark.tsx'
 import { Fragment, type RefObject } from 'react'
 import type { View } from '../bold-shell-model.ts'
 import { NeedsBell, type BellProps } from './NeedsBell.tsx'
-import { RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
+import { phoneItems, RAIL_ITEMS, railGroups, type RailItem } from './rail-items.ts'
 import { RailIcon } from './RailIcon.tsx'
 
 export type NavProps = BellProps & {
   view: View
   inert: boolean
+  /** There is a main agent, so Home is one of the phone bar's pages. */
+  hasMain: boolean
   /** The phone bar's More: Search lives in it there, so focus comes back to it when Search closes. */
   moreRef: RefObject<HTMLButtonElement | null>
   onGo: (to: string) => void
@@ -18,7 +20,6 @@ export type NavProps = BellProps & {
 
 const TOP_GROUPS = railGroups(RAIL_ITEMS.filter((item) => item.group < 4))
 const BOTTOM_GROUPS = railGroups(RAIL_ITEMS.filter((item) => item.group === 4))
-const PHONE_ITEMS = RAIL_ITEMS.filter((item) => item.phone)
 
 function itemProtection(item: RailItem): 'raised' | undefined {
   return item.view === 'settings' ? 'raised' : undefined
@@ -95,10 +96,10 @@ export function ShellTabBar(props: NavProps) {
   const { moreRef } = props
   return (
     <nav className="bold-tabbar" aria-label="Main" inert={props.inert}>
-      {PHONE_ITEMS.map((item) => (
+      {phoneItems(props.hasMain).map((item) => (
         <Fragment key={item.to}>
-          {item.view === 'screens' && <NeedsBell place="tab" props={props} />}
           <TabButton item={item} props={props} />
+          {item.view === 'tasks' && <NeedsBell place="tab" props={props} />}
         </Fragment>
       ))}
       <button
