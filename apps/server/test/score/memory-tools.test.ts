@@ -1,13 +1,15 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
-import { addNote, notesOf, removeNote } from '../../src/domain/score-agents/memory.ts'
+import type { Ingest } from '../../src/hub/ingest.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { memorySpecs } from '../../src/runtimes/score/tools/memory-tools.ts'
 import { shapedKey } from '../helpers/made-up-keys.ts'
+import { hashOfFact } from '../../src/knowledge/memory/lines.ts'
+import { ABOUT } from '../../src/knowledge/memory/places.ts'
 import { AT, copyOf, engineSuite, rows } from './engine-helpers.ts'
-import { memoryEngine, withMemory } from './memory-tools-helpers.ts'
+import { factsIn, memoryEngine, vaultOf, withMemory } from './memory-tools-helpers.ts'
 import { answersIn, reply } from './team-helpers.ts'
 
 // RT.R4-5: what an agent writes into its own memory, through the real engine, loop and gate.
@@ -15,10 +17,10 @@ import { answersIn, reply } from './team-helpers.ts'
 engineSuite()
 withMemory()
 
-const ofPerson = (db: ScoreDb, agentId: string, text: string) =>
-  db.tx((sqlite) => addNote(sqlite, { agentId, about: 'work', text, by: { kind: 'person' } }, AT))
-    .id
-const texts = (db: ScoreDb, agentId = 'builder') => notesOf(db.sqlite, agentId).map((n) => n.text)
+type World = { db: ScoreDb; ingest: Ingest }
+const WORK = ABOUT.work
+const ofPerson = async (world: World, agentId: string, text: string) =>
+  (await vaultOf(world)).remember({ agentId, text, note: WORK, author: 'you' })
 const names = (tools: { name: string }[]) => tools.map(({ name }) => name)
 
 /** Calls these tools in the first request of a turn and then ends it. */
@@ -45,13 +47,12 @@ test('a note made in one chat is in the request of another chat, and only there'
   )
   const first = memoryEngine(world, once(['remember', { text: 'Ships on Fridays', about: 'work' }]))
   expect(await first.turn()).toMatchObject({ status: 'completed' })
-  const [note] = notesOf(db.sqlite, 'builder')
-  expect(note).toMatchObject({ text: 'Ships on Fridays', source: 'Agent notes' })
-  expect(answersIn(first.requests[1]!)).toEqual([`Noted (${note!.id}).`])
+  expect(await factsIn(world)).toEqual(['Ships on Fridays'])
+  expect(answersIn(first.requests[1]!)).toEqual([`Noted in “${WORK}”.`])
   // The turn itself goes on with the system text it began with.
   expect(first.requests.map(({ system }) => system.includes('Fridays'))).toEqual([false, false])
-  expect(rows(db, 'SELECT written_by, run_id FROM score_memory')).toEqual([
-    { written_by: 'agent', run_id: rows(db, 'SELECT id FROM runs')[0]!['id'] },
+  expect(rows(db, 'SELECT author, run_id FROM memory_versions')).toEqual([
+    { author: 'agent:builder', run_id: rows(db, 'SELECT id FROM runs')[0]!['id'] },
   ])
   // A step the person sees, and no card.
   expect(rows(db, 'SELECT tool, preview, status FROM tool_calls')).toEqual([
@@ -63,29 +64,32 @@ test('a note made in one chat is in the request of another chat, and only there'
   await second.turn('builder', 'plans')
   await second.turn('lead', 'plans')
   expect(second.requests[0]!.system).toContain(`# Memory\n\nNotes kept`)
-  expect(second.requests[0]!.system).toContain(`- (${note!.id}) Ships on Fridays`)
+  expect(second.requests[0]!.system).toContain(`Note “${WORK}”:\n> - Ships on Fridays`)
   expect(second.requests[1]!.system).not.toContain('Fridays')
   expect([...first.errors, ...second.errors]).toEqual([])
 })
 
 test('a note the person deletes during a turn stays in that turn and is gone from the next', async () => {
   const world = copyOf()
-  const id = ofPerson(world.db, 'builder', 'Uses tabs')
-  const engine = memoryEngine(world, (request) => {
-    removeNote(world.db.sqlite, 'builder', id, AT)
-    return once(['forget', { id }])(request)
-  })
-  await engine.turn()
-  expect(engine.requests.map(({ system }) => system.includes('Uses tabs'))).toEqual([true, true])
-  expect(answersIn(engine.requests[1]!)).toEqual(['There is no such note.'])
+  await ofPerson(world, 'builder', 'Uses tabs')
+  const vault = await vaultOf(world)
+  const script = once(['forget', { note: WORK, text: '- Uses tabs' }])
+  const engine = memoryEngine(world, script)
+  const gone = vault.forgetFact(`Memory/builder/${WORK}.md`, hashOfFact('Uses tabs'), 'you')
+  // The turn read its notes before the person's forgetting was through.
+  const [turn] = await Promise.all([engine.turn(), gone])
+  expect(turn).toMatchObject({ status: 'completed' })
+  expect(new Set(engine.requests.map(({ system }) => system.includes('Uses tabs'))).size).toBe(1)
+  expect(answersIn(engine.requests[1]!)[0]).toMatch(/^There is no such line/)
   await engine.turn()
   expect(engine.requests[2]!.system).not.toContain('# Memory')
 })
 
 test('no argument names another agent, and another agent’s note can’t be forgotten', async () => {
   const world = copyOf()
-  const other = ofPerson(world.db, 'reviewer', 'Reads slowly')
-  const mine = ofPerson(world.db, 'builder', 'Uses tabs')
+  await ofPerson(world, 'reviewer', 'Reads slowly')
+  await ofPerson(world, 'builder', 'Uses tabs')
+  const other = { note: WORK, text: 'Reads slowly' }
   await fc.assert(
     fc.asyncProperty(
       fc.constantFrom('agentId', 'agent_id', 'runId', 'by', '__proto__x'),
@@ -95,8 +99,10 @@ test('no argument names another agent, and another agent’s note can’t be for
           world,
           once(
             ['remember', { text: 'Mine', about: 'work', [field]: who }],
-            ['forget', { id: other, [field]: who }],
-            ['forget', { id: other }],
+            ['forget', { ...other, [field]: who }],
+            ['forget', other],
+            ['forget', { ...other, note: `../${who}/${WORK}` }],
+            ['recall', { note: `../${who}/${WORK}` }],
           ),
         )
         await engine.turn()
@@ -104,17 +110,23 @@ test('no argument names another agent, and another agent’s note can’t be for
         expect(answers.slice(0, 2)).toEqual(
           Array(2).fill('The arguments hold a field that this tool does not have.'),
         )
-        expect(answers[2]).toBe('There is no such note.')
-        expect(texts(world.db, 'reviewer')).toEqual(['Reads slowly'])
-        expect(texts(world.db)).toEqual(['Uses tabs'])
+        expect(answers.slice(2)).toEqual([
+          ...Array(2).fill('There is no such line in that note.'),
+          'You have no such note.',
+        ])
+        expect(await factsIn(world, 'reviewer')).toEqual(['Reads slowly'])
+        expect(await factsIn(world)).toEqual(['Uses tabs'])
       },
     ),
     { numRuns: 8 },
   )
-  const engine = memoryEngine(world, once(['forget', { id: mine }]))
+  const engine = memoryEngine(
+    world,
+    once(['forget', { note: 'about its work', text: 'Uses tabs' }]),
+  )
   await engine.turn()
   expect(answersIn(engine.requests[1]!)).toEqual(['Forgotten.'])
-  expect(texts(world.db)).toEqual([])
+  expect(await factsIn(world)).toEqual([])
 })
 
 const source = (kind?: string, triggerId = 'x') =>
@@ -162,8 +174,10 @@ test('in a job a trigger started, and for a helper, there is no such tool: a cal
         })
         await engine.turn()
         const allowed = inside && !helper
-        expect(names(engine.requests[0]!.tools)).toEqual(allowed ? ['remember', 'forget'] : [])
-        expect(texts(world.db)).toEqual(allowed ? [text] : [])
+        expect(names(engine.requests[0]!.tools)).toEqual(
+          allowed ? ['remember', 'forget', 'recall'] : helper ? [] : ['recall'],
+        )
+        expect(await factsIn(world)).toEqual(allowed ? [text] : [])
         if (!allowed) {
           expect(answersIn(engine.requests[1]!)[0]).toBe('There is no tool with this name.')
           expect(rows(world.db, 'SELECT * FROM score_tool_runs')).toEqual([])
@@ -182,7 +196,7 @@ test('a job that becomes one of a trigger after the tools were offered: the writ
   })
   await engine.turn()
   expect(answersIn(engine.requests[1]!)).toEqual(['Memory can’t be written in this chat.'])
-  expect(texts(world.db)).toEqual([])
+  expect(await factsIn(world)).toEqual([])
 })
 
 test('ten writes in a turn, forgetting included; what was refused doesn’t count', async () => {
@@ -196,14 +210,14 @@ test('ten writes in a turn, forgetting included; what was refused doesn’t coun
   const answers = answersIn(engine.requests[1]!)
   expect(answers[3]).toBe('A note needs a text.')
   expect(answers.filter((text) => text.startsWith('Noted'))).toHaveLength(10)
-  expect(answers.at(-1)).toMatch(/^Only 10 notes/)
-  expect(texts(world.db)).toHaveLength(10)
+  expect(answers.at(-1)).toMatch(/^Only 10 facts/)
+  expect(await factsIn(world)).toHaveLength(10)
   const next = memoryEngine(world, once(['remember', { text: 'late', about: 'work' }]))
   await next.turn()
-  expect(texts(world.db)).toContain('late')
+  expect(await factsIn(world)).toContain('late')
 })
 
-test('two chats of one agent write at the same moment: never more than sixty', async () => {
+test('two chats of one agent write at the same moment: never more than fits, and both facts whole', async () => {
   const world = copyOf()
   const { db } = world
   db.tx((sqlite) =>
@@ -213,18 +227,30 @@ test('two chats of one agent write at the same moment: never more than sixty', a
       AT,
     ),
   )
-  for (let n = 0; n < 59; n += 1) ofPerson(db, 'builder', `note ${n}`)
+  for (let n = 0; n < 4; n += 1) await ofPerson(world, 'builder', `${n} ${'x'.repeat(1990)}`)
   let count = 0
   const engine = memoryEngine(world, (request) =>
-    once(['remember', { text: `new ${(count += 1)}`, about: 'work' }])(request),
+    once(['remember', { text: `new ${(count += 1)} ${'y'.repeat(600)}`, about: 'work' }])(request),
   )
   await Promise.all([engine.turn(), engine.turn('builder', 'plans')])
   const answers = engine.requests.flatMap(answersIn).sort()
-  expect(answers).toEqual([
-    'Memory is full. Forget a note first.',
-    expect.stringMatching(/^Noted \(m-[0-9a-f]{12}\)\.$/),
-  ])
-  expect(texts(db)).toHaveLength(60)
+  expect(answers).toEqual([`Noted in “${WORK}”.`, expect.stringMatching(/^This doesn’t fit/)])
+  expect(await factsIn(world)).toHaveLength(5)
+})
+
+test('an agent’s own note: only its name is in the prompt, and `recall` reads it', async () => {
+  const world = copyOf()
+  const note = 'Release steps'
+  const first = memoryEngine(
+    world,
+    once(['remember', { text: 'Tag, then push', about: 'work', note }]),
+  )
+  await first.turn()
+  const second = memoryEngine(world, once(['recall', { note }], ['recall', { note: 'Nothing' }]))
+  await second.turn()
+  expect(second.requests[0]!.system).toContain(`- ${note}`)
+  expect(second.requests[0]!.system).not.toContain('Tag, then push')
+  expect(answersIn(second.requests[1]!)).toEqual(['- Tag, then push', 'You have no such note.'])
 })
 
 test('a key the model puts into a note is in no table and no log', async () => {
@@ -236,8 +262,8 @@ test('a key the model puts into a note is in no table and no log', async () => {
         once(['remember', { text: `The key is ${key} there`, about: 'work' }]),
       )
       await engine.turn()
-      expect(answersIn(engine.requests[1]!)[0]).toMatch(/^This looks like a key or password/)
-      expect(texts(world.db)).toEqual([])
+      expect(answersIn(engine.requests[1]!)[0]).toMatch(/^Keys and passwords are not kept/)
+      expect(await factsIn(world)).toEqual([])
       const tables = rows(world.db, "SELECT name FROM sqlite_schema WHERE type = 'table'")
       for (const { name } of tables)
         expect(

@@ -4,6 +4,8 @@ import { HttpError } from '../errors.ts'
 import { ProfileInventorySchema } from '../hermes/index.ts'
 import { readAgent, reconcileAgents, storeAgent } from './agents.ts'
 import { applyLifecycle } from './agent-lifecycle.ts'
+import { leaveFolder } from '../knowledge/memory/places.ts'
+import { deleteRowsOf } from './score-agents/memory-rows.ts'
 import type { ProfileOperationsRuntime } from './profiles-runtime.ts'
 import {
   AbandonedOperation,
@@ -43,6 +45,11 @@ export const runMethods = {
               operation.id,
               operation.targetName,
             )
+          // Whoever gets this name later reads none of its notes.
+          if (operation.kind === 'delete' && operation.state === 'completed') {
+            leaveFolder(sqlite, operation.targetName, now)
+            deleteRowsOf(sqlite, operation.targetName)
+          }
           const previous = readAgent(sqlite, operation.targetName)
           if (previous) {
             const agent = applyLifecycle(sqlite, previous)

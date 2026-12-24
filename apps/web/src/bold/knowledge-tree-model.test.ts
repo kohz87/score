@@ -2,6 +2,7 @@ import type { KnowledgeTree } from '@score/contract'
 import fc from 'fast-check'
 import { beforeEach, expect, test } from 'vitest'
 import { folderOf } from '../routes/knowledge/knowledge-paths.ts'
+import { isMemory } from '../routes/knowledge/memory/memory-places.ts'
 import {
   canMoveTo,
   foldersAbove,
@@ -34,8 +35,12 @@ const treeOf = fc
       }),
       { maxLength: 8, selector: (f) => `${f.folder}/${f.name}${f.note}` },
     ),
+    agents: fc.uniqueArray(fc.record({ name: part, left: fc.boolean() }), {
+      maxLength: 3,
+      selector: ({ name }) => name,
+    }),
   })
-  .map(({ folders, files }): KnowledgeTree => {
+  .map(({ folders, files, agents }): KnowledgeTree => {
     const all = new Set(folders.flatMap((folder) => [...foldersAbove(`${folder}/x`)]))
     for (const file of files) for (const above of foldersAbove(`${file.folder}/x`)) all.add(above)
     all.delete('')
@@ -52,15 +57,22 @@ const treeOf = fc
       documents: files
         .filter((f) => !f.note)
         .map((f) => ({ ...base(f), type: 'pdf' as const, size: 1, lastAuthor: null })),
+      memory: agents.map(({ name, left }) => ({ path: `Memory/${name}`, agentId: name, left })),
     } as KnowledgeTree
   })
+
+/** Its folders, and that of each agent, whether or not it has a note. */
+const foldersOf = (tree: KnowledgeTree) => {
+  const agents = tree.memory.filter(({ left }) => !left).map(({ path }) => path)
+  return new Set([...tree.folders, ...agents, ...(agents.length > 0 ? ['Memory'] : [])])
+}
 
 test('with every folder open each folder, note and file has one row, under its folder, counted (property-tested)', () => {
   fc.assert(
     fc.property(treeOf, (tree) => {
-      const rows = treeRows(tree, new Set(tree.folders))
+      const rows = treeRows(tree, foldersOf(tree))
       const files = [...tree.notes, ...tree.documents].map((item) => item.path)
-      expect(rows.map((row) => row.path).sort()).toEqual([...tree.folders, ...files].sort())
+      expect(rows.map((row) => row.path).sort()).toEqual([...foldersOf(tree), ...files].sort())
       rows.forEach((row, index) => {
         const parent = folderOf(row.path)
         expect(row.level).toBe(parent === '' ? 1 : parent.split('/').length + 1)
@@ -85,7 +97,7 @@ test('with every folder open each folder, note and file has one row, under its f
 test('a row is in sight exactly when every folder above it is open (property-tested)', () => {
   fc.assert(
     fc.property(treeOf, fc.array(folderPath), (tree, open) => {
-      const all = treeRows(tree, new Set(tree.folders)).map((row) => row.path)
+      const all = treeRows(tree, foldersOf(tree)).map((row) => row.path)
       const shown = treeRows(tree, new Set(open)).map((row) => row.path)
       expect(shown).toEqual(
         all.filter((path) => foldersAbove(path).every((folder) => open.includes(folder))),
@@ -130,12 +142,15 @@ test('the count of a tag is the number of notes that one press shows (property-t
   )
 })
 
-test('the newest note is the one that opens by itself (property-tested)', () => {
+test('the newest note opens by itself, one of an agent’s memory only when there is no other (property-tested)', () => {
   fc.assert(
     fc.property(treeOf, (tree) => {
       const open = tree.notes.find((note) => note.path === newestNote(tree))
       expect(open === undefined).toBe(tree.notes.length === 0)
-      for (const note of tree.notes) expect(note.mtime <= open!.mtime).toBe(true)
+      const shared = tree.notes.filter((note) => !isMemory(note.path))
+      if (open && shared.length > 0) expect(isMemory(open.path)).toBe(false)
+      for (const note of shared.length > 0 ? shared : tree.notes)
+        expect(note.mtime <= open!.mtime).toBe(true)
     }),
   )
 })
@@ -149,4 +164,18 @@ test('open folders come back as they were, and rubbish in the store opens none',
     localStorage.setItem('score.knowledge.open', rubbish)
     expect(readOpen()).toEqual(new Set())
   }
+})
+
+test('an agent’s folder goes by the name the agent has now', () => {
+  const tree = {
+    folders: [],
+    notes: [],
+    documents: [],
+    memory: [{ path: 'Memory/builder', agentId: 'builder', left: false }],
+  }
+  const rows = treeRows(tree, new Set(['Memory']), new Map([['Memory/builder', 'Mason']]))
+  expect(rows.map(({ path, name }) => [path, name])).toEqual([
+    ['Memory', 'Memory'],
+    ['Memory/builder', 'Mason'],
+  ])
 })

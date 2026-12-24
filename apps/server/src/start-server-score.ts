@@ -116,6 +116,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     agents: async () => db.read((sqlite) => scoreAgentDetails(sqlite, labelOf)),
     frozen,
     tools: engineTools,
+    memory: tools.memory,
     onError,
   })
   const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })

@@ -1,5 +1,6 @@
 import type { AgentDetail, AgentSummary } from '@score/contract'
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -16,6 +17,8 @@ import type { HermesPort } from '../../src/hermes/index.ts'
 import { registerAgentEngineRoutes } from '../../src/http/agent-engine.ts'
 import { registerScoreAgentRoutes } from '../../src/http/score-agents.ts'
 import type { LocalOffer } from '../../src/runtimes/score/sandbox/local-unit.ts'
+import { KnowledgeVault } from '../../src/knowledge/vault.ts'
+import { blankNote } from '../../src/runtimes/score/blank-note.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
@@ -40,6 +43,8 @@ export interface World {
   workspace: string
   /** Names of the methods called on the raw Hermes port. */
   hermesCalls: string[]
+  /** Only in a suite with Knowledge. */
+  vault: KnowledgeVault | undefined
   removed: string[]
   /** Whose screens were ended, in order. */
   ended: string[]
@@ -70,7 +75,7 @@ export function addProvider(id: string, label = id, removed = false): void {
     .run(id, label, at, at, removed ? at : null)
 }
 
-export function scoreAgentsSuite(): void {
+export function scoreAgentsSuite({ knowledge = false } = {}): void {
   beforeEach(async () => {
     const env = setup()
     const workspace = mkdtempSync(join(tmpdir(), 'score-agents-ws-'))
@@ -101,7 +106,20 @@ export function scoreAgentsSuite(): void {
       workspaceOf: () => null,
     } as Partial<ScoreEngine>)
     const port = enginePort({ port: raw, db: env.db, coding, score })
+    const vault = knowledge
+      ? new KnowledgeVault({
+          ...{ vault: join(workspace, 'vault'), stateDir: join(env.home, 'knowledge') },
+          ...{ db: env.db, watch: false, blank: blankNote, emit: () => undefined },
+          write: (apply) =>
+            env.ingest.submit({
+              ...{ source: 'knowledge', identity: randomUUID() },
+              apply: ({ sqlite }) => apply(sqlite),
+            }),
+        })
+      : undefined
+    await vault?.start()
     const app = buildApp({
+      ...(vault && { knowledge: vault }),
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: env.home }),
       logger: false,
       db: env.db,
@@ -146,6 +164,7 @@ export function scoreAgentsSuite(): void {
       cookie,
       workspace,
       hermesCalls,
+      vault,
       removed,
       ended,
       request: (method, url, payload, key) =>
@@ -165,6 +184,7 @@ export function scoreAgentsSuite(): void {
   afterEach(async () => {
     await coding.close()
     await world.app.close()
+    await world.vault?.close()
     await fake.stop()
     await world.env.ingest.close()
     world.env.db.close()

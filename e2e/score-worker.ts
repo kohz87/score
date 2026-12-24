@@ -43,7 +43,8 @@ export async function send(page: Page, text: string) {
   // On a phone Enter makes a new line.
   await page.getByRole('button', { name: /^Send/ }).first().click()
   expect((await sent).ok()).toBe(true)
-  await expect(messageWith(page, text)).toBeVisible()
+  // For a moment it can stand there twice: as sent, and as the server has it.
+  await expect(messageWith(page, text).first()).toBeVisible()
 }
 
 /** The one security password of this server. Whichever spec comes first sets it, and nothing is changed after that. */

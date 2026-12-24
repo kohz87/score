@@ -195,6 +195,7 @@ export const movePlanMethods = {
     if (rewritten.length > 0)
       await this.commit([...new Set(rewritten)], `Update links after moving ${from}`, author)
     this.options.db.tx((sqlite) => {
+      this.afterMemoryMove(sqlite, from, to)
       this.remove(sqlite, from)
       finishRight(sqlite, from, to)
     })

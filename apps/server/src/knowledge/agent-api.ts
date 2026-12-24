@@ -83,7 +83,7 @@ export class KnowledgeAgentApi {
   /** Throws unless the agent may change the note now. `gone` is the answer where it may not even know of it. */
   private mayEdit(agentId: string, rel: string, gone: () => HttpError): void {
     this.gate(agentId)
-    const access = this.vault.access(rel)
+    const access = this.vault.access(rel, agentId)
     if (access === 'none') throw gone()
     if (access === 'read')
       throw new HttpError(
@@ -161,18 +161,18 @@ export class KnowledgeAgentApi {
 
   search(agentId: string, query: string, limit: number): { items: KnowledgeSearchHit[] } {
     this.gate(agentId)
-    return { items: this.vault.search(query, Math.min(limit, 20), this.vault.hidden()) }
+    return { items: this.vault.search(query, Math.min(limit, 20), this.vault.hidden(agentId)) }
   }
 
   async read(agentId: string, path: string) {
     this.gate(agentId)
     const rel = parseVaultPath(path).join('/')
-    if (this.vault.access(rel) === 'none') throw this.missing(rel)
+    if (this.vault.access(rel, agentId) === 'none') throw this.missing(rel)
     if (isDocumentPath(path)) {
       // An uploaded file (PDF, DOCX, ...): its extracted text, bounded like a note.
       const document = await this.vault.docs.agentRead(path)
       // Asked again: the reading may have found out that this is a file somebody moved here.
-      if (this.vault.access(rel) === 'none') throw this.missing(rel)
+      if (this.vault.access(rel, agentId) === 'none') throw this.missing(rel)
       const cut = this.cut(document.body)
       return {
         path: document.path,
@@ -187,7 +187,7 @@ export class KnowledgeAgentApi {
       }
     }
     const note = await this.vault.readNote(path)
-    const hidden = this.vault.hidden()
+    const hidden = this.vault.hidden(agentId)
     if (hidden.isHidden(rel)) throw this.missing(rel)
     // Agents see `[image: alt, 240 KB]`, never the base64 (PLAN 6.8).
     const { body, truncated } = this.cut(agentBody(note, hidden))
@@ -200,7 +200,7 @@ export class KnowledgeAgentApi {
       kind: 'note' as const,
       notice: null,
       tags: note.tags,
-      mayEdit: this.vault.access(rel) === 'edit',
+      mayEdit: this.vault.access(rel, agentId) === 'edit',
     }
   }
 
@@ -218,7 +218,7 @@ export class KnowledgeAgentApi {
     const prefix = (folder ?? '').replace(/^\/+|\/+$/g, '')
     if (prefix.split('/').some((part) => part === '..' || part === '.git'))
       throw new HttpError(400, 'bad_path', 'That folder isn’t in Knowledge.')
-    const tree = visibleTree(await this.vault.tree(), this.vault.hidden())
+    const tree = visibleTree(await this.vault.tree(), this.vault.hidden(agentId))
     const inside = (path: string) =>
       prefix === '' || path === prefix || path.startsWith(`${prefix}/`)
     const folders = tree.folders.filter((path) => inside(path) && path !== prefix)
@@ -268,7 +268,7 @@ export class KnowledgeAgentApi {
       if (
         current?.etag === expectedEtag &&
         current &&
-        this.cut(agentBody(current, this.vault.hidden())).truncated
+        this.cut(agentBody(current, this.vault.hidden(agentId))).truncated
       )
         throw new HttpError(
           409,

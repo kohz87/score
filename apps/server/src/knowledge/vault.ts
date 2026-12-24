@@ -34,6 +34,7 @@ const KnowledgeVaultCore = class KnowledgeVault {
   /** Paths the watcher reported since the last scan. */
   private dirty = new Set<string>()
   private verifyNext = false
+  private writing: { rel: string; runId: string | null } | null = null
 
   constructor(private readonly options: VaultOptions) {
     this.root = path.resolve(options.vault)

@@ -81,7 +81,8 @@ const call = async (op: string, payload: object) => {
 test('through the bridge too: such words go into no memory, and mark the note they go into', async () => {
   expect(strangersReached(h.db.sqlite, { agentId: 'builder' })).toBe(false)
   expect((await call('read', { path: 'plain.md' })).body).not.toContain(STRANGERS_SAID)
-  expect((await call('write', { path: 'Memory/builder/a.md', body: 'x', expectedEtag: null })).status).toBe(200) // prettier-ignore
+  // RT.U2-13: nobody writes there from outside, strangers or not.
+  expect((await call('write', { path: 'Memory/builder/a.md', body: 'x', expectedEtag: null })).status).toBe(409) // prettier-ignore
 
   expect((await call('write', { path: 'tagged.md', body: 'x', expectedEtag: null })).status).toBe(200) // prettier-ignore
 
@@ -92,12 +93,12 @@ test('through the bridge too: such words go into no memory, and mark the note th
 
   for (const path of ['Memory/builder/b.md', 'memory/b.md']) {
     const write = await call('write', { path, body: 'x', expectedEtag: null })
-    expect([write.status, write.body]).toEqual([403, expect.stringContaining('strangers')])
-    expect((await call('append', { path, text: 'x' })).status).toBe(403)
+    expect([403, 409]).toContain(write.status)
+    expect([403, 404]).toContain((await call('append', { path, text: 'x' })).status)
   }
   // A tag is a word too.
   const tag = { add: ['launch'], remove: [] }
-  expect((await call('tag', { path: 'Memory/builder/a.md', ...tag })).status).toBe(403)
+  expect([403, 404]).toContain((await call('tag', { path: 'Memory/builder/a.md', ...tag })).status)
   expect((await call('tag', { path: 'tagged.md', ...tag })).status).toBe(200)
   expect((await call('append', { path: 'plain.md', text: 'and launch' })).status).toBe(200)
   expect((await call('write', { path: 'new.md', body: 'launch', expectedEtag: null })).status).toBe(200) // prettier-ignore

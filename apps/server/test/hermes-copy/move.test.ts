@@ -5,7 +5,7 @@ import { readAgent } from '../../src/domain/agents.ts'
 import { moveFromHermes } from '../../src/domain/hermes-copy/apply.ts'
 import { openMove } from '../../src/domain/hermes-copy/moved-rows.ts'
 import { jobsOf } from '../../src/domain/repeating/store.ts'
-import { notesOf } from '../../src/domain/score-agents/memory.ts'
+import { rowsOf } from '../../src/domain/score-agents/memory-rows.ts'
 import {
   getScoreAgent,
   profileTexts,
@@ -54,9 +54,9 @@ test('a move makes what was ticked, with the strictest rights, and nobody else g
     })
     const { persona, instructions } = profileTexts(sqlite, 'lead')
     expect([persona.text, instructions.text]).toEqual(['You are calm.', 'Write short notes.'])
-    expect(notesOf(sqlite, 'lead').map(({ text, source }) => [source, text])).toEqual([
-      ['Agent notes', 'Releases are on Monday.'],
-      ['About you', 'Likes short answers.'],
+    expect(rowsOf(sqlite, 'lead').map(({ id, text }) => [id[0], text])).toEqual([
+      ['m', 'Releases are on Monday.'],
+      ['u', 'Likes short answers.'],
     ])
     expect(getSkill(sqlite, 'research')!.agents).toEqual(['lead'])
     expect(getSkill(sqlite, 'review')).toBeNull()
@@ -247,7 +247,7 @@ test('the way back says what Hermes doesn’t know, and a second move offers it'
     await move('lead')
     expect(profileTexts(sqlite, 'lead').persona).toEqual({ text: 'You are calm.', revision: 3 })
     expect(back('lead').changed.back!.texts).toEqual([])
-    expect(notesOf(sqlite, 'lead')).toHaveLength(2)
+    expect(rowsOf(sqlite, 'lead')).toHaveLength(2)
     expect(skillNamesOf(sqlite, 'lead')).toEqual(['research', 'review'])
     expect(jobsOf(sqlite, 'lead')).toHaveLength(1)
   })
@@ -318,7 +318,7 @@ test('60 notes, 20 skills and 20 jobs move in one go', async () => {
     const start = performance.now()
     await moveFromHermes(deps, 'lead', request)
     console.info(`move: ${Math.round(performance.now() - start)} ms`)
-    expect(notesOf(db.sqlite, 'lead')).toHaveLength(60)
+    expect(rowsOf(db.sqlite, 'lead')).toHaveLength(60)
     expect(skillNamesOf(db.sqlite, 'lead')).toHaveLength(20)
     expect(jobsOf(db.sqlite, 'lead')).toHaveLength(20)
   })

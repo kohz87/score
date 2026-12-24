@@ -151,6 +151,26 @@ const fixtures: Record<string, unknown> = {
   '/api/agents': agents,
   '/api/agents/builder': hermes,
   '/api/agents/coder': codingDetail,
+  '/api/agents/coder/memory-folder': {
+    agentId: 'coder',
+    state: 'ready',
+    kept: 'program',
+    folder: 'Memory/coder',
+    used: 1240,
+    room: 9200,
+    notes: [
+      {
+        path: 'Memory/coder/About its work.md',
+        name: 'About its work',
+        reads: 'always',
+        inPrompt: true,
+        problem: null,
+        chat: null,
+      },
+    ],
+    suggestions: [],
+    waiting: 0,
+  },
   '/api/agents/coder/todos': null,
   // The coding page shows these on its face now (decision 180), so the shot has them loaded.
   '/api/agents/coder/subagents': {

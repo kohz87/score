@@ -117,7 +117,7 @@ export function DocumentWorkspace({
     <div className="kn-note">
       <section className="kn-note-main kn-doc" aria-label="File">
         <header className="kn-note-head">
-          <NoteTitle path={path} title={name} />
+          <NoteTitle path={path} title={name} agents={agents} />
           <p className="kn-status">
             {TYPE_LABEL[doc.type]} · {formatBytes(doc.size)}
           </p>
@@ -162,6 +162,7 @@ export function DocumentWorkspace({
           tags={null}
           access={doc.access}
           agentAccess={agentAccess}
+          agents={agents}
           changed={<EditedBy author={doc.lastAuthor} mtime={doc.mtime} agents={agents} />}
           onFolder={onFolder}
         >

@@ -1,7 +1,8 @@
-import type { KnowledgeTree as Tree } from '@score/contract'
+import type { AgentSummary, KnowledgeTree as Tree } from '@score/contract'
 import { useRef } from 'react'
 import { ACCEPT_FILES } from '../routes/knowledge/knowledge-files.ts'
 import { KnowledgeMenu } from '../routes/knowledge/KnowledgeMenu.tsx'
+import { isMemory, MEMORY, placeLabel, readerOf } from '../routes/knowledge/memory/memory-places.ts'
 import type { useKnowledgeTree, useSearch } from '../routes/knowledge/knowledge-queries.ts'
 import { PlusIcon, SearchIcon, UploadIcon } from './BoldIcons.tsx'
 import { SearchResults } from './BoldLibrarySearchResults.tsx'
@@ -18,6 +19,7 @@ const INBOX = /^inbox$/i
 /** The page's one list column: search, the ways to add something, the tree of folders, and the tags. */
 export function BoldLibraryNav({
   active,
+  agents,
   debounced,
   drag,
   flowBusy,
@@ -41,6 +43,7 @@ export function BoldLibraryNav({
 }: {
   /** The open note or file; null while the Files view is on. */
   active: string | null
+  agents: readonly AgentSummary[]
   debounced: string
   drag: TreeDrag
   flowBusy: boolean
@@ -66,7 +69,10 @@ export function BoldLibraryNav({
   tree: ReturnType<typeof useKnowledgeTree>
 }) {
   const uploadInput = useRef<HTMLInputElement>(null)
-  const where = folder === '' ? '' : ` in ${folder}`
+  // Score keeps the folders of Memory: only notes go there, and only into the folder of an agent.
+  const forNotes = folder === MEMORY ? '' : folder
+  const forFiles = isMemory(folder) ? '' : folder
+  const where = (place: string) => (place === '' ? '' : ` in ${place}`)
   const newNote = (parent: string) => onDialog({ kind: 'new', initial: parent ? `${parent}/` : '' })
   const menuOf = (row: FolderRow, data: Tree) => {
     const notes = data.notes.filter((note) => note.path.startsWith(`${row.path}/`)).length
@@ -75,6 +81,20 @@ export function BoldLibraryNav({
       notes > 0 && `${notes} ${notes === 1 ? 'note' : 'notes'}`,
       files > 0 && `${files} ${files === 1 ? 'file' : 'files'}`,
     ].filter(Boolean)
+    const exports = {
+      label: 'Export…',
+      onPick: () => onExport({ request: { folder: row.path }, heading: `Export ${row.name}` }),
+    }
+    if (isMemory(row.path)) {
+      const reader = readerOf(data, agents, row.path)
+      const keeps = reader ? reader.name : 'what agents remember'
+      const said = `Score keeps this folder for ${keeps}. It can’t be renamed or deleted.`
+      return [
+        ...(reader ? [{ label: 'New note inside…', onPick: () => newNote(row.path) }] : []),
+        ...(row.count > 0 ? [exports] : []),
+        { label: said, said: true as const },
+      ]
+    }
     return [
       { label: 'New note inside…', onPick: () => newNote(row.path) },
       {
@@ -83,10 +103,7 @@ export function BoldLibraryNav({
       },
       { label: 'Rename…', onPick: () => onDialog({ kind: 'folder-move', path: row.path }) },
       { label: 'Move to…', onPick: () => onDialog({ kind: 'folder-move', path: row.path }) },
-      {
-        label: 'Export…',
-        onPick: () => onExport({ request: { folder: row.path }, heading: `Export ${row.name}` }),
-      },
+      exports,
       {
         label:
           what.length > 0 && !INBOX.test(row.path)
@@ -112,13 +129,17 @@ export function BoldLibraryNav({
         />
       </label>
       <div className="bold-library-tools">
-        <button type="button" aria-label={`New note${where}`} onClick={() => newNote(folder)}>
+        <button
+          type="button"
+          aria-label={`New note${where(forNotes)}`}
+          onClick={() => newNote(forNotes)}
+        >
           <PlusIcon size={14} /> Note
         </button>
         <button
           type="button"
-          aria-label={`New folder${where}`}
-          onClick={() => onDialog({ kind: 'folder', parent: folder, fromNav: true })}
+          aria-label={`New folder${where(forFiles)}`}
+          onClick={() => onDialog({ kind: 'folder', parent: forFiles, fromNav: true })}
         >
           <PlusIcon size={14} /> Folder
         </button>
@@ -132,12 +153,12 @@ export function BoldLibraryNav({
           onChange={(event) => {
             const files = [...(event.target.files ?? [])]
             event.target.value = ''
-            onUpload(files, folder)
+            onUpload(files, forFiles)
           }}
         />
         <button
           type="button"
-          aria-label={flowBusy ? 'Uploading files' : `Add file${where}`}
+          aria-label={flowBusy ? 'Uploading files' : `Add file${where(forFiles)}`}
           disabled={flowBusy}
           onClick={() => uploadInput.current?.click()}
         >
@@ -170,6 +191,7 @@ export function BoldLibraryNav({
             notes={tree.data?.notes ?? []}
             tag={tag}
             active={active}
+            place={(at) => placeLabel(tree.data, agents, at)}
             onOpen={onOpen}
             onClear={() => onTag(null)}
           />
@@ -183,6 +205,7 @@ export function BoldLibraryNav({
             {tree.data && (
               <KnowledgeTree
                 tree={tree.data}
+                agents={agents}
                 folders={folders}
                 folder={folder}
                 active={active}
@@ -191,6 +214,7 @@ export function BoldLibraryNav({
                 onFolder={onFolder}
                 onOpen={onOpen}
                 onRename={(row) =>
+                  !(row.kind === 'folder' && isMemory(row.path)) &&
                   onDialog({ kind: row.kind === 'folder' ? 'folder-move' : 'move', path: row.path })
                 }
               />

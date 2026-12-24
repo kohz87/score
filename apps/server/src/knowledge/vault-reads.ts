@@ -4,6 +4,9 @@ import { tagsOfFrontmatter } from '@score/contract'
 import type { KnowledgeCommit, KnowledgeInfo, KnowledgeNote, KnowledgeTree } from '@score/contract'
 import { authorFromColumn, etagOf, hashContent, parseNote, parseNotePath } from './note.ts'
 import { HttpError } from '../errors.ts'
+import { allFolders, claimMissing, isMemory } from './memory/places.ts'
+import { summaryPlace } from './memory/vault-history.ts'
+import { historyOf, versionText } from './memory/versions.ts'
 import { readAgentAccess, readRights } from './rights.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
 
@@ -75,12 +78,15 @@ export const readMethods = {
 
   async tree(this: VaultRuntime): Promise<KnowledgeTree> {
     const { folders } = await this.walk()
-    const { notes, rights, tags } = this.options.db.read((sqlite) => ({
+    this.options.db.tx((sqlite) => claimMissing(sqlite, this.root))
+    const { notes, rights, tags, memory } = this.options.db.read((sqlite) => ({
       notes: this.noteRows(sqlite),
       rights: readRights(sqlite),
       tags: tagsByPath(sqlite),
+      memory: allFolders(sqlite),
     }))
     return {
+      memory,
       folders,
       documents: this.docs.list(),
       notes: notes.map((row) => ({
@@ -97,7 +103,12 @@ export const readMethods = {
   async readNote(this: VaultRuntime, input: string): Promise<KnowledgeNote> {
     const rel = parseNotePath(input)
     const { abs, stat } = await this.lookup(rel.split('/'))
-    if (!stat) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
+    if (!stat) {
+      // An old chat links to its summary where it was.
+      const place = summaryPlace(rel)
+      if (place !== null) return this.readNote(place)
+      throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
+    }
     let raw = await this.readRaw(abs, stat)
     let hash = hashContent(raw)
     let mtimeMs = stat.mtimeMs
@@ -154,6 +165,7 @@ export const readMethods = {
 
   async history(this: VaultRuntime, input: string): Promise<KnowledgeCommit[]> {
     const rel = parseNotePath(input)
+    if (isMemory(rel)) return this.options.db.read((sqlite) => historyOf(sqlite, rel))
     const items = await this.serial(() => this.git.history(rel))
     return items.map((item) => ({
       commit: item.commit,
@@ -169,7 +181,9 @@ export const readMethods = {
     commit: string,
   ): Promise<{ commit: string; body: string }> {
     const rel = parseNotePath(input)
-    const raw = await this.serial(() => this.git.version(rel, commit))
+    const raw = isMemory(rel)
+      ? this.options.db.read((sqlite) => versionText(sqlite, rel, commit))
+      : await this.serial(() => this.git.version(rel, commit))
     if (raw === null) throw new HttpError(404, 'not_found', 'Couldn’t find that version.')
     return { commit, body: parseNote(raw).body }
   },

@@ -63,8 +63,16 @@ export const lifecycleMethods = {
           message: 'Create vault',
           author: 'you',
         })
+      // Before the folder is looked at: what is being forgotten must not come back.
+      await this.finishForgets()
+      await this.untrackMemory().catch((error: unknown) =>
+        this.options.log?.warn({ err: error }, 'Couldn’t take memory out of the Git history yet'),
+      )
       this.fillTags()
       await this.scan(false)
+      await this.tidySummaries().catch((error: unknown) =>
+        this.options.log?.warn({ err: error }, 'Couldn’t tidy the chat summaries yet'),
+      )
       await this.docs
         .reconcileHistory()
         .catch((error: unknown) =>
@@ -72,12 +80,16 @@ export const lifecycleMethods = {
         )
       await this.fillAuthors()
     })
+    await this.moveRows()
     if (this.options.watch !== false) this.startWatching()
     this.interval = setInterval(
       () =>
-        void this.serial(() => this.scan(true, true)).catch((error: unknown) =>
-          this.logScan(error),
-        ),
+        void this.serial(async () => {
+          await this.finishForgets()
+          await this.scan(true, true)
+        })
+          .then(() => this.moveRows())
+          .catch((error: unknown) => this.logScan(error)),
       this.options.scanIntervalMs ?? 5 * 60_000,
     )
     this.interval.unref()

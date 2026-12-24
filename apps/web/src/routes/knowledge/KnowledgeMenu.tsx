@@ -12,6 +12,8 @@ export type KnowledgeMenuItem = {
   bad?: boolean
   /** A download is a link, so the browser saves the file itself. */
   href?: string
+  /** Only says something: why the rest isn't here. */
+  said?: true
   onPick?: () => void
 }
 
@@ -122,7 +124,17 @@ export function KnowledgeMenu({
             {head}
           </span>
           {items.map((item) =>
-            item.href ? (
+            item.said ? (
+              <span
+                key={item.label}
+                className="bold-knowledge-menu-said"
+                role="menuitem"
+                aria-disabled="true"
+                tabIndex={-1}
+              >
+                {item.label}
+              </span>
+            ) : item.href ? (
               <a
                 key={item.label}
                 className="mi"

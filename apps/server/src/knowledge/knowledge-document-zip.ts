@@ -8,6 +8,7 @@ import type {
   KnowledgeZipPreview,
 } from '@score/contract'
 import { HttpError } from '../errors.ts'
+import { assertNoMemory } from './memory/places.ts'
 import { bytesMatch } from './doc-types.ts'
 import { runWorker, ZIP_LIMITS, ZIP_TIMEOUT_MS, zipFailure } from './extract.ts'
 import { KnowledgeDocumentFiles } from './knowledge-document-files.ts'
@@ -49,6 +50,7 @@ export class KnowledgeDocumentZip extends KnowledgeDocumentFiles {
     if (!bytesMatch('zip', zipBytes))
       throw new HttpError(415, 'unsupported_type', 'That isn’t a zip file.')
     const folder = cleanSegments(folderInput).join('/')
+    assertNoMemory(folder)
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'score-unzip-'))
     try {
       const zipFile = path.join(scratch, 'input.zip')

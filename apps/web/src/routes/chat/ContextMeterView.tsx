@@ -299,6 +299,16 @@ export function MeterView({
               )}
               {compaction.memoryHeld &&
                 ' No memory note was saved: this chat holds mail, events or other text of strangers.'}
+              {compaction.memorySuggested && (
+                <>
+                  {' '}
+                  {name} read the web in this chat, so its summary waits for you with{' '}
+                  <Link to={`/b/agents/${encodeURIComponent(agentId)}#agent-memory`}>
+                    what it remembers
+                  </Link>
+                  .
+                </>
+              )}
             </p>
           )}
           {error && (

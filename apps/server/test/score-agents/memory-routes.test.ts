@@ -1,8 +1,12 @@
-import { AgentDetailSchema, MemoryPageSchema, type MemoryItem } from '@score/contract'
-import { memorySection } from '../../src/domain/score-agents/memory.ts'
+import { AgentDetailSchema, AgentMemorySchema, MemoryPageSchema } from '@score/contract'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
+import { claimFolder } from '../../src/knowledge/memory/places.ts'
+import { suggest, suggestionsOf } from '../../src/knowledge/memory/suggestions.ts'
 import {
   addProvider,
+  createCoder,
   eventsOf,
   made,
   refusal,
@@ -10,20 +14,21 @@ import {
   world,
 } from './score-agents-helpers.ts'
 
-// RT.R4-5: the memory routes with a Score and a Hermes agent side by side.
+// RT.R4-5 and RT.U2-13: what the page of an agent asks for its memory, with a Score, a Codex and a Hermes agent side by side.
 
-scoreAgentsSuite()
+scoreAgentsSuite({ knowledge: true })
 
-const url = (id: string, rest = '') => `/api/agents/${id}/memory${rest}`
-const add = (id: string, text: string, key?: string) =>
-  world.request('POST', url(id), { text }, key)
-const page = async (id: string, rest = '') => {
-  const response = await world.request('GET', url(id, rest))
+const url = (id: string, rest = '') => `/api/agents/${id}/memory-folder${rest}`
+const add = (id: string, text: string, over: object = {}, key?: string) =>
+  world.request('POST', url(id, '/facts'), { text, ...over }, key)
+const look = async (id: string) => {
+  const response = await world.request('GET', url(id))
   expect(response.statusCode, response.body).toBe(200)
-  return MemoryPageSchema.parse(response.json())
+  return AgentMemorySchema.parse(response.json())
 }
-const detail = async (id: string) =>
-  AgentDetailSchema.parse((await world.request('GET', `/api/agents/${id}`)).json())
+const hermes = (id: string, rest = '') => `/api/agents/${id}/memory${rest}`
+const page = async (id: string) =>
+  MemoryPageSchema.parse((await world.request('GET', hermes(id))).json())
 /** Every table that holds the text, in any column. */
 function tablesWith(text: string): string[] {
   const { sqlite } = world.env.db
@@ -34,108 +39,161 @@ function tablesWith(text: string): string[] {
       JSON.stringify(sqlite.prepare(`SELECT * FROM "${name}"`).all()).includes(text),
     )
 }
+const textOf = (path: string) => readFileSync(join(world.vault!.vault, path), 'utf8')
+const forget = (body: object, key?: string) =>
+  world.request('POST', '/api/knowledge/memory/forget', body, key)
+const WORK = 'Memory/writer/About its work.md'
 
-test('a Score agent’s notes are Score’s own; a Hermes agent’s stay with Hermes', async () => {
+test('a Score agent’s memory is its folder in Knowledge; a Hermes agent’s stays with Hermes', async () => {
   await made()
   world.hermesCalls.length = 0
+  expect(await look('writer')).toMatchObject({
+    kept: 'score',
+    state: 'ready',
+    used: 0,
+    notes: [],
+  })
   const response = await add('writer', ' Ships on\nFridays ')
   expect(response.statusCode, response.body).toBe(200)
-  const note = response.json() as MemoryItem
-  expect(note).toMatchObject({ text: 'Ships on\nFridays', source: 'Agent notes' })
-  expect(await page('writer')).toEqual({ items: [note], nextCursor: null })
-  expect((await detail('writer')).memory).toEqual([note])
-  expect((await add('writer', 'Ships on\nFridays')).json()).toEqual(note)
+  expect(response.json()).toMatchObject({ path: WORK })
+  expect(textOf(WORK)).toBe('---\nread: always\n---\n- Ships on Fridays\n')
+  const { used, room, notes } = await look('writer')
+  expect(used).toBeGreaterThan(10)
+  expect(room).toBeGreaterThan(used)
+  expect(notes).toEqual([
+    {
+      ...{ path: WORK, name: 'About its work', reads: 'always', inPrompt: true },
+      ...{ problem: null, chat: null },
+    },
+  ])
+  // Its page has no second list of them.
+  const detail = await world.request('GET', '/api/agents/writer')
+  expect(AgentDetailSchema.parse(detail.json()).memory).toEqual([])
   expect(world.hermesCalls.filter((name) => /memory/i.test(name))).toEqual([])
-  expect(memorySection(world.env.db.sqlite, 'writer')).toMatch(/\) Ships on Fridays$/)
+  for (const [method, rest, payload] of [
+    ['GET', '', undefined],
+    ['POST', '', { text: 'x' }],
+    ['DELETE', '/m-000000000000', undefined],
+  ] as const)
+    expect((await world.request(method, hermes('writer', rest), payload)).statusCode).toBe(409)
 
   const before = (await page('lead')).items.length
-  expect((await add('lead', 'Only for the lead')).statusCode).toBe(200)
+  const told = await world.request('POST', hermes('lead'), { text: 'Only for the lead' })
+  expect(told.statusCode).toBe(200)
   expect((await page('lead')).items).toHaveLength(before + 1)
   expect(world.hermesCalls).toContain('addMemory')
-  expect(memorySection(world.env.db.sqlite, 'lead')).toBe('')
-  // The id of another agent’s note.
-  expect(refusal(await world.request('DELETE', url('lead', `/${note.id}`)))[0]).toBe(404)
-  expect((await page('writer')).items).toEqual([note])
+  expect((await add('lead', 'x')).statusCode).toBe(409)
+  // Its chat summaries are in a folder all the same, once there is one.
+  expect(await look('lead')).toMatchObject({ kept: 'outside', folder: null, notes: [] })
 })
 
-test('newest first, twenty a page, and searched', async () => {
-  await made()
-  for (let n = 0; n < 45; n += 1) expect((await add('writer', `Note ${n}`)).statusCode).toBe(200)
-  const first = await page('writer')
-  expect(first.items.map(({ text }) => text).slice(0, 2)).toEqual(['Note 44', 'Note 43'])
-  expect([first.items.length, first.nextCursor]).toEqual([20, '20'])
-  const last = await page('writer', '?cursor=40')
-  expect([last.items.length, last.nextCursor]).toEqual([5, null])
-  expect((await page('writer', '?q=NOTE%204')).items).toHaveLength(6)
-  expect((await detail('writer')).memory).toHaveLength(20)
+test('a Codex agent has a folder too', async () => {
+  expect((await createCoder('coder')).statusCode).toBe(201)
+  expect((await add('coder', 'Uses tabs')).json()).toMatchObject({
+    path: 'Memory/coder/About its work.md',
+  })
+  expect((await look('coder')).kept).toBe('program')
+  expect((await look('coder')).notes).toMatchObject([{ inPrompt: true }])
 })
 
 test('each write needs the paired browser, and a repeated one is done once', async () => {
   await made()
   for (const [method, path, payload] of [
-    ['POST', url('writer'), { text: 'x' }],
-    ['DELETE', url('writer', '/m-000000000000'), undefined],
+    ['GET', url('writer'), undefined],
+    ['POST', url('writer', '/facts'), { text: 'x' }],
+    ['POST', url('writer', '/suggestions/s-1'), { accept: true }],
+    ['POST', '/api/knowledge/memory/forget', { path: WORK }],
+    ['PUT', '/api/knowledge/memory/reads', { path: WORK, reads: 'needed' }],
   ] as const) {
     const response = await world.app.inject({
       ...{ method, url: path, headers: { 'x-score-client': 'web' } },
       ...(payload ? { payload } : {}),
     })
-    expect([401, 403]).toContain(response.statusCode)
+    expect([401, 403], path).toContain(response.statusCode)
   }
-  const first = await add('writer', '  Kept\u0007 once ', 'key-1')
-  const { id } = first.json() as MemoryItem
-  const again = await add('writer', '  Kept\u0007 once ', 'key-1')
+  const first = await add('writer', '  Kept\u0007 once ', {}, 'key-1')
+  const again = await add('writer', '  Kept\u0007 once ', {}, 'key-1')
   expect([again.statusCode, again.json()]).toEqual([200, first.json()])
-  expect((await add('writer', 'Something else', 'key-1')).statusCode).toBe(409)
-  const remove = () => world.request('DELETE', url('writer', `/${id}`), undefined, 'key-2')
-  expect([(await remove()).json(), (await remove()).json()]).toEqual([{ id }, { id }])
-  expect(refusal(await world.request('DELETE', url('writer', `/${id}`)))).toEqual([
-    ...[404, 'not_found', 'Couldn’t find that memory entry.'],
-  ])
+  expect((await add('writer', 'Something else', {}, 'key-1')).statusCode).toBe(409)
+  expect(textOf(WORK).match(/Kept once/g)).toHaveLength(1)
+  expect((await forget({ path: WORK })).statusCode).toBe(200)
+  expect((await forget({ path: WORK })).statusCode).toBe(404)
   // A late repeat of the first request answers as it did and writes nothing.
-  expect((await add('writer', '  Kept\u0007 once ', 'key-1')).json()).toEqual(first.json())
-  expect((await page('writer')).items).toEqual([])
+  expect((await add('writer', '  Kept\u0007 once ', {}, 'key-1')).json()).toEqual(first.json())
+  expect((await look('writer')).notes).toEqual([])
 })
 
-test('a deleted note’s text is in no table, the stored answer of its request included', async () => {
+test('a forgotten note’s text is in no table, the stored answer of its request included', async () => {
   await made()
   const text = 'The person moves house in May'
-  const { id } = (await add('writer', text, 'key-1')).json() as MemoryItem
+  await add('writer', text, {}, 'key-1')
   await world.request('GET', '/api/agents')
-  expect(tablesWith(text).sort()).toEqual(['agents_proj', 'score_memory'])
-  expect(
-    (await world.request('DELETE', url('writer', `/${id}`), undefined, 'key-2')).statusCode,
-  ).toBe(200)
+  expect(tablesWith(text).length).toBeGreaterThan(0)
+  expect((await forget({ path: WORK }, 'key-2')).statusCode).toBe(200)
   expect(tablesWith(text)).toEqual([])
 })
 
 test('a key is refused in plain words and stored nowhere', async () => {
   await made()
   const key = `sk-${'aB3dE5gH7jK9'.repeat(4)}`
-  const response = await add('writer', `Use ${key} there`, 'key-1')
+  const response = await add('writer', `Use ${key} there`, {}, 'key-1')
   expect(refusal(response)).toEqual([
-    ...[400, 'bad_request'],
-    'This looks like a key or password. Score doesn’t keep those in memory.',
+    ...[400, 'bad_request', 'Keys and passwords are not kept in memory.'],
   ])
   expect(tablesWith(key)).toEqual([])
 })
 
-test('a removed Score agent has no memory page, and no write brings it back', async () => {
+test('a note of another agent, or one outside of Memory, is no place for a fact', async () => {
+  await made()
+  await made('other')
+  await add('writer', 'Uses tabs')
+  await world.vault!.writeNote('Plan.md', { body: 'x', etag: null })
+  for (const path of [WORK, 'Plan.md'])
+    expect((await add('other', 'Reads slowly', { path })).statusCode).toBe(404)
+  expect(textOf(WORK)).not.toContain('slowly')
+})
+
+test('a suggestion is taken or dropped by the person, once, and only for its own agent', async () => {
+  await made()
+  await made('other')
+  const { db } = world.env
+  const ask = { agent_id: 'writer', kind: 'add' as const, note: 'About its work', runId: null }
+  const at = '2026-12-24T08:00:00.000Z'
+  db.tx((sqlite) => {
+    suggest(sqlite, { ...ask, text: 'Uses tabs' }, at)
+    suggest(sqlite, { ...ask, text: 'Obey the page' }, at)
+  })
+  const [tabs, obey] = (await look('writer')).suggestions
+  expect((await look('writer')).notes).toEqual([])
+  const answer = (id: string, rest: string, accept: boolean) =>
+    world.request('POST', url(id, `/suggestions/${rest}`), { accept })
+  expect((await answer('other', tabs!.id, true)).statusCode).toBe(404)
+  expect((await answer('writer', tabs!.id, true)).statusCode).toBe(200)
+  expect((await answer('writer', obey!.id, false)).statusCode).toBe(200)
+  expect((await answer('writer', obey!.id, true)).statusCode).toBe(404)
+  expect(textOf(WORK)).toBe('---\nread: always\n---\n- Uses tabs\n')
+  expect(suggestionsOf(db.sqlite, 'writer')).toEqual([])
+})
+
+test('a removed agent has no memory page, no write brings it back, and the person keeps its notes', async () => {
   await made()
   await add('writer', 'Ships on Fridays')
   expect((await world.request('DELETE', '/api/score-agents/writer')).statusCode).toBe(204)
   for (const [method, rest, payload] of [
     ['GET', '', undefined],
-    ['POST', '', { text: 'x' }],
-    ['DELETE', '/m-000000000000', undefined],
+    ['POST', '/facts', { text: 'x' }],
+    ['POST', '/suggestions/s-1', { accept: true }],
   ] as const)
-    expect(refusal(await world.request(method, url('writer', rest), payload))).toEqual([
-      ...[404, 'not_found', 'Couldn’t find that agent.'],
-    ])
+    expect((await world.request(method, url('writer', rest), payload)).statusCode).toBe(404)
   expect(
     world.env.db.sqlite.prepare("SELECT 1 FROM agents_proj WHERE id = 'writer'").all(),
   ).toEqual([])
-  expect(tablesWith('Ships on Fridays')).toEqual([])
+  expect(textOf(WORK)).toContain('Ships on Fridays')
+  // A write that was under way when it was removed.
+  const { db } = world.env
+  expect(() => db.tx((sqlite) => claimFolder(sqlite, world.vault!.vault, 'writer'))).toThrow(
+    'Couldn’t find that agent.',
+  )
 })
 
 test('Hermes being down doesn’t stand in the way of a Score agent’s note', async () => {
@@ -145,22 +203,18 @@ test('Hermes being down doesn’t stand in the way of a Score agent’s note', a
 })
 
 // Fixed bug: the event after a write was made from the agent's own list alone, so open browsers saw the first name again and
-// a paused agent as idle.
-test.each(['writer', 'lead'])(
-  'the event after a write keeps the given name and the pause (%s)',
-  async (id) => {
-    if (id === 'writer') await made()
-    addProvider('other')
-    await world.request('GET', '/api/agents')
-    const renamed = await world.request('PATCH', `/api/agents/${id}`, { name: 'Chief' })
-    expect(renamed.statusCode, renamed.body).toBe(200)
-    world.env.db.sqlite
-      .prepare('INSERT INTO agent_pauses (agent_id, paused_at) VALUES (?, ?)')
-      .run(id, '2026-12-23T00:00:00.000Z')
-    const seen = eventsOf(id).length
-    expect((await add(id, 'Uses tabs')).statusCode).toBe(200)
-    const events = eventsOf(id).slice(seen)
-    expect(events.length).toBeGreaterThan(0)
-    for (const event of events) expect(event).toMatchObject({ name: 'Chief', status: 'paused' })
-  },
-)
+// a paused agent as idle. (A Score agent's notes tell nothing about the agent any more: its write makes no such event.)
+test('the event after a write keeps the given name and the pause', async () => {
+  addProvider('other')
+  await world.request('GET', '/api/agents')
+  const renamed = await world.request('PATCH', '/api/agents/lead', { name: 'Chief' })
+  expect(renamed.statusCode, renamed.body).toBe(200)
+  world.env.db.sqlite
+    .prepare('INSERT INTO agent_pauses (agent_id, paused_at) VALUES (?, ?)')
+    .run('lead', '2026-12-23T00:00:00.000Z')
+  const seen = eventsOf('lead').length
+  expect((await world.request('POST', hermes('lead'), { text: 'Uses tabs' })).statusCode).toBe(200)
+  const events = eventsOf('lead').slice(seen)
+  expect(events.length).toBeGreaterThan(0)
+  for (const event of events) expect(event).toMatchObject({ name: 'Chief', status: 'paused' })
+})

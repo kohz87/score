@@ -62,6 +62,17 @@ test('prepending: a new session always gets the block, a resumed one only after 
   )
 })
 
+test('what the agent remembers comes with a new session, after its instructions, and never with a resumed one', () => {
+  const frame = frameOf(persona)
+  const [message, memory] = ['do it', 'Notes kept from earlier chats.\n\n> - Uses tabs']
+  const prompt = (over: { frame?: string; sent?: string; resumed: boolean }) =>
+    promptWithInstructions({ frame, sent: '', memory, message, ...over })
+  expect(prompt({ resumed: false })).toBe(`${frame}\n\n${memory}\n\n---\n\n${message}`)
+  expect(prompt({ frame: '', resumed: false })).toBe(`${memory}\n\n---\n\n${message}`)
+  expect(prompt({ resumed: true, sent: blockHash(frame) })).toBe(message)
+  expect(prompt({ resumed: true })).not.toContain('Uses tabs')
+})
+
 test('Claude Code: the file flag only when there is a file; a refresh only when asked; never the text', () => {
   const plain = claudeDriver.buildArgs(base)
   expect(plain.join(' ')).not.toMatch(/system-prompt/)

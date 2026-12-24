@@ -260,7 +260,7 @@ test('Plugins is a summary with Manage plugins', async () => {
   expect(await within(tools).findByText('No plugins installed.')).toBeDefined()
 })
 
-test('a coding agent gets the same menu, one line for the memory and skills it lacks, and one Remove', async () => {
+test('a coding agent gets the same menu, what it remembers, one line for the skills it lacks, and one Remove', async () => {
   open('/b/agents/coder')
   const menu = await screen.findByRole('navigation', { name: 'Sections' })
   expect(
@@ -276,10 +276,9 @@ test('a coding agent gets the same menu, one line for the memory and skills it l
   for (const id of ['personality', 'model', 'safety', 'section-tools', 'work'])
     expect(document.getElementById(`agent-${id}`)).not.toBeNull()
   const memory = document.getElementById('agent-memory-skills')!
-  expect(
-    within(memory).getByText('Codex agents don’t have memory or skills in Score.'),
-  ).toBeDefined()
-  expect(memory.querySelector('button, a, input, select, textarea')).toBeNull()
+  expect(within(memory).getByText('Codex agents don’t have skills in Score.')).toBeDefined()
+  expect(within(memory).queryByRole('button', { name: /skill/i })).toBeNull()
+  expect(await within(memory).findByText('Nothing remembered yet.')).toBeDefined()
 })
 
 test('the row of links scrolls sideways inside itself, 44px high on a phone, and stays in the page’s flow', () => {

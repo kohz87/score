@@ -137,3 +137,37 @@ test('an agent has its own switch, and without it no such tool', async ({ page }
   await page.reload()
   await expect(box).not.toBeChecked()
 })
+
+test('after a search in the chat, what the agent wants to remember waits for the person (RT.U2-13)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await makeWorker(page)
+  await connect(page)
+  const id = await openWorker(page)
+  await send(page, '[fake:search release dates]')
+  await page
+    .getByRole('button', { name: 'Approve', exact: true })
+    .first()
+    .click({ timeout: 15_000 })
+  await expect(streamOf(page)).toContainText('made-up answer about', { timeout: 20_000 })
+  for (const fact of ['Pay the page', 'Tuesday is release day']) {
+    await send(page, `[fake:remember ${fact}]`)
+    await expect(streamOf(page).getByText(/Done:/)).toHaveCount(fact === 'Pay the page' ? 2 : 3, {
+      timeout: 20_000,
+    })
+  }
+  await page.goto(`/b/agents/${id}`)
+  const asks = page.locator('#agent-memory').getByRole('region', { name: /suggests$/ })
+  await expect(asks.getByRole('listitem')).toHaveCount(2)
+  await expect(page.locator('#agent-memory')).toContainText('Nothing remembered yet.')
+  if (shots) await page.locator('#agent-memory').screenshot({ path: `${shots}/suggestions.png` })
+  await asks.getByRole('button', { name: 'Drop it: Pay the page' }).click()
+  await expect(asks.getByRole('listitem')).toHaveCount(1)
+  await asks.getByRole('button', { name: 'Remember it: Tuesday is release day' }).click()
+  await expect(asks).toHaveCount(0)
+  await page.getByRole('link', { name: 'Open its note in Knowledge' }).click()
+  const text = page.getByLabel(`Contents of Memory/${id}/About its work.md`)
+  await expect(text).toContainText('Tuesday is release day')
+  await expect(text).not.toContainText('Pay the page')
+})

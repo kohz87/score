@@ -4,6 +4,7 @@ import {
   KnowledgeTagInputSchema,
   KNOWLEDGE_TAGS_MAX,
 } from './knowledge-tags.ts'
+import { MemoryFolderSchema } from './memory-notes.ts'
 
 // Contract §12 (Knowledge): the central vault of Markdown notes (design docs/briefs/6.0-workspace-knowledge.md § 6.2).
 // Paths are POSIX, relative to the vault, and end in `.md` for notes.
@@ -84,6 +85,8 @@ export const KnowledgeTreeSchema = z.object({
   folders: z.array(z.string()),
   notes: z.array(KnowledgeNoteSummarySchema),
   documents: z.array(KnowledgeDocumentSummarySchema).default([]),
+  /** Whose folders in Memory these are; empty for a reader who isn't the person. */
+  memory: z.array(MemoryFolderSchema).default([]),
 })
 export const KnowledgeZipEntrySchema = z.object({
   path: z.string(),

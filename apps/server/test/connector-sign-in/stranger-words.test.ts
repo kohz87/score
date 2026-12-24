@@ -7,7 +7,6 @@ import {
 } from '../../src/domain/connector-sign-in/strangers.ts'
 import { freezeRef, pinMessage, shareMessage } from '../../src/domain/exchanges/sharing.ts'
 import { createTask, moveTask } from '../../src/domain/score-tasks/store.ts'
-import { notesOf } from '../../src/domain/score-agents/memory.ts'
 import { engineSuite, rows } from '../score/engine-helpers.ts'
 import { withMemory } from '../score/memory-tools-helpers.ts'
 import { wordWorld } from './stranger-helpers.ts'
@@ -56,13 +55,14 @@ const begin = (it: World, id: string, chat: string) => {
   it.db.tx((sqlite) => moveTask(sqlite, id, 'begin', it.now(), { work }))
 }
 
-test('nothing passed on: the other chat remembers, writes into Memory and leaves its notes unmarked', async () => {
+test('nothing passed on: the other chat remembers, and leaves its notes unmarked', async () => {
   const it = await afterMail()
   expect(await remember(it)).toContain('Noted')
-  for (const path of ['Memory/reviewer/n.md', 'Work/clean.md']) {
-    const args = { path, body: 'a fact', expectedEtag: null }
-    expect((await it.call('reviewer', THERE, 'knowledge.write', args)).state).toBe('ok')
-  }
+  const write = (path: string) =>
+    it.call('reviewer', THERE, 'knowledge.write', { path, body: 'a fact', expectedEtag: null })
+  expect((await write('Work/clean.md')).state).toBe('ok')
+  // RT.U2-13: only the tools of memory write there.
+  expect((await write('Memory/reviewer/n.md')).state).toBe('error')
   const read = await it.call('reviewer', THERE, 'knowledge.read', { path: 'Work/clean.md' })
   expect(read.text).not.toContain(STRANGERS_SAID)
   expect(reached(it, THERE)).toBe(false)
@@ -74,12 +74,12 @@ test('the chat itself: neither remember nor a note under Memory, however its pat
   for (const path of ['Memory/builder/n.md', './Memory//builder/n.md', 'memory/n.md']) {
     const args = { path, body: 'MAIL1x', expectedEtag: null }
     const tagged = await it.call('builder', HERE, 'knowledge.tag', { path, add: ['mail1x'] })
-    expect(tagged).toEqual({ state: 'error', text: expect.stringContaining('text of strangers') })
+    expect(tagged.state).toBe('error')
     const said = await it.call('builder', HERE, 'knowledge.write', args)
-    expect([path, said.state, said.text]).toEqual([path, 'error', expect.stringContaining('text of strangers')]) // prettier-ignore
+    expect([path, said.state]).toEqual([path, 'error'])
   }
-  expect(JSON.stringify(await it.vault.tree())).not.toMatch(/memory/i)
-  expect(notesOf(it.db.sqlite, 'builder')).toEqual([])
+  expect((await it.vault.tree()).notes.map(({ path }) => path)).not.toContainEqual(expect.stringMatching(/memory/i)) // prettier-ignore
+  expect(it.facts('builder')).toEqual([])
 })
 
 test('a task that waits for one with mail in its result', async () => {
@@ -168,12 +168,13 @@ test('an agent of another engine in a reached chat: its open turn counts, over M
   const write = (path: string) =>
     it.w.mcp('knowledge.write', { path, body: 'MAIL1x', expectedEtag: null })
   // No turn of it is open.
-  expect((await write('Memory/builder/before.md')).state).toBe('ok')
+  expect((await write('Work/before.md')).state).toBe('ok')
+  expect(holdsStrangers(it.db.sqlite, { kind: 'note', id: 'Work/before.md' })).toBe(false)
   await it.turn('builder', HERE, GO)
   it.db.sqlite
     .prepare("UPDATE message_runs SET state = 'active' WHERE job_id = ?")
     .run(it.jobOf(HERE))
-  expect(await write('Memory/builder/after.md')).toEqual({ state: 'error', text: expect.stringContaining('text of strangers') }) // prettier-ignore
+  expect((await write('Memory/builder/after.md')).state).toBe('error')
   expect((await write('Work/theirs.md')).state).toBe('ok')
   expect(holdsStrangers(it.db.sqlite, { kind: 'note', id: 'Work/theirs.md' })).toBe(true)
 })

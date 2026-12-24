@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import type { KnowledgeChanged, KnowledgeHistoryStatus } from '@score/contract'
 import { KnowledgeAuthorSchema } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../db/index.ts'
+import type { DomainEventDraft } from '../hub/ingest.ts'
 
 export interface VaultLog {
   warn(object: object, message: string): void
@@ -24,6 +26,14 @@ export interface VaultOptions {
   watch?: boolean
   /** Score's own state for Knowledge (`$SCORE_HOME/knowledge`): the move plan lives here, never in the vault. */
   stateDir?: string
+  /** One write of the database whose events go out with it. Left out (tests): a plain transaction. */
+  write?: (apply: (sqlite: DatabaseSync) => DomainEventDraft[]) => Promise<unknown>
+  /** Takes what an agent noted out of the steps that noted it, wherever `gone` knows the fact. */
+  blank?: (
+    sqlite: DatabaseSync,
+    agentId: string,
+    gone: (fact: string) => boolean,
+  ) => DomainEventDraft[]
   /** Tests: first retry delay for an interrupted move that couldn't be finished (doubles up to 5 minutes). */
   moveRetryMs?: number
 }
@@ -99,7 +109,8 @@ export const MAX_EVENTS_PER_SCAN = 200
 export const README = `# Knowledge
 
 Notes shared by you and your agents. Plain Markdown files with optional frontmatter; link notes with [[wikilinks]].
-Every save is a git commit, so nothing is ever lost.
+Every save is a git commit, so nothing is ever lost. Only the folder Memory is apart: what agents remember there can be
+forgotten for good.
 `
 
 /** A stat that failed because the path is genuinely gone (anything else is "couldn't verify"). */

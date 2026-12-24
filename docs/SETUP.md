@@ -330,7 +330,9 @@ if you may want to go back to the previous version.
 
 Knowledge vault (PLAN 6.2): notes live in `~/score-vault` (override with `SCORE_VAULT`), plain Markdown in a git repository
 Score creates on first use. It needs `git` on the PATH; without it notes still save but there is no history. Back the folder
-up like any other (it is the source of truth; Score's index of it is disposable). Fake mode uses a temporary seeded vault.
+up like any other (it is the source of truth; Score's index of it is disposable). What agents remember is in it too, under `Memory/`, but not in its Git: the versions of those
+notes are in `score.db`, so a full backup has the folder and `score.db`. A copy of the repository pushed elsewhere before keeps
+what it got. Fake mode uses a temporary seeded vault.
 
 Agent workspaces: a new coding agent without a folder of its own gets `<base>/<agent id>`. The base is `SCORE_WORKSPACES` (a
 full path or `~/…`), else the one saved in Settings, else `~/score-workspaces`. Existing agents keep their folder. It can't be in
@@ -579,7 +581,8 @@ Tests with the real programs, for the lead: `SCORE_TEST_DESK=1`, see `docs/brief
 - 2026-10-12: coding runs as supervised services, capability check, `SCORE_CODING_BACKEND` (PLAN 7.7a part 3).
 - 2026-10-12: installation identity, per-installation journal folders, `score installation` (PLAN 7.7a part 1).
 - 2026-10-10: orchestrations: execution journal location and `scripts/score restore` (PLAN 7.5a).
-- 2026-10-09: do not VACUUM by hand (search index rebuilt at start).- 2026-10-09: the knowledge vault (`SCORE_VAULT`, git).
+- 2026-10-09: do not VACUUM by hand (search index rebuilt at start).
+- 2026-10-09: the knowledge vault (`SCORE_VAULT`, git).
 - 2026-10-08: section 9, running the built app (pnpm start, launcher, systemd unit).
 - 2026-10-08: creating agents (bridge install URL/ref).
 - 2026-10-08: bridge plugin install pointer, live start and SSH tunnel.

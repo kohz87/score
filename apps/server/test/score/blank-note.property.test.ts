@@ -1,10 +1,10 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
-import { notesOf } from '../../src/domain/score-agents/memory.ts'
+import { factOf } from '../../src/knowledge/memory/lines.ts'
 import { blankNote } from '../../src/runtimes/score/blank-note.ts'
 import { copyOf, engineSuite, rows } from './engine-helpers.ts'
-import { memoryEngine, withMemory } from './memory-tools-helpers.ts'
+import { factsIn, memoryEngine, withMemory } from './memory-tools-helpers.ts'
 import { answersIn, reply } from './team-helpers.ts'
 
 // R4-5f: a person deletes a note the agent wrote. Its text goes from the calls that wrote it, and nothing else changes in any
@@ -19,14 +19,14 @@ const dump = (db: ScoreDb): Record<string, Row[]> =>
   Object.fromEntries(
     rows(
       db,
-      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'message_fts_%' ORDER BY name",
+      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'message_fts_%' AND name NOT LIKE 'knowledge%' ORDER BY name",
     ).map(({ name }) => [String(name), rows(db, `SELECT * FROM "${String(name)}"`)]),
   )
 
-type Args = { text?: string; about?: string; id?: string; note?: string }
+type Args = { text?: string; about?: string; note?: string; other?: string }
 type Part = { kind: string; name?: string; tool?: string; args?: unknown }
 const BLANK = '[deleted]'
-const isNote = (args: Args, note: string) => args.text?.trim() === note
+const isNote = (args: Args, note: string) => factOf(args.text ?? '') === note
 const blanked = (args: Args, note: string) => (isNote(args, note) ? { ...args, text: BLANK } : args)
 /** The same rows with that one text taken out, worked out from the rows alone. */
 function expected(before: Record<string, Row[]>, agentId: string, note: string) {
@@ -81,9 +81,9 @@ const call = fc.oneof(
 )
 const argsOf = ({ name, text: said }: { name: string; text: string }): [string, object] =>
   name === 'forget'
-    ? ['forget', { id: said }]
+    ? ['forget', { note: 'Nowhere', text: said }]
     : name === 'refused'
-      ? ['remember', { text: said, about: 'work', note: said }]
+      ? ['remember', { text: said, about: 'work', other: said }]
       : [name, { text: said, about: 'work' }]
 const turn = fc.record({
   agent: fc.constantFrom('builder', 'reviewer'),
@@ -107,17 +107,18 @@ test('a note the person deletes is blanked in the calls that wrote it, and nothi
         expect(await engine.turn(agent)).toMatchObject({ status: 'completed' })
         expect(engine.errors).toEqual([])
       }
-      for (const note of notesOf(db.sqlite, 'builder')) {
+      for (const note of await factsIn(world)) {
+        const isIt = (fact: string) => fact === note
         const before = dump(db)
-        const drafts = db.tx((sqlite) => blankNote(sqlite, 'builder', note.text))
+        const drafts = db.tx((sqlite) => blankNote(sqlite, 'builder', isIt))
         const after = dump(db)
-        expect(after).toEqual(expected(before, 'builder', note.text))
+        expect(after).toEqual(expected(before, 'builder', note))
         // Whoever has the chat open is told, once for each reply that showed it.
         const told = after['messages']!.filter((row, n) => row['parts'] !== before['messages']![n]!['parts']) // prettier-ignore
         expect(drafts.map(({ type, data }) => [type, 'messageId' in data && data.messageId])).toEqual(told.map((row) => ['message.updated', row['id']])) // prettier-ignore
         changed += told.length
         // A second time there is nothing left to do.
-        expect(db.tx((sqlite) => blankNote(sqlite, 'builder', note.text))).toEqual([])
+        expect(db.tx((sqlite) => blankNote(sqlite, 'builder', isIt))).toEqual([])
       }
     }),
     { numRuns: 15 },
@@ -133,7 +134,7 @@ test('the model doesn’t get the text of a deleted note again in the chat it wa
       : reply('', ['remember', { text: 'Moves house in May', about: 'person' }]),
   )
   await engine.turn()
-  world.db.tx((sqlite) => blankNote(sqlite, 'builder', 'Moves house in May'))
+  world.db.tx((sqlite) => blankNote(sqlite, 'builder', (fact) => fact === 'Moves house in May'))
   await engine.turn()
   const next = JSON.stringify(engine.requests.at(-1)!.messages)
   expect(next).toContain(BLANK)

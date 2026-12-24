@@ -137,6 +137,7 @@ export function MoveDialog({
   document = false,
   busy,
   error,
+  says,
   onSubmit,
   onClose,
 }: {
@@ -145,12 +146,15 @@ export function MoveDialog({
   document?: boolean
   busy: boolean
   error: unknown
+  /** What the move to that path would change for who sees it. */
+  says?: (to: string) => string | null
   onSubmit: (to: string, updateLinks: boolean) => void
   onClose: () => void
 }) {
   const [value, setValue] = useState(from)
   const [updateLinks, setUpdateLinks] = useState(true)
   const to = document ? normalizeFilePath(value) : normalizeNewPath(value)
+  const warning = to && says ? says(to) : null
   return (
     <Modal
       title={`Rename or move ${document ? from.split('/').pop() : baseName(from)}`}
@@ -166,6 +170,11 @@ export function MoveDialog({
           New path
           <input value={value} maxLength={500} onChange={(event) => setValue(event.target.value)} />
         </label>
+        {warning && (
+          <p className="kn-mem-says" role="status" data-protected="block">
+            {warning}
+          </p>
+        )}
         {!document && (
           <label className="kn-check">
             <input

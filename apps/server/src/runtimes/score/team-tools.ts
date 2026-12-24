@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
+import type { KnowledgeVault } from '../../knowledge/vault.ts'
 import type { OwnRight } from './gate-facts.ts'
 import { delegateRight } from './sub-agents/delegate.ts'
 import type { OwnTool } from './tool-specs.ts'
@@ -40,13 +41,15 @@ export function createTeamTools(deps: {
   /** Asked at each call: the orchestrator is made after the engine. */
   orchestrator(this: void): Pick<Orchestrator, 'handleTool'>
   toolText(this: void, bytes: Buffer): string
+  /** The folder of notes, once it is open. */
+  vault(this: void): KnowledgeVault | undefined
   onError(this: void, error: unknown): void
 }): TeamTools {
   const { db, clock, toolText } = deps
   const lead = createLeadTools(deps)
   const now = () => clock.now()
   const handOff = createHandOffTools({ db, now, toolText })
-  const memory = createMemoryTools({ db, now, toolText })
+  const memory = createMemoryTools({ db, now, toolText, vault: deps.vault })
   return {
     ownRunners: new Map([
       ...HAND_OFF_NAMES.map((name) => [name, handOff] as const),

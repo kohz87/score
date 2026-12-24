@@ -7,16 +7,12 @@ import {
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { notCopied } from '../../src/domain/hermes-copy/map-job.ts'
-import { splitNote } from '../../src/domain/hermes-copy/plan-notes.ts'
+import { COPY_LIMITS, splitNote } from '../../src/domain/hermes-copy/plan-notes.ts'
 import { joinedText } from '../../src/domain/hermes-copy/plan-texts.ts'
 import { planCopy } from '../../src/domain/hermes-copy/plan.ts'
 import { soulHash } from '../../src/domain/hermes-copy/standard-texts.ts'
-import {
-  addNote,
-  MEMORY_LIMITS,
-  notesOf,
-  removeAllNotes,
-} from '../../src/domain/score-agents/memory.ts'
+import { addRow, deleteRowsOf, rowsOf } from '../../src/domain/score-agents/memory-rows.ts'
+import { factOf } from '../../src/knowledge/memory/lines.ts'
 import { parseSkill } from '../../src/domain/skills/parse.ts'
 import '../db-helpers.ts'
 import { migrated, NOW } from '../engines/engines-helpers.ts'
@@ -110,13 +106,15 @@ test('every planned note and skill is one that Score takes, all of them together
   fc.assert(
     fc.property(anyValues, hardNotes, ({ notes: easy, skills }, hard) => {
       const notes = [...hard, ...easy]
-      removeAllNotes(sqlite, 'lead')
+      deleteRowsOf(sqlite, 'lead')
       const plan = planCopy(foundOf({ notes, skills }), 'score', haveOf())
       for (const { about, texts } of plan.notes)
         for (const text of texts)
-          addNote(sqlite, { agentId: 'lead', about, text, by: { kind: 'person' } }, NOW)
-      expect(notesOf(sqlite, 'lead').map(({ text }) => text)).toEqual([
-        ...new Set(plan.notes.flatMap(({ texts }) => texts)),
+          // As a move writes them: the same fact once.
+          if (!rowsOf(sqlite, 'lead').some((row) => factOf(row.text) === factOf(text)))
+            addRow(sqlite, { agentId: 'lead', about, text }, NOW)
+      expect(rowsOf(sqlite, 'lead').map(({ text }) => factOf(text))).toEqual([
+        ...new Set(plan.notes.flatMap(({ texts }) => texts.map(factOf))),
       ])
       const byName = new Map<string, string>()
       for (const { skill } of plan.skills) {
@@ -129,7 +127,7 @@ test('every planned note and skill is one that Score takes, all of them together
         foundOf({ notes, skills }),
         'score',
         haveOf({
-          notes: notesOf(sqlite, 'lead').map(({ text }) => text),
+          notes: rowsOf(sqlite, 'lead').map(({ text }) => factOf(text)),
           skills: [...byName].map(([name, digest]) => ({ name, digest })),
         }),
       )
@@ -276,7 +274,7 @@ test('a long note is split at paragraphs, and one past the room is left', () => 
   expect(parts.notes.items[4]!.why).toBe('There is no more room.')
   const many = Array.from({ length: 70 }, (_, n) => ({ about: 'work' as const, text: `Note ${n}` }))
   expect(planCopy(foundOf({ notes: many }), 'score', haveOf()).notes).toHaveLength(
-    MEMORY_LIMITS.entries,
+    COPY_LIMITS.entries,
   )
 })
 

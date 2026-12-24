@@ -12,6 +12,10 @@ const SCREENS: Record<string, string> = {
   'bold-sb-driver': 'bold/shared-browser/DriverSwitch.tsx',
   'bold-sb-dialog': 'bold/shared-browser/SharedBrowserDialog.tsx',
   'bold-screen-switch': 'bold/agent-page/ScreenSwitch.tsx',
+  // RT.U2-13: what an agent suggests to remember, and what a move or forgetting does, before it happens.
+  'kn-mem-asks': 'routes/knowledge/memory/MemorySuggestions.tsx',
+  'kn-mem-decide': 'routes/knowledge/memory/MemoryDialogs.tsx',
+  'kn-mem-says': 'routes/knowledge/KnowledgeDialogs.tsx',
 }
 const at = (file: string) => readFileSync(join(__dirname, '..', file), 'utf8')
 

@@ -132,7 +132,7 @@ Files in `runtimes/score/`: `engine.ts` (start, stop, recovery), `loop.ts` (a st
 
 ### 3.1 Steps
 1. **Take a place** (3.2), then **admit.** Without a place the turn stays pending and survives a restart. Refuse while Score holds all agent work (same check as `domain/routing-dispatch.ts:101`). One transaction inserts the run (`sr_<uuid>`, runtime `score`, origin `score`) and the user entry and attaches the reply to the run, as coding does (`runtimes/coding/service-admission.ts:165-180`). `runs.score_turn_id` is UNIQUE (`0003:11`), so sending a turn again returns the same run.
-2. **Build the request** in the plan's prompt order: base, Persona, Instructions, workspace rules, skills, memory, room context. The room context is already in the frozen turn input (`domain/routing-dispatch.ts:139-175`) and isn't added twice. The builder also adds an error result for each stored tool call without one (3.5).
+2. **Build the request** in the plan's prompt order: base, Persona, Instructions, workspace rules, skills, memory, room context. Memory is read from the agent's folder in Knowledge as it is on the disk when the turn is built (section 9). The room context is already in the frozen turn input (`domain/routing-dispatch.ts:139-175`) and isn't added twice. The builder also adds an error result for each stored tool call without one (3.5).
 3. **Check** limits, spend cap (6.3) and context size (8.2).
 4. **Commit a `started` row in `model_calls`, then call the model** and stream its text.
 5. **Commit the step** when the reply ended well (4.2): assistant entry, outcome and usage in the `model_calls` row, and run totals, in one transaction.
@@ -484,6 +484,16 @@ An explicit setting per agent (owner), behind the security password. It runs in 
 - **Codex agents stay in `coding_agents`**, which holds their name, role, instructions, model, effort and workspace. They get a row in `agent_profiles` only when their engine changes (2.3). While the engine is `codex`, name, role, model, effort and workspace come from `coding_agents`.
 - The glyph (color and shape) stays in `agent_styles`, as for Hermes agents (`0088`); Codex agents keep theirs in their own row (`0078:21-30`), so a change of engine copies it.
 - There is no export of a profile and no history of old texts. The prototype shows neither: its agent page has the two texts, Save, engine, model and fallbacks; "Export" there means all of Score's data or a board, and "Back to version" belongs to apps.
+
+**Memory is a folder in Knowledge** (RT.U2-13, decision 216)
+- `Memory/<agent>/` holds "About its work", "About you", other notes and "Chat summaries". The files are the truth. A row in `memory_folders` says whose folder it is; its name is given out once, so a later agent with the same id gets another one, and a removed agent's notes stay for the person alone.
+- One function (`knowledge/memory/plan.ts`) makes the text for the prompt and what the page shows. Notes read in every chat share 9,200 characters of the finished text, marks and titles included. A save that doesn't fit is refused; a note that grew outside Score is left out whole and named. Of other notes the prompt has title and tags, and `recall` reads one.
+- Every line of a note stands behind a mark, so none can pass for a heading of the prompt.
+- `Memory/` is outside Knowledge's Git. Its versions are in SQLite (`memory_versions`), so forgetting deletes them, the index and the step in the chat in one transaction, then the file, then what Git held from before.
+- `score_memory` only holds facts on their way: those of an older Score, and those of a copy from Hermes. A row goes when its file is on the disk.
+- After a web tool ran in the job, what the agent wants to remember or forget is a suggestion for the person and in no prompt. In the job of a trigger there is not even that.
+- Codex and Claude Code get the notes for every chat in the instructions Score gives them; what they keep for themselves is not read.
+- If Knowledge's folder can't be read, the agent works on without its memory, the page says so, and nothing is written elsewhere.
 
 **Copy from Hermes** (R7, one agent at a time)
 1. Read through `hermes/index.ts` only: SOUL.md, the profile's AGENTS.md, description, model settings, skills, memory, approval rules, repeating jobs.

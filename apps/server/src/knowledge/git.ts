@@ -1,10 +1,22 @@
 import { execFile } from 'node:child_process'
-import { realpath } from 'node:fs/promises'
+import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { dirname, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { KnowledgeAuthor, KnowledgeCommit } from '@score/contract'
+import { isMemory } from './memory/places.ts'
 import { authorFromGit, authorToColumn, gitIdentity, sameAuthor } from './note.ts'
 
 const IGNORE_BATCH = 500
+/** Git keeps every version for good, so what agents remember never gets there (RT.U2-13). */
+const MEMORY_RULE = '/[Mm][Ee][Mm][Oo][Rr][Yy]/'
+
+export interface GitVersion {
+  blob: string
+  path: string
+  at: string
+  author: KnowledgeAuthor
+  text: string
+}
 
 const run = promisify(execFile)
 
@@ -51,10 +63,17 @@ export class VaultGit {
 
   private async git(
     args: string[],
-    options: { author?: KnowledgeAuthor; env?: Record<string, string> } = {},
+    options: {
+      author?: KnowledgeAuthor
+      env?: Record<string, string>
+      input?: string
+      encoding?: 'utf8' | 'latin1'
+      timeout?: number
+    } = {},
   ): Promise<string> {
     const identity = gitIdentity(options.author ?? 'you')
-    const { stdout } = await run(
+    const { encoding = 'utf8' } = options
+    const work = run(
       'git',
       [
         '-C',
@@ -70,8 +89,9 @@ export class VaultGit {
         ...args,
       ],
       {
-        maxBuffer: 32 * 1024 * 1024,
-        timeout: 60_000,
+        encoding,
+        maxBuffer: (options.timeout ? 512 : 32) * 1024 * 1024,
+        timeout: options.timeout ?? 60_000,
         env: {
           ...process.env,
           GIT_TERMINAL_PROMPT: '0',
@@ -84,7 +104,66 @@ export class VaultGit {
         },
       },
     )
-    return stdout
+    if (options.input !== undefined) {
+      // Git may be done before it read all of it; its own answer says what happened.
+      work.child.stdin?.on('error', () => undefined)
+      work.child.stdin?.end(options.input, encoding)
+    }
+    return (await work).stdout
+  }
+
+  /** For taking texts out of the history (`memory/git-purge.ts`): bytes in and out as one character each, and time for it. */
+  raw(args: string[], { input }: { input?: string } = {}): Promise<string> {
+    return this.git(args, {
+      encoding: 'latin1',
+      timeout: 600_000,
+      ...(input === undefined ? {} : { input }),
+    })
+  }
+
+  /** The history was written anew, so the next save makes a commit of its own. */
+  forgetLast(): void {
+    this.last = undefined
+  }
+
+  /** Every version Git has of a note, oldest first, also from under its earlier names. */
+  async textsOf(notePath: string): Promise<GitVersion[]> {
+    if (!this.available) return []
+    const out = await this.git([
+      ...['log', '--follow', '-M90%', '--raw', '--no-abbrev', '-z'],
+      ...['--format=%x1e%cI%x1f%an%x1f%ae%x1f', '--', notePath],
+    ])
+    const found: GitVersion[] = []
+    for (const record of out.split('\x1e')) {
+      const [at, name, email, rest] = record.split('\x1f')
+      if (!at || rest === undefined) continue
+      const raw = /:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*\0([^]+)$/.exec(rest)
+      const path = raw && namesOf(raw[2]!).at(-1)
+      if (!path || /^0+$/.test(raw[1]!)) continue
+      const text = await this.git(['cat-file', 'blob', raw[1]!])
+      const author = authorFromGit(name ?? '', email ?? '')
+      found.push({ blob: raw[1]!, path, at: new Date(at).toISOString(), author, text })
+    }
+    return found.reverse()
+  }
+
+  /** Git lets go of these; the files stay where they are. */
+  async untrack(paths: string[]): Promise<void> {
+    for (let i = 0; i < paths.length; i += IGNORE_BATCH)
+      await this.git(['rm', '--cached', '-q', '--', ...paths.slice(i, i + IGNORE_BATCH)])
+    const message = 'Memory has a history of its own now'
+    await this.git(['commit', '-q', '--no-verify', '-m', message])
+    this.last = undefined
+  }
+
+  /** Keeps `rule` out of everything Git adds, without a file of the person's. */
+  private async exclude(rule: string): Promise<void> {
+    const place = (await this.git(['rev-parse', '--git-path', 'info/exclude'])).trim()
+    const file = resolve(this.vault, place)
+    const now = await readFile(file, 'utf8').catch(() => '')
+    if (now.split('\n').includes(rule)) return
+    await mkdir(dirname(file), { recursive: true })
+    await writeFile(file, `${now}${now === '' || now.endsWith('\n') ? '' : '\n'}${rule}\n`)
   }
 
   /** Detects git, creates the repository when the vault has none, and makes the first commit. */
@@ -96,6 +175,7 @@ export class VaultGit {
       const top = await this.git(['rev-parse', '--show-toplevel'])
       // A vault inside another repository would commit into it: refuse rather than guess.
       if ((await realpath(top.trim())) !== (await realpath(this.vault))) return false
+      await this.exclude(MEMORY_RULE)
       this.available = true
       return true
     } catch {
@@ -128,7 +208,7 @@ export class VaultGit {
       .split('\0')
       .filter((entry) => entry.length > 3)
       .map((entry) => entry.slice(3))
-      .filter((entry) => !skip.has(entry))
+      .filter((entry) => !skip.has(entry) && !isMemory(entry))
   }
 
   /**

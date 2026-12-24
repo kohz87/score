@@ -15,6 +15,7 @@ export const KNOWN_OVERLAYS = [
   '.kn-drop-hint',
   '.kn-note-head',
   '.kn-toolbar',
+  '.kn-mem-add',
   '.chat-version-bar',
   '.chat-doc-table',
   '.chat-step-head',

@@ -981,7 +981,7 @@ autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the conte
   the tip of its compression lineage is compacted). The API server ignores `/compress`, so Score asks the agent's gateway through the bridge (`compact` command,
   §11). The request returns at once; the answer is the stream event `session.compacted`
   `{ commandId; agentId; sessionId; roomId: string | null; status: 'compacted' | 'nothing' | 'failed'; reason: CompactFailureReason
-| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null; memoryHeld?: true }`
+| null; keepRecent: number | null; before: { messages; tokens } | null; after: { messages; tokens } | null; memoryNote: string | null; memoryHeld?: true; memorySuggested?: true }`
   (`reason`: `bridge_unavailable`, `no_answer`, `session_busy`, `lock_held`, `no_session`, `compact_failed`; `tokens` are Hermes's
   rough request estimates; `nothing` = too short to compact; `memoryNote` (PLAN 8.2, decision 83) = the Knowledge path the summary was
   saved as, see §12 "Memory notes"; null when none was written). Refusals, synchronous: `404` unknown agent or a session that
@@ -1395,7 +1395,8 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
 - **H** `GET /api/agents/:agentId/memory?q=&cursor=` → `MemoryPage` `{ items: AgentDetail['memory']; nextCursor: string | null }` ·
   `POST …/memory` `{ text }` · `DELETE …/memory/:id`
   `MemoryPage.writable: false` (live Hermes has no per-entry memory command) means both writes answer 501 and clients hide the controls; absent = writable.
-  Skills and memory of a Score agent use these same routes; §25 says what differs.
+  Skills of a Score agent use these same routes; §25 says what differs. The memory of Score's and of coding agents is in Knowledge (§12, "Memory"):
+  for a Score agent the three memory routes answer `409 unsupported`.
 - `PATCH /api/agents/:agentId/tools/:toolId` `{ enabled }` → `AgentDetail['tools'][number]`
 - `GET /api/agents/:agentId/routines` → `{ items: RoutineSummary[]; needsPairing?: true }` (§22 says what is left out) · `POST …/routines` `{ title; schedule; prompt }` →
   `RoutineSummary` · `PATCH /api/routines/:id` `{ enabled?; schedule?; prompt? }` → `RoutineSummary` ·
@@ -2007,7 +2008,7 @@ Score's DB only indexes them. Paths are POSIX, relative to the vault; notes end 
 tools (§11, task 6.4) and are attributed in git and in `knowledge.changed`.
 
 - `GET /api/knowledge` → `KnowledgeInfo` `{ vault; notes; gitAvailable; agentAccess; moveIssue }`. `moveIssue` is null, or `{ state: 'pending' | 'conflicted'; from; to; message }` for an interrupted move: `pending` is retried automatically (backoff), `conflicted` means recovery could not prove the destination is the moved file and waits for the owner. While one exists, `POST /api/knowledge/move` answers `409 move_pending`. **H** `POST /api/knowledge/move-issue/dismiss` → `KnowledgeInfo` abandons the plan (files untouched).
-- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[] }` (`{ path; title; mtime; lastAuthor; tags; access }`; for `tags` and
+- `GET /api/knowledge/tree` → `{ folders: string[]; notes: KnowledgeNoteSummary[]; documents; memory: MemoryFolder[] }` (`{ path; title; mtime; lastAuthor; tags; access }`; for `tags` and
   `access` see "Tags" and "What agents may do" below; `KnowledgeNote` and the document summaries carry `access` too, notes `tags`)
 - `GET /api/knowledge/notes/*path` → `KnowledgeNote` `{ path; title; frontmatter; body; etag; mtime; links: { target;
 path | null }[]; backlinks: { path; title }[]; lastAuthor; versioned; history }`. `versioned` is `false` when the note's path is Git-ignored and untracked (a `.gitignore` or global ignore rule excludes it): Score saves it but never force-adds it, so it has no history (owner decision 80); it is also `false` when Git is unavailable (the same truth as a save's `git_unavailable`). Tracked notes keep history even if a rule later matches them. `history` (same values as a save's) says where the current content stands: `git_unavailable`, `not_versioned`, `failed` when the file differs from Git's last commit (a save's commit did not land, or the file was edited outside Score and not yet recorded), else `unchanged`. The editor shows "Save to history again" for `failed`, also after a reload. Title: frontmatter `title`, else the first `# H1`, else
@@ -2041,14 +2042,34 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
 - **H** `PUT /api/knowledge/settings` `{ agentAccess?: boolean; memoryNotes?: boolean }` (at least one) → `KnowledgeInfo`. `KnowledgeInfo`
   also carries `memoryNotes: boolean` (default `true`): Settings › Knowledge › "Save compacted summaries as memory notes".
 - **Memory notes** (PLAN 8.2, decision 83). When a compaction Score requested finishes with a summary (§11 `compact`) and
-  `memoryNotes` is on, Score writes, through the vault's normal write path (history, author = the agent):
-  `Memory/<agent>/<YYYY>/<MM>/<YYYY-MM-DD> <room name>.md` (day in GMT+8, `SCORE_TIMEZONE` overrides; the room name is made
-  file-safe and cut at 60 characters; a second note the same day gets ` (2)`, ` (3)`, …; an existing note is never overwritten),
-  frontmatter `date`, `agent`, `room`, `session`, `weight: 3`, `source: compaction`, body = the summary. The write never fails
-  the compaction: if the vault is off or refuses, `memoryNote` is null and Score logs it. `Memory/<agent>/<YYYY>/<MM>/index.md`
-  is generated: links (`[[path|name]]`) to that month's notes by `weight` (1–5, anything else counts as 3; 5 first), then newest
-  day. The person changes a weight by editing the note's frontmatter; Score rebuilds the index after each save of a memory note,
-  after each new one and after each vault scan that sees one change (unchanged content is not rewritten).
+  `memoryNotes` is on, Score writes `Memory/<agent>/Chat summaries/<YYYY-MM-DD> <room name>.md` (day in GMT+8, `SCORE_TIMEZONE` overrides;
+  the room name is made file-safe and cut at 60 characters; a second note the same day gets ` (2)`, ` (3)`, …; an existing note is never
+  overwritten), frontmatter `date`, `agent`, `room`, `session`, `source: compaction`, body = the summary. The write never fails the
+  compaction: if the vault is off or refuses, `memoryNote` is null and Score logs it. Links to the place an older Score used
+  (`Memory/<agent>/<YYYY>/<MM>/…`) still answer.
+- **Memory** (RT.U2-13; schemas in `packages/contract/src/memory-notes.ts`). What an agent remembers is the notes in its folder
+  `Memory/<name>/`: "About its work", "About you", notes of its own and `Chat summaries/`. The files are the only copy.
+  - **Whose.** `KnowledgeTree.memory` is `MemoryFolder[]` `{ path, agentId, left }`. A folder has one agent, and its name is given out once: when the
+    agent is removed (`left: true`) the person keeps the notes, and a later agent with the same id gets a folder of its own.
+  - **Who sees it.** The person and that agent. To every other agent, and to a request without a paired browser, a note there is missing in
+    every answer, as one with `access: 'none'` is. `PUT /api/knowledge/access` answers `409 memory_folder` there. The agent reads it with its
+    tools and writes only with `remember` and `forget` (§25). Moving a note out shares it like a new note; moving one in makes it private.
+    Folders and files that aren't notes can't be made, moved or deleted there: `409 memory_folder`.
+  - **Reading.** Frontmatter `read: always` puts the note into every chat of the agent; anything else names it, and the agent reads it when it
+    needs to. **H** `PUT /api/knowledge/memory/reads` `{ path, reads: 'always' | 'needed' }` → the same. A save after which the notes for every chat
+    wouldn't fit answers `409 memory_full`; one that makes a note smaller always goes. Keys and passwords: `400 bad_request`.
+  - **History** has no Git commits: `commit` is an id of Score's own. Correcting a note keeps the older version until the note or the line is
+    forgotten. **H** `POST /api/knowledge/memory/forget` `{ path }` → `{ path, inGit }` (as `DELETE` of the note): the file, its versions, the index, the
+    step in the chat that wrote it, and what an older Score had put into Git. `inGit: true`: Git still has an old copy; Score tries again by itself.
+  - **H** `GET /api/agents/:agentId/memory-folder` → `AgentMemory` `{ agentId, kept: 'score' | 'program' | 'outside', state: 'ready' | 'away', folder, used,
+    room, notes, suggestions, waiting }`. `away`: Knowledge is off or its folder can't be read, and nothing is written. `used` and `room` are characters
+    of the prompt. `kept: 'program'`: a coding program keeps something for itself as well; `'outside'`: Hermes keeps it. A note is `{ path, name, reads, inPrompt, problem: 'key' | 'large' | 'unreadable' | 'no_room' | null, chat }`: with a `problem` it stays
+    out of the prompt whole. `chat` `{ roomId, name }`: where it was first written.
+  - **H** `POST …/memory-folder/facts` `{ text, path? }` → `{ path, etag }`: one line more, in "About its work" without a `path`. `409 unsupported` for a
+    Hermes agent, `503 memory_away` when the folder can't be reached.
+  - **Suggestions.** After a web tool ran in a chat (`web_fetch`, `web_search`, the browser), what the agent wants to remember or forget there, and a
+    summary of it (`memorySuggested`), waits for the person: `{ id, kind: 'add' | 'forget' | 'summary', note, text, at, chat }`, in no prompt.
+    **H** `POST …/memory-folder/suggestions/:id` `{ accept }` → `AgentMemory`.
 - `GET /api/agents/:agentId/knowledge` → `{ enabled }`; **H** `PUT` same path `{ enabled }` → `{ enabled }`: the per-agent
   "Knowledge tools" switch (Team › agent › Tools; default on; the global `agentAccess` is checked first).
 - `GET /api/knowledge/agent-usage` → `{ items: { agentId; writesToday }[] }`: agent writes since local midnight
@@ -2305,7 +2326,7 @@ only its start; `write` never replaces such a note), `413 payload_too_large` (> 
 `429 rate_limited` (60 writes/hour/agent; `details.retryAfterSeconds`). Agent text passes through `redact()` before it is
 stored; commits are authored `<agentId> (agent)` and `knowledge.changed` carries `by: { agentId }`. There is no delete or
 move for agents. A note that holds words of strangers (§24) is read and found with a `notice` that says so; while such words
-have reached an open turn of the agent, a write under `Memory/` answers `403 strangers`, and any other note it writes is marked.
+have reached an open turn of the agent, any note it writes is marked. A write under `Memory/` is refused for every agent (§12, "Memory").
 
 **Exchange actions** (PLAN 11.1b; design docs/briefs/11.0-bold.md §4; schemas in `packages/contract/src/exchanges.ts`).
 `POST /bridge/v1/exchanges/action`, auth `Bearer <producerToken>`, body `{ capability: "xtc_" + 43 base64url; commandId
@@ -3734,8 +3755,7 @@ absent while the approval waits, once it was answered, and for every other origi
   used a connector that is signed in to takes no new memory: what such a service says is text of strangers.
 - **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
   and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
-  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused, a write under `Memory/`
-  answers `403 strangers`, and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
+  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused, and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
   marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
   own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
 - `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
@@ -3755,8 +3775,10 @@ absent while the approval waits, once it was answered, and for every other origi
 Since RT.R4 a Score agent has all of this: `compact`, `memory`, `skills` and `subagents` are true in `ENGINE_CAPABILITIES`, and
 `rewind` is `yes`.
 
-**Memory** uses the routes of §8. A `MemoryItem.source` is `Agent notes` (ids `m-…`) or `About you` (`u-…`), as for Hermes.
-`writable` is absent. A deleted note's text is gone, also from the step in the chat that wrote it; no answer shows a removed note.
+**Memory** is a folder in Knowledge (§12, "Memory"); the routes of §8 answer `409 unsupported` for a Score agent and `AgentDetail.memory` is
+`[]`. The agent's tools: `remember { text, about: 'work' | 'person', note? }` adds a line to a note or makes one, `forget { note, text }` takes a line
+out, `recall { note }` reads a note that isn't in every chat. Together ten writes a turn. The first two aren't offered in a job of a
+trigger, in a task an agent made, to a helper, or after words of strangers.
 
 **The team's skills.** A skill is a set of text files with a `SKILL.md` at the top. An agent has none until a person turns it on.
 

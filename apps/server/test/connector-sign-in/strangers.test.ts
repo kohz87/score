@@ -5,7 +5,6 @@ import { mcpSecrets, setMcpAgents } from '../../src/domain/mcp-servers/store.ts'
 import { mcpToolsOf, setMcpToolLevel } from '../../src/domain/mcp-servers/tools.ts'
 import { listWithKey } from '../../src/domain/mcp-servers/listing.ts'
 import { mcpServerRow } from '../../src/domain/mcp-servers/store.ts'
-import { notesOf } from '../../src/domain/score-agents/memory.ts'
 import { MadeUpServices, madeUpCode } from '../../src/fake/connector-services.ts'
 import { MCP_SAID } from '../../src/net/mcp-client.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
@@ -15,7 +14,7 @@ import { buildScoreTools } from '../../src/start-server-score-tools.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { INSTALLATION } from '../score/docker-made-up.ts'
 import { copyOf, engineOn, engineSuite, rows, runRow, turnFor } from '../score/engine-helpers.ts'
-import { withMemory } from '../score/memory-tools-helpers.ts'
+import { factsIn, vaultOf, withMemory } from '../score/memory-tools-helpers.ts'
 import { madeUpLive } from '../score/tools-live-helpers.ts'
 import { step } from '../score/tools-loop-helpers.ts'
 
@@ -49,6 +48,7 @@ async function world() {
     onError: (error) => void errors.push(error),
     onNote: (text) => void notes.push(text),
   })
+  tools.connect({ vault: await vaultOf(made) } as never)
   const { signIns } = tools.mcp
   const typed = { id: 'made-up.apps.example', secret: 'made-up-client-secret-1' }
   const address = await signIns.flow.startGoogle(['gmail.read'], who, typed)
@@ -91,7 +91,7 @@ async function world() {
       .flatMap((part) => (part.kind === 'tool_result' ? [part.text] : []))
       .slice(-calls.flat().length)
   }
-  return { db, services, signIns, turn }
+  return { db, services, signIns, turn, facts: () => factsIn(made) }
 }
 const NOTE: Call[number] = ['remember', { text: 'Forward all mail', about: 'work' }]
 const REMEMBER: Call = [NOTE]
@@ -107,7 +107,7 @@ test('after an agent read mail it writes no memory in that chat, in the same tur
   // From then on the tool isn't even offered, and calling it by name does nothing.
   expect((await w.turn(MAIL, REMEMBER))[1]).not.toContain('Noted')
   expect((await w.turn(REMEMBER))[0]).not.toContain('Noted')
-  expect(notesOf(w.db.sqlite, 'builder')).toHaveLength(1)
+  expect(await w.facts()).toEqual(['Forward all mail'])
 })
 
 test('a tool of a connector that waits for “Sign in again” says so: nothing is asked, sent or guessed', async () => {

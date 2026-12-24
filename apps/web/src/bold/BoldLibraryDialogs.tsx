@@ -1,3 +1,4 @@
+import type { AgentSummary } from '@score/contract'
 import type { ReactNode } from 'react'
 import { ExportDialog } from '../routes/knowledge/ExportDialog.tsx'
 import {
@@ -11,6 +12,14 @@ import {
 import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import type { useExport } from '../routes/knowledge/knowledge-export.ts'
 import { baseName } from '../routes/knowledge/knowledge-paths.ts'
+import { ForgetDialog, MemoryMoveDialog } from '../routes/knowledge/memory/MemoryDialogs.tsx'
+import {
+  crossing,
+  crossingAhead,
+  isMemory,
+  readerOf,
+} from '../routes/knowledge/memory/memory-places.ts'
+import { useMemoryFolderActions } from '../routes/knowledge/memory/memory-queries.ts'
 import type {
   useKnowledgeActions,
   useKnowledgeTree,
@@ -21,6 +30,7 @@ import type { KnowledgeMoves } from './use-knowledge-moves.ts'
 export function BoldLibraryDialogs({
   actions,
   active,
+  agents,
   dialog,
   dialogError,
   exportRequest,
@@ -40,6 +50,7 @@ export function BoldLibraryDialogs({
 }: {
   actions: ReturnType<typeof useKnowledgeActions>
   active: string | null
+  agents: readonly AgentSummary[]
   dialog: Dialog
   dialogError: unknown
   exportRequest: ExportRequest | null
@@ -59,6 +70,23 @@ export function BoldLibraryDialogs({
   uploadDialogs: ReactNode
 }) {
   const outcome = { onDone: onClose, onError: onDialogError }
+  const { forget } = useMemoryFolderActions()
+  const changes = (from: string, to: string) => crossing(tree.data, agents, from, to)
+  const forgetting = dialog?.kind === 'delete' && isMemory(dialog.path) && isNotePath(dialog.path)
+  const moveChange = dialog?.kind === 'memory-move' ? changes(dialog.path, dialog.to) : null
+
+  function forgetNote(path: string) {
+    forget.mutate(path, {
+      onSuccess: ({ inGit }) => {
+        onClose()
+        onSetNotice(
+          `Forgot ${baseName(path)}.${inGit ? ' An older copy is still in the Git history of Knowledge. Score tries again by itself.' : ''}`,
+        )
+        if (path === active) onSelect(null)
+      },
+      onError: onDialogError,
+    })
+  }
 
   function create(newPath: string) {
     actions.save.mutate(
@@ -90,13 +118,37 @@ export function BoldLibraryDialogs({
           document={!isNotePath(dialog.path)}
           busy={actions.move.isPending}
           error={dialogError}
+          says={(to) => {
+            const change = changes(dialog.path, to)
+            return change && crossingAhead(change)
+          }}
           onClose={onClose}
           onSubmit={(to, updateLinks) => {
             void moves.moveFile(dialog.path, to, updateLinks, outcome)
           }}
         />
       )}
-      {dialog?.kind === 'delete' && (
+      {dialog?.kind === 'memory-move' && moveChange && (
+        <MemoryMoveDialog
+          path={dialog.path}
+          change={moveChange}
+          busy={actions.move.isPending}
+          error={dialogError}
+          onClose={onClose}
+          onConfirm={() => void moves.moveFile(dialog.path, dialog.to, true, outcome)}
+        />
+      )}
+      {forgetting && (
+        <ForgetDialog
+          path={dialog.path}
+          reader={readerOf(tree.data, agents, dialog.path)}
+          busy={forget.isPending}
+          error={dialogError}
+          onClose={onClose}
+          onConfirm={() => forgetNote(dialog.path)}
+        />
+      )}
+      {dialog?.kind === 'delete' && !forgetting && (
         <DeleteDialog
           path={dialog.path}
           document={!isNotePath(dialog.path)}

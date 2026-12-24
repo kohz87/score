@@ -52,6 +52,8 @@ export interface CodingRuntimeDeps {
    * sentence the person reads, or null. While non-null nothing is admitted and recovery signals nothing.
    */
   frozen?: () => string | null
+  /** What the agent remembers for every chat (RT.U2-13), as it is now; `''` for nothing. */
+  memory?: (agentId: string) => string
   /** Units carrying this installation's prefix that no journal launch owns: the caller fences and raises a review item. */
   onOrphans?: (units: string[]) => void
 }

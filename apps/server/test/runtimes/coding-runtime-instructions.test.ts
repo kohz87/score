@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import {
   addAgent,
+  app,
+  boot,
   calls,
   finished,
   home,
@@ -268,4 +270,19 @@ test('3.14.1: a Claude Code agent’s own advisor: off by default, only a strong
   expect(
     (await request('PATCH', '/api/coding-agents/cx', { advisorModel: 'opus' })).statusCode,
   ).toBe(400)
+})
+
+test('RT.U2-13: what the agent remembers for every chat is in the instructions Score gives a new chat, also without others', async () => {
+  await app.close()
+  await boot({ memory: (agentId) => `> - ${agentId} uses tabs` })
+  await addAgent()
+  await makeRoom()
+  await say('@coder first')
+  await finished(1)
+  const [call] = logged()
+  expect(call!.appended!.content).toContain('> - coder uses tabs')
+  expect(call!.appended!.mode).toBe('600')
+  // On neither argv nor stdin, and in no file of the workspace.
+  expect(JSON.stringify([call!.args, call!.prompt])).not.toContain('uses tabs')
+  expect(readdirSync(workspace)).toEqual([])
 })

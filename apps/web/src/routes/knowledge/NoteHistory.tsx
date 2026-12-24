@@ -4,6 +4,7 @@ import { MarkdownEditor } from './MarkdownEditor.tsx'
 import { AuthorLabel } from './NoteAbout.tsx'
 import { NoteFold } from './NoteFold.tsx'
 import { collapseDataUris } from './knowledge-images.ts'
+import { isMemory } from './memory/memory-places.ts'
 import { lineDiff } from './line-diff.ts'
 import {
   knowledgeFailure,
@@ -47,6 +48,12 @@ export function NoteHistory({
       )}
       {versioned && history.data && items.length === 0 && (
         <p className="kn-muted">No saved versions yet, or git is not available.</p>
+      )}
+      {isMemory(path) && items.length > 0 && (
+        <p className="kn-muted">
+          What you correct stays here as an older version until the note, or that line, is
+          forgotten.
+        </p>
       )}
       <ol className="kn-history-list">
         {items.map((item) => (

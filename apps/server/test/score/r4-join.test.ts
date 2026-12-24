@@ -1,4 +1,4 @@
-import type { SkillItem, SubagentRow, TeamSkill } from '@score/contract'
+import type { AgentMemory, SkillItem, SubagentRow, TeamSkill } from '@score/contract'
 import { expect, test } from 'vitest'
 import { skillFiles } from '../skills/skills-helpers.ts'
 import { entriesOf, rows } from './engine-helpers.ts'
@@ -120,19 +120,20 @@ test('a window that is smaller than Score knew: the loop sums up, asks again, an
   expect(entriesOf(joined.server.db, run).map(([role]) => role)).toContain('summary')
 }, 60_000)
 
-test('what it was told to remember in one chat it knows in the next, until the person deletes it', async () => {
+test('what it was told to remember in one chat it knows in the next, until the person forgets it', async () => {
   const joined = await start()
   const { id, chat } = await addWorker(joined)
   await talk(joined, chat, '[fake:remember The release is on Friday]')
-  const items = async () =>
-    (await joined.api<{ items: { id: string; text: string }[] }>('GET', `/api/agents/${id}/memory`))
-      .items
-  const [note] = await items()
-  expect(note).toMatchObject({ text: 'The release is on Friday', source: 'Agent notes' })
+  const notes = async () =>
+    (await joined.api<AgentMemory>('GET', `/api/agents/${id}/memory-folder`)).notes
+  const [note] = await notes()
+  expect(note).toMatchObject({ name: 'About its work', inPrompt: true, chat: { roomId: chat.roomId } }) // prettier-ignore
   const other = await joined.api<Chat>('POST', `/api/agents/${id}/chats`, {})
-  expect(said(joined, await talk(joined, other, '[fake:recall]'))).toContain(note!.text)
-  await joined.api('DELETE', `/api/agents/${id}/memory/${note!.id}`)
-  expect(await items()).toEqual([])
+  expect(said(joined, await talk(joined, other, '[fake:recall]'))).toContain(
+    'The release is on Friday',
+  )
+  await joined.api('POST', '/api/knowledge/memory/forget', { path: note!.path })
+  expect(await notes()).toEqual([])
   expect(said(joined, await talk(joined, other, 'Again [fake:recall]'))).toBe('I have no notes.')
   // Nor does the call that wrote it still say it.
   expect(JSON.stringify(rows(joined.server.db, 'SELECT parts FROM score_entries WHERE role = \'assistant\' AND session_id = ?', sessionOf(joined, chat)))).not.toContain('Friday') // prettier-ignore

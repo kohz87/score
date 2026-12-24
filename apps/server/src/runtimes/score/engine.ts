@@ -11,11 +11,11 @@ import type { Ingest } from '../../hub/ingest.ts'
 import {
   admissible,
   admitTurn,
-  type ModelFacts,
   NOTHING_SENT,
   planTurn,
   runOfTurn,
   type StartRequest,
+  type TurnSources,
 } from './admission.ts'
 import { finishRun, type RunEnd } from './finish.ts'
 import { leadProblem } from './lead-ready.ts'
@@ -46,7 +46,7 @@ import {
   type TurnTools,
 } from './types.ts'
 
-export interface ScoreEngineDeps extends ModelFacts {
+export interface ScoreEngineDeps extends TurnSources {
   db: ScoreDb
   ingest: Ingest
   clock: Clock

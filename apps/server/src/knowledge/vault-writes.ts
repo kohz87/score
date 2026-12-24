@@ -6,6 +6,8 @@ import type {
   KnowledgeHistoryStatus,
   KnowledgeWriteRequest,
 } from '@score/contract'
+import { isMemory } from './memory/places.ts'
+import { dropVersions, versionText } from './memory/versions.ts'
 import { buildNoteIndex, rewriteLinks } from './links.ts'
 import {
   etagOf,
@@ -25,6 +27,14 @@ import {
   type MoveSkipped,
 } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
+
+export interface SaveNote {
+  rel: string
+  content: string
+  current: string | null
+  author: KnowledgeAuthor
+  assertStill?: (() => void) | undefined
+}
 
 export const writeMethods = {
   // ---- writes ------------------------------------------------------------------------------------------------
@@ -80,10 +90,13 @@ export const writeMethods = {
     author: KnowledgeAuthor,
     amendNote?: string,
   ): Promise<HistoryOutcome> {
+    // Memory has its versions in Score's own database (`memory/versions.ts`).
+    const shared = paths.filter((path) => !isMemory(path))
+    if (shared.length === 0) return historyOutcome('committed')
     if (!this.git.available) return historyOutcome('git_unavailable')
     try {
-      const ignored = await this.git.ignoredUntracked(paths)
-      const rest = paths.filter((path) => !ignored.has(path))
+      const ignored = await this.git.ignoredUntracked(shared)
+      const rest = shared.filter((path) => !ignored.has(path))
       if (rest.length === 0) return historyOutcome('not_versioned')
       const sha = await this.git.commit({
         paths: rest,
@@ -108,6 +121,7 @@ export const writeMethods = {
     this: VaultRuntime,
     rel: string,
   ): Promise<{ versioned: boolean; history: KnowledgeHistoryStatus }> {
+    if (isMemory(rel)) return { versioned: true, history: 'unchanged' }
     if (!this.git.available) return { versioned: false, history: 'git_unavailable' }
     if ((await this.git.ignoredUntracked([rel])).has(rel))
       return { versioned: false, history: 'not_versioned' }
@@ -132,13 +146,9 @@ export const writeMethods = {
     const rel = parseNotePath(input)
     return this.serial(async () => {
       const { abs: existingAbs, stat } = await this.lookup(rel.split('/'))
-      let current: ReturnType<typeof parseNote> | null = null
-      let currentHash: string | null = null
-      if (stat) {
-        const raw = await this.readRaw(existingAbs, stat)
-        current = parseNote(raw)
-        currentHash = hashContent(raw)
-      }
+      const raw = stat ? await this.readRaw(existingAbs, stat) : null
+      const current = raw === null ? null : parseNote(raw)
+      const currentHash = raw === null ? null : hashContent(raw)
       if (request.etag === null && stat)
         throw new HttpError(409, 'exists', 'A note with that name already exists.')
       if (request.etag !== null) {
@@ -161,21 +171,46 @@ export const writeMethods = {
         const repaired = await this.commit([rel], `${stat ? 'Update' : 'Create'} ${rel}`, author)
         return { etag: etagOf(hash), path: rel, ...repaired }
       }
-      await this.commitOutside()
-      // Before the folder is made, and once more before the file is there.
-      assertStill?.()
-      const abs = await this.prepareParent(rel)
-      // An outside edit that landed since the etag check is now in history; the save must not silently replace it.
-      await this.atomicWrite(abs, content, { hash: currentHash, assertStill })
-      const history = await this.commit([rel], `${stat ? 'Update' : 'Create'} ${rel}`, author, rel)
-      await this.indexFile(rel, author)
-      // A new note under the name of a deleted one is as the switch says, not as that one was.
-      if (!stat) this.options.db.tx((sqlite) => clearRight(sqlite, rel))
-      await this.publish({ path: rel, kind: 'written', to: null, by: author })
-      // A memory note's weight or a new memory note changes its month's list (PLAN 8.2); the save stands either way.
-      await this.refreshMemoryIndexes([rel], author)
-      return { etag: etagOf(hash), path: rel, ...history }
+      return this.save({ rel, content, current: raw, author, assertStill }, null)
     })
+  },
+
+  /**
+   * The one way a note's text changes (inside the lock): what is there now goes to the history first, then the file, its
+   * history and the index. `current`: the file as the caller read it, null for none.
+   */
+  async save(
+    this: VaultRuntime,
+    { rel, content, current, author, assertStill }: SaveNote,
+    /** For a memory: the run that writes it. */
+    runId: string | null,
+  ): Promise<{ etag: string; path: string } & HistoryOutcome> {
+    const memory = isMemory(rel)
+    const currentHash = current === null ? null : hashContent(current)
+    if (memory) {
+      this.assertMemory(rel, current, content, author)
+      if (current !== null)
+        this.options.db.tx((sqlite) =>
+          this.keepMemory(sqlite, rel, currentHash!, current, 'outside'),
+        )
+    } else await this.commitOutside()
+    // Before the folder is made, and once more before the file is there.
+    assertStill?.()
+    const abs = await this.prepareParent(rel)
+    // An outside edit that landed since the file was read is now in history; the save must not silently replace it.
+    await this.atomicWrite(abs, content, { hash: currentHash, assertStill }, memory)
+    const words = `${current === null ? 'Create' : 'Update'} ${rel}`
+    const history = await this.commit([rel], words, author, rel)
+    this.writing = { rel, runId }
+    try {
+      await this.indexFile(rel, author)
+    } finally {
+      this.writing = null
+    }
+    // A new note under the name of a deleted one is as the switch says, not as that one was.
+    if (current === null) this.options.db.tx((sqlite) => clearRight(sqlite, rel))
+    await this.publish({ path: rel, kind: 'written', to: null, by: author })
+    return { etag: etagOf(hashContent(content)), path: rel, ...history }
   },
 
   /** The notes with a link to `from`, or to a note called `name`: a second note of that name can break those. */
@@ -226,6 +261,7 @@ export const writeMethods = {
       await this.commitOutside()
       // Notes or links added outside Score since the last scan must take part in the rewrite.
       await this.scan(true)
+      await this.beforeMemoryMove(from, to)
       const paths = this.options.db.read((sqlite) => this.noteRows(sqlite).map((row) => row.path))
       const before = buildNoteIndex(paths)
       const after = buildNoteIndex([...paths.filter((item) => item !== from), to])
@@ -312,6 +348,7 @@ export const writeMethods = {
     author: KnowledgeAuthor = 'you',
   ): Promise<void> {
     const rel = parseNotePath(input)
+    if (isMemory(rel)) return void (await this.forgetNote(rel))
     return this.serial(async () => {
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
@@ -320,6 +357,7 @@ export const writeMethods = {
       await this.commit([rel], `Delete ${rel}`, author)
       this.options.db.tx((sqlite) => {
         this.remove(sqlite, rel)
+        dropVersions(sqlite, rel)
         this.relink(sqlite)
       })
       await this.publish({ path: rel, kind: 'deleted', to: null, by: author })
@@ -335,12 +373,18 @@ export const writeMethods = {
   ): Promise<{ etag: string; path: string }> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
-      const raw = await this.git.version(rel, commit)
+      const raw = isMemory(rel)
+        ? this.options.db.read((sqlite) => versionText(sqlite, rel, commit))
+        : await this.git.version(rel, commit)
       if (raw === null) throw new HttpError(404, 'not_found', 'Couldn’t find that version.')
       if (Buffer.byteLength(raw) > MAX_NOTE_BYTES)
         throw new HttpError(413, 'payload_too_large', 'That version is too large.')
-      const { stat } = await this.lookup(rel.split('/'))
+      const { abs: now, stat } = await this.lookup(rel.split('/'))
       if (stat && !stat.isFile()) throw new HttpError(400, 'not_a_note', 'That isn’t a note.')
+      if (isMemory(rel)) {
+        const current = stat ? await this.readRaw(now, stat) : null
+        return this.save({ rel, content: raw, current, author }, null)
+      }
       await this.commitOutside()
       const abs = await this.prepareParent(rel)
       await this.atomicWrite(abs, raw)

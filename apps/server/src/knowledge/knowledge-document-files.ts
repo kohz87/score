@@ -1,6 +1,7 @@
 import fs from 'node:fs/promises'
 import type { KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../errors.ts'
+import { assertNoMemory } from './memory/places.ts'
 import { bigFileMatches } from './big-file.ts'
 import { bytesMatch, documentTypeOfPath, MAX_READ_BYTES, MAX_STORE_BYTES } from './doc-types.ts'
 import { KnowledgeDocumentUploads } from './knowledge-document-uploads.ts'
@@ -38,6 +39,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
   }> {
     const from = this.knownPath(fromInput)
     const to = cleanSegments(toInput).join('/')
+    assertNoMemory(to)
     if (documentTypeOfPath(to) !== documentTypeOfPath(from))
       throw new HttpError(400, 'bad_path', 'A document keeps its file type when it is renamed.')
     return this.vault.runLocked(async () => {

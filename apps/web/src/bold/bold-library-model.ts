@@ -4,6 +4,8 @@ export type Dialog =
   | { kind: 'new'; initial: string }
   | { kind: 'move'; path: string }
   | { kind: 'delete'; path: string }
+  /** A move that changes who sees the note: asked first. */
+  | { kind: 'memory-move'; path: string; to: string }
   | { kind: 'folder'; parent: string; fromNav?: boolean }
   | { kind: 'folder-move'; path: string }
   | { kind: 'folder-delete'; path: string }

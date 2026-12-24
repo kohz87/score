@@ -18,7 +18,9 @@ import { defaultAgentStyle, readAgent, readAgentStyle, writeAgentStyle } from '.
 import { profileSide } from '../engine-change/profile-rows.ts'
 import { dropRights, refuseBlocked, settleChange } from '../engine-change/shared.ts'
 import { providerRef } from '../model-provider-ref.ts'
-import { addNote, notesOf } from '../score-agents/memory.ts'
+import { knownFacts } from '../../knowledge/memory/known-facts.ts'
+import { factOf } from '../../knowledge/memory/lines.ts'
+import { addRow } from '../score-agents/memory-rows.ts'
 import { noSuchAgent } from '../score-agents/lifecycle.ts'
 import { AGENT_SKILLS_MAX, getSkill, putSkill, setSkillFor, skillNamesOf } from '../skills/store.ts'
 import { workAround } from './around.ts'
@@ -138,18 +140,22 @@ export async function prepareMove(
   return { agentId, request, read, folder, around, work }
 }
 
+/** They go into the agent's folder in Knowledge as soon as the move is made (`memory/vault-rows.ts`). */
 function addNotes(
   sqlite: DatabaseSync,
   agentId: string,
   notes: CopyPlan['notes'],
   now: string,
 ): string[] {
-  const before = new Set(notesOf(sqlite, agentId).map(({ id }) => id))
-  const ids = notes.flatMap(({ about, texts }) =>
-    texts.map((text) => addNote(sqlite, { agentId, about, text, by: { kind: 'person' } }, now).id),
+  // Score has some of them already, from an earlier move.
+  const known = new Set(knownFacts(sqlite, agentId))
+  return notes.flatMap(({ about, texts }) =>
+    texts.flatMap((text) => {
+      if (known.has(factOf(text))) return []
+      known.add(factOf(text))
+      return [addRow(sqlite, { agentId, about, text }, now)]
+    }),
   )
-  // Score had some of them already, from an earlier move.
-  return [...new Set(ids)].filter((id) => !before.has(id))
 }
 
 /** The team gets the ones it hasn't, and only this agent is given them. */

@@ -102,6 +102,9 @@ const REFERENCES: Record<string, Record<string, What>> = {
   mcp_access: { agent_id: 'changed' },
   mcp_posts: { agent_id: 'history only' },
   mcp_server_agents: { agent_id: 'changed' },
+  memory_folders: { agent_id: 'moves along' }, // RT.U2-13: its notes stay its own, whatever runs it
+  memory_suggestions: { agent_id: 'moves along' },
+  memory_versions: { author: 'history only' },
   message_runs: { agent_id: 'checked', from_agent_id: 'moves along', agents: 'moves along' },
   messages: {
     author_kind: 'no agent',
@@ -227,7 +230,7 @@ const NONE =
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_tags
-  mcp_server_tools mcp_servers media meta model_calls model_prices model_providers model_visibility orc_checks
+  mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
   routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media stranger_words task_rooms team_paused_briefs team_paused_tasks

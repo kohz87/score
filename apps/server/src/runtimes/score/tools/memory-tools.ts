@@ -1,12 +1,23 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
-import { addNote, MEMORY_LIMITS, removeNote } from '../../../domain/score-agents/memory.ts'
-import { NO_MEMORY, strangersReached } from '../../../domain/connector-sign-in/strangers.ts'
+import { webReached } from '../../../domain/score-agents/web-words.ts'
+import {
+  meetStrangers,
+  NO_MEMORY,
+  strangersReached,
+} from '../../../domain/connector-sign-in/strangers.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { isAgentMade } from '../../../domain/score-tasks/rows.ts'
 import { capabilitiesOf } from '../../../engines/engine-of.ts'
 import { HttpError } from '../../../errors.ts'
+import { noteText } from '../../../domain/score-agents/memory-rows.ts'
+import { factOf, holdsKey } from '../../../knowledge/memory/lines.ts'
+import { foldPath, ABOUT, nameInFolder } from '../../../knowledge/memory/places.ts'
+import { MEMORY_AWAY } from '../../../knowledge/memory/plan.ts'
+import { suggest } from '../../../knowledge/memory/suggestions.ts'
+import { MAX_FACT, NO_KEYS } from '../../../knowledge/memory/vault-memory.ts'
+import type { KnowledgeVault } from '../../../knowledge/vault.ts'
 import type { OwnTool } from '../tool-specs.ts'
 import { take } from './allowed.ts'
 import { TURN_STOPPED } from './ask-person.ts'
@@ -18,34 +29,53 @@ import type { ToolResult, ToolRunner } from './types.ts'
 
 // What an agent writes into its own memory. Whose memory it is comes from the run's row, never from the model.
 
-/** Notes written and forgotten in one turn, together. */
+/** Facts written and forgotten in one turn, together; suggestions count too. */
 export const MEMORY_WRITES_A_TURN = 10
 
+const NOTE = 'as it stands in your notes, for example `About its work`'
 const REMEMBER = z.strictObject({
-  text: z
-    .string()
-    .describe(`One fact in a short sentence, at most ${MEMORY_LIMITS.entry} characters.`),
+  text: z.string().describe(`One fact in a short sentence, at most ${MAX_FACT} characters.`),
   about: z
     .enum(['work', 'person'])
     .describe('`person` for a fact about the person you work for, `work` for everything else.'),
+  note: z
+    .string()
+    .max(200)
+    .optional()
+    .describe(
+      'Only for a longer subject: the name of another note of yours, or of a new one. You get its name in every chat and read it with `recall`.',
+    ),
 })
 const FORGET = z.strictObject({
-  id: z.string().describe('The id of the note, as it stands in front of it: `m-…` or `u-…`.'),
+  note: z.string().max(400).describe(`The name of the note, ${NOTE}.`),
+  text: z.string().describe('The line to forget, exactly as it stands in the note.'),
 })
-const SPECS: readonly OwnTool[] = [
+const RECALL = z.strictObject({
+  note: z.string().max(400).describe('The name of the note, as it stands in the list.'),
+})
+export const RECALL_TOOL = 'recall'
+const WRITES: readonly OwnTool[] = [
   {
     name: REMEMBER_TOOL,
     description:
-      'Keeps a short note that you get again in every later chat. Use it for lasting facts: a decision, a preference, how something works here. Not for what only this chat needs, and never for a key or a password. The person sees every note and can delete it.',
+      'Keeps a fact for every later chat, as a line of one of your notes. Use it for what lasts: a decision, a preference, how something works here. Not for what only this chat needs, and never for a key or a password. The person sees every note and can change or forget it.',
     parameters: parametersOf(REMEMBER),
   },
   {
     name: 'forget',
-    description: 'Deletes one of your notes that is wrong or no longer needed.',
+    description: 'Takes a line out of one of your notes, because it is wrong or no longer needed.',
     parameters: parametersOf(FORGET),
   },
 ]
-export const MEMORY_TOOL_NAMES: readonly string[] = SPECS.map(({ name }) => name)
+const READS: readonly OwnTool[] = [
+  {
+    name: RECALL_TOOL,
+    description: 'Reads one of your own notes that you only have the name of.',
+    parameters: parametersOf(RECALL),
+  },
+]
+const WRITE_NAMES: readonly string[] = WRITES.map(({ name }) => name)
+export const MEMORY_TOOL_NAMES: readonly string[] = [...WRITE_NAMES, RECALL_TOOL]
 
 const JobSourceRow = z.object({
   sourced: z.int().transform((value) => value === 1),
@@ -54,7 +84,13 @@ const JobSourceRow = z.object({
 })
 
 const OUTSIDE = 'Memory can’t be written in this chat.'
-const TOO_MANY = `Only ${MEMORY_WRITES_A_TURN} notes can be written or forgotten in one turn.`
+const TOO_MANY = `Only ${MEMORY_WRITES_A_TURN} facts can be written or forgotten in one turn.`
+/** After a web page the words may be the page's (R3-13h). The person decides. */
+const SUGGESTED =
+  'This chat holds words from the web, so it isn’t in your memory yet. The person sees it as a suggestion and decides.'
+const TOO_MANY_WAIT = 'Too many suggestions wait for the person already.'
+/** The most of a note that one reading gives. */
+const RECALL_LETTERS = 40_000
 
 /**
  * Null: this open turn may write. In a job that a trigger started, the text of strangers could write itself into every later
@@ -96,9 +132,13 @@ export const memorySpecs = (
   sqlite: DatabaseSync,
   run: { agentId: string; runId: string; helper?: boolean },
 ): readonly OwnTool[] =>
-  !run.helper && capabilitiesOf(sqlite, run.agentId)?.memory && refusalFor(sqlite, run) === null
-    ? SPECS
-    : []
+  run.helper || !capabilitiesOf(sqlite, run.agentId)?.memory
+    ? []
+    : refusalFor(sqlite, run) === null
+      ? [...WRITES, ...READS]
+      : ownCaller(sqlite, run)
+        ? READS
+        : []
 
 const writesOf = (sqlite: DatabaseSync, runId: string): number =>
   (
@@ -107,7 +147,7 @@ const writesOf = (sqlite: DatabaseSync, runId: string): number =>
         `SELECT COUNT(*) AS writes FROM tool_calls
          WHERE run_id = ? AND status = 'ok' AND tool IN (SELECT value FROM json_each(?))`,
       )
-      .get(runId, JSON.stringify(MEMORY_TOOL_NAMES)) as { writes: number }
+      .get(runId, JSON.stringify(WRITE_NAMES)) as { writes: number }
   ).writes
 
 export function createMemoryTools(deps: {
@@ -115,44 +155,101 @@ export function createMemoryTools(deps: {
   now(this: void): number
   /** `toolText` with the keys to remove. */
   toolText(this: void, bytes: Buffer): string
+  /** Asked at each call: Knowledge is opened after the engine, and may be off. */
+  vault(this: void): KnowledgeVault | undefined
 }): ToolRunner {
+  const { db } = deps
   const answer = (state: ToolResult['state'], text: string): ToolResult => ({
     state,
     text: deps.toolText(Buffer.from(text)),
   })
+  /** Thrown out of the middle of a write; its words are for the model. */
+  const refuse = (why: string) => new HttpError(409, 'not_now', why)
+
+  async function recall(run: { agentId: string; runId: string }, args: Record<string, unknown>) {
+    const checked = checkedArguments(RECALL, args)
+    if (!checked.ok) return answer('error', checked.text)
+    const vault = deps.vault()
+    const wanted = foldPath(checked.args.note.trim())
+    const found = db.tx((sqlite) => {
+      if (!ownCaller(sqlite, run)) throw refuse(TURN_STOPPED)
+      const look = vault?.memoryOf(sqlite, run.agentId)
+      const file = look?.files.find(({ name }) => foldPath(name) === wanted)
+      // A note that the person moved here can hold words of a mail.
+      if (file) meetStrangers(sqlite, run, [{ kind: 'note', id: file.path }])
+      return { look, file }
+    })
+    if (!found.look) return answer('error', MEMORY_AWAY)
+    if (!found.file) return answer('error', 'You have no such note.')
+    if (found.file.problem) return answer('error', 'This note can’t be read. The person sees why.')
+    const letters = Array.from(found.file.body.trim())
+    const cut = letters.length > RECALL_LETTERS
+    const text = cut ? letters.slice(0, RECALL_LETTERS).join('') : letters.join('')
+    return answer('ok', cut ? `${text}\n\n(The rest of this note was left out.)` : text)
+  }
+
   return {
     async run(allowed, signal) {
       const call = take(allowed)
       if (call.tool !== 'own' || !MEMORY_TOOL_NAMES.includes(call.name))
         throw new Error('This runner is for memory only')
       const { agentId, runId } = allowed
-      /** One transaction: the turn may end, and the person may write a note, at any other moment. */
-      const write = (work: (sqlite: DatabaseSync, now: string) => ToolResult): ToolResult =>
-        deps.db.tx((sqlite) => {
-          const refusal = signal.aborted ? TURN_STOPPED : refusalFor(sqlite, { agentId, runId })
-          if (refusal !== null) return answer('error', refusal)
-          if (writesOf(sqlite, runId) >= MEMORY_WRITES_A_TURN) return answer('error', TOO_MANY)
-          return work(sqlite, new Date(deps.now()).toISOString())
-        })
-      if (call.name === 'forget') {
-        const checked = checkedArguments(FORGET, call.args)
-        if (!checked.ok) return answer('error', checked.text)
-        return write((sqlite, now) =>
-          removeNote(sqlite, agentId, checked.args.id, now)
-            ? answer('ok', 'Forgotten.')
-            : answer('error', 'There is no such note.'),
-        )
+
+      /** Asked before, and again right before a file changes: the turn may end at any other moment. */
+      const mayWrite = (sqlite: DatabaseSync): { jobId: string } => {
+        const refusal = signal.aborted ? TURN_STOPPED : refusalFor(sqlite, { agentId, runId })
+        if (refusal !== null) throw refuse(refusal)
+        if (writesOf(sqlite, runId) >= MEMORY_WRITES_A_TURN) throw refuse(TOO_MANY)
+        return ownCaller(sqlite, { agentId, runId })!
       }
-      const checked = checkedArguments(REMEMBER, call.args)
-      if (!checked.ok) return answer('error', checked.text)
-      try {
-        return write((sqlite, now) => {
-          const by = { kind: 'agent', runId } as const
-          return answer(
-            'ok',
-            `Noted (${addNote(sqlite, { agentId, by, ...checked.args }, now).id}).`,
-          )
+      const assertStill = () => {
+        const { jobId } = db.read(mayWrite)
+        if (db.read((sqlite) => webReached(sqlite, jobId))) throw refuse(SUGGESTED)
+      }
+      /** Null: nothing of the web is in this chat, so it is written at once. */
+      const asSuggestion = (kind: 'add' | 'forget', note: string, text: string) =>
+        db.tx((sqlite) => {
+          const { jobId } = mayWrite(sqlite)
+          if (!webReached(sqlite, jobId)) return null
+          const ask = { agent_id: agentId, kind, note, text, runId }
+          return suggest(sqlite, ask, new Date(deps.now()).toISOString())
+            ? answer('ok', SUGGESTED)
+            : answer('error', TOO_MANY_WAIT)
         })
+      const author = { agentId }
+      try {
+        if (call.name === RECALL_TOOL) return await recall({ agentId, runId }, call.args)
+        const vault = deps.vault()
+        if (call.name === 'forget') {
+          const checked = checkedArguments(FORGET, call.args)
+          if (!checked.ok) return answer('error', checked.text)
+          const { note, text } = checked.args
+          const found = db.read((sqlite) => {
+            const look = vault?.memoryOf(sqlite, agentId)
+            if (!vault || !look) throw refuse(MEMORY_AWAY)
+            const hash = vault.memoryFact(look, note, text)
+            return hash && { hash, path: vault.memoryPath(look.folder!, note) }
+          })
+          if (!found) return answer('error', 'There is no such line in that note.')
+          const waits = asSuggestion('forget', nameInFolder(found.path), text)
+          if (waits) return waits
+          const done = await vault!.forgetFact(found.path, found.hash, author, assertStill)
+          return done ? answer('ok', 'Forgotten.') : answer('error', 'There is no such line.')
+        }
+        const checked = checkedArguments(REMEMBER, call.args)
+        if (!checked.ok) return answer('error', checked.text)
+        const { text, about, note = ABOUT[about] } = checked.args
+        // What could never be kept isn't suggested either.
+        const fact = factOf(noteText(text))
+        if (fact === '') return answer('error', 'A note needs a text.')
+        if (Array.from(fact).length > MAX_FACT)
+          return answer('error', `One fact can have at most ${MAX_FACT} characters.`)
+        if (holdsKey(`${note}\n${text}`)) return answer('error', NO_KEYS)
+        const waits = asSuggestion('add', note, fact)
+        if (waits) return waits
+        if (!vault) return answer('error', MEMORY_AWAY)
+        const ask = { agentId, text, note, author, runId, assertStill }
+        return answer('ok', `Noted in “${nameInFolder((await vault.remember(ask)).path)}”.`)
       } catch (error) {
         if (error instanceof HttpError) return answer('error', error.message)
         throw error

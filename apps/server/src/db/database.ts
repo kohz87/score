@@ -70,6 +70,7 @@ export function openDatabase(path: string): ScoreDb {
       PRAGMA journal_mode = WAL;
       PRAGMA synchronous = NORMAL;
       PRAGMA foreign_keys = ON;
+      PRAGMA secure_delete = ON; -- what an agent forgets is written over in the file (RT.U2-13)
       PRAGMA busy_timeout = 5000;
     `)
     for (const file of [path, `${path}-wal`, `${path}-shm`]) {

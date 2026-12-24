@@ -11,6 +11,14 @@ import {
   useKnowledgeTree,
   useSearch,
 } from '../routes/knowledge/knowledge-queries.ts'
+import { MemoryAdd } from '../routes/knowledge/memory/MemoryAdd.tsx'
+import {
+  crossing,
+  crossingDone,
+  isMemory,
+  memoryTakes,
+  readerOf,
+} from '../routes/knowledge/memory/memory-places.ts'
 import { summaryText, useUploadFlow } from '../routes/knowledge/UploadFlow.tsx'
 import { BoldLibraryDialogs } from './BoldLibraryDialogs.tsx'
 import { BoldLibraryMain } from './BoldLibraryMain.tsx'
@@ -136,7 +144,9 @@ export function BoldLibrary({
     folder !== null && (!tree.data || tree.data.folders.includes(folder))
       ? folder
       : folderOf(active ?? '')
-  const uploadFolder = section === 'files' ? filesFolder : chosenFolder
+  const wanted = section === 'files' ? filesFolder : chosenFolder
+  // Memory takes notes only.
+  const uploadFolder = isMemory(wanted) ? '' : wanted
 
   useEffect(() => {
     if (openedPath === null) {
@@ -185,6 +195,10 @@ export function BoldLibrary({
     active,
     flushRef,
     onNotice: setNotice,
+    says: (from, to) => {
+      const change = crossing(tree.data, agents, from, to)
+      return change && crossingDone(change)
+    },
     // What was typed during the move keeps the editor: it then asks what to do with the two texts.
     onLinksChanged: () =>
       void (flushRef.current?.() ?? Promise.resolve(true)).then(
@@ -201,11 +215,21 @@ export function BoldLibrary({
     },
   })
   const failed = (error: unknown) => setNotice(knowledgeFailure(error, 'move it'))
+  /** Into or out of an agent's memory only after a question: who sees the note changes with it. */
+  function moveInto(path: string, folder: string) {
+    const to = placeIn(folder, path)
+    if (crossing(tree.data, agents, path, to)) openDialog({ kind: 'memory-move', path, to })
+    else void moves.moveFile(path, to, true, { onError: failed })
+  }
+  const reader = active && section === 'notes' ? readerOf(tree.data, agents, active) : null
+  // The epoch in which the line under a note had the focus.
+  const [addedAt, setAddedAt] = useState<number | null>(null)
   const drag = useTreeDrag({
     onMove: (path, kind, target) =>
-      void moves[kind === 'folder' ? 'moveFolder' : 'moveFile'](path, placeIn(target, path), true, {
-        onError: failed,
-      }),
+      kind === 'folder'
+        ? void moves.moveFolder(path, placeIn(target, path), true, { onError: failed })
+        : moveInto(path, target),
+    takes: (item, folder) => memoryTakes(tree.data, item, folder),
     onFiles: upload,
     onFilesOver: (target) => {
       if (target !== null) setDragging(true)
@@ -260,6 +284,8 @@ export function BoldLibrary({
     setDragging(false)
     setDropTarget(null)
     if (files.length === 0) return
+    if (isMemory(folder))
+      return setNotice('Memory takes notes only. Add the file to another folder.')
     void flow.start(
       files.map((file) => ({ name: file.name, blob: file })),
       folder,
@@ -306,6 +332,7 @@ export function BoldLibrary({
       )}
       <BoldLibraryNav
         active={section === 'notes' ? active : null}
+        agents={agents}
         debounced={debounced}
         drag={drag}
         flowBusy={flow.busy}
@@ -357,8 +384,7 @@ export function BoldLibrary({
         onDismissExternal={() => setExternal(null)}
         onDismissNotice={() => setNotice(null)}
         onFolder={(target) => {
-          if (active)
-            void moves.moveFile(active, placeIn(target, active), true, { onError: failed })
+          if (active) moveInto(active, target)
         }}
         onOpen={open}
         onTag={showTag}
@@ -372,11 +398,29 @@ export function BoldLibrary({
         section={section}
         sideFits={width === 'wide'}
         tree={tree}
+        under={
+          reader &&
+          active && (
+            <MemoryAdd
+              agentId={reader.agentId}
+              name={reader.name}
+              path={active}
+              focused={addedAt === epoch}
+              before={() => flushRef.current?.() ?? Promise.resolve(true)}
+              onAdded={() => {
+                setNotice(`${reader.name} will remember that.`)
+                setAddedAt(epoch + 1)
+                setEpoch(epoch + 1)
+              }}
+            />
+          )
+        }
       />
 
       <BoldLibraryDialogs
         actions={actions}
         active={active}
+        agents={agents}
         dialog={dialog}
         dialogError={dialogError}
         exportRequest={exportRequest}

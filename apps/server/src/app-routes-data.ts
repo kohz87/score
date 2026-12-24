@@ -21,6 +21,7 @@ import { registerAgentRoutes } from './http/agents.ts'
 import { registerAgentTabRoutes } from './http/agent-tabs.ts'
 import { registerCurrencyRoutes } from './http/currency.ts'
 import { registerKnowledgeAgentRoutes } from './http/knowledge-agents.ts'
+import { registerMemoryNoteRoutes } from './http/knowledge-memory.ts'
 import { registerKnowledgeRoutes } from './http/knowledge.ts'
 import { registerMcpAccessRoutes } from './http/mcp-access.ts'
 import { registerPriceRoutes } from './http/prices.ts'
@@ -108,6 +109,7 @@ export function registerDataRoutes({
       registerHermesCopyRoutes(app, {
         ...engineDeps,
         source: hermesCopy,
+        ...(knowledge && { landNotes: () => knowledge.moveRows() }),
         hasKey: (row) => row.local || score.keys.describe(row).key !== null,
         async codexModels() {
           // The one coding program an agent can move to.
@@ -129,7 +131,7 @@ export function registerDataRoutes({
     registerPriceRoutes(app, { db, job: score.priceJob, ...(clock ? { clock } : {}) })
     registerWebSearchRoutes(app, { db, ...score.webSearch, ...(clock ? { clock } : {}) })
   }
-  registerAgentTabRoutes(app, port, ingest, db, clock)
+  registerAgentTabRoutes(app, port, ingest, db, clock, knowledge)
   registerRunsOnRoutes(app, port, db, clock)
   registerWorkspaceRoutes(app, port, config, undefined, workspaces)
   if (knowledge) {
@@ -139,6 +141,7 @@ export function registerDataRoutes({
       mediaStore,
       new ZipStaging(join(config.home, 'knowledge-staging'), clock, undefined, ownsHome),
     )
+    registerMemoryNoteRoutes(app, knowledge)
     if (db) registerKnowledgeAgentRoutes(app, new KnowledgeAgentApi(knowledge, db, clock))
   }
   if (db)

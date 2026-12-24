@@ -4,7 +4,6 @@ import { z } from 'zod'
 import { defaultAgentStyle, readAgentStyle } from '../agents.ts'
 import { skillNamesOf } from '../skills/store.ts'
 import { ownPermissions } from '../team-rules.ts'
-import { memoryPage } from './memory.ts'
 import { listScoreAgents, profileTexts } from './store.ts'
 
 const EXCERPT_CHARACTERS = 280
@@ -68,7 +67,8 @@ export function scoreAgentDetails(
       worksIn: null,
       rulesFile: null,
       skills: skillNamesOf(sqlite, agent.id).map((name) => ({ name, enabled: true })),
-      memory: memoryPage(sqlite, agent.id, {}).items,
+      // Its notes are in Knowledge (contract §12, Memory).
+      memory: [],
       tools: [],
       helpersMax: null,
       routines: [],

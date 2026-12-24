@@ -259,7 +259,8 @@ An agent's page has **Message**, **Pause** or **Resume**, **Remove agent…** an
   **Save** (a conflict check stops you overwriting someone else's edit);
 - **Runs on**: the engine, the **Model** and **Fallback models** tried in order;
 - **Asks you first before**: things the agent must ask about. You can only make it stricter than the team rules;
-- under **More**, compact cards: **Remembers** (search its memory; forgetting a note asks first), **Skills**, **Can use**
+- under **More**, compact cards: **Remembers** (how much the agent reads in every chat, with a link to its notes in Knowledge; a Hermes
+  agent has the list of its own memory), **Skills**, **Can use**
   (tools), **Workspace**, **Repeating jobs**, **Goes ahead without asking**, **Never rules**, **Plugins**, **Channels**,
   **Looks** (colour and shape), **Name and role**, **Recent runs** (filter by outcome, with each run's cost), **Score
   access**, **Todo** and **Delete**. Long lists show the first few with "Show all N".
@@ -308,6 +309,15 @@ the tree every tag has its number of notes; press one to see them all. The searc
 **Agents may** says what agents do with this one note: **Read and edit**, **Only read**, or **Not see it**, not even its name.
 Knowledge must be on for agents (Settings › System). An agent with a terminal in the notes' folder can still read the files
 there. **Save to Library** on a message puts a result here. Don't keep secrets in notes: Score can't recognise every one.
+
+**Memory** holds what your agents remember: one folder for each agent, with notes such as **About its work** and **About you**, and
+**Chat summaries**. Only you and that agent see them. Beside a note you read how much of it fits in every chat, and choose when the
+agent reads it: **In every chat** or **When it is needed**. Correct a note like any other, or type a line under it: "Something
+builder should remember". A note you move out of Memory is shared with the other agents, one you move in is private; Score asks
+first. Older versions stay in **History** until you **forget** the note or the line; then the text is gone, also from the chat step
+that wrote it, and that can't be undone. Backups you made before still hold it. After an agent read the web, what it wants to
+remember waits here until you press **Remember it** or **Drop it**. Codex and Claude Code get the notes for every chat, and what
+these programs keep for themselves stays with them. Hermes agents keep their own memory; only their chat summaries are here.
 
 On a phone the tree fills the page, **‹ Files** leads back to it, and **Properties** opens as a sheet.
 

@@ -136,6 +136,9 @@ export function conflictOf(error: unknown): { etag: string | null } | null {
   return parsed.success ? parsed.data : null
 }
 
+/** What the server says about a note in memory is said as it is: why it wasn't kept, or what to do. */
+const MEMORY_CODES = new Set(['memory_folder', 'memory_full', 'memory_away', 'bad_request'])
+
 export function knowledgeFailure(error: unknown, action: string): string {
   if (error instanceof UnsavedDraftError)
     return 'Couldn’t save your unsaved changes first, so nothing was changed. Fix that and try again.'
@@ -147,6 +150,7 @@ export function knowledgeFailure(error: unknown, action: string): string {
     if (error.code === 'unsupported_type' || error.code === 'export_too_large') return error.message
     if (error.code === 'properties_unreadable' || error.code === 'inbox_in_use')
       return error.message
+    if (MEMORY_CODES.has(error.code)) return error.message
     if (error.code === 'bad_path' || error.code === 'not_a_note') return error.message
     if (error.code === 'payload_too_large')
       return 'That note is too large (8 MB at most, and 1.5 MB for each image).'
@@ -274,6 +278,7 @@ export function useKnowledgeLive(onChanged?: (event: KnowledgeChanged) => void) 
       // The open note's links and backlinks depend on the other notes; its editor text is not touched by this.
       void queryClient.invalidateQueries({ queryKey: [...knowledgeKey, 'note'] })
       void queryClient.invalidateQueries({ queryKey: [...knowledgeKey, 'document'] })
+      void queryClient.invalidateQueries({ queryKey: [...knowledgeKey, 'memory'] })
       handler.current?.(event.data)
     })
     const offControl = stream.onControl(({ resync }) => {

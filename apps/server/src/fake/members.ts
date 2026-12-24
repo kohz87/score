@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { writeAgentStyle } from '../domain/agents.ts'
-import { addNote } from '../domain/score-agents/memory.ts'
+import { addRow } from '../domain/score-agents/memory-rows.ts'
 import { insertScoreAgent, saveProfileText } from '../domain/score-agents/store.ts'
 import { exampleAgents, TEAM_MODEL, TEAM_PROVIDER } from './example-agents.ts'
 
@@ -36,6 +36,5 @@ export function makeMember(sqlite: DatabaseSync, member: FakeMember, at: string)
   writeAgentStyle(sqlite, id, style, at)
   if (persona) saveProfileText(sqlite, id, 'persona', persona, 0, at)
   if (instructions) saveProfileText(sqlite, id, 'instructions', instructions, 0, at)
-  for (const [about, text] of notes)
-    addNote(sqlite, { agentId: id, about, text, by: { kind: 'person' } }, at)
+  for (const [about, text] of notes) addRow(sqlite, { agentId: id, about, text }, at)
 }
