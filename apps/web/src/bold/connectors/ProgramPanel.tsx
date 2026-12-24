@@ -1,8 +1,9 @@
 import type { ConnectorProgram, McpServer } from '@score/contract'
+import { useQueryClient } from '@tanstack/react-query'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
-import { newerServer } from './connector-queries.ts'
+import { connectorsQuery, newerServer } from './connector-queries.ts'
 import { NETWORKS, sizeText } from './program-model.ts'
 import { approveProgram, fetchProgram } from './program-queries.ts'
 
@@ -26,6 +27,18 @@ export function ProgramPanel({
   onApproved: () => void
 }) {
   const { state } = program
+  // Nothing else is known of it.
+  if (state === 'broken')
+    return (
+      <section
+        className="card bold-connector-program"
+        data-protected="flex"
+        aria-labelledby="connector-program-title"
+      >
+        <h3 id="connector-program-title">What it runs</h3>
+        <p role="alert">{program.problem}</p>
+      </section>
+    )
   return (
     <section
       className="card bold-connector-program"
@@ -46,8 +59,12 @@ export function ProgramPanel({
       )}
       {program.problem && <p role="alert">{program.problem}</p>}
       {program.said && (
-        <details>
-          <summary>What it wrote beside its answers</summary>
+        <details key={state} open={state === 'fetch'}>
+          <summary>
+            {state === 'fetch'
+              ? 'What was said while it was fetched'
+              : 'What it wrote beside its answers'}
+          </summary>
           <pre className="bold-program-said">{program.said}</pre>
         </details>
       )}
@@ -99,16 +116,28 @@ function Facts({ program }: { program: ConnectorProgram }) {
       <Fact name="Network">{NETWORKS[network]}</Fact>
       <Fact name="Your folders">
         {folders.length === 0 ? (
-          'None. It sees only an empty folder of its own.'
+          'None'
         ) : (
-          <ul>
-            {folders.map(({ path, write }) => (
-              <li key={path}>
-                <code>{path}</code> {write ? '(reads and changes files)' : '(only reads)'}
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul>
+              {folders.map(({ path, write }) => (
+                <li key={path}>
+                  <code>{path}</code> {write ? '(reads and changes files)' : '(only reads)'}
+                </li>
+              ))}
+            </ul>
+            <p className="small">
+              The program can also load code from these folders. Score doesn’t check what is in
+              them, so whoever changes files there, an agent too, can change what it does.
+            </p>
+          </>
         )}
+      </Fact>
+      <Fact name="It also sees">
+        A folder of its own, where it keeps things, and this computer’s programs and settings (
+        <code>/usr</code> and <code>/etc</code>), which it can only read.
+        {network === 'internet' &&
+          ' It can send what it reads there to the internet, such as the names of this computer and its users.'}
       </Fact>
       {env.length > 0 && (
         <Fact name="Variables">
@@ -127,6 +156,7 @@ type StepProps = {
 
 function Fetch({ server, program, onChange }: StepProps) {
   const form = useSecretForm(GONE)
+  const client = useQueryClient()
   const from = program.fetches?.from ?? 'the internet'
   return (
     <>
@@ -147,6 +177,8 @@ function Fetch({ server, program, onChange }: StepProps) {
               (error) => {
                 const now = newerServer(error)
                 if (now) onChange(now)
+                // What npm or uv said is on the connector alone, so it is read again.
+                else void client.invalidateQueries({ queryKey: connectorsQuery.queryKey })
                 return now && { text: CHANGED }
               },
             )
@@ -169,11 +201,12 @@ function Approve({
   /** What the person was looking at when they began to type. A page that changed under them starts anew. */
   const [seen, setSeen] = useState(program.digest)
   const other = seen !== program.digest
+  const [keep, setKeep] = useState(false)
   function submit(event: FormEvent) {
     event.preventDefault()
     if (form.password === '' || form.busy || other) return
     void form.send(
-      () => approveProgram(server.id, seen, form.password),
+      () => approveProgram(server.id, seen, form.password, program.stored && keep),
       (now) => {
         onChange(now)
         onApproved()
@@ -194,8 +227,29 @@ function Approve({
     >
       <p>
         <b>It waits for your approval.</b> Your yes is for exactly what stands here. If anything of
-        it changes, Score asks you again.
+        it changes, or an update of this computer replaces the program that runs it, Score asks you
+        again.
       </p>
+      {program.stored && (
+        <div className="bold-connector-ticks">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={keep}
+              aria-labelledby="program-keep"
+              aria-describedby="program-keep-means"
+              onChange={(event) => setKeep(event.target.checked)}
+            />
+            <span>
+              <span id="program-keep">Keep what it stored</span>
+              <span className="small muted" id="program-keep-means">
+                The new version can then read and run what the one before left in its folder.
+                Otherwise that is deleted.
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
       {other ? (
         <p role="note">
           {CHANGED}{' '}

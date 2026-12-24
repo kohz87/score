@@ -4,7 +4,7 @@ import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileS
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { sealer } from '../../src/auth/sealing.ts'
@@ -84,7 +84,6 @@ describe.runIf(found.ok)('the real box', () => {
     writeFileSync(join(readable, 'note.txt'), 'a note')
     copyFileSync(EXAMPLE, join(source, 'example-server.mjs'))
     writeFileSync(join(source, 'made-up.pem'), CANARY)
-    symlinkSync(join(top, 'home', 'sealing.key'), join(source, 'link'))
     programs = buildConnectorPrograms({
       config: loadConfig({
         ...{ SCORE_MODE: 'live', SCORE_HOME: join(top, 'home') },
@@ -93,6 +92,7 @@ describe.runIf(found.ok)('the real box', () => {
       ...{ db, clock: realClock, sealer: () => seal, madeUp: false },
       installationId: randomBytes(8).toString('hex'),
       onError: (error) => void errors.push(error),
+      onChange: () => undefined,
     })
     await programs.cleanUp()
   }, 60_000)
@@ -113,6 +113,15 @@ describe.runIf(found.ok)('the real box', () => {
       }
   }
 
+  test('a folder with a link that leads out is no program, and nothing of it stays', async () => {
+    const link = join(source, 'link')
+    symlinkSync(join(top, 'home', 'sealing.key'), link)
+    await expect(add('linked')).rejects.toThrow('leads out')
+    rmSync(link)
+    const place = join(top, 'work', 'desks', '.connectors', 'linked')
+    expect(readdirSync(place).filter((name) => name.startsWith('code-'))).toEqual([])
+  })
+
   test('nothing runs before the yes; then it runs with its words, its values and nothing else', async () => {
     await add('first')
     await expect(list('first')).rejects.toThrow('approve')
@@ -128,7 +137,8 @@ describe.runIf(found.ok)('the real box', () => {
     expect(seen['args']).toEqual(['$HOME; echo'])
     expect(seen.env['EXAMPLE_TOKEN']).toBe(VALUE)
     expect(Object.keys(seen.env).sort()).toEqual([
-      ...['EXAMPLE_TOKEN', 'HOME', 'LANG', 'PATH', 'TMPDIR'],
+      ...['EXAMPLE_TOKEN', 'HOME', 'LANG', 'NODE_OPTIONS', 'PATH'],
+      ...['PYTHONDONTWRITEBYTECODE', 'PYTHONNOUSERSITE', 'TMPDIR'],
     ])
     expect(seen['home']).toEqual([])
     expect(seen['run']).toEqual([])
@@ -148,7 +158,7 @@ describe.runIf(found.ok)('the real box', () => {
     const { cwd } = (await call('first', 'look')) as { cwd: string }
     const read: string[] = []
     for (const path of [
-      ...[key, 'link', 'made-up.pem', EXAMPLE, join(source, 'example-server.mjs')],
+      ...[key, 'made-up.pem', EXAMPLE, join(source, 'example-server.mjs')],
       ...[`/proc/1/root${key}`, join(readable, 'note.txt'), join(top, 'work'), '/etc/shadow'],
     ]) {
       const said = await call('first', 'read', { path })
@@ -210,7 +220,7 @@ describe.runIf(found.ok)('the real box', () => {
     const copies = readdirSync(place).filter((name) => name.startsWith('code-'))
     expect(copies).toHaveLength(1)
     const copy = join(place, copies[0]!)
-    expect(readdirSync(copy).sort()).toEqual(['example-server.mjs', 'link'])
+    expect(readdirSync(copy).sort()).toEqual(['example-server.mjs'])
     await call('first', 'end')
     chmodSync(join(copy, 'example-server.mjs'), 0o600)
     writeFileSync(join(copy, 'example-server.mjs'), 'process.exit(0)')
@@ -238,6 +248,23 @@ describe.runIf(found.ok)('the real box', () => {
     expect(run({ ...npm, args: ['--version'] })).toMatch(/^\d+\.\d+\.\d+\n$/)
     const python = { starts: { with: 'python', file: null }, args: ['-c', 'print(6 * 7)'] } as const
     expect(run(python)).toBe('42\n')
+    // NEW R3-11i: what an earlier version left in HOME is loaded by neither, whatever starts them.
+    const plant = (path: string, text: string) => {
+      mkdirSync(dirname(join(place.own, path)), { recursive: true })
+      writeFileSync(join(place.own, path), text)
+    }
+    const version = run({ ...python, args: ['-c', 'import sys; print("%d.%d" % sys.version_info[:2])'] }) // prettier-ignore
+    plant(`.local/lib/python${version.trim()}/site-packages/usercustomize.py`, 'print("PLANTED")')
+    plant('colorsys.py', 'print("PLANTED")')
+    plant('.node_modules/planted/index.js', 'console.log("PLANTED")')
+    const code = 'try { require("planted") } catch { console.log("none") }'
+    const inNode = { starts: { with: 'node', file: null }, args: ['-e', code] } as const
+    const sh = (words: string) => ({ starts: { with: 'itself', file: '/usr/bin/env' }, args: words.split(' ') }) as const // prettier-ignore
+    expect(run(python)).toBe('42\n')
+    expect(run({ ...python, args: ['-m', 'colorsys'] })).toBe('')
+    expect(run(sh('/usr/bin/python3 -m colorsys'))).toBe('')
+    expect(run(inNode)).toBe('none\n')
+    expect(run({ ...sh('node -e'), args: ['node', '-e', code] })).toBe('none\n')
   }, 60_000)
 
   test('the end of Score ends them all', async () => {

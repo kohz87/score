@@ -1,7 +1,8 @@
 import { join } from 'node:path'
 import type { Sealer } from './auth/sealing.ts'
 import type { Config } from './config.ts'
-import { APPROVE, createKeeper, type ProgramKeeper } from './connector-programs/keeper.ts'
+import { APPROVE, createKeeper } from './connector-programs/keeper.ts'
+import type { ProgramKeeper } from './connector-programs/keeper-types.ts'
 import { createProgramMaker, type ProgramMaker } from './connector-programs/maker.ts'
 import {
   createCheck,
@@ -9,7 +10,8 @@ import {
   storeTools,
   type ConnectorPrograms,
 } from './connector-programs/programs.ts'
-import { createProgramRuns, programRow, programSeals } from './connector-programs/store.ts'
+import { NOTHING_SAID } from './connector-programs/said.ts'
+import { createProgramRuns, programRow, programSeals, takeOwn } from './connector-programs/store.ts'
 import { ProgramError } from './connector-programs/types.ts'
 import { programPlace } from './connector-programs/place.ts'
 import type { ScoreDb } from './db/index.ts'
@@ -23,7 +25,7 @@ import {
 import { isInstallationId } from './installation-identity.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
 import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
-import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
+import { realRunTool, type RunTool } from './runtimes/coding/unit-systemd-types.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
 import { createDiskGuard } from './runtimes/score/sandbox/disk-guard.ts'
@@ -47,7 +49,11 @@ export interface ServerProgramDeps {
   installationId: string | null
   /** Tests: this computer's programs are made up, so none is looked for or started. */
   madeUp: boolean
+  /** Tests: a made-up systemd. */
+  runTool?: RunTool
   onError(this: void, error: unknown): void
+  /** Tells every open page. */
+  onChange(this: void, id: string): void
 }
 
 /** What one may keep in its own folder. */
@@ -66,7 +72,7 @@ interface Kind {
 }
 
 export function buildConnectorPrograms(deps: ServerProgramDeps): ConnectorPrograms {
-  const { config, db, clock, installationId, onError } = deps
+  const { config, db, clock, installationId, onError, onChange } = deps
   const seals = programSeals(deps.sealer)
   const { now } = clock
   const listed = storeTools({ db, seals, now })
@@ -83,7 +89,7 @@ export function buildConnectorPrograms(deps: ServerProgramDeps): ConnectorProgra
     return { ...liveKind({ ...deps, installationId, seals, listed, folder }), folder }
   })()
   return createConnectorPrograms({
-    ...{ db, seals, now, onError, ...kind },
+    ...{ db, seals, now, onError, onChange, ...kind },
     base() {
       const { base } = workspaceBase(config, db)
       if (config.mode !== 'fake') noteDeskBase(db, base)
@@ -99,6 +105,7 @@ function fakeKind(db: ScoreDb, listed: Listed): Kind {
   const keeper = createFakeProgramKeeper((id) => {
     const row = programRow(db.sqlite, id)
     if (!row?.approved) throw new ProgramError(APPROVE)
+    takeOwn(db.sqlite, row)
     listed(row, [...FAKE_PROGRAM_TOOLS])
   })
   return { keeper, maker: fakeProgramMaker, folder: (path) => Promise.resolve(path) }
@@ -109,12 +116,12 @@ function noKind(reason: string): Omit<Kind, 'folder'> {
   const nothing = () => Promise.resolve()
   return {
     keeper: {
-      ...{ call: no, list: no, alone: no, tryAgain: () => undefined },
-      state: () => ({ running: false, problem: reason, said: '' }),
+      ...{ call: no, list: no, alone: no, tryAgain: () => undefined, forgetSaid: () => undefined },
+      state: () => ({ running: false, problem: reason, said: NOTHING_SAID }),
       // Nothing is known of what an earlier start left, so nothing may be deleted.
       ...{ stop: () => Promise.resolve(false), cleanUp: nothing, close: nothing },
     },
-    maker: { code: no, fetch: no, other: no, tidy: nothing, forget: nothing },
+    maker: { code: no, fetch: no, other: no, emptyOwn: no, tidy: nothing, forget: nothing },
   }
 }
 
@@ -126,11 +133,16 @@ function liveKind(
     folder: Kind['folder']
   },
 ): Omit<Kind, 'folder'> {
-  const { config, db, clock, seals, listed, folder, onError } = deps
+  const { config, db, clock, seals, listed, folder, onError, onChange } = deps
   const { now } = clock
   const { node } = localPrograms()
   const runtimeDir = process.env.XDG_RUNTIME_DIR
-  const units = createDeskUnits(realRunTool, deps.installationId, runtimeDir, CONNECTOR)
+  const units = createDeskUnits(
+    deps.runTool ?? realRunTool,
+    deps.installationId,
+    runtimeDir,
+    CONNECTOR,
+  )
   /** Filled before the first program; until then `unready` says no. */
   const forbidden: string[] = []
   let tested: number | null = null
@@ -157,7 +169,7 @@ function liveKind(
     // Public addresses alone, and only the two ports of the web.
     ...{ allowPort: () => false, asked: () => true },
   })
-  const check = createCheck({ db, seals, folder, now, maker: () => maker })
+  const check = createCheck({ db, seals, folder, now, onChange, maker: () => maker })
   const live = createKeeper({
     ...{ db, units, clock, unready, listed, proxy, forbidden, node, processes: realProcesses },
     runs: createProgramRuns(db, now, realProcesses.bootId),
@@ -173,9 +185,10 @@ function liveKind(
   const keeper: ProgramKeeper = {
     ...live,
     async cleanUp() {
+      await live.cleanUp()
+      // Only now: the clean-up ends every unit with these names, so also the one this look is made with.
       forbidden.push(...(await forbiddenForms(rootPolicyFor(config))))
       test()
-      await live.cleanUp()
     },
   }
   return { keeper, maker }

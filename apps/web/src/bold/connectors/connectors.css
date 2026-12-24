@@ -16,6 +16,11 @@
   outline: none;
 }
 
+/* A sentence in a card goes to the card's edge, as its rows do (owner, 2026-12-24). */
+[data-ui='bold'] .bold-connectors :is(.card, .bold-connector-form) {
+  --measure: none;
+}
+
 [data-ui='bold'] .bold-connector-for {
   align-self: flex-start;
 }
@@ -336,6 +341,10 @@
   gap: var(--s4);
 }
 
+[data-ui='bold'] .bold-connector-program dd > p {
+  margin: var(--s2) 0 0;
+}
+
 [data-ui='bold'] .bold-program-said {
   max-height: 260px;
   margin: var(--s3) 0 0;
@@ -404,6 +413,17 @@
 }
 
 @media (max-width: 600px) {
+  /* Too long to stand beside each other: two rows in one box, not a pill that broke. */
+  [data-ui='bold'] .bold-connector-for {
+    flex-direction: column;
+    align-self: stretch;
+    border-radius: calc(var(--r-in) + 4px);
+  }
+
+  [data-ui='bold'] .bold-connector-for button {
+    border-radius: var(--r-in);
+  }
+
   [data-ui='bold'] .bold-connector-program dl > div {
     grid-template-columns: minmax(0, 1fr);
   }

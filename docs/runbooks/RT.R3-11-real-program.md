@@ -22,7 +22,8 @@ Pair the browser and set a security password. Give it no key of a model.
 - Before the yes: `pgrep -af example-server` shows nothing. The page shows every word, and of the variable only its name.
 - Approve with the password: its tools appear, all at "ask". Note the time.
 - Change `$R/mine/example-server.mjs`, then Test: nothing changes, since the copy runs.
-- Change an argument: it waits for a yes again, and nothing runs meanwhile.
+- Change an argument: it waits for a yes again, with a card under the bell, and nothing runs meanwhile. “Keep what it stored” is there, not ticked.
+- Enter `$R/mine/example-server.mjs` as the argument, without the copied folder: refused, and the sentence says what to do.
 
 **4. `npx` with a fixed version.** Add `npx -y <package>@<version>` of an MCP server you know.
 - Without the version the form is refused with a sentence.

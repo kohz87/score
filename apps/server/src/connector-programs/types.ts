@@ -22,6 +22,8 @@ export interface Code {
   files: number
   bytes: number
   start: StartsWith
+  /** Of the program of this computer that starts what is in `folder`: Node, Python or another; null: none is needed. */
+  runtime: string | null
 }
 
 /** One connector that is a program, as stored. */
@@ -38,6 +40,13 @@ export interface ProgramRow {
   code: Code | null
   digest: string
   approved: boolean
+  /** Whose folder its own one is (`ownKey`): null before the first start. */
+  own_of: string | null
+  /** When it was last changed: since then it waits for a person, if it does. */
+  changed_at: string
 }
 /** What a person can say about one. */
-export type ProgramWords = Omit<ProgramRow, 'id' | 'base' | 'code' | 'digest' | 'approved'>
+export type ProgramWords = Pick<
+  ProgramRow,
+  'command' | 'args' | 'env' | 'network' | 'folders' | 'source'
+>

@@ -2,7 +2,6 @@ import {
   allTools,
   GREETING,
   isObject,
-  MAX_ASKED_BACK,
   MCP_CALL_MS,
   MCP_LIST_MS,
   MCP_MAX_BYTES,
@@ -13,14 +12,16 @@ import {
 } from '../net/mcp-client.ts'
 import { waited } from '../runtimes/score/sandbox/docker-client.ts'
 import type { Clock } from '../runtimes/score/types.ts'
+import { createPace, type Pace } from './pace.ts'
 
 // MCP over the program's own input and output, one message a line, with the limits that a server at an address has. What the
-// program asks for is refused, nothing is sent twice, and a line that is too long ends the program.
+// program asks for is refused, nothing is sent twice, and a line that is too long or more than its pace ends the program. A
+// tool that takes too long ends only its own call, as long as the program still answers a ping.
 
 type Json = Record<string, unknown>
 const NEWLINE = 10
-/** Lines that are no message at all: a program that writes its log there. */
-const MAX_STRAY = 1000
+/** For a program that didn't answer a call in time to say that it is still there. */
+export const PING_MS = 10_000
 
 export interface Line {
   /** A piece of what it wrote. */
@@ -30,9 +31,12 @@ export interface Line {
   tools(): Promise<unknown[]>
   /** Never fails with an error, and says whether the tool may have run. */
   call(tool: { name: string; args: Json }, signal: AbortSignal): Promise<McpAnswer>
+  /** It writes more than Score can read, wherever. */
+  flood(): void
   /** The program is gone, or will be: whoever waits hears it. */
   end(why?: McpError): void
 }
+const TOO_MUCH = 'The program wrote more than Score can read, so Score stopped it.'
 
 export function createLine(deps: {
   clock: Clock
@@ -40,15 +44,16 @@ export function createLine(deps: {
   say(this: void, text: string): void
   /** It broke a rule, or didn't answer in time: nobody knows what it does now, so it has to be ended. */
   broke(this: void, why: McpError): void
+  /** Shared with what it writes beside its answers. */
+  pace?: Pace
 }): Line {
-  const { clock, say, broke } = deps
+  const { clock, say, broke, pace = createPace(deps.clock) } = deps
   const waiting = new Map<number, (reply: Reply | McpError) => void>()
   let over: McpError | null = null
   let pieces: Buffer[] = []
   let size = 0
   let last = 0
-  let askedBack = 0
-  let stray = 0
+  let pinging = false
 
   const send = (message: Json) => say(`${JSON.stringify({ jsonrpc: '2.0', ...message })}\n`)
   function end(why = new McpError('program')): void {
@@ -69,8 +74,7 @@ export function createLine(deps: {
     const { id } = message
     if ('method' in message) {
       if (typeof id !== 'string' && typeof id !== 'number') return
-      askedBack += 1
-      if (askedBack > MAX_ASKED_BACK) return fail(new McpError('unreadable'))
+      if (!pace('asks', 1)) return fail(new McpError('unreadable'))
       const said =
         message['method'] === 'ping'
           ? { result: {} }
@@ -79,23 +83,37 @@ export function createLine(deps: {
     }
     const settle = typeof id === 'number' ? waiting.get(id) : undefined
     if (!settle) return
-    askedBack = 0
     if ('result' in message) return settle({ result: message['result'] })
     const error = message['error']
     if (!isObject(error)) return
     settle({ error: typeof error['message'] === 'string' ? error['message'] : '' })
   }
+  const tooMuch = () => fail(new McpError('unreadable', true, TOO_MUCH))
   function read(line: string): void {
+    // Any line counts, whatever is in it.
+    if (!pace('messages', 1)) return tooMuch()
     if (line.trim() === '') return
     let sent: unknown
     try {
       sent = JSON.parse(line)
     } catch {
-      stray += 1
-      if (stray > MAX_STRAY) fail(new McpError('unreadable'))
+      // No message at all: a program that writes its log there.
       return
     }
-    for (const message of Array.isArray(sent) ? sent : [sent]) if (!over) hear(message)
+    if (!Array.isArray(sent)) return hear(sent)
+    if (!pace('messages', sent.length)) return tooMuch()
+    for (const message of sent) if (!over) hear(message)
+  }
+
+  /** A call took too long. One that still answers goes on for everybody else; another one hangs. */
+  function stillThere(): void {
+    if (over || pinging) return
+    pinging = true
+    ask('ping', {}, PING_MS)
+      .catch((error: unknown) => {
+        if (error instanceof McpError && error.code === 'timeout') fail(error)
+      })
+      .finally(() => (pinging = false))
   }
 
   /** One request. It ends with the answer, the end of the program, the time, or the caller's signal. */
@@ -117,14 +135,13 @@ export function createLine(deps: {
     timer.abort()
     signal?.removeEventListener('abort', stop)
     waiting.delete(id)
-    if (said === 'stopped') {
-      if (!over) send({ method: 'notifications/cancelled', params: { requestId: id } })
-      throw new DOMException('Stopped', 'AbortError')
-    }
+    // The greeting is the one request that may not be cancelled.
+    if (typeof said === 'string' && !over && method !== 'initialize')
+      send({ method: 'notifications/cancelled', params: { requestId: id } })
+    if (said === 'stopped') throw new DOMException('Stopped', 'AbortError')
     if (said === 'late') {
-      const why = new McpError('timeout')
-      fail(why)
-      throw why
+      if (method !== 'initialize' && method !== 'ping') stillThere()
+      throw new McpError('timeout')
     }
     if (said instanceof Error) throw said
     return said
@@ -132,6 +149,7 @@ export function createLine(deps: {
 
   return {
     take(piece) {
+      if (!over && !pace('bytes', piece.length)) return tooMuch()
       let rest = piece
       while (!over) {
         const at = rest.indexOf(NEWLINE)
@@ -167,6 +185,7 @@ export function createLine(deps: {
         return { kind: 'failed', code, maybeDone: sent }
       }
     },
+    flood: tooMuch,
     end,
   }
 }

@@ -5,9 +5,16 @@ import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { isInside } from '../workspace/policy.ts'
 import type { BoxPlan } from './box-start.ts'
-import { copyCode, dropOldCode, hashFile, hashFolder, newCodeName } from './code-folder.ts'
-import type { ProgramKeeper } from './keeper.ts'
-import { forgetPlace, preparePlace, programPlace } from './place.ts'
+import {
+  copyCode,
+  dropOldCode,
+  hashFile,
+  hashFolder,
+  newCodeName,
+  type CodeFacts,
+} from './code-folder.ts'
+import type { ProgramKeeper } from './keeper-types.ts'
+import { emptyOwn, forgetPlace, preparePlace, programPlace } from './place.ts'
 import { ProgramError, type Code, type ProgramRow, type StartsWith } from './types.ts'
 import type { Meaning } from './words.ts'
 
@@ -22,11 +29,14 @@ type At = Pick<ProgramRow, 'id' | 'base'>
 export interface ProgramMaker {
   /** Copies the source, or looks at this computer's program. Null: it has to be fetched. */
   code(at: At, meaning: Known, source: string | null): Promise<Code | null>
-  fetch(at: At, meaning: Package): Promise<Code>
+  /** `signal` ends it, whatever it is doing. */
+  fetch(at: At, meaning: Package, signal: AbortSignal): Promise<Code>
   /** Another hash than the approved one: the code as it is now, or null when it is the same. */
   other(row: ProgramRow, code: Code): Promise<Code | null>
   /** Code that isn't in use any more. */
   tidy(at: At, code: Code | null): Promise<void>
+  /** Its own folder is an empty one from now on. */
+  emptyOwn(at: At): Promise<void>
   /** Everything of it, its own folder too. */
   forget(at: At): Promise<void>
 }
@@ -37,7 +47,8 @@ const Manifest = z.object({
   version: z.string(),
   bin: z.union([z.string(), z.record(z.string(), z.string())]).optional(),
 })
-const NO_FETCH = 'The package couldn’t be fetched. What was said is below.'
+const NO_FETCH = 'The package couldn’t be fetched.'
+const NOT_SYSTEM = 'Only programs of the system, under /usr, run from where they are.'
 const NOT_THERE = 'This package has no such command.'
 
 const realOf = (path: string): string | null => {
@@ -92,6 +103,16 @@ export function fetchPlan(
   }
 }
 
+async function isCompiled(path: string): Promise<boolean> {
+  const file = await fs.open(path, C.O_RDONLY | C.O_NOFOLLOW)
+  try {
+    const { buffer } = await file.read(Buffer.alloc(4), 0, 4, 0)
+    return buffer.toString('latin1') === '\x7fELF'
+  } finally {
+    await file.close()
+  }
+}
+
 /** The file of the package's command, inside the code folder. */
 async function startOf(root: string, { from, name, version, bin }: Package): Promise<StartsWith> {
   const inside = async (path: string): Promise<string> => {
@@ -102,7 +123,9 @@ async function startOf(root: string, { from, name, version, bin }: Package): Pro
   }
   if (from === 'PyPI') {
     const plain = bin ?? name.replace(/\[.*$/, '')
-    return { with: 'python', file: await inside(join('bin', plain)) }
+    const command = await inside(join('bin', plain))
+    // A package can bring a program that is compiled already.
+    return { with: (await isCompiled(join(root, command))) ? 'itself' : 'python', file: command }
   }
   const folder = join('node_modules', name)
   const manifest = await inside(join(folder, 'package.json'))
@@ -141,21 +164,45 @@ export function createProgramMaker(deps: {
     if (real === null) throw new ProgramError(`${path} isn’t on this computer.`)
     return real
   }
+  /** By what no program can set on its file, so that Node isn't read whole before every start. */
+  const known = new Map<string, { state: string; facts: Promise<CodeFacts> }>()
+  async function factsOf(path: string): Promise<CodeFacts> {
+    const { dev, ino, size, mtimeNs, ctimeNs } = await fs.stat(path, { bigint: true })
+    const state = [dev, ino, size, mtimeNs, ctimeNs].join(' ')
+    const before = known.get(path)
+    if (before?.state === state) return before.facts
+    const facts = hashFile(path)
+    known.set(path, { state, facts })
+    facts.catch(() => known.delete(path))
+    return facts
+  }
+  /** The program of this computer that starts what was copied or fetched. */
+  async function runtimeOf(starts: StartsWith): Promise<string | null> {
+    if (starts.with === 'itself' && !starts.file?.startsWith('/')) return null
+    const file = starts.with === 'itself' ? starts.file : null
+    return (await factsOf(fileOf({ ...starts, file }))).hash
+  }
+  /** A name under /usr can be a link to somewhere else. */
+  function assertSystem(words: readonly string[]): void {
+    for (const word of words) {
+      const path = word.slice(word.lastIndexOf('=') + 1)
+      const real = path.startsWith('/usr/') ? realOf(path) : null
+      if (real !== null && !isInside('/usr', real)) throw new ProgramError(NOT_SYSTEM)
+    }
+  }
   return {
     async code(at, meaning, source) {
       if (meaning.kind === 'package') return null
+      assertSystem(meaning.args)
       const starts: StartsWith =
         meaning.kind === 'runtime'
           ? { with: meaning.with, file: null }
           : { with: 'itself', file: meaning.path }
       if (source === null) {
         const real = fileOf(starts)
-        if (meaning.kind === 'system' && !isInside('/usr', real))
-          throw new ProgramError(
-            'Only programs of the system, under /usr, run from where they are.',
-          )
+        if (meaning.kind === 'system' && !isInside('/usr', real)) throw new ProgramError(NOT_SYSTEM)
         const start = starts.file === null ? starts : { ...starts, file: real }
-        return { folder: null, ...(await hashFile(real)), start }
+        return { folder: null, ...(await factsOf(real)), start, runtime: null }
       }
       const place = programPlace(at.base, at.id)
       preparePlace(at.base, place)
@@ -170,10 +217,16 @@ export function createProgramMaker(deps: {
           )
         }
       }
-      return { folder, ...(await hashFolder(root)), start: starts }
+      try {
+        const runtime = await runtimeOf(starts)
+        return { folder, ...(await hashFolder(root)), start: starts, runtime }
+      } catch (error) {
+        await fs.rm(root, { recursive: true, force: true })
+        throw error
+      }
     },
 
-    async fetch(at, meaning) {
+    async fetch(at, meaning, signal) {
       const place = programPlace(at.base, at.id)
       preparePlace(at.base, place)
       await dropOldFetches(place.top)
@@ -183,38 +236,51 @@ export function createProgramMaker(deps: {
       try {
         // Else npm looks for a project in the folders above.
         if (meaning.from === 'npm') await fs.writeFile(join(into, 'package.json'), '{}')
-        const { code } = await keeper.alone(
+        const { code, said } = await keeper.alone(
           {
             ...{ id: at.id, place, own, code: null, internet: true, folders: [], values: {} },
             ...fetchPlan(meaning, { node, own, into, find }),
           },
           FETCH_MS,
-          new AbortController().signal,
+          signal,
         )
-        if (code !== 0) throw new ProgramError(NO_FETCH)
+        if (code !== 0)
+          throw new ProgramError(
+            said.trim() === '' ? NO_FETCH : `${NO_FETCH} What was said meanwhile is on this page.`,
+          )
         const start = await startOf(into, meaning)
         const facts = await hashFolder(into)
+        const runtime = await runtimeOf(start)
+        signal.throwIfAborted()
         const folder = newCodeName()
         await fs.rename(into, join(place.top, folder))
-        return { folder, ...facts, start }
+        return { folder, ...facts, start, runtime }
       } finally {
         await fs.rm(own, { recursive: true, force: true })
       }
     },
 
     async other(row, code) {
-      const now =
-        code.folder === null
-          ? await hashFile(fileOf(code.start))
-          : await hashFolder(join(programPlace(row.base, row.id).top, code.folder)).catch(() => {
-              throw new ProgramError(
-                'Its code isn’t there any more. Change the connector, or fetch it again.',
-              )
-            })
-      return now.hash === code.hash ? null : { ...code, ...now }
+      if (code.folder === null) {
+        const now = await factsOf(fileOf(code.start))
+        return now.hash === code.hash ? null : { ...code, ...now }
+      }
+      const root = join(programPlace(row.base, row.id).top, code.folder)
+      const now = await hashFolder(root).catch((error: unknown) => {
+        throw error instanceof ProgramError
+          ? error
+          : new ProgramError(
+              'Its code isn’t there any more. Change the connector, or fetch it again.',
+            )
+      })
+      const runtime = await runtimeOf(code.start)
+      return now.hash === code.hash && runtime === code.runtime
+        ? null
+        : { ...code, ...now, runtime }
     },
 
     tidy: (at, code) => dropOldCode(programPlace(at.base, at.id), code?.folder ?? null),
+    emptyOwn: (at) => emptyOwn(at.base, programPlace(at.base, at.id)),
     forget: (at) => forgetPlace(programPlace(at.base, at.id)),
   }
 }

@@ -80,15 +80,17 @@ export function ConnectorPage({
           >
             {test.isPending ? 'Testing…' : 'Test'}
           </button>
-          <button
-            type="button"
-            className="btn ghost"
-            id="connector-change"
-            aria-expanded={open === 'change'}
-            onClick={() => toggle('change')}
-          >
-            Change
-          </button>
+          {program?.state !== 'broken' && (
+            <button
+              type="button"
+              className="btn ghost"
+              id="connector-change"
+              aria-expanded={open === 'change'}
+              onClick={() => toggle('change')}
+            >
+              Change
+            </button>
+          )}
           <button
             type="button"
             className="btn ghost"
@@ -105,7 +107,7 @@ export function ConnectorPage({
         <span className="muted">
           {server.local && !program ? 'On your own network · ' : ''}
           {program
-            ? NETWORKS[program.network]
+            ? program.state !== 'broken' && NETWORKS[program.network]
             : server.signIn
               ? waitsForPerson(server)
                 ? 'Not signed in'

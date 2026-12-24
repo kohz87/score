@@ -11,6 +11,8 @@ CREATE TABLE connector_programs (
   code TEXT CHECK (code IS NULL OR json_valid(code)), -- what was copied or fetched, its hash, and how it starts
   digest TEXT NOT NULL CHECK (length(digest) = 64), -- of all the columns above but `base`
   approved_digest TEXT, approved_at TEXT,
+  own_of TEXT, -- which command, arguments and code its own folder belongs to; for any other it is emptied at the start
+  changed_at TEXT NOT NULL,
   CHECK ((approved_digest IS NULL) = (approved_at IS NULL)),
   CHECK (approved_digest IS NULL OR (approved_digest = digest AND code IS NOT NULL))
 ) STRICT;

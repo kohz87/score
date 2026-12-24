@@ -34,7 +34,7 @@ export function connectorState(server: McpServer): ConnectorState {
   const { program } = server
   if (program?.state === 'fetch') return { text: 'Fetch it first', tone: 'warn' }
   if (program?.state === 'approve') return { text: 'Waits for your approval', tone: 'warn' }
-  if (program?.problem) return { text: 'Not working', tone: 'bad' }
+  if (program?.state === 'broken' || program?.problem) return { text: 'Not working', tone: 'bad' }
   if (server.signIn?.state === 'needed') return { text: 'Sign in', tone: 'warn' }
   if (server.signIn?.state === 'again') return { text: 'Sign in again', tone: 'warn' }
   if (server.signIn?.trouble) return { text: 'Sign-in refused', tone: 'warn' }

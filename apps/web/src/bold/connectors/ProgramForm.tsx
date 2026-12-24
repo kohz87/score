@@ -152,23 +152,26 @@ export function ProgramForm({
           it runs, and starts only what was fetched then.
         </p>
       ) : (
-        <label>
-          <span className="lab">Folder with the program, if it isn’t part of the system</span>
-          <input
-            className="field mono"
-            maxLength={1024}
-            autoCapitalize="off"
-            spellCheck={false}
-            aria-describedby={`${id}-copy`}
-            placeholder="~/projects/my-server"
-            value={draft.source}
-            onChange={(event) => change({ source: event.target.value })}
-          />
-          <span className="small muted" id={`${id}-copy`}>
+        <>
+          <label>
+            <span className="lab">Folder with the program, if it isn’t part of the system</span>
+            <input
+              className="field mono"
+              maxLength={1024}
+              autoCapitalize="off"
+              spellCheck={false}
+              aria-describedby={`${id}-copy`}
+              placeholder="~/projects/my-server"
+              value={draft.source}
+              onChange={(event) => change({ source: event.target.value })}
+            />
+          </label>
+          <p className="small muted" id={`${id}-copy`}>
             Score copies the folder now and runs the copy, so that no agent can change it later.
-            Git’s folder and files that hold keys stay behind.
-          </span>
-        </label>
+            Git’s folder and files that hold keys stay behind. A link that leads out of it isn’t
+            taken.
+          </p>
+        </>
       )}
       <ProgramVariables key={round} env={draft.env} onChange={(env) => change({ env })} />
       {valuesGone && (

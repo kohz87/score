@@ -49,7 +49,13 @@ if (plan.proxy) {
 
 const child = spawn(plan.file, plan.args, {
   cwd: plan.cwd,
-  env: { ...values, ...plan.env },
+  env: {
+    ...values,
+    ...plan.env,
+    // Else every Node in the box also looks for modules in HOME (`~/.node_modules`), where an earlier version may have
+    // left some.
+    NODE_OPTIONS: [values.NODE_OPTIONS, '--no-global-search-paths'].filter(Boolean).join(' '),
+  },
   stdio: 'inherit',
 })
 child.on('error', (error) => {

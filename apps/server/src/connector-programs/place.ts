@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto'
 import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { rename, rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { ProgramError } from './types.ts'
 
@@ -46,6 +47,17 @@ export function preparePlace(base: string, place: ProgramPlace): void {
   mkdirSync(resolve(base, '..'), { recursive: true })
   for (const path of [resolve(base), resolve(place.top, '..'), place.top, place.own, place.way])
     own(path)
+}
+
+/**
+ * An empty folder of its own instead of the one it had. That one is put aside at once, so nothing in it can keep itself there;
+ * what can't be deleted now goes with the old code (`dropOldCode`).
+ */
+export async function emptyOwn(base: string, place: ProgramPlace): Promise<void> {
+  const old = join(place.top, `old-${randomBytes(8).toString('hex')}`)
+  await rename(place.own, old)
+  preparePlace(base, place)
+  await rm(old, { recursive: true, force: true }).catch(() => undefined)
 }
 
 /** Everything of it. Links are removed as links. */

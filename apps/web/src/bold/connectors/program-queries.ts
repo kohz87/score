@@ -20,5 +20,6 @@ export const changeProgram = (id: string, body: PutProgramRequest) => send('PUT'
 /** Fetching can take minutes. */
 export const fetchProgram = (id: string, digest: string) =>
   send('POST', `${pathOf(id)}/fetch`, { digest })
-export const approveProgram = (id: string, digest: string, password: string) =>
-  send('POST', `${pathOf(id)}/approve`, { digest, password })
+/** `keep`: what an earlier version stored stays. */
+export const approveProgram = (id: string, digest: string, password: string, keep = false) =>
+  send('POST', `${pathOf(id)}/approve`, { digest, password, ...(keep && { keep }) })

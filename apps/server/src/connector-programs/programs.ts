@@ -1,21 +1,31 @@
-import type { ConnectorProgram, CreateProgramRequest, PutProgramRequest } from '@score/contract'
+import {
+  ProgramFolderSchema,
+  type ConnectorProgram,
+  type CreateProgramRequest,
+  type PutProgramRequest,
+} from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../db/index.ts'
-import { holdsMcpSecret, mcpServerRow, withoutMcpSecret } from '../domain/mcp-servers/store.ts'
+import { holdsMcpSecret, mcpServerRow, withoutMcpSecrets } from '../domain/mcp-servers/store.ts'
 import { saveMcpTools, usableTools } from '../domain/mcp-servers/tools.ts'
 import { withKeyedLock } from '../keyed-lock.ts'
 import { redact, withoutKnownSecrets } from '../redact.ts'
-import type { KeeperDeps, ProgramKeeper } from './keeper.ts'
+import { variableProblem } from './code-words.ts'
+import type { KeeperDeps, ProgramAnswer, ProgramKeeper } from './keeper-types.ts'
 import type { Known, ProgramMaker } from './maker.ts'
+import { toHide, type Said } from './said.ts'
 import {
   approveProgram,
   changeProgram,
   forgetProgram,
   insertProgram,
+  ownKey,
   programRow,
   programRows,
   removedPrograms,
+  takeOwn,
+  UnreadableProgram,
   type ProgramSeals,
 } from './store.ts'
 import { ProgramError, type ProgramRow, type ProgramWords } from './types.ts'
@@ -35,12 +45,22 @@ export class ProgramRefusal extends Error {
   }
 }
 const OTHER = 'This program changed. Look at it again.'
+const GONE = 'Couldn’t find that connector.'
 const SAID_SHOWN = 4000
-/** Shorter ones are words like “true”, and hiding those would hide every answer. */
-const SECRET_MIN = 8
-/** What the box sets itself (`box-start.ts`): a value of a person's would do nothing. */
-const TAKEN_NAME =
-  /^(?:PATH|HOME|TMPDIR|LANG|PYTHONPATH|PYTHONDONTWRITEBYTECODE|NODE_USE_ENV_PROXY|(?:HTTPS?|NO)_PROXY)$/i
+/** Of a row that can't be read nothing is said but that. */
+const UNREADABLE = {
+  ...{ command: '?', args: [], env: [], network: 'none', folders: [], source: null, fetches: null },
+  ...{
+    code: null,
+    state: 'broken',
+    digest: '0'.repeat(64),
+    running: false,
+    said: '',
+    stored: false,
+  },
+  changedAt: null,
+} satisfies Omit<ConnectorProgram, 'problem'>
+const UNSHOWN = 'its name holds a character that can’t be shown, or is too long. Rename the folder.'
 
 export interface ProgramsDeps {
   db: ScoreDb
@@ -53,18 +73,21 @@ export interface ProgramsDeps {
   folder(this: void, path: string): Promise<string>
   now(this: void): number
   onError(this: void, error: unknown): void
+  /** Something about this one is another now: whoever shows it reads it again. */
+  onChange(this: void, id: string): void
 }
 export type ConnectorPrograms = ReturnType<typeof createConnectorPrograms>
 /** All that the tools of agents get. */
-export type ProgramTools = Pick<ConnectorPrograms, 'call' | 'secrets' | 'learn'>
+export type ProgramTools = Pick<ConnectorPrograms, 'call' | 'learn'>
 
 export function createConnectorPrograms(deps: ProgramsDeps) {
-  const { db, seals, keeper, maker, folder: realFolder, onError } = deps
+  const { db, seals, keeper, maker, folder: realFolder, onError, onChange } = deps
   const now = () => new Date(deps.now()).toISOString()
   // Tests kill a server while it works, and make the next one in the same process.
   const mine = randomUUID()
   const locked = <T>(id: string, work: () => Promise<T>) =>
     withKeyedLock(`connector-program:${mine}:${id}`, work)
+  const fetching = new Map<string, AbortController>()
   const rowOf = (id: string) => db.read((sqlite) => programRow(sqlite, id))
 
   // The redactor knows every stored value before the first request. One that doesn't open stops nothing: its program says so.
@@ -83,22 +106,33 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
   /** Its values that are to be found in no answer; none when they don't open. */
   function secretsOf(row: ProgramRow): string[] {
     try {
-      return Object.values(seals.open(row)).filter((value) => value.length >= SECRET_MIN)
+      return toHide(seals.open(row))
     } catch {
       return []
     }
   }
   const secrets = (id: string): string[] => {
-    const row = rowOf(id)
-    return row ? secretsOf(row) : []
+    try {
+      const row = rowOf(id)
+      return row ? secretsOf(row) : []
+    } catch {
+      return []
+    }
   }
-  const hidden = (text: string, values: readonly string[]) =>
-    redact(withoutKnownSecrets(values.reduce((rest, one) => withoutMcpSecret(rest, one), text)))
-  function shownEnd(row: ProgramRow, text: string): string {
-    const clean = hidden(text, secretsOf(row)).trimEnd()
+  /** The end of what it wrote, without the values of the program that wrote it and without those that are stored now. */
+  function shownEnd({ text, values }: Said, stored: readonly string[]): string {
+    const clean = redact(withoutMcpSecrets(text, [...values, ...stored])).trimEnd()
     if (clean.length <= SAID_SHOWN) return clean
     const cut = clean.slice(-SAID_SHOWN)
     return cut.slice(cut.indexOf('\n') + 1)
+  }
+
+  /** A link can lead to a name that nobody typed, so the real one is looked at like a typed one. */
+  async function placeOf(path: string): Promise<string> {
+    const real = await realFolder(path)
+    if (!ProgramFolderSchema.shape.path.safeParse(real).success)
+      throw new ProgramRefusal('words', `${path}: ${UNSHOWN}`)
+    return real
   }
 
   /** The words as they are stored: real paths, sealed values. */
@@ -110,13 +144,13 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
     const { command, args, network } = body
     try {
       const folders = []
-      for (const { path, write } of body.folders)
-        folders.push({ path: await realFolder(path), write })
+      for (const { path, write } of body.folders) folders.push({ path: await placeOf(path), write })
       if (new Set(folders.map(({ path }) => path)).size !== folders.length)
         throw new ProgramRefusal('words', 'Two of these folders are the same one.')
-      const source = body.source === undefined ? null : await realFolder(body.source)
+      const source = body.source === undefined ? null : await placeOf(body.source)
       const env = body.env.map(({ name, value }) => {
-        if (TAKEN_NAME.test(name)) throw new ProgramRefusal('words', `Score sets ${name} itself.`)
+        const why = variableProblem(name, value ?? '')
+        if (why !== null) throw new ProgramRefusal('words', why)
         const sealed =
           value === undefined
             ? before?.env.find((one) => one.name === name)?.sealed
@@ -139,10 +173,36 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
     db.tx((sqlite) => forgetProgram(sqlite, at.id))
   }
 
+  async function fetchCode(id: string, digest: string, signal: AbortSignal): Promise<void> {
+    const row = rowOf(id)
+    if (row?.digest !== digest) throw new ProgramRefusal('other', OTHER)
+    const means = meaning(row.command, row.args, row.source !== null)
+    if (means.kind !== 'package')
+      throw new ProgramRefusal('words', 'There is nothing to fetch for this program.')
+    if (!(await keeper.stop(id)))
+      throw new ProgramError('It is still ending. Try again in a moment.')
+    keeper.tryAgain(id)
+    const code = await maker.fetch(row, means, signal)
+    const stored = db.tx((sqlite) => {
+      if (programRow(sqlite, id)?.digest !== digest) return false
+      changeProgram(sqlite, id, row, code, now())
+      return true
+    })
+    await maker.tidy(row, stored ? code : row.code)
+    onChange(id)
+    if (!stored) throw new ProgramRefusal('other', OTHER)
+  }
+
   return {
     /** Null: this connector has an address. */
     view(sqlite: DatabaseSync, id: string): ConnectorProgram | null {
-      const row = programRow(sqlite, id)
+      let row: ProgramRow | null
+      try {
+        row = programRow(sqlite, id)
+      } catch (error) {
+        if (error instanceof UnreadableProgram) return { ...UNREADABLE, problem: error.message }
+        throw error
+      }
       if (!row) return null
       const said = meaningOf(row.command, row.args, row.source !== null)
       const { running, problem, said: wrote } = keeper.state(id)
@@ -156,7 +216,8 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
             : null,
         code: code?.folder ? { files: code.files, bytes: code.bytes } : null,
         state: code === null ? 'fetch' : row.approved ? 'ready' : 'approve',
-        ...{ problem, said: shownEnd(row, wrote) },
+        ...{ problem, said: shownEnd(wrote, secretsOf(row)), changedAt: row.changed_at },
+        stored: !row.approved && row.own_of !== null && row.own_of !== ownKey(row),
       }
     },
 
@@ -181,7 +242,7 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
       locked(id, async () => {
         const means = meaning(body.command, body.args, body.source !== undefined)
         const before = rowOf(id)
-        if (!before) throw new ProgramRefusal('gone', 'Couldn’t find that connector.')
+        if (!before) throw new ProgramRefusal('gone', GONE)
         const words = await wordsOf(id, body, before)
         const old = meaningOf(before.command, before.args, before.source !== null)
         const same =
@@ -198,44 +259,45 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
           changeProgram(sqlite, id, words, code, now())
           return true
         })
-        if (!stored) throw new ProgramRefusal('gone', 'Couldn’t find that connector.')
+        if (!stored) throw new ProgramRefusal('gone', GONE)
+        onChange(id)
         keeper.tryAgain(id)
-        if (await keeper.stop(id)) await maker.tidy(before, code)
+        const ended = await keeper.stop(id)
+        keeper.forgetSaid(id)
+        if (ended) await maker.tidy(before, code)
       }),
 
     /** Fetches the code of exactly this one. Whatever comes waits for a person's yes. */
     fetch: (id: string, digest: string): Promise<void> =>
       locked(id, async () => {
-        const row = rowOf(id)
-        if (row?.digest !== digest) throw new ProgramRefusal('other', OTHER)
-        const means = meaning(row.command, row.args, row.source !== null)
-        if (means.kind !== 'package')
-          throw new ProgramRefusal('words', 'There is nothing to fetch for this program.')
-        if (!(await keeper.stop(id)))
-          throw new ProgramError('It is still ending. Try again in a moment.')
-        keeper.tryAgain(id)
-        const code = await maker.fetch(row, means)
-        const stored = db.tx((sqlite) => {
-          if (programRow(sqlite, id)?.digest !== digest) return false
-          changeProgram(sqlite, id, row, code, now())
-          return true
-        })
-        await maker.tidy(row, stored ? code : row.code)
-        if (!stored) throw new ProgramRefusal('other', OTHER)
+        const ends = new AbortController()
+        fetching.set(id, ends)
+        try {
+          await fetchCode(id, digest, ends.signal)
+        } catch (error) {
+          throw ends.signal.aborted ? new ProgramRefusal('gone', GONE) : error
+        } finally {
+          fetching.delete(id)
+        }
       }),
 
-    approve(id: string, digest: string): void {
-      if (!db.tx((sqlite) => approveProgram(sqlite, id, digest, now())))
+    /** `keep`: what an earlier version of it stored stays. Else it starts with an empty folder. */
+    approve(id: string, digest: string, keep = false): void {
+      if (!db.tx((sqlite) => approveProgram(sqlite, id, digest, now(), keep)))
         throw new ProgramRefusal('other', OTHER)
+      onChange(id)
       keeper.tryAgain(id)
     },
 
     /** After its row was marked as removed. What can't be ended now is forgotten at the next start of Score. */
-    removed: (id: string): Promise<void> =>
-      locked(id, async () => {
+    removed: (id: string): Promise<void> => {
+      // What is being fetched for it has the lock.
+      fetching.get(id)?.abort()
+      return locked(id, async () => {
         const at = removedPrograms(db.sqlite).find((one) => one.id === id)
         if (at) await forget(at)
-      }).catch(onError),
+      }).catch(onError)
+    },
 
     /** Test: starts it if need be, and stores its tools. */
     async list(id: string): Promise<void> {
@@ -245,13 +307,23 @@ export function createConnectorPrograms(deps: ProgramsDeps) {
     /** For the start of a turn: the same, but one that failed too often stays off. */
     learn: (id: string) => keeper.list(id, new AbortController().signal),
 
-    call: (...asked: Parameters<ProgramKeeper['call']>) => keeper.call(...asked),
+    /** Its answer, and every value that must not be shown of it: those of the program that answered, and those stored now. */
+    async call(...asked: Parameters<ProgramKeeper['call']>): Promise<ProgramAnswer> {
+      const answer = await keeper.call(...asked)
+      return { ...answer, hidden: [...answer.hidden, ...secrets(asked[0])] }
+    },
     secrets,
 
     async cleanUp(): Promise<void> {
       await keeper.cleanUp()
       for (const at of removedPrograms(db.sqlite))
         void locked(at.id, () => forget(at)).catch(onError)
+      // Of a Score that was killed between a copy and its row, or while it deleted.
+      for (const { id } of programRows(db.sqlite))
+        void locked(id, async () => {
+          const row = rowOf(id)
+          if (row) await maker.tidy(row, row.code)
+        }).catch(onError)
     },
     close: () => keeper.close(),
   }
@@ -264,14 +336,15 @@ export function createCheck({
   maker,
   folder,
   now,
-}: Pick<ProgramsDeps, 'db' | 'seals' | 'folder' | 'now'> & {
+  onChange,
+}: Pick<ProgramsDeps, 'db' | 'seals' | 'folder' | 'now' | 'onChange'> & {
   maker(this: void): ProgramMaker
 }): (row: ProgramRow) => Promise<Omit<Awaited<ReturnType<KeeperDeps['checked']>>, 'code'>> {
   return async (row) => {
     const { code } = row
     if (code === null) throw new ProgramError('Its code has to be fetched first.')
     const other = await maker().other(row, code)
-    if (other && code.folder !== null)
+    if (other && other.hash !== code.hash && code.folder !== null)
       throw new ProgramError(
         'Its code isn’t what you approved any more, so Score doesn’t start it. Change the connector to copy it again, or fetch it again.',
       )
@@ -281,8 +354,9 @@ export function createCheck({
         if (programRow(sqlite, row.id)?.digest === row.digest)
           changeProgram(sqlite, row.id, row, other, at)
       })
+      onChange(row.id)
       throw new ProgramError(
-        'This program was replaced on this computer since you approved it. Look at it and approve it again.',
+        'This program, or the one of this computer that runs it, was replaced since you approved it. Look at it and approve it again.',
       )
     }
     for (const { path } of row.folders)
@@ -296,6 +370,17 @@ export function createCheck({
     }
     const means = meaningOf(row.command, row.args, row.source !== null)
     if (means.kind === 'no') throw new ProgramError(means.why)
+    for (const [name, value] of Object.entries(values)) {
+      const why = variableProblem(name, value)
+      if (why !== null) throw new ProgramError(why)
+    }
+    // Its folder is another program's, and the person didn't say that this one gets it.
+    if (row.own_of !== ownKey(row)) {
+      await maker().emptyOwn(row)
+      db.tx((sqlite) => {
+        if (programRow(sqlite, row.id)?.digest === row.digest) takeOwn(sqlite, row)
+      })
+    }
     return { starts: code.start, args: means.args, folders: row.folders, values }
   }
 }
@@ -304,7 +389,7 @@ export function createCheck({
 export const storeTools =
   ({ db, seals, now }: Pick<ProgramsDeps, 'db' | 'seals' | 'now'>): KeeperDeps['listed'] =>
   (row, listed) => {
-    const values = Object.values(seals.open(row)).filter((value) => value.length >= SECRET_MIN)
+    const values = toHide(seals.open(row))
     // A name or a schema can't be shown in part, so a tool that repeats a value isn't one Score can use.
     const tools = usableTools(listed, null).filter(
       ({ name, description, schema }) =>

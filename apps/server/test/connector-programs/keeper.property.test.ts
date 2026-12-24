@@ -108,7 +108,11 @@ test('only what was approved runs, one of each, and nothing is left over', async
           if (one.do === 'change')
             goes(
               programs.change(one.id, {
-                ...{ command: 'node', args: [one.id, `v${(version += 1)}`], network: 'internet' },
+                ...{
+                  command: 'made-up',
+                  args: [one.id, `v${(version += 1)}`],
+                  network: 'internet',
+                },
                 ...{ env: [{ name: 'TOKEN' }], folders: [] },
               }),
             )
@@ -208,7 +212,8 @@ test('a value is in no answer, no command and nothing that is shown', async () =
   await w.add(at, 'one', { args: ['one', 'v1'] })
   w.approve(at, 'one')
   await w.clock.until(at.programs.list('one'))
-  expect(at.programs.secrets('one')).toEqual([VALUE])
+  const said = await w.clock.until(at.programs.call('one', { name: 'say', args: {} }, () => true, never)) // prettier-ignore
+  expect(said.hidden).toContain(VALUE)
   const view = at.programs.view(w.db.sqlite, 'one')!
   expect(view).toMatchObject({ env: ['TOKEN'], said: 'ready with [redacted]' })
   expect(JSON.stringify(view)).not.toContain(VALUE)

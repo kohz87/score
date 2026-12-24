@@ -1,4 +1,5 @@
 import { posix } from 'node:path'
+import { codeProblem } from './code-words.ts'
 
 // What a command means, read from its words. There is no shell: a word is a word, whatever is in it. `npx` and `uvx` fetch
 // code when they run, so Score never runs them: it reads which package they name, fetches it once and starts that copy.
@@ -89,6 +90,14 @@ function python(args: readonly string[]): Meaning {
 
 /** `copied`: a folder with the program goes with it. */
 export function meaningOf(command: string, args: readonly string[], copied: boolean): Meaning {
+  const means = readWords(command, args, copied)
+  if (means.kind === 'no') return means
+  // A package is a program of its own, whatever it is called.
+  const name = means.kind === 'package' ? '' : posix.basename(command)
+  const why = codeProblem(name, means.args, copied)
+  return why === null ? means : no(why)
+}
+function readWords(command: string, args: readonly string[], copied: boolean): Meaning {
   const name = posix.basename(command)
   if (/\s/.test(command) && !command.includes('/'))
     return no('Put only the program here, and each of its words on a line of its own.')

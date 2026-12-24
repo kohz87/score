@@ -47,8 +47,15 @@ export const ConnectorProgramSchema = z.object({
     .nullable(),
   /** What was copied or fetched, and runs from then on. */
   code: z.object({ files: z.number().int(), bytes: z.number().int() }).nullable(),
-  /** `fetch`: its code isn't here yet. `approve`: a person has to say yes to exactly this. */
-  state: z.enum(['fetch', 'approve', 'ready']),
+  /**
+   * `fetch`: its code isn't here yet. `approve`: a person has to say yes to exactly this. `broken`: Score can't read what it
+   * stored of it, so nothing here but `problem` says anything; it can only be removed.
+   */
+  state: z.enum(['fetch', 'approve', 'ready', 'broken']),
+  /** When it was last changed: since then it waits, if it does. Null: nobody knows. */
+  changedAt: z.string().nullable(),
+  /** An earlier version of it kept things in its own folder: the yes says whether they stay (`keep`). */
+  stored: z.boolean(),
   /** Of all that is approved together: another one asks again. */
   digest: Digest,
   running: z.boolean(),
@@ -100,5 +107,10 @@ export type PutProgramRequest = z.infer<typeof PutProgramRequestSchema>
 export const FetchProgramRequestSchema = z.strictObject({ digest: Digest })
 export type FetchProgramRequest = z.infer<typeof FetchProgramRequestSchema>
 /** The person's yes to the program with this digest, as the page showed it. */
-export const ApproveProgramRequestSchema = z.strictObject({ digest: Digest, password: Password })
+export const ApproveProgramRequestSchema = z.strictObject({
+  digest: Digest,
+  password: Password,
+  /** What an earlier version stored in its own folder stays. Without it this one starts with an empty folder. */
+  keep: z.boolean().optional(),
+})
 export type ApproveProgramRequest = z.infer<typeof ApproveProgramRequestSchema>

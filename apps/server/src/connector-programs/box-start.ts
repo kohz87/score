@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { dirname, join } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { DeskUnits } from '../desks/box/desk-units.ts'
 import { PDEATHSIG_SCRIPT } from '../runtimes/coding/pdeathsig-exec.ts'
@@ -77,7 +77,8 @@ const uniqueOutsideUsr = (paths: readonly string[]) =>
 
 export function boxConfinement(plan: BoxPlan, node: string): Confinement {
   const { starts, code, own, internet, place } = plan
-  const file = starts.file !== null && code !== null ? join(code, starts.file) : starts.file
+  // A program of this computer keeps its own full name, also beside a copied folder.
+  const file = starts.file !== null && code !== null ? resolve(code, starts.file) : starts.file
   const proxy = `http://127.0.0.1:${PROXY_PORT}`
   const runtime = { node, python: PYTHON }
   const words = [
@@ -91,7 +92,10 @@ export function boxConfinement(plan: BoxPlan, node: string): Confinement {
     cwd: code ?? own,
     env: {
       ...{ PATH: `${dirname(node)}:${DEFAULT_PATH}`, HOME: own, TMPDIR: '/tmp', LANG: 'C.UTF-8' },
-      ...(starts.with === 'python' && { PYTHONDONTWRITEBYTECODE: '1' }),
+      // Neither Python nor Node (`box/program.mjs`) loads what lies in HOME: an earlier version could have put it there.
+      ...{ PYTHONNOUSERSITE: '1', PYTHONDONTWRITEBYTECODE: '1' },
+      // Else a module is looked for in the folder it starts in, which is its own one then.
+      ...(code === null && { PYTHONSAFEPATH: '1' }),
       ...(starts.with === 'python' && code !== null && { PYTHONPATH: code }),
       ...(internet && {
         ...{ HTTP_PROXY: proxy, HTTPS_PROXY: proxy, http_proxy: proxy, https_proxy: proxy },

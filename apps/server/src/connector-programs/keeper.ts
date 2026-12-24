@@ -1,16 +1,15 @@
-import type { ScoreDb } from '../db/index.ts'
-import { McpError, type McpAnswer } from '../net/mcp-client.ts'
+import { McpError } from '../net/mcp-client.ts'
 import { waited, inTime } from '../runtimes/score/sandbox/docker-client.ts'
-import type { DiskGuard } from '../runtimes/score/sandbox/disk-guard.ts'
 import { cleanUpLocal } from '../runtimes/score/sandbox/local-cleanup.ts'
 import { createEnder } from '../runtimes/score/sandbox/local-ending.ts'
-import type { LocalUnits } from '../runtimes/score/sandbox/local-unit.ts'
-import type { Clock } from '../runtimes/score/types.ts'
-import { startProgram, type BoxDeps, type BoxPlan, type ProgramBox } from './box-start.ts'
+import { startProgram, type ProgramBox } from './box-start.ts'
+import type { KeeperDeps, ProgramKeeper } from './keeper-types.ts'
 import { createLine, type Line } from './line.ts'
+import { createPace } from './pace.ts'
 import { preparePlace, programPlace } from './place.ts'
-import { programRow, type ProgramRuns } from './store.ts'
-import { ProgramError, type ProgramRow } from './types.ts'
+import { hear, NOTHING_SAID, toHide, type Said } from './said.ts'
+import { programRow } from './store.ts'
+import { ProgramError } from './types.ts'
 
 // The programs that run: one process for each connector, started when a tool of it is needed, and only as a person approved
 // it. A started box has a row until its processes are known to be gone; while there is a row, no second one starts.
@@ -21,7 +20,6 @@ export const START_MS = 30_000
 /** For a program to store what it has once its input ends; then it is killed. */
 export const QUIET_END_MS = 2000
 export const CRASHES = { max: 3, within: 10 * 60_000 }
-const SAID_KEPT = 65_536
 
 const GONE = 'This connector is gone.'
 const CLOSED = 'Score is closing.'
@@ -35,63 +33,16 @@ const TOOL_CHANGED = 'This tool changed. Look at the tools again.'
 const FULL =
   'It filled its own folder (1 GB) or this computer’s disk, so Score stopped it. Remove the connector and add it again to empty its folder.'
 
-export interface KeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
-  db: ScoreDb
-  runs: ProgramRuns
-  units: Pick<LocalUnits, 'ready' | 'wrap' | 'list' | 'kill'> & BoxDeps['units']
-  clock: Clock
-  guard: DiskGuard
-  /** Null, or why no program can be confined here. */
-  unready(this: void): string | null
-  /**
-   * Compares the code on the disk and the folders with what was approved, and answers how it starts. Throws `ProgramError`.
-   */
-  checked(this: void, row: ProgramRow): Promise<Omit<BoxPlan, 'id' | 'place' | 'own' | 'internet'>>
-  /** The tools as the program lists them after its start: they are stored before any of them is called. */
-  listed(this: void, row: ProgramRow, tools: unknown[]): void
-  /** Score's web proxy: it listens before the program is there, and ends after it. */
-  proxy: { listen(id: string, socket: string): Promise<void>; close(id: string): Promise<void> }
-}
-
-export interface ProgramNow {
-  running: boolean
-  problem: string | null
-  /** As it wrote it, secrets and all: whoever shows it takes them out. */
-  said: string
-}
-export interface ProgramKeeper {
-  /**
-   * Calls a tool of it, and starts it for that if it doesn't run. `may` is asked when it runs and has listed its tools, and
-   * nothing is awaited between its answer and the call.
-   */
-  call(
-    id: string,
-    tool: Parameters<Line['call']>[0],
-    may: () => boolean,
-    signal: AbortSignal,
-  ): Promise<McpAnswer>
-  /** Asks a running one again for its tools, or starts it, which asks too. */
-  list(id: string, signal: AbortSignal): Promise<void>
-  state(id: string): ProgramNow
-  /** The person wants it once more, whatever happened before. */
-  tryAgain(id: string): void
-  /** False: nobody could see that all of it ended. */
-  stop(id: string): Promise<boolean>
-  /** Runs one box that isn't the connector's own program, as its only process: what fetches code. */
-  alone(
-    plan: BoxPlan,
-    ms: number,
-    signal: AbortSignal,
-  ): Promise<{ code: number | null; said: string }>
-  /** Ends what an earlier server left. Until it is known what that is, nothing starts. */
-  cleanUp(): Promise<void>
-  close(): Promise<void>
-}
+const TOO_LARGE =
+  'What came is more than 1 GB, or this computer’s disk is nearly full, so Score stopped it and deleted it.'
+const TOO_LOUD = 'It wrote more than Score can read, so Score stopped it.'
 
 interface Running {
   digest: string
   box: ProgramBox
   line: Line
+  /** Its values, for whatever it still says. */
+  hidden: readonly string[]
   off: AbortController
   busy: number
   lastUsed: number
@@ -99,6 +50,8 @@ interface Running {
 interface One {
   id: string
   start: Promise<void> | null
+  /** It got one of the places (`room`), and has it until its start is over. */
+  placed: boolean
   /** Something of it was asked to stop: a start that isn't over yet makes nothing any more. */
   stops: number
   /** Ends the wait of what is starting now. */
@@ -108,7 +61,7 @@ interface One {
   crashes: number[]
   problem: string | null
   broken: boolean
-  said: string
+  said: Said
 }
 
 export function createKeeper(deps: KeeperDeps): ProgramKeeper {
@@ -122,8 +75,17 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
     let one = all.get(id)
     if (!one) {
       one = {
-        ...{ id, start: null, stops: 0, cut: null, on: null, ending: null, crashes: [] },
-        ...{ problem: null, broken: false, said: '' },
+        ...{
+          id,
+          start: null,
+          placed: false,
+          stops: 0,
+          cut: null,
+          on: null,
+          ending: null,
+          crashes: [],
+        },
+        ...{ problem: null, broken: false, said: NOTHING_SAID },
       }
       all.set(id, one)
     }
@@ -137,19 +99,6 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
     if (closing.signal.aborted) return CLOSED
     if (!listed) return LOOKING
     return deps.unready() ?? (isLeft(id) ? LEFT : null)
-  }
-  function hears(one: One, box: ProgramBox, line: Line | null): void {
-    one.said = ''
-    box.onOutput((stream, piece) => {
-      if (stream === 'out' && line) return line.take(piece)
-      const text = one.said + piece.toString('utf8')
-      // Cut at the start of a line: half a secret would no longer be known as one.
-      if (text.length <= SAID_KEPT) one.said = text
-      else {
-        const cut = text.slice(-SAID_KEPT)
-        one.said = cut.includes('\n') ? cut.slice(cut.indexOf('\n') + 1) : ''
-      }
-    })
   }
   /** Sees that nothing of it is left. When that takes too long its row stays, and it goes on trying. */
   async function finish(id: string, box: ProgramBox): Promise<void> {
@@ -166,19 +115,29 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       : why
   }
 
-  /** Room for one more: the one that has been quiet the longest makes it. */
-  async function room(): Promise<void> {
-    const taken = () => [...all.values()].filter(({ on, start, ending }) => on || start || ending)
-    // The one that asks is counted already.
-    while (taken().length > RUNNING_MAX) {
-      const quiet = taken().filter(({ on, start }) => on?.busy === 0 && !start)
+  /** A place for one more: the one that has been quiet the longest makes it. Whoever has none yet takes none from others. */
+  async function room(one: One): Promise<void> {
+    const taken = () => [...all.values()].filter(({ on, placed, ending }) => on || placed || ending)
+    while (taken().length >= RUNNING_MAX) {
+      const quiet = taken().filter(({ on }) => on?.busy === 0)
       const [oldest] = quiet.sort((a, b) => a.on!.lastUsed - b.on!.lastUsed)
-      const ending = oldest
-        ? turnOff(oldest, true)
-        : taken().find((one) => one.ending && !one.start)?.ending
+      const ending = oldest ? turnOff(oldest, true) : taken().find((other) => other.ending)?.ending
       if (!ending) throw new ProgramError(BUSY)
       await ending
     }
+    one.placed = true
+  }
+  /** Ends when the folder or the disk is full; false: `signal` came first. */
+  async function fills(folder: string, signal: AbortSignal): Promise<boolean> {
+    const nothing = Buffer.alloc(0)
+    await deps.guard.around(folder, signal, async (until) => {
+      await new Promise<void>((resolve) => {
+        if (until.aborted) resolve()
+        else until.addEventListener('abort', () => resolve(), { once: true })
+      })
+      return { kind: 'stopped', out: nothing, err: nothing, cut: true }
+    })
+    return !signal.aborted
   }
 
   async function begin(one: One): Promise<void> {
@@ -193,11 +152,13 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
     const row = rowOf(id)
     if (!row) throw new ProgramError(GONE)
     if (!row.approved) throw new ProgramError(APPROVE)
-    await room()
+    await room(one)
+    mayGoOn()
     const place = programPlace(row.base, id)
     preparePlace(row.base, place)
     const internet = row.network === 'internet'
     let box: ProgramBox
+    let values: Readonly<Record<string, string>>
     try {
       if (internet) await proxy.listen(id, place.socket)
       const starts = await deps.checked(row)
@@ -205,6 +166,7 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       const now = rowOf(id)
       mayGoOn()
       if (!now?.approved || now.digest !== row.digest) throw new ProgramError(CHANGED)
+      values = starts.values
       box = startProgram({ ...starts, id, place, own: place.own, internet }, deps)
     } catch (error) {
       await proxy.close(id).catch(() => undefined)
@@ -212,15 +174,25 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       throw error
     }
     const off = new AbortController()
+    const pace = createPace(clock)
     const line = createLine({
-      ...{ clock, say: (text) => box.say(text) },
+      ...{ clock, pace, say: (text) => box.say(text) },
       broke: (error) => {
         if (one.on?.line !== line) return
         crashed(one, error.message)
         void turnOff(one, false)
       },
     })
-    hears(one, box, line)
+    hear(one, box, values, line, pace, () => line.flood())
+    let full = false
+    // From its first moment: a program can fill the disk before it says a word.
+    void fills(place.own, off.signal).then((isFull) => {
+      if (!isFull) return
+      full = true
+      if (one.on?.line !== line) return line.end()
+      Object.assign(one, { problem: FULL, broken: true })
+      void turnOff(one, false)
+    })
     one.cut = () => line.end()
     // A program that ends ends the wait of everybody who asked it something.
     void box.ended.then(() => line.end())
@@ -232,6 +204,12 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
     } catch (error) {
       line.end()
       await finish(id, box)
+      off.abort()
+      if (full) {
+        // Only a person can change that.
+        Object.assign(one, { problem: FULL, broken: true })
+        throw new ProgramError(FULL)
+      }
       if (one.stops !== stops || closing.signal.aborted) throw new ProgramError(CHANGED)
       const wrong =
         error instanceof McpError && error.code !== 'program'
@@ -241,34 +219,19 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       throw new ProgramError(one.problem!)
     }
     one.problem = null
-    const on = { digest: row.digest, box, line, off, busy: 0, lastUsed: clock.now() }
-    one.on = on
-    void attend(one, on, place.own)
+    const on = { digest: row.digest, box, line, hidden: toHide(values), off }
+    one.on = { ...on, busy: 0, lastUsed: clock.now() }
+    void attend(one, one.on)
   }
 
-  /** Stays with it until it ends by itself, fills the disk or isn't used any more. */
-  async function attend(one: One, on: Running, own: string): Promise<void> {
+  /** Stays with it until it ends by itself or isn't used any more. */
+  async function attend(one: One, on: Running): Promise<void> {
     const { signal } = on.off
     void on.box.ended.then(() => {
       if (one.on !== on) return
       crashed(one, 'The program ended by itself.')
       void turnOff(one, false)
     })
-    const nothing = Buffer.alloc(0)
-    void deps.guard
-      .around(own, signal, async (until) => {
-        await new Promise<void>((resolve) => {
-          if (until.aborted) resolve()
-          else until.addEventListener('abort', () => resolve(), { once: true })
-        })
-        return { kind: 'stopped', out: nothing, err: nothing, cut: true }
-      })
-      .then(() => {
-        // Its folder or the disk is full: only a person can change that.
-        if (one.on !== on) return
-        Object.assign(one, { problem: FULL, broken: true })
-        void turnOff(one, false)
-      })
     for (;;) {
       if (on.busy > 0) on.lastUsed = clock.now()
       const left = on.lastUsed + IDLE_MS - clock.now()
@@ -298,7 +261,7 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
   const started = (one: One, work: () => Promise<void>): Promise<void> =>
     Promise.resolve()
       .then(work)
-      .finally(() => Object.assign(one, { start: null, cut: null }))
+      .finally(() => Object.assign(one, { start: null, cut: null, placed: false }))
 
   /** The running program, as it is approved now. */
   async function running(id: string, signal: AbortSignal): Promise<Running> {
@@ -343,12 +306,12 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
         on = await running(id, signal)
       } catch (error) {
         if (error instanceof McpError) throw error
-        return { kind: 'failed', code: 'stopped', maybeDone: false }
+        return { kind: 'failed', code: 'stopped', maybeDone: false, hidden: [] }
       }
       if (!may()) throw new ProgramError(TOOL_CHANGED)
       on.busy += 1
       try {
-        return await on.line.call(tool, signal)
+        return { ...(await on.line.call(tool, signal)), hidden: on.hidden }
       } finally {
         on.busy -= 1
         on.lastUsed = clock.now()
@@ -374,12 +337,13 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       return {
         running: one?.on != null,
         problem: one?.problem ?? null,
-        said: one?.said ?? '',
+        said: one?.said ?? NOTHING_SAID,
       }
     },
     tryAgain(id) {
       Object.assign(oneOf(id), { broken: false, crashes: [], problem: null })
     },
+    forgetSaid: (id) => void (oneOf(id).said = NOTHING_SAID),
     stop,
     async alone(plan, ms, signal) {
       const one = oneOf(plan.id)
@@ -389,17 +353,25 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       const run = async () => {
         const why = refusal(plan.id)
         if (why !== null) throw new ProgramError(why)
-        await room()
+        await room(one)
         let box: ProgramBox | null = null
         try {
           if (plan.internet) await proxy.listen(plan.id, plan.place.socket)
           const until = AbortSignal.any([signal, closing.signal, timer.signal])
           if (until.aborted) throw new ProgramError(CHANGED)
           box = startProgram(plan, deps)
-          hears(one, box, null)
+          const ended: { why?: string } = {}
+          const end = (why: string) => {
+            ended.why ??= why
+            timer.abort()
+          }
+          hear(one, box, plan.values, null, createPace(clock), () => end(TOO_LOUD))
+          void fills(plan.own, until).then((isFull) => isFull && end(TOO_LARGE))
           box.say(null)
           const late = waited(clock, ms, until).then(() => null)
-          answer = { code: await Promise.race([box.ended, late]), said: one.said }
+          const code = await Promise.race([box.ended, late])
+          if (ended.why !== undefined) throw new ProgramError(ended.why)
+          answer = { code, said: one.said.text }
         } finally {
           timer.abort()
           if (box) await finish(plan.id, box)

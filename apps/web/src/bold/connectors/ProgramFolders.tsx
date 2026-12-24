@@ -15,7 +15,7 @@ export function ProgramFolders({
     <fieldset className="bold-program-set">
       <legend className="lab">Your folders it may see</legend>
       {folders.length === 0 && (
-        <p className="small muted">None. It has an empty folder of its own, up to 1 GB.</p>
+        <p className="small muted">None. It has a folder of its own, up to 1 GB.</p>
       )}
       {folders.map(({ key, path, write }, at) => (
         <div key={key} className="bold-program-row">

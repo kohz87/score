@@ -24,6 +24,7 @@ const program = {
   ...{ folders: [{ path: '/srv/notes', write: false }], source: null, code: null, state: 'fetch' },
   fetches: { from: 'npm', name: 'notes', version: '1.2.3' },
   ...{ digest: 'a'.repeat(64), running: false, problem: null, said: '' },
+  ...{ changedAt: '2026-12-24T10:00:00.000Z', stored: false },
 }
 const putProgram = {
   ...{ command: 'node', args: ['server.mjs'], network: 'internet', source: '~/my-server' },
@@ -135,7 +136,7 @@ export const scoreToolCases = [
   ['FetchProgramRequestSchema', { digest: 'a'.repeat(64) }, {}],
   [
     'ApproveProgramRequestSchema',
-    { digest: 'a'.repeat(64), password: 'example' },
+    { digest: 'a'.repeat(64), password: 'example', keep: true },
     { digest: 'a'.repeat(64) },
   ],
   ['ConnectorSignInSchema', signIn, { ...signIn, rights: ['gmail.send'] }],

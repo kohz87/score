@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { sealer } from '../../src/auth/sealing.ts'
-import { createKeeper, type KeeperDeps } from '../../src/connector-programs/keeper.ts'
+import { createKeeper } from '../../src/connector-programs/keeper.ts'
+import type { KeeperDeps } from '../../src/connector-programs/keeper-types.ts'
 import type { ProgramMaker } from '../../src/connector-programs/maker.ts'
 import {
   createCheck,
@@ -33,6 +34,8 @@ export interface MadeUpProgram {
   polite: boolean
   /** What it answers a call with, whole; undefined: its words. */
   says?: string
+  /** Whether it answers a ping while a call of it hangs. */
+  awake?: boolean
 }
 export const GOOD: MadeUpProgram = {
   ...{ begins: 'ok', greetMs: 10, callMs: 10, ms: Infinity, polite: true },
@@ -41,7 +44,7 @@ export const VALUE = 'made-up value of a program'
 export const never = new AbortController().signal
 
 export const runtimeCode = (hash = 'a'.repeat(64)): Code => ({
-  ...{ folder: null, hash, files: 1, bytes: 1, start: { with: 'node', file: null } },
+  ...{ folder: null, hash, files: 1, bytes: 1, start: { with: 'node', file: null }, runtime: null },
 })
 
 export function madeUpPrograms(
@@ -69,6 +72,10 @@ export function madeUpPrograms(
   const calls: string[] = []
   const listening = new Set<string>()
   const errors: unknown[] = []
+  /** Whose own folder was made an empty one, in this order. */
+  const emptied: string[] = []
+  const changed: string[] = []
+  const onChange = (id: string) => void changed.push(id)
 
   const asApproved = (id: string, words: readonly string[]): boolean => {
     const row = programRow(db.sqlite, id)
@@ -107,6 +114,7 @@ export function madeUpPrograms(
       const { id: n, method, params } = JSON.parse(line) as { id?: number; method: string; params: Record<string, unknown> } // prettier-ignore
       if (method === 'initialize' && Number.isFinite(plan.greetMs))
         reply(plan.greetMs, { id: n, result: { protocolVersion: params['protocolVersion'], capabilities: {} } }) // prettier-ignore
+      if (method === 'ping' && plan.awake) reply(1, { id: n, result: {} })
       if (method === 'tools/list')
         reply(1, { id: n, result: { tools: [{ name: 'say', description: `Of ${inside.args[1]}`, inputSchema: { type: 'object' } }] } }) // prettier-ignore
       if (method !== 'tools/call') return
@@ -128,8 +136,9 @@ export function madeUpPrograms(
         if (heard.length > 8 && /^\d{8}\{/.test(heard)) {
           const size = 8 + Number(heard.slice(0, 8))
           if (heard.length < size) return
+          const { TOKEN } = JSON.parse(heard.slice(8, size)) as { TOKEN?: string }
           heard = heard.slice(size)
-          void clock.after(2).then(() => out('err', `ready with ${VALUE}\n`))
+          void clock.after(2).then(() => out('err', `ready with ${TOKEN}\n`))
         }
         const lines = heard.split('\n')
         heard = lines.pop()!
@@ -142,14 +151,17 @@ export function madeUpPrograms(
   /** What the maker finds on the disk now. */
   const disk = { code: runtimeCode() }
   /** One server of Score. The rows and the processes outlive it. */
-  function server(change: Partial<KeeperDeps> = {}) {
+  function server(
+    change: Partial<KeeperDeps> = {},
+    made: Partial<ProgramMaker> = {},
+    folder = (path: string) => Promise.resolve(path),
+  ) {
     const local = localServer(computer, new LocalRows(computer))
     let dead = false
     const { deps } = local
     const now = clock.now
     const seals = programSeals(() => box)
     const runs = createProgramRuns(db, now, computer.bootId)
-    const folder = (path: string) => Promise.resolve(path)
     const maker: ProgramMaker = {
       code: (_, meaning) => Promise.resolve(meaning.kind === 'package' ? null : disk.code),
       fetch: () => Promise.resolve(disk.code),
@@ -158,9 +170,11 @@ export function madeUpPrograms(
         await deps.clock.sleep(5, never)
         return code.hash === disk.code.hash ? null : disk.code
       },
+      emptyOwn: ({ id }) => Promise.resolve(void emptied.push(id)),
       ...{ tidy: () => Promise.resolve(), forget: () => Promise.resolve() },
+      ...made,
     }
-    const check = createCheck({ db, seals, folder, now, maker: () => maker })
+    const check = createCheck({ db, seals, folder, now, onChange, maker: () => maker })
     const keeper = createKeeper({
       ...{ db, clock: deps.clock, start: deps.start, processes: deps.processes, forbidden: [] },
       ...{ bwrap: deps.bwrap, python: deps.python, node: localPrograms().node },
@@ -180,7 +194,7 @@ export function madeUpPrograms(
       ...change,
     })
     const programs = createConnectorPrograms({
-      ...{ db, seals, keeper, maker, folder, now, base: () => base },
+      ...{ db, seals, keeper, maker, folder, now, onChange, base: () => base },
       onError: (error) => void errors.push(error),
     })
     return {
@@ -196,12 +210,12 @@ export function madeUpPrograms(
   }
   const add = (at: ReturnType<typeof server>, id: string, change: Partial<Words> = {}) =>
     at.programs.create({
-      ...{ id, label: id, command: 'node', args: [id, 'v1'], network: 'none', folders: [] },
+      ...{ id, label: id, command: 'made-up', args: [id, 'v1'], network: 'none', folders: [] },
       env: [{ name: 'TOKEN', value: VALUE }],
       ...change,
     })
-  const approve = (at: ReturnType<typeof server>, id: string) =>
-    at.programs.approve(id, programRow(db.sqlite, id)!.digest)
-  return { clock, computer, db, base, wrong, boxes, living, calls, errors, disk, server, add, approve } // prettier-ignore
+  const approve = (at: ReturnType<typeof server>, id: string, keep = false) =>
+    at.programs.approve(id, programRow(db.sqlite, id)!.digest, keep)
+  return { clock, computer, db, base, wrong, boxes, living, calls, errors, emptied, changed, disk, server, add, approve } // prettier-ignore
 }
 type Words = Parameters<ReturnType<typeof createConnectorPrograms>['create']>[0]

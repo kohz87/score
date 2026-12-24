@@ -1,8 +1,8 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { constants as C } from 'node:fs'
 import fs from 'node:fs/promises'
-import { join } from 'node:path'
-import { isBlockedName, isGitName } from '../workspace/policy.ts'
+import { dirname, isAbsolute, join } from 'node:path'
+import { isBlockedName, isGitName, isInside } from '../workspace/policy.ts'
 import { WorkspaceAccess } from '../workspace/workspace-access.ts'
 import type { ProgramPlace } from './place.ts'
 import { ProgramError } from './types.ts'
@@ -50,7 +50,32 @@ function tooMuch(): never {
   throw new ProgramError(TOO_MUCH)
 }
 
-/** The hash of everything under `root`. Throws when something in it is neither a file, a folder nor a link. */
+/**
+ * Whether a link in `root` leads out of it, walked as the kernel does: `..` after a link is the folder above where that led.
+ * A name that isn't there leads nowhere.
+ */
+async function leadsOut(root: string, link: string): Promise<boolean> {
+  let at = dirname(link)
+  let left = [link.slice(at.length + 1)]
+  for (let links = 0; left.length > 0;) {
+    const [part, ...rest] = left as [string, ...string[]]
+    left = rest
+    if (part === '' || part === '.') continue
+    at = part === '..' ? dirname(at) : join(at, part)
+    if (!isInside(root, at)) return true
+    if (part === '..' || !(await fs.lstat(at).catch(() => null))?.isSymbolicLink()) continue
+    const target = await fs.readlink(at)
+    if ((links += 1) > 40 || isAbsolute(target)) return true
+    left = [...target.split('/'), ...left]
+    at = dirname(at)
+  }
+  return false
+}
+
+/**
+ * The hash of everything under `root`. Throws when something in it is neither a file, a folder nor a link, and when a link
+ * leads out of it: what is there can change after a person's yes.
+ */
 export async function hashFolder(root: string): Promise<CodeFacts> {
   const { seen, entry, piece } = meter()
   const lines: string[] = []
@@ -65,8 +90,13 @@ export async function hashFolder(root: string): Promise<CodeFacts> {
       if (stat.isDirectory()) {
         line('folder', path)
         await visit(path)
-      } else if (stat.isSymbolicLink()) line('link', path, await fs.readlink(full))
-      else {
+      } else if (stat.isSymbolicLink()) {
+        if (await leadsOut(root, full))
+          throw new ProgramError(
+            `${path} is a link that leads out of this folder, and what is there could change after your yes. Put the file itself there, or leave the link out.`,
+          )
+        line('link', path, await fs.readlink(full))
+      } else {
         const hash = createHash('sha256')
         const mode = await eachPiece(full, (some) => {
           piece(some)
@@ -151,6 +181,6 @@ export async function copyCode(source: string, place: ProgramPlace): Promise<str
 /** Everything in the program's place that isn't its own folder, the way out or the code in use. */
 export async function dropOldCode(place: ProgramPlace, keep: string | null): Promise<void> {
   for (const name of await fs.readdir(place.top).catch(() => []))
-    if (/^(?:code|fetch)-[0-9a-f]{16}$/.test(name) && name !== keep)
+    if (/^(?:code|fetch|old)-[0-9a-f]{16}$/.test(name) && name !== keep)
       await fs.rm(join(place.top, name), { recursive: true, force: true })
 }

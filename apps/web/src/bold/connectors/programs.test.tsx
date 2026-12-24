@@ -23,6 +23,7 @@ const program = (over: Partial<ConnectorProgram> = {}): ConnectorProgram => ({
   ...{ network: 'none', folders: [{ path: '/srv/notes', write: false }], source: null },
   ...{ fetches: { from: 'npm', name: 'notes', version: '1.2.3' }, code: { files: 42, bytes: 1_300_000 } }, // prettier-ignore
   ...{ state: 'approve', digest: digest('a'), running: false, problem: null, said: '' },
+  ...{ changedAt: '2026-12-24T10:00:00.000Z', stored: false },
   ...over,
 })
 const notes = (over: Partial<ConnectorProgram> = {}): McpServer => ({
@@ -155,9 +156,75 @@ test('fetching is a step of its own, before the yes; what the program wrote is t
   const shown = await panel()
   expect(within(shown).queryByRole('button', { name: 'Approve and start' })).toBeNull()
   expect(shown.querySelector('pre')?.textContent).toBe('npm: not found')
+  expect(within(shown).getByText('What was said while it was fetched')).toBeDefined()
   fireEvent.click(button('Fetch from npm'))
   await screen.findByRole('button', { name: 'Approve and start' })
   expect(by('POST')[0]!.body).toEqual({ digest: digest('a') })
+})
+
+test('a fetch that fails shows what was said meanwhile, at once', async () => {
+  const before = notes({ state: 'fetch', code: null })
+  let failed = false
+  openPage(before, {
+    'GET mcp-servers': () =>
+      Response.json({ items: [failed ? notes({ state: 'fetch', code: null, said: 'npm: 404' }) : before] }), // prettier-ignore
+    'POST mcp-servers/notes/program/fetch': () => {
+      failed = true
+      return refusal('mcp_error', 502, undefined, 'The package couldn’t be fetched.')
+    },
+  })
+  await panel()
+  fireEvent.click(button('Fetch from npm'))
+  await screen.findByText('npm: 404')
+  expect(screen.getByRole('alert').textContent).toContain('couldn’t be fetched')
+  // Open: nobody has to look for it.
+  expect(document.querySelector('details')!.open).toBe(true)
+})
+
+test('the page says all that it sees, and that code can come from the folders it was given', async () => {
+  openPage(notes({ network: 'internet' }))
+  const text = (await panel()).textContent
+  expect(text).toMatch(/also load code from these folders/)
+  expect(text).toMatch(/\/usr and \/etc/)
+  expect(text).toMatch(/to the internet/)
+  disposeRoomTest()
+  openPage(notes({ folders: [] }))
+  const none = (await panel()).textContent
+  expect(none).not.toMatch(/sees only|empty folder|to the internet|load code/)
+  expect(none).toMatch(/A folder of its own/)
+})
+
+test('what an earlier version stored stays only when the person ticks it', async () => {
+  for (const keep of [false, true]) {
+    const { by } = openPage(notes({ stored: true }), {
+      'POST mcp-servers/notes/program/approve': () => Response.json(notes({ state: 'ready' })),
+      'POST mcp-servers/notes/test': () => Response.json(notes({ state: 'ready' })),
+    })
+    await panel()
+    expect(field('Keep what it stored').checked).toBe(false)
+    if (keep) fireEvent.click(field('Keep what it stored'))
+    set('Security password', 'right-secret')
+    fireEvent.click(button('Approve and start'))
+    await screen.findByText('Approved.')
+    expect(by('POST')[0]!.body).toEqual({
+      ...{ digest: digest('a'), password: 'right-secret' },
+      ...(keep && { keep }),
+    })
+    disposeRoomTest()
+  }
+  openPage(notes())
+  await panel()
+  expect(screen.queryByLabelText('Keep what it stored')).toBeNull()
+})
+
+test('one that can’t be read says so and can only be removed', async () => {
+  openPage(notes({ state: 'broken', command: '?', problem: 'Score can’t read it.' }))
+  const shown = await panel()
+  expect(shown.textContent).toBe('What it runsScore can’t read it.')
+  expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
+  expect(button('Test').disabled).toBe(true)
+  expect(button('Remove').disabled).toBe(false)
+  expect(screen.getByText('Not working')).toBeDefined()
 })
 
 test('changing only the name asks for no password; any other change does, and says what it ends', async () => {

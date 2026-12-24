@@ -105,8 +105,8 @@ export function registerConnectorProgramRoutes(
 
   app.post('/api/mcp-servers/:id/program/approve', mutation, async (request) => {
     const id = idOf(request)
-    const { digest, password } = ApproveProgramRequestSchema.parse(request.body)
+    const { digest, password, keep } = ApproveProgramRequestSchema.parse(request.body)
     await verify(request, password)
-    return saying(id, () => programs.approve(id, digest))
+    return saying(id, () => programs.approve(id, digest, keep))
   })
 }

@@ -23,7 +23,7 @@ const END_MS = 5_000
 const MAX_PAGES = 20
 const MAX_CURSOR = 4096
 /** A server that asks for more than this in one call isn't waiting for answers. */
-export const MAX_ASKED_BACK = 32
+const MAX_ASKED_BACK = 32
 
 export type McpErrorCode =
   | 'address'

@@ -2,20 +2,26 @@ import type { McpServer, McpTool } from '@score/contract'
 import { expect, test } from 'vitest'
 import { createTurnTools, LISTING_MAX_AGE_MS } from '../../src/domain/mcp-servers/listing.ts'
 import { PASSWORD, refusal, world, type Method } from '../mcp-servers/mcp-servers-helpers.ts'
-import { madeUpPrograms, runtimeCode, VALUE } from './made-up-programs.ts'
+import { GOOD, madeUpPrograms, runtimeCode, VALUE, type MadeUpProgram } from './made-up-programs.ts'
 
 // The routes of connectors that are programs, and their tools as an agent uses them (contract section 24).
 
 const words = {
-  ...{ command: 'node', args: ['notes', 'v1'], network: 'none', folders: [], password: PASSWORD },
+  ...{
+    command: 'made-up',
+    args: ['notes', 'v1'],
+    network: 'none',
+    folders: [],
+    password: PASSWORD,
+  },
   env: [{ name: 'TOKEN', value: VALUE }],
 }
 const body = { id: 'notes', label: 'Notes', ...words }
-async function setUp() {
+async function setUp(plans: MadeUpProgram[] = []) {
   let made: ReturnType<typeof madeUpPrograms> | undefined
   let at: ReturnType<ReturnType<typeof madeUpPrograms>['server']> | undefined
   const w = await world(undefined, (db) => {
-    made = madeUpPrograms({ db })
+    made = madeUpPrograms({ db, plans })
     at = made.server()
     return at.programs
   })
@@ -48,7 +54,7 @@ test('added, approved, tested, used by an agent, changed and removed', async () 
   const made = await w.request('POST', '/programs', body)
   expect(made.json()).toMatchObject({
     ...{ id: 'notes', label: 'Notes', local: true, auth: 'none', hasSecret: false, tools: [] },
-    program: { ...{ command: 'node', args: ['notes', 'v1'], env: ['TOKEN'], state: 'approve' } },
+    program: { ...{ command: 'made-up', args: ['notes', 'v1'], env: ['TOKEN'], state: 'approve' } },
   })
   expect(refusal(await w.request('POST', '/notes/test', {}))).toEqual([502, 'mcp_error'])
   expect(w.m.boxes).toEqual([])
@@ -143,6 +149,24 @@ test.each([
   expect(await w.view()).toBeUndefined()
   await w.end()
 }) // prettier-ignore
+
+test('an old value isn’t in what the model reads, also when the person changes it meanwhile', async () => {
+  // Too short for the list of all secrets, which would find a longer one anyway.
+  const old = 'short-old-1'
+  const w = await setUp([{ ...GOOD, callMs: 100, polite: false, says: `it is ${old}, still` }])
+  await w.request('POST', '/programs', { ...body, env: [{ name: 'TOKEN', value: old }] })
+  await w.approve()
+  await w.request('POST', '/notes/test', {})
+  await w.request('PUT', '/notes/agents', { agentIds: ['builder'] })
+  await w.allowTool((await w.view()).tools[0]!)
+  const said = w.run(w.asked('say', {}))
+  await w.clock.pass(50)
+  const put = { ...words, env: [{ name: 'TOKEN', value: 'short-new-2' }] }
+  expect((await w.request('PUT', '/notes/program', put)).statusCode).toBe(200)
+  const { state, text } = await w.clock.until(said)
+  expect([state, text]).toEqual(['ok', expect.stringContaining('it is [redacted], still')])
+  await w.end()
+})
 
 test('a server with an address can’t be made at a program’s address', async () => {
   const w = await setUp()

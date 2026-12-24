@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Sealer } from '../../auth/sealing.ts'
 import type { McpTarget } from '../../net/mcp-client.ts'
-import { registerKnownSecret } from '../../redact.ts'
+import { registerKnownSecret, withoutSecrets } from '../../redact.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
 
 // The outside MCP servers of Score's own agents as stored (RT-runtime.md 7.5): the only SQL on `mcp_servers` and
@@ -176,7 +176,9 @@ const spellings = (secret: string): string[] => [secret, JSON.stringify(secret).
 export const holdsMcpSecret = (text: string, secret: string | null): boolean =>
   secret !== null && spellings(secret).some((one) => text.includes(one))
 
-export const withoutMcpSecret = (text: string, secret: string | null): string =>
-  secret === null
-    ? text
-    : spellings(secret).reduce((rest, one) => rest.replaceAll(one, '[redacted]'), text)
+/** All of them in one look: taken out one after another, a longer one that holds a shorter one would no longer be found. */
+export const withoutMcpSecrets = (text: string, secrets: readonly (string | null)[]): string =>
+  withoutSecrets(
+    text,
+    secrets.flatMap((secret) => (secret === null ? [] : spellings(secret))),
+  )

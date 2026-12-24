@@ -24,6 +24,21 @@ test.afterAll(async () => {
   await page.context().close()
 })
 
+/** The bell's card for it leads to its page, and has no other button. */
+async function throughTheBell() {
+  await page.goto('/b/tasks')
+  await page
+    .getByRole('button', { name: /^Needs you, / })
+    .first()
+    .click()
+  const card = page.getByRole('article', { name: 'Needs you: Notes waits for your approval' })
+  await expect(card).toBeVisible()
+  await expect(card.getByRole('button')).toHaveCount(0)
+  await pictures('8-bell')
+  await card.getByRole('link', { name: 'Open the connector' }).click()
+  await expect(page).toHaveURL(/connectors\?connector=notes/)
+}
+
 async function pictures(name: string) {
   for (const colorScheme of ['dark', 'light'] as const)
     for (const width of [1440, 390]) {
@@ -92,10 +107,49 @@ test('a change asks again, and nothing can be tested before the yes', async () =
   await pictures('5-change')
   await form.getByRole('button', { name: 'Save' }).click()
   await expect(approval()).toBeVisible()
+  // The same command, arguments and code: its folder is still its own.
+  await expect(approval().getByLabel('Keep what it stored')).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Test', exact: true })).toBeDisabled()
   await page.goto('/b/connectors')
   await expect(page.getByRole('button', { name: /Notes.*Waits for your approval/ })).toBeVisible()
   await pictures('6-list')
+  await throughTheBell()
+  await page.getByRole('button', { name: 'Change', exact: true }).click()
+  await form.getByLabel('Arguments, one on each line').fill('-y\n@example/notes@2.2.0')
+  await form.getByLabel('Security password').fill(SCORE_PASSWORD)
+  await form.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Fetch from npm' }).click()
+  await approval().getByLabel('Keep what it stored').check()
+  await pictures('9-keep')
+  await approval().getByLabel('Security password').fill(SCORE_PASSWORD)
+  await approval().getByRole('button', { name: 'Approve and start' }).click()
+  await expect(page.getByText('Approved and running.')).toBeVisible()
+})
+
+test('on a phone each of two choices has a row of its own', async () => {
+  await openForm()
+  await page.setViewportSize({ width: 390, height: 844 })
+  for (const name of ['Which agents it is for', 'What it is']) {
+    const group = page.getByRole('group', { name })
+    const box = (await group.boundingBox())!
+    for (const button of await group.getByRole('button').all())
+      expect((await button.boundingBox())!.width).toBeCloseTo(box.width - 8, 0)
+    const round = await group.evaluate((el) => parseFloat(getComputedStyle(el).borderTopLeftRadius))
+    expect(round).toBeLessThan(box.height / 3)
+  }
+  await page.setViewportSize({ width: 1440, height: 900 })
+})
+
+test('a file of code in a folder an agent can change is refused with what to do', async () => {
+  const form = await openForm()
+  await form.getByLabel('Name', { exact: true }).fill('My server')
+  await form.getByLabel('Command').fill('node')
+  await form.getByLabel('Arguments, one on each line').fill('/srv/work/server.mjs')
+  await form.getByRole('button', { name: 'Add a folder' }).click()
+  await form.getByLabel('Folder 1', { exact: true }).fill('/srv/work')
+  await form.getByLabel('Security password').fill(SCORE_PASSWORD)
+  await form.getByRole('button', { name: 'Add program' }).click()
+  await expect(form.getByRole('alert')).toContainText('Enter the folder it is in as “Folder with')
 })
 
 test('a folder with a program: Score runs a copy; removing it takes the copy along', async () => {

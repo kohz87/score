@@ -1,4 +1,4 @@
-import { ProgramFolderSchema, ProgramNetworkSchema } from '@score/contract'
+import { ConnectorProgramSchema } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Sealer } from '../auth/sealing.ts'
@@ -7,7 +7,7 @@ import { insertMcpServer, mcpServerRow, patchMcpServer } from '../domain/mcp-ser
 import { registerKnownSecret } from '../redact.ts'
 import type { LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
 import { canonicalJson, sha256 } from '../runtimes/score/tools/digest.ts'
-import type { Code, ProgramRow, ProgramWords } from './types.ts'
+import { ProgramError, type Code, type ProgramRow, type ProgramWords } from './types.ts'
 
 // `connector_programs` and `connector_program_runs`: the only SQL on them, apart from the one question of
 // domain/mcp-servers/tools.ts. A program's digest covers all that a person approves; it is worked out from the columns at
@@ -24,19 +24,32 @@ const CodeSchema = z.object({
   files: z.number(),
   bytes: z.number(),
   start: z.object({ with: z.enum(['node', 'python', 'itself']), file: z.string().nullable() }),
+  runtime: z.string().nullable(),
 })
+/** As the page takes them: a row that it couldn't show is one that can't be read. */
+const { command, args, env, network, folders, source } = ConnectorProgramSchema.shape
 const RowSchema = z.object({
   server_id: z.string(),
   base: z.string(),
-  command: z.string(),
-  args: json(z.array(z.string())),
-  env: json(z.array(z.object({ name: z.string(), sealed: z.string() }))),
-  network: ProgramNetworkSchema,
-  folders: json(z.array(ProgramFolderSchema)),
-  source: z.string().nullable(),
+  command,
+  args: json(args),
+  env: json(z.array(z.object({ name: env.element, sealed: z.string() }))),
+  network,
+  folders: json(folders),
+  source,
   code: json(CodeSchema).nullable(),
   approved_digest: z.string().nullable(),
+  own_of: z.string().nullable(),
+  changed_at: z.string(),
 })
+/** This one can't be read. Every other goes on. */
+export class UnreadableProgram extends ProgramError {
+  constructor() {
+    super(
+      'Score can’t read what it stored of this program, so it doesn’t run. Remove it and add it again with another name.',
+    )
+  }
+}
 
 export function digestOf(id: string, words: ProgramWords, code: Code | null): string {
   const { command, args, env, network, folders, source } = words
@@ -44,6 +57,9 @@ export function digestOf(id: string, words: ProgramWords, code: Code | null): st
   // Through JSON: what zod made of a row is the same plain data.
   return sha256(`connector-program:v1\n${canonicalJson(JSON.parse(JSON.stringify(all)))}`)
 }
+/** Which program a folder of its own belongs to: another command, other arguments or other code is another program. */
+export const ownKey = ({ command, args, code }: Pick<ProgramRow, 'command' | 'args' | 'code'>) =>
+  sha256(`connector-own:v1\n${canonicalJson({ command, args, code: code?.hash ?? null })}`)
 /** In groups: a long run of letters and digits would be taken for a key and hidden on the card of an approval. */
 const addressOf = (id: string, digest: string) =>
   `program://${id}/${digest.match(/.{8}/g)!.join('-')}`
@@ -51,7 +67,9 @@ const addressOf = (id: string, digest: string) =>
 const JOINED = `SELECT p.* FROM connector_programs p JOIN mcp_servers s ON s.id = p.server_id
   WHERE s.removed_at IS NULL`
 function readRow(value: unknown): ProgramRow {
-  const { server_id: id, approved_digest, ...row } = RowSchema.parse(value)
+  const read = RowSchema.safeParse(value)
+  if (!read.success) throw new UnreadableProgram()
+  const { server_id: id, approved_digest, ...row } = read.data
   const digest = digestOf(id, row, row.code)
   return { ...row, id, digest, approved: approved_digest === digest }
 }
@@ -59,8 +77,18 @@ export function programRow(sqlite: DatabaseSync, id: string): ProgramRow | null 
   const row = sqlite.prepare(`${JOINED} AND p.server_id = ?`).get(id)
   return row === undefined ? null : readRow(row)
 }
+/** Those that can be read. */
 export const programRows = (sqlite: DatabaseSync): ProgramRow[] =>
-  sqlite.prepare(`${JOINED} ORDER BY p.server_id`).all().map(readRow)
+  sqlite
+    .prepare(`${JOINED} ORDER BY p.server_id`)
+    .all()
+    .flatMap((value) => {
+      try {
+        return [readRow(value)]
+      } catch {
+        return []
+      }
+    })
 
 /** False when the id is taken, also by a connector that was removed. */
 export function insertProgram(
@@ -79,10 +107,10 @@ export function insertProgram(
   if (!insertMcpServer(sqlite, server, now)) return false
   sqlite
     .prepare(
-      `INSERT INTO connector_programs (server_id, base, command, args, env, network, folders, source, code, digest)
-       VALUES (:id, :base, :command, :args, :env, :network, :folders, :source, :code, :digest)`,
+      `INSERT INTO connector_programs (server_id, base, command, args, env, network, folders, source, code, digest, changed_at)
+       VALUES (:id, :base, :command, :args, :env, :network, :folders, :source, :code, :digest, :now)`,
     )
-    .run({ ...columns(words, code), id, base, digest })
+    .run({ ...columns(words, code), id, base, digest, now })
   return true
 }
 const columns = ({ command, args, env, network, folders, source }: ProgramWords, code: Code | null) => ({
@@ -102,19 +130,27 @@ export function changeProgram(
   sqlite
     .prepare(
       `UPDATE connector_programs SET command = :command, args = :args, env = :env, network = :network,
-         folders = :folders, source = :source, code = :code, digest = :digest, approved_digest = NULL, approved_at = NULL
+         folders = :folders, source = :source, code = :code, digest = :digest, approved_digest = NULL, approved_at = NULL,
+         changed_at = :now
        WHERE server_id = :id`,
     )
-    .run({ ...columns(words, code), id, digest })
+    .run({ ...columns(words, code), id, digest, now })
   patchMcpServer(sqlite, { ...mcpServerRow(sqlite, id)!, url: addressOf(id, digest) }, now)
 }
 
-/** The person's yes to the program with this digest. False, and nothing changed, when it is another one by now. */
+/** From now on its own folder is this program's. */
+export const takeOwn = (sqlite: DatabaseSync, row: ProgramRow): void =>
+  void sqlite
+    .prepare('UPDATE connector_programs SET own_of = ? WHERE server_id = ?')
+    .run(ownKey(row), row.id)
+
+/** The person's yes to the program with this digest; `keep`: what another version stored stays for it. False, and nothing changed, when it is another one by now. */
 export function approveProgram(
   sqlite: DatabaseSync,
   id: string,
   digest: string,
   now: string,
+  keep = false,
 ): boolean {
   const row = programRow(sqlite, id)
   if (row?.digest !== digest || row.code === null) return false
@@ -123,6 +159,7 @@ export function approveProgram(
       'UPDATE connector_programs SET approved_digest = ?, approved_at = ? WHERE server_id = ?',
     )
     .run(digest, now, id)
+  if (keep && row.own_of !== null) takeOwn(sqlite, row)
   return true
 }
 

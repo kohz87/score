@@ -1,5 +1,6 @@
-import type { ProgramKeeper, ProgramNow } from '../connector-programs/keeper.ts'
+import type { ProgramKeeper, ProgramNow } from '../connector-programs/keeper-types.ts'
 import type { ProgramMaker } from '../connector-programs/maker.ts'
+import { NOTHING_SAID } from '../connector-programs/said.ts'
 import type { Code } from '../connector-programs/types.ts'
 
 // Connectors that are programs, in fake mode (RT.R3-11): nothing is copied, fetched or started, and every program has the same
@@ -25,6 +26,7 @@ const madeUp = (from: string, file: string | null): Code => ({
   files: 42,
   bytes: 1_300_000,
   start: { with: 'node', file },
+  runtime: null,
 })
 
 export const fakeProgramMaker: ProgramMaker = {
@@ -37,18 +39,20 @@ export const fakeProgramMaker: ProgramMaker = {
   fetch: (_, { name, version }) => Promise.resolve(madeUp(`${name}@${version}`, 'index.js')),
   other: () => Promise.resolve(null),
   tidy: () => Promise.resolve(),
+  emptyOwn: () => Promise.resolve(),
   forget: () => Promise.resolve(),
 }
 
 /** `list` stores the tools, as the real one does, and answers why it can't be. */
 export function createFakeProgramKeeper(list: (id: string) => void): ProgramKeeper {
   const running = new Set<string>()
-  const off: ProgramNow = { running: false, problem: null, said: '' }
+  const off: ProgramNow = { running: false, problem: null, said: NOTHING_SAID }
   return {
     call: () =>
       Promise.resolve({
         kind: 'result',
         result: { content: [{ type: 'text', text: 'A made-up answer.' }] },
+        hidden: [],
       }),
     list(id) {
       return Promise.resolve().then(() => {
@@ -58,9 +62,14 @@ export function createFakeProgramKeeper(list: (id: string) => void): ProgramKeep
     },
     state: (id) =>
       running.has(id)
-        ? { running: true, problem: null, said: 'Notes server 2.1.0 is ready.\n' }
+        ? {
+            running: true,
+            problem: null,
+            said: { text: 'Notes server 2.1.0 is ready.\n', values: [] },
+          }
         : off,
     tryAgain: () => undefined,
+    forgetSaid: () => undefined,
     stop: (id) => Promise.resolve(running.delete(id) || true),
     alone: () => Promise.resolve({ code: 0, said: '' }),
     cleanUp: () => Promise.resolve(),
