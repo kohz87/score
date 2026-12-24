@@ -62,6 +62,7 @@ export function startBackgroundServices({
   lifecycle.priceJob?.loadBundled()
   lifecycle.priceJob?.start()
   lifecycle.signIns?.start()
+  app?.telegram?.start()
   lifecycle.deliverySweep = setInterval(() => {
     if (lifecycle.stopping) return
     if (config.mode === 'live' && !lifecycle.denialSweep) {

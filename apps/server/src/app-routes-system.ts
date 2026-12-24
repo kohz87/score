@@ -38,6 +38,7 @@ import { registerStreamRoute } from './http/stream.ts'
 import { registerSystemRoutes } from './http/system.ts'
 import { registerWebAssets } from './http/web-assets.ts'
 import { registerTerminal } from './app-terminal.ts'
+import { keyDoorOf } from './app-key-door.ts'
 
 export interface SystemRouteDeps {
   app: FastifyInstance
@@ -96,23 +97,14 @@ export function registerSystemAndSessionRoutes({
     })
   if (coding) registerCodingSignInRoutes(app, { signIn: coding.signIn, security: securityPassword })
   if (score && db) {
-    const { sandboxes, mcp } = score.tools
+    const { mcp } = score.tools
     registerMcpServerRoutes(app, { db, ...mcp, security: securityPassword, clock })
     if (mcp.programs)
       registerConnectorProgramRoutes(app, {
         ...{ db, programs: mcp.programs, security: securityPassword },
       })
     registerMcpSignInRoutes(app, { db, ...mcp, security: securityPassword, clock })
-    const keyDoor = {
-      port: freshPort,
-      keys: score.keys,
-      security: securityPassword,
-      // Codex runs without walls (decision 198).
-      facts: () => ({
-        codexConfined: false,
-        confinedScoreLocal: sandboxes.localOffer(false).ready,
-      }),
-    }
+    const keyDoor = keyDoorOf(score, freshPort, securityPassword)
     registerModelProviderRoutes(app, { ...keyDoor, db, provider: score.provider, clock })
     registerWebSearchRoutes(app, { ...keyDoor, db, ...score.webSearch, clock })
   }

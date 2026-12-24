@@ -62,7 +62,7 @@ export interface ProviderKeyRow {
 export interface ProviderKeys {
   /** Throws for a web address and for a key of the wrong length or with other characters; the error doesn't repeat it. */
   seal(ref: { id: string; origin: string }, key: string): { sealed: string; last4: string }
-  /** The whole key. Only the two factories may ask, of providers and of search services (invariant R2-2a). */
+  /** The whole key. Only the two factories, of providers and of search services, and the Telegram bot may ask (invariant R2-2a). */
   keyFor(row: ProviderKeyRow): string | null
   describe(row: ProviderKeyRow): {
     key: { source: 'stored' | 'environment'; last4: string } | null

@@ -165,7 +165,7 @@ test('NEW U5-1v: after words from outside a yes for the job stands for the progr
   expect(grant).toContain('Every command that runs “npm test” and nothing else that asks, in this job') // prettier-ignore
 })
 
-test('NEW U5-1t: a yes for a word Score doesn’t know counts one time while buying is on Never', () => {
+test('NEW U5-1t: a yes for a connector’s word Score doesn’t know counts one time while buying is on Never', () => {
   const act = (action: Extract<CheckedCall, { tool: 'browser' }>['action']): CheckedCall => ({
     ...{ tool: 'browser', desk: 'own', site: 's', action },
   })
@@ -179,15 +179,29 @@ test('NEW U5-1t: a yes for a word Score doesn’t know counts one time while buy
       rules: { ...DEFAULT_ACTION_RULES, buy },
       ...sortCall(call, at, { outside: false }),
     })
-  const order = act({ do: 'click', ref: '1', target: 'button “Jetzt kostenpflichtig bestellen”' })
-  expect(judge(order, 'never')).toMatchObject({ do: 'ask', covers: 'once' })
-  expect(judge(order, 'ask')).toMatchObject({ do: 'ask', covers: 'usual' })
-  // Filling in a form is no action with a name; its button is asked about.
+  const click = (target: string) => act({ do: 'click', ref: '1', target })
+  for (const button of [
+    'Jetzt kostenpflichtig bestellen',
+    'Acheter maintenant',
+    'Comprar ahora',
+    '立即购买',
+    '注文を確定する',
+    'Beli Sekarang',
+    'Buy now',
+  ])
+    // prettier-ignore
+    expect([button, judge(click(`button “${button}”`), 'never').do]).toEqual([button, 'block'])
+  // A yes for the site covers its other clicks, or every link would ask again.
   const type = (enter: boolean) =>
     act({ do: 'type', ref: '1', target: 'textbox “Name”', text: 'x', enter, replaces: false })
-  expect(judge(type(false), 'never')).toMatchObject({ do: 'ask', covers: 'usual' })
-  expect(judge(type(true), 'never')).toMatchObject({ do: 'ask', covers: 'once' })
-  expect(judge(act({ do: 'key', key: 'Enter' }), 'never')).toMatchObject({ covers: 'once' })
+  for (const call of [
+    click('link “Weiter”'),
+    type(false),
+    type(true),
+    act({ do: 'key', key: 'Enter' }),
+  ])
+    // prettier-ignore
+    expect(judge(call, 'never')).toMatchObject({ do: 'ask', covers: 'usual' })
   for (const name of ['enviar_correo', 'kaufen'])
     expect(judge({ ...CALL, name } as CheckedCall, 'never', PLACE)).toMatchObject({
       ...{ do: 'ask', covers: 'once' },

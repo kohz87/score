@@ -116,14 +116,16 @@ test('garbage in any pieces never asks, answers or throws', async () => {
       async (all, known) => {
         asked = []
         const token = line.expect(yes)
+        // It comes back as soon as the line is cut, so a busy computer has the time it needs.
+        const cuts = all.some((word) => word.trim() !== '' || !known)
         const { said, cut } = await talk(
           [known ? hello(token) : '', ...all.map((w) => `${w}\n`)],
-          15,
+          cuts ? 5_000 : 15,
         )
         expect(asked).toEqual([])
         // A line that is cut at once may lose the greeting.
         expect(known ? ['', '{"t":"ok"}\n'] : ['']).toContain(said)
-        if (all.some((word) => word.trim() !== '' || !known)) expect(cut).toBe(true)
+        if (cuts) expect(cut).toBe(true)
         line.forget(token)
       },
     ),

@@ -3,14 +3,14 @@ import { RetryReplyRequestSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
-import { stopReply } from '../../domain/exchanges/exchange-stops.ts'
 import { retryReply } from '../../domain/message-runs.ts'
 import { HttpError } from '../../errors.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { ParamsSchema } from './route-schemas.ts'
+import { stopMessage } from './stop-message.ts'
 
 export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDeps): void {
-  const { db, ingest, port, mutation, routing, assertNotRewinding } = deps
+  const { db, ingest, mutation, routing, assertNotRewinding } = deps
 
   app.post('/api/rooms/:roomId/messages/:messageId/retry', mutation, async (request, reply) => {
     assertNotRewinding(ParamsSchema.parse(request.params).roomId)
@@ -42,24 +42,7 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
     const { roomId, messageId } = z
       .object({ roomId: ParamsSchema.shape.roomId, messageId: z.string().min(1).max(200) })
       .parse(request.params)
-    db.read((sqlite) => assertRoomFree(sqlite, roomId, 'message.stop'))
-    let running: { agentId: string; runId: string }[] = []
-    // Stored before any engine hears of it: a reply that completes meanwhile hands nothing on.
-    await ingest.submit({
-      source: 'rooms',
-      identity: randomUUID(),
-      apply: ({ sqlite, now }) => {
-        const stopped = stopReply(sqlite, { roomId, messageId }, now)
-        running = stopped.running
-        return stopped.drafts
-      },
-    })
-    const answers = await Promise.allSettled(
-      running.map(async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run)),
-    )
-    routing.kick()
-    const failed = answers.find((answer) => answer.status === 'rejected')
-    if (failed) throw failed.reason
+    await stopMessage(deps, roomId, messageId)
     return { ok: true }
   })
 }

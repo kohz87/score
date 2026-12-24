@@ -6,7 +6,7 @@ import { z } from 'zod'
 // trigger could. `web`: pages and searches (R3-13h). What an agent wants to remember after them is a suggestion. After either,
 // what the main agent gives out waits for the person. What counts is where the words came from, not which job asks: whatever
 // they went into is marked (`outside_words`), and whoever reads something marked is marked too. What the database can see for
-// itself (steps of the web and of connectors in other programs, tasks, shared messages, pins, notes that move) its triggers mark (migration 0153); the rest is
+// itself (steps of the web and of connectors in other programs, tasks, shared messages, pins, notes that move) its triggers mark (migration 0154); the rest is
 // marked here, by the connector's tool, by the gate (commands such as curl) and by Score's own tools.
 
 /** What words can stand in. A job is its whole chat: its asks, hand-offs and helpers, and all steps of a workflow, are in it. */

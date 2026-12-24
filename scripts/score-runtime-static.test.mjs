@@ -14,15 +14,17 @@ const naming = (dir, pattern) =>
   files(dir).filter((path) => pattern.test(readFileSync(join(root, path), 'utf8')))
 
 // `keyFor` is named where it is made, where a provider is built (RT.R2-3 writes that file) and where a search service is
-// (RT.R3-14: the key of Tavily, for its one address). A new name here is a new way
+// (RT.R3-14: the key of Tavily, for its one address), and where the person's own Telegram bot is asked (RT.U5-2: its token,
+// for api.telegram.org alone; no agent, tool or app can reach that module, see telegram-static). A new name here is a new way
 // to a whole key: it needs a security review, not only a longer list.
 const KEY_FACTORY = 'apps/server/src/runtimes/score/providers/create.ts'
 const SERVICE_FACTORY = 'apps/server/src/runtimes/score/search-services/create.ts'
+const TELEGRAM = 'apps/server/src/telegram/api.ts'
 const KEY_STORE = 'apps/server/src/auth/provider-keys.ts'
 
-test('only the two factories ask for a whole key, and only the key store knows what a key is sealed for (R2-2a)', () => {
+test('only the two factories and the Telegram bot ask for a whole key, and only the key store knows what a key is sealed for (R2-2a)', () => {
   const callers = naming('apps/server/src', /\bkeyFor\b/).filter((path) => path !== KEY_STORE)
-  expect(callers.sort()).toEqual([KEY_FACTORY, SERVICE_FACTORY])
+  expect(callers.sort()).toEqual([KEY_FACTORY, SERVICE_FACTORY, TELEGRAM])
   expect(naming('apps/server/src', /provider-key:/)).toEqual([KEY_STORE])
 })
 

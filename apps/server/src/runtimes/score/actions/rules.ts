@@ -53,10 +53,10 @@ export function withRules(
     .filter((kind) => !byDefinition(kind) || rules[kind] === 'ask')
     .filter((kind) => !(kind === 'give' && call.tool === 'own' && HOLDS_ITSELF.includes(call.name)))
   if (!asks.length) return decision
-  // Words typed into a field have no name to understand; what sends them off, Enter or a button, is asked about.
-  const typing = call.tool === 'browser' && call.action.do === 'type' && !call.action.enter
+  // Only a connector's tool has a name to understand. A yes for a site covers its other clicks, or every link would ask again; a
+  // button that says it buys is `buy` itself, in the languages Score knows.
   const forbidden = (['buy', 'delete'] as const).filter((kind) => rules[kind] === 'never')
-  const notUnderstood = asks.includes('unknown') && !typing && forbidden.length > 0
+  const notUnderstood = call.tool === 'mcp' && asks.includes('unknown') && forbidden.length > 0
   const once = notUnderstood || asks.some((kind) => !MAY_LAST.includes(kind))
   // It asks already, or the person said yes to it for this job after they set the rule: a new rule ends every such yes.
   if (!once && (decision.do === 'ask' || decision.by === 'grant')) return decision

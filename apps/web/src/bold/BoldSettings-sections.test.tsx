@@ -7,7 +7,9 @@ test('the ten Settings sections open their bold views, including Connections, To
   expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
   expect(await screen.findByRole('heading', { name: 'Hermes' })).toBeDefined()
   expect(await screen.findByText('OpenRouter')).toBeDefined()
-  expect(await screen.findByText('Telegram')).toBeDefined()
+  // Score's own bot, and the channel of Hermes.
+  expect(await screen.findByRole('heading', { name: 'Telegram' })).toBeDefined()
+  expect(await screen.findByText('Telegram', { selector: '.bold-connect-name' })).toBeDefined()
   const nav = screen.getByRole('navigation', { name: 'Settings' })
   fireEvent.click(within(nav).getByRole('button', { name: /^Tools and triggers/ }))
   expect(await screen.findByRole('heading', { name: 'Tools and triggers' })).toBeDefined()

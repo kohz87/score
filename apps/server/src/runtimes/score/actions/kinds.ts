@@ -38,6 +38,10 @@ function kindsOfOpening(address: string): readonly Kind[] {
   return [...new Set(kinds.map((kind) => (kind === 'buy' || kind === 'money' ? 'unknown' : kind)))]
 }
 
+/** A button that buys, in other languages than English. One word is enough: a button too many that is refused costs a click. */
+const BUYS_ELSEWHERE =
+  /kaufen|bestellen|kostenpflichtig|bezahlen|acheter|commander|payer|compra|pagar|pedido|acquist|ordina ora|paga ora|kopen|betalen|afrekenen|kupuj|zamawiam|zapłać|купить|оплатить|заказать|satın al|öde|beli sekarang|bayar|mua ngay|thanh toán|ซื้อ|ชำระเงิน|购买|購買|下单|下單|付款|支付|结账|結帳|購入|注文|支払|구매|결제|주문/iu
+
 function kindsOfBrowser(call: Extract<CheckedCall, { tool: 'browser' }>): readonly Kind[] {
   const { action } = call
   switch (action.do) {
@@ -56,7 +60,11 @@ function kindsOfBrowser(call: Extract<CheckedCall, { tool: 'browser' }>): readon
     case 'click': {
       // The page's own word for it. A button says it in a few words; a longer text is something to read.
       const words = wordsOf(/“(.*)”/s.exec(action.target)?.[1] ?? '')
-      const said = action.do === 'click' && words.length <= 5 ? kindsOfWords(words) : []
+      const label = /“(.*)”/s.exec(action.target)?.[1] ?? ''
+      const said: Kind[] =
+        action.do === 'click' && words.length <= 5 ? [...kindsOfWords(words)] : []
+      if (action.do === 'click' && label.length <= 60 && BUYS_ELSEWHERE.test(label))
+        said.push('buy')
       return ['unknown', ...said.filter((kind) => kind !== 'read' && kind !== 'draft')]
     }
   }

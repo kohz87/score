@@ -23,6 +23,7 @@ import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
 import { registerOutsideSessionRoutes } from './http/outside-sessions.ts'
 import { registerRoomRoutes } from './http/rooms.ts'
+import type { RoomRouteDeps } from './http/rooms/context.ts'
 import { registerTriggerRoutes } from './http/triggers.ts'
 import { registerWorkspacesRoutes } from './http/workspaces.ts'
 import { setRoomCompatibility } from './domain/rooms.ts'
@@ -60,6 +61,8 @@ export interface CollaborationRoutes {
   holds: TaskHolds
   control: BriefControl
   ownerPaused: (owner: HoldOwner) => boolean
+  /** What posts a message of the person, and stops a reply. */
+  rooms: RoomRouteDeps
 }
 
 export function registerCollaborationRoutes({
@@ -85,16 +88,8 @@ export function registerCollaborationRoutes({
   setRoomCompatibility(
     () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
   )
-  const routing = registerRoomRoutes(
-    app,
-    port,
-    db,
-    ingest,
-    clock,
-    mediaStore,
-    workspaces,
-    knowledge,
-  )
+  const rooms = registerRoomRoutes(app, port, db, ingest, clock, mediaStore, workspaces, knowledge)
+  const { routing } = rooms
   const dispatch = () => routing.kick()
   const resumed = () => {
     dispatch()
@@ -174,5 +169,5 @@ export function registerCollaborationRoutes({
       )
     })
   app.decorate('recoverTaskHolds', () => holds.recover(ownerPaused))
-  return { dispatch, resumed, holds, control, ownerPaused }
+  return { dispatch, resumed, holds, control, ownerPaused, rooms }
 }

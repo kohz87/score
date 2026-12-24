@@ -1,5 +1,5 @@
 import type { SecureContextOptions, TlsOptions } from 'node:tls'
-import type { FastifyServerOptions } from 'fastify'
+import type { FastifyInstance, FastifyServerOptions } from 'fastify'
 import type { SystemStatus } from '@score/contract'
 import type { Config } from './config.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
@@ -12,6 +12,8 @@ import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
+import type { PinnedDeps } from './net/pinned-client.ts'
+import type { TelegramService } from './telegram/service.ts'
 import type { TerminalOptions } from './http/terminal.ts'
 import type { TerminalManager } from './terminal/manager.ts'
 import type { WebAssets } from './http/web-assets.ts'
@@ -43,6 +45,8 @@ declare module 'fastify' {
     repeating?: Record<'tick' | 'settle', (stopped?: () => boolean) => Promise<void>>
     /** Present when the server has Code (RT.U4-9): what starts, tidies and ends it. */
     code?: ServerCode
+    /** Present when the server owns its home (RT.U5-2). It works from `start` on; the app ends it. */
+    telegram?: TelegramService
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.
     terminals?: TerminalManager
   }
@@ -81,6 +85,8 @@ export interface BuildAppOptions {
   coding?: CodingRuntime
   /** Score's own agents (RT.R2); without it their routes, the providers' and the prices' are not served. */
   score?: ScoreParts
+  /** Fake mode's own Telegram (RT.U5-2): its network, and the routes that play the person at the other end. */
+  madeUpTelegram?: { net: PinnedDeps; join(this: void, app: FastifyInstance): void } | undefined
   /** The screens of Score's agents (RT.R6-8); without them the shared browser can't be turned on. */
   desks?: ServerDesks
   /** Score's tasks and repeating jobs; the server that made it keeps the time. Without it the app has a tick of its own. */

@@ -67,6 +67,7 @@ const MAKERS = {
     {
       'runtimes/score/providers/create.ts': 'model servers a person marked as local',
       'runtimes/score/search-services/create.ts': 'the search service a person chose',
+      'telegram/api.ts': 'the person’s own Telegram bot (RT.U5-2)',
     },
   ],
   callMcpTool: [

@@ -28,8 +28,13 @@ export interface MessageEdit {
 /** The edits by message id. */
 export type Edits = ReadonlyMap<string, MessageEdit>
 
+/** The person's own words. What they passed on of others stays with the message: the server puts it under the new words. */
 export const textOf = (message: Message) =>
-  message.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join('\n\n')
+  message.parts
+    .flatMap((part) => (part.kind === 'text' && !part.strangers ? [part.text] : []))
+    .join('\n\n')
+export const hasStrangers = (message: Message) =>
+  message.parts.some((part) => part.kind === 'text' && part.strangers)
 
 const keysOf = (items: readonly Attachment[]) => items.map(attachmentKey).join('\n')
 
