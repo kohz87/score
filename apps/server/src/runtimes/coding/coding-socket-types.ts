@@ -100,7 +100,8 @@ export interface SocketLimits {
 }
 
 export const DEFAULT_LIMITS: SocketLimits = {
-  maxRecordBytes: 1024 * 1024,
+  // Codex sends up to 1 MiB of a command’s output in one record, and written as JSON a byte can take six.
+  maxRecordBytes: 16 * 1024 * 1024,
   maxStreamBytes: 64 * 1024 * 1024,
   maxRunBytes: 128 * 1024 * 1024,
   maxStderrKeptBytes: 256 * 1024,
