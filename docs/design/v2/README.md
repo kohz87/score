@@ -11,6 +11,10 @@ Where it differs from `docs/design/bold/`, this prototype wins on branch `v2`. T
 has a bell with the number of things waiting instead. It opens a panel over the page a person is on: 420px beside the rail, on a
 phone a sheet down to the bottom bar. The cards in it look as in the prototype; `/b/needs-you` opens Chats with the panel open.
 
+**Copied again on 2026-12-24 (RT.U2-12):** the files in `prototype/` are the owner's newer state, with Knowledge as a file tree
+(`knowledge.js`), Reports (`watch.js`) and a page Home (`home.js`). What the owner decided since still wins over it: the bell in
+place of "Needs you", and the margins under "Alignment rules". A page is only built when its task says so (Home has none yet).
+
 ## Alignment rules
 - **The owner's word replaces the prototype here (2026-12-23, RT.U1-31).** The prototype has 18px over a page's title and a
   frame of 1200px. Score has 44px from a width of 900px, 28px on a tablet and 20px on a phone, and the frame grows: 1200px

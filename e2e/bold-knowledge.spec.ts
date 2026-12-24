@@ -19,11 +19,11 @@ for (const size of sizes) {
     await goTo(page, 'Knowledge')
     await expect(page).toHaveURL(/\/b\/knowledge$/)
     await expect(page.getByRole('heading', { name: 'Knowledge', level: 1 })).toBeVisible()
-    const folders = page.getByRole('group', { name: 'Folders' })
-    await expect(folders.getByRole('button', { name: 'All', exact: true })).toBeVisible()
+    const tree = page.getByRole('tree', { name: 'Notes and files' })
+    await expect(tree).toBeVisible()
 
     const list = page.getByRole('navigation', { name: 'Library notes' })
-    const first = list.locator('.bold-knowledge-row').first()
+    const first = list.getByRole('treeitem', { name: 'Welcome' })
     await expect(first).toBeVisible()
     await first.click()
     await expect(page).toHaveURL(/\/b\/knowledge\?note=/)
@@ -37,12 +37,12 @@ for (const size of sizes) {
     ).toBeVisible()
     if (phone) {
       await page.keyboard.press('Escape')
-      await page.getByRole('button', { name: /Back to the notes/ }).click()
-      await expect(folders).toBeVisible()
+      await page.getByRole('button', { name: '‹ Files' }).click()
+      await expect(tree).toBeVisible()
     }
 
     // Typing right after opening a note keeps the text (review: ?note= no longer clears the search box).
-    await page.getByPlaceholder('Search knowledge').fill('a')
+    await page.getByPlaceholder('Search notes and tags').fill('a')
     await expect(page.getByRole('region', { name: 'Search results' })).toBeVisible()
 
     const overflow = await page.evaluate(
@@ -52,7 +52,7 @@ for (const size of sizes) {
   })
 }
 
-test('the page is three columns from top to bottom: list, split note, what is known about it', async ({
+test('the page is three columns from top to bottom: tree, split note, what is known about it', async ({
   page,
 }) => {
   await page.setViewportSize(sizes[0])

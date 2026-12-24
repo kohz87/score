@@ -101,9 +101,30 @@ const openMore = async () =>
 
 test('[[ completion offers titles and paths from the tree', () => {
   const summaries = [
-    { path: 'projects/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
-    { path: 'a/Plan.md', title: 'Plan', mtime: '', lastAuthor: null },
-    { path: 'Home.md', title: 'Home page', mtime: '', lastAuthor: null },
+    {
+      path: 'projects/Plan.md',
+      title: 'Plan',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'a/Plan.md',
+      title: 'Plan',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
+    {
+      path: 'Home.md',
+      title: 'Home page',
+      mtime: '',
+      lastAuthor: null,
+      tags: [],
+      access: 'edit' as const,
+    },
   ]
   const run = (text: string) => {
     const state = EditorState.create({ doc: text })

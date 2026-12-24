@@ -1,11 +1,14 @@
 import type { AgentSummary, KnowledgeDocument } from '@score/contract'
+import { useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { CsvTable, TextPreview } from '../chat/DocumentPreview.tsx'
 import { KnowledgeMenu } from './KnowledgeMenu.tsx'
-import { AgentReach, AuthorLabel } from './NoteAbout.tsx'
+import { KnowledgeSide } from './KnowledgeSide.tsx'
+import { EditedBy } from './NoteAbout.tsx'
+import { NoteTitle } from './NoteTitle.tsx'
+import { PropertiesCard } from './PropertiesCard.tsx'
 import { fileHref, formatBytes, TYPE_LABEL } from './knowledge-files.ts'
 import { knowledgeFailure, useDocument } from './knowledge-queries.ts'
-import { folderOf, timeAgo } from './knowledge-paths.ts'
 
 const NO_TEXT: Record<string, string> = {
   unavailable:
@@ -76,6 +79,8 @@ export function DocumentWorkspace({
   path,
   agents,
   agentAccess,
+  sideFits,
+  onFolder,
   onShare,
   onMove,
   onDelete,
@@ -83,11 +88,15 @@ export function DocumentWorkspace({
   path: string
   agents: AgentSummary[]
   agentAccess: boolean | undefined
+  /** Whether the page has room for the column with the properties; else they are a sheet. */
+  sideFits: boolean
+  onFolder: (folder: string) => void
   onShare?: () => void
   onMove: () => void
   onDelete: () => void
 }) {
   const query = useDocument(path)
+  const [sheet, setSheet] = useState(false)
   const doc = query.data
   if (query.isError && !doc) {
     const missing = query.error instanceof ApiError && query.error.status === 404
@@ -108,13 +117,18 @@ export function DocumentWorkspace({
     <div className="kn-note">
       <section className="kn-note-main kn-doc" aria-label="File">
         <header className="kn-note-head">
-          <h2 title={path}>{name}</h2>
+          <NoteTitle path={path} title={name} />
           <p className="kn-status">
             {TYPE_LABEL[doc.type]} · {formatBytes(doc.size)}
           </p>
           <a className="kn-button" href={fileHref(path, true)} download>
             Download
           </a>
+          {!sideFits && (
+            <button type="button" className="kn-button" onClick={() => setSheet(true)}>
+              Properties
+            </button>
+          )}
           <KnowledgeMenu
             label="File actions"
             name={`${name} actions`}
@@ -129,7 +143,12 @@ export function DocumentWorkspace({
           <Body doc={doc} />
         </div>
       </section>
-      <aside className="kn-side" aria-label="File details">
+      <KnowledgeSide
+        label="File details"
+        fits={sideFits}
+        open={sheet}
+        onClose={() => setSheet(false)}
+      >
         {onShare && (
           <section className="kn-panel" aria-labelledby="kn-doc-ask">
             <h3 id="kn-doc-ask">Ask about this file</h3>
@@ -138,9 +157,14 @@ export function DocumentWorkspace({
             </button>
           </section>
         )}
-        <section className="kn-panel" aria-labelledby="kn-doc-about">
-          <h3 id="kn-doc-about">About</h3>
-          <p className="kn-row">Folder: {folderOf(path) || 'top level'}</p>
+        <PropertiesCard
+          path={path}
+          tags={null}
+          access={doc.access}
+          agentAccess={agentAccess}
+          changed={<EditedBy author={doc.lastAuthor} mtime={doc.mtime} agents={agents} />}
+          onFolder={onFolder}
+        >
           <dl className="kn-props kn-doc-props">
             <div>
               <dt>Type</dt>
@@ -150,18 +174,6 @@ export function DocumentWorkspace({
               <dt>Size</dt>
               <dd>{formatBytes(doc.size)}</dd>
             </div>
-            <div>
-              <dt>Modified</dt>
-              <dd>{timeAgo(doc.mtime)}</dd>
-            </div>
-            {doc.lastAuthor && (
-              <div>
-                <dt>Added by</dt>
-                <dd>
-                  <AuthorLabel author={doc.lastAuthor} agents={agents} />
-                </dd>
-              </div>
-            )}
             <div>
               <dt>Versions</dt>
               <dd>
@@ -183,9 +195,18 @@ export function DocumentWorkspace({
               </dd>
             </div>
           </dl>
-          <AgentReach allowed={agentAccess} />
-        </section>
-      </aside>
+        </PropertiesCard>
+        <button
+          type="button"
+          className="kn-side-delete"
+          onClick={() => {
+            setSheet(false)
+            onDelete()
+          }}
+        >
+          Delete this file
+        </button>
+      </KnowledgeSide>
     </div>
   )
 }

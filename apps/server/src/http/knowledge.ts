@@ -3,6 +3,7 @@ import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import {
+  KnowledgeAccessRequestSchema,
   KnowledgeDocumentSchema,
   KnowledgeExportRequestSchema,
   KnowledgeExportSummarySchema,
@@ -27,6 +28,9 @@ import {
   KnowledgeFolderDeleteResponseSchema,
   KnowledgeFolderMoveRequestSchema,
   KnowledgeFolderMoveResponseSchema,
+  KnowledgeFolderToInboxResponseSchema,
+  KnowledgeTagsRequestSchema,
+  KnowledgeTagsResponseSchema,
 } from '@score/contract'
 import { humanGuard } from '../auth/human.ts'
 import { HttpError } from '../errors.ts'
@@ -39,11 +43,13 @@ import {
   exportSummary,
   planExport,
 } from '../knowledge/export.ts'
+import { visibleTree } from '../knowledge/hidden-notes.ts'
 import { MAX_NOTE_BYTES, parseNotePath } from '../knowledge/note.ts'
 import { sniffImage } from '../media/sniff.ts'
 import { ZipStaging } from '../knowledge/staging.ts'
 import type { MediaStore } from '../media/store.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
+import { knowledgeViewer } from './knowledge-viewer.ts'
 
 const WildcardSchema = z.object({ '*': z.string().min(1).max(4096) })
 const SearchQuerySchema = z.object({
@@ -59,6 +65,9 @@ const UploadQuerySchema = z.object({
   folder: z.string().max(1024).optional(),
 })
 const DownloadQuerySchema = z.object({ download: z.enum(['1']).optional() })
+const FolderDeleteQuerySchema = z
+  .object({ contents: z.enum(['1']).optional(), to: z.enum(['inbox']).optional() })
+  .refine((query) => !(query.contents && query.to), 'Delete what is in the folder, or keep it')
 const COMMIT = /^[0-9a-f]{7,64}$/
 
 // Knowledge (contract §12). Reads are open to any caller the server already trusts; every change needs a paired
@@ -74,11 +83,18 @@ export function registerKnowledgeRoutes(
   const write = { ...guard, bodyLimit: MAX_NOTE_BYTES * 2 + 64 * 1024 }
   const rest = (request: { params: unknown }) => WildcardSchema.parse(request.params)['*']
 
-  app.get('/api/knowledge', async () => KnowledgeInfoSchema.parse(vault.info()))
-  app.get('/api/knowledge/tree', async () => KnowledgeTreeSchema.parse(await vault.tree()))
+  const viewer = knowledgeViewer(app, vault)
+  app.get('/api/knowledge', async (request) => KnowledgeInfoSchema.parse(viewer.info(request)))
+  app.get('/api/knowledge/tree', async (request) => {
+    const hidden = viewer.hiddenFrom(request)
+    const tree = await vault.tree()
+    return KnowledgeTreeSchema.parse(hidden ? visibleTree(tree, vault.hidden()) : tree)
+  })
   app.get('/api/knowledge/search', async (request) => {
     const { q, limit } = SearchQuerySchema.parse(request.query)
-    return KnowledgeSearchResponseSchema.parse({ items: vault.search(q, limit) })
+    return KnowledgeSearchResponseSchema.parse({
+      items: vault.search(q, limit, viewer.hiddenFrom(request)),
+    })
   })
 
   // `*` swallows `/history`, `/versions/<commit>` and `/restore`: note paths end in `.md`, so the suffixes are
@@ -86,6 +102,7 @@ export function registerKnowledgeRoutes(
   app.get('/api/knowledge/notes/*', async (request, reply) => {
     const target = rest(request)
     if (DownloadQuerySchema.parse(request.query).download !== undefined) {
+      viewer.assertPerson(request)
       // The note exactly as stored (frontmatter included), read without following a symlink.
       const rel = parseNotePath(target)
       const abs = path.join(vault.vault, ...rel.split('/'))
@@ -103,14 +120,16 @@ export function registerKnowledgeRoutes(
         .send(bytes)
     }
     const history = /^(.+)\/history$/.exec(target)
-    if (history) return KnowledgeHistorySchema.parse({ items: await vault.history(history[1]!) })
     const version = /^(.+)\/versions\/([^/]+)$/.exec(target)
+    // An older version may say what agents may not see now.
+    if (history || version) viewer.assertPerson(request)
+    if (history) return KnowledgeHistorySchema.parse({ items: await vault.history(history[1]!) })
     if (version) {
       if (!COMMIT.test(version[2]!))
         throw new HttpError(400, 'bad_request', 'That isn’t a valid version.')
       return KnowledgeVersionSchema.parse(await vault.version(version[1]!, version[2]!))
     }
-    return KnowledgeNoteSchema.parse(await vault.readNote(target))
+    return KnowledgeNoteSchema.parse(await viewer.note(request, target))
   })
 
   app.put('/api/knowledge/notes/*', write, async (request) => {
@@ -146,11 +165,24 @@ export function registerKnowledgeRoutes(
     return KnowledgeMoveResponseSchema.parse(await vault.moveNote(from, to, updateLinks))
   })
 
+  app.put('/api/knowledge/access', guard, async (request) => {
+    const { path, access } = KnowledgeAccessRequestSchema.parse(request.body)
+    await vault.setAccess(path, access)
+    return { path, access }
+  })
+  app.post('/api/knowledge/tags', guard, async (request) => {
+    const { path, add, remove } = KnowledgeTagsRequestSchema.parse(request.body)
+    return KnowledgeTagsResponseSchema.parse(await vault.tagNote(path, { add, remove }))
+  })
+
   // ---- documents and folders (PLAN 6.6) ----------------------------------------------------------------------
 
-  app.get('/api/knowledge/documents/*', async (request) =>
-    KnowledgeDocumentSchema.parse(await vault.docs.get(rest(request))),
-  )
+  app.get('/api/knowledge/documents/*', async (request) => {
+    viewer.assertSeen(request, rest(request), 'document')
+    const document = await vault.docs.get(rest(request))
+    viewer.assertSeen(request, rest(request), 'document')
+    return KnowledgeDocumentSchema.parse(document)
+  })
 
   app.delete('/api/knowledge/documents/*', guard, async (request, reply) => {
     await vault.docs.delete(rest(request))
@@ -161,6 +193,9 @@ export function registerKnowledgeRoutes(
   // download, always under a sandbox CSP, so an uploaded HTML or PDF can't run on Score's origin.
   app.get('/api/knowledge/files/*', async (request, reply) => {
     const { download } = DownloadQuerySchema.parse(request.query)
+    // Through the index first where somebody may not see it all: it knows a file that was moved outside Score.
+    if (viewer.hiddenFrom(request)) await vault.docs.get(rest(request))
+    viewer.assertSeen(request, rest(request), 'document')
     const file = await vault.docs.open(rest(request))
     // The reply is closed with the connection, so no descriptor outlives it.
     reply.raw.once('close', () => file.stream.destroy())
@@ -219,7 +254,9 @@ export function registerKnowledgeRoutes(
     return KnowledgeFolderMoveResponseSchema.parse(await vault.moveFolder(from, to, updateLinks))
   })
   app.delete('/api/knowledge/folders/*', guard, async (request, reply) => {
-    const { contents } = z.object({ contents: z.enum(['1']).optional() }).parse(request.query ?? {})
+    const { contents, to } = FolderDeleteQuerySchema.parse(request.query ?? {})
+    if (to)
+      return KnowledgeFolderToInboxResponseSchema.parse(await vault.folderToInbox(rest(request)))
     if (contents)
       return KnowledgeFolderDeleteResponseSchema.parse(
         await vault.deleteFolderWithContents(rest(request)),
@@ -287,14 +324,7 @@ export function registerKnowledgeRoutes(
       {
         bodyLimit: limit,
         // Before the body is read, so an unpaired caller can't make the server buffer megabytes.
-        onRequest: async (request) => {
-          if (!app.pairing.isPaired(request.headers.cookie))
-            throw new HttpError(
-              401,
-              'not_paired',
-              'Pair this browser first. Open the pairing link shown in the server terminal.',
-            )
-        },
+        onRequest: async (request) => viewer.assertPerson(request),
       },
       async (request, reply) => {
         if (!Buffer.isBuffer(request.body))

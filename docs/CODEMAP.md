@@ -284,9 +284,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldScreen-*.test.tsx` — agent-screen suites split by feature: approvals, replay, slider.
 - `apps/web/src/bold/BoldSettings-helpers.tsx` — shared Settings test harness: API fixtures, router mounting and cleanup.
 - `apps/web/src/bold/BoldSettings-*.test.tsx` — Settings suites split by feature: sections, system, security and recipes.
-- `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps, folder chips, the folder in force and the list's rows.
-- `apps/web/src/bold/KnowledgeIcons.tsx` — the note and file marks of the list.
-- `apps/web/src/bold/KnowledgePageParts.tsx` — the folder chips and the list of notes and files.
+- `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps and files in a drag.
+- `apps/web/src/bold/KnowledgeTree.tsx` — the tree of folders, notes and files: rows, keys, and where things are dropped.
+- `apps/web/src/bold/knowledge-tree-model.ts` — the tree's rows, counts, tags, where a path is after a move, the open folders kept.
+- `apps/web/src/bold/KnowledgeTags.tsx` — the tags under the tree, the notes of one tag, and the line over such a list.
+- `apps/web/src/bold/KnowledgeNotice.tsx` — what the last action on the Knowledge page did.
+- `apps/web/src/bold/use-open-folders.ts` — which folders are open, remembered in this browser.
+- `apps/web/src/bold/use-tree-drag.ts` — dragging a note, file or folder onto a folder, and files from the computer.
+- `apps/web/src/bold/use-knowledge-moves.ts` — every move on the page (drag, Folder, dialogs) and a folder's delete, with what the page says after.
+- `apps/web/src/bold/KnowledgeIcons.tsx` — the note and file marks of the tree.
 - `apps/web/src/bold/KnowledgeUsedIn.tsx` — the right column's Used in: the chats that link the note.
 - `apps/web/src/bold/knowledge-used-in.ts` — how a chat may link a note, and the search for those links.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the frame (`BoldShellFrame.tsx`).
@@ -509,9 +515,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment/ask-for-changes request hook and failure copy.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
 - `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
-- `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, chips, tools, rows and search results.
+- `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, tools, rows and search results.
+- `apps/web/src/bold/bold-knowledge-tree.css` — the tree, its drop marks, the tags under it and the phone's way back.
 - `apps/web/src/bold/bold-knowledge-note.css` — the open note: its bar, the row of tools, Edit, Split and Read.
 - `apps/web/src/bold/bold-knowledge-side.css` — the right column's cards.
+- `apps/web/src/bold/bold-knowledge-properties.css` — the card Properties, its tags, and the sheet on a narrow page.
 - `apps/web/src/bold/bold-knowledge-files.css` — an open file and the files view on the Knowledge page.
 - `apps/web/src/bold/bold-knowledge-menu.css` — the page's ⋯ menus and the phone's bottom sheet.
 - `apps/web/src/bold/direct/DirectChat.tsx` — one-to-one chat entry: loads the agent's chats and switches between loading, empty and loaded states.
@@ -1101,7 +1109,12 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/knowledge/NoteHeader.tsx` — note title, save state, Edit / Split / Read and the note's ⋯.
 - `apps/web/src/routes/knowledge/KnowledgeMenu.tsx` — the one ⋯ menu of the Knowledge page (list, folder, note, file).
 - `apps/web/src/routes/knowledge/NoteBody.tsx` — the note's text in the three modes; the editor stays mounted in all of them.
-- `apps/web/src/routes/knowledge/NoteAbout.tsx` — the About card: folder, who edited it, undo of an agent's edit, what agents may do.
+- `apps/web/src/routes/knowledge/NoteAbout.tsx` — who changed a note, and undo of an agent's edit.
+- `apps/web/src/routes/knowledge/NoteTitle.tsx` — the title of the open note or file, under its folder.
+- `apps/web/src/routes/knowledge/KnowledgeSide.tsx` — the right column, or a sheet where the page has no room for one.
+- `apps/web/src/routes/knowledge/PropertiesCard.tsx` — Folder, Tags, Agents may and Changed, for a note and a file.
+- `apps/web/src/routes/knowledge/TagField.tsx` — a note's tags: add with suggestions, remove, show the others.
+- `apps/web/src/routes/knowledge/save-note-text.ts` — a save that goes over changed properties, never over changed text.
 - `apps/web/src/routes/knowledge/NoteFold.tsx` — a right-column card that opens on its title.
 - `apps/web/src/routes/knowledge/NoteHistory.tsx` — saved versions, compare and restore.
 - `apps/web/src/routes/knowledge/NotePanels.tsx` — the note's right column.
@@ -1927,7 +1940,13 @@ likely to be the entry point for a change.
 - `apps/server/src/knowledge/vault-reads.ts` — knowledge settings, info, tree, note reads, search and history reads.
 - `apps/server/src/knowledge/vault-writes.ts` — git commits, note writes, moves, deletes and restores.
 - `apps/server/src/knowledge/vault-move-plan.ts` — crash-safe move plans, recovery, retries and move issues.
-- `apps/server/src/knowledge/vault-folders.ts` — folder creation, moving, pruning and deletion.
+- `apps/server/src/knowledge/vault-folders.ts` — folder creation, moving, pruning, deletion, and a folder's way to the Inbox.
+- `apps/server/src/knowledge/vault-properties.ts` — the right to a note or file, and its tags, on the vault.
+- `apps/server/src/knowledge/vault-search.ts` — search over title, text, folder and tags.
+- `apps/server/src/knowledge/note-tags.ts` — changes `tags` in a note's frontmatter and nothing else.
+- `apps/server/src/knowledge/rights.ts` — what agents may do with one note or file: kept, carried along, cleared.
+- `apps/server/src/knowledge/hidden-notes.ts` — what is left of lists, notes and links for who may not see everything.
+- `apps/server/src/http/knowledge-viewer.ts` — who reads Knowledge over HTTP: a paired browser, or only what agents see.
 - `apps/server/src/runtimes/coding/coding-socket.ts` — public coding-socket import path and re-export facade.
 - `apps/server/src/runtimes/coding/coding-socket-types.ts` — supervisor wire-protocol constants, frame schema, limits and public socket types.
 - `apps/server/src/runtimes/coding/coding-socket-session.ts` — one launch's socket session: frames, output ingestion, backpressure and completeness.
@@ -2085,6 +2104,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
+- `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.

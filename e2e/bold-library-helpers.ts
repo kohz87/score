@@ -14,7 +14,20 @@ export const editor = (page: Page, path: string) => page.getByLabel(`Contents of
 export const noteButton = (page: Page, name: string) =>
   page
     .getByRole('navigation', { name: 'Library notes' })
-    .getByRole('button', { name: new RegExp(`^${name}`) })
+    .getByRole('treeitem', { name: new RegExp(`^${name}`) })
+
+/** What is known about the open note: a column, or a sheet where the page has no room for one. */
+export async function noteDetails(page: Page) {
+  const button = page.getByRole('button', { name: 'Properties', exact: true })
+  if (await button.isVisible()) await button.click()
+  const details = page.getByLabel('Note details')
+  await expect(details).toBeVisible()
+  return details
+}
+export async function closeDetails(page: Page) {
+  const sheet = page.getByRole('dialog', { name: 'Properties' })
+  if (await sheet.isVisible()) await sheet.getByRole('button', { name: 'Close' }).click()
+}
 
 export function setupLibrary() {
   test.beforeEach(async ({ page }) => {
@@ -35,7 +48,7 @@ export async function openLibrary(page: Page, size: (typeof sizes)[number]) {
 
 export async function createNote(page: Page, name: string, text: string) {
   // 3.22.0: on a phone the Knowledge page shows the list or one note; "New note" is on the list.
-  const back = page.getByRole('button', { name: /Back to the notes/ })
+  const back = page.getByRole('button', { name: '‹ Files' })
   if (await back.isVisible()) await back.click()
   await page.getByRole('button', { name: 'New note' }).click()
   const dialog = page.getByRole('dialog', { name: 'New note' })
@@ -53,7 +66,7 @@ export async function createNote(page: Page, name: string, text: string) {
 /** On a phone the notes list gives way to the open note; this brings it back (nothing to do when it's there). */
 export async function unfold(page: Page) {
   // 3.22.0: on the Knowledge page a phone shows the list or the note; the back link returns to the list.
-  const back = page.getByRole('button', { name: /Back to the notes/ })
+  const back = page.getByRole('button', { name: '‹ Files' })
   const inFiles = await page.getByRole('heading', { name: 'Files' }).isVisible()
   if (!inFiles && (await back.isVisible())) await back.click()
 }

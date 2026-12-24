@@ -65,8 +65,8 @@ test('a PDF downloads as an attachment, never rendered from Score’s origin, an
   await expect(page.getByText(new RegExp(`Added ${folder}/budget\\.pdf`))).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByPlaceholder('Search knowledge').fill(word)
-  const hit = page.getByRole('region', { name: 'Search results' }).getByRole('button').first()
+  await page.getByPlaceholder('Search notes and tags').fill(word)
+  const hit = page.getByRole('region', { name: 'Search results' }).getByRole('listitem').first()
   await expect(hit).toContainText('PDF', { timeout: 15_000 })
 
   const response = await page.request.get(`/api/knowledge/files/${folder}/budget.pdf?download=1`)

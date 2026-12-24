@@ -50,7 +50,7 @@ test('on a phone, tapping a note scrolls it into view and focuses its heading', 
   const panel = page.getByTestId('bold-library')
   await expect(page.locator('.kn-note-head h2', { hasText: first })).toBeFocused()
   // 3.22.0: on the Knowledge page a phone shows the note full width with Back (the list is hidden); the page scrolls.
-  await expect(page.getByRole('button', { name: /Back to the notes/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: '‹ Files' })).toBeVisible()
   await expect(noteButton(page, second)).toHaveCount(0)
   await expect(panel).toBeVisible()
 })

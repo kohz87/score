@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import { JourneySchema, ReportRangeSchema, ReportsSchema, RuntimeSchema } from '@score/contract'
 import { appSpendInWindow, asRunSpend } from '../apps/ask-report.ts'
@@ -29,9 +29,13 @@ import {
 import { profileSpendInWindow, recordSessionCosts } from '../domain/spend.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
+import { readHidden } from '../knowledge/hidden-notes.ts'
+import { readAgentAccess } from '../knowledge/rights.ts'
 import { isCodingRuntime, isHermesRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { listCodingAgents } from '../runtimes/coding/store.ts'
+
+type AgentNotes = ReturnType<typeof readAgentNotes>
 
 export function registerReportRoutes(
   app: FastifyInstance,
@@ -258,6 +262,19 @@ export function registerReportRoutes(
   })
 
   // 7.4c: read-only marks per agent; days are the viewer's (same rules as range=custom).
+  /** Whoever isn't paired may be an agent with a shell: it reads of no note that agents may not see. */
+  const notesFor = (
+    request: FastifyRequest,
+    sqlite: Parameters<typeof readHidden>[0],
+    notes: AgentNotes,
+  ): AgentNotes => {
+    if (app.pairing.isPaired(request.headers.cookie)) return notes
+    if (!readAgentAccess(sqlite)) return []
+    const hidden = readHidden(sqlite)
+    return notes
+      .filter((note) => !hidden.isHidden(note.path))
+      .map((note) => ({ ...note, title: hidden.mask(note.title, note.path) }))
+  }
   const journeyQuery = z
     .object({
       from: z.string().max(10),
@@ -290,7 +307,7 @@ export function registerReportRoutes(
             sqlite,
             done.filter((task) => task.title === undefined).map((task) => task.id),
           ),
-          notes: readAgentNotes(sqlite, window.from, window.to),
+          notes: notesFor(request, sqlite, readAgentNotes(sqlite, window.from, window.to)),
         }))
       : { titles: new Map<string, string>(), notes: [] }
     return JourneySchema.parse(

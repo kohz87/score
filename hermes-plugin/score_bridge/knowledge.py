@@ -24,11 +24,11 @@ _SEARCH_FIRST = "Search (knowledge_search) before writing so you extend an exist
 
 SCHEMAS = {
     "knowledge_search": {
-        "description": _VAULT + "Full-text search over all notes and the text of uploaded documents; returns paths, titles, snippets (matches in [[ ]]) and for each hit kind (note or document) and type.",
+        "description": _VAULT + "Full-text search over all notes and the text of uploaded documents; returns paths, titles, snippets (matches in [[ ]]) and for each hit kind (note or document) and type. Write #tag to find notes by their tags only.",
         "parameters": {
             "type": "object",
             "properties": {
-                "query": {"type": "string", "minLength": 1, "maxLength": 500, "description": "Words to look for."},
+                "query": {"type": "string", "minLength": 1, "maxLength": 500, "description": "Words to look for, or #tag."},
                 "limit": {"type": "integer", "minimum": 1, "maximum": 20, "description": "Maximum hits (default 20)."},
             },
             "required": ["query"],
@@ -36,7 +36,7 @@ SCHEMAS = {
         },
     },
     "knowledge_read": {
-        "description": _VAULT + "Read one note. Returns its body (embedded images appear as numbered placeholders like [image 2: alt, 69 B]) and an etag; pass the etag to knowledge_write to update it. Given a document path (e.g. reports/q3.pdf) it returns the extracted text with kind \"document\" and a notice if the text is missing or cut; documents can't be written.",
+        "description": _VAULT + "Read one note. Returns its body (embedded images appear as numbered placeholders like [image 2: alt, 69 B]) and an etag; pass the etag to knowledge_write to update it. mayEdit says whether you may change it, tags lists its tags. A link to a note you can't see reads [[hidden note 3]] (the note's 3rd link). Given a document path (e.g. reports/q3.pdf) it returns the extracted text with kind \"document\" and a notice if the text is missing or cut; documents can't be written.",
         "parameters": {
             "type": "object",
             "properties": {"path": {"type": "string", "minLength": 1, "maxLength": 1024,
@@ -46,7 +46,7 @@ SCHEMAS = {
         },
     },
     "knowledge_list": {
-        "description": _VAULT + "List the folders, notes (path, title, modified time) and uploaded documents (path, type, size), optionally inside one folder.",
+        "description": _VAULT + "List the folders, notes (path, title, modified time, tags) and uploaded documents (path, type, size), optionally inside one folder.",
         "parameters": {
             "type": "object",
             "properties": {"folder": {"type": "string", "maxLength": 1024,
@@ -58,7 +58,7 @@ SCHEMAS = {
         "description": (
             _VAULT + _SEARCH_FIRST + "Create or replace a note's Markdown body. To create, pass expected_etag null "
             "(fails if the note exists). To update, read the note first and pass its etag; on a conflict you get the "
-            "current etag back: re-read, merge and retry. Max 256 KB. Images in a note appear as numbered placeholders such as [image 2: alt, 69 B] (the note's 2nd image): copy each one exactly as you read it, number included, to keep that image; delete one to remove its image; you can't add images. Writes are normally versioned and can be undone by the user; the reply's history field says what happened: committed or unchanged (in history), not_versioned (the vault's .gitignore excludes the folder: no earlier version to go back to), failed or git_unavailable (saved, but history wasn't updated)."
+            "current etag back: re-read, merge and retry. Max 256 KB. Images in a note appear as numbered placeholders such as [image 2: alt, 69 B] (the note's 2nd image): copy each one exactly as you read it, number included, to keep that image; delete one to remove its image; you can't add images. Copy each [[hidden note 3]] the same way to keep that link. Writes are normally versioned and can be undone by the user; the reply's history field says what happened: committed or unchanged (in history), not_versioned (the vault's .gitignore excludes the folder: no earlier version to go back to), failed or git_unavailable (saved, but history wasn't updated)."
         ),
         "parameters": {
             "type": "object",
@@ -86,6 +86,22 @@ SCHEMAS = {
             "additionalProperties": False,
         },
     },
+    "knowledge_tag": {
+        "description": (
+            _VAULT + "Add tags to a note, or remove some; its text stays as it is, so no etag is needed. A tag is lower "
+            "case without spaces, for example design or project/score. Returns the note's tags. Documents have no tags."
+        ),
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "path": {"type": "string", "minLength": 1, "maxLength": 1024, "description": "Path inside Knowledge, ending in .md"},
+                "add": {"type": "array", "items": {"type": "string"}, "maxItems": 50, "description": "Tags to add."},
+                "remove": {"type": "array", "items": {"type": "string"}, "maxItems": 50, "description": "Tags to remove."},
+            },
+            "required": ["path"],
+            "additionalProperties": False,
+        },
+    },
 }
 
 DESCRIPTIONS = {
@@ -94,9 +110,10 @@ DESCRIPTIONS = {
     "knowledge_list": "List notes in Score's shared Knowledge.",
     "knowledge_write": "Create or update a note in Score's shared Knowledge.",
     "knowledge_append": "Append text to a note in Score's shared Knowledge.",
+    "knowledge_tag": "Add or remove tags of a note in Score's shared Knowledge.",
 }
 
-_TYPES = {"string": str, "integer": int, "null": type(None)}
+_TYPES = {"string": str, "integer": int, "null": type(None), "array": list}
 
 
 def _validate(schema: dict, args) -> str | None:
@@ -118,6 +135,10 @@ def _validate(schema: dict, args) -> str | None:
             return f"{name} must not be empty"
         if type(value) is str and "maxLength" in spec and len(value) > spec["maxLength"]:
             return f"{name} is too long"
+        if type(value) is list and not all(type(item) is str for item in value):
+            return f"{name} must be a list of strings"
+        if type(value) is list and len(value) > spec.get("maxItems", len(value)):
+            return f"{name} has too many items"
         if type(value) is int and not spec.get("minimum", value) <= value <= spec.get("maximum", value):
             return f"{name} must be between {spec['minimum']} and {spec['maximum']}"
     return None
@@ -232,8 +253,12 @@ def make_handlers(client=None):
     def append(args, **_):
         return _run("knowledge_append", args, lambda a: ("append", {"path": a["path"], "text": a["text"]}), client)
 
+    def tag(args, **_):
+        return _run("knowledge_tag", args,
+                    lambda a: ("tag", {"path": a["path"], "add": a.get("add", []), "remove": a.get("remove", [])}), client)
+
     return {"knowledge_search": search, "knowledge_read": read, "knowledge_list": list_,
-            "knowledge_write": write, "knowledge_append": append}
+            "knowledge_write": write, "knowledge_append": append, "knowledge_tag": tag}
 
 
 def register_tools(ctx, client=None) -> None:

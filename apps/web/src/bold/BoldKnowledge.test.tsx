@@ -25,12 +25,16 @@ const notes: KnowledgeNoteSummary[] = [
     title: 'Event cursors',
     mtime: '2026-10-24T09:00:00Z',
     lastAuthor: { agentId: 'reviewer' },
+    tags: ['stream'],
+    access: 'edit',
   },
   {
     path: 'Decisions/Source.md',
     title: 'Source',
     mtime: '2026-10-24T08:00:00Z',
     lastAuthor: 'you',
+    tags: ['stream', 'plan'],
+    access: 'read',
   },
 ]
 
@@ -53,6 +57,8 @@ function note(path: string): KnowledgeNote {
     lastAuthor: path === notes[0]!.path ? { agentId: 'reviewer' } : 'you',
     versioned: true,
     history: 'unchanged',
+    tags: entries.find((item) => item.path === path)?.tags ?? [],
+    access: entries.find((item) => item.path === path)?.access ?? 'edit',
   }
 }
 
@@ -103,10 +109,6 @@ function respond(input: string, init: RequestInit = {}): Response {
     const body = JSON.parse(String(init.body)) as { to: string }
     return json({ path: body.to, moved: 2, updatedNotes: 1, skipped: [], leftBehind: [] })
   }
-  if (path.startsWith('/api/knowledge/folders/') && method === 'DELETE')
-    return url.searchParams.get('contents') === '1'
-      ? json({ deleted: 2, leftBehind: [] })
-      : new Response(null, { status: 204 })
   if (path === '/api/agents') return json({ asOfSeq: 0, items: [reviewer] })
   if (path === '/api/team-room')
     return json({
@@ -180,18 +182,20 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('one list beside the note: search, the folders, New note, Add file, and the first note open', async () => {
+test('one tree beside the note: search, New note, New folder, Add file, and the newest note open', async () => {
   mount()
   const list = await screen.findByRole('navigation', { name: 'Library notes' })
   expect(within(list).getByRole('heading', { level: 1, name: 'Knowledge' })).toBeDefined()
-  const folderChips = within(list).getByRole('group', { name: 'Folders' })
-  expect(await within(folderChips).findByRole('button', { name: 'Decisions' })).toBeDefined()
-  expect(within(folderChips).getByRole('button', { name: 'All' })).toBeDefined()
-  // Nothing dead is drawn: no Files chip without files, no "Who can read it" (3.27.1), no second list column.
-  expect(within(folderChips).queryByRole('button', { name: 'Files' })).toBeNull()
+  const tree = await within(list).findByRole('tree', { name: 'Notes and files' })
+  expect(await within(tree).findByRole('treeitem', { name: 'Decisions, 2 inside' })).toBeDefined()
   expect(screen.queryByText('Who can read it')).toBeNull()
   expect(screen.queryByRole('complementary', { name: 'Folders' })).toBeNull()
-  for (const name of ['New note', 'Add file', 'More for Knowledge'])
+  for (const name of [
+    'New note in Decisions',
+    'New folder in Decisions',
+    'Add file in Decisions',
+    'More for Knowledge',
+  ])
     expect(within(list).getByRole('button', { name })).toBeDefined()
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
   const modes = screen.getByRole('group', { name: 'How the note is shown' })
@@ -202,8 +206,8 @@ test('?note= opens that note, and picking another keeps the address in step', as
   mount('/b/knowledge?note=Decisions%2FSource.md')
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
   fireEvent.click(
-    within(screen.getByRole('navigation', { name: 'Library notes' })).getByRole('button', {
-      name: /Event cursors/,
+    within(screen.getByRole('navigation', { name: 'Library notes' })).getByRole('treeitem', {
+      name: 'Event cursors',
     }),
   )
   expect(await screen.findByLabelText('Contents of Decisions/Event cursors.md')).toBeDefined()
@@ -224,7 +228,9 @@ test('search lists hits and opens one', async () => {
   ]
   mount()
   await screen.findByLabelText('Contents of Decisions/Event cursors.md')
-  fireEvent.change(screen.getByPlaceholderText('Search knowledge'), { target: { value: 'cursor' } })
+  fireEvent.change(screen.getByPlaceholderText('Search notes and tags'), {
+    target: { value: 'cursor' },
+  })
   const results = await screen.findByRole('region', { name: 'Search results' })
   fireEvent.click(await within(results).findByRole('button', { name: /Source/ }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
@@ -259,7 +265,7 @@ test('Share to a chat keeps a draft already in the team room and adds the senten
   )
 })
 
-test('on a phone the folders are a chip row, a note opens full width and Back returns to the list', async () => {
+test('on a phone the tree fills the page, a note opens full width and Files returns to the tree', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: query.includes('max-width'),
     media: query,
@@ -267,15 +273,16 @@ test('on a phone the folders are a chip row, a note opens full width and Back re
     removeEventListener() {},
   }))
   mount()
-  expect(await screen.findByRole('group', { name: 'Folders' })).toBeDefined()
-  // The list shows first; no note is open until one is tapped.
+  expect(await screen.findByRole('tree')).toBeDefined()
+  // The tree shows first; no note is open until one is tapped.
   expect(screen.queryByLabelText('Contents of Decisions/Event cursors.md')).toBeNull()
-  fireEvent.click(await screen.findByRole('button', { name: /Source/ }))
+  fireEvent.click(await screen.findByRole('treeitem', { name: 'Decisions, 2 inside' }))
+  fireEvent.click(await screen.findByRole('treeitem', { name: 'Source' }))
   expect(await screen.findByLabelText('Contents of Decisions/Source.md')).toBeDefined()
-  expect(screen.queryByRole('group', { name: 'Folders' })).toBeNull()
+  expect(screen.queryByRole('tree')).toBeNull()
   expect(screen.getByRole('heading', { level: 1, name: 'Knowledge' })).toBeDefined()
-  fireEvent.click(screen.getByRole('button', { name: /Back to the notes/ }))
-  expect(await screen.findByRole('group', { name: 'Folders' })).toBeDefined()
+  fireEvent.click(screen.getByRole('button', { name: '‹ Files' }))
+  expect(await screen.findByRole('tree')).toBeDefined()
   expect(screen.queryByLabelText('Contents of Decisions/Source.md')).toBeNull()
   await waitFor(() =>
     expect(document.activeElement?.getAttribute('data-path')).toBe('Decisions/Source.md'),

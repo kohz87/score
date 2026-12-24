@@ -1,23 +1,30 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import type {
-  KnowledgeCommit,
-  KnowledgeInfo,
-  KnowledgeNote,
-  KnowledgeSearchHit,
-  KnowledgeTree,
-} from '@score/contract'
+import { tagsOfFrontmatter } from '@score/contract'
+import type { KnowledgeCommit, KnowledgeInfo, KnowledgeNote, KnowledgeTree } from '@score/contract'
 import { authorFromColumn, etagOf, hashContent, parseNote, parseNotePath } from './note.ts'
 import { HttpError } from '../errors.ts'
+import { readAgentAccess, readRights } from './rights.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
+
+function tagsByPath(sqlite: DatabaseSync): Map<string, string[]> {
+  const tags = new Map<string, string[]>()
+  for (const row of sqlite
+    .prepare('SELECT path, tag FROM knowledge_tags ORDER BY path, position')
+    .iterate()) {
+    const { path, tag } = z.object({ path: z.string(), tag: z.string() }).parse(row)
+    const own = tags.get(path)
+    if (own) own.push(tag)
+    else tags.set(path, [tag])
+  }
+  return tags
+}
 
 export const readMethods = {
   // ---- reads -------------------------------------------------------------------------------------------------
 
   agentAccess(this: VaultRuntime): boolean {
-    const row = this.options.db.read((sqlite) =>
-      sqlite.prepare('SELECT agent_access FROM knowledge_settings WHERE id = 1').get(),
-    )
-    return z.object({ agent_access: z.number() }).parse(row).agent_access === 1
+    return this.options.db.read(readAgentAccess)
   },
 
   /** Settings › Knowledge: "Save compacted summaries as memory notes". */
@@ -68,7 +75,11 @@ export const readMethods = {
 
   async tree(this: VaultRuntime): Promise<KnowledgeTree> {
     const { folders } = await this.walk()
-    const notes = this.options.db.read((sqlite) => this.noteRows(sqlite))
+    const { notes, rights, tags } = this.options.db.read((sqlite) => ({
+      notes: this.noteRows(sqlite),
+      rights: readRights(sqlite),
+      tags: tagsByPath(sqlite),
+    }))
     return {
       folders,
       documents: this.docs.list(),
@@ -77,6 +88,8 @@ export const readMethods = {
         title: row.title,
         mtime: new Date(row.mtime_ms).toISOString(),
         lastAuthor: authorFromColumn(row.last_author),
+        tags: tags.get(row.path) ?? [],
+        access: rights.of(row.path),
       })),
     }
   },
@@ -93,6 +106,8 @@ export const readMethods = {
       // The file changed (or appeared) behind the scanner's back: index it now, and answer from the very version
       // that was indexed, so body, etag, title, links and author always belong together.
       const indexed = await this.serial(async () => {
+        // A note nobody knows yet may be one that was moved here outside Score: the scan finds both ends, and its right.
+        if (!row) await this.scan(true)
         const result = await this.indexFile(rel, 'outside')
         await this.publish({ path: rel, kind: 'written', to: null, by: 'outside' })
         return result
@@ -102,7 +117,8 @@ export const readMethods = {
     }
     if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
     const parsed = parseNote(raw)
-    const { links, backlinks } = this.options.db.read((sqlite) => ({
+    const { links, backlinks, access } = this.options.db.read((sqlite) => ({
+      access: readRights(sqlite).of(rel),
       links: sqlite
         .prepare(
           'SELECT to_target, to_path FROM knowledge_links WHERE from_path = ? ORDER BY rowid',
@@ -130,55 +146,9 @@ export const readMethods = {
       links,
       backlinks,
       lastAuthor: authorFromColumn(row.last_author),
+      tags: tagsOfFrontmatter(parsed.frontmatter),
+      access,
       ...(await this.historyOf(rel)),
-    }
-  },
-
-  search(this: VaultRuntime, query: string, limit: number): KnowledgeSearchHit[] {
-    // User text is never FTS syntax: only words survive, each quoted; the last word matches as a prefix.
-    const words = (query.match(/[\p{L}\p{N}_]+/gu) ?? []).slice(0, 12)
-    if (words.length === 0) return []
-    const match = words
-      .map((word, index) => `"${word}"${index === words.length - 1 ? '*' : ''}`)
-      .join(' ')
-    const max = Math.min(Math.max(limit, 1), 50)
-    try {
-      const notes = this.options.db.read((sqlite) =>
-        sqlite
-          .prepare(
-            `SELECT path, title, snippet(knowledge_fts, -1, '[[', ']]', '…', 16) AS snippet,
-                    bm25(knowledge_fts, 0.0, 8.0, 1.0) AS rank
-             FROM knowledge_fts WHERE knowledge_fts MATCH ? ORDER BY rank LIMIT ?`,
-          )
-          .all(match, max)
-          .map((row) =>
-            z
-              .object({
-                path: z.string(),
-                title: z.string(),
-                snippet: z.string(),
-                rank: z.number(),
-              })
-              .parse(row),
-          ),
-      )
-      const documents = this.docs.search(match, max)
-      // bm25 is lower for better matches in both indexes; the two scales are close enough to interleave.
-      return [
-        ...notes.map((hit) => ({ ...hit, kind: 'note' as const, type: null })),
-        ...documents.map((hit) => ({ ...hit, kind: 'document' as const })),
-      ]
-        .sort((a, b) => a.rank - b.rank)
-        .slice(0, max)
-        .map((hit) => ({
-          path: hit.path,
-          title: hit.title,
-          snippet: hit.snippet,
-          kind: hit.kind,
-          type: hit.type,
-        }))
-    } catch {
-      return []
     }
   },
 

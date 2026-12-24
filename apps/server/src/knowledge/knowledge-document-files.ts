@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { bigFileMatches } from './big-file.ts'
@@ -7,6 +6,7 @@ import { bytesMatch, documentTypeOfPath, MAX_READ_BYTES, MAX_STORE_BYTES } from 
 import { KnowledgeDocumentUploads } from './knowledge-document-uploads.ts'
 import { MAX_EVENTS, cleanSegments, type IngestOutcome } from './knowledge-document-model.ts'
 import { hashContent } from './note.ts'
+import { CarriedRights, copyRight, finishRight } from './rights.ts'
 
 /** Deleting, moving and scanning documents in the vault. */
 export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
@@ -49,19 +49,16 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
       await this.vault.commitOutside()
       const row = this.db.read((sqlite) => this.row(sqlite, from))
       const abs = await this.vault.prepareParent(to)
+      copyRight(this.db, from, to)
       await this.vault.moveNoReplace(source.abs, abs)
       if (row === undefined || row.versioned === 1)
         await this.vault.commitPaths([from, to], `Move ${from} to ${to}`, author)
       this.db.tx((sqlite) => {
+        finishRight(sqlite, from, to)
         if (!row) return
         const text = this.textOf(sqlite, row.id)
         sqlite.prepare('UPDATE knowledge_documents SET path = ? WHERE id = ?').run(to, row.id)
-        if (row.text_status === 'indexed' || row.text_status === 'truncated') {
-          sqlite.prepare('DELETE FROM knowledge_doc_fts WHERE rowid = ?').run(row.id)
-          sqlite
-            .prepare('INSERT INTO knowledge_doc_fts (rowid, path, title, body) VALUES (?, ?, ?, ?)')
-            .run(row.id, to, path.posix.basename(to), text)
-        }
+        this.writeText(sqlite, row.id, to, text)
       })
       await this.vault.publishChange({ path: from, kind: 'moved', to, by: author })
       return { path: to, updatedNotes: 0, skipped: [] }
@@ -74,6 +71,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
   protected override async ingestExisting(
     rel: string,
     author: KnowledgeAuthor | null,
+    carried?: CarriedRights,
   ): Promise<IngestOutcome> {
     const type = documentTypeOfPath(rel)
     const { abs, stat } = await this.vault.lookup(rel.split('/'))
@@ -103,15 +101,16 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
     if (!facts) return this.dropIndex(rel)
     // A rebuild has no rows to remember, so git's tracking stands in for them.
     const versioned = await this.keptInHistory(rel, stat.size, known?.versioned === 1)
-    this.db.tx((sqlite) =>
+    this.db.tx((sqlite) => {
+      if (!known) carried?.give(sqlite, rel, fileHash)
       this.writeIndex(
         sqlite,
         rel,
         { mtimeMs: stat.mtimeMs, size: stat.size, hash: fileHash, versioned },
         facts,
         author,
-      ),
-    )
+      )
+    })
     return 'upserted'
   }
 
@@ -141,11 +140,12 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
     const known = new Map(this.db.read((sqlite) => this.rows(sqlite)).map((row) => [row.path, row]))
     const changed: string[] = []
     const dropped = new Set<string>()
-    for (const rel of known.keys())
-      if (!files.has(rel) && covered(rel)) {
-        this.db.tx((sqlite) => this.removeIndex(sqlite, rel))
-        changed.push(rel)
-      }
+    const gone = [...known.values()].filter((row) => !files.has(row.path) && covered(row.path))
+    const carried = this.db.tx((sqlite) => {
+      for (const row of gone) this.removeIndex(sqlite, row.path)
+      return new CarriedRights(sqlite, gone)
+    })
+    changed.push(...gone.map((row) => row.path))
     for (const [rel, stat] of files) {
       const row = known.get(rel)
       if (
@@ -156,7 +156,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
       )
         continue
       try {
-        const outcome = await this.ingestExisting(rel, announce || row ? 'outside' : null)
+        const outcome = await this.ingestExisting(rel, announce || row ? 'outside' : null, carried)
         if (outcome === 'upserted') changed.push(rel)
         else if (outcome === 'removed') {
           changed.push(rel)
@@ -166,6 +166,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
         // 'unreadable' (vanished, or not a plain file inside the vault): the index keeps what it has
       }
     }
+    if (gone.length > 0) this.db.tx((sqlite) => carried.finish(sqlite))
     if (announce)
       for (const rel of changed.slice(0, MAX_EVENTS))
         await this.vault.publishChange({

@@ -24,7 +24,7 @@ let controls: Set<KnowledgeControl>
 let unversioned: Set<string>
 let historyUpdated: boolean
 
-const { editorView, mount, openEditor, puts, type } = createKnowledgeHarness({
+const { editorView, mount, openEditor, openProperties, puts, type } = createKnowledgeHarness({
   get calls() {
     return calls
   },
@@ -95,6 +95,7 @@ const { editorView, mount, openEditor, puts, type } = createKnowledgeHarness({
 
 test('history: view a version, diff it against the current text, and restore it', async () => {
   await openEditor()
+  await openProperties()
   const section = await screen.findByRole('heading', { name: 'History' })
   const panel = section.closest<HTMLElement>('.kn-panel')!
   fireEvent.click(within(panel).getByRole('button', { name: 'History' }))
@@ -120,6 +121,7 @@ test('agent-written notes are marked, and Undo restores the commit before the ag
     { commit: 'bbbbbbb', at: '', author: 'you', message: 'Create Plan' },
   ]
   await openEditor()
+  await openProperties()
   const mark = await screen.findByTestId('agent-edit')
   expect(mark.textContent).toContain('Edited by')
   expect(mark.textContent).toContain('Builder')
@@ -135,6 +137,7 @@ test('agent-written notes are marked, and Undo restores the commit before the ag
 test('a note outside history shows the badge, the reason, and warns before overwrite and delete', async () => {
   unversioned = new Set(['projects/Plan.md'])
   const view = await openEditor()
+  const sheet = await openProperties()
   expect((await screen.findByTestId('not-in-history')).textContent).toBe('Not kept in history')
   expect(
     screen.getByText(/\.gitignore excludes this folder, so Score saves the note/),
@@ -144,6 +147,7 @@ test('a note outside history shows the badge, the reason, and warns before overw
     /\.gitignore excludes this folder/,
   )
   expect(screen.queryByText(/No saved versions yet/)).toBeNull()
+  fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }))
 
   putStatus = 412
   type(view, 'mine')
