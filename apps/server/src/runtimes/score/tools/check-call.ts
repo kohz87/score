@@ -1,8 +1,15 @@
 import { z } from 'zod'
+import { plain } from './plain.ts'
 import { BROWSER_ARGUMENTS, browserCall, isBrowserTool } from './browser-call.ts'
 import { canonicalJson } from './digest.ts'
 import { hostKeyOf } from './host-key.ts'
-import { ARGUMENTS_MAX_BYTES, SHELL_TIMEOUT_MAX_MS, SHELL_TIMEOUT_MS } from './limits.ts'
+import {
+  ARGUMENTS_MAX_BYTES,
+  SEARCH_NEED_MAX_BYTES,
+  SEARCH_QUERY_MAX_BYTES,
+  SHELL_TIMEOUT_MAX_MS,
+  SHELL_TIMEOUT_MS,
+} from './limits.ts'
 import type { NameTable } from './names.ts'
 import type { BrowserNow, CheckedCall } from './types.ts'
 
@@ -28,7 +35,7 @@ const whole = (min: number, max: number) => {
 }
 const path = text(1, PATH_MAX_BYTES)
 
-type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' | 'browser' }>
+type BuiltIn = Exclude<CheckedCall, { tool: 'mcp' | 'own' | 'browser' | 'web_search' }>
 type Arguments<K extends BuiltIn['tool']> = Omit<Extract<BuiltIn, { tool: K }>, 'tool'>
 
 /** The arguments of the built-in tools; the schemas a model is sent are made from these (RT.R3-8). */
@@ -52,6 +59,15 @@ export const BUILT_IN_ARGUMENTS = {
   }),
 } satisfies { [K in BuiltIn['tool']]: z.ZodType<Arguments<K>> }
 
+/** One line without hidden marks: what a person sees of it is what goes out. */
+const words = (max: number) => text(1, max).transform(plain).pipe(text(1, max))
+export const WEB_SEARCH_ARGUMENTS = z.strictObject({
+  query: words(SEARCH_QUERY_MAX_BYTES),
+  need: words(SEARCH_NEED_MAX_BYTES),
+})
+/** Where the words of a search go now, or why it is off. */
+export type SearchPlace = { providerId: string; origin: string } | { problem: string }
+
 const isBuiltIn = (name: string): name is BuiltIn['tool'] => Object.hasOwn(BUILT_IN_ARGUMENTS, name)
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -74,13 +90,14 @@ function firstRule(error: z.ZodError): string {
 
 /**
  * `table`: the names of the request this call answers. An MCP tool's address and digest are what the model was shown.
- * `browser`: what Score itself knows of the browser this session uses.
+ * `browser`: what Score itself knows of the browser this session uses. `search`: the connection that searches now.
  */
 export function checkCall(
   name: string,
   args: unknown,
   table: NameTable,
   browser: BrowserNow | null = null,
+  search: SearchPlace | null = null,
 ): { ok: true; call: CheckedCall } | { ok: false; text: string } {
   const tool = table.fromModel(name)
   if (tool === null) return { ok: false, text: 'There is no tool with this name.' }
@@ -105,6 +122,14 @@ export function checkCall(
     return checked.success
       ? browserCall(tool, checked.data, browser)
       : { ok: false, text: firstRule(checked.error) }
+  }
+  if (tool === 'web_search') {
+    const checked = WEB_SEARCH_ARGUMENTS.safeParse(args)
+    if (!checked.success) return { ok: false, text: firstRule(checked.error) }
+    if (!search || 'problem' in search)
+      return { ok: false, text: search?.problem ?? 'Web search is off.' }
+    const { providerId, origin } = search
+    return { ok: true, call: { tool, ...checked.data, providerId, origin } }
   }
   if (size > ARGUMENTS_MAX_BYTES)
     return { ok: false, text: `The arguments must be at most ${ARGUMENTS_MAX_BYTES} bytes long.` }

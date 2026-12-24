@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { AgentStatusSchema } from './agent-status.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
+import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
 
 export const AgentIdSchema = z.string().min(1)
@@ -354,6 +355,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     subagent: SubagentSummarySchema.optional(),
     more: z.int().nonnegative().optional(),
     image: z.string().min(1).optional(), // RT.R6-9: the picture this step took (`/api/media/:mediaId`), a Score agent's only
+    sources: z.array(WebSourceSchema).min(1).max(WEB_SOURCES_MAX).optional(), // RT.R3-13: the pages a web search rests on
   }),
   z.object({ kind: z.literal('thinking'), text: z.string().max(8192) }), // reasoning: redacted, bounded, shown collapsed
   z.object({

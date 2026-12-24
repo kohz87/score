@@ -20,6 +20,7 @@ const start: AgentProfile = {
   instructions: { text: '', revision: 0 },
   model: { providerId: 'demo', model: 'small' },
   ...{ sandbox: 'docker', network: false, workspace: null, screen: false },
+  webSearch: true,
 }
 const agent = { ...agents[1]!, engine: 'score' } as AgentDetail
 const sandbox = (desk: SandboxStatus['desk']): SandboxStatus => ({

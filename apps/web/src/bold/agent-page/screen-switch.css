@@ -9,6 +9,12 @@
   border-block: 1px solid var(--line);
 }
 
+/* Two switches under each other share one line. */
+[data-ui='bold'] .bold-screen-switch + .bold-screen-switch {
+  margin-top: calc(-1 * var(--s4));
+  border-top: 0;
+}
+
 [data-ui='bold'] .bold-screen-switch p {
   margin: 0;
   max-width: var(--measure);

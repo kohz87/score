@@ -204,6 +204,7 @@ export function toolsWorld(options: WorldOptions) {
     }
     const parts: EngineTools = {
       gate: gateWorld.gate,
+      webSearch: () => runner,
       runners: {
         ...{ shell: runner, read_file: runner, search_files: runner, write_file: runner },
         ...{ edit_file: runner, web_fetch: runner, mcp: runner, own: runner, browser: runner },

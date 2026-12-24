@@ -1,3 +1,4 @@
+import type { WebSource } from '@score/contract'
 import type { Allowed } from './allowed.ts'
 
 // What a tool call of a Score agent is, from the model's words to the result (RT-runtime.md 7, brief RT.R3-1).
@@ -32,6 +33,8 @@ export type CheckedCall =
   | { tool: 'write_file'; path: string; text: string }
   | { tool: 'edit_file'; path: string; old: string; new: string }
   | { tool: 'web_fetch'; url: string }
+  /** The words go to the connection that was chosen when it was asked; through another one it is another call. */
+  | { tool: 'web_search'; query: string; need: string; providerId: string; origin: string }
   /** Address and digest are of the tool as the model was shown it. One that moved or changed since is another call. */
   | {
       tool: 'mcp'
@@ -93,6 +96,8 @@ export interface ToolResult {
   picture?: { mediaId: string }
   /** The page a browser call left, for Watch: scheme, host and path, and its title. */
   page?: { address: string; title: string }
+  /** The pages a web search rests on, as links for the person. */
+  sources?: readonly WebSource[]
 }
 
 /** Runs one kind of tool. The first line of every `run` is `take(allowed)`. */

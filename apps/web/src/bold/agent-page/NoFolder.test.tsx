@@ -17,6 +17,7 @@ const profile: AgentProfile = {
   instructions: { text: '', revision: 0 },
   model: { providerId: 'demo', model: 'small' },
   ...{ sandbox: 'docker', network: false, workspace: null, screen: false },
+  webSearch: true,
 }
 const open = (answers: Parameters<typeof serve>[0]) => {
   const server = serve(answers)

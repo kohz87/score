@@ -1,5 +1,6 @@
 import type { LanguageModelV4, SharedV4ProviderOptions } from '@ai-sdk/provider'
 import { z } from 'zod'
+import type { SearchAdapter } from '../search-types.ts'
 import type { ModelOption, ProviderKind, Usage } from '../types.ts'
 import type { ReplyItem } from './sdk-replay.ts'
 
@@ -28,6 +29,8 @@ export interface KindAdapter {
     /** Null when the answer isn't a list of models. */
     read(body: unknown): ListedModel[] | null
   }
+  /** Only a kind with a web search tool of its own. */
+  search?: SearchAdapter
 }
 
 /** Where a kind connects to. `key` is a real key, or the fixed word of a local server without one. */

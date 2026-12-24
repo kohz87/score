@@ -1,8 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
-import { SubagentSummarySchema, type MessagePart, type SubagentSummary } from '@score/contract'
+import {
+  SubagentSummarySchema,
+  WEB_SOURCES_MAX,
+  WebSourceSchema,
+  type MessagePart,
+  type SubagentSummary,
+  type WebSource,
+} from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
-import { redactBounded } from '../redact.ts'
+import { redact, redactBounded } from '../redact.ts'
 import { MessageRunSchema } from './message-runs-turns.ts'
 import { messageFromRow, storeMessage } from './rooms.ts'
 import { RESULT_PREVIEW_BYTES } from './step-results.ts'
@@ -74,6 +81,7 @@ const ActivityRowSchema = z.object({
   subagent: z.string().nullable(),
   more: z.int(),
   image: z.string().nullable(),
+  sources: z.string().nullable(),
 })
 
 /** The stored sub-agent summary; anything unreadable is absent (PLAN 8.7). */
@@ -85,6 +93,17 @@ function readSubagent(stored: string | null): SubagentSummary | undefined {
   } catch {
     return undefined
   }
+}
+
+/** The pages of a web search as links. One whose address holds something secret is left out: cut, it would lead elsewhere. */
+function readSources(stored: string | null): WebSource[] {
+  if (stored === null) return []
+  const list = z.array(z.unknown()).safeParse(JSON.parse(stored)).data ?? []
+  return list
+    .flatMap((value) => WebSourceSchema.safeParse(value).data ?? [])
+    .filter(({ url }) => redact(url) === url)
+    .map((source) => ({ ...source, title: redact(source.title).slice(0, 200) }))
+    .slice(0, WEB_SOURCES_MAX)
 }
 
 /**
@@ -102,9 +121,10 @@ export function activityParts(
            EXISTS (SELECT 1 FROM tool_results r WHERE r.run_id = c.run_id AND r.seq = c.seq) AS more,
            -- The picture of a Score agent's step in a browser stands in its replay (runtimes/score/tool-views.ts).
            CASE WHEN tool = 'browser' THEN (SELECT json_extract(w.payload, '$.imageUrl') FROM watch_frames w
-             WHERE w.run_id = c.run_id AND w.call_key = c.run_id || ':' || c.call_id) END AS image
+             WHERE w.run_id = c.run_id AND w.call_key = c.run_id || ':' || c.call_id) END AS image,
+           sources
          FROM tool_calls c WHERE run_id = ?1
-         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
+         UNION ALL SELECT seq, NULL, text, NULL, NULL, NULL, NULL, NULL, NULL, 0, NULL, NULL FROM run_thinking WHERE run_id = ?1 ORDER BY seq`,
       )
       .all(runId),
   )
@@ -120,6 +140,7 @@ export function activityParts(
       }
       tools++
       const image = mediaIdOf(row.image)
+      const sources = readSources(row.sources)
       parts.push({
         kind: 'tool',
         tool: row.tool.slice(0, 200),
@@ -134,6 +155,7 @@ export function activityParts(
         ...(readSubagent(row.subagent) ? { subagent: readSubagent(row.subagent)! } : {}),
         ...(row.more ? { more: row.seq } : {}),
         ...(image ? { image } : {}),
+        ...(sources.length ? { sources } : {}),
       })
     } else if (row.text && thoughts < MAX_THINKING_PARTS) {
       thoughts++

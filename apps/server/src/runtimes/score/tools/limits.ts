@@ -16,3 +16,13 @@ export const APPROVAL_WAIT_MS = 3_600_000
 
 export const WEB_MAX_BYTES = 5_000_000
 export const WEB_TIMEOUT_MS = 30_000
+
+/** For the whole call: its searches, and going on after a pause. */
+export const WEB_SEARCH_TIMEOUT_MS = 90_000
+/** What the provider may search within one call. */
+export const SEARCHES_A_CALL = 3
+/** Calls of `web_search` in one turn, those of its helpers with it. */
+export const SEARCH_CALLS_A_TURN = 10
+/** Together they fit into the line of the step, so that a person sees every word that goes out. */
+export const SEARCH_QUERY_MAX_BYTES = 200
+export const SEARCH_NEED_MAX_BYTES = 180

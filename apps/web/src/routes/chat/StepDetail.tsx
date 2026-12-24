@@ -5,6 +5,7 @@ import { NamedFile } from './FileLink.tsx'
 import { normalizeLanguage, tokenize } from './highlight.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { StepPicture } from './StepPicture.tsx'
+import { StepSources } from './StepSources.tsx'
 import { stepVerb } from './step-model.ts'
 import { useStepResult } from './use-step-result.ts'
 
@@ -188,6 +189,7 @@ function Detail({
           )}
         </div>
       )}
+      {part.sources && <StepSources sources={part.sources} />}
       {part.image && <StepPicture mediaId={part.image} />}
       {result && <Result part={part} />}
       {(note ?? cut) && (

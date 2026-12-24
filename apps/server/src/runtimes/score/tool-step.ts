@@ -50,6 +50,7 @@ const OTHER_SIDE: ToolResult = {
 /** What can have reached another computer when it was cut off, or done something there. */
 const goesOut = (call: CheckedCall): boolean =>
   call.tool === 'web_fetch' ||
+  call.tool === 'web_search' ||
   (call.tool === 'browser' && !['read', 'look', 'scroll', 'close'].includes(call.action.do))
 
 /**
