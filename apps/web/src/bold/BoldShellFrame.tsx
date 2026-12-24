@@ -213,6 +213,9 @@ export function BoldShellFrame() {
       <div
         ref={shellRef}
         className="bold-shell"
+        // Where it fills the window it must not scroll, but the browser moves it for a focus deep in a long list, and nothing
+        // brought it back (U1-35). Not `overflow: clip`: pictures below the window would then load only once they are seen.
+        onScroll={({ currentTarget: frame }) => frame.scrollTo(0, 0)}
         data-ui="bold"
         data-look={resolvedLook}
         style={{ '--scale': scale } as CSSProperties}
