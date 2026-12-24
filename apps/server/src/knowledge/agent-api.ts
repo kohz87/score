@@ -7,6 +7,7 @@ import { redact } from '../redact.ts'
 import { isDocumentPath } from './doc-types.ts'
 import { agentBody, restoreHidden, visibleTree } from './hidden-notes.ts'
 import { hasNoteImages, restoreImages, withPlaceholders } from './note-images.ts'
+import { isUnderMemory } from './memory/places.ts'
 import { parseNotePath, parseVaultPath } from './note.ts'
 import type { KnowledgeVault } from './vault.ts'
 
@@ -249,6 +250,13 @@ export class KnowledgeAgentApi {
     this.checkSize(body)
     this.refuseImages(body)
     const rel = parseNotePath(path)
+    // Nobody's folder yet may be an agent's tomorrow. The same words for every place there, so they tell nothing.
+    if (expectedEtag === null && isUnderMemory(rel))
+      throw new HttpError(
+        409,
+        'name_unavailable',
+        'Agents can’t make notes under Memory. Choose another folder.',
+      )
     // An etag of a note that isn't there: the same conflict as for one that was removed.
     const gone =
       expectedEtag === null
@@ -325,6 +333,8 @@ export class KnowledgeAgentApi {
           if (error instanceof HttpError && error.status === 404) return null
           throw error
         })
+        // Adding to a note that isn't there makes it.
+        if (!current && isUnderMemory(rel)) throw this.missing(rel)
         const body = current
           ? `${current.body}${current.body === '' || current.body.endsWith('\n') ? '' : '\n'}${addition}`
           : addition

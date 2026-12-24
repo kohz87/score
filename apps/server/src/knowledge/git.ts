@@ -280,7 +280,9 @@ export class VaultGit {
       sameAuthor(this.last.author, author) &&
       this.now() - this.last.at < AMEND_WINDOW_MS &&
       // Once a remote has it, made anew it would be a second history there.
-      (await this.git(['branch', '-r', '--contains', head]).catch(() => 'unknown')).trim() === ''
+      (
+        await this.git(['for-each-ref', '--contains', head, 'refs/remotes']).catch(() => 'unknown')
+      ).trim() === ''
     const identity = gitIdentity(author)
     await this.git(
       [

@@ -139,6 +139,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'media',
     'memory_folders',
     'memory_forgets',
+    'memory_old_agents',
     'memory_suggestions',
     'memory_versions',
     'message_fts',

@@ -30,6 +30,9 @@ const nameOf = (rel: string): string | null => {
   return top === foldPath(MEMORY) && name ? name : null
 }
 
+/** Whether it lies in `Memory` at all, also where no agent has a folder yet. */
+export const isUnderMemory = (rel: string): boolean => nameOf(rel) !== null
+
 /** What a tool and the page call a note: its place in the agent's folder, without `.md`. */
 export const nameInFolder = (rel: string): string =>
   rel.split('/').slice(2).join('/').replace(/\.md$/i, '')
