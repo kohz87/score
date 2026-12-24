@@ -9,6 +9,11 @@
   border-block: 1px solid var(--line);
 }
 
+/* What belongs to a switch stands under its name: the box is 20px, the gap 12px. */
+[data-ui='bold'] .bold-screen-switch > :not(.check) {
+  margin-left: 32px;
+}
+
 /* Two switches under each other share one line. */
 [data-ui='bold'] .bold-screen-switch + .bold-screen-switch {
   margin-top: calc(-1 * var(--s4));
@@ -16,7 +21,7 @@
 }
 
 [data-ui='bold'] .bold-screen-switch p {
-  margin: 0;
+  margin-block: 0;
   max-width: var(--measure);
   color: var(--ink2);
   font-size: 14px;

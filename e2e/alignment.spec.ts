@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { checkCards, checkEdges, checkGaps, checkLists, checkRows } from './alignment-checks.ts'
 import { exceptions } from './alignment-exceptions.ts'
-import { checkEmpty, checkFrame, checkReach } from './alignment-frame.ts'
+import { checkEmpty, checkFilled, checkFrame, checkReach } from './alignment-frame.ts'
 import { installGeometry } from './alignment-geometry.ts'
 import { ownPlaces, samplePlaces, type Place } from './alignment-pages.ts'
 import { ownPopups, samplePopups } from './alignment-popups.ts'
@@ -64,7 +64,8 @@ async function look(page: Page, place: Place, width: number) {
       path: join(out, `${place.name}-${width}-${scheme}-${label}.png`),
       fullPage: true,
     })
-  found = [...found, ...(await page.evaluate(checkReach)), ...(await page.evaluate(checkEmpty))]
+  for (const check of [checkReach, checkFilled, checkEmpty])
+    found.push(...(await page.evaluate(check)))
   if (place.frame) found.push(...(await checkFrame(page, width, place.frame)))
   // The widths between: only that nothing goes sideways and the page stands where it should.
   for (const between of BETWEEN[width] ?? []) {

@@ -72,7 +72,10 @@ test('"Runs without asking" takes the password; a changed tool asks again', asyn
     ...{ level: 'ask', changed: false, gone: false, saysReadOnly: true },
   }
   let now = tool
+  // Never taken away again: while the last stand-in goes, the browser may let the next test's first request pass.
+  let standsIn = true
   await page.route(/\/api\/mcp-servers(\/|\?|$)/, async (route: Route) => {
+    if (!standsIn) return route.fallback()
     const request = route.request()
     if (request.method() === 'PUT' && request.url().includes('/tools/')) {
       const body = request.postDataJSON() as { level: string; password?: string }
@@ -106,8 +109,7 @@ test('"Runs without asking" takes the password; a changed tool asks again', asyn
   await page.reload()
   await expect(row).toContainText('Changed since you allowed it: asks again')
   await expect(level).toHaveValue('ask')
-  // Waits for a request that is still on its way through it.
-  await page.unrouteAll({ behavior: 'wait' })
+  standsIn = false
 })
 
 test('an engine change stops at a blocker, and goes through without one', async () => {
