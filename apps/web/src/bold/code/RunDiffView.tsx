@@ -34,7 +34,12 @@ export function RunDiffView({
         </button>
       </div>
       {diff.data ? (
-        <DiffLines diff={diff.data.diff} />
+        <>
+          {diff.data.why !== null && <p className="code-note">{diff.data.why}</p>}
+          {(diff.data.why === null || /^@@ /m.test(diff.data.diff)) && (
+            <DiffLines diff={diff.data.diff} />
+          )}
+        </>
       ) : diff.isError ? (
         <LoadProblem
           className="code-note"

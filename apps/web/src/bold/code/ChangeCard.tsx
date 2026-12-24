@@ -79,16 +79,20 @@ function Changes({ messageId, readOnly }: { messageId: string; readOnly: boolean
                 onClick={() => beside.onChanges(messageId, path)}
               >
                 <span className="change-row-name">{written(nameOf(path))}</span>
-                <span className="change-plus">
-                  <span className="sr-only">, added lines: </span>
-                  <span aria-hidden="true">+</span>
-                  {added}
-                </span>
-                <span className="change-minus">
-                  <span className="sr-only">, removed lines: </span>
-                  <span aria-hidden="true">−</span>
-                  {removed}
-                </span>
+                {added !== null && removed !== null && (
+                  <>
+                    <span className="change-plus">
+                      <span className="sr-only">, added lines: </span>
+                      <span aria-hidden="true">+</span>
+                      {added}
+                    </span>
+                    <span className="change-minus">
+                      <span className="sr-only">, removed lines: </span>
+                      <span aria-hidden="true">−</span>
+                      {removed}
+                    </span>
+                  </>
+                )}
                 {here && inside && <span className="change-see">See changes ›</span>}
               </button>
             </li>

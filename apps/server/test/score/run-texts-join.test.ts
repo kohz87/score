@@ -10,6 +10,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
+import { folderKey } from '../../src/workspace/agent-workspace.ts'
 import { rowsOf, say, settled, start } from './join-helpers.ts'
 import { addWorker, said } from './tools-join-helpers.ts'
 
@@ -41,7 +42,9 @@ test('U4-12a, U4-12f: a run writes over a file and makes one; undo, bring back, 
   expect([read('notes.md'), read('made.md')]).toEqual([written, written])
 
   const base = join(joined.home, 'code/before')
-  const copies = () => readdirSync(base).flatMap((key) => readdirSync(join(base, key)))
+  // The sample's own team has written in another folder.
+  const own = folderKey(folder)
+  const copies = () => readdirSync(join(base, own))
   expect(copies()).toHaveLength(3)
   const { app, db } = joined.server
   const [{ job_id: job }] = rowsOf(joined, 'SELECT job_id FROM messages WHERE id = ?', String(row!['message_id'])) as [Record<string, string>] // prettier-ignore

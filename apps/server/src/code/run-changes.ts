@@ -13,6 +13,7 @@ import { isClosed, type CodeFolders, type OpenFiles } from './folders.ts'
 import type { GitFolder } from './git/git-run.ts'
 import { KEEP_COPY_MS } from './kept-copies.ts'
 import { pathIn } from './presence.ts'
+import { compareRun, linesOfDiff } from './run-compare.ts'
 import {
   called,
   fileNotes,
@@ -47,7 +48,7 @@ export interface RunChangesDeps {
 export interface RunChanges {
   /** Null: there is no such message, or its run changed no file. */
   of(messageId: string): Promise<CodeRunChanges | null>
-  /** All that the run changed in one of its files. Null: nothing is known of it. */
+  /** All that the run changed in one of its files, for a person who may open it now. Null: nothing is known of it. */
   diffOf(messageId: string, path: string): Promise<CodeRunDiff | null>
   /** Undo, or bring back what was undone. All files, or none. */
   turn(messageId: string, to: 'undone' | 'stands'): Promise<CodeRunChanges>
@@ -67,12 +68,16 @@ const CHANGED = 'Changed since. Look in Code.'
 const NO_COPY = 'Score couldn’t keep a copy, so nothing was undone. The disk may be full.'
 
 const Run = z.object({ run_id: z.string(), agent_id: z.string(), state: z.string() })
-/** What a person reads of a diff: its lines, without the names and numbers. */
-const linesToRead = (diff: string): string[] =>
-  diff
-    .split('\n')
-    .filter((line) => /^[ +-]/.test(line) && !/^(?:---|\+\+\+) /.test(line))
-    .map((line) => (line.length > LINE_MAX ? `${line.slice(0, LINE_MAX)}…` : line))
+const short = (line: string) => (line.length > LINE_MAX ? `${line.slice(0, LINE_MAX)}…` : line)
+/** The answer to a request that changes something is stored for a day, and no kept text may lie in a table (U4-12e). */
+const withoutLines = (answer: CodeRunChanges): CodeRunChanges => ({
+  ...answer,
+  files: answer.files.map((file) => ({
+    ...file,
+    lines: [],
+    more: file.more || file.lines.length > 0,
+  })),
+})
 
 interface Step {
   one: Stand
@@ -155,16 +160,18 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
       byName.set(name, [...(byName.get(name) ?? []), diff])
     }
     const notes = db.read((sqlite) => fileNotes(sqlite, runId))
-    const files: { path: string; diffs: string[] }[] = []
+    const files: { path: string; diffs: string[]; stand: Stand | undefined }[] = []
     const stand: Stand[] = []
     let isChanged = false
     for (const path of new Set([...byName.keys(), ...kept.keys()])) {
-      const file = { path, diffs: byName.get(path) ?? [] }
+      const diffs = byName.get(path) ?? []
       const inside = folder && named(agentId, folder.files, path) === path
       const now = inside && files.length < FILES_MAX && (await look(folder.files.workspace, path))
-      const one = now && { ...file, now, note: notes.get(path), kept: kept.get(path) }
+      const one = now
+        ? { path, diffs, now, note: notes.get(path), kept: kept.get(path) }
+        : undefined
       if (one && isUntouched(one)) continue
-      files.push(file)
+      files.push({ path, diffs, stand: one })
       // Without what was kept only a text can be judged.
       if (one && (one.kept || isText(one.now))) stand.push(one)
       else isChanged = true
@@ -177,29 +184,41 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
           .prepare("SELECT 1 FROM watch_frames WHERE run_id = ? AND surface = 'terminal' LIMIT 1")
           .get(runId) !== undefined,
     )
-    const answer = (
+    const compared = async (file: (typeof files)[number]) => {
+      const { diff, why } = await compareRun(texts, folder?.files ?? null, file)
+      return { diff, why, lines: linesOfDiff(diff) }
+    }
+    const answer = async (
       state: CodeRunChanges['state'],
       reason: string | null = null,
-    ): CodeRunChanges => {
+    ): Promise<CodeRunChanges> => {
       let room = LINES_MAX
+      const told: CodeRunChanges['files'] = []
+      for (const file of files.slice(0, FILES_MAX)) {
+        const { path } = file
+        const { lines: known, why } = await compared(file)
+        const lines = known ?? []
+        const shown = lines.slice(0, room).map(short)
+        room -= shown.length
+        const inside = folder !== null && named(agentId, folder.files, path) === path
+        // Compared, and nothing is different: that is known too.
+        const count = (sign: string) =>
+          known === null && why !== null ? null : lines.filter((line) => line[0] === sign).length
+        const more = lines.length > shown.length
+        told.push({ path, inside, lines: shown, more, added: count('+'), removed: count('-') })
+      }
       return {
         ...{ reason, commands },
-        ...{ state, folder: folder?.ref ?? null, count: files.length },
-        files: files.slice(0, FILES_MAX).map(({ path, diffs }) => {
-          const lines = diffs.flatMap(linesToRead)
-          const shown = lines.slice(0, room)
-          room -= shown.length
-          const inside = folder !== null && named(agentId, folder.files, path) === path
-          const count = (sign: string) => lines.filter((line) => line.startsWith(sign)).length
-          const more = lines.length > shown.length
-          return { path, inside, lines: shown, more, added: count('+'), removed: count('-') }
-        }),
+        ...{ state, folder: folder?.ref ?? null, count: files.length, files: told },
       }
     }
-    const diffsOf = (path: string) => files.find((file) => file.path === path)?.diffs ?? []
+    const diffOf = async (path: string) => {
+      const file = files.find((one) => one.path === path)
+      return file ? compared(file) : null
+    }
     let back = false
     const unknown = (why: string) => ({
-      ...{ diffsOf, state: 'unknown' as const, steps: null, folder: undefined },
+      ...{ diffOf, state: 'unknown' as const, steps: null, folder: undefined },
       answer: () => answer('unknown', `Can’t be ${back ? 'brought back' : 'undone'} here: ${why}`),
     })
     if (run.state !== 'completed' && run.state !== 'failed')
@@ -216,7 +235,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const undone = !isChanged && stand.every(isUndone)
     back = undone
     if (isChanged || !stand.every((one) => one.now.etag === leftOf(one) || isUndone(one)))
-      return { answer, diffsOf, state: 'changed' as const, steps: null }
+      return { answer, diffOf, state: 'changed' as const, steps: null }
 
     // Those that are undone already, when the last time ended in the middle, stay as they are.
     const all: Step[] = []
@@ -228,7 +247,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     const steps = all.filter(({ now, to }) => etagOrNull(to) !== now.etag)
     if (steps.length === 0) return unknown('the files are the same as before.')
     const state = undone ? ('undone' as const) : ('stands' as const)
-    return { answer, diffsOf, state, steps, all, folder: folder.files, ref: folder.ref, runId }
+    return { answer, diffOf, state, steps, all, folder: folder.files, ref: folder.ref, runId }
   }
 
   return {
@@ -238,10 +257,8 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     },
 
     async diffOf(messageId, path) {
-      const diffs = (await read(messageId))?.diffsOf(path) ?? []
-      return diffs.length === 0
-        ? null
-        : { path, diff: diffs.map((one) => one.trimEnd()).join('\n') }
+      const found = await (await read(messageId))?.diffOf(path)
+      return found ? { path, diff: found.diff, why: found.why } : null
     },
 
     async turn(messageId, to) {
@@ -250,7 +267,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
       // Two windows, or two messages about one folder.
       return withKeyedLock(`run-changes:${first.folder?.key ?? messageId}`, async () => {
         const found = await read(messageId)
-        if (found?.state === to) return found.answer(to)
+        if (found?.state === to) return withoutLines(await found.answer(to))
         if (!found?.steps) throw new HttpError(409, 'conflict', CHANGED)
         const { steps, all, folder, ref, runId } = found
         if (to === 'undone') {
@@ -307,7 +324,7 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
           if (done.length > 0) changed.tell(folder.key)
         }
         const after = await read(messageId)
-        return (after ?? found).answer(after?.state ?? to)
+        return withoutLines(await (after ?? found).answer(after?.state ?? to))
       })
     },
     async placeOf(runId, path) {

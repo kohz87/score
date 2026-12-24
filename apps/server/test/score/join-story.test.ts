@@ -54,13 +54,14 @@ test('R3-12h: after a crash every call that was open is ended, while the team al
     ).toEqual([{ outcome: 'failed', error_code: 'interrupted' }])
 })
 
-test('R3-12i: the row the team’s own write leaves has no copy, and tidying keeps it with its chat', async () => {
+test('R3-12i: the row the team’s own write leaves has no earlier text, only what was written, and tidying keeps it with its chat', async () => {
   const joined = await start()
   const [row] = await until(() => {
     const all = rowsOf(joined, 'SELECT run_id, path, before_copy, after_copy FROM run_texts')
-    return all.length > 0 && all
+    // What the run left is kept right after the write.
+    return all.length > 0 && all[0]!['after_copy'] !== null && all
   })
-  expect(row).toMatchObject({ path: 'src/pagination.ts', before_copy: null, after_copy: null })
+  expect(row).toMatchObject({ path: 'src/pagination.ts', before_copy: null })
   await joined.server.app.code!.tidy()
-  expect(rowsOf(joined, 'SELECT run_id FROM run_texts')).toEqual([{ run_id: row!['run_id'] }])
+  expect(rowsOf(joined, 'SELECT run_id, path, before_copy, after_copy FROM run_texts')).toEqual([row]) // prettier-ignore
 })

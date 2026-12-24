@@ -63,6 +63,20 @@ export class WorkspaceReader {
     }
   }
 
+  /** Whether the file, or a folder on the way to it, is a link. One that isn't there is none; in doubt it is one. */
+  async isBehindLink(input: string): Promise<boolean> {
+    let at = this.access.root
+    for (const segment of parseRelativePath(input)) {
+      at = path.join(at, segment)
+      try {
+        if ((await fs.lstat(at)).isSymbolicLink()) return true
+      } catch (error) {
+        return (error as NodeJS.ErrnoException).code !== 'ENOENT'
+      }
+    }
+    return false
+  }
+
   async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
     const segments = parseRelativePath(input)
     if (segments.length === 0) throw new WorkspaceError(400, 'bad_path', 'That path is a folder.')

@@ -67,6 +67,10 @@ export class Workspace {
     return this.reads.has(input)
   }
 
+  async isBehindLink(input: string): Promise<boolean> {
+    return this.reads.isBehindLink(input)
+  }
+
   async read(input: string, options: { download?: boolean } = {}): Promise<ReadResult> {
     return this.reads.read(input, options)
   }

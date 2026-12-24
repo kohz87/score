@@ -174,7 +174,7 @@ export const codeCases = [
     { folder: 'agent:builder', path: 'src/a.ts' },
     { folder: 'builder', path: 'src/a.ts' },
   ],
-  ['CodeRunDiffSchema', { path: 'a', diff: '' }, { path: 'a' }],
+  ['CodeRunDiffSchema', { path: 'a', diff: '', why: null }, { path: 'a', diff: '' }],
   ['CodeRunChangesRequestSchema', { to: 'undone' }, { to: 'changed' }],
   ['CodeAboutRequestSchema', about, { ...about, path: null }],
   [

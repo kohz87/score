@@ -343,12 +343,12 @@ export const CodeRunChangesSchema = z.object({
         path,
         /** False: it lies outside the folder, so Code can't open it. */
         inside: z.boolean(),
-        /** The first lines of its diff, each with its ` `, `+` or `-`. */
+        /** The first lines of its diff, each with its ` `, `+` or `-`. The answer to a `POST` leaves them out: it is stored. */
         lines: z.array(z.string()),
         more: z.boolean(),
-        /** How many lines were added and removed, step by step. */
-        added: count,
-        removed: count,
+        /** How many `+` and `-` lines its whole diff (`…/changes/file`) has; null when nobody recorded them. */
+        added: count.nullable(),
+        removed: count.nullable(),
       }),
     )
     .max(100),
@@ -363,8 +363,14 @@ export const CodeRunChangesSchema = z.object({
   commands: z.boolean(),
 })
 export type CodeRunChanges = z.infer<typeof CodeRunChangesSchema>
-/** `GET /api/code/messages/:id/changes/file?path=`: all that the run changed in one of them, as unified diffs one after the other. */
-export const CodeRunDiffSchema = z.object({ path, diff: z.string() })
+/** `GET /api/code/messages/:id/changes/file?path=`: all that the run changed in one of them. */
+export const CodeRunDiffSchema = z.object({
+  path,
+  /** From the text before the run to the one it left; with a `why`, the recorded steps, one unified diff after the other. */
+  diff: z.string(),
+  /** Why it isn't compared with the text before, in a sentence; null: it is. */
+  why: sentence.nullable(),
+})
 export type CodeRunDiff = z.infer<typeof CodeRunDiffSchema>
 /** `POST` to the same address: `409 conflict` when a file isn't what the run, or the undoing, left. */
 export const CodeRunChangesRequestSchema = z.strictObject({ to: z.enum(['undone', 'stands']) })

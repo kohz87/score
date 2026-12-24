@@ -67,6 +67,13 @@
   line-height: 1.55;
 }
 
+/* The actions of an answer are as wide as the column, and a bubble may come right under them. */
+@media (hover: hover) and (pointer: fine) {
+  [data-ui='bold'] .code-agent > .code-agent-stream {
+    --gap-block: calc(30px + var(--s3));
+  }
+}
+
 /* All five actions of an answer have room in the narrow column. */
 [data-ui='bold']
   .code-agent-stream

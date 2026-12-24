@@ -4045,9 +4045,9 @@ And beside them:
 | **H** `GET /api/code/asks` | → `CodeAskList`: the open ones, and those closed in the last hour |
 | **H** `POST /api/code/asks/:id/answer` `{ choice: 'allow' \| 'refuse', digest }` | → `CodeAsk`; `409 conflict` when it is no longer open, or when `digest` isn't the one of its card |
 | **H** `GET`, `PUT /api/code/author` `{ name, email }` | → `CodeAuthorAnswer` `{ author }`: whose name stands on commits made in Code; null until it was asked. Settings › Workspaces shows and changes the same value |
-| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state, reason, commands }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days) |
-| **H** `GET /api/code/messages/:id/changes/file?path=` | → `CodeRunDiff` `{ path, diff }`: all that the run changed in one of these files, step by step, as unified diffs |
-| **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges`. All files or none; `409 conflict` “Changed since. Look in Code.” |
+| **H** `GET /api/code/messages/:id/changes` | → `CodeRunChanges` `{ folder, count, files, state, reason, commands }`: the files that the run of an agent's message changed; `404` when it changed none, or its steps are gone (7 days). `added` and `removed` of a file are the `+` and `-` lines of its diff below, null when nobody recorded them |
+| **H** `GET /api/code/messages/:id/changes/file?path=` | → `CodeRunDiff` `{ path, diff, why }`: one unified diff from the text before the run to the one it left, whatever stands in the file now. The text that Score keeps for Undo is compared for it only while this person may open the file (folder open and the same, name, kind and size allowed, no link). Otherwise `why` is a sentence and `diff` has the recorded steps |
+| **H** `POST /api/code/messages/:id/changes` `{ to: 'undone' \| 'stands' }` | undoes them, or brings them back → `CodeRunChanges` without the `lines`, for this answer is stored for a day. All files or none; `409 conflict` “Changed since. Look in Code.” |
 | **H** `GET /api/code/runs/:id/place?path=` | → `CodeRunFile` `{ folder, path }`: where a file lies that a run named (`lastRunId` of a file of the Workbench in section 5); `404` when it is in no folder of Code |
 
 - **A write to Git** says what the person saw: `head` and the `entry` of each path. Changed since: `409 conflict` with a sentence, and

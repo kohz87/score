@@ -248,7 +248,7 @@ test('its change is in the open file at once and marked; under the answer its li
   expect(await screen.findByText('Changed 1 file')).toBeTruthy()
   const row = await button(/^feed\.ts.*added lines: ?\+?1.*removed lines: ?−?0.*See changes/)
   const diff = '@@ -11,1 +11,2 @@\n }\n+// new\n'
-  code.diffs.set(FEED_PATH, { path: FEED_PATH, diff })
+  code.diffs.set(FEED_PATH, { path: FEED_PATH, diff, why: null })
   fireEvent.click(row)
   expect(
     await screen.findByRole('region', { name: `What was changed in ${FEED_PATH}` }),

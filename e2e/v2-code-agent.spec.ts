@@ -41,6 +41,28 @@ async function chooseLines(page: Page, from: number, to: number) {
   await page.keyboard.press('End')
   await page.keyboard.up('Shift')
 }
+/** Between a name and its answer, and between the actions of a message and what comes under them, in px. */
+const room = (page: Page) =>
+  page.locator('.bold-stream').evaluate((stream) => {
+    const top = (one: Element) => one.getBoundingClientRect().top
+    const end = (one: Element) => one.getBoundingClientRect().bottom
+    const all = [...stream.querySelectorAll('.bold-message:has(.chat-message:not(.chat-message--you, .bold-shared) .chat-message-parts > *)')] // prettier-ignore
+    const under = [...stream.querySelectorAll('.bold-message > .bold-acts')].flatMap((bar) => {
+      const next = bar.parentElement!.nextElementSibling
+      return bar.checkVisibility() && next?.checkVisibility() ? [top(next) - end(bar)] : []
+    })
+    return {
+      figures: stream.querySelectorAll('.chat-speed, .bold-reply-model').length,
+      far: all.flatMap((one) => {
+        const first = one.querySelector('.chat-message-parts > *')!
+        const px = Math.round(top(first) - end(one.querySelector('.chat-message-meta > strong')!))
+        return px <= 12
+          ? []
+          : [`${px} px over ${first.className}: ${one.textContent!.slice(0, 60)}`]
+      }),
+      under,
+    }
+  })
 /** Until then the last card is the one of the answer before. */
 const answered = (page: Page) => expect(button(page, 'Stop')).toHaveCount(0, { timeout: 40_000 })
 async function look(page: Page, name: string) {
@@ -92,7 +114,15 @@ test('asked from Code, builder writes the open file; its lines are marked, shown
   await change(page)
     .getByRole('button', { name: /^feed\.ts/ })
     .click()
-  await expect(page.getByRole('region', { name: `What was changed in ${FEED}` })).toContainText('inOrder') // prettier-ignore
+  const shown = page.getByRole('region', { name: `What was changed in ${FEED}` })
+  await expect(shown).toContainText('inOrder')
+  // The agent wrote the whole file; what is different is the comment, a new function with its empty line, and one line.
+  const lines = (kind: string) => shown.locator(`[data-kind="${kind}"]`)
+  await expect(lines('del')).toHaveCount(2)
+  await expect(lines('add')).toHaveCount(4)
+  await expect(lines('same')).toHaveCount(5)
+  await expect(change(page).getByRole('button', { name: /^feed\.ts/ })).toContainText('+4')
+  await expect(change(page).getByRole('button', { name: /^feed\.ts/ })).toContainText('−2')
   await button(page, 'Back to editor').click()
   await change(page).getByRole('button', { name: 'Undo' }).click()
   await expect(change(page).getByText('Changes undone')).toBeVisible()
@@ -186,7 +216,17 @@ for (const [width, height, scheme] of [
       .getByRole('button', { name: /^feed\.ts/ })
       .click()
     await expect(page.getByRole('region', { name: `What was changed in ${FEED}` })).toBeVisible()
+    // The row of actions under it, too.
+    if (!sheet) await page.locator('.bold-acts').filter({ visible: true }).first().evaluate((one) => one.scrollIntoView({ block: 'center' })) // prettier-ignore
     await look(page, of('7-changes'))
+    if (!sheet) {
+      // The answer with the card has the focus, so its actions are shown over the next message.
+      const { far, under, figures } = await room(page)
+      expect(figures).toBeGreaterThan(0)
+      expect(far).toEqual([])
+      expect(under.length).toBeGreaterThan(0)
+      expect(Math.min(...under)).toBeGreaterThanOrEqual(10)
+    }
     await button(page, 'Back to editor').click()
     await expect(page.locator('.cm-fresh').first()).toBeVisible()
     await open()
@@ -198,4 +238,12 @@ for (const [width, height, scheme] of [
     await button(page, 'Git').click()
     await look(page, of('10-git'))
     await button(page, 'Agent').click()
+    // The same answers in Chats, as narrow as they get.
+    await agentIs(page, 'builder')
+    await page.getByRole('link', { name: 'Open in Chats' }).click()
+    await page.setViewportSize({ width: 390, height: 844 })
+    await expect(page.locator('.bold-stream .bold-message').first()).toBeVisible()
+    const { far, figures } = await room(page)
+    expect(figures).toBeGreaterThan(0)
+    expect(far).toEqual([])
   })
