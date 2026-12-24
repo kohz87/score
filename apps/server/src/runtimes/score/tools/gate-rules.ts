@@ -52,6 +52,9 @@ export interface BrowserFacts {
   element: 'password' | 'other' | null
 }
 
+/** What a yes can cover. `once`: this call and no other. `this`: the very same call, in this session. `programs`: whatever runs these. */
+export type Covers = 'usual' | 'this' | 'once' | { programs: readonly string[] }
+
 export type GateDecision =
   | { do: 'run'; by: 'table' | 'off' | 'go_ahead' | 'profile' | 'grant'; grantKey?: string }
   | { do: 'block'; text: string }
@@ -61,8 +64,7 @@ export type GateDecision =
       reason: string
       keys: readonly string[]
       grantKey: string
-      /** What a yes can cover. `once`: this call and no other. `this`: the very same call, in this session. */
-      covers?: 'usual' | 'this' | 'once'
+      covers?: Covers
     }
 
 /** The description of an approval is cut at 2 KB; a reason near that would lose some of its warnings. */
@@ -206,6 +208,10 @@ export function grantKey(
 /** Of the very same call at the same place, whatever its warnings. */
 export const exactKey = (call: CheckedCall, place: Place): string =>
   sha256(canonicalJson({ kind: 'digest', value: callDigest(call, place), ...placeFields(place) }))
+
+/** Of every command that runs these programs there: `npm test`, `python3`. */
+export const programsKey = (programs: readonly string[], place: Place): string =>
+  sha256(canonicalJson({ kind: 'programs', value: sorted(programs), ...placeFields(place) }))
 
 function askOrGrant(
   call: CheckedCall,

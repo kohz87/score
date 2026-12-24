@@ -69,6 +69,11 @@ export function MainAgentRules({
       },
     )
   }
+  // A refused password: the button that was pressed is off now, so the field takes the keyboard again.
+  useEffect(() => {
+    if (asking && form.problem && !form.busy)
+      section.current?.querySelector<HTMLInputElement>('form input')?.focus()
+  }, [asking, form.problem, form.busy])
   function choose(kind: ActionKind, rule: ActionRule) {
     if (form.busy) return
     form.setProblem(null)
@@ -95,8 +100,8 @@ export function MainAgentRules({
     >
       <h2 id="main-agent-rules">What {name} may do</h2>
       <p className="small muted bold-main-rules-lead">
-        For your main agent. The other agents keep the rules further down. What is refused or asks
-        you anyway stays so with “Do it” too, and what Score can’t sort asks you.
+        For your main agent only. Score still asks or refuses where it always did, and it asks when
+        it can’t tell what an action does.
       </p>
       {ACTION_KINDS.map((kind) => (
         <div key={kind} className="bold-main-rule" data-kind={kind}>

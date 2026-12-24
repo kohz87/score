@@ -28,6 +28,8 @@ it. The ⋯ menu changes the main agent, or has none.
 **What it may do** on Home opens **Settings › Rules**. For each kind of action choose **Do it**, **Ask me** or **Never**: reading, drafts,
 giving work out, meetings, sending, publishing, deleting, buying. A rule can only make it stricter: what is refused or asks you without it
 still does. **Do it** for anything that reaches others or can't be undone takes your security password. Money and passwords stay with you.
+In a sandbox its tests, builds and installs run without a question. Once the chat holds words from the web, mail or other people they ask,
+and **for this job** then covers that program. When Score can't tell what an action does, it asks each time.
 
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.

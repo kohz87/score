@@ -6,19 +6,23 @@ import { BOARD_TOOLS } from '../../src/mcp/handlers/boards.ts'
 import { KNOWLEDGE_TOOLS } from '../../src/mcp/handlers/knowledge.ts'
 import { ROOM_TOOLS } from '../../src/mcp/handlers/rooms.ts'
 import { TASK_MAKE_TOOLS, TASK_TOOLS } from '../../src/mcp/handlers/tasks.ts'
-import { kindsOf } from '../../src/runtimes/score/actions/kinds.ts'
+import { sortCall } from '../../src/runtimes/score/actions/kinds.ts'
 import type { Kind } from '../../src/runtimes/score/actions/words.ts'
 import { ASK_PERSON } from '../../src/runtimes/score/tools/ask-person.ts'
 import { HAND_OFF_NAMES } from '../../src/runtimes/score/tools/hand-off.ts'
 import { LEAD_NAMES } from '../../src/runtimes/score/tools/lead.ts'
 import { LOAD_SKILL } from '../../src/runtimes/score/tools/load-skill.ts'
 import { MEMORY_TOOL_NAMES } from '../../src/runtimes/score/tools/memory-tools.ts'
-import type { BrowserAction, Place } from '../../src/runtimes/score/tools/types.ts'
+import type { BrowserAction, CheckedCall, Place } from '../../src/runtimes/score/tools/types.ts'
 
 // RT.U5-1, step B: which kind of action a call is. Whatever Score can't place is unknown, which asks.
 
 const NET: Place = { sandbox: 'docker', network: true, folder: '/w' }
 const ALONE: Place = { ...NET, network: false }
+/** On the person's own computer nothing is taken for the ordinary work of a project. */
+const HERE: Place = { ...NET, sandbox: 'local' }
+const kindsOf = (call: CheckedCall, place: Place, saysReadOnly: boolean | null = null) =>
+  sortCall(call, place, { saysReadOnly, outside: false }).kinds
 const words = (kinds: readonly Kind[]) => [...kinds].sort().join(' ')
 const shell = (command: string, place = NET) =>
   words(kindsOf({ tool: 'shell', command, timeoutMs: 1 }, place))
@@ -89,10 +93,10 @@ test('commands, by the programs they name', () => {
     ['himalaya message send', 'send unknown'],
     ['echo hi > /dev/tcp/1.2.3.4/80', 'draft read unknown'],
     ['$X y', 'unknown'],
-    ['X=ls', 'unknown'],
+    ['X=ls', 'read'],
     ['', 'unknown'],
   ]
-  expect(cases.map(([command]) => [command, shell(command)])).toEqual(cases)
+  expect(cases.map(([command]) => [command, shell(command, HERE)])).toEqual(cases)
 })
 
 test('a sandbox without a network can only touch its files, but what a command says still counts', () => {

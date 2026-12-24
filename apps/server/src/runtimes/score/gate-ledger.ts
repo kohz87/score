@@ -1,9 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { noteWeb, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
-import { kindsOf } from './actions/kinds.ts'
+import { bringsWords, sortCall } from './actions/kinds.ts'
 import { withRules } from './actions/rules.ts'
 import {
   readFacts,
@@ -88,11 +89,10 @@ export function judge(
   const decision = rules
     ? withRules(table, checked, place, facts, {
         rules,
-        kinds: kindsOf(
-          checked,
-          place,
-          checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
-        ),
+        ...sortCall(checked, place, {
+          saysReadOnly: checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
+          outside: outsideReached(sqlite, { jobId: wanted.jobId }),
+        }),
       })
     : table
   return { digest, decision, approvalOf, shown, settings }
@@ -189,6 +189,9 @@ export function startTool(
       at,
       ...calledAs(wanted.checked),
     )
+  // Marked before the command runs, so no word it brings can arrive without the mark.
+  if (wanted.checked.tool === 'shell' && bringsWords(wanted.checked.command, wanted.place))
+    noteWeb(sqlite, { jobId })
   // A change while the card waited ended the grants there were; this one would come to life after it.
   if (
     card &&

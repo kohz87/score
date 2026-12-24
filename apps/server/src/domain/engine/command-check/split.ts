@@ -25,10 +25,25 @@ export interface Context {
   direct: string
 }
 
+/** One program as it is started, word by word, for who asks what it does. */
+export interface Program {
+  /** Null: only assignments, words such as `for`, or a wrapper with nothing behind it. */
+  name: string | null
+  /** The name as written: `./deploy` is another program than `deploy`. */
+  path: string
+  args: string[]
+  /** Assignments, and wrappers with their options. */
+  before: string[]
+  /** Where words of it go to or come from: `> a.txt`. */
+  files: { op: string; name: string }[]
+}
+
 export interface Split {
   /** Every simple command: as written, and as `name words` where that differs. */
   parts: string[]
   contexts: Context[]
+  /** Those inside a substitution, a wrapper or the text of `bash -c` too. */
+  programs: Program[]
   /** The command, with the line breaks inside quotes as spaces. */
   text: string
   /** A person has to look: Score can't tell what this runs. */
@@ -42,6 +57,7 @@ const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/
 class Splitter implements Findings {
   readonly parts = new Set<string>()
   readonly contexts: Context[] = []
+  readonly programs: Program[] = []
   broken = false
   tooComplex = false
   private count = 0
@@ -77,6 +93,22 @@ class Splitter implements Findings {
     const program = name < 0 ? null : programOf(words[name]!.value)
     const named = program?.name ?? null
     const args = name < 0 ? [] : words.slice(name + 1)
+    if (items.length > 0 && end !== ')')
+      this.programs.push({
+        name: named,
+        path: name < 0 ? '' : words[name]!.value,
+        args: [
+          ...(program?.rest.split(/\s+/).filter(Boolean) ?? []),
+          ...args.map((word) => word.value),
+        ],
+        before: words.slice(0, name < 0 ? words.length : name).map((word) => word.value),
+        files: items.flatMap((item, at) => {
+          const target = items[at + 1]
+          return !isWord(item) && /[<>]/.test(item.op) && target && isWord(target)
+            ? [{ op: item.op, name: target.value }]
+            : []
+        }),
+      })
     const skipped = new Set(
       named === 'git' ? args.slice(0, gitOptions(args.map((w) => w.value))) : [],
     )
@@ -245,6 +277,7 @@ export function split(command: string): Split {
   return {
     parts: [...splitter.parts],
     contexts: splitter.contexts,
+    programs: splitter.programs,
     text,
     tooComplex: splitter.tooComplex || splitter.broken,
     broken: splitter.broken,

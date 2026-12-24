@@ -1,5 +1,6 @@
 import type { CheckedCall, Place } from '../tools/types.ts'
-import { kindsOfArguments } from './arguments.ts'
+import { deedsOfAddress } from './addresses.ts'
+import { hasAmount, kindsOfArguments } from './arguments.ts'
 import { kindsOfCommand } from './commands.ts'
 import { kindsOfWords, wordsOf, type Kind } from './words.ts'
 
@@ -30,10 +31,18 @@ export const HOLDS_ITSELF: readonly string[] = ['tasks.give', 'tasks.create']
 const deletes = (args: Record<string, unknown>): boolean =>
   JSON.stringify(args).includes('"type":"delete"')
 
+/** Opening an address reads, unless the address says a deed. A page that sells something isn't bought by looking at it. */
+function kindsOfOpening(address: string): readonly Kind[] {
+  const { kinds, asks } = deedsOfAddress(address)
+  if (!asks || kinds.length === 0) return ['read']
+  return [...new Set(kinds.map((kind) => (kind === 'buy' || kind === 'money' ? 'unknown' : kind)))]
+}
+
 function kindsOfBrowser(call: Extract<CheckedCall, { tool: 'browser' }>): readonly Kind[] {
   const { action } = call
   switch (action.do) {
     case 'open':
+      return kindsOfOpening(action.url)
     case 'read':
     case 'look':
     case 'back':
@@ -53,16 +62,53 @@ function kindsOfBrowser(call: Extract<CheckedCall, { tool: 'browser' }>): readon
   }
 }
 
-/** `saysReadOnly`: what the server of a connector's tool says about it. It can only make the answer stricter. */
-export function kindsOf(
+export interface Sorted {
+  kinds: readonly Kind[]
+  /** For `code`: which programs of the project, for a yes that covers them. */
+  code: readonly string[]
+}
+
+function sortCommand(command: string, place: Place, outside: boolean): Sorted {
+  if (place.sandbox !== 'docker') {
+    const { kinds } = kindsOfCommand(command)
+    return { kinds: [...new Set(kinds.map((kind) => (kind === 'code' ? 'unknown' : kind)))], code: [] } // prettier-ignore
+  }
+  const { kinds, code, fetches } = kindsOfCommand(command, place)
+  const sorted = new Set<Kind>(kinds)
+  // The work of a project reads and changes its folder and nothing else, until someone else's words may be what it runs and it reaches out.
+  if (sorted.has('code')) sorted.add('read').add('draft')
+  if (!(place.network && (outside || fetches))) sorted.delete('code')
+  // A sandbox without a network reaches nothing but the files of its folder.
+  if (!place.network && sorted.delete('unknown')) sorted.add('read').add('draft')
+  return { kinds: [...sorted], code: sorted.has('code') ? code : [] }
+}
+
+/** Whether a command brings words of others into the chat. */
+export const bringsWords = (command: string, place: Place): boolean =>
+  !(place.sandbox === 'docker' && !place.network) && kindsOfCommand(command).fetches
+
+/**
+ * `saysReadOnly`: what the server of a connector's tool says about it. It can only make the answer stricter. `outside`: words from
+ * outside are in the chat.
+ */
+export function sortCall(
   call: CheckedCall,
   place: Place,
-  saysReadOnly: boolean | null = null,
+  { saysReadOnly = null, outside }: { saysReadOnly?: boolean | null; outside: boolean },
+): Sorted {
+  if (call.tool === 'shell') return sortCommand(call.command, place, outside)
+  return { kinds: kindsOfTool(call, saysReadOnly), code: [] }
+}
+
+function kindsOfTool(
+  call: Exclude<CheckedCall, { tool: 'shell' }>,
+  saysReadOnly: boolean | null,
 ): readonly Kind[] {
   switch (call.tool) {
+    case 'web_fetch':
+      return kindsOfOpening(call.url)
     case 'read_file':
     case 'search_files':
-    case 'web_fetch':
     case 'web_search':
       return ['read']
     case 'write_file':
@@ -74,18 +120,13 @@ export function kindsOf(
       const kinds = OWN.get(call.name) ?? ['unknown']
       return call.name === 'boards.change' && deletes(call.args) ? [...kinds, 'delete'] : kinds
     }
-    case 'shell': {
-      const kinds = kindsOfCommand(call.command)
-      // A sandbox without a network reaches nothing but the files of its folder.
-      return place.sandbox === 'docker' && !place.network && kinds.includes('unknown')
-        ? [...new Set([...kinds.filter((kind) => kind !== 'unknown'), 'read', 'draft'] as const)]
-        : kinds
-    }
     case 'mcp': {
-      const named = kindsOfWords(wordsOf(call.name))
-      const kinds = new Set<Kind>([...named, ...kindsOfArguments(call.args)])
-      if (named.length === 0 || (saysReadOnly === false && named.includes('read')))
-        kinds.add('unknown')
+      const words = wordsOf(call.name)
+      const named = kindsOfWords(words, wordsOf(call.serverId))
+      const reads = named.includes('read')
+      const kinds = new Set<Kind>([...named, ...kindsOfArguments(call.args, { words, reads })])
+      if (named.length === 0 || (saysReadOnly === false && reads)) kinds.add('unknown')
+      if (kinds.has('send') && hasAmount(call.args)) kinds.add('money')
       return [...kinds]
     }
   }

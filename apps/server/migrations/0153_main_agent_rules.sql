@@ -33,35 +33,74 @@ DROP TRIGGER stranger_words_note;
 DROP TRIGGER stranger_words_note_changed;
 DROP TABLE stranger_words;
 
--- The steps that bring words of the web, as Score, the coding programs and Hermes name them.
-CREATE VIEW web_steps AS
-  SELECT run_id FROM tool_calls
-  WHERE tool IN ('web_fetch', 'web_search', 'browser', 'WebFetch', 'WebSearch', 'web_extract') OR tool LIKE 'browser!_%' ESCAPE '!';
+-- The steps of every engine that bring words from outside, by the names Score, the coding programs and Hermes give them. What Score
+-- can't place counts as an answer of strangers, as any connector's does (`mcp__gmail__get_thread`, Codex: `gmail.get_thread`).
+-- `by_score`: a command of Score's own agents, which the gate reads word by word before it runs.
+CREATE VIEW outside_steps AS
+SELECT run_id, seq, by_score, CASE
+    WHEN name IN ('web_fetch', 'web_search', 'browser', 'webfetch', 'websearch', 'web_extract') OR name GLOB 'browser_*' THEN 'web'
+    WHEN name IN ('terminal', 'bash', 'powershell') THEN CASE
+      WHEN said GLOB '*[^a-z0-9_.-]curl *' OR said GLOB '*[^a-z0-9_.-]wget *' OR said GLOB '*[^a-z0-9_.-]gh [a-z-]*'
+        OR said GLOB '*[^a-z0-9_.-]git clone *' OR said GLOB '*[^a-z0-9_.-]git fetch*' OR said GLOB '*[^a-z0-9_.-]git pull*'
+        OR said GLOB '*[^a-z0-9_.-]git -* clone *' OR said GLOB '*[^a-z0-9_.-]git -* fetch*' OR said GLOB '*[^a-z0-9_.-]git -* pull*'
+      THEN 'web' END
+    WHEN name = 'execute_code' THEN CASE WHEN said GLOB '*http://*' OR said GLOB '*https://*' THEN 'web' END
+    -- Its connectors mark their chat themselves, when they are asked and not when they are thought of.
+    WHEN runtime = 'score' THEN NULL
+    WHEN name GLOB 'mcp__score__*' AND name NOT GLOB '*.*' THEN NULL
+    WHEN name GLOB 'score.*' AND runtime NOT IN ('hermes') THEN NULL
+    WHEN name GLOB 'kanban_*' THEN NULL
+    WHEN name IN (
+      'read', 'read_file', 'notebookread', 'ls', 'glob', 'grep', 'search_files', 'lsp',
+      'write', 'write_file', 'edit', 'edit_file', 'multiedit', 'notebookedit', 'patch',
+      'bashoutput', 'killshell', 'killbash', 'process', 'monitor',
+      'agent', 'task', 'taskcreate', 'taskget', 'tasklist', 'taskoutput', 'taskstop', 'taskupdate', 'delegate_task', 'advisor',
+      'todo', 'todowrite', 'memory', 'session_search', 'askuserquestion', 'clarify', 'enterplanmode', 'exitplanmode',
+      'enterworktree', 'exitworktree', 'structuredoutput', 'toolsearch', 'slashcommand', 'cronjob', 'vault_unlock',
+      'skill', 'skill_view', 'skills_list', 'skill_manage', 'image_generate', 'text_to_speech', 'vision_analyze'
+    ) THEN NULL
+    ELSE 'strangers' END AS source
+FROM (
+  SELECT t.run_id, t.seq, lower(t.tool) AS name, ' ' || lower(COALESCE(t.preview, '')) || ' ' AS said,
+    COALESCE(r.runtime, '') AS runtime, COALESCE(r.runtime, '') = 'score' AND t.tool = 'terminal' AS by_score
+  FROM tool_calls t LEFT JOIN runs r ON r.id = t.run_id
+);
 -- What was read until now. A connector without a sign-in counts from now on, also for what it answered before.
 INSERT INTO outside_words (kind, id, source)
-  SELECT DISTINCT 'job', m.job_id, 'web' FROM web_steps w JOIN message_runs m ON m.run_id = w.run_id WHERE m.job_id IS NOT NULL
-  UNION SELECT 'job', s.job_id, 'web' FROM web_steps w JOIN runs r ON r.id = w.run_id
-    JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
+  SELECT DISTINCT 'job', m.job_id, w.source FROM outside_steps w JOIN message_runs m ON m.run_id = w.run_id
+    WHERE w.source IS NOT NULL AND m.job_id IS NOT NULL
+  UNION SELECT 'job', s.job_id, w.source FROM outside_steps w JOIN runs r ON r.id = w.run_id
+    JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id WHERE w.source IS NOT NULL
   UNION SELECT 'job', job_id, 'web' FROM passed_tasks WHERE web = 1
   UNION SELECT 'job', s.job_id, 'strangers' FROM score_tool_runs t JOIN runs r ON r.id = t.run_id
     JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id WHERE t.tool = 'mcp'
   ON CONFLICT DO NOTHING;
+-- What a task left in such a chat until now, for the tasks after it and for whoever is told of it.
+INSERT INTO outside_words (kind, id, source)
+  SELECT 'task', t.id, w.source FROM score_tasks t JOIN outside_words w ON w.kind = 'job' AND w.id = t.job_id WHERE t.note IS NOT NULL
+  ON CONFLICT DO NOTHING;
 ALTER TABLE passed_tasks DROP COLUMN web;
 
 -- A step is stored before its tool runs, so a chat is marked before any word can arrive. A helper's steps stand in the run it works for.
-CREATE TRIGGER outside_words_web AFTER INSERT ON tool_calls
-WHEN NEW.tool IN ('web_fetch', 'web_search', 'browser', 'WebFetch', 'WebSearch', 'web_extract') OR NEW.tool LIKE 'browser!_%' ESCAPE '!'
+CREATE TRIGGER outside_words_step AFTER INSERT ON tool_calls
 BEGIN
   INSERT INTO outside_words (kind, id, source)
-  SELECT 'job', m.job_id, 'web' FROM message_runs m WHERE m.run_id = NEW.run_id AND m.job_id IS NOT NULL
-  UNION SELECT 'job', s.job_id, 'web' FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
-    WHERE r.id = NEW.run_id
+  SELECT 'job', j.job_id, w.source FROM outside_steps w JOIN (
+    SELECT m.job_id FROM message_runs m WHERE m.run_id = NEW.run_id AND m.job_id IS NOT NULL
+    UNION SELECT s.job_id FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
+      WHERE r.id = NEW.run_id
+  ) j WHERE w.run_id = NEW.run_id AND w.seq = NEW.seq AND w.source IS NOT NULL AND w.by_score = 0
   ON CONFLICT DO NOTHING;
 END;
 -- A program's run may be tied to its turn after its first step.
-CREATE TRIGGER outside_words_web_turn AFTER UPDATE OF run_id, job_id ON message_runs
-WHEN NEW.run_id IS NOT NULL AND NEW.job_id IS NOT NULL AND EXISTS (SELECT 1 FROM web_steps WHERE run_id = NEW.run_id)
-BEGIN INSERT INTO outside_words (kind, id, source) VALUES ('job', NEW.job_id, 'web') ON CONFLICT DO NOTHING; END;
+CREATE TRIGGER outside_words_step_turn AFTER UPDATE OF run_id, job_id ON message_runs
+WHEN NEW.run_id IS NOT NULL AND NEW.job_id IS NOT NULL
+BEGIN
+  INSERT INTO outside_words (kind, id, source)
+  SELECT DISTINCT 'job', NEW.job_id, w.source FROM outside_steps w
+  WHERE w.run_id = NEW.run_id AND w.source IS NOT NULL AND w.by_score = 0
+  ON CONFLICT DO NOTHING;
+END;
 
 -- A mark goes with what it is on. A note's stays with its path: a note that comes back there may hold the same words.
 CREATE TRIGGER outside_words_of_job AFTER DELETE ON jobs

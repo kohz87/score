@@ -1,6 +1,6 @@
 /* Settings › Rules: what the main agent may do (RT.U5-1), one line for each kind of action. */
 [data-ui='bold'] .bold-main-rules-lead {
-  margin: var(--s2) 0;
+  margin: var(--s2) 0 var(--s4);
 }
 
 [data-ui='bold'] .bold-main-rule + .bold-main-rule {

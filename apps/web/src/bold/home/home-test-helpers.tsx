@@ -47,6 +47,7 @@ export const server = {
   home: {} as HomeResponse,
   /** What `/api/home/rules` keeps, and the password it takes. */
   rules: DEFAULT_ACTION_RULES as ActionRules,
+  rulesFail: false,
   password: 'right' as string | null,
   posts: [] as Post[],
   /** Answers the next posts with this status instead. */
@@ -93,6 +94,7 @@ function answer(path: string, init?: RequestInit): object | null {
   ]
   if (path === '/api/home') return { ...server.home, asOfSeq: seq }
   if (path === '/api/home/rules') {
+    if (server.rulesFail) throw new Error('Not reachable')
     const agentId = server.home.main?.agentId
     return { asOfSeq: seq, main: agentId ? { agentId, rules: server.rules } : null }
   }
@@ -131,7 +133,12 @@ beforeEach(() => {
   window.localStorage.clear()
   window.localStorage.setItem('score.bold.first-run.done', '1')
   Object.assign(server, { home: mainIs('lead'), posts: [], refuse: 0, tasks: [], homeAfter: null })
-  Object.assign(server, { detail: null, actions: [], rules: DEFAULT_ACTION_RULES })
+  Object.assign(server, {
+    detail: null,
+    actions: [],
+    rules: DEFAULT_ACTION_RULES,
+    rulesFail: false,
+  })
   server.directs = ['lead', 'builder'].map(direct)
   vi.stubGlobal('matchMedia', (query: string) => ({
     ...{ matches: false, media: query, addEventListener() {}, removeEventListener() {} },

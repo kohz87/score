@@ -30,6 +30,7 @@ const op = fc.oneof(
       times: fc.constantFrom(1, 1, 2, 12),
     }),
   },
+  { weight: 4, arbitrary: fc.record({ do: of('make'), to: fc.constantFrom(...TEAM) }) },
   { weight: 2, arbitrary: fc.record({ do: of('web'), i: nth }) },
   { weight: 2, arbitrary: fc.record({ do: of('mail'), i: nth }) },
   { weight: 12, arbitrary: fc.record({ do: of('end'), i: nth, good: fc.boolean() }) },
@@ -50,6 +51,8 @@ const met = {
   limited: 0,
   byRule: 0,
   never: 0,
+  made: 0,
+  madeHeld: 0,
 }
 
 test('after words from outside only the person starts what is given out; before them it starts by itself', async () => {
@@ -147,6 +150,27 @@ test('after words from outside only the person starts what is given out; before 
             const giver = one.home ? w.leads() : turn
             for (let n = 0; giver && n < one.times; n += 1)
                 await giveOut(giver, { title: 'Look', agentId: one.to, ...(one.room ? { roomId: one.room } : {}) }) // prettier-ignore
+          } else if (one.do === 'make') {
+            const maker = w.active().find((one) => one.agentId === 'lead' && turnRow(one).job !== w.home.jobId) // prettier-ignore
+            if (maker) {
+              const { job } = turnRow(maker)
+              // For this moment the chat's ordinary talk is a job that it leads.
+              const leads = (yes: boolean) =>
+                sqlite.prepare("UPDATE jobs SET is_default = ?, state = 'open' WHERE id = ?").run(yes ? 0 : 1, job) // prettier-ignore
+              leads(true)
+              const made = await w.make(maker, { title: 'Look', assignee: one.to })
+              leads(false)
+              if (made === 'rate_limited') expect(given.size).toBeGreaterThanOrEqual(20)
+              else if (typeof made === 'string')
+                expect([made, isMain, rule]).toEqual(['rule_never', true, 'never'])
+              else {
+                const held = isMain && (rule === 'ask' || outside.has(job))
+                expect(made.startsByItself).toBe(!held)
+                // Nobody counts these against a message of the person.
+                given.set(made.id, { held, chain: made.id })
+                met[held ? 'madeHeld' : 'made'] += 1
+              }
+            }
           } else if (one.do === 'web' && turn) {
             // As the engine stores a step: before the tool runs.
             sqlite

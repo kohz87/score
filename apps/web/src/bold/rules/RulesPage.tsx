@@ -14,7 +14,11 @@ export function RulesPage({ agents }: { agents: AgentSummary[] }) {
     <>
       {main && <h2 id="settings-rules">Rules</h2>}
       {status === 'error' && !data && (
-        <LoadProblem error={error} what="the rules of your main agent" />
+        <LoadProblem
+          error={error}
+          what="the rules of your main agent"
+          onRetry={() => void again()}
+        />
       )}
       {main && (
         <MainAgentRules

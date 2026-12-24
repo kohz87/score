@@ -6,8 +6,8 @@ import { z } from 'zod'
 // trigger could. `web`: pages and searches (R3-13h). What an agent wants to remember after them is a suggestion. After either,
 // what the main agent gives out waits for the person. What counts is where the words came from, not which job asks: whatever
 // they went into is marked (`outside_words`), and whoever reads something marked is marked too. What the database can see for
-// itself (steps of the web, tasks, shared messages, pins, notes that move) its triggers mark (migration 0153); the rest is
-// marked here, by the connector's tool and by Score's own tools.
+// itself (steps of the web and of connectors in other programs, tasks, shared messages, pins, notes that move) its triggers mark (migration 0153); the rest is
+// marked here, by the connector's tool, by the gate (commands such as curl) and by Score's own tools.
 
 /** What words can stand in. A job is its whole chat: its asks, hand-offs and helpers, and all steps of a workflow, are in it. */
 export type StrangerKind = 'job' | 'task' | 'note' | 'board' | 'app'
@@ -30,7 +30,7 @@ function jobsOf(sqlite: DatabaseSync, who: Reached): string[] {
       ? sqlite
           .prepare(
             `SELECT s.job_id AS id FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
-             WHERE r.id = ?`,
+             WHERE r.id = ?1 UNION SELECT job_id FROM message_runs WHERE run_id = ?1 AND job_id IS NOT NULL`,
           )
           .all(who.runId)
       : sqlite
@@ -79,6 +79,11 @@ export const outsideReached = (sqlite: DatabaseSync, who: Reached): boolean =>
 /** These words reach it now. Noted before the connector is asked, so that no answer can arrive without it. */
 export function noteStrangers(sqlite: DatabaseSync, who: Reached): void {
   for (const id of jobsOf(sqlite, who)) markStrangers(sqlite, { kind: 'job', id })
+}
+
+/** The same for words of the web: before a command that brings some. */
+export function noteWeb(sqlite: DatabaseSync, who: Reached): void {
+  for (const id of jobsOf(sqlite, who)) mark(sqlite, { kind: 'job', id }, ['web'])
 }
 
 /** It is about to write there: what it knows goes with it. In the transaction of the write. */

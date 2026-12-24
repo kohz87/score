@@ -3819,13 +3819,14 @@ after 12 hours at the latest. Where the command may run files that the agent can
   requests take no Idempotency-Key: their answers aren't kept.
 - Another `url`, a token of its own or `DELETE` ends the sign-in. Ending one revokes its tokens where the service allows it.
 - While a connector waits for a person its tools answer an agent with "Sign in again", and no card is made. A chat in which an agent
-  used any connector, signed in to or not, or a program of this computer, takes no new memory: what it says is text of strangers.
+  used any connector, signed in to or not, or a program of this computer, takes no new memory: what it says is text of strangers. For agents of
+  other engines the name of the step tells it; a step Score can't place counts too, Score's own tools don't.
 - **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
   and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
   agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused (in the main agent's Home chat they become a suggestion that the person decides), and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
   marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
   own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
-- **Words of the web** go the same ways. A chat they reached, also through a note, a chat, a task or a board, makes of `remember` and `forget` a
+- **Words of the web** go the same ways: pages, searches, and what a command such as curl, `git clone` or `gh` fetches (not an install). A chat they reached, also through a note, a chat, a task or a board, makes of `remember` and `forget` a
   suggestion for the person, and lets the main agent start nothing by itself (section 31).
 - `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
   servers are used at `/mcp/v1self`. Score lets no agent send mail: tools of Google's two servers whose name says send, reply or
@@ -4240,9 +4241,13 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
   - A rule only narrows. What section 23 and 24 refuse or ask stays refused or asked with `do`; `never` wins over every allowance; `ask` asks each
     time, and for all kinds but `read` and `draft` the card has no "for this job". `do` for `meeting`, `send`, `publish`, `delete` and `buy` takes the
     security password. Setting a rule ends what the agent was allowed "for this job". The rules are read again when a call begins.
-  - The kind comes from the tool and its arguments. A call that can't be placed asks; one that moves money or changes a password is refused.
+  - The kind comes from the tool, its arguments and, for a command, the programs it names. It is `read` only when that is sure; of several kinds the
+    strictest counts. A call that can't be placed asks, and while `buy` or `delete` is `never` its card has no "for this job". One that moves money
+    or changes a password is refused.
+  - In a sandbox the ordinary work of a project (tests, builds, scripts, installs, deleting inside its own folder) is `draft`. After words from
+    outside its programs ask when they have a network, and "for this job" then covers the program with what it is told to do (`npm test`).
   - `give`: with `ask` the task is made `todo` and waits like one after words from outside, with `byRule`; with `never`, `tasks.give` and
-    `tasks.create` answer `403 rule_never`. A mention of another agent hands nothing on unless the rule is `do`.
+    `tasks.create` answer `403 rule_never`. After words from outside `tasks.create` starts nothing by itself either, also in a job it leads. A mention of another agent hands nothing on unless the rule is `do`.
 - **After words from outside it waits**, whatever the rule says. Once words of the web or of strangers (mail, events, whatever they went into) have reached this chat, the
   task is made `todo` and only the person starts it, by `start` of section 6 with `seen`. That holds for the whole chat from then on, as for
   memory, also when such words came with the result of earlier work. It is asked in the transaction that makes the task, and the tool's answer

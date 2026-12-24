@@ -41,10 +41,14 @@ test('a stricter rule counts at once; what reaches others takes the password fir
   expect(chosen('send')).toEqual(['Ask me'])
   expect(puts()).toHaveLength(1)
   fireEvent.change(asks()!, { target: { value: 'wrong' } })
+  // As a real press does; it is off while the answer is on its way.
+  screen.getByRole('button', { name: 'Let it do this' }).focus()
   fireEvent.click(screen.getByRole('button', { name: 'Let it do this' }))
   expect((await within(one).findByRole('alert')).textContent).not.toBe('')
   expect(chosen('send')).toEqual(['Ask me'])
   expect(asks()!.value).toBe('')
+  // Whoever uses the keyboard goes on typing.
+  await waitFor(() => expect(document.activeElement).toBe(asks()))
 
   fireEvent.change(asks()!, { target: { value: 'right' } })
   fireEvent.click(screen.getByRole('button', { name: 'Let it do this' }))
@@ -81,3 +85,14 @@ test('another window’s rule shows here, and with another main agent its own ru
   await waitFor(() => expect(screen.queryByRole('region', { name: /may do$/ })).toBeNull())
   expect(await screen.findByRole('heading', { name: 'Rules' })).toBeDefined()
 })
+
+test('rules that couldn’t be loaded can be asked for again', async () => {
+  server.rulesFail = true
+  openApp('/b/settings/rules')
+  const problem = await screen.findByText(/the rules of your main agent/, {}, { timeout: 10_000 })
+  expect(screen.queryByRole('region', { name: 'What lead may do' })).toBeNull()
+  server.rulesFail = false
+  fireEvent.click(within(problem).getByRole('button', { name: 'Try again' }))
+  await card()
+  expect(screen.queryByText(/the rules of your main agent/)).toBeNull()
+}, 20_000)
