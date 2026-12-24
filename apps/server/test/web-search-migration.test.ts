@@ -33,7 +33,7 @@ test('calls of an older database are kept, and only a search that went well has 
   migrate(db, migrationDir)
 
   expect(sqlite.prepare('SELECT * FROM model_calls ORDER BY n').all()).toEqual(
-    before.map((row) => ({ ...row, searches: null })),
+    before.map((row) => ({ ...row, searches: null, service: null })),
   )
   expect(names()).toEqual(parts)
   expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])

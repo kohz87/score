@@ -1,7 +1,8 @@
-import { COMPACT_KEEP_RECENT_DEFAULT } from '@score/contract'
+import { COMPACT_KEEP_RECENT_DEFAULT, type WebSearchServiceId } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { appendRunMessage, noteRunProgress } from '../../domain/message-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
+import { serviceCost } from '../../domain/prices/search-fee.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -25,13 +26,20 @@ export interface RunRef extends SessionKey {
   turnId: string
 }
 /** What a web search pays with: a call of the run like the model's own, under the same limits. */
-export interface PaidSearches extends Pick<TurnStore, 'spend' | 'beginCall' | 'endCall'> {
-  /** The `ok` row with its searches, and the run's totals. */
-  commitSearch(n: number, used: { usage: Usage | null; searches: number }): Promise<void>
+export interface PaidSearches extends Pick<TurnStore, 'spend' | 'endCall'> {
+  /** The same as for a call to a model, or a search service instead of one. */
+  beginCall(target: ModelTarget | ServiceTarget, purpose?: CallPurpose): Promise<number>
+  /** The `ok` row with its searches, and the run's totals. `credits`: of a service, whose call is one search. */
+  commitSearch(n: number, used: SearchUse): Promise<void>
 }
+export type CallPurpose = 'turn' | 'compact' | 'search'
+export interface ServiceTarget {
+  service: WebSearchServiceId
+}
+export type SearchUse = { usage: Usage | null; searches: number } | { credits: number | null }
 
 /** The loop's store, what the tools of the turn write, and `close`: the engine calls it when the turn is over. */
-export interface ClosableTurnStore extends TurnStore, PaidSearches {
+export interface ClosableTurnStore extends Omit<TurnStore, 'beginCall'>, PaidSearches {
   /** It throws when the run is over: then the tool must not run. */
   toolStarted(call: AskedCall, checked: CheckedCall): Promise<void>
   /** The result, once per call. `callId`: the vendor's. It throws when the run is over: then nothing was stored. */
@@ -61,7 +69,7 @@ export function createTurnStore(
   run: RunRef,
 ): ClosableTurnStore {
   const { db, ingest, clock } = deps
-  const targets = new Map<number, ModelTarget>()
+  const targets = new Map<number, ModelTarget | ServiceTarget>()
   const waiting: Waiting = { text: '', thinking: '', thinkingStored: 0, thought: false }
   const timer = new AbortController()
   let observations = 0
@@ -150,12 +158,22 @@ export function createTurnStore(
   }
 
   /** The row of a call that ended well. `searches`: only of a web search. */
-  const settled = (n: number, used: Usage | null, searches?: number) => {
+  const settled = (
+    n: number,
+    {
+      usage: used,
+      searches,
+      credits = null,
+    }: { usage: Usage | null; searches?: number; credits?: number | null },
+  ) => {
     const target = targets.get(n)
     if (!target) throw new Error(`Call ${n} was never begun`)
     const usage = wholeUsage(used)
     // Before the transaction: a price is read from the database too.
-    const cost = costOf(deps, target, usage, searches)
+    const cost =
+      'service' in target
+        ? serviceCost(target.service, credits)
+        : costOf(deps, target, usage, searches)
     const settle = (sqlite: DatabaseSync, now: string): boolean =>
       sqlite
         .prepare(
@@ -178,7 +196,7 @@ export function createTurnStore(
           run.runId,
           n,
         ).changes !== 0
-    return { target, settle }
+    return { model: 'service' in target ? null : target.model, settle }
   }
 
   return {
@@ -202,16 +220,20 @@ export function createTurnStore(
           .get(run.runId) as { n: number }
         sqlite
           .prepare(
-            `INSERT INTO model_calls (run_id, n, purpose, provider_id, model, outcome, started_at)
-             VALUES (?, ?, ?, ?, ?, 'started', ?)`,
+            `INSERT INTO model_calls
+               (run_id, n, purpose, provider_id, model, service, outcome, started_at, cost_usd, cost_kind)
+             VALUES (?, ?, ?, ?, ?, ?, 'started', ?, ?, ?)`,
           )
           .run(
-            run.runId,
-            next.n,
-            purpose,
-            target.providerId,
-            target.model,
+            ...[run.runId, next.n, purpose],
+            ...('service' in target
+              ? [null, null, target.service]
+              : [target.providerId, target.model, null]),
             new Date(clock.now()).toISOString(),
+            // SearXNG is free however the call ends, also when Score itself ends in the middle of it.
+            ...('service' in target && target.service === 'searxng'
+              ? [0, 'estimated']
+              : [null, 'unknown']),
           )
         return next.n
       })
@@ -241,7 +263,7 @@ export function createTurnStore(
     async commitStep(n, step) {
       assertOpen()
       await flush(true)
-      const { target, settle } = settled(n, step.usage)
+      const { model, settle } = settled(n, { usage: step.usage })
       await observe((sqlite, now) => {
         if (!settle(sqlite, now)) return []
         // A reply that reached its length limit may stop in the middle of a key.
@@ -250,13 +272,16 @@ export function createTurnStore(
         if (text.trim() || calls.length > 0)
           addEntry(sqlite, { ...run, role: 'assistant', text, step: n, calls }, now)
         // The model that answered: after a fallback it isn't the one the turn began with.
-        setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model: target.model })
+        setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model })
         return [runDraft(sqlite, run.runId)]
       })
     },
-    async commitSearch(n, { usage, searches }) {
+    async commitSearch(n, used) {
       assertOpen()
-      const { settle } = settled(n, usage, searches)
+      const { settle } = settled(
+        n,
+        'credits' in used ? { ...used, usage: null, searches: 1 } : used,
+      )
       await observe((sqlite, now) => {
         if (!settle(sqlite, now)) return []
         setRun(sqlite, run.runId, now, totalsOf(sqlite, run.runId))

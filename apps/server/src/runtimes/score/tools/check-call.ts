@@ -1,3 +1,4 @@
+import type { WebSearchServiceId } from '@score/contract'
 import { z } from 'zod'
 import { plain } from './plain.ts'
 import { BROWSER_ARGUMENTS, browserCall, isBrowserTool } from './browser-call.ts'
@@ -66,7 +67,10 @@ export const WEB_SEARCH_ARGUMENTS = z.strictObject({
   need: words(SEARCH_NEED_MAX_BYTES),
 })
 /** Where the words of a search go now, or why it is off. */
-export type SearchPlace = { providerId: string; origin: string } | { problem: string }
+export type SearchPlace =
+  | { providerId: string; origin: string }
+  | { service: WebSearchServiceId; origin: string }
+  | { problem: string }
 
 const isBuiltIn = (name: string): name is BuiltIn['tool'] => Object.hasOwn(BUILT_IN_ARGUMENTS, name)
 
@@ -128,8 +132,11 @@ export function checkCall(
     if (!checked.success) return { ok: false, text: firstRule(checked.error) }
     if (!search || 'problem' in search)
       return { ok: false, text: search?.problem ?? 'Web search is off.' }
-    const { providerId, origin } = search
-    return { ok: true, call: { tool, ...checked.data, providerId, origin } }
+    const { query, need } = checked.data
+    const { origin } = search
+    return 'service' in search
+      ? { ok: true, call: { tool, query, service: search.service, origin } }
+      : { ok: true, call: { tool, query, need, providerId: search.providerId, origin } }
   }
   if (size > ARGUMENTS_MAX_BYTES)
     return { ok: false, text: `The arguments must be at most ${ARGUMENTS_MAX_BYTES} bytes long.` }

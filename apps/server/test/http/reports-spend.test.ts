@@ -262,6 +262,14 @@ test('spend by model: the calls of Score agents and the questions of apps, and t
   callOf(run, 1, 'example-large', 0.5)
   callOf(run, 2, 'example-small', 0.25)
   callOf(run, 3, 'example-small', null)
+  // A search service knows no model, so it stands there under its own name (RT.R3-14).
+  addRun('scout', 'score', 0.024, '08:05')
+  env.db.sqlite
+    .prepare(
+      `INSERT INTO model_calls (run_id, n, purpose, service, outcome, cost_usd, cost_kind, searches, started_at)
+       VALUES (?, 1, 'search', 'tavily', 'ok', 0.024, 'estimated', 1, '2026-03-10T08:05:00.000Z')`,
+    )
+    .run(`run-${n - 1}`)
   // A run whose cost isn't in the spend: its calls aren't either.
   addRun('scout', 'score', null, '08:10')
   callOf(`run-${n - 1}`, 1, 'example-large', 9)
@@ -279,6 +287,9 @@ test('spend by model: the calls of Score agents and the questions of apps, and t
     { model: 'example-small', spendUsd: 1.25 },
     { model: 'example-large', spendUsd: 0.5 },
   ])
+  expect(byModel).toContainEqual({
+    ...{ model: 'Tavily (web search)', spendUsd: 0.024, estimated: true },
+  })
   expect(byModel!.at(-1)).toMatchObject({ model: null })
   expect(byModel!.reduce((sum, row) => sum + row.spendUsd, 0)).toBeCloseTo(totals.spendUsd!, 5)
 })

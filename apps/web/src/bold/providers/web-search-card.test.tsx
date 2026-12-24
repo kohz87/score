@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import { WebSearchSwitch } from '../agent-page/WebSearchSwitch.tsx'
 import { agents, disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
-import { refusal, serve } from './providers-test-utils.tsx'
+import { refusal, serve, services } from './providers-test-utils.tsx'
 import { WebSearchCard } from './WebSearchCard.tsx'
 
 // "Web search" in Settings › Connections and on an agent's page (RT.R3-13).
@@ -15,7 +15,7 @@ afterEach(() => {
 const cent = 'About 1 cent for each search, plus the model.'
 const connection = (id: string) => ({ id, label: `My ${id}`, cost: cent })
 const setting = (over: Partial<WebSearchSetting> = {}): WebSearchSetting => ({
-  ...{ choice: { use: 'auto' }, now: null, model: null, connections: [] },
+  ...{ choice: { use: 'auto' }, now: null, model: null, connections: [], services: services() },
   ...over,
 })
 const one = connection('anthropic')
