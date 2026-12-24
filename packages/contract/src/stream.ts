@@ -12,6 +12,7 @@ import { GlobalFenceSchema, OrchestrationSummarySchema } from './orchestration.t
 import { WorkflowRunSummarySchema } from './workflows.ts'
 import { LookChangedSchema } from './themes.ts'
 import { AppDataChangedSchema, AppUpsertedSchema } from './apps.ts'
+import { ConnectorUpdatedSchema } from './connector-sign-in.ts'
 import { CodeFolderChangedSchema, CodeThingChangedSchema } from './code.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
@@ -227,6 +228,11 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   StreamEnvelopeSchema.extend({
     type: z.literal('line-comment.upserted'),
     data: CodeThingChangedSchema,
+  }),
+  // Connectors (RT.R3-10, section 24).
+  StreamEnvelopeSchema.extend({
+    type: z.literal('connector.updated'),
+    data: ConnectorUpdatedSchema,
   }),
 ])
 export type StreamEvent = z.infer<typeof StreamEventSchema>

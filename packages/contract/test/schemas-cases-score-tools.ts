@@ -19,6 +19,32 @@ const server = {
   agentIds: ['builder'],
   tools: [tool],
 }
+const signIn = {
+  ...{
+    state: 'again',
+    group: 'example',
+    with: 'service',
+    host: 'service.example',
+    typesClient: true,
+  },
+  ...{
+    clientId: 'example-client',
+    clientKept: true,
+    rights: [],
+    since: '2026-12-24T08:00:00.000Z',
+  },
+  ...{
+    elsewhere: true,
+    wider: 'https://service.example/',
+    trouble: null,
+    stillCovers: ['gmail.read'],
+  },
+}
+const typedClient = {
+  clientId: 'example-client',
+  clientSecret: 'made-up-secret',
+  password: 'example',
+}
 const create = {
   id: 'example',
   label: 'Example',
@@ -85,7 +111,32 @@ export const scoreToolCases = [
   ['McpToolLevelSchema', 'run', 'always'],
   ['McpToolSchema', tool, { ...tool, digest: 'short' }],
   ['McpServerSchema', server, { ...server, url: 'file:///etc/example' }],
-  ['McpServersResponseSchema', { items: [server] }, { items: [create] }],
+  ['ConnectorSignInSchema', signIn, { ...signIn, rights: ['gmail.send'] }],
+  ['GoogleRightSchema', 'gmail.read', 'gmail.send'],
+  [
+    'StartSignInRequestSchema',
+    typedClient,
+    { clientSecret: 'made-up-secret', password: 'example' },
+  ],
+  [
+    'StartGoogleSignInRequestSchema',
+    { ...typedClient, rights: ['gmail.read', 'calendar.read'] },
+    { ...typedClient, rights: [] },
+  ],
+  [
+    'StartSignInResponseSchema',
+    { address: 'https://service.example/authorize?a=b' },
+    { address: 'javascript:alert(1)' },
+  ],
+  [
+    'FinishSignInRequestSchema',
+    { state: 'a'.repeat(43), code: 'made-up' },
+    { state: 'short', code: 'made-up' },
+  ],
+  ['FinishSignInResponseSchema', { ids: ['example'] }, { ids: [] }],
+  ['SignOutRequestSchema', {}, { all: true }],
+  ['ConnectorUpdatedSchema', { id: 'example' }, { id: '' }],
+  ['McpServersResponseSchema', { items: [server, { ...server, signIn }] }, { items: [create] }],
   ['CreateMcpServerRequestSchema', create, { ...create, auth: 'none' }],
   ['PatchMcpServerRequestSchema', { label: 'Mine' }, { password: 'example' }],
   ['TestMcpServerRequestSchema', {}, { url: 'https://tools.example' }],

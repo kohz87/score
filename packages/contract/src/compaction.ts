@@ -44,6 +44,8 @@ export const SessionCompactedSchema = z.object({
   after: SessionSizeSchema.nullable(),
   /** PLAN 8.2: the Knowledge note the summary was saved as; null when none was written (off, no summary, or the vault refused). */
   memoryNote: z.string().nullable().default(null),
+  /** RT.R3-10: no note was saved because the conversation holds text of strangers (mail, events). */
+  memoryHeld: z.boolean().optional(),
 })
 export type SessionCompacted = z.infer<typeof SessionCompactedSchema>
 

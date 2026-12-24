@@ -1,4 +1,3 @@
-import type { CodeAsk } from '@score/contract'
 import { useMemo, useState } from 'react'
 import type { PinCardMeta } from '../room/PinCards.tsx'
 import type { NeedsSection } from './needs-model.ts'
@@ -52,9 +51,9 @@ export function sectionAt(section: NeedsSection, cards: readonly PinCardMeta[]):
     ...section.runJobs.map((item) => item.updatedAt),
     ...cards.filter((card) => section.keys.includes(card.key)).map((card) => card.since),
   ]
-  return times.reduce((latest, at) => (at > latest ? at : latest), '')
+  return latestOf(times)
 }
 
-/** The same for what waits in Code. */
-export const asksAt = (asks: readonly Pick<CodeAsk, 'at'>[]): string =>
-  asks.reduce((latest, { at }) => (at > latest ? at : latest), '')
+/** The same for what waits in Code, and for connectors. */
+export const latestOf = (times: readonly string[]): string =>
+  times.reduce((latest, at) => (at > latest ? at : latest), '')

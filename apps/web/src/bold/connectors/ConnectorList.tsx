@@ -12,7 +12,9 @@ import {
 } from './connector-model.ts'
 import { useConnectors, useKeepConnector } from './connector-queries.ts'
 import { ConnectorForm } from './ConnectorForm.tsx'
+import { GoogleSignIn } from './GoogleSignIn.tsx'
 import { HermesToolAdd } from './HermesToolAdd.tsx'
+import { googleMissing } from './sign-in-model.ts'
 
 export const StateChip = ({ state }: { state: ConnectorState }) => (
   <span className="bold-connector-state" data-tone={state.tone}>
@@ -38,7 +40,7 @@ export function ConnectorList({
   const servers = useConnectors()
   const hermes = useConnections()
   const keep = useKeepConnector()
-  const [adding, setAdding] = useState<'score' | 'hermes' | null>(null)
+  const [adding, setAdding] = useState<'score' | 'hermes' | 'google' | null>(null)
   const title = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
     if (focusTitle) title.current?.focus()
@@ -90,7 +92,8 @@ export function ConnectorList({
       <p className="bold-lede">
         Services and tools your agents can use. Open one to see its tools and choose who may use it.
       </p>
-      {adding !== null && (
+      {adding === 'google' && <GoogleSignIn servers={servers.data ?? []} onClose={close} />}
+      {adding !== null && adding !== 'google' && (
         <>
           <div className="seg bold-connector-for" role="group" aria-label="Which agents it is for">
             {(['score', 'hermes'] as const).map((kind) => (
@@ -131,6 +134,9 @@ export function ConnectorList({
           >
             <span aria-hidden="true">+</span> Add your own
           </button>
+          <button type="button" className="btn" onClick={() => setAdding('google')}>
+            Gmail and Google Calendar
+          </button>
         </div>
       )}
       {!empty && (
@@ -141,6 +147,19 @@ export function ConnectorList({
           {hermes.data?.toolServers.map((server) => (
             <HermesCard key={server.id} server={server} agents={agents} onOpen={onOpenHermes} />
           ))}
+          {servers.data &&
+            adding !== 'google' &&
+            googleMissing(servers.data).map(({ name, line }) => (
+              <Card
+                key={name}
+                name={name}
+                state={{ text: 'Not connected', tone: 'quiet' }}
+                line={line}
+                onOpen={() => setAdding('google')}
+              >
+                Sign in with Google
+              </Card>
+            ))}
         </div>
       )}
     </section>

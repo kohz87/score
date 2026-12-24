@@ -8,8 +8,8 @@ export { PinnedError, type PinnedErrorCode } from './pinned-error.ts'
 export type { ConnectTo, LookupAll, PinnedDeps, PinnedSocket, SecureOn } from './pinned-deps.ts'
 
 export interface PinnedRule {
-  /** `typed_local`: an address a person entered and marked as local. */
-  allow: 'public' | 'typed_local'
+  /** `typed_local`: an address a person entered and marked as local. `inside`: the same, and not a public one. */
+  allow: 'public' | 'typed_local' | 'inside'
   /** Scheme, host and port as the URL parser writes them; the port may be left out. Any other spelling is refused. */
   origin: string
   maxBytes: number
@@ -46,6 +46,7 @@ const ALLOWED: Record<PinnedRule['allow'], ReadonlySet<AddressKind>> = {
   public: new Set(['public']),
   // Not `link_local`: a cloud machine's credentials are handed out there, at more addresses than any list knows.
   typed_local: new Set(['public', 'loopback', 'private', 'shared']),
+  inside: new Set(['loopback', 'private', 'shared']),
 }
 const INSIDE_NAME = /(?:^|\.)(?:localhost|local|internal)$/
 

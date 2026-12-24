@@ -44,7 +44,7 @@ const gone = () => new HttpError(404, 'not_found', 'This app was deleted.')
 
 /** For the moment of the write itself. `newest`: the highest number there is. */
 function assertMayChange(sqlite: DatabaseSync, caller: Caller, id: string) {
-  assertMayWrite(sqlite, caller)
+  assertMayWrite(sqlite, caller, { kind: 'app', id })
   assertAgentAdmits(sqlite, caller.agentId)
   if (isDeletedApp(sqlite, id)) throw gone()
   if (!renewersOf(sqlite, renewedApp(sqlite, id)).includes(caller.agentId))

@@ -8,12 +8,15 @@ import { connectorState, toolsLine } from './connector-model.ts'
 import { StateChip } from './ConnectorList.tsx'
 import {
   useConnectorAgents,
+  useConnectors,
   useKeepConnector,
   useRemoveConnector,
   useTestConnector,
 } from './connector-queries.ts'
 import { ConnectorForm } from './ConnectorForm.tsx'
 import { ConnectorTools } from './ConnectorTools.tsx'
+import { SignInPanel } from './SignInPanel.tsx'
+import { sharedWith, waitsForPerson } from './sign-in-model.ts'
 
 const GONE = 'This connector is gone. It was removed somewhere else.'
 
@@ -31,6 +34,8 @@ export function ConnectorPage({
   const [open, setOpen] = useState<'change' | 'remove' | null>(null)
   const [notice, setNotice] = useState('')
   const keep = useKeepConnector()
+  const servers = useConnectors().data ?? [server]
+  const other = sharedWith(server, servers)
   const test = useTestConnector()
   const tick = useConnectorAgents()
   const remove = useRemoveConnector()
@@ -55,7 +60,12 @@ export function ConnectorPage({
             onClick={() => {
               setNotice('')
               test.mutate(server.id, {
-                onSuccess: (now) => setNotice(`It answered. ${toolsLine(now.tools)}.`),
+                onSuccess: (now) =>
+                  setNotice(
+                    waitsForPerson(now)
+                      ? 'It wants you to sign in.'
+                      : `It answered. ${toolsLine(now.tools)}.`,
+                  ),
               })
             }}
           >
@@ -85,11 +95,18 @@ export function ConnectorPage({
         <code>{server.url}</code>
         <span className="muted">
           {server.local ? 'On your own network · ' : ''}
-          {server.hasSecret ? 'Token stored' : 'No token'}
+          {server.signIn
+            ? waitsForPerson(server)
+              ? 'Not signed in'
+              : 'Signed in'
+            : server.hasSecret
+              ? 'Token stored'
+              : 'No token'}
         </span>
       </p>
       {notice && <p role="status">{notice}</p>}
       {test.isError && <p role="alert">{settingProblem(test.error, GONE).text}</p>}
+      {server.signIn && <SignInPanel key={server.signIn.state} server={server} servers={servers} />}
       {open === 'change' && (
         <ConnectorForm
           server={server}
@@ -108,7 +125,11 @@ export function ConnectorPage({
       {open === 'remove' && (
         <RemoveConfirm
           what={server.label}
-          text={`Removes ${server.label}, its token and its tools from Score’s own agents. Its ID can’t be used again.`}
+          text={
+            other
+              ? `Removes ${server.label} and its tools from Score’s own agents. The sign-in stays for ${other.label}, and still covers what you ticked for ${server.label}: to end that, choose “Sign in again with less” on the page of ${other.label}.`
+              : `Removes ${server.label}, its ${server.signIn ? 'sign-in' : 'token'} and its tools from Score’s own agents. Its ID can’t be used again.`
+          }
           pending={remove.isPending}
           error={remove.error}
           onCancel={() => {

@@ -30,6 +30,9 @@ export const toolsLine = (tools: readonly McpTool[]) => {
 export type ConnectorState = { text: string; tone: 'ok' | 'warn' | 'bad' | 'quiet' }
 /** The chip on a card. Score learns a server's tools only from a test, so a list means it answered then, not now. */
 export function connectorState(server: McpServer): ConnectorState {
+  if (server.signIn?.state === 'needed') return { text: 'Sign in', tone: 'warn' }
+  if (server.signIn?.state === 'again') return { text: 'Sign in again', tone: 'warn' }
+  if (server.signIn?.trouble) return { text: 'Sign-in refused', tone: 'warn' }
   const here = server.tools.filter((tool) => !tool.gone)
   if (here.length === 0) return { text: 'Not tested', tone: 'quiet' }
   const changed = here.some((tool) => tool.changed)

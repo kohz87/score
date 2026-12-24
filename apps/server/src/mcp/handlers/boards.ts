@@ -149,7 +149,7 @@ const change: OwnTool<{ board: string; changes: Wish[] }> = {
       boardId,
       { kind: 'agent', id: agentId },
       (sqlite) => {
-        assertMayWrite(sqlite, caller)
+        assertMayWrite(sqlite, caller, { kind: 'board', id: boardId })
         assertAgentAdmits(sqlite, agentId)
         const runId = runOf(sqlite, caller)
         const hand = handOf(boards!, agentId, runId)
