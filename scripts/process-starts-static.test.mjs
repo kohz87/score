@@ -25,7 +25,6 @@ const STARTS = {
   'runtimes/coding/pdeathsig-exec.ts': 'finds python for the helper above',
   'runtimes/coding/pidfd-signal.ts': 'signals a process by pidfd',
   'runtimes/coding/process-spawn.ts': 'a coding turn, with the program the locator gave',
-  'runtimes/coding/service-views.ts': 'usage and model listings, with the locator’s command',
   'runtimes/coding/supervisor-run.mjs': 'a supervised turn, with the program in its launch spec',
   'runtimes/coding/supervisor-watchdog.mjs': 'systemctl, to watch and stop a unit',
   'runtimes/coding/unit-systemd-types.ts': 'systemctl and systemd-run',
@@ -76,7 +75,7 @@ test('the pattern catches each way of starting a process', () => {
 // Every mention of an engine's program name, and every read of `.executable`, in all of the server, counted per file:
 // one more anywhere (a new spawn in a file already listed, too) fails until it is added here with its reason. `codex` is
 // also the runtime's id, which is why ordinary comparisons are listed.
-const NAME = /['"`/](?:claude|agy|codex)(?:\.exe)?['"`]/g
+const NAME = /['"`/](?:claude|codex)(?:\.exe)?['"`]/g
 const NAMED = {
   'domain/orchestration/executor-preflight.ts': [1, 'the codex runtime id, in a type'],
   'domain/orchestration/executor-workflow-preflight.ts': [1, 'the codex runtime id, in a type'],
@@ -86,7 +85,6 @@ const NAMED = {
   'engines/coding-engine.ts': [1, 'the codex engine’s name'],
   'engines/price-names.ts': [1, 'the codex runtime id: whose price list its models are in'],
   'engines/registry.ts': [1, 'the codex engine’s name'],
-  'runtimes/coding/antigravity.ts': [1, 'the Antigravity driver declares its program'],
   'runtimes/coding/claude-driver.ts': [1, 'the Claude Code driver declares its program'],
   'runtimes/coding/codex-driver.ts': [2, 'the Codex driver: its id and its program'],
   'runtimes/coding/native-exec.ts': [5, 'finds the native Codex binary behind its launcher'],
@@ -120,13 +118,13 @@ test('engine program names and `.executable` appear only where listed', () => {
 
 // What would start a CLI without the locator.
 const BY_NAME =
-  /\b(?:execFile|execFileSync|exec|execSync|spawn|spawnSync|fork)\(\s*['"`](?:[^'"`\s]*\/)?(?:claude|agy|codex)(?=['"`\s])/
+  /\b(?:execFile|execFileSync|exec|execSync|spawn|spawnSync|fork)\(\s*['"`](?:[^'"`\s]*\/)?(?:claude|codex)(?=['"`\s])/
 
 test('no file starts an engine by naming its program', () => {
   expect(sources.filter((file) => BY_NAME.test(file.text)).map((file) => file.rel)).toEqual([])
   for (const line of [
     "spawn('claude', args)",
-    'execFile("/usr/bin/agy", [])',
+    'execFile("/usr/bin/codex", [])',
     "exec('codex login')",
   ])
     expect(BY_NAME.test(line), line).toBe(true)
@@ -191,8 +189,7 @@ test('a turn of a coding program is started for a chat or a job’s step, and by
 test('Score’s own runtime, its model providers, checks and knowledge know nothing of the coding programs', () => {
   const own =
     /^(?:runtimes\/(?:score|check|confine)|model-providers|knowledge|memory|apps|mcp|code|boards)\//
-  const reach =
-    /from ['"][^'"]*runtimes\/coding\/(?!store\.ts)|['"`](?:claude-code|antigravity)['"`]/
+  const reach = /from ['"][^'"]*runtimes\/coding\/(?!store\.ts)|['"`]claude-code['"`]/
   expect(mentions(reach).filter((file) => own.test(file))).toEqual([])
   // The pattern sees what it is for.
   expect(mentions(reach)).toContain('engines/coding-engine.ts')
@@ -208,52 +205,4 @@ test('Score’s own runtime, its model providers, checks and knowledge know noth
       sources.some(({ rel }) => rel.startsWith(folder)),
       folder,
     ).toBe(true)
-})
-
-test('Antigravity’s own folder is named only where it is locked and where no agent may be, its keys nowhere', () => {
-  expect(mentions(/\.gemini\b/)).toEqual([
-    'runtimes/confine/antigravity.ts', // shown read-only inside the lock (RT.CC-4)
-    'workspace/policy.ts', // no workspace may be there
-  ])
-  expect(
-    mentions(/GOOGLE_APPLICATION_CREDENTIALS|oauth_creds|ANTIGRAVITY_(?:TOKEN|API_KEY)/),
-  ).toEqual([])
-})
-
-// RT.CC-4: Antigravity runs only inside Score's lock.
-test('no setting takes the lock away: the server never hands the runtime another one, and nothing names the bypass', () => {
-  expect(mentions(/\bLockDeps\b|\blockTurn\b/)).toEqual([
-    'runtimes/coding/service-launch.ts', // the only caller
-    'runtimes/coding/service-types.ts', // the type of what a test may hand in
-    'runtimes/coding/turn-lock.ts',
-  ])
-  const made = sources.filter((file) => /\bnew CodingRuntime\(/.test(file.text))
-  expect(made.map((file) => file.rel)).toEqual(['start-server.ts'])
-  expect(made[0].text).not.toMatch(/\block\s*[:,}]/)
-  expect(mentions(/dangerously-skip-permissions/)).not.toContain('runtimes/coding/antigravity.ts')
-  const text = (rel) => sources.find((file) => file.rel === rel).text
-  expect(text('runtimes/coding/turn-lock.ts').match(/process\.env\.?\w*/g)).toEqual([
-    'process.env.XDG_RUNTIME_DIR', // what the probe must find hidden
-  ])
-  expect(text('runtimes/coding/antigravity.ts')).toMatch(/^ {2}onlyLocked: true,$/m)
-})
-
-test('both ways a turn is started lie behind the one line that asks for the lock', () => {
-  // `unit.launch` and the fallback's `spawnCli` are called in one function, after its first statement.
-  expect(mentions(/\bspawnCli\b/).sort()).toEqual([
-    'runtimes/coding/process-spawn.ts',
-    'runtimes/coding/process.ts',
-    'runtimes/coding/service-launch.ts',
-    'runtimes/coding/service-types.ts', // its type
-    'runtimes/coding/sign-in.ts', // Codex' own sign-in, no turn
-  ])
-  expect(mentions(/\bunit\.launch\(/)).toEqual(['runtimes/coding/service-launch.ts'])
-  const { text } = sources.find((file) => file.rel === 'runtimes/coding/service-launch.ts')
-  const gate = text.indexOf('.onlyLocked && !command.open)')
-  const from = text.indexOf('protected async launchAttempt(')
-  expect(from).toBeGreaterThan(-1)
-  expect(gate).toBeGreaterThan(from)
-  const starts = [...text.matchAll(/\bunit\.launch\(|(?:\?\?|=)\s*spawnCli\b|\bspawnCli\)?\(/g)]
-  expect(starts).toHaveLength(2)
-  for (const { index } of starts) expect(index).toBeGreaterThan(gate)
 })

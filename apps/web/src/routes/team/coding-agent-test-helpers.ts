@@ -10,25 +10,17 @@ const runtime = (name: string, label: string, extra: object = {}) => ({
   quota: `${label} quota note.`,
   message: null,
   unverifiedPermissions: [],
-  warning: null,
   ...extra,
 })
-export const runtimes = [
-  runtime('claude-code', 'Claude Code'),
-  runtime('antigravity', 'Antigravity', {
-    unverifiedPermissions: ['full'],
-    warning:
-      'Antigravity can also browse the web, generate images, schedule work and run sub-agents.',
-  }),
-]
+export const runtimes = [runtime('claude-code', 'Claude Code'), runtime('codex', 'Codex')]
 const quota = {
   quota: {
-    runtime: 'antigravity',
+    runtime: 'codex',
     seenAt: '2026-10-11T00:00:00.000Z',
-    source: 'usage',
+    source: 'turn',
     windows: [
-      { name: '5 hours', group: 'Gemini Pro', usedPercent: 18, resetsAt: null },
-      { name: 'week', group: 'Gemini Pro', usedPercent: 36, resetsAt: null },
+      { name: '5 hours', usedPercent: 18, resetsAt: null },
+      { name: 'week', usedPercent: 36, resetsAt: null },
     ],
   },
 }

@@ -30,7 +30,6 @@ const held = {
   stepId: 's3',
   agentId: 'reviewer',
   window: '5 hours',
-  group: null,
   leftPercent: 6,
   resetsAt,
 }
@@ -57,7 +56,6 @@ function heldRun() {
     quotaHold: {
       agentId: 'reviewer',
       window: '5 hours',
-      group: null,
       leftPercent: 6,
       resetsAt,
       state: 'held',

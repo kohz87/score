@@ -11,7 +11,6 @@ import { isFenced } from './fence.ts'
 import { readWorkerPolicy } from './coding-policy.ts'
 import { recoveredOnly } from './admission.ts'
 import { quotaAdmits } from './quota-guard.ts'
-import { getCodingAgent } from '../../runtimes/coding/store.ts'
 import {
   activeStepCounts,
   addStored,
@@ -216,7 +215,7 @@ export const admissionMethods = {
       if ((counts.perAgent.get(step.agent_id) ?? 0) >= ORCH_CAPACITY.stepsPerAgent) continue
       // The quota guard (8.6): a coding agent below its floor takes no new step; the step is held and the person asked.
       // Missing or expired readings never hold; a step that already runs is never touched.
-      if (!quotaAdmits(ctx, this.options.codingFacts?.quota, o, step)) {
+      if (!quotaAdmits(ctx, o, step)) {
         this.wakeAtReset(ctx, o.id, step.id)
         continue
       }
@@ -307,24 +306,6 @@ export const admissionMethods = {
       counts.total++
       touch(ctx, o.id)
     }
-  },
-
-  /** Antigravity's quota is read from its CLI: refresh it (at most once a minute) when a queued step would use it. */
-  refreshQuota(this: OrchestratorRuntime): Promise<unknown> | undefined {
-    const quota = this.options.codingFacts?.quota
-    if (!quota) return undefined
-    const needed = this.db.read((sqlite) =>
-      listOrchs(sqlite).some(
-        (o) =>
-          o.status === 'running' &&
-          stepsOf(sqlite, o.id).some(
-            (step) =>
-              step.status === 'queued' &&
-              getCodingAgent(sqlite, step.agent_id)?.runtime === 'antigravity',
-          ),
-      ),
-    )
-    return needed ? quota.refresh().catch(() => undefined) : undefined
   },
 }
 

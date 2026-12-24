@@ -2,7 +2,6 @@ import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { attachRunMessage } from '../../src/domain/message-runs-turns.ts'
 import type { Observation } from '../../src/hub/ingest.ts'
-import { createAntigravityParser } from '../../src/runtimes/coding/antigravity.ts'
 import { createClaudeParser } from '../../src/runtimes/coding/claude-parser.ts'
 import { createCodexParser } from '../../src/runtimes/coding/codex-parser.ts'
 import { eventObservation } from '../../src/runtimes/coding/translate-events.ts'
@@ -18,7 +17,6 @@ engineSuite()
 const parsers = {
   'claude-code': createClaudeParser,
   codex: createCodexParser,
-  antigravity: createAntigravityParser,
 }
 const END = new Date(Date.parse(NOW) + 10_000).toISOString()
 
@@ -107,7 +105,7 @@ test('Claude Code says the cost and tokens of its session: a limit counts each t
   expect(each.map(({ speed }) => speed.tokensPerSecond)).toEqual([3 / 8, 3 / 8, 3 / 8])
 })
 
-test('Codex and Antigravity say the tokens of their session: a run and its speed have those of the turn, a failed turn too', () => {
+test('Codex says the tokens of its session: a run and its speed have those of the turn, a failed turn too', () => {
   const { db } = copyOf()
   const codex = (input: number, cached: number, output: number) => [
     { type: 'thread.started', thread_id: 's-codex' },
@@ -118,7 +116,7 @@ test('Codex and Antigravity say the tokens of their session: a run and its speed
   ]
   const resumes = 's-codex'
   const said = [
-    turn(db, 'c1', 'codex', codex(53133, 40000, 900)),
+    turn(db, 'c1', 'codex', codex(53133, 40000, 900), { failed: true }),
     turn(db, 'c2', 'codex', codex(252316, 200000, 2100), { resumes }),
     turn(db, 'c3', 'codex', codex(359340, 300000, 2500), { resumes }),
   ]
@@ -127,31 +125,8 @@ test('Codex and Antigravity say the tokens of their session: a run and its speed
     [199183, 1200],
     [107024, 400],
   ])
-  expect(said.map(({ speed }) => speed.outputTokens)).toEqual([900, 1200, 400])
-
-  const agy = (input: number, output: number) => [
-    { event: 'init', conversation_id: 's-agy', init: { cwd: '/work', tools: [] } },
-    {
-      event: 'result',
-      result: {
-        ...{ conversation_id: 's-agy', status: 'SUCCESS', response: 'Done.' },
-        usage: { input_tokens: input, output_tokens: output, total_tokens: input + output },
-      },
-    },
-  ]
-  const on = { resumes: 's-agy' }
-  const real = [
-    turn(db, 'a1', 'antigravity', agy(44620, 21309), { failed: true }),
-    turn(db, 'a2', 'antigravity', agy(65425, 29905), on),
-    turn(db, 'a3', 'antigravity', agy(81233, 37296), on),
-    turn(db, 'a4', 'antigravity', agy(97765, 39071), on),
-  ]
-  expect(real.map(({ run }) => [run!['input_tokens'], run!['output_tokens']])).toEqual([
-    [44620, 21309],
-    [20805, 8596],
-    [15808, 7391],
-    [16532, 1775],
-  ])
+  // A reply that failed shows no speed; its tokens still aren't given to the next one.
+  expect(said.map(({ speed }) => speed?.outputTokens)).toEqual([undefined, 1200, 400])
 })
 
 test('a run that resumed nothing began its session, whatever is known under that id', () => {

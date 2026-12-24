@@ -2,7 +2,7 @@ import { isPersonalRuntime, type CodingAgent } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PermissionPicker, ReadAccessWarning } from './CodingPermission.tsx'
-import { levelMeaning, permissionNames } from './coding-agent-permissions.ts'
+import { permissionMeaning, permissionNames } from './coding-agent-permissions.ts'
 import { codingRuntimesQuery, useCodingPatch } from './coding-agent-queries.ts'
 
 /** What the agent may do and when runs stop using it. Edited in place, with its own Save. */
@@ -24,7 +24,7 @@ export function CodingAccessCard({
         <>
           <p className="team-model-name">{permissionNames[coding.permission]}</p>
           <p className="team-muted-strong">
-            {levelMeaning(coding.runtime, coding.permission)}{' '}
+            {permissionMeaning[coding.permission]}{' '}
             {coding.quotaFloorPercent > 0
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}

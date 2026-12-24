@@ -18,7 +18,7 @@ const scratch = join(runDir, 'tmp')
 for (const dir of [runDir, scratch]) mkdirSync(dir, { recursive: true })
 // The pairing helper in e2e/pair.ts reads the link from here.
 process.env.SCORE_E2E_HOME = runDir
-// No server here finds the real claude, agy or codex.
+// No server here finds the real claude or codex.
 trapRealPrograms(join(runDir, 'no-real-programs'))
 
 const env = {

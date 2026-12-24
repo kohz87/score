@@ -7,12 +7,11 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
   CLAUDE_CODE_ALIASES,
   aliasModels,
-  parseAntigravityModels,
   parseCodexModels,
   readCodexModels,
 } from '../../src/runtimes/coding/models.ts'
 
-// PLAN 8.5 (decision 86): model lists. The `agy models` text is the real output captured 2026-10-16; the Codex cache is
+// PLAN 8.5 (decision 86): model lists. The Codex cache is
 // a hand-made fixture with the same top-level keys, including an identity that must never come out.
 const fixture = (name: string) =>
   readFileSync(fileURLToPath(new URL(`../fixtures/coding/${name}`, import.meta.url)), 'utf8')
@@ -22,29 +21,6 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'score-models-'))
 })
 afterEach(() => rmSync(dir, { recursive: true, force: true }))
-
-test('agy models: every id<TAB>name line becomes an option, in order', () => {
-  const models = parseAntigravityModels(fixture('antigravity-models.txt'))
-  expect(models).toHaveLength(13)
-  expect(models[0]).toEqual({ id: 'gemini-4-argon-medium', name: 'Gemini 4 Argon (Medium)' })
-  expect(models.at(-1)).toEqual({ id: 'gpt-oss-120b-medium', name: 'GPT-OSS 120B (Medium)' })
-})
-
-test('agy models: lines that are not exactly id<TAB>name, unsafe ids and repeats are dropped', () => {
-  const text = [
-    'Available models:',
-    'good-one\tGood one',
-    'no tab here',
-    'a\tb\tc',
-    'bad id\tSpaces in the id',
-    '--flag\tLooks like a flag',
-    '$(rm)\tShell',
-    'good-one\tRepeated',
-    '',
-  ].join('\n')
-  expect(parseAntigravityModels(text)).toEqual([{ id: 'good-one', name: 'Good one' }])
-  expect(parseAntigravityModels('')).toEqual([])
-})
 
 test('Codex cache: keeps the listed models with their reasoning levels, drops hidden and unsafe ones', () => {
   expect(parseCodexModels(fixture('codex-models-cache.json'))).toEqual([
@@ -121,5 +97,4 @@ test('Claude Code: the documented aliases, and no other runtime has any', () => 
   expect(aliasModels('claude-code')).toEqual({ models: CLAUDE_CODE_ALIASES, source: 'aliases' })
   expect(CLAUDE_CODE_ALIASES.map((model) => model.id)).toEqual(['fable', 'opus', 'sonnet'])
   expect(aliasModels('codex')).toBe(null)
-  expect(aliasModels('antigravity')).toBe(null)
 })

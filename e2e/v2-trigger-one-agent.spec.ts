@@ -92,7 +92,8 @@ test('a trigger for one agent: its calls are jobs of their own beside the person
   expect((await box(page.locator('.bold-room-composer'))).y).toBeGreaterThanOrEqual(
     lines.y + lines.height,
   )
-  await page.unroute(/\/api\/rooms\/[^/]+\/queue$/)
+  // Waits for a request that is still on its way through it.
+  await page.unrouteAll({ behavior: 'wait' })
 
   // The person ends the call's job; the next one starts by itself.
   const ended = await page.request.post(`/api/jobs/${first.jobId}/end`, {

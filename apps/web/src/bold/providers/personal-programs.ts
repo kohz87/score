@@ -16,17 +16,9 @@ export const PERSONAL_WORDS: Readonly<
     signIn: 'Sign in by running claude in a terminal.',
     plan: 'Ready · uses your Claude plan',
   },
-  antigravity: {
-    label: 'Antigravity',
-    how: 'Your own Google sign-in, inside Antigravity',
-    about:
-      'On a personal account Google may use what you send, and people may read it. Turn that off in Antigravity’s settings, and keep client data out.',
-    get: 'You get it at antigravity.google.',
-    signIn: 'Sign in by running agy in a terminal.',
-    plan: 'Ready · uses your Google plan',
-  },
 }
 
-const LABELS = Object.values(PERSONAL_WORDS).map(({ label }) => label)
-/** Said where an agent's engine is chosen: neither way to or from these programs exists (RT.CC-2). */
-export const NEEDS_NEW_AGENT = `For ${LABELS.join(' or ')}, add a new agent.`
+/** Said where an agent's engine is chosen: neither way to or from such a program exists (RT.CC-2). */
+export const NEEDS_NEW_AGENT = `For ${Object.values(PERSONAL_WORDS)
+  .map(({ label }) => label)
+  .join(' or ')}, add a new agent.`

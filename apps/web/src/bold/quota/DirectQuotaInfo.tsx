@@ -17,10 +17,8 @@ import { windowToneOf, type AgentQuotaView } from './quota-model.ts'
 import { useAgentQuota } from './use-agent-quota.ts'
 import './bold-quota.css'
 
-const windowPhrase = (name: '5 hours' | 'week', group: string | null): string => {
-  const base = name === 'week' ? 'week' : '5-hour window'
-  return group ? `${group} ${base}` : base
-}
+const windowPhrase = (name: '5 hours' | 'week'): string =>
+  name === 'week' ? 'week' : '5-hour window'
 
 function Row({ window, view }: { window: CodingQuotaWindow; view: AgentQuotaView }) {
   const left = leftPercent(window)
@@ -93,7 +91,7 @@ export function DirectQuotaInfo({
   const changeFloor = `/b/agents/${encodeURIComponent(agent.id)}#agent-safety`
   let summary: string | undefined
   if (view.phase === 'error') summary = 'couldn’t be read'
-  else if (quota) summary = quotaSummary(view.footer, view.group)
+  else if (quota) summary = quotaSummary(view.footer)
 
   return (
     <InfoSection
@@ -109,18 +107,14 @@ export function DirectQuotaInfo({
       ) : view.phase === 'error' ? (
         <p className="bold-quota-note">Quota couldn’t be read.</p>
       ) : view.phase === 'none' ? (
-        <p className="bold-quota-note">
-          {runtime === 'antigravity'
-            ? 'Quota · not reported.'
-            : 'Quota · shows after its first turn.'}
-        </p>
+        <p className="bold-quota-note">Quota · shows after its first turn.</p>
       ) : quota === null ? (
         <p className="bold-quota-note">Quota · not reported.</p>
       ) : (
         <>
           <div className="bold-quota-info-list">
             {quota.windows.map((window) => (
-              <Row key={`${window.group ?? ''}|${window.name}`} window={window} view={view} />
+              <Row key={window.name} window={window} view={view} />
             ))}
           </div>
           <p className="bold-quota-read">{quotaReadSentence(quota, view.now)}</p>
@@ -128,9 +122,9 @@ export function DirectQuotaInfo({
           {below && (
             <div className="bold-quota-floor-note" data-protected="block">
               <p>
-                Score won’t start new work for {name} until the{' '}
-                {windowPhrase(below.window.name, below.window.group)} resets at{' '}
-                <b>{resetText(below.window.resetsAt, view.now)}</b>. What’s running finishes.
+                Score won’t start new work for {name} until the {windowPhrase(below.window.name)}{' '}
+                resets at <b>{resetText(below.window.resetsAt, view.now)}</b>. What’s running
+                finishes.
               </p>
               <div className="bold-quota-actions">
                 <Link

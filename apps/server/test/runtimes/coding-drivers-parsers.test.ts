@@ -1,6 +1,5 @@
 import { expect, test } from 'vitest'
 import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
-import { createAntigravityParser } from '../../src/runtimes/coding/antigravity.ts'
 import { createCodexParser } from '../../src/runtimes/coding/codex.ts'
 import { fixtureLines } from './coding-fixtures.ts'
 import { parseAll } from './coding-drivers-helpers.ts'
@@ -169,99 +168,4 @@ test('3.14.1: a Claude Code advisor consult (captured shapes, 2.1.312) is a tool
     assistant([{ type: 'server_tool_use', id: 'srvtoolu_3', name: 'web_search', input: {} }]),
   )
   expect(third.lossReason?.()).not.toBeNull()
-})
-
-test('antigravity fixtures (recorded): a text turn becomes session, text and usage without cost', () => {
-  const parser = createAntigravityParser('/work')
-  const events = parseAll(parser, 'antigravity-text')
-  expect(events.map((event) => event.kind)).toEqual(['session', 'text', 'text', 'usage', 'result'])
-  expect(events[0]).toMatchObject({ sessionId: 'aaaaaaaa-1111-4111-8111-000000000001' })
-  // The closing DONE step carries the trailing newline: the reply is exactly the streamed deltas.
-  expect(events.filter((e) => e.kind === 'text').map((e) => (e as { text: string }).text)).toEqual([
-    'AGY-OK',
-    '\n',
-  ])
-  expect(events[3]).toEqual({
-    ...{ kind: 'usage', inputTokens: 12624, outputTokens: 1567, ofSession: true },
-    counts: [{ model: null, input: 12624, cached: 0, cacheWrite: 0, output: 1567 }],
-  })
-  expect(events[4]).toMatchObject({ kind: 'result', ok: true, verdict: { eligible: true } })
-  expect(parser.stats).toEqual({ unknown: 0, malformed: 0 })
-})
-
-test('antigravity fixtures (recorded): a refused command is a tool card plus a "refused" card, and the turn still completes', () => {
-  const parser = createAntigravityParser('/work')
-  const events = parseAll(parser, 'antigravity-denied')
-  expect(events.map((event) => event.kind)).toEqual([
-    'session',
-    'tool_start',
-    'tool_end',
-    'usage',
-    'tool_start',
-    'tool_end',
-    'result',
-  ])
-  expect(events[1]).toMatchObject({
-    tool: 'run_command',
-    preview: 'ls -la',
-    detail: { type: 'command', command: 'ls -la', cwd: '/work' },
-  })
-  expect(events[4]).toMatchObject({ tool: 'Antigravity refused', preview: 'RunCommand' })
-  expect(events[5]).toMatchObject({ ok: false })
-  expect(events[6]).toMatchObject({ kind: 'result', ok: true })
-  expect((events[6] as { text: string }).text).toContain('Antigravity refused: RunCommand')
-  expect(parser.stats).toEqual({ unknown: 0, malformed: 0 })
-})
-
-test('antigravity: file, browser and plain tools map to frame details; unknown shapes are counted', () => {
-  const events = parseAll(createAntigravityParser('/work'), 'antigravity-basic')
-  const starts = events.filter((e) => e.kind === 'tool_start')
-  expect(starts.map((e) => (e as { detail?: unknown }).detail)).toEqual([
-    { type: 'command', command: 'ls -la', cwd: '/work' },
-    { type: 'file', path: '/work/notes.txt', change: 'update' },
-    { type: 'browser', url: 'https://example.test/docs?token=[redacted]#frag' },
-    undefined,
-  ])
-  expect(starts[3]).toMatchObject({ tool: 'view_file', preview: '/work/notes.txt' })
-  const parser = createAntigravityParser()
-  const lines = ['this is not json', ...fixtureLines('antigravity-unknown')]
-  const unknown = lines.flatMap((line) => parser.parse(line))
-  // A new kind of step is shown (RT.CC-8); a new kind of event is counted.
-  expect(unknown.map((event) => event.kind)).toEqual(['session', 'tool_start', 'text', 'result'])
-  expect(parser.stats).toEqual({ unknown: 1, malformed: 2 })
-})
-
-test('antigravity: a failed result carries the CLI’s words, an unknown status is still a failure', () => {
-  const events = parseAll(createAntigravityParser(), 'antigravity-error')
-  expect(events.at(-1)).toMatchObject({
-    kind: 'result',
-    ok: false,
-    error: 'The model request failed',
-    verdict: { eligible: false },
-  })
-})
-
-test('antigravity: the file tools name their path by TargetFile / AbsolutePath', () => {
-  const parser = createAntigravityParser('/work')
-  parser.parse(JSON.stringify({ event: 'init', conversation_id: 'c1' }))
-  let index = 0
-  const line = (tool: string, parameters: object) =>
-    JSON.stringify({
-      event: 'step_update',
-      step_update: {
-        step_index: ++index,
-        state: 'ACTIVE',
-        step_type: 'tool',
-        tool_name: tool,
-        tool_info: { name: tool, parameters },
-      },
-    })
-  expect(
-    parser.parse(line('write_to_file', { TargetFile: '/work/a.txt', CodeContent: 'secret' }))[0],
-  ).toMatchObject({
-    detail: { type: 'file', path: '/work/a.txt' },
-  })
-  expect(parser.parse(line('view_file', { AbsolutePath: '/work/b.txt' }))[0]).toMatchObject({
-    preview: '/work/b.txt',
-  })
 })

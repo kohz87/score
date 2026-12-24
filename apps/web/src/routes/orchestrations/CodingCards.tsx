@@ -189,7 +189,6 @@ export function CodingLimitCard({
 export interface QuotaHoldFacts {
   agentId: string
   window: '5 hours' | 'week'
-  group: string | null
   leftPercent: number
   resetsAt: string
 }
@@ -229,8 +228,7 @@ export function QuotaLowCard({
         ’s limit is low
       </h3>
       <p>
-        {hold.agentId} has {Math.round(hold.leftPercent)}% of {limitPhrase(hold.window, hold.group)}{' '}
-        left
+        {hold.agentId} has {Math.round(hold.leftPercent)}% of {limitPhrase(hold.window)} left
         {resets ? `, and it resets at ${resets}` : ''}. That is under the level set for this agent,
         so {what} hasn’t started. Steps that are already running carry on.
       </p>

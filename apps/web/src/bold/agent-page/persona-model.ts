@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import { isPastProgram, type AgentSummary } from '@score/contract'
 
 export type PersonaWords = {
   title: string
@@ -33,10 +33,10 @@ export function personaWords(agent: Pick<AgentSummary, 'runtime'>): PersonaWords
       return PAIR
     case 'codex':
     case 'claude-code':
-    case 'antigravity':
     case 'opencode':
       return ONE
   }
+  if (isPastProgram(runtime)) return ONE
   const never: never = runtime
   return never
 }

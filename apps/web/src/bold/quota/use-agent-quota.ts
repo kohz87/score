@@ -50,7 +50,7 @@ function useResetClock(quota: CodingQuota | null | undefined): void {
 
 /**
  * One coding agent's quota as the chat shows it (pill and Chat info share it): the cached reading, refreshed at most once
- * a minute while open, the agent's own floor and model, and the tone/phase derived from them.
+ * a minute while open, the agent's own floor, and the tone/phase derived from them.
  */
 export function useAgentQuota(
   agent: AgentSummary,
@@ -70,7 +70,6 @@ export function useAgentQuota(
     failed: query.isError,
     pending: query.isPending,
     floor,
-    model: coding.agent?.model ?? null,
     now: new Date(),
   })
 }

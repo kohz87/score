@@ -1,3 +1,4 @@
+import { PastProgramSchema } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
@@ -80,8 +81,11 @@ test('a model by the names it has: the vendor’s list first, then a price a per
   const million = { input: 1_000_000, cached: 0, cacheWrite: 0, output: 0 }
   expect(priceOf(million, 'claude-code', 'claude-opus-5-5-20261101').usd).toBe(5)
   expect(priceOf(million, 'claude-code', 'claude-opus-5-5[1m]').usd).toBe(5)
-  expect(priceOf(million, 'antigravity', 'gemini-4-argon-high').usd).toBe(2)
-  expect(priceOf(million, 'antigravity', 'claude-opus-5-5').usd).toBe(5)
+  // Runs of a past program keep their price: it named the effort with the model, and had models of other vendors.
+  for (const past of PastProgramSchema.options) {
+    expect(priceOf(million, past, 'gemini-4-argon-high').usd).toBe(2)
+    expect(priceOf(million, past, 'claude-opus-5-5').usd).toBe(5)
+  }
   expect(priceOf(million, 'codex', 'both').usd).toBe(1)
   expect(priceOf(million, 'codex', 'own').usd).toBe(7)
   // Another vendor's model of that name, a model nobody prices, and no model at all.

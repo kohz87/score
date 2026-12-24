@@ -1,6 +1,12 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import { z } from 'zod'
-import { JourneySchema, ReportRangeSchema, ReportsSchema, RuntimeSchema } from '@score/contract'
+import {
+  isPastProgram,
+  JourneySchema,
+  ReportRangeSchema,
+  ReportsSchema,
+  RuntimeSchema,
+} from '@score/contract'
 import { appSpendInWindow, asRunSpend } from '../apps/ask-report.ts'
 import type { ScoreDb } from '../db/index.ts'
 import {
@@ -65,6 +71,11 @@ export function registerReportRoutes(
     })
     .strict()
 
+  const removedAgents = () =>
+    (db ? db.read((sqlite) => listCodingAgents(sqlite, true)) : []).filter(
+      ({ removedAt }) => removedAt !== null,
+    )
+
   type Query = z.infer<typeof query>
   /** Custom days are only for range=custom, and then both are required. */
   function customDays(q: Query, now: number, tz?: string): CustomDays | undefined {
@@ -105,11 +116,12 @@ export function registerReportRoutes(
         })
       }
     }
-    // A removed coding agent leaves the numbers (its runs stay in its rooms and history).
+    // A removed coding agent leaves the numbers (its runs stay in its rooms and history). One of a past program stays in
+    // them: nobody chose to take it out, Score did (RT.CC-10).
     const removed = new Set(
-      (db ? db.read((sqlite) => listCodingAgents(sqlite, true)) : [])
-        .filter((agent) => agent.removedAt !== null)
-        .map((agent) => agent.id),
+      removedAgents()
+        .filter(({ runtime }) => !isPastProgram(runtime))
+        .map(({ id }) => id),
     )
     // Hermes's own agents: their spend is their sessions', and one Hermes says nothing about is unknown, not $0.
     const runtimes = new Map(
@@ -290,6 +302,9 @@ export function registerReportRoutes(
     if (problem) throw new HttpError(400, 'bad_request', problem)
     const window = reportWindow('custom', now, tz, { from: q.from, to: q.to })
     const agentIds = db ? db.read((sqlite) => readAgentNames(sqlite)).map((agent) => agent.id) : []
+    const past = removedAgents()
+      .filter(({ id, runtime }) => isPastProgram(runtime) && !agentIds.includes(id))
+      .map(({ id }) => id)
     const facts = await port.journeyFacts({ from: window.from, to: window.to, agentIds })
     // Both boards, each task once.
     const ownTasks = db
@@ -310,8 +325,12 @@ export function registerReportRoutes(
           notes: notesFor(request, sqlite, readAgentNotes(sqlite, window.from, window.to)),
         }))
       : { titles: new Map<string, string>(), notes: [] }
-    return JourneySchema.parse(
-      computeJourney({ from: q.from, to: q.to, window, agentIds, facts, titles, notes }),
-    )
+    const shown = [...agentIds, ...past]
+    const journey = computeJourney({
+      ...{ from: q.from, to: q.to, window, agentIds: shown, facts, titles, notes },
+    })
+    // One of a past program is there for what it did, never as an agent that did nothing (RT.CC-10).
+    const agents = journey.agents.filter(({ id, events }) => events.length || !past.includes(id))
+    return JourneySchema.parse({ ...journey, agents })
   })
 }

@@ -151,7 +151,6 @@ export function buildPolicy(inputs: PolicyInputs, context: PolicyContext): Worke
     ...context.command.args,
     ...driver.buildArgs({
       workspace: real,
-      prompt: '',
       permission: inputs.permission,
       model: inputs.model,
       sessionId: null,

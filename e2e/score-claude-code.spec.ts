@@ -6,9 +6,8 @@ import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 import { setScorePassword } from './score-worker.ts'
 
-// Claude Code (RT.CC-1) and Antigravity (RT.CC-2), there like Codex (RT.CC-6), on the server of Score's own agents. The program is
-// the fake one: Claude Code's says it is signed in, Antigravity's can't be asked, and both print hand-made fixtures. No real
-// program is started.
+// Claude Code (RT.CC-1), there like Codex (RT.CC-6), on the server of Score's own agents. The program is the fake one: it says it
+// is signed in and prints hand-made fixtures. No real program is started.
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce' })
 
@@ -19,12 +18,6 @@ const PROGRAMS = [
     ready: 'Ready · uses your Claude plan',
     accepts: 'can read any file my account can',
     note: 'counts on your plan’s limits',
-  },
-  {
-    ...{ runtime: 'antigravity', label: 'Antigravity', short: 'ag', signedIn: 'Couldn’t check' },
-    ready: 'Sign in by running agy in a terminal.',
-    accepts: 'can use the network and its own Google sign-in',
-    note: 'Google may use what you send, and people may read it',
   },
 ]
 
@@ -73,9 +66,7 @@ for (const { runtime, label, short, signedIn, ready, accepts, note } of PROGRAMS
       await expect(row(page)).toContainText(signedIn)
       await expect(engines(page).getByRole('switch')).toHaveCount(0)
       await expect(engines(page).getByText(/Turns at once|Use .+ on this computer/)).toHaveCount(0)
-      await expect(
-        page.getByRole('button', { name: /^Sign in with (?:Claude|Google|Antigravity)/ }),
-      ).toHaveCount(0)
+      await expect(page.getByRole('button', { name: /^Sign in with Claude/ })).toHaveCount(0)
       try {
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })
@@ -195,9 +186,8 @@ for (const colorScheme of ['dark', 'light'] as const)
         })
         const gone = {
           'claude-code': missing('Claude Code', 'claude'),
-          antigravity: missing('Antigravity', 'agy'),
         }
-        // The server's own answers, but for the two programs.
+        // The server's own answers, but for this program.
         await page.route('**/api/coding-agents/runtimes', async (route) => {
           const response = await route.fetch()
           const { items } = (await response.json()) as { items: { runtime: string }[] }

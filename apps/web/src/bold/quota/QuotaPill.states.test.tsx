@@ -3,7 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
 import { QuotaPill } from './QuotaPill.tsx'
-import { codingQuota, codingRecord, codingSummaryAgent, NOW } from './quota-test-data.ts'
+import { codingQuota, codingSummaryAgent, NOW } from './quota-test-data.ts'
 import { stubQuota } from './quota-stub.ts'
 
 beforeEach(() => {
@@ -17,8 +17,8 @@ afterEach(() => {
 })
 
 const agent = codingSummaryAgent()
-const render = (runtime: 'claude-code' | 'antigravity' = 'claude-code') =>
-  renderInRoom(<QuotaPill agent={agent} runtime={runtime} onOpen={vi.fn()} />)
+const render = () =>
+  renderInRoom(<QuotaPill agent={agent} runtime="claude-code" onOpen={vi.fn()} />)
 async function pill() {
   const button = await screen.findByRole('button', { name: /quota/ })
   await waitFor(() => expect(button.textContent).not.toContain('reading'))
@@ -26,7 +26,6 @@ async function pill() {
 }
 const w = (name: '5 hours' | 'week', used: number | null, resetsAt: string | null = null) => ({
   name,
-  group: null,
   usedPercent: used,
   resetsAt,
 })
@@ -91,33 +90,6 @@ test('when the floor cannot be read the pill does not claim to be below it', asy
   expect(el.hasAttribute('data-protected')).toBe(false)
   expect(el.textContent).toContain('7% left')
   expect(el.textContent).not.toContain('floor')
-})
-
-test('Antigravity shows its own model group in the footer, named once; the default group when the agent has no model', async () => {
-  const quota = codingQuota(
-    [
-      { name: '5 hours', group: 'Gemini Models', usedPercent: 12, resetsAt: null },
-      { name: 'week', group: 'Gemini Models', usedPercent: 40, resetsAt: null },
-      { name: '5 hours', group: 'Claude and GPT models', usedPercent: 46, resetsAt: null },
-    ],
-    { runtime: 'antigravity' },
-  )
-  // The summary's display id is "default"-like; the coding record's model is null: Score's default group.
-  stubQuota({ quota, record: codingRecord({ runtime: 'antigravity', model: null }) })
-  render('antigravity')
-  const el = await pill()
-  expect(el.textContent).toContain('Gemini Models')
-  expect(el.textContent).toContain('88%')
-  expect(el.textContent).toContain('60%')
-  expect(el.textContent).not.toContain('54%')
-  expect(el.getAttribute('aria-label')).toContain('Gemini Models: 88% left in 5 hours')
-})
-
-test('a null Antigravity reading is the no-reading state, not "reading…"', async () => {
-  stubQuota({ quota: null, record: codingRecord({ runtime: 'antigravity', model: null }) })
-  render('antigravity')
-  const el = await screen.findByRole('button', { name: 'Antigravity quota, not reported' })
-  expect(el.textContent).toBe('Quota · not reported')
 })
 
 test('a failed refresh replaces the old reading and its warning with the error state', async () => {

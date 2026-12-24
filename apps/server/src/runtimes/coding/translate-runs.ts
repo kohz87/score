@@ -1,4 +1,5 @@
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
+import { noteProgramHeard } from '../../domain/message-runs.ts'
 import type { Observation } from '../../hub/ingest.ts'
 import { guardedUpsert } from '../../hub/projections.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
@@ -38,7 +39,19 @@ export function runningObservation(translation: RunTranslation): Observation {
     source: `coding:${agentId}`,
     identity: `coding:${runId}:running`,
     apply({ sqlite, now }) {
-      return setRun(sqlite, runId, now, { status: 'running' }) ? [runDraft(sqlite, runId)] : []
+      return setRun(sqlite, runId, now, { status: 'running' })
+        ? [runDraft(sqlite, runId), ...noteProgramHeard(sqlite, runId, now, false)]
+        : []
     },
+  }
+}
+
+/** The program sent a record the chat shows nothing of: it is not silent (RT.CC-10). */
+export function heardObservation(translation: RunTranslation, index: number): Observation {
+  const { runId, agentId, calls } = translation
+  return {
+    source: `coding:${agentId}`,
+    identity: `coding:${runId}:heard:${index}`,
+    apply: ({ sqlite, now }) => noteProgramHeard(sqlite, runId, now, calls.size > 0),
   }
 }

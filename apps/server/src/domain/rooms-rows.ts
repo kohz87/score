@@ -46,6 +46,7 @@ export const MessageRowSchema = z.object({
   edits: z.string().nullish(),
   deleted_at: z.string().nullish(),
   progress_at: z.string().nullish(),
+  quiet_since: z.string().nullish(),
   job_id: z.string().nullish(),
   alternative_of: z.string().nullish(),
   effort: z.string().nullish(),

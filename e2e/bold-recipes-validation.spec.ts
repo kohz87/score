@@ -8,7 +8,7 @@ import {
   withCodingAgents,
 } from './bold-recipes-helpers.ts'
 
-test('the step list offers coding agents, refuses Antigravity, and Validate keeps Save disabled', async ({
+test('the step list offers coding agents, refuses OpenCode, and Validate keeps Save disabled', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -49,7 +49,7 @@ test('the step list offers coding agents, refuses Antigravity, and Validate keep
   await expect(picker.locator('option', { hasText: 'coder-b · Claude Code' })).not.toHaveAttribute(
     'disabled',
   )
-  const refused = picker.locator('option', { hasText: 'coder-c · Antigravity' })
+  const refused = picker.locator('option', { hasText: 'coder-c · OpenCode' })
   await expect(refused).toHaveAttribute('disabled', '')
   await expect(refused).toHaveText(/can’t take workflow steps/)
 

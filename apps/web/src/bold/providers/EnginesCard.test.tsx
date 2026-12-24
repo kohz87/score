@@ -15,23 +15,16 @@ afterEach(() => {
 
 type Found = Partial<CodingRuntimeInfo> & { signedIn: CodingSignedIn }
 /** A made-up server; `now` is what it finds. */
-function open(first: { claude: Found; agy: Found }) {
-  const now = { ...first }
-  const info = (runtime: 'claude-code' | 'antigravity', label: string, found: Found) =>
-    codexInfo({ runtime, label, ...found })
+function open(claude: Found) {
+  const now = { claude }
   const served = serve({
     'GET model-providers': () => Response.json({ items: [] }),
     'GET coding-agents/runtimes': () =>
       Response.json({
-        items: [
-          info('claude-code', 'Claude Code', now.claude),
-          info('antigravity', 'Antigravity', now.agy),
-        ],
+        items: [codexInfo({ runtime: 'claude-code', label: 'Claude Code', ...now.claude })],
       }),
     'GET coding-agents/runtimes/claude-code/sign-in': () =>
       Response.json({ status: now.claude.signedIn, run: null }),
-    'GET coding-agents/runtimes/antigravity/sign-in': () =>
-      Response.json({ status: now.agy.signedIn, run: null }),
   })
   renderInRoom(<EnginesCard />)
   return { ...served, now }
@@ -43,14 +36,10 @@ test.each([
   ['signed_out', 'Not signed in', true],
   ['unknown', 'Couldn’t check', true],
 ] as const)('%s: %s, and how to sign in where it is needed', async (signedIn, text, told) => {
-  open({ claude: { signedIn }, agy: { signedIn } })
-  for (const [label, how] of [
-    ['Claude Code', 'Sign in by running claude in a terminal.'],
-    ['Antigravity', 'Sign in by running agy in a terminal.'],
-  ] as const) {
-    await waitFor(() => expect(row(label).textContent).toContain(text))
-    expect(row(label).textContent?.includes(how)).toBe(told)
-  }
+  open({ signedIn })
+  await waitFor(() => expect(row('Claude Code').textContent).toContain(text))
+  const how = 'Sign in by running claude in a terminal.'
+  expect(row('Claude Code').textContent?.includes(how)).toBe(told)
   // Nothing to turn on or off, no number of turns, and no button that would sign in.
   expect(screen.queryByRole('switch')).toBeNull()
   expect(screen.queryByRole('combobox')).toBeNull()
@@ -59,10 +48,7 @@ test.each([
 
 test('not installed: it says so and where to get it, and isn’t asked for its sign-in (RT.CC-5)', async () => {
   const message = 'Claude Code (claude) is not installed or not on PATH.'
-  const { sent } = open({
-    claude: { state: 'not_installed', version: null, message, signedIn: 'unknown' },
-    agy: { signedIn: 'signed_in' },
-  })
+  const { sent } = open({ state: 'not_installed', version: null, message, signedIn: 'unknown' })
   await waitFor(() => expect(row('Claude Code').textContent).toContain('Not installed'))
   expect(row('Claude Code').textContent).toContain(
     `${message} You get it at claude.com/claude-code.`,
@@ -74,8 +60,10 @@ test('not installed: it says so and where to get it, and isn’t asked for its s
 
 test('Check again asks the program afresh, also one that wasn’t there', async () => {
   const { now, sent } = open({
-    claude: { state: 'not_installed', version: null, message: 'Not there.', signedIn: 'unknown' },
-    agy: { signedIn: 'signed_in' },
+    state: 'not_installed',
+    version: null,
+    message: 'Not there.',
+    signedIn: 'unknown',
   })
   const again = await screen.findByRole('button', { name: 'Check again' })
   now.claude = { signedIn: 'signed_in' }

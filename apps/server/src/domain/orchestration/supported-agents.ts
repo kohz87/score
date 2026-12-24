@@ -8,7 +8,6 @@ import {
 } from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
-import type { QuotaSource } from './quota-guard.ts'
 
 /** What the guard needs to know about coding agents; supplied by the composition root, absent where there is no coding runtime. */
 export interface CodingWorkerFacts {
@@ -19,8 +18,6 @@ export interface CodingWorkerFacts {
   report(agentId: string): Promise<WorkerReport>
   /** The policy id of what would run now for a stored policy, every identity read again (sync; never throws on a mismatch). */
   checkPolicy(agentId: string, policy: WorkerPolicy): PolicyCheck
-  /** Antigravity's quota for the quota guard (8.6); Claude Code and Codex readings are in the database. */
-  quota?: QuotaSource
 }
 
 export interface WorkerReport {
@@ -45,7 +42,7 @@ export const forbiddenPermissionError = (agentIds: readonly string[]): HttpError
     `${agentIds.join(', ')} ${agentIds.length > 1 ? 'have' : 'has'} full access. Job steps need a coding agent that is read-only or limited to its workspace: set Access to Read only (or Workspace write) on ${agentIds.length > 1 ? 'their pages' : 'its page'}.`,
   )
 
-/** Coding runtimes that can take orchestration steps (7.7b §1). Antigravity may leave scheduled work behind its run. */
+/** Coding runtimes that can take orchestration steps (7.7b §1). */
 export const WORKER_RUNTIMES: readonly string[] = ['claude-code', 'codex']
 
 /** "a Hermes or Score agent": the engines that can do this, for a sentence. The table of capabilities decides. */

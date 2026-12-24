@@ -1,16 +1,13 @@
-import { CodingQuotaSchema, type CodingUsage } from '@score/contract'
 import { readFileSync } from 'node:fs'
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { DRIVERS } from '../../src/runtimes/coding/drivers.ts'
-import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import {
   claudeQuotaFromRecord,
   codexQuotaFromTail,
-  quotaFromUsage,
   readCodexQuota,
 } from '../../src/runtimes/coding/quota.ts'
 
@@ -24,8 +21,8 @@ const RATE_LIMIT = fixtures('claude-basic.jsonl')
 
 test('Claude Code: the rate_limit_event becomes 5-hour and weekly windows (utilization is a 0–1 fraction)', () => {
   expect(claudeQuotaFromRecord(JSON.parse(RATE_LIMIT))).toEqual([
-    { name: '5 hours', group: null, usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
-    { name: 'week', group: null, usedPercent: 78, resetsAt: '2026-10-17T03:00:00.000Z' },
+    { name: '5 hours', usedPercent: 6, resetsAt: '2026-10-16T05:40:00.000Z' },
+    { name: 'week', usedPercent: 78, resetsAt: '2026-10-17T03:00:00.000Z' },
   ])
 })
 
@@ -92,8 +89,8 @@ test('Codex: the last rate_limits line of this run’s own log, in the tail', ()
     `${'x'.repeat(300_000)}\n${logLine(3, 9)}{"type":"event_msg","payload":{"type":"agent_message"}}\n${logLine(12.5, 41)}{"type":"other"}\n`,
   )
   expect(readCodexQuota(home, THREAD, NOW)).toEqual([
-    { name: '5 hours', group: null, usedPercent: 12.5, resetsAt: '2026-10-16T05:40:00.000Z' },
-    { name: 'week', group: null, usedPercent: 41, resetsAt: '2026-10-17T03:00:00.000Z' },
+    { name: '5 hours', usedPercent: 12.5, resetsAt: '2026-10-16T05:40:00.000Z' },
+    { name: 'week', usedPercent: 41, resetsAt: '2026-10-17T03:00:00.000Z' },
   ])
 })
 
@@ -136,94 +133,5 @@ test('Codex: a missing log, an unknown format or a hostile thread id is "unknown
 
 test('Codex: windows of an unfamiliar length are not shown; a lone window still is', () => {
   const tail = `{"payload":{"rate_limits":{"primary":{"used_percent":20,"window_minutes":60,"resets_at":1792129200},"secondary":{"used_percent":5,"window_minutes":10080}}}}\n`
-  expect(codexQuotaFromTail(tail)).toEqual([
-    { name: 'week', group: null, usedPercent: 5, resetsAt: null },
-  ])
-})
-
-test('Antigravity: "remaining" becomes "used" per model group; a reset that is not a date is dropped', () => {
-  const usage: CodingUsage = {
-    runtime: 'antigravity',
-    fetchedAt: '2026-10-16T00:00:00.000Z',
-    groups: [
-      {
-        name: 'Gemini Models',
-        fiveHourRemainingPercent: 87,
-        fiveHourResets: '2026-10-11T04:43:48Z',
-        weeklyRemainingPercent: 75,
-        weeklyResets: 'resets in 3h',
-      },
-      {
-        name: 'Gemini 4 Argon',
-        fiveHourRemainingPercent: null,
-        fiveHourResets: null,
-        weeklyRemainingPercent: 45,
-        weeklyResets: '2026-10-23T01:02:23Z',
-      },
-      {
-        name: 'Other',
-        fiveHourRemainingPercent: null,
-        fiveHourResets: null,
-        weeklyRemainingPercent: null,
-        weeklyResets: null,
-      },
-    ],
-    text: 't',
-  }
-  const quota = quotaFromUsage(usage)
-  expect(CodingQuotaSchema.safeParse(quota).success).toBe(true)
-  expect(quota.source).toBe('usage')
-  expect(quota.windows).toEqual([
-    {
-      name: '5 hours',
-      group: 'Gemini Models',
-      usedPercent: 13,
-      resetsAt: '2026-10-11T04:43:48.000Z',
-    },
-    { name: 'week', group: 'Gemini Models', usedPercent: 25, resetsAt: null },
-    // agy 1.4.0: a weekly-only group gets no empty 5-hour meter.
-    {
-      name: 'week',
-      group: 'Gemini 4 Argon',
-      usedPercent: 55,
-      resetsAt: '2026-10-23T01:02:23.000Z',
-    },
-    { name: '5 hours', group: 'Other', usedPercent: null, resetsAt: null },
-  ])
-})
-
-test('K3 X9: a failed /usage refresh stops the guard trusting the cached reading at once', async () => {
-  vi.useFakeTimers()
-  try {
-    vi.setSystemTime(new Date('2026-10-19T00:00:00Z'))
-    const runtime = new CodingRuntime({} as never)
-    vi.spyOn(runtime, 'agents').mockReturnValue([{ runtime: 'antigravity' }] as never)
-    const reading: CodingUsage = {
-      runtime: 'antigravity',
-      fetchedAt: new Date().toISOString(),
-      groups: [
-        {
-          name: 'Gemini Models',
-          fiveHourRemainingPercent: 4,
-          fiveHourResets: '2026-10-19T03:00:00Z',
-          weeklyRemainingPercent: 80,
-          weeklyResets: '2026-10-25T00:00:00Z',
-        },
-      ],
-      text: 't',
-    }
-    ;(runtime as unknown as { usageCache: Map<string, unknown> }).usageCache.set('antigravity', {
-      at: Date.now(),
-      value: reading,
-    })
-    const source = runtime.quotaSource()
-    expect(source.antigravity()?.windows.length).toBeGreaterThan(0)
-    // 61 s later the cache is too old to reuse; the refresh fails.
-    vi.setSystemTime(new Date('2026-10-19T00:01:01Z'))
-    vi.spyOn(runtime, 'usage').mockRejectedValue(new Error('usage_unavailable'))
-    await source.refresh()
-    expect(source.antigravity()).toBeNull()
-  } finally {
-    vi.useRealTimers()
-  }
+  expect(codexQuotaFromTail(tail)).toEqual([{ name: 'week', usedPercent: 5, resetsAt: null }])
 })
