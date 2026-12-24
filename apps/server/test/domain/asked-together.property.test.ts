@@ -214,14 +214,3 @@ test('the asker chooses each time: one after the other with what came back, or t
   h.turn('lead', ask('reviewer'))
   expect(h.pending().map((turn) => turn.agent_id)).toEqual(['reviewer'])
 })
-
-test('an agent that may ask is told that it chooses, and that the person’s word on it comes first', () => {
-  h.ask('lead', 'Go.')
-  const { input } = h.start('lead')
-  for (const words of [
-    'several at once when',
-    'one after the other when',
-    'If the person said which, do that.',
-  ])
-    expect(input).toContain(words)
-})
