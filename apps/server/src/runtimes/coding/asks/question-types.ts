@@ -47,4 +47,4 @@ export const SHOWN_MAX_BYTES = 32 * 1024
 export const no = (message: string): Judged => ({ ok: false, message })
 export const ODD = 'Score couldn’t read this question, so nobody was asked and it wasn’t allowed.'
 export const KEPT =
-  'Score keeps this from every agent: its own folder and that of Hermes, SSH keys, sign-ins, .env files, and the settings, hooks and servers of Claude Code and Codex. Nobody was asked.'
+  'Score keeps this from every agent: its own folder and that of Hermes, SSH keys, sign-ins, .env files, and what Claude Code and Codex go by: settings, hooks, servers, skills and sub-agents. Nobody was asked.'

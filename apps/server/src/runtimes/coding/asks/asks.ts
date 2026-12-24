@@ -148,7 +148,7 @@ export class CodingAsks {
     apply: (sqlite: DatabaseSync, now: string) => DomainEventDraft[],
   ): Promise<void> {
     await this.deps.ingest.submit({
-      source: `coding:${turn.agentId}`,
+      source: 'coding-asks',
       identity: `ask:${randomUUID()}`,
       apply: ({ sqlite, now }) => apply(sqlite, now),
     })

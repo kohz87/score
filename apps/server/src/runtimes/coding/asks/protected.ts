@@ -18,13 +18,15 @@ export interface Kept {
   real(this: void, path: string): string
 }
 
-/** The same in any folder: a project's own settings, hooks and servers. Its notes and skills are ordinary files. */
-const PROJECT_SETTINGS = ['.claude/settings*.json', '.claude/hooks', '.mcp.json', '.codex'] as const
+/**
+ * The same in any folder. All of `.claude`: a skill (`allowed-tools`), a command and a sub-agent (`permissionMode`) in it bring
+ * rights of their own, and 2.1.355 then runs what they allow without a question (lead's try, 24 December 2026).
+ */
+const PROJECT_SETTINGS = ['.claude', '.mcp.json', '.codex'] as const
 /** As patterns below any folder, for the program's own rules. */
 export const PROJECT_SETTINGS_BELOW = PROJECT_SETTINGS.flatMap((one) =>
   one.endsWith('.json') ? [`/**/${one}`] : [`/**/${one}`, `/**/${one}/**`],
 )
-const PROJECT_NAMES = PROJECT_SETTINGS.map((one) => one.split('/') as [string, string?])
 
 const WILD = /[*?[]/
 /** A set of letters in brackets counts as any one letter: these rules only ever refuse, so the wider reading counts. */
@@ -44,17 +46,8 @@ function under(names: readonly string[], kept: string): boolean {
 const isEnvName = (name: string): boolean =>
   /^\.env/i.test(name) || (/^[.?[]/.test(name) && WILD.test(name) && fits(name, '.env'))
 
-/** `whole`: the folder around such a file counts as well, as in `cd .claude` or `cp -r x/.claude y`. */
-const isProjectSetting = (names: readonly string[], whole: boolean): boolean =>
-  names.some(
-    (first, i) =>
-      first.startsWith('.') &&
-      PROJECT_NAMES.some(([folder, file]) => {
-        if (!fits(first, folder)) return false
-        const next = names[i + 1]
-        return file === undefined || (next === undefined ? whole : fits(next, file))
-      }),
-  )
+const isProjectSetting = (names: readonly string[]): boolean =>
+  names.some((name) => name.startsWith('.') && PROJECT_SETTINGS.some((one) => fits(name, one)))
 
 export type Use = 'read' | 'write' | 'command'
 
@@ -62,7 +55,7 @@ function keptAbsolute(path: string, kept: Kept, use: Use): boolean {
   const names = path.split('/')
   const holds = (one: string) => under(names, one)
   if (names.some(isEnvName) || kept.folders.some(holds) || kept.files.some(holds)) return true
-  return use !== 'read' && (kept.settings.some(holds) || isProjectSetting(names, use === 'command'))
+  return use !== 'read' && (kept.settings.some(holds) || isProjectSetting(names))
 }
 
 /** `~` is the person's home, for what is judged and for what the card shows. */
@@ -130,7 +123,7 @@ export function keptInCommand(command: string, folder: string, kept: Kept): stri
     // `*` at the beginning is what every build script writes, and never means a name that begins with a dot.
     if (!/^[*?]/.test(word)) {
       if (places.some((place) => found(wholePath(word, place, kept.home)))) return word
-      // Home counts also when nothing says so, but not for its settings: a project's `.claude/skills` is an ordinary folder.
+      // Home counts also when nothing says so, but not for its settings: a project has a `.codex` too.
       if (keptAbsolute(wholePath(word, kept.home, kept.home), kept, 'read')) return word
     }
     followed += 1

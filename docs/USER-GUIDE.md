@@ -472,8 +472,8 @@ work of many agents, use an API key instead: add its endpoint and make agents wi
   on this computer as you, outside any sandbox, so it can reach all your files. Score checks only what is written on the card and can't see everything a command does. After an hour without an answer it is refused.
 - *No “Always” for scripts:* the agent can change the files in its folder, so for `npm test`, `make` or `sh build.sh` you are asked each time.
   Where one script is named, your yes counts only if that file is still the same.
-- *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins, `.env` files, and the settings, hooks and servers of Claude Code
-  and Codex are refused, and so is anything where a part that isn't just a key would be hidden from you. Score looks for them in
+- *Never asked:* Score's own folder and that of Hermes, SSH keys, sign-ins, `.env` files, and what Claude Code and Codex go by (settings,
+  hooks, servers, skills and sub-agents: all of a `.claude` folder) are refused, and so is anything where a part that isn't just a key would be hidden from you. Score looks for them in
   a command as it is written; it can't see what a script does by itself. Schedules, triggers, apps and steps of runs have nobody to ask,
   so there it is refused as well. **Read only** has nothing to ask for, and **Full access** never asks.
 - *Schedules:* a repeating job starts it at its time only when you tick **May work on schedules** on the agent's page, under **Access**.

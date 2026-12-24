@@ -21,6 +21,10 @@ const SETTINGS = [
   '.claude/settings.json',
   '.claude/settings.local.json',
   '.claude/hooks/pre.sh',
+  // Each brings rights of its own that are never asked about (tried with 2.1.355).
+  '.claude/skills/a/SKILL.md',
+  '.claude/agents/a.md',
+  '.claude/commands/a.md',
   '.mcp.json',
   '.codex/config.toml',
 ]
@@ -72,19 +76,15 @@ test.each([
   expect(refusal('Bash', { command })).toMatch(KEPT)
 })
 
-test('notes and skills of the folder are ordinary files, and settings may be read', () => {
-  for (const path of [
-    'CLAUDE.md',
-    '.claude/CLAUDE.md',
-    '.claude/skills/a/SKILL.md',
-    'settings.json',
-  ])
+test('a project’s notes are an ordinary file, and settings and skills may be read', () => {
+  for (const path of ['CLAUDE.md', 'settings.json', 'src/skills/a/SKILL.md'])
     expect(refusal('Write', file('Write', `/srv/p/${path}`)), path).toBeNull()
-  expect(refusal('Read', { file_path: '/srv/p/.claude/settings.json' })).toBeNull()
+  for (const path of ['.claude/settings.json', '.claude/skills/a/SKILL.md'])
+    expect(refusal('Read', { file_path: `/srv/p/${path}` })).toBeNull()
   expect(refusal('Read', { file_path: '~/.claude/CLAUDE.md' })).toBeNull()
   expect(refusal('Read', { file_path: '~/.ssh/id_example' })).toMatch(KEPT)
   expect(refusal('Read', { file_path: '/srv/desks/a/Cookies' })).toMatch(KEPT)
-  expect(refusal('Bash', { command: 'cat src/settings.json .claude/skills/a/SKILL.md' })).toBeNull()
+  expect(refusal('Bash', { command: 'cat src/settings.json skills/a/SKILL.md' })).toBeNull()
 })
 
 test('the program’s own rules name the same files for every tool that writes, and take away no reading', () => {
@@ -97,10 +97,9 @@ test('the program’s own rules name the same files for every tool that writes, 
       '/srv/desks/**',
     ])
       expect(rules).toContain(`${tool}(/${path})`)
-  expect(PROJECT_SETTINGS_BELOW).toContain('/**/.claude/settings*.json')
+  expect(PROJECT_SETTINGS_BELOW).toEqual(expect.arrayContaining(['/**/.claude', '/**/.claude/**']))
   expect(rules.filter((rule) => !/^(?:Edit|Write|NotebookEdit)\(\/\//.test(rule))).toEqual([])
   expect(rules.join()).not.toContain('CLAUDE.md')
-  expect(rules.join()).not.toContain('skills')
 })
 
 test('a relative path to a kept file is found from any folder below', () => {
