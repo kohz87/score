@@ -122,7 +122,7 @@ const NAMED = /(?<![\w-])["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*/g
 /** What stands after it: in quotes (with what is glued to them, as a shell reads it), in quotes inside a quoted text, or up to the next gap. */
 const VALUE =
   /(?:\\"(?:[^"\\\r\n]|\\[^"])*\\"(?=["']?(?:[\s&,;}\]]|$))|"[^"\r\n]*"|'[^'\r\n]*')(?:[\\"']*[\w-]+)*|[^\s&,;}\]]+/y
-const SIGN = /["']?\s*[=:]\s*/y
+const SIGN = /["']?\s*(?::|=(?![=>]))\s*/y
 /** The value is itself the name of the next one: `secrets:`, and on the next line `password: …`. */
 const ENDS_AS_NAME = /([\w-]+)["']?[=:]$/
 const GAP = /\s*/y
@@ -131,7 +131,7 @@ const GAP = /\s*/y
 const ASSIGNED =
   /(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)/g
 /** The word alone, with something long after it. */
-const LONG = /(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*/gi
+const LONG = /(\b(?:key|token|secret|password)["']?(?:\s*[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*/gi
 /** Without the quote that closes the text around it. */
 const withoutEnd = (value: string): number =>
   value.length - Number(!/^["'\\]/.test(value) && /[^"']["']$/.test(value.slice(-2)))

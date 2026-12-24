@@ -48,7 +48,7 @@ _PATTERNS = (
     # key also needs a run of 16+ letters and digits holding a digit, which hyphenated words (`risk-assessment-…`) lack.
     (re.compile(r"sk-[A-Za-z0-9_-]{32,}"), lambda m: _REDACTED if _KEY_BODY.search(m[0]) else m[0]),
     (re.compile(r"ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]{60,}"), _REDACTED),
-    (re.compile(r'''(\b(?:key|token|secret|password)["']?\s*(?:[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
+    (re.compile(r'''(\b(?:key|token|secret|password)["']?(?:\s*[=:]\s*|\s+)["']?)[A-Za-z0-9_-]{32,}=*''', re.I), r"\1[redacted]"),
 )
 
 
@@ -90,7 +90,7 @@ _VALUE = re.compile(
     r'''(?:\\"(?:[^"\\\r\n]|\\[^"])*\\"(?=["']?(?:[\s&,;}\]]|$))|"[^"\r\n]*"|'[^'\r\n]*')(?:[\\"']*[\w-]+)*|[^\s&,;}\]]+''')
 _ENDS_AS_NAME = re.compile(r'''([\w-]+)["']?[=:]\Z''')
 _GAP = re.compile(r"\s*")
-_SIGN = re.compile(r'''["']?\s*[=:]\s*''')
+_SIGN = re.compile(r'''["']?\s*(?::|=(?![=>]))\s*''')
 _CLOSES = re.compile(r'''[^"']["']\Z''')
 
 

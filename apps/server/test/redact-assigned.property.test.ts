@@ -78,11 +78,13 @@ test('the cost grows with the length, not with its square', () => {
     'a b c d ',
     '{"token":',
     '\\"token=\\"',
+    ' ',
+    '\n',
   ]) {
     // prettier-ignore
     const text = piece.repeat(Math.ceil(400_000 / piece.length))
     const from = performance.now()
-    redact(text)
+    redact(`token${text}`)
     expect(performance.now() - from, piece).toBeLessThan(2000)
   }
 })
