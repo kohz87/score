@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
+import { endOpenTools } from '../../domain/open-tools.ts'
 import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { framesForTool, recordFrame } from '../../domain/watch-frames.ts'
 import { retainFrameImage } from '../../domain/watch-store.ts'
@@ -243,9 +244,5 @@ export function endUnknown(sqlite: DatabaseSync, runId: string, words: string, n
       "UPDATE score_tool_runs SET state = 'unknown', ended_at = ? WHERE run_id = ? AND state = 'started'",
     )
     .run(now, runId)
-  sqlite
-    .prepare(
-      "UPDATE tool_calls SET status = 'error', ended_at = ?, result_preview = ? WHERE run_id = ? AND status = 'running'",
-    )
-    .run(now, words, runId)
+  endOpenTools(sqlite, runId, words, now)
 }

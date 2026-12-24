@@ -3,6 +3,7 @@ import { closeRunApprovals } from '../../domain/approval-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { completeRunMessage, MessageRunSchema } from '../../domain/message-runs.ts'
 import { flushHeld } from '../../domain/message-runs-stream.ts'
+import { TOOL_CUT } from '../../domain/open-tools.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
 import { endHelpersOf } from './sub-agents/limits.ts'
 import { joinsRooms } from '../../domain/room-agents.ts'
@@ -36,14 +37,6 @@ function reasonOf(end: RunEnd): string | null {
   if (end.status === 'completed') return null
   if (end.status === 'cancelled') return end.unconfirmed ? STOPPING : STOPPED
   return end.code === null ? OWN_FAULT : sentenceOf(end.code)
-}
-
-/** What people read of a tool that was running when the run ended. */
-export const TOOL_CUT: Record<RunEnd['status'], string> = {
-  completed: 'Whether this finished is unknown',
-  failed: 'The turn ended; whether this finished is unknown',
-  cancelled: 'Stopped; whether this finished is unknown',
-  interrupted: 'Score restarted; whether this finished is unknown',
 }
 
 const leftOut = (turns: number): string | null =>

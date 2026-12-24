@@ -1762,6 +1762,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
+- `apps/server/src/domain/open-tools.ts` — ends the tool calls that never said how they ended, once their run is over, and the words people read of them.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
@@ -2092,6 +2093,7 @@ likely to be the entry point for a change.
 - `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
 - `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
+- `apps/server/test/score/join-story.test.ts` — what fake mode's own team does meanwhile on such a server: its calls and its files are not the test's (RT.R3-12).
 - `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
 - `apps/server/test/score/browser*.ts` — the browser tools: the gate's table by hand (`browser-gate`), whole calls, take-over and passwords (`browser-tools`), random pages (`browser.property`), pictures and the join (`browser-pictures`); `browser-helpers.ts` makes desks up.
 - `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
@@ -2131,6 +2133,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/routing-helpers.ts` — shared routing test setup, room/message fixtures, event readers and clock advance.
 - `apps/server/test/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
 - `apps/server/test/http/shares-helpers.ts` — shared shares test setup, security password, room/message factories and public page helpers.
+- `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).

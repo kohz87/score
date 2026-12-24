@@ -23,7 +23,7 @@ export const STEP_CAP = 30
 
 export type StepEnd = 'running' | 'ok' | 'error' | 'unknown' | 'refused'
 
-/** The server's words for a tool that was cut off (`TOOL_CUT` and `MAYBE_RAN` in runtimes/score), and for one it refused. */
+/** The server's words for a tool that was cut off (`TOOL_CUT` in domain/open-tools.ts, `MAYBE_RAN` in runtimes/score), and for one it refused. */
 const MAYBE_FINISHED = /whether this finished is unknown/i
 const REFUSED: readonly string[] = [
   "The person didn't allow this.",
@@ -34,7 +34,7 @@ const REFUSED: readonly string[] = [
 
 /**
  * How a step ended, as far as anybody knows. `own`: a Score agent's step. Nobody may read "done" there until the server
- * said so: one that never reported back may have finished. A program's step without a report counts as done, as before.
+ * said so: one that never reported back may have finished. A program's step without a report counts as done, unless its turn was cut off.
  */
 export function stepEnd(
   { status, result }: Extract<MessagePart, { kind: 'tool' }>,
@@ -42,8 +42,9 @@ export function stepEnd(
   own: boolean,
 ): StepEnd {
   if (status === 'running') return live ? 'running' : own ? 'unknown' : 'ok'
-  if (!own || status === 'ok') return status
+  if (status === 'ok') return status
   if (MAYBE_FINISHED.test(result ?? '')) return 'unknown'
+  if (!own) return status
   return REFUSED.includes(result ?? '') ? 'refused' : 'error'
 }
 
