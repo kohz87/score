@@ -7,10 +7,11 @@ import {
   type ModelChoice,
   type SwitchedCodingRuntime,
 } from '@score/contract'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
+import { codingRuntimesQuery } from '../routes/team/coding-agent-queries.ts'
 import { useAgentCreateDraft } from '../routes/team/use-agent-create.ts'
 import { createScoreAgent, NAME_TAKEN, profileProblem } from './agent-page/profile-queries.ts'
 import { firstModel, freeStyle, keepLastModel, lastModel } from './bold-add-agent.ts'
@@ -26,13 +27,9 @@ import {
 } from './bold-add-agent-types.ts'
 import type { FolderPick } from './FolderChoice.tsx'
 import { useModelProviders } from './providers/provider-queries.ts'
-import {
-  useCodexState,
-  useCodingSwitches,
-  useSwitchedState,
-  type ProgramState,
-} from './providers/sign-in-queries.ts'
-import { SWITCH_WORDS } from './providers/switch-model.ts'
+import { useCodexState, useSwitchedState, type ProgramState } from './providers/sign-in-queries.ts'
+import { isInstalled } from './providers/sign-in-model.ts'
+import { isSwitchedRuntime, SWITCH_WORDS } from './providers/switch-model.ts'
 import { settingProblem } from './setting-problem.ts'
 import { useSecretForm } from './use-secret-form.ts'
 
@@ -49,12 +46,15 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const [role, setRole] = useState('')
   const [picked, setStyle] = useState<AgentStyle | null>(null)
   const [chosen, setEngine] = useState<NewEngine>('score')
-  const { query: switches } = useCodingSwitches()
+  const found = useQuery(codingRuntimesQuery)
   const engines = [
     ...ENGINES.filter(({ ofHermes }) => !ofHermes),
-    ...(switches.data ?? [])
-      .filter(({ on }) => on)
-      .map(({ runtime }) => ({ value: runtime, label: SWITCH_WORDS[runtime].label })),
+    // Those that are turned off aren't in the answer. One that is gone since it was chosen stays, and says so.
+    ...(found.data ?? []).flatMap(({ runtime, state }) =>
+      isSwitchedRuntime(runtime) && (isInstalled({ state }) || runtime === chosen)
+        ? [{ value: runtime, label: SWITCH_WORDS[runtime].label }]
+        : [],
+    ),
     ...ENGINES.filter(({ ofHermes }) => ofHermes && !withoutHermes),
   ]
   const { value: engine } = engines.find(({ value }) => value === chosen) ?? ENGINES[0]!
@@ -238,7 +238,7 @@ function useProgramDraft(
   }
 }
 
-/** A program that a person has to turn on first (RT.CC-1). */
+/** A program that a person can turn off (RT.CC-1). */
 const useSwitchedDraft = (
   who: Who,
   runtime: SwitchedCodingRuntime,

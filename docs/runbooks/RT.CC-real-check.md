@@ -1,4 +1,4 @@
-# Checking Claude Code and Antigravity with the real programs (RT.CC-1, RT.CC-2)
+# Checking Claude Code and Antigravity with the real programs (RT.CC-1, RT.CC-2, RT.CC-5)
 
 For the lead. No test of Score starts `claude` or `agy`, so what is only true of the real programs is checked here, once before the
 release and again when Score needs an update for a new version. It uses your own sign-ins and a little of both plans: about eight short
@@ -58,12 +58,13 @@ SCORE_MODE=live SCORE_PORT=8760 SCORE_HOME="$D/home" SCORE_JOURNAL_DIR="$D/journ
 ```
 Read the line about Hermes: it **must** name `$D/hermes`. Open the pairing link it prints, and set a security password in Settings.
 
-**5. Off means off.** In another terminal: `watch -n 0.2 "ps -eo pid,ppid,args | grep -E '[/ ](claude|agy)( |$)' | grep -v grep"`. Open
+**5. There from the start, and off means off.** Open Settings › Connections in this new home. Both switches **must** be on without having been
+touched (RT.CC-5). The row of Claude Code **must** say "Signed in". The one of Antigravity **must** say "Couldn't check" and "Sign in by running agy in a
+terminal.", and an unknown version **must** either be ready or name the option it missed. Now turn both off. In another terminal: `watch -n 0.2 "ps -eo pid,ppid,args | grep -E '[/ ](claude|agy)( |$)' | grep -v grep"`. Open
 Settings › Connections and Add an agent, and press Check again. Neither program **may** appear as a child of this Score. (Your own
 sessions of them show too: look at the parent.)
 
-**6. Turn on Claude Code.** Its row **must** say "Signed in". Turn on Antigravity: its row **must** say "Couldn't check" and "Sign in by
-running agy in a terminal.", and an unknown version **must** either be ready or name the option it missed.
+**6. On again.** Turn both on: each **must** ask for the security password, and its row **must** say the same as in step 5.
 
 ## Part 3: each program
 Add the agents, each with its own new folder under `$D/work`. For Antigravity: `ag-read` (Read only) and `ag-write` (Workspace write); there

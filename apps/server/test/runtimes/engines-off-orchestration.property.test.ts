@@ -12,6 +12,7 @@ import {
   recorder,
   serverLocator,
   trapByName,
+  turnBothOff,
   type Recorder,
 } from './engines-off-helpers.ts'
 
@@ -33,6 +34,7 @@ beforeEach(async () => {
   process.env['PATH'] = `${trapByName(dir, record)}:${path}`
   coding.locator = serverLocator(record)
   h = await workerHarness({ coding })
+  turnBothOff(h.db.sqlite)
   addCodingAgent(h, 'old', 'claude-code')
   addCodingAgent(h, 'dex', 'codex')
 })

@@ -22,12 +22,12 @@ import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import { sessionKey } from './session.ts'
 
 const ROOT = '/api/coding-agents/switches'
-/** The page asks again and again; each question starts the program for a moment. */
-const ANSWER_MS = 30_000
+/** The page asks again and again; each question starts the program for a moment. As long as for Codex. */
+const ANSWER_MS = 60_000
 
 /**
- * The switches of the coding programs that are off until a person turns them on (RT.CC-1, contract §8). Turning one on needs
- * the security password: from then on its agents work with the person's own sign-in. Turning it off never does.
+ * The switches of the coding programs that a person can turn off (RT.CC-1, RT.CC-5, contract §8). Turning one off counts at
+ * once and needs nothing. Turning it on again needs the security password: somebody turned it off on purpose.
  */
 export function registerCodingSwitchRoutes(
   app: FastifyInstance,
@@ -46,7 +46,10 @@ export function registerCodingSwitchRoutes(
     },
     preHandler: humanGuard(app.pairing),
   }
-  const answers = new Map<SwitchedCodingRuntime, { at: number; signedIn: CodingSignedIn }>()
+  const answers = new Map<
+    SwitchedCodingRuntime,
+    { at: number; signedIn: Promise<CodingSignedIn> }
+  >()
 
   async function programOf(
     runtime: SwitchedCodingRuntime,
@@ -58,12 +61,13 @@ export function registerCodingSwitchRoutes(
     // Off, also when it was turned off during the question.
     if (state === 'not_supported') return null
     if (state === 'not_installed') return { state, version, message, signedIn: 'unknown' }
-    const known = answers.get(runtime)
-    let signedIn = known?.signedIn ?? 'unknown'
+    let known = answers.get(runtime)
     if (fresh || known === undefined || clock() - known.at >= ANSWER_MS) {
-      signedIn = await coding.locator.signedIn(driver)
-      answers.set(runtime, { at: clock(), signedIn })
+      // The question itself is kept, so two windows ask it once.
+      known = { at: clock(), signedIn: coding.locator.signedIn(driver) }
+      answers.set(runtime, known)
     }
+    const signedIn = await known.signedIn
     // A newer version that runs needs no words (decision 157); one whose help changed says so here, not first in a chat.
     return { state, version, message: await coding.problemOf(driver, cli), signedIn }
   }

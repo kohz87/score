@@ -1,4 +1,4 @@
-import { beforeEach, expect, test } from 'vitest'
+import { beforeEach, expect, test, vi } from 'vitest'
 import { CodingSwitchesResponseSchema, CodingSwitchSchema } from '@score/contract'
 import { readSwitch } from '../../src/engines/switches.ts'
 import {
@@ -13,10 +13,10 @@ import {
   style,
   workspace,
 } from '../runtimes/coding-runtime-helpers.ts'
-import { addClaude, switchedLocator } from '../runtimes/coding-switch-helpers.ts'
+import { addClaude, flip, switchedLocator } from '../runtimes/coding-switch-helpers.ts'
 import { recorder, type Recorder } from '../runtimes/engines-off-helpers.ts'
 
-// RT.CC-1: who may turn Claude Code on, what turning it on and off changes, and what is shown of its sign-in.
+// RT.CC-1: when a program is on, who may turn it on again, what turning it on and off changes, and what is shown of its sign-in.
 setupCodingRuntime()
 const ALL = '/api/coding-agents/switches'
 const ONE = `${ALL}/claude-code`
@@ -33,22 +33,90 @@ const shown = async (query = '') =>
   CodingSwitchesResponseSchema.parse((await request('GET', `${ALL}${query}`)).json()).items.find(
     ({ runtime }) => runtime === 'claude-code',
   )!
+/** What a person did before: each is on in a home that never heard of it (RT.CC-5). */
+const bothOff = () => {
+  for (const runtime of ['claude-code', 'antigravity'] as const) flip({ on: false }, runtime)
+}
+const runtimes = async () =>
+  (await request('GET', '/api/coding-agents/runtimes'))
+    .json()
+    .items.map((item: { runtime: string }) => item.runtime)
+    .sort()
 const turnOn = async () => {
   const answer = await request('PATCH', ONE, { on: true, password: PASSWORD })
   expect(answer.statusCode, answer.body).toBe(200)
   return CodingSwitchSchema.parse(answer.json())
 }
 
-test('off in a home that never heard of it, and nothing of the program is asked or offered', async () => {
+test('on in a home that never heard of it, like Codex: listed, asked and offered (RT.CC-5)', async () => {
+  expect(db.sqlite.prepare("SELECT 1 FROM meta WHERE key LIKE 'coding.switch.%'").all()).toEqual([])
+  expect(await shown('?fresh=1')).toMatchObject({
+    ...{ on: true, atOnce: 1, program: { state: 'ready', signedIn: 'signed_in' } },
+  })
+  expect(await runtimes()).toEqual(['antigravity', 'claude-code', 'codex'])
+  // To look at it writes nothing, and a change of the number alone keeps it on.
+  expect(db.sqlite.prepare("SELECT 1 FROM meta WHERE key LIKE 'coding.switch.%'").all()).toEqual([])
+  expect((await request('PATCH', ONE, { atOnce: 2 })).json()).toMatchObject({ on: true, atOnce: 2 })
+  // The number for the other one is its own.
+  expect(readSwitch(db.sqlite, 'antigravity')).toEqual({ on: true, atOnce: 1 })
+})
+
+test.each([true, false])(
+  'an old home whose row says %s keeps it, also after a restart and with another number (RT.CC-5)',
+  async (on) => {
+    db.sqlite
+      .prepare("INSERT INTO meta (key, value) VALUES ('coding.switch.claude-code', ?)")
+      .run(JSON.stringify({ on, atOnce: 2 }))
+    await rebootWith({ locator: switchedLocator(record) })
+    expect(await shown()).toMatchObject({ on, atOnce: 2 })
+    expect((await request('PATCH', ONE, { atOnce: 3 })).json()).toMatchObject({ on, atOnce: 3 })
+    // The other has no row, so it is there.
+    expect(await runtimes()).toEqual(
+      on ? ['antigravity', 'claude-code', 'codex'] : ['antigravity', 'codex'],
+    )
+  },
+)
+
+test('a program is asked no more often than Codex, and never at the start (RT.CC-5)', async () => {
+  let now = Date.now()
+  vi.spyOn(Date, 'now').mockImplementation(() => now)
+  await rebootWith({ locator: switchedLocator(record) })
+  await coding.recover()
+  await coding.details()
+  expect(record.started()).toEqual([])
+  const look = () =>
+    Promise.all([
+      ...[ALL, ALL, '/api/coding-agents/runtimes'].map((url) => request('GET', url)),
+      request('GET', '/api/coding-agents/runtimes/codex/sign-in'),
+    ])
+  const asked = (runtime: string, first: string) =>
+    record.started().filter(([of, word]) => of === runtime && word === first).length
+  await look()
+  const once = ['claude-code auth', 'codex login'].map((of) => of.split(' ') as [string, string])
+  for (const [of, word] of once) expect(asked(of, word), of).toBe(1)
+  record.clear()
+  for (let second = 0; second < 59; second += 10) {
+    now += 9_000
+    await look()
+  }
+  expect(record.started()).toEqual([])
+  now += 10_000
+  await look()
+  for (const [of, word] of once) expect(asked(of, word), of).toBe(1)
+  expect(asked('antigravity', '--version')).toBeLessThanOrEqual(asked('codex', '--version'))
+})
+
+test('turned off, nothing of the program is asked or offered', async () => {
+  bothOff()
   expect(await shown('?fresh=1')).toEqual({
     ...{ runtime: 'claude-code', label: 'Claude Code', on: false, atOnce: 1, program: null },
   })
-  const offered = (await request('GET', '/api/coding-agents/runtimes')).json().items
-  expect(offered.map((item: { runtime: string }) => item.runtime)).toEqual(['codex'])
+  expect(await runtimes()).toEqual(['codex'])
   expect(record.runtimes()).not.toContain('claude-code')
 })
 
-test('no variable of the environment turns it on', async () => {
+test('no variable of the environment turns it on again', async () => {
+  bothOff()
   for (const name of ['SCORE_CODING_CLAUDE_CODE', 'SCORE_CODING_SWITCH_CLAUDE_CODE'])
     setEnv(name, '1')
   setEnv('SCORE_CODING_VERIFIED_CLAUDE_CODE', 'read-only,workspace-write,full')
@@ -59,6 +127,7 @@ test('no variable of the environment turns it on', async () => {
 })
 
 test('an unpaired browser neither sees nor changes it', async () => {
+  bothOff()
   for (const [method, url] of [
     ['GET', ALL],
     ['PATCH', ONE],
@@ -73,7 +142,8 @@ test('an unpaired browser neither sees nor changes it', async () => {
   expect(readSwitch(db.sqlite, 'claude-code').on).toBe(false)
 })
 
-test('on needs the security password; off and the number of turns do not', async () => {
+test('on again needs the security password; off and the number of turns do not', async () => {
+  bothOff()
   for (const [body, status] of [
     [{ on: true }, 403],
     [{ on: true, password: 'not the password' }, 403],
@@ -104,13 +174,9 @@ test('on needs the security password; off and the number of turns do not', async
 })
 
 test('on: listed, with models and agents; off: at once as before, whatever was read meanwhile', async () => {
+  bothOff()
   await turnOn()
-  const offers = async () =>
-    (await request('GET', '/api/coding-agents/runtimes'))
-      .json()
-      .items.map((item: { runtime: string }) => item.runtime)
-      .sort()
-  expect(await offers()).toEqual(['claude-code', 'codex'])
+  expect(await runtimes()).toEqual(['claude-code', 'codex'])
   expect((await coding.models('claude-code')).models.length).toBeGreaterThan(0)
   const make = (id: string, extra: object = {}) =>
     request('POST', '/api/coding-agents', {
@@ -126,7 +192,7 @@ test('on: listed, with models and agents; off: at once as before, whatever was r
 
   await request('PATCH', ONE, { on: false })
   record.clear()
-  expect(await offers()).toEqual(['codex'])
+  expect(await runtimes()).toEqual(['codex'])
   expect((await coding.models('claude-code')).models).toEqual([])
   expect(await engine()).toBeNull()
   expect((await make('second', { acknowledgeReads: true })).statusCode).toBe(422)
@@ -176,6 +242,7 @@ test('“May work on schedules” is a setting of its agents only, off at first'
 })
 
 test('Antigravity has a switch of its own: neither changes the other, and nobody can tell if it is signed in (RT.CC-2)', async () => {
+  bothOff()
   const items = async () =>
     CodingSwitchesResponseSchema.parse((await request('GET', `${ALL}?fresh=1`)).json()).items
   const off = { runtime: 'antigravity', label: 'Antigravity', on: false, atOnce: 1, program: null }

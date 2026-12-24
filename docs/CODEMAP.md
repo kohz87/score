@@ -1213,7 +1213,7 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
-- `apps/server/src/engines/switches.ts` — the switches of the coding programs that only a person turns on: the only reads and writes of them (RT.CC-1).
+- `apps/server/src/engines/switches.ts` — the switches of the coding programs that a person can turn off (Claude Code, Antigravity; on without a row): the only reads and writes of them (RT.CC-1, RT.CC-5).
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
 - `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
@@ -1456,6 +1456,7 @@ likely to be the entry point for a change.
 - `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
 - `apps/server/test/runtimes/coding-switch*.test.ts`, `coding-places.property.test.ts`, `coding-switch-helpers.ts` — the switches of Claude Code and Antigravity: turns, places, random orders of switching, restarts and starts.
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
+- `apps/server/test/runtimes/no-real-programs.test.ts`, `apps/server/test/helpers/no-real-programs.ts`, `no-real-programs-setup.ts` — stand-ins for the real coding programs, first on the PATH of every test run (server tests and Playwright); a run that starts one is red (RT.CC-5).
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
 - `apps/server/src/app-route-port.ts` — the port the routes get: guarded, with the agent directory and the engines.
 - `apps/server/src/app-bridge.ts` — the loopback bridge and MCP Fastify app.
@@ -2301,6 +2302,7 @@ likely to be the entry point for a change.
 - `scripts/tool-gate-static.test.mjs` — only `gate.ts` imports `allow`, and only to call it; every tool runner calls `take` before anything else.
 - `scripts/tool-makers-static.test.mjs` — who may make a sandbox, a runner or an MCP client, and who under `runtimes/score/` may start a process or open a connection.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
+- `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude`, `agy` and `codex` (RT.CC-5).
 - `e2e/score-claude-code.spec.ts` — the switches of Claude Code and Antigravity, the form, a turn that waits and turning it off, on the server of Score's own agents (RT.CC-1).
 - `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.

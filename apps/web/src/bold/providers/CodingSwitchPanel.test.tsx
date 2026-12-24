@@ -49,12 +49,12 @@ const toggle = () =>
   screen.findByRole<HTMLInputElement>('switch', { name: 'Use Claude Code on this computer' })
 const row = () => screen.queryByRole('row', { name: /^Claude Code/ })
 
-test('off at first: two plain sentences, no row, no sign-in button', async () => {
+test('off: it says that nothing is started, no row, no sign-in button', async () => {
   open(claude())
   expect((await toggle()).checked).toBe(false)
   expect(
     screen.getByText(
-      'It uses your own Claude sign-in, and what its agents do counts on your plan’s limits. For steady work of many agents, use an API key.',
+      'Score doesn’t start it while this is off. It uses your own Claude sign-in, and what its agents do counts on your plan’s limits. For steady work of many agents, use an API key.',
     ),
   ).toBeDefined()
   expect(row()).toBeNull()
@@ -115,6 +115,22 @@ test.each([
   await waitFor(() => expect(row()?.textContent).toContain(text))
   expect(row()!.textContent?.includes('Sign in by running claude in a terminal.')).toBe(told)
   expect(screen.queryByRole('button', { name: /^Sign in/ })).toBeNull()
+})
+
+test('on but not installed: it says so and where to get it, with no sign-in words (RT.CC-5)', async () => {
+  const message = 'Claude Code (claude) is not installed or not on PATH.'
+  open(
+    claude({
+      on: true,
+      program: { state: 'not_installed', version: null, message, signedIn: 'unknown' },
+    }),
+  )
+  expect((await toggle()).checked).toBe(true)
+  await waitFor(() => expect(row()?.textContent).toContain('Not installed'))
+  expect(row()!.textContent).toContain(`${message} You get it at claude.com/claude-code.`)
+  expect(row()!.textContent).not.toContain('Sign in by')
+  expect(button('Check again').disabled).toBe(false)
+  expect(screen.queryByText(/while this is off/)).toBeNull()
 })
 
 test('Check again asks the program afresh', async () => {

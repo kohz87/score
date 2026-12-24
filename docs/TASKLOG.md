@@ -2703,3 +2703,12 @@ limits, the models, the version and the help are no turns and stay outside. To u
   the real browser: off after 15 minutes without use (`desks.property.test.ts` has it with a made-up clock).
 - **R6-9h:** no "Restore pages?" over the page after a hard stop.
 - The two real tests of a desk must run one after the other: they share a made-up installation and clean up after each other.
+
+## 2026-12-24 - RT.CC-5: Claude Code and Antigravity are there like Codex
+
+Both are on as soon as they are installed. The switch in Settings stays for turning one off. No test, browser test or fake mode can start the real
+programs: stand-ins come first on the PATH, and a run that starts one is red. Three bugs fixed (CC-5a to CC-5c). Not run: the runbook's steps with the real programs.
+
+**Decision 204.** *Claude Code and Antigravity are on as long as they are installed, like Codex* (owner, 2026-12-24: "shouldn't it be just like
+codex, enabled as long it's available?"). Changes "off at first" of 200 and 201; every other rule of 200 to 202 holds. A home without a stored switch has
+them on; one that says off, or that can't be read, is off. Off needs no password, on again does.
