@@ -104,9 +104,7 @@ for (const scheme of ['dark', 'light'] as const)
   ] as const)
     test.describe(`${scheme} ${width}px`, () => {
       test.use({ viewport: { width, height }, colorScheme: scheme })
-      test('without the panel, what agents drew is taken back beside Undo, and no card moves', async ({
-        page,
-      }) => {
+      test('what agents drew is taken back beside Undo, and no card moves', async ({ page }) => {
         const { board, server } = await open(page)
         const card = item(page, 'Announce')
         const before = [await card.boundingBox(), await canvasOf(page).boundingBox()]

@@ -1,8 +1,10 @@
 import { useEffect, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 
-/** The choices of a menu built from `role="menuitemradio"` buttons. */
+/** The choices of a menu built from `role="menuitemradio"` buttons, and the links that stand among them. */
 const choiceItems = (menu: HTMLElement | null) =>
-  Array.from(menu?.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]') ?? [])
+  Array.from(
+    menu?.querySelectorAll<HTMLElement>('[role="menuitemradio"], a[role="menuitem"]') ?? [],
+  )
 
 /** Up and Down step through the choices (wrapping), Home and End jump to the first and the last. */
 export function onChoiceMenuKeyDown(
@@ -11,7 +13,10 @@ export function onChoiceMenuKeyDown(
 ) {
   const items = choiceItems(menu)
   if (items.length === 0) return
-  const index = items.indexOf(document.activeElement as HTMLButtonElement)
+  const index = items.indexOf(document.activeElement as HTMLElement)
+  // In the search field above the choices these move the caret.
+  if (event.target instanceof HTMLInputElement && (event.key === 'Home' || event.key === 'End'))
+    return
   let target: number
   if (event.key === 'ArrowDown') target = index + 1 >= items.length ? 0 : index + 1
   else if (event.key === 'ArrowUp') target = index <= 0 ? items.length - 1 : index - 1

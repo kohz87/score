@@ -269,6 +269,8 @@ export const RoomSchema = z.object({
    * a team the person made with the agents they chose.
    */
   everyone: z.boolean().optional(),
+  /** The board whose chat with its one agent this is (section 28); absent for every other room. */
+  boardId: z.string().min(1).optional(),
 })
 export type Room = z.infer<typeof RoomSchema>
 

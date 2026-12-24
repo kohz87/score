@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { sendsOnKey } from '../../data/send-key.ts'
 import { WorkspacePicker } from './WorkspacePicker.tsx'
 import { ComposerAttachControls } from './ComposerAttachControls.tsx'
@@ -13,6 +13,7 @@ import { loadDraft, saveDraft } from './composer-model.ts'
 import { createLocalCommandRunner } from './composer-local-command.ts'
 import { useComposerSend, useOnItsWay } from './composer-send.ts'
 import type { ComposerProps, Notice } from './composer-types.ts'
+import { useGrowingText } from './use-growing-text.ts'
 import { useComposerMenu } from './use-composer-menu.ts'
 import { useComposerRoom } from './use-composer-room.ts'
 import { useComposerUploads } from './use-composer-uploads.ts'
@@ -220,14 +221,7 @@ export function Composer({
   }
 
   const lines = roomMode ? 1 : Math.min(Math.max(text.split('\n').length, 1), 8)
-  // The room composer grows with what wraps, not only with newlines; CSS caps it at 8 lines and then scrolls.
-  useLayoutEffect(() => {
-    const box = textarea.current
-    if (!roomMode || !box) return
-    box.style.height = 'auto'
-    // Text that fits needs no height of its own: one measured before the look was there would stay too low or too high.
-    if (box.scrollHeight > box.clientHeight) box.style.height = `${box.scrollHeight}px`
-  }, [roomMode, text])
+  useGrowingText(textarea, text, roomMode)
   const roomToLabel = to.length
     ? `To: ${to.map((id) => `@${id}`).join(', ')}`
     : (toLabel ?? 'To: new job')

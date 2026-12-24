@@ -3718,7 +3718,15 @@ without gaps), stores it with its author and tells everybody. All of these need 
 | **H** `GET /api/boards/:id` | → `Board` `{ id, name, seq, items: BoardItem[], links: BoardLink[] }`, read in one transaction |
 | **H** `GET /api/boards/:id/changes?since=` | → `BoardChanges` `{ seq, reset, changes }`: every change after that number. `reset: true` (and no changes) when more than 500 are missing or `since` is ahead of the board: load it anew |
 | **H** `POST /api/boards/:id/changes` `{ changes }` | 1 to 50 × `{ changeId, change }` → `{ seq, results }`, one result each, in order |
+| **H** `POST /api/boards/:id/chats` `{ agentId }` | The chat this board has with this agent, made when there is none: → `Room`, `201` when it was made, `200` when it was there. `404` for an unknown board or agent, `409` for an agent that takes no work |
 | **H** `POST /api/boards/:id/undo` `{ changeId, seq }`, `{ changeId, seqs }` or `{ changeId, runId }` | → `{ seq, undone, stayed }` |
+
+**Chats of a board** (decision 206). What is asked in the bar of a board is an ordinary message in the chat that board has with
+that agent: a room with that one agent, `role: 'room'`, `Room.boardId` = the board (absent for every other room), named
+"Board: <name>", with the agent's name behind it when that name is taken. The model and the effort chosen on the board are those
+of this room (`PUT /api/rooms/:roomId/models|efforts/:agentId`), so the agent and its other chats keep theirs. The room is
+renamed with the board unless the person gave it another name; it stays, as an ordinary chat, when the board is deleted; when
+the chat is deleted the next ask makes a new one with a new id.
 
 `404 not_found` for a board that isn't there or was deleted.
 

@@ -125,7 +125,11 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
-  if (boards) registerBoardRoutes(app, { db, boards, ...(clock ? { clock } : {}) })
+  if (boards)
+    registerBoardRoutes(app, {
+      ...{ db, boards, agents: () => port.engines.listAgents() },
+      ...(clock ? { clock } : {}),
+    })
   if (apps) {
     registerAppRoutes(app, { db, apps: apps.store, ...(clock ? { clock } : {}) })
     registerAppAskRoutes(app, { asker: apps.asker })

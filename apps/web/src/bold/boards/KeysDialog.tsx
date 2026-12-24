@@ -14,7 +14,11 @@ export function KeysDialog({ onClose }: { onClose: () => void }) {
       }
     >
       <p className="board-keys-when">
-        They work once you have clicked the board or reached it with Tab.
+        With the mouse: double-click a card to edit its text, drag it to move it, pull a corner to
+        change its size.
+      </p>
+      <p className="board-keys-when">
+        The keys work once you have clicked the board or reached it with Tab.
       </p>
       <dl className="board-keys">
         {KEYS.map((row) => (
