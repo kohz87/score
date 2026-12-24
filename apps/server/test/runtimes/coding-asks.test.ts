@@ -78,8 +78,7 @@ test('a command becomes a card with the whole of it, and a yes lets it run', asy
   const denied = args[args.indexOf('--disallowed-tools') + 1]!.split(',')
   expect(denied).toContain('AskUserQuestion')
   // Its own settings decide what it asks, so no tool of its may write them; it still reads them.
-  for (const path of ['**/.claude/**', '**/.mcp.json'])
-    expect(denied).toContain(`Edit(//${path})`)
+  for (const path of ['**/.claude/**', '**/.mcp.json']) expect(denied).toContain(`Edit(//${path})`)
   expect(denied.filter((rule) => rule.startsWith('Read(') && rule.includes('settings'))).toEqual([])
   // Both can write elsewhere (`--output`), so they are asked for like the rest.
   expect(args[args.indexOf('--allowed-tools') + 1]).toBe('Bash(git status:*),Bash(ls:*)')
@@ -275,9 +274,7 @@ test('work nobody watches asks nobody: a schedule’s, and a step of an orchestr
     expect(args[args.indexOf('--permission-prompts') + 1]).toBe('none')
     expect(args).not.toContain('--mcp-config')
     // The settings are kept there too: what such a turn wrote would count in a chat.
-    expect(args[args.indexOf('--disallowed-tools') + 1]).toContain(
-      'Edit(//**/.claude/**)',
-    )
+    expect(args[args.indexOf('--disallowed-tools') + 1]).toContain('Edit(//**/.claude/**)')
   }
   // The same turn asks when a person began it.
   await run('person')
