@@ -6,8 +6,9 @@ import {
   ChangeableEngineSchema,
   EngineSchema,
   OfferedCodingRuntimeSchema,
-  SwitchedCodingRuntimeSchema,
+  PersonalCodingRuntimeSchema,
   defaultQuotaFloor,
+  isPersonalRuntime,
   RequestedCodingRuntimeSchema,
   RuntimeSchema,
 } from '../src/index.ts'
@@ -23,9 +24,11 @@ test('the known lists hold every offered one', () => {
   }
 })
 
-test('a switched program is a known engine that works like Codex, never one that is always offered', () => {
-  for (const runtime of SwitchedCodingRuntimeSchema.options) {
-    expect(OfferedCodingRuntimeSchema.options).not.toContain(runtime)
+test('a personal program is offered and works like Codex, with more of the plan kept', () => {
+  for (const runtime of OfferedCodingRuntimeSchema.options)
+    expect(isPersonalRuntime(runtime)).toBe(runtime !== 'codex')
+  for (const runtime of PersonalCodingRuntimeSchema.options) {
+    expect(OfferedCodingRuntimeSchema.options).toContain(runtime)
     expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
     expect(EngineSchema.options).toContain(runtime)
     expect(ChangeableEngineSchema.options).not.toContain(runtime)

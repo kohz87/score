@@ -13,13 +13,12 @@ import {
   trappedStarts,
 } from '../helpers/no-real-programs.ts'
 import { coding, dir, rebootWith, setEnv, setupCodingRuntime } from './coding-runtime-helpers.ts'
-import { addClaude } from './coding-switch-helpers.ts'
+import { addClaude } from './personal-helpers.ts'
 
-// RT.CC-5: Claude Code and Antigravity are on until somebody turns them off, so nothing but these rules keeps a test, an
+// RT.CC-5: Claude Code and Antigravity are always offered, so nothing but these rules keeps a test, an
 // e2e server or fake mode from the real programs of this computer.
 
 setupCodingRuntime()
-const on = () => true
 const drivers = Object.values(DRIVERS).filter((driver) => driver.supported)
 
 test('in every test the stand-ins come first on the PATH, and they name every program Score can start', () => {
@@ -46,7 +45,7 @@ test.each([
   ['fake', {}],
   ['live', { NODE_ENV: 'test' }],
 ] as const)('a %s server of a test without a fake program starts none', async (mode, env) => {
-  const locator = locatorForMode(mode, { ...process.env, ...env }, on)
+  const locator = locatorForMode(mode, { ...process.env, ...env })
   expect((await locator.info()).map(({ state }) => state)).toEqual(
     drivers.map(() => 'not_installed'),
   )
@@ -68,7 +67,7 @@ test('a live session in fake mode is the fake program, never the one on the PATH
     file: process.execPath,
     args: [expect.any(String), 'claude-code'],
   })
-  await rebootWith({ locator: locatorForMode('fake', { ...process.env }, on) })
+  await rebootWith({ locator: locatorForMode('fake', { ...process.env }) })
   expect(await coding.interactiveCommand('one')).toBeNull()
   expect(trappedStarts(bin)).toEqual([])
 })

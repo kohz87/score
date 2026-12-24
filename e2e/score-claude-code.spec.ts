@@ -1,13 +1,14 @@
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { expectJoined } from './add-agent-helpers.ts'
-import { from, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
+import { api, from, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
 import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
-import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
+import { setScorePassword } from './score-worker.ts'
 
-// Claude Code (RT.CC-1) and Antigravity (RT.CC-2) behind their switches, on the server of Score's own agents, which has the security password. The program
-// is the fake one: Claude Code's says it is signed in, Antigravity's can't be asked, and both print hand-made fixtures. No real program is started.
+// Claude Code (RT.CC-1) and Antigravity (RT.CC-2), there like Codex (RT.CC-6), on the server of Score's own agents. The program is
+// the fake one: Claude Code's says it is signed in, Antigravity's can't be asked, and both print hand-made fixtures. No real
+// program is started.
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce' })
 
@@ -17,14 +18,15 @@ const PROGRAMS = [
     ...{ runtime: 'claude-code', label: 'Claude Code', short: 'cc', signedIn: 'Signed in' },
     ready: 'Ready · uses your Claude plan',
     accepts: 'can read any file my account can',
+    note: 'counts on your plan’s limits',
   },
   {
     ...{ runtime: 'antigravity', label: 'Antigravity', short: 'ag', signedIn: 'Couldn’t check' },
     ready: 'Sign in by running agy in a terminal.',
     accepts: 'can use the network and its own Google sign-in',
+    note: 'Google may use what you send, and people may read it',
   },
 ]
-const web = { 'x-score-client': 'web' }
 
 /** The pictures for the design check, when asked for (SCORE_CC_SHOTS=<folder>). */
 async function shot(page: Page, name: string) {
@@ -35,114 +37,90 @@ const noSideScroll = (page: Page) =>
   expect
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true)
+/** The Engines table ends inside its card's padding, as the heading above it does (CC-6a). */
+const tableFits = (page: Page) =>
+  expect
+    .poll(async () => {
+      const heading = await page.getByRole('heading', { name: 'Engines' }).boundingBox()
+      const table = await page.locator('.bold-engines').boundingBox()
+      return table!.width - heading!.width
+    })
+    .toBeLessThanOrEqual(1)
+/** Puts a row in the middle of the window: a phone's bottom bar covers the last one otherwise. */
+const centre = (page: Page, label: string) =>
+  page
+    .getByRole('row', { name: new RegExp(`^${label}`) })
+    .evaluate((row) => row.scrollIntoView({ block: 'center' }))
 
 test.beforeEach(async ({ page }) => {
   await pair(page, 'score-agent')
   await setScorePassword(page)
 })
 
-for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
-  const NAME = `Use ${label} on this computer`
-  const panel = (page: Page) => page.getByRole('form', { name: NAME })
-  const theSwitch = (page: Page) => page.getByRole('switch', { name: NAME })
+for (const { runtime, label, short, signedIn, ready, accepts, note } of PROGRAMS) {
   const row = (page: Page) => page.getByRole('row', { name: new RegExp(`^${label}`) })
-  const set = async (page: Page, data: object) => {
-    const answer = await page.request.patch(`/api/coding-agents/switches/${runtime}`, {
-      headers: web,
-      data,
-    })
-    expect(answer.ok(), await answer.text()).toBe(true)
-  }
+  const engines = (page: Page) => page.locator('section[aria-labelledby="bold-engines-title"]')
 
-  test(`${label}: there from the start; turned off, on again with the password, given work, waiting for its turn`, async ({
+  test(`${label}: there without a switch, given work, three turns at once and the fourth waits`, async ({
     page,
   }) => {
     test.setTimeout(150_000)
     const tag = Date.now().toString(36)
-    const [one, two] = [`${short}1-${tag}`, `${short}2-${tag}`]
+    const ids = [1, 2, 3, 4].map((n) => `${short}${n}-${tag}`)
+    const [one, two, three, four] = ids as [string, string, string, string]
     await withLock('roster', async () => {
-      await page.goto('/b/agents?add=agent')
-      const dialog = page.getByRole('dialog', { name: 'Add an agent' })
-      const engines = dialog.getByLabel('Engine').getByRole('option')
-      await expect(engines.filter({ hasText: 'Codex' })).toHaveCount(1)
-      await expect(engines.filter({ hasText: label })).toHaveCount(1)
-
-      // Nobody touched the switch of this home (RT.CC-5). Off counts at once.
       await page.goto(CONNECTIONS)
-      await expect(theSwitch(page)).toBeChecked()
       await expect(row(page)).toContainText(signedIn)
-      await theSwitch(page).click()
-      await expect(theSwitch(page)).not.toBeChecked()
-      await expect(row(page)).toHaveCount(0)
-      await page.goto('/b/agents?add=agent')
-      await expect(engines.filter({ hasText: 'Codex' })).toHaveCount(1)
-      await expect(engines.filter({ hasText: label })).toHaveCount(0)
-
-      await page.goto(CONNECTIONS)
-      await theSwitch(page).click()
-      await panel(page).getByLabel('Security password').fill('not-the-password')
-      await panel(page).getByRole('button', { name: 'Turn on' }).click()
-      await expect(panel(page).getByRole('alert')).toBeVisible()
-      await expect(theSwitch(page)).not.toBeChecked()
-      await panel(page).getByLabel('Security password').fill(SCORE_PASSWORD)
-      await panel(page).getByRole('button', { name: 'Turn on' }).click()
-      await expect(theSwitch(page)).toBeChecked()
+      await expect(engines(page).getByRole('switch')).toHaveCount(0)
+      await expect(engines(page).getByText(/Turns at once|Use .+ on this computer/)).toHaveCount(0)
+      await expect(
+        page.getByRole('button', { name: /^Sign in with (?:Claude|Google|Antigravity)/ }),
+      ).toHaveCount(0)
       try {
-        await expect(row(page)).toContainText(signedIn)
-        await expect(
-          page.getByRole('button', { name: /^Sign in with (?:Claude|Google|Antigravity)/ }),
-        ).toHaveCount(0)
-        await expect(panel(page).getByLabel(/Turns at once/)).toHaveValue('1')
-
-        for (const id of [one, two]) {
-          await page.goto('/b/agents?add=agent')
-          await dialog.getByLabel('Engine').selectOption(runtime)
-          await expect(dialog.getByText(ready)).toBeVisible()
-          await dialog.getByLabel('Name', { exact: true }).fill(id)
-          await dialog
-            .getByRole('checkbox', {
-              name: new RegExp(`${label} ${accepts}`),
-            })
-            .check()
-          await dialog.getByRole('button', { name: 'Add agent' }).click()
-          await expectJoined(page, id)
-        }
+        await page.goto('/b/agents?add=agent')
+        const dialog = page.getByRole('dialog', { name: 'Add an agent' })
+        await dialog.getByLabel('Engine').selectOption(runtime)
+        await expect(dialog.getByText(ready)).toBeVisible()
+        await expect(dialog.getByText(note)).toBeVisible()
+        await dialog.getByLabel('Name', { exact: true }).fill(one)
+        await dialog.getByRole('checkbox', { name: new RegExp(`${label} ${accepts}`) }).check()
+        await dialog.getByRole('button', { name: 'Add agent' }).click()
+        await expectJoined(page, one)
         const access = page.getByRole('region', { name: 'Access' })
         await expect(access).toContainText('below 20% of a limit left')
         await expect(access).toContainText('schedules don’t start it')
+        for (const id of [two, three, four])
+          await api(page, 'coding-agents', {
+            ...{ id, name: id, runtime, permission: 'read-only', acknowledgeReads: true },
+            style: { color: '#19C39A', shape: 'hexagon' },
+          })
 
         const room = await openRoom(page, short)
-        await say(room, `@${one} [fixture:slow] take your time`)
         const stop = (id: string) =>
           from(room, id).getByRole('button', { name: /^Stop reply from/ })
-        await expect(stop(one)).toBeVisible({ timeout: 30_000 })
-        await say(room, `@${two} please add a greeting`)
-        const waits = `Waiting for its turn: one ${label} turn runs at a time`
-        await expect(from(room, two)).toContainText(waits, { timeout: 30_000 })
+        for (const id of [one, two, three]) {
+          await say(room, `@${id} [fixture:slow] take your time`)
+          await expect(stop(id)).toBeVisible({ timeout: 30_000 })
+        }
+        await say(room, `@${four} please add a greeting`)
+        const waits = `Waiting for its turn: 3 ${label} turns run at a time`
+        await expect(from(room, four)).toContainText(waits, { timeout: 30_000 })
         await expect(page.getByText(waits)).toHaveCount(1)
         await shot(page, `${short}-chat-waits`)
-        await stop(one).click()
-        await expect(from(room, one).filter({ hasText: 'This run was stopped.' })).toBeVisible({
-          timeout: 30_000,
-        })
-        await expect(page.getByText(waits)).toHaveCount(0, { timeout: 30_000 })
-        // It is given the talk so far, the slow first message too, so its turn doesn't end by itself.
+        const stopped = (id: string) =>
+          expect(from(room, id).filter({ hasText: 'This run was stopped.' })).toBeVisible({
+            timeout: 30_000,
+          })
         await stop(two).click()
-        await expect(from(room, two).filter({ hasText: 'This run was stopped.' })).toBeVisible({
-          timeout: 30_000,
-        })
-
-        await page.goto(CONNECTIONS)
-        await theSwitch(page).click()
-        await expect(theSwitch(page)).not.toBeChecked()
-        await expect(row(page)).toHaveCount(0)
-        await page.goto(`/b/agents/${one}`)
-        await expect(page.getByRole('region', { name: 'Needs attention' })).toContainText(
-          `${label} is turned off. You can turn it on in Settings › Connections.`,
-        )
+        await stopped(two)
+        await expect(page.getByText(waits)).toHaveCount(0, { timeout: 30_000 })
+        // It is given the talk so far, the slow messages too, so its turn doesn't end by itself.
+        for (const id of [one, three, four]) {
+          await stop(id).click()
+          await stopped(id)
+        }
       } finally {
-        await set(page, { on: true, password: SCORE_PASSWORD })
-        for (const id of [one, two]) await removeCodingAgent(page, id)
+        for (const id of ids) await removeCodingAgent(page, id)
       }
     })
   })
@@ -152,27 +130,18 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
       test.describe(`${label} ${colorScheme} ${width}px`, () => {
         test.use({ colorScheme, viewport: { width, height: width === 390 ? 844 : 900 } })
 
-        test('the switch, the form and the agent’s access fit', async ({ page }) => {
+        test('its row, the form and the agent’s access fit', async ({ page }) => {
           test.setTimeout(90_000)
           const id = `${short}-${colorScheme}-${width}-${Date.now().toString(36)}`
           const name = (what: string) => `${short}-${what}-${width}-${colorScheme}`
           await withLock('roster', async () => {
             try {
               await page.goto(CONNECTIONS)
-              await panel(page).scrollIntoViewIfNeeded()
-              await noSideScroll(page)
-              await shot(page, name('switch-on'))
-              await theSwitch(page).click()
-              await expect(panel(page)).toContainText('Score doesn’t start it while this is off.')
-              await noSideScroll(page)
-              await shot(page, name('switch-off'))
-              await theSwitch(page).click()
-              await panel(page).getByRole('button', { name: 'Not now' }).scrollIntoViewIfNeeded()
-              await noSideScroll(page)
-              await shot(page, name('switch-asks'))
-              await set(page, { on: true, password: SCORE_PASSWORD })
-              await page.reload()
               await expect(row(page)).toContainText(signedIn)
+              await centre(page, label)
+              await noSideScroll(page)
+              await tableFits(page)
+              await shot(page, name('connections'))
               await page.goto('/b/agents?add=agent')
               const dialog = page.getByRole('dialog', { name: 'Add an agent' })
               await dialog.getByLabel('Engine').selectOption(runtime)
@@ -180,9 +149,13 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await dialog.getByLabel('Name', { exact: true }).fill(id)
               await noSideScroll(page)
               await shot(page, name('add'))
-              await dialog
-                .getByRole('checkbox', { name: new RegExp(`${label} ${accepts}`) })
-                .check()
+              const agrees = dialog.getByRole('checkbox', {
+                name: new RegExp(`${label} ${accepts}`),
+              })
+              await agrees.scrollIntoViewIfNeeded()
+              await expect(dialog.getByText(note)).toBeInViewport()
+              await shot(page, name('add-tick'))
+              await agrees.check()
               await dialog.getByRole('button', { name: 'Add agent' }).click()
               await expectJoined(page, id)
               await page
@@ -201,7 +174,6 @@ for (const { runtime, label, short, signedIn, ready, accepts } of PROGRAMS) {
               await access.getByRole('button', { name: 'Save' }).click()
               await expect(access).toContainText('May work on schedules.')
             } finally {
-              await set(page, { on: true, password: SCORE_PASSWORD })
               await removeCodingAgent(page, id)
             }
           })
@@ -226,24 +198,14 @@ for (const colorScheme of ['dark', 'light'] as const)
           antigravity: missing('Antigravity', 'agy'),
         }
         // The server's own answers, but for the two programs.
-        for (const [path, inner] of [
-          ['switches', 'program'],
-          ['runtimes', null],
-        ] as const)
-          await page.route(`**/api/coding-agents/${path}`, async (route) => {
-            const response = await route.fetch()
-            const { items } = (await response.json()) as { items: { runtime: string }[] }
-            const json = {
-              items: items.map((item) => {
-                const over = gone[item.runtime as keyof typeof gone]
-                if (!over) return item
-                return inner
-                  ? { ...item, program: { ...over, signedIn: 'unknown' } }
-                  : { ...item, ...over }
-              }),
-            }
-            await route.fulfill({ response, json })
-          })
+        await page.route('**/api/coding-agents/runtimes', async (route) => {
+          const response = await route.fetch()
+          const { items } = (await response.json()) as { items: { runtime: string }[] }
+          const json = {
+            items: items.map((item) => ({ ...item, ...gone[item.runtime as keyof typeof gone] })),
+          }
+          await route.fulfill({ response, json })
+        })
         await page.goto(CONNECTIONS)
         for (const { label } of PROGRAMS)
           await expect(page.getByRole('row', { name: new RegExp(`^${label}`) })).toContainText(
@@ -252,8 +214,9 @@ for (const colorScheme of ['dark', 'light'] as const)
         await expect(page.getByRole('row', { name: /^Claude Code/ })).toContainText(
           'You get it at claude.com/claude-code.',
         )
-        await page.getByRole('heading', { name: 'Engines' }).scrollIntoViewIfNeeded()
+        await centre(page, 'Claude Code')
         await noSideScroll(page)
+        await tableFits(page)
         await shot(page, `not-installed-${width}-${colorScheme}`)
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })

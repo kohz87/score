@@ -6,9 +6,7 @@ import {
   type CodingRuntime,
   type CodingRuntimeInfo,
   type CodingSignedIn,
-  type SwitchedCodingRuntime,
 } from '@score/contract'
-import { isSwitched } from '../../engines/switches.ts'
 import { DRIVERS, isAtLeast, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -33,11 +31,9 @@ export interface CliLocatorOptions {
    * for its version. Its agents, old runs, stops and recovery still work. Absent: every runtime (tests of the launcher).
    */
   offered?: readonly CodingRuntime[]
-  /** Whether a person's switch is on (RT.CC-1), read at every question. It widens `offered`, and nothing else does. */
-  switchedOn?: (runtime: SwitchedCodingRuntime) => boolean
 }
 
-/** What a real server always offers (RT.E1): set by `locatorForMode`. No environment variable widens it. */
+/** What a real server offers (RT.E1): set by `locatorForMode`. No environment variable widens it. */
 export const OFFERED_CODING_RUNTIMES: readonly CodingRuntime[] = OfferedCodingRuntimeSchema.options
 
 const LEVEL_NAMES: Readonly<Record<CodingPermission, string>> = {
@@ -67,10 +63,8 @@ export class CliLocator {
 
   /** False for a runtime that is turned off (RT.E1): nothing below gives out or runs its program. */
   offers(driver: CodingDriver): boolean {
-    const { offered, switchedOn } = this.options
-    if (!driver.supported) return false
-    if (offered === undefined || offered.includes(driver.runtime)) return true
-    return isSwitched(driver.runtime) && switchedOn?.(driver.runtime) === true
+    const { offered } = this.options
+    return driver.supported && (offered === undefined || offered.includes(driver.runtime))
   }
 
   /**
@@ -145,11 +139,6 @@ export class CliLocator {
       : `${driver.label} is not verified for ${level} access yet.`
   }
 
-  invalidate(): void {
-    this.cache.clear()
-    this.asking.clear()
-  }
-
   /**
    * The CLI's help text (3.7.7), for the version check only: `args` are a declaration's help arguments, never a prompt.
    * Null when it can't be read; the caller never shows or stores the text.
@@ -211,7 +200,6 @@ export class CliLocator {
 
   /** `fresh` skips the cache: used right before a spawn, where a stale reading must not decide. */
   async detect(driver: CodingDriver, { fresh = false } = {}): Promise<DetectedCli> {
-    // Before the cache: a reading from before the switch says nothing about now.
     if (!this.offers(driver))
       return { state: 'not_supported', version: null, message: turnedOff(driver) }
     const now = (this.options.clock ?? Date.now)()
@@ -220,7 +208,7 @@ export class CliLocator {
     const known = fresh ? undefined : this.asking.get(driver.runtime)
     if (known) return known
     const answer = this.read(driver).then((value) => {
-      // Not when the switch was used since.
+      // Not when a fresher question was asked since.
       if (this.asking.get(driver.runtime) === answer) {
         this.cache.set(driver.runtime, { at: now, value })
         this.asking.delete(driver.runtime)
@@ -312,22 +300,16 @@ export class CliLocator {
   }
 }
 
-export const turnedOff = ({ runtime, label }: CodingDriver): string =>
-  isSwitched(runtime)
-    ? `${label} is turned off. You can turn it on in Settings › Connections.`
-    : `${label} is turned off in this version of Score.`
+export const turnedOff = ({ label }: CodingDriver): string =>
+  `${label} is turned off in this version of Score.`
 
 /**
  * The locator for a server mode. Fake mode never executes a real CLI, whatever the environment says: it uses the
  * fake script when `SCORE_CODING_FAKE_CLI` names one, and otherwise coding agents are unavailable. Under test the
  * override is honoured in any mode, and without one a live server starts none either (RT.CC-5); a real server ignores it.
  */
-export function locatorForMode(
-  mode: 'live' | 'fake',
-  env: NodeJS.ProcessEnv,
-  switchedOn: NonNullable<CliLocatorOptions['switchedOn']> = () => false,
-): CliLocator {
-  const offers = { offered: OFFERED_CODING_RUNTIMES, switchedOn }
+export function locatorForMode(mode: 'live' | 'fake', env: NodeJS.ProcessEnv): CliLocator {
+  const offers = { offered: OFFERED_CODING_RUNTIMES }
   const fakeCli = env.SCORE_CODING_FAKE_CLI
   if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test'))
     return new CliLocator({ fakeCli, ...offers })

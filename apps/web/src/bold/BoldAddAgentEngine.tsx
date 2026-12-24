@@ -1,3 +1,4 @@
+import { isPersonalRuntime } from '@score/contract'
 import { Link } from 'react-router'
 import { ModelPicker as HermesModelPicker } from '../components/ModelPicker.tsx'
 import { ModelPicker } from './agent-page/ModelPicker.tsx'
@@ -5,7 +6,7 @@ import { SCORE_ENGINE } from './bold-add-agent-types.ts'
 import { DIRECT_ONLY, isDirectOnly } from './direct-only.ts'
 import { CodexSignIn } from './providers/CodexSignIn.tsx'
 import { CHECKING } from './providers/sign-in-model.ts'
-import { isSwitchedRuntime, SWITCH_WORDS } from './providers/switch-model.ts'
+import { PERSONAL_WORDS } from './providers/personal-programs.ts'
 import type { AddAgent, ProgramDraft } from './use-add-agent.ts'
 
 /** Under the engine: only what it can't do without. */
@@ -61,12 +62,12 @@ function ScoreNeeds({ score }: { score: AddAgent['score'] }) {
 }
 
 /**
- * One line with the state of the program. Signing in to Codex stands in its place while it is needed; to a switched program
+ * One line with the state of the program. Signing in to Codex stands in its place while it is needed; to the others
  * the person signs in with the program itself.
  */
 function ProgramNeeds({ draft: { runtime, program } }: { draft: ProgramDraft }) {
   const { info, installed, problem, signedIn, state, programs } = program
-  const words = isSwitchedRuntime(runtime) ? SWITCH_WORDS[runtime] : null
+  const words = isPersonalRuntime(runtime) ? PERSONAL_WORDS[runtime] : null
   const ready = installed && signedIn && problem === null
   const missing = !programs.isPending && !installed
   const signsInItself = words !== null && installed && !signedIn && state !== CHECKING

@@ -1,11 +1,6 @@
 import { z } from 'zod'
-import { OfferedCodingRuntimeSchema, type CodingRuntime } from './coding.ts'
 
-// §8 Coding agents: whether a coding program is signed in, and signing it in from the browser (RT.CX-1).
-
-/** Whether the routes below know this program: those this version starts. */
-export const signsInHere = (runtime: CodingRuntime): boolean =>
-  OfferedCodingRuntimeSchema.safeParse(runtime).success
+// §8 Coding agents: whether a coding program is signed in, and signing Codex in from the browser (RT.CX-1).
 
 /** `unknown`: the program gave an answer Score doesn't know, or none. */
 export const CodingSignedInSchema = z.enum(['signed_in', 'signed_out', 'unknown'])

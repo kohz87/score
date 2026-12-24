@@ -9,7 +9,7 @@ import { turnedOffReason } from './turned-off.ts'
 
 afterEach(cleanup)
 
-const SENTENCE = 'Claude Code is turned off. You can turn it on in Settings › Connections.'
+const SENTENCE = 'OpenCode is turned off in this version of Score.'
 const agent = (cli: Partial<CodingAgent['cli']>): CodingAgent =>
   CodingAgentSchema.parse({
     id: 'old',
@@ -17,12 +17,12 @@ const agent = (cli: Partial<CodingAgent['cli']>): CodingAgent =>
     role: '',
     instructions: '',
     instructionsEtag: 'e',
-    runtime: 'claude-code',
+    runtime: 'opencode',
     workspace: '/w',
     permission: 'workspace-write',
     model: null,
     style: { color: '#19C39A', shape: 'hexagon' },
-    quota: 'Uses your Claude plan quota.',
+    quota: 'Not known.',
     quotaFloorPercent: 10,
     cli: { state: 'ready', version: null, testedVersions: [], problem: null, ...cli },
     heldGroups: [],

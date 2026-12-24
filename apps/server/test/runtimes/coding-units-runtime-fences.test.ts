@@ -1,10 +1,7 @@
-import type { SwitchedCodingRuntime } from '@score/contract'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { existsSync, fstatSync, fsyncSync, rmSync, writeFileSync, writeSync } from 'node:fs'
 import { join } from 'node:path'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
-import { readSwitch, writeSwitch } from '../../src/engines/switches.ts'
-import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import {
   UNIT_CAPABLE_FILE,
   fallbackForced,
@@ -12,7 +9,6 @@ import {
 } from '../../src/runtimes/coding/unit-backend.ts'
 import { writeReceipt } from '../../src/runtimes/coding/supervisor.mjs'
 import type { Ingest } from '../../src/hub/ingest.ts'
-import { FAKE_CLI } from './coding-fixtures.ts'
 import {
   addAgent,
   afterEachHarness,
@@ -273,17 +269,14 @@ for (const engine of ['unit', 'process-group'] as const) {
   })
 }
 
-test('RT.CC-1: Claude Code switched off while the unit starts: no releasing record, no CLI, and the reason is said', async () => {
-  await coding.close()
-  await app.close()
-  const switchedOn = (runtime: SwitchedCodingRuntime) => readSwitch(db.sqlite, runtime).on
-  await boot({
-    locator: new CliLocator({ fakeCli: FAKE_CLI, cacheMs: 0, offered: [], switchedOn }),
-  })
-  writeSwitch(db.sqlite, 'claude-code', { on: true })
-  fake.hooks.afterStart = () => void writeSwitch(db.sqlite, 'claude-code', { on: false })
+test('RT.CC-1: whose work it is is read again once the unit has started: no releasing record, no CLI, and the reason is said', async () => {
   await addAgent()
   await makeRoom()
+  const source = { app: 'Test', ref: 'one', title: null, link: null, triggerId: 'one', missing: [] }
+  fake.hooks.afterStart = () =>
+    void db.sqlite
+      .prepare('UPDATE jobs SET source = ?')
+      .run(JSON.stringify({ ...source, kind: 'schedule' }))
   await say('@coder [fixture:basic] go')
   await finished()
   expect(cliCalls()).toHaveLength(0)
@@ -291,7 +284,7 @@ test('RT.CC-1: Claude Code switched off while the unit starts: no releasing reco
   expect(kinds).not.toContain('releasing')
   expect(runs()[0]).toMatchObject({
     status: 'failed',
-    error: 'Claude Code is turned off. You can turn it on in Settings › Connections.',
+    error: expect.stringContaining('may not work on schedules'),
   })
 })
 

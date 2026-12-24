@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { workOrigin, type WorkOrigin } from '../../src/domain/work/origin.ts'
 import { insertRow } from '../db-helpers.ts'
-import { openedApp } from '../runtimes/coding-switch-helpers.ts'
+import { openedApp } from '../runtimes/personal-helpers.ts'
 import { exchangeHarness } from './exchange-harness.ts'
 import { repeatingWorld } from './repeating/repeating-helpers.ts'
 
