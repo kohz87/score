@@ -160,7 +160,7 @@ export const claudeDriver: CodingDriver = {
   },
   asks: {
     // 2.1.355: tried by the lead with these arguments (2026-12-24, docs/runbooks/RT.CC-11-real-check.md).
-    versions: ['2.1.355'],
+    versions: ['2.1.355', '2.1.358'],
     help: {
       args: ['--help'],
       flags: [
@@ -192,7 +192,8 @@ export const claudeDriver: CodingDriver = {
     // (`--restricted`, `--safe-mode`) aren't used.
     // 2.1.355 (2026-12-24, the real program with an agent's own arguments): with `--strict-mcp-config` no tool of any MCP
     // server was among its tools; without it one of the person's account was.
-    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311', '2.1.355'],
+    // 2.1.358 (2026-12-24): the same with that flag, in two real turns; the help check passes.
+    versions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.311', '2.1.355', '2.1.358'],
     neutralised: [
       {
         source: 'MCP servers (user, project, local and managed)',
