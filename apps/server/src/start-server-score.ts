@@ -10,6 +10,8 @@ import { createPriceJob, type PriceJob } from './domain/prices/job.ts'
 import { mcpSecrets } from './domain/mcp-servers/store.ts'
 import { createPriceStore } from './domain/prices/store.ts'
 import { createProviderFor } from './domain/provider-factory.ts'
+import { createSearchModels, type SearchModels } from './domain/web-search/models.ts'
+import { searchNow, type HasKey } from './domain/web-search/setting.ts'
 import { scoreAgentDetails } from './domain/score-agents/detail.ts'
 import type { ScoreEngine } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
@@ -32,6 +34,8 @@ export interface ScoreParts {
   tools: Omit<ScoreTools, 'engineTools'>
   /** For the questions of apps (RT.U3-6). */
   asks: Pick<AskerDeps, 'clock' | 'provider' | 'priceCall' | 'windowOf'>
+  /** For its setting (RT.R3-13). */
+  webSearch: { hasKey: HasKey; models: SearchModels }
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
 }
@@ -84,6 +88,8 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     create: fake ? fakeModeProviders(deps.madeUpReplies) : (deps.providers ?? createProvider),
   })
   const priceCall = createPriceCall(db)
+  const hasKey: HasKey = (row) => keys.describe(row).key !== null
+  const searchModels = createSearchModels({ db, provider, clock })
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
   const { engineTools, ...tools } = buildScoreTools({
     helpers,
@@ -92,6 +98,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     workspaceMaxGb: config.workspaceMaxGb,
     ...{ installationId: deps.installationId ?? null, media, desks: deps.desks },
     onNote: deps.onNote ?? (() => undefined),
+    search: { now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels },
   })
   const prices = createPriceStore(db)
   const windowOf: AskerDeps['windowOf'] = ({ providerId, model }) =>
@@ -113,5 +120,6 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   })
   const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
   const asks = { clock, provider, priceCall, windowOf }
-  return { engine, keys, provider, tools, asks, priceJob }
+  const webSearch = { hasKey, models: searchModels }
+  return { engine, keys, provider, tools, asks, webSearch, priceJob }
 }

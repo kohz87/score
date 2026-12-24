@@ -10,6 +10,7 @@ import {
 } from './kind.ts'
 import { readOpenAiList } from './list-models.ts'
 import { onlyFields, type ReplyItem } from './sdk-replay.ts'
+import { openaiSearch } from './search-openai.ts'
 
 const Counts = z
   .object({
@@ -53,7 +54,10 @@ function replay(items: readonly ReplyItem[]): ReplyItem[] {
 }
 
 /** OpenAI's own API, through its Responses endpoint. */
-export function openai({ baseUrl, key }: Connection): KindAdapter {
+const counts = (raw: unknown) => Counts.safeParse(raw).data ?? null
+
+export function openai(connection: Connection): KindAdapter {
+  const { baseUrl, key } = connection
   return {
     kind: 'openai',
     doneLine: false,
@@ -70,7 +74,8 @@ export function openai({ baseUrl, key }: Connection): KindAdapter {
       },
     }),
     replay,
-    counts: (raw) => Counts.safeParse(raw).data ?? null,
+    counts,
+    search: openaiSearch(connection, counts),
     reportedUsd: () => null,
     list: {
       url: `${withoutTrailingSlash(baseUrl)}/models`,

@@ -204,6 +204,7 @@ type MessagePart =
       callId?: string
       parentCallId?: string
       subagent?: SubagentSummary
+      sources?: WebSource[] // the pages a web search rests on (§24)
     } // one tool call (5.25); 8.7: see below
   | { kind: 'thinking'; text: string } // reasoning text, collapsed in the UI (5.25)
   | { kind: 'file'; path: string; added: number; removed: number }
@@ -3582,11 +3583,11 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | `POST /api/score-agents` | paired browser, Idempotency-Key | `ScoreAgentCreate` `{ id, name, role?, style, model: ModelChoice, effort?, workspace? }`; `workspace`: left out, a new folder of its own is made (as by "Make a folder", §24); a path, that folder; null, none | `201` `NewScoreAgent`: the `AgentProfile` and `folderProblem`, a sentence when its own folder couldn't be made (the agent is there without one), else null; `409 conflict` for an id any agent has or had; `422 workspace_unavailable` for a chosen folder that can't be used, and no agent |
 | `DELETE /api/score-agents/:id` | paired browser, Idempotency-Key | | `204`; `409 agent_busy` while a turn waits or runs. Its chat and runs stay, and so does its id; its messages carry its name (`Message.author.name`) |
 | `GET /api/agents/:id/profile` | paired browser | | `AgentProfile` |
-| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace, screen`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
+| `PATCH /api/agents/:id/profile` | paired browser, Idempotency-Key | `PatchAgentProfileRequest` (at least one of `name, role, model, effort, fallbacks, sandbox, network, workspace, screen, webSearch`, and `password`; `effort: null` is the model's own) | `AgentProfile` |
 | `PUT /api/agents/:id/profile/:section` | paired browser, Idempotency-Key | `PutProfileTextRequest` `{ text, baseRevision }`; `section` is `persona` or `instructions` | `ProfileText` `{ text, revision }` |
 
-- `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace, screen }`. `sandbox`,
-  `network` and `workspace` say where its tools run (§24), `screen` whether it has a browser (§27). At most 3 `fallbacks`.
+- `AgentProfile` `{ id, name, role, persona, instructions, model, effort, fallbacks, sandbox, network, workspace, screen, webSearch }`. `sandbox`,
+  `network` and `workspace` say where its tools run (§24), `screen` whether it has a browser (§27), `webSearch` whether it may search the web (§24, on at first). At most 3 `fallbacks`.
 - The profile routes are for Score agents. For another engine's agent: `409 unsupported`.
 - `422 provider_missing` for a provider that doesn't exist or was removed. A provider without a key is allowed.
 - A text may have 262,144 bytes of UTF-8 (`413 too_large` above); from 32,768 the screen warns. A save names the revision it was
@@ -3663,6 +3664,26 @@ absent while the approval waits, once it was answered, and for every other origi
   `grants`, `mcp_servers` or `access` (Codex' access level). `taken` `{ field, from }` says which engine's value counts now, for each of `name`,
   `role`, `workspace` and `instructions` that the two sides had differently. The value that lost isn't kept. The last two are of §26.
   `screenOff: true`: its screen was on and is off now (§27); a field of its own, because an older tab can't read a new word in `reset`.
+
+**Web search** (schemas in `web-search.ts` and `web-sources.ts`)
+
+| Endpoint | Needs | Body | Answer |
+| --- | --- | --- | --- |
+| `GET /api/settings/web-search` | | | `WebSearchSetting` |
+| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key |
+
+- `WebSearchChoice` is `{ use: 'auto' }` (at first: on while exactly one connection can search, otherwise off), `{ use: 'off' }` or
+  `{ use: 'on', providerId, model }`; `model: null` is the cheapest of that connection's own list, by the price list. Only a
+  provider (§23) of kind `anthropic` or `openai` with a key can search.
+- `WebSearchSetting` `{ choice, now, model, connections }`. `now` is the connection used at this moment, null while web search is
+  off; `model` is the one a search would use, null while off or when no price of its models is known; `connections` are those that
+  can search. A connection is `{ id, label, cost }`; `cost` is a sentence.
+- The tool `web_search` `{ query, need }` is offered while `now` isn't null and the agent's `webSearch` is on. It asks by the same rules as
+  `web_fetch`; "for this session" covers every search through that connection, and another connection or address asks anew.
+- A search is a call of the run: its cost (tokens and the provider's fee) counts in the run, in Reports and against the
+  spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`.
+- `WebSource` `{ url, title, age }`: `url` is http or https and never holds a name, a password or a key; at most 12 on a `tool` part.
+  Clients show them as links; the providers' terms ask for it.
 
 **Outside MCP servers** (over http only; Hermes' own are at `/api/tool-servers`)
 

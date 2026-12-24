@@ -89,6 +89,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/RunsOnScoreCard.tsx` — Runs on of a Score agent: engine, model, effort and up to three fallbacks.
 - `apps/web/src/bold/agent-page/ModelPicker.tsx` — one of Score's endpoints and one of its models, from its list or typed; the line for a missing key.
 - `apps/web/src/bold/agent-page/profile-queries.ts` — reads and writes of a Score agent's profile, its creation, and a sentence per error.
+- `apps/web/src/bold/agent-page/WebSearchSwitch.tsx` — "Web search" of a Score agent (protected, with the look of ScreenSwitch).
 - `apps/web/src/bold/agent-page/score-agent.css` — the texts, the conflict and the model forms of a Score agent.
 - `apps/web/src/bold/agent-page/coding-page.css` — a coding agent's sections in the calm shape of a Hermes agent's page.
 - `apps/web/src/bold/agent-page/profile-text.invariants.test.ts` — two editors of one text in any order.
@@ -714,6 +715,7 @@ likely to be the entry point for a change.
   - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code, Antigravity): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
+  - `WebSearchCard.tsx` — which connection and model search the web for Score's own agents, and what it costs.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
@@ -1328,6 +1330,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
+- `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, by hand, with the day it was looked up.
+- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1338,6 +1342,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/coding-sign-in.ts` — whether a coding program is signed in, and starting and ending the sign-in of Codex (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
+- `apps/server/src/http/web-search.ts` — the setting "Web search".
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
@@ -1372,6 +1377,11 @@ likely to be the entry point for a change.
 - `apps/server/src/http/mcp-servers.ts` — their routes.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
+- `apps/server/src/runtimes/score/tools/web-search.ts` — the `web_search` runner: requests, their rows and limits, a sentence for what goes wrong; `tools/plain.ts` removes hidden marks from one line of text.
+- `apps/server/src/runtimes/score/providers/search.ts` — one search as one request; `search-anthropic.ts` and `search-openai.ts` alone know the vendors' shapes; `../search-types.ts` is what they turn them into.
+- `apps/server/src/runtimes/score/search-answer.ts` — findings and pages of any answer, bounded and without keys; `fake-search.ts` is fake mode's.
+- `apps/server/test/score/web-search*.test.ts`, `web-search-helpers.ts` — the tool, any answer, its card, whole turns; `scripts/web-search-static.test.mjs` — who knows the vendors' shapes.
+- `apps/web/src/routes/chat/StepSources.tsx` — the pages of a web search as links in its step (with `step-sources.css`).
 - `apps/server/src/runtimes/score/tools/browser.ts` — the runner of the browser tools, and the wait while a person drives; `browser-answer.ts` puts a page into words for the model.
 - `apps/server/test/helpers/no-sockets.ts` — no test looks up a name or connects outside this machine.
 - `apps/server/src/runtimes/score/sandbox/` — the Docker sandbox: `docker-args.ts` (fixed options), `docker-client.ts` (asking docker; `inTime`, the wait with a limit), `start-process.ts` (only process start), `docker-run.ts` (one command), `live-runs.ts` (run and Stop of both sandboxes; commands of a run in a folder one after another; no next command while one is left), `until-gone.ts` (trying again until something is gone), `removal.ts` (removes containers, by id or by name), `cleanup.ts` (server start), `docker-probe.ts` (walls), `sandbox-store.ts` (rows), `workspace-hooks.ts` (whether `.git/hooks` must be covered).
@@ -2248,6 +2258,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
 - `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
+- `packages/contract/src/web-search.ts`, `web-sources.ts` — the setting for web search; a page as a link (section 24).
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.
 - `packages/contract/src/index.ts` — public contract exports and version.

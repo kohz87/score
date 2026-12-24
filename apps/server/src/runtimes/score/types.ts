@@ -1,5 +1,6 @@
 import type { ModelProviderKind, ProviderModel, SessionSize } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
+import type { SearchReply, SearchRequest } from './search-types.ts'
 import { MAX_STEPS } from './tools/limits.ts'
 
 // The types Score's own agent runtime is built against (RT-runtime.md 3, 4 and 6). The providers, the turn loop, the engine
@@ -73,6 +74,8 @@ export interface ModelProvider {
   /** Throws only `ModelError`; after an abort of `req.signal`, that signal's own reason. */
   stream(req: ModelRequest): AsyncIterable<ModelEvent>
   listModels(signal: AbortSignal): Promise<ModelOption[]>
+  /** Only a kind that can search the web has it. One request; it throws as `stream` does. */
+  search?(req: SearchRequest): Promise<SearchReply>
 }
 
 export const MODEL_ERROR_CODES = [
@@ -219,7 +222,7 @@ export interface TurnStore {
   /** The same without a limit, for a summary. */
   wholeHistory(): Promise<Entry[]>
   /** Writes the `started` row and answers its number. */
-  beginCall(target: ModelTarget, purpose?: 'turn' | 'compact'): Promise<number>
+  beginCall(target: ModelTarget, purpose?: 'turn' | 'compact' | 'search'): Promise<number>
   endCall(
     n: number,
     end: { outcome: 'rejected' | 'failed' | 'cancelled'; code: ModelErrorCode | null },
@@ -299,6 +302,8 @@ export type PriceCall = (call: {
   providerId: string
   model: string
   usage: Usage | null
+  /** Web searches the provider made in it: each has a fee. */
+  searches?: number
 }) => CallCost
 
 /** What stands between the texts of two steps in the chat. */

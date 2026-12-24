@@ -25,6 +25,8 @@ export interface ScoreAgentRow {
   workspace: string | null
   /** "Screen and browser". Turning it off ends what was allowed for a browser. */
   screen: boolean
+  /** "Web search". It counts while a connection for it is chosen. */
+  webSearch: boolean
   createdAt: string
   updatedAt: string
 }
@@ -33,7 +35,8 @@ export type NewScoreAgent = Pick<
   'id' | 'name' | 'role' | 'model' | 'effort' | 'fallbacks'
 >
 export type ScoreAgentPatch = Partial<
-  Omit<NewScoreAgent, 'id'> & Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace' | 'screen'>
+  Omit<NewScoreAgent, 'id'> &
+    Pick<ScoreAgentRow, 'sandbox' | 'network' | 'workspace' | 'screen' | 'webSearch'>
 >
 
 const RowSchema = z
@@ -49,6 +52,7 @@ const RowSchema = z
     network: z.literal([0, 1]),
     workspace: z.string().nullable(),
     screen: z.literal([0, 1]),
+    web_search: z.literal([0, 1]),
     created_at: z.string(),
     updated_at: z.string(),
   })
@@ -63,6 +67,7 @@ const RowSchema = z
     network: row.network === 1,
     workspace: row.workspace,
     screen: row.screen === 1,
+    webSearch: row.web_search === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }))
@@ -112,7 +117,7 @@ export function patchScoreAgent(
   sqlite
     .prepare(
       `UPDATE agent_profiles SET name = ?, role = ?, provider_id = ?, model = ?, effort = ?, fallbacks = ?, sandbox = ?,
-         network = ?, workspace = ?, screen = ?, updated_at = ?
+         network = ?, workspace = ?, screen = ?, web_search = ?, updated_at = ?
        WHERE id = ?`,
     )
     .run(
@@ -126,6 +131,7 @@ export function patchScoreAgent(
       Number(next.network),
       next.workspace,
       Number(next.screen),
+      Number(next.webSearch),
       now,
       id,
     )

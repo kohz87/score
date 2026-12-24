@@ -172,6 +172,7 @@ test('without a folder it is made first, and then the block can be saved', async
     instructions: { text: '', revision: 0 },
     model: { providerId: 'demo', model: 'small' },
     ...{ sandbox: 'docker', network: false, workspace: null, screen: false },
+    webSearch: true,
   }
   const { by } = serve({
     [WORKSPACE]: () =>

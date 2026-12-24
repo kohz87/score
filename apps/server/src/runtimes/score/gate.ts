@@ -296,7 +296,10 @@ export function createGate(deps: GateDeps): Gate {
         const { agentId, sessionId, jobId, helperId } = run
         const who = { agentId, sessionId, jobId, helperId }
         const browser = helperId === undefined ? deps.browser?.now(who) : undefined
-        const checked = checkCall(asked.name, asked.args, run.table, browser)
+        const found = db.read((sqlite) => deps.search?.(sqlite))
+        const search =
+          found && (found.on ? { providerId: found.row.id, origin: found.row.origin } : found)
+        const checked = checkCall(asked.name, asked.args, run.table, browser, search)
         if (!checked.ok) return refused(checked.text)
         const place = placeOfCall(checked.call, run.place)
         wanted = { requestId, runId, step, call, ...who, checked: checked.call, place }

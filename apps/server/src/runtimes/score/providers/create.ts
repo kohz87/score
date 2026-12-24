@@ -2,6 +2,7 @@ import type { ProviderKeys } from '../../../auth/provider-keys.ts'
 import { guardedFetch } from '../../../net/guarded-fetch.ts'
 import type { PinnedDeps } from '../../../net/pinned-client.ts'
 import { pinnedFetch } from '../../../net/pinned-fetch.ts'
+import { WEB_SEARCH_TIMEOUT_MS } from '../tools/limits.ts'
 import { LIMITS, TurnError, type ModelProvider, type ProviderKind } from '../types.ts'
 import { anthropic } from './anthropic.ts'
 import { google } from './google.ts'
@@ -12,6 +13,7 @@ import { openai } from './openai.ts'
 import { stepsOf } from './sdk-replay.ts'
 import { toCallOptions, type ReadPicture } from './sdk-request.ts'
 import { readReply } from './sdk-stream.ts'
+import { searchOnce } from './search.ts'
 import { oneRequest } from './wire.ts'
 
 export interface ProviderRow {
@@ -58,6 +60,8 @@ export function createProvider(
   // The loop times the silence between events. Here a long one is allowed, because a model that thinks may send no byte.
   const forReplies = guard(LIMITS.firstEventMs, LIMITS.firstEventMs, LIMITS.answerMs)
   const forLists = guard(LIST_MS, LIST_MS)
+  // A search is answered whole, so it is silent until its end. The tool has the limit that counts.
+  const forSearches = guard(WEB_SEARCH_TIMEOUT_MS, WEB_SEARCH_TIMEOUT_MS)
   return {
     async *stream({ signal, ...req }) {
       const wire = oneRequest(forReplies, adapter.doneLine)
@@ -68,5 +72,6 @@ export function createProvider(
       yield* readReply(adapter, model, options, wire, signal, turn)
     },
     listModels: (signal) => listModels(adapter, forLists, signal),
+    ...(adapter.search && { search: (req) => searchOnce(adapter, forSearches, req) }),
   }
 }

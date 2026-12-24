@@ -23,7 +23,19 @@ export interface GateFacts {
   own: 'allowed' | 'not_allowed' | null
   /** For a browser call only. Without it none runs. */
   browser?: BrowserFacts | null
+  /** For a web search only. Without it none runs. */
+  search?: SearchFacts | null
   shown: Shown
+}
+
+/** What counts for a web search, read at this moment. */
+export interface SearchFacts {
+  /** Why this agent can't search now, for the agent; null: it can. */
+  unavailable: string | null
+  /** The connection of the call is still the one that is chosen. */
+  same: boolean
+  /** Where the words go and what it costs, for the card. */
+  about: string
 }
 
 /** What counts at a desk, read at this moment. */
@@ -58,6 +70,7 @@ const NO_FOLDER = 'This agent has no folder, so it can run no commands and open 
 const DESKS: readonly Place['sandbox'][] = ['desk', 'shared-desk']
 export const TYPES_PASSWORD =
   'Only a person can type a password. Ask them to take over this screen.'
+export const SEARCH_MOVED = 'The connection for web search was changed. Search again.'
 export const OPEN_FIRST = 'Open this page first.'
 export const PAGE_CHANGED = 'The page has changed. Read it again.'
 const IN_FOLDER: readonly CheckedCall['tool'][] = [
@@ -119,8 +132,10 @@ export function grantKey(
   keys: readonly string[],
   home: Place['sandbox'] | null = null,
 ): string {
-  const key = (kind: 'digest' | 'keys' | 'host' | 'mcp' | 'shared-host' | 'act', value: unknown) =>
-    sha256(canonicalJson({ kind, value, ...placeFields(place) }))
+  const key = (
+    kind: 'digest' | 'keys' | 'host' | 'mcp' | 'shared-host' | 'act' | 'search',
+    value: unknown,
+  ) => sha256(canonicalJson({ kind, value, ...placeFields(place) }))
   switch (call.tool) {
     case 'shell':
       if (place.sandbox !== 'docker') return key('digest', callDigest(call, place))
@@ -132,6 +147,8 @@ export function grantKey(
       if (host === null) throw new Error('A grant for a page needs its host')
       return key('host', host)
     }
+    case 'web_search':
+      return key('search', { providerId: call.providerId, origin: call.origin })
     case 'mcp': {
       const { serverId, address, name, toolDigest } = call
       return key('mcp', { serverId, address, name, toolDigest })
@@ -289,6 +306,19 @@ export function decide(call: CheckedCall, place: Place, facts: GateFacts): GateD
         facts,
         'The first page of this host in this session asks first.',
       )
+    case 'web_search': {
+      const { search } = facts
+      if (!search) return error(UNCHECKED)
+      if (search.unavailable !== null) return error(search.unavailable)
+      if (!search.same) return error(SEARCH_MOVED)
+      if (facts.mode === 'off') return run('off')
+      return askOrGrant(
+        call,
+        place,
+        facts,
+        `The first web search in this session asks first. ${search.about}`,
+      )
+    }
     case 'mcp':
       if (facts.mcp === 'run') return run('profile')
       if (facts.mcp !== 'ask') return error(facts.mcp === 'off' ? NOT_AVAILABLE : UNCHECKED)

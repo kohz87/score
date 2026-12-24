@@ -252,6 +252,7 @@ export function createFileTools(deps: {
       switch (call.tool) {
         case 'shell':
         case 'web_fetch':
+        case 'web_search':
         case 'mcp':
         case 'own':
         case 'browser':

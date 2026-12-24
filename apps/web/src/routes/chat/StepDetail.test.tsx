@@ -167,3 +167,20 @@ test('when the rest can’t be read, the beginning stays and says that it is one
   expect(await screen.findByText(/^Only the beginning/)).toBeTruthy()
   expect(screen.getByLabelText('Result').textContent).toBe('x'.repeat(500))
 })
+
+test('the pages of a web search are links that open in a new tab and learn nothing of the chat', () => {
+  const sources = [
+    { url: 'https://example.com/a?b=1', title: 'A page', age: '3 December 2026' },
+    { url: 'http://example.org/', title: '<b>Another</b>', age: null },
+  ]
+  const part = { kind: 'tool', tool: 'web_search', args: 'tides — High tide', result: 'Noon. [1]', status: 'ok', sources } // prettier-ignore
+  render(<StepDetail part={part as ToolPart} />)
+  const list = screen.getByRole('list', { name: 'Sources' })
+  const links = [...list.querySelectorAll('a')]
+  expect(links.map((link) => [link.href, link.textContent, link.target, link.rel])).toEqual([
+    ['https://example.com/a?b=1', 'A page', '_blank', 'noopener noreferrer'],
+    ['http://example.org/', '<b>Another</b>', '_blank', 'noopener noreferrer'],
+  ])
+  expect(list.textContent).toContain('example.com · 3 December 2026')
+  expect(screen.getByLabelText('Arguments').textContent).toBe('tides — High tide')
+})
