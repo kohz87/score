@@ -128,7 +128,8 @@ test('small text on a translucent glass layer is measured against what is behind
   await page.keyboard.type(
     '.top, .bold-shell .bold-frame .bold-rail { background: color-mix(in srgb, white 70%, transparent) } .word, .bold-shell .bold-rail .word { color: #b0b0b0 }',
   )
-  await expect(checks).toContainText('“score”', { timeout: 20_000 })
+  // The name of the product is a picture now: a word of the rail stands on the same glass.
+  await expect(checks).toContainText('“Tasks”', { timeout: 20_000 })
   await expect(checks).toContainText('hard to read over its background')
 })
 
