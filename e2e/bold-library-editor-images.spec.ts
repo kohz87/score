@@ -48,7 +48,7 @@ test.describe('images inside a note', () => {
     await openLibrary(page)
     await page
       .getByRole('navigation', { name: 'Library notes' })
-      .getByRole('button', { name: new RegExp(`^${name}`) })
+      .getByRole('treeitem', { name: new RegExp(`^${name}`) })
       .click()
     await expect(editor(page, path).locator('.cm-lp-image img')).toBeVisible()
     await noBase64(page, path)

@@ -64,6 +64,7 @@ const AUTHORS: Partial<Record<string, string>> = {
   'tasks.list': 'Whoever made these tasks, and the agents that worked on them.',
   'knowledge.search': 'Whoever wrote these notes and documents.',
   'knowledge.read': 'Whoever wrote this note or document.',
+  'knowledge.tag': 'Whoever tagged this note.',
   'boards.list': 'Whoever named these boards.',
   'boards.read': 'The people and agents that drew on this board; `by` names who added a card.',
   'apps.list': 'Whoever named these apps.',

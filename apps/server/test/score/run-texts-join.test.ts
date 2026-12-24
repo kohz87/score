@@ -54,6 +54,6 @@ test('U4-12a, U4-12f: a run writes over a file and makes one; undo, bring back, 
   )
   await app.code!.tidy()
   expect(copies()).toEqual([])
-  expect(rowsOf(joined, 'SELECT 1 FROM run_texts')).toEqual([])
+  expect(rowsOf(joined, 'SELECT 1 FROM run_texts WHERE run_id = ?', run)).toEqual([])
   expect(read('notes.md')).toBe(written)
 })

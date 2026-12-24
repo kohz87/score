@@ -3,9 +3,22 @@ import path from 'node:path'
 import type { KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { isDocumentPath } from './doc-types.ts'
+import { suffixed } from './knowledge-document-model.ts'
 import { parseVaultPath } from './note.ts'
 import type { MoveSkipped } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
+
+interface LeftBehind {
+  path: string
+  reason: string
+}
+
+const leftAlone = (rel: string): LeftBehind => ({
+  path: rel,
+  reason: 'A hidden file or a link: Knowledge leaves it alone.',
+})
+
+const INBOX = 'Inbox'
 
 export const folderMethods = {
   /** A new, empty folder (git does not track empty folders; the tree lists it from the disk). */
@@ -61,9 +74,51 @@ export const folderMethods = {
   },
 
   /**
-   * 3.14.5 (owner): renames or moves a folder. Each note moves as `moveNote` moves one (crash-safe, its links rewritten),
-   * each document as `docs.move`, and empty subfolders come along; a file Score doesn't manage stays where it is and is
-   * reported. Not one transaction: each item is moved safely on its own, and a failure is reported, not hidden.
+   * Moves each note as `moveNote` moves one (crash-safe, its links rewritten) and each document as `docs.move`. Not one
+   * transaction: every item is moved safely on its own, and what can't move stays where it is and is reported.
+   */
+  async moveFiles(
+    this: VaultRuntime,
+    items: { from: string; to: string | (() => Promise<string>) }[],
+    unmanaged: string[],
+    updateLinks: boolean,
+    author: KnowledgeAuthor,
+  ): Promise<{
+    moved: { from: string; to: string }[]
+    updatedNotes: number
+    skipped: MoveSkipped[]
+    leftBehind: LeftBehind[]
+  }> {
+    const moved: { from: string; to: string }[] = []
+    let updatedNotes = 0
+    const skipped: MoveSkipped[] = []
+    const leftBehind = unmanaged.map(leftAlone)
+    for (const { from, to: target } of items) {
+      try {
+        const note = /\.md$/i.test(from)
+        if (!note && !isDocumentPath(from)) {
+          leftBehind.push({ path: from, reason: 'Not a note or a document Knowledge manages.' })
+          continue
+        }
+        const to = typeof target === 'string' ? target : await target()
+        if (note) {
+          const result = await this.moveNote(from, to, updateLinks, author)
+          updatedNotes += result.updatedNotes
+          skipped.push(...result.skipped)
+        } else await this.docs.move(from, to, author)
+        moved.push({ from, to })
+      } catch (error) {
+        leftBehind.push({
+          path: from,
+          reason: error instanceof Error ? error.message : 'Couldn’t move it.',
+        })
+      }
+    }
+    return { moved, updatedNotes, skipped, leftBehind }
+  },
+
+  /**
+   * 3.14.5 (owner): renames or moves a folder with everything `moveFiles` can move; empty subfolders come along.
    */
   async moveFolder(
     this: VaultRuntime,
@@ -76,7 +131,7 @@ export const folderMethods = {
     moved: number
     updatedNotes: number
     skipped: MoveSkipped[]
-    leftBehind: Array<{ path: string; reason: string }>
+    leftBehind: LeftBehind[]
   }> {
     const fromSegments = parseVaultPath(fromInput)
     const toSegments = parseVaultPath(toInput)
@@ -102,38 +157,74 @@ export const folderMethods = {
         })
       return contents
     })
-    let moved = 0
-    let updatedNotes = 0
-    const skipped: MoveSkipped[] = []
-    const leftBehind: Array<{ path: string; reason: string }> = unmanaged.map((rel) => ({
-      path: rel,
-      reason: 'A hidden file or a link: Knowledge leaves it alone.',
-    }))
-    for (const rel of files) {
-      const dest = `${to}${rel.slice(from.length)}`
-      try {
-        if (/\.md$/i.test(rel)) {
-          const result = await this.moveNote(rel, dest, updateLinks, author)
-          updatedNotes += result.updatedNotes
-          skipped.push(...result.skipped)
-        } else if (isDocumentPath(rel)) await this.docs.move(rel, dest, author)
-        else {
-          leftBehind.push({ path: rel, reason: 'Not a note or a document Knowledge manages.' })
-          continue
-        }
-        moved += 1
-      } catch (error) {
-        leftBehind.push({
-          path: rel,
-          reason: error instanceof Error ? error.message : 'Couldn’t move it.',
-        })
-      }
-    }
+    const result = await this.moveFiles(
+      files.map((rel) => ({ from: rel, to: `${to}${rel.slice(from.length)}` })),
+      unmanaged,
+      updateLinks,
+      author,
+    )
     await this.serial(async () => {
       await this.pruneFolders(from, folders)
       await this.publish({ path: from, kind: 'moved', to, by: author })
     })
-    return { path: to, moved, updatedNotes, skipped, leftBehind }
+    return { path: to, ...result, moved: result.moved.length }
+  },
+
+  /**
+   * Removes a folder and keeps what was in it: every note and document goes to the Inbox, next to each other, with a
+   * number behind its name where the name is taken. What can't move stays, and so does the folder that holds it.
+   */
+  async folderToInbox(
+    this: VaultRuntime,
+    input: string,
+    author: KnowledgeAuthor = 'you',
+  ): Promise<{
+    inbox: string
+    moved: { from: string; to: string }[]
+    updatedNotes: number
+    skipped: MoveSkipped[]
+    leftBehind: LeftBehind[]
+  }> {
+    const segments = parseVaultPath(input)
+    if (segments.some((segment) => segment.startsWith('.')))
+      throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
+    const folder = segments.join('/')
+    const { inbox, files, folders, unmanaged } = await this.serial(async () => {
+      const { stat } = await this.lookup(segments)
+      if (!stat?.isDirectory()) throw new HttpError(404, 'not_found', 'Couldn’t find that folder.')
+      const contents = await this.folderContents(folder)
+      const top = (await fs.readdir(this.root, { withFileTypes: true })).filter(
+        (entry) => entry.isDirectory() && /^inbox$/i.test(entry.name),
+      )
+      const own = top.find((entry) => entry.name === INBOX) ?? top[0]
+      const name = own?.name ?? INBOX
+      if (contents.files.length > 0 && folder === name)
+        throw new HttpError(
+          409,
+          'inbox_in_use',
+          'The notes of a deleted folder go to the Inbox, so the Inbox can only go when it is empty.',
+        )
+      return { inbox: name, ...contents }
+    })
+    const free = async (rel: string): Promise<string> => {
+      const target = `${inbox}/${path.posix.basename(rel)}`
+      for (let n = 1; n < 1000; n += 1) {
+        const candidate = n === 1 ? target : suffixed(target, n)
+        if (!(await this.lookup(candidate.split('/'))).stat) return candidate
+      }
+      throw new HttpError(409, 'exists', 'Too many files with that name in the Inbox.')
+    }
+    const result = await this.moveFiles(
+      files.map((rel) => ({ from: rel, to: () => free(rel) })),
+      unmanaged,
+      true,
+      author,
+    )
+    await this.serial(async () => {
+      await this.pruneFolders(folder, folders)
+      await this.publish({ path: folder, kind: 'deleted', to: null, by: author })
+    })
+    return { inbox, ...result }
   },
 
   /**
@@ -145,7 +236,7 @@ export const folderMethods = {
     this: VaultRuntime,
     input: string,
     author: KnowledgeAuthor = 'you',
-  ): Promise<{ deleted: number; leftBehind: Array<{ path: string; reason: string }> }> {
+  ): Promise<{ deleted: number; leftBehind: LeftBehind[] }> {
     const segments = parseVaultPath(input)
     if (segments.some((segment) => segment.startsWith('.')))
       throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
@@ -156,10 +247,7 @@ export const folderMethods = {
       return this.folderContents(folder)
     })
     let deleted = 0
-    const leftBehind: Array<{ path: string; reason: string }> = unmanaged.map((rel) => ({
-      path: rel,
-      reason: 'A hidden file or a link: Knowledge leaves it alone.',
-    }))
+    const leftBehind = unmanaged.map(leftAlone)
     for (const rel of files) {
       try {
         if (/\.md$/i.test(rel)) await this.deleteNote(rel, author)

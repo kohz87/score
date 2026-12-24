@@ -83,6 +83,8 @@ test('through the bridge too: such words go into no memory, and mark the note th
   expect((await call('read', { path: 'plain.md' })).body).not.toContain(STRANGERS_SAID)
   expect((await call('write', { path: 'Memory/builder/a.md', body: 'x', expectedEtag: null })).status).toBe(200) // prettier-ignore
 
+  expect((await call('write', { path: 'tagged.md', body: 'x', expectedEtag: null })).status).toBe(200) // prettier-ignore
+
   h.db.tx((sqlite) => markStrangers(sqlite, { kind: 'note', id: 'mail.md' }))
   expect((await call('search', { query: 'launch' })).body).toContain(STRANGERS_SAID)
   expect((await call('read', { path: 'mail.md' })).body).toContain(STRANGERS_SAID)
@@ -93,8 +95,12 @@ test('through the bridge too: such words go into no memory, and mark the note th
     expect([write.status, write.body]).toEqual([403, expect.stringContaining('strangers')])
     expect((await call('append', { path, text: 'x' })).status).toBe(403)
   }
+  // A tag is a word too.
+  const tag = { add: ['launch'], remove: [] }
+  expect((await call('tag', { path: 'Memory/builder/a.md', ...tag })).status).toBe(403)
+  expect((await call('tag', { path: 'tagged.md', ...tag })).status).toBe(200)
   expect((await call('append', { path: 'plain.md', text: 'and launch' })).status).toBe(200)
   expect((await call('write', { path: 'new.md', body: 'launch', expectedEtag: null })).status).toBe(200) // prettier-ignore
-  for (const path of ['plain.md', 'new.md'])
+  for (const path of ['plain.md', 'new.md', 'tagged.md'])
     expect((await call('read', { path })).body).toContain(STRANGERS_SAID)
 })

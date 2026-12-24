@@ -13,16 +13,18 @@ const AG = {
   lead: {name: 'lead', col: '#7c6cf2', txt: '#a99df7', role: 'Leads the team, splits work', engine: 'Score runtime · API key', model: 'claude-opus-5-5', fallback: ['gpt-5.5 (OpenAI API)'], status: 'idle', tasks: 2, failed: 0, tok: 6000, soul: 'I am lead. I split work, decide when it is done, and ask you when it matters.'},
   builder: {name: 'builder', col: '#2fbf8f', txt: '#2fbf8f', role: 'Builds features', engine: 'Score runtime · API key', model: 'claude-sonnet-5-5', fallback: [], status: 'idle', tasks: 3, failed: 0, tok: 18000, soul: 'I am builder. I write code and docs, run the tests, and show every change.'},
   reviewer: {name: 'reviewer', col: '#e0a526', txt: '#e0a526', role: 'Checks work before it ships', engine: 'Codex · ChatGPT sign-in', model: 'gpt-5.5-codex', fallback: [], status: 'idle', tasks: 1, failed: 0, tok: 9000, soul: 'I am reviewer. I read every change and send back what is not ready.'},
+  coder: {name: 'coder', col: '#4fa3e0', txt: '#7dbdf0', role: 'Works in your repositories', engine: 'Claude Code · your Claude plan', model: 'claude-opus-5-5', fallback: [], status: 'idle', tasks: 1, failed: 0, tok: 24000, soul: 'I am coder. I change code in small steps and run the tests.'},
   designer: {name: 'designer', col: '#ec5f7e', txt: '#ec5f7e', role: 'Designs screens, boards and images', engine: 'Score runtime · API key', model: 'gemini-3-pro (Gemini API)', fallback: ['grok-5 (xAI API)'], status: 'idle', tasks: 0, failed: 0, tok: 0, soul: 'I am designer. I sketch screens and pictures and explain my choices.'},
 };
 const A = n => (S.agents && S.agents[n]) || AG[n];
 const av = (n, size) => '<span class="av" style="background:' + A(n).col + (size ? ';width:' + size + 'px;height:' + size + 'px' : '') + '"></span>';
 const NAV = [
+  ['home', '⌂', 'Home', 1],
   ['chats', '◧', 'Chats', 1], ['tasks', '▦', 'Tasks', 1], ['workflows', '⟲', 'Workflows', 1], ['needs-you', '⚑', 'Needs you', 1],
   ['code', '⌥', 'Code', 2], ['knowledge', '▤', 'Knowledge', 2], ['boards', '◫', 'Boards', 2], ['apps', '◰', 'Apps', 2],
   ['screens', '▣', 'Screens', 3], ['team', '◎', 'Agents', 3], ['reports', '$', 'Reports', 3],
   ['connectors', '⧉', 'Connectors', 4], ['setup', '⚙', 'Settings', 4]];
-const PHONE_NAV = ['chats', 'tasks', 'needs-you', 'screens'];
+const PHONE_NAV = ['home', 'chats', 'needs-you', 'tasks'];
 function toast(t) { S.toast = t; render(); clearTimeout(toast.h); toast.h = setTimeout(() => { S.toast = null; render(); }, 1900); }
 function modal(title, html, wide) { S.modal = {title, html, wide: !!wide}; render(); }
 function save() { try { window.claude?.hot?.snapshot?.(() => S); } catch (e) { /* not available */ } }

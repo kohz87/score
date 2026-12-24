@@ -87,14 +87,14 @@ test('reportsToCsv matches the By agent table columns', () => {
   )
   expect(csv.split('\r\n')).toEqual([
     reportCsvColumns.join(','),
-    '"Builder, Inc",3,7,31,65,2.40,9,0',
-    'Reviewer,0,1,,n/a,,,0',
-    'lead,0,1,,n/a,,0,1',
-    '"\'=HYPERLINK(""x"")",1,1,1,100,0.00,0,0',
+    '"Builder, Inc",3,7,31,65,2.40,9,0,,,,,,',
+    'Reviewer,0,1,,n/a,,,0,,,,,,',
+    'lead,0,1,,n/a,,0,1,,,,,,',
+    '"\'=HYPERLINK(""x"")",1,1,1,100,0.00,0,0,,,,,,',
     '',
   ])
-  // RT.R2-7: the columns people already read keep their places and bytes; the two numbers of runs are added last.
-  expect(csv.split('\r\n').map((line) => line.replace(/,[^,]*,[^,]*$/, ''))).toEqual([
+  // RT.R2-7: the columns people already read keep their places and bytes; the later ones are added last.
+  expect(csv.split('\r\n').map((line) => line.replace(/(?:,[^,]*){8}$/, ''))).toEqual([
     oldColumns,
     '"Builder, Inc",3,7,31,65,2.40',
     'Reviewer,0,1,,n/a,',
@@ -102,8 +102,36 @@ test('reportsToCsv matches the By agent table columns', () => {
     '"\'=HYPERLINK(""x"")",1,1,1,100,0.00',
     '',
   ])
-  expect(reportCsvColumns.slice(-2)).toEqual([
+  expect(reportCsvColumns.slice(-8, -6)).toEqual([
     'Runs without a known cost',
     'Runs still open without a cost',
+  ])
+})
+
+test('what a coding agent used stands in the last columns, and a second program has a row of its own (RT.U1-36)', () => {
+  const used = { agentId: 'coder', runs: 2, tokensIn: 1200, tokensCached: 800, tokensOut: 90 }
+  const csv = reportsToCsv(
+    {
+      ...base,
+      byAgent: [
+        {
+          ...{ agentId: 'coder', finished: 1, runs: 5, medianSec: 60, firstPassRate: null },
+          ...{ spendUsd: null, cacheHitRate: null },
+        },
+      ],
+      codingAgents: {
+        usd: 0.5,
+        rows: [
+          { ...used, runtime: 'codex', usd: 0.5, atMost: true },
+          { ...used, runtime: 'claude-code', runs: 3, tokensCached: null, usd: null },
+        ],
+      },
+    },
+    { coder: 'Coder' },
+  )
+  expect(csv.split('\r\n').slice(1)).toEqual([
+    'Coder,1,5,1,n/a,,,0,codex,1200,800,90,0.50,yes',
+    'Coder,,,,,,,,claude-code,1200,,90,,',
+    '',
   ])
 })

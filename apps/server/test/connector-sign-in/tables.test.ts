@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { database } from '../prices/prices-helpers.ts'
 
-// Migration 0144: what no code can get wrong, tried with plain SQL.
+// Migration 0145: what no code can get wrong, tried with plain SQL.
 
 const AT = '2026-12-24T08:00:00.000Z'
 function filled() {

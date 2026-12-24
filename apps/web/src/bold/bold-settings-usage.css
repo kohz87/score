@@ -46,21 +46,6 @@
   margin: 0;
 }
 
-.bold-settings-page .usage-table-scroll {
-  overflow-x: auto;
-  max-width: 100%;
-}
-
-.bold-settings-page .usage-agent-table {
-  min-width: 560px;
-  font-size: 13px;
-}
-
-.bold-settings-page .usage-agent-table td {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
 .bold-settings-page .usage-agent-cell {
   display: inline-flex;
   align-items: center;

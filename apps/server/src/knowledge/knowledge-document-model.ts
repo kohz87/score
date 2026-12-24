@@ -1,6 +1,10 @@
 import path from 'node:path'
 import { z } from 'zod'
-import type { KnowledgeDocumentSummary, KnowledgeDocumentType } from '@score/contract'
+import type {
+  KnowledgeAccess,
+  KnowledgeDocumentSummary,
+  KnowledgeDocumentType,
+} from '@score/contract'
 import { KnowledgeTextStatusSchema } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { authorFromColumn, parseVaultPath } from './note.ts'
@@ -56,7 +60,7 @@ export const withoutBytes = (document: PreparedDocument): Omit<PreparedDocument,
   entries: document.entries,
 })
 
-export const toSummary = (row: DocRow): KnowledgeDocumentSummary => ({
+export const toSummary = (row: DocRow, access: KnowledgeAccess): KnowledgeDocumentSummary => ({
   path: row.path,
   type: row.type,
   size: row.size,
@@ -64,6 +68,7 @@ export const toSummary = (row: DocRow): KnowledgeDocumentSummary => ({
   lastAuthor: authorFromColumn(row.last_author),
   versioned: row.versioned === 1,
   textStatus: row.text_status,
+  access,
 })
 
 /** Free name for `keep both`: `report.pdf` -> `report (2).pdf`. */

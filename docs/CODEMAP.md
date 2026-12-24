@@ -284,9 +284,15 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldScreen-*.test.tsx` — agent-screen suites split by feature: approvals, replay, slider.
 - `apps/web/src/bold/BoldSettings-helpers.tsx` — shared Settings test harness: API fixtures, router mounting and cleanup.
 - `apps/web/src/bold/BoldSettings-*.test.tsx` — Settings suites split by feature: sections, system, security and recipes.
-- `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps, folder chips, the folder in force and the list's rows.
-- `apps/web/src/bold/KnowledgeIcons.tsx` — the note and file marks of the list.
-- `apps/web/src/bold/KnowledgePageParts.tsx` — the folder chips and the list of notes and files.
+- `apps/web/src/bold/bold-library-model.ts` — Knowledge page types, width steps and files in a drag.
+- `apps/web/src/bold/KnowledgeTree.tsx` — the tree of folders, notes and files: rows, keys, and where things are dropped.
+- `apps/web/src/bold/knowledge-tree-model.ts` — the tree's rows, counts, tags, where a path is after a move, the open folders kept.
+- `apps/web/src/bold/KnowledgeTags.tsx` — the tags under the tree, the notes of one tag, and the line over such a list.
+- `apps/web/src/bold/KnowledgeNotice.tsx` — what the last action on the Knowledge page did.
+- `apps/web/src/bold/use-open-folders.ts` — which folders are open, remembered in this browser.
+- `apps/web/src/bold/use-tree-drag.ts` — dragging a note, file or folder onto a folder, and files from the computer.
+- `apps/web/src/bold/use-knowledge-moves.ts` — every move on the page (drag, Folder, dialogs) and a folder's delete, with what the page says after.
+- `apps/web/src/bold/KnowledgeIcons.tsx` — the note and file marks of the tree.
 - `apps/web/src/bold/KnowledgeUsedIn.tsx` — the right column's Used in: the chats that link the note.
 - `apps/web/src/bold/knowledge-used-in.ts` — how a chat may link a note, and the search for those links.
 - `apps/web/src/bold/BoldShell.tsx` — bold shell entry: glyph context, frame styles and the frame (`BoldShellFrame.tsx`).
@@ -513,9 +519,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/use-task-post.ts` — task unblock/comment/ask-for-changes request hook and failure copy.
 - `apps/web/src/bold/bold-knowledge.css` — Knowledge page style entry; imports the page stylesheets in cascade order.
 - `apps/web/src/bold/bold-knowledge-page.css` — Knowledge page frame: the three columns and what scrolls.
-- `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, chips, tools, rows and search results.
+- `apps/web/src/bold/bold-knowledge-list.css` — the list column: search, tools, rows and search results.
+- `apps/web/src/bold/bold-knowledge-tree.css` — the tree, its drop marks, the tags under it and the phone's way back.
 - `apps/web/src/bold/bold-knowledge-note.css` — the open note: its bar, the row of tools, Edit, Split and Read.
 - `apps/web/src/bold/bold-knowledge-side.css` — the right column's cards.
+- `apps/web/src/bold/bold-knowledge-properties.css` — the card Properties, its tags, and the sheet on a narrow page.
 - `apps/web/src/bold/bold-knowledge-files.css` — an open file and the files view on the Knowledge page.
 - `apps/web/src/bold/bold-knowledge-menu.css` — the page's ⋯ menus and the phone's bottom sheet.
 - `apps/web/src/bold/direct/DirectChat.tsx` — one-to-one chat entry: loads the agent's chats and switches between loading, empty and loaded states.
@@ -685,6 +693,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
 - `apps/web/src/bold/BoldUsageAppTable.tsx` — what apps asked models, shown only when one did.
 - `apps/web/src/bold/BoldUsageModelSpend.tsx` — spend by model, beside spend by agent.
+- `apps/web/src/bold/BoldUsageCodingAgents.tsx` — the card "Coding agents": tokens and what they come to at API prices.
+- `apps/web/src/bold/bold-usage-coding.ts` — words for amounts at API prices (≈, at most, no price) and short token numbers.
+- `apps/web/src/bold/bold-usage-coding.css` — that card, days in two parts, and table rows that open up on a phone.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
 - `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
 - `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
@@ -981,7 +992,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
-- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
+- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
 - `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
 - `apps/web/src/routes/chat/markdown-code.ts` — numbers the code blocks of a text and marks the one still being written.
@@ -1103,7 +1114,12 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/knowledge/NoteHeader.tsx` — note title, save state, Edit / Split / Read and the note's ⋯.
 - `apps/web/src/routes/knowledge/KnowledgeMenu.tsx` — the one ⋯ menu of the Knowledge page (list, folder, note, file).
 - `apps/web/src/routes/knowledge/NoteBody.tsx` — the note's text in the three modes; the editor stays mounted in all of them.
-- `apps/web/src/routes/knowledge/NoteAbout.tsx` — the About card: folder, who edited it, undo of an agent's edit, what agents may do.
+- `apps/web/src/routes/knowledge/NoteAbout.tsx` — who changed a note, and undo of an agent's edit.
+- `apps/web/src/routes/knowledge/NoteTitle.tsx` — the title of the open note or file, under its folder.
+- `apps/web/src/routes/knowledge/KnowledgeSide.tsx` — the right column, or a sheet where the page has no room for one.
+- `apps/web/src/routes/knowledge/PropertiesCard.tsx` — Folder, Tags, Agents may and Changed, for a note and a file.
+- `apps/web/src/routes/knowledge/TagField.tsx` — a note's tags: add with suggestions, remove, show the others.
+- `apps/web/src/routes/knowledge/save-note-text.ts` — a save that goes over changed properties, never over changed text.
 - `apps/web/src/routes/knowledge/NoteFold.tsx` — a right-column card that opens on its title.
 - `apps/web/src/routes/knowledge/NoteHistory.tsx` — saved versions, compare and restore.
 - `apps/web/src/routes/knowledge/NotePanels.tsx` — the note's right column.
@@ -1234,6 +1250,7 @@ likely to be the entry point for a change.
 - `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
+- `apps/server/src/engines/price-names.ts` — under which vendor and names the price list has a coding agent’s model.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
@@ -1316,7 +1333,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `provider-windows.ts` (context lengths from the provider's own list).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1599,7 +1616,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
 - `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
-- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known.
+- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known, and rows of coding agents at API prices.
+- `apps/server/src/domain/coding-tokens.ts` — the tokens of each run of a coding agent (the only SQL on `coding_tokens`); hands what a program said to `coding-session.ts`.
+- `apps/server/src/domain/coding-session.ts` — the last totals of each coding session (the only SQL on `coding_session_totals`) and the share of one run told from them.
+- `apps/server/src/domain/coding-count.ts` — the shape of a token count, and making its parts fit each other.
+- `apps/server/src/domain/coding-gauge.ts` — coding agents in Reports: tokens at API prices by agent, model and day. No spending limit reads it.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.
@@ -1787,12 +1808,13 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/schedule-next.ts` — when a cron or `every` schedule fires next, in a time zone; the hour that comes twice.
 - `apps/server/src/domain/subagents.ts` — subagents' limits and count: an agent's ceiling, a job's limits, the narrowest of them.
 - `apps/server/src/domain/subagent-rows.ts` — one row per subagent, for the chat's card and the job map.
+- `apps/server/src/domain/open-tools.ts` — ends the tool calls that never said how they ended, once their run is over, and the words people read of them.
 - `apps/server/src/domain/orchestration/subagent-scope.ts` — a run's subagent limits come from its room's job.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
@@ -1930,7 +1952,13 @@ likely to be the entry point for a change.
 - `apps/server/src/knowledge/vault-reads.ts` — knowledge settings, info, tree, note reads, search and history reads.
 - `apps/server/src/knowledge/vault-writes.ts` — git commits, note writes, moves, deletes and restores.
 - `apps/server/src/knowledge/vault-move-plan.ts` — crash-safe move plans, recovery, retries and move issues.
-- `apps/server/src/knowledge/vault-folders.ts` — folder creation, moving, pruning and deletion.
+- `apps/server/src/knowledge/vault-folders.ts` — folder creation, moving, pruning, deletion, and a folder's way to the Inbox.
+- `apps/server/src/knowledge/vault-properties.ts` — the right to a note or file, and its tags, on the vault.
+- `apps/server/src/knowledge/vault-search.ts` — search over title, text, folder and tags.
+- `apps/server/src/knowledge/note-tags.ts` — changes `tags` in a note's frontmatter and nothing else.
+- `apps/server/src/knowledge/rights.ts` — what agents may do with one note or file: kept, carried along, cleared.
+- `apps/server/src/knowledge/hidden-notes.ts` — what is left of lists, notes and links for who may not see everything.
+- `apps/server/src/http/knowledge-viewer.ts` — who reads Knowledge over HTTP: a paired browser, or only what agents see.
 - `apps/server/src/runtimes/coding/coding-socket.ts` — public coding-socket import path and re-export facade.
 - `apps/server/src/runtimes/coding/coding-socket-types.ts` — supervisor wire-protocol constants, frame schema, limits and public socket types.
 - `apps/server/src/runtimes/coding/coding-socket-session.ts` — one launch's socket session: frames, output ingestion, backpressure and completeness.
@@ -1964,6 +1992,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex.ts` — public Codex driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/codex-schemas.ts` — Codex JSONL record schemas and ignore lists.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
+- `apps/server/src/runtimes/coding/claude-usage.ts` — tokens of a Claude Code turn by model, sub-agents included.
+- `apps/server/src/runtimes/coding/antigravity-usage.ts` — tokens of an Antigravity turn.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
 - `apps/server/src/runtimes/coding/opencode.ts` — names OpenCode for agents stored with it; it has no program.
@@ -2086,6 +2116,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score-runtime-migrations.test.ts` — migrations 0114 to 0117 on a used database, and what their CHECKs refuse; the SQL in the design is that of the files.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
+- `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
@@ -2119,6 +2150,7 @@ likely to be the entry point for a change.
 - `apps/server/test/db-score-tools.test.ts` — what the tables for grants, tool starts, sandboxes and MCP servers refuse.
 - `apps/server/test/score/engine-*.test.ts` — the engine on a real database: turns, money, keys, Stop, recovery; `engine-told-again` (no message is lost after a failed turn), `engine-long-reply` (a reply is shown whole), `engine-history` (only the newest turns are read), `engine-thinking` (signs of life).
 - `apps/server/test/score/join*.ts` — the whole server in fake mode with Score agents: a turn, keys, restarts, processes (`join-helpers.ts` starts it).
+- `apps/server/test/score/join-story.test.ts` — what fake mode's own team does meanwhile on such a server: its calls and its files are not the test's (RT.R3-12).
 - `apps/server/test/score/prompt.property.test.ts` — order and headings of the system text.
 - `apps/server/test/score/browser*.ts` — the browser tools: the gate's table by hand (`browser-gate`), whole calls, take-over and passwords (`browser-tools`), random pages (`browser.property`), pictures and the join (`browser-pictures`); `browser-helpers.ts` makes desks up.
 - `apps/server/test/score/rewind*.ts` — its tests; `rewind-helpers.ts` writes a chat turn by turn and rewinds as the route does.
@@ -2158,6 +2190,7 @@ likely to be the entry point for a change.
 - `apps/server/test/http/routing-helpers.ts` — shared routing test setup, room/message fixtures, event readers and clock advance.
 - `apps/server/test/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
 - `apps/server/test/http/shares-helpers.ts` — shared shares test setup, security password, room/message factories and public page helpers.
+- `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/coding-antigravity-strict.property.test.ts` — a turn of Antigravity with any record Score doesn’t know is never a success (RT.CC-2).
@@ -2226,6 +2259,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
 - `packages/contract/src/connector-sign-in.ts` — signing in to a connector: states, requests, Google's rights and scopes, which addresses can be returned to; `mcp-server-id.ts` — the id both files use.
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
+- `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.

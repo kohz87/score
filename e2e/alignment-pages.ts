@@ -228,7 +228,7 @@ export const samplePlaces: Place[] = [
     name: 'knowledge-note',
     open: async (page) => {
       await page.goto('/b/knowledge')
-      await page.locator('.bold-knowledge-row').first().click()
+      await page.getByRole('treeitem', { name: 'Welcome' }).click()
       await expect(page).toHaveURL(/note=/)
     },
   },

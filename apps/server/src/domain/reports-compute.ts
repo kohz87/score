@@ -156,23 +156,30 @@ export function computeReports(input: ReportInput): Reports {
     }
   })
 
+  const cacheOf = (agentId: string) =>
+    input.facts.cache?.[agentId] ?? input.coding?.cache.get(agentId)
   const byAgent = agentIds.map((agentId) => {
     const mine = finished.filter((task) => task.assignee === agentId)
     const mineReviewed = mine.filter(reviewed)
-    const spend = input.facts.spendUsd[agentId] ?? UNKNOWN_SPEND
+    const known = input.facts.spendUsd[agentId]
+    // Null: only its program ran, on the person's plan, so nothing was billed and there is no $0 to show.
+    const spend = known === undefined ? UNKNOWN_SPEND : known
+    const runtime = spend?.runtime ?? input.coding?.runtimes.get(agentId)
     return {
       agentId,
       finished: mine.length,
       runs: runs.filter((run) => run.agentId === agentId).length,
       medianSec: median(mine.map(seconds)),
       firstPassRate: rate(mineReviewed.filter(passedFirst).length, mineReviewed.length),
-      spendUsd: spend.basis === 'unknown' ? null : money(spend.knownUsd),
-      ...(spend.unknownRuns > 0 ? { spendUnknownRuns: spend.unknownRuns } : {}),
-      ...(spend.openRuns > 0 ? { spendOpenRuns: spend.openRuns } : {}),
+      spendUsd: !spend || spend.basis === 'unknown' ? null : money(spend.knownUsd),
+      ...(spend && spend.unknownRuns > 0 ? { spendUnknownRuns: spend.unknownRuns } : {}),
+      ...(spend && spend.openRuns > 0 ? { spendOpenRuns: spend.openRuns } : {}),
       // A Hermes agent has no engine on the wire, and a basis only when runs of another engine under its id were estimated.
-      ...(spend.runtime || spend.basis === 'estimated' ? { spendBasis: spend.basis } : {}),
-      ...(spend.runtime ? { runtime: spend.runtime } : {}),
-      cacheHitRate: cacheHitRate(input.facts.cache?.[agentId]),
+      ...(spend && (spend.runtime || spend.basis === 'estimated')
+        ? { spendBasis: spend.basis }
+        : {}),
+      ...(runtime ? { runtime } : {}),
+      cacheHitRate: cacheHitRate(cacheOf(agentId)),
     }
   })
   const questions = (input.apps ?? []).map((app) => ({ app, spend: asRunSpend(app) }))
@@ -182,7 +189,7 @@ export function computeReports(input: ReportInput): Reports {
     ...(spend.unknownRuns > 0 ? { spendUnknownQuestions: spend.unknownRuns } : {}),
     ...(spend.openRuns > 0 ? { spendOpenQuestions: spend.openRuns } : {}),
   }))
-  const knownCache = agentIds.flatMap((agentId) => input.facts.cache?.[agentId] ?? [])
+  const knownCache = agentIds.flatMap((agentId) => cacheOf(agentId) ?? [])
 
   const asked = input.approvals.filter((approval) => {
     const at = Date.parse(approval.createdAt)
@@ -216,7 +223,10 @@ export function computeReports(input: ReportInput): Reports {
     firstPassRate: rate(doneReviewed.filter(passedFirst).length, doneReviewed.length),
     medianTaskSec: median(finished.map(seconds)),
     // The sum of the rows; the two numbers beside it say how much is missing, so it never passes as complete.
-    spendUsd: money(sum([...byAgent, ...byApp].map((row) => row.spendUsd))),
+    // Where only coding programs ran, nothing was billed, and that is known.
+    spendUsd:
+      money(sum([...byAgent, ...byApp].map((row) => row.spendUsd))) ??
+      (spendExcluded.length === 0 && input.coding ? 0 : null),
     ...(spendUnknownRuns > 0 ? { spendUnknownRuns } : {}),
     ...(spendOpenRuns > 0 ? { spendOpenRuns } : {}),
     ...(byAgent.some((row) => row.spendBasis === 'estimated') ? { spendEstimated: true } : {}),
@@ -262,6 +272,7 @@ export function computeReports(input: ReportInput): Reports {
     timeSplit,
     byAgent,
     ...(byApp.length > 0 ? { byApp } : {}),
+    ...(input.coding ? { codingAgents: input.coding.report } : {}),
     // Filled in by the route (it needs 30 days of runs and cost readings whatever the range is).
     trend: [],
     approvals: {

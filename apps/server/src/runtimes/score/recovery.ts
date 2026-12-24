@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import type { ScoreDb } from '../../db/index.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
+import { TOOL_CUT } from '../../domain/open-tools.ts'
 import type { Ingest } from '../../hub/ingest.ts'
-import { finishRun, TOOL_CUT } from './finish.ts'
+import { finishRun } from './finish.ts'
 import { totalsOf } from './run-row.ts'
 import { endUnknown } from './tool-views.ts'
 

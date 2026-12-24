@@ -223,5 +223,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
           ...['Score runtime', 'Codex'],
         ])
+        // The page asks again and again: an answer still on its way would outlive the test.
+        await page.unrouteAll({ behavior: 'ignoreErrors' })
       })
     })

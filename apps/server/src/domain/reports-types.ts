@@ -1,5 +1,6 @@
 import type { ReportRange } from '@score/contract'
 import type { AppSpend } from '../apps/ask-report.ts'
+import type { CodingGauge } from './coding-gauge.ts'
 import type { AgentSpend } from './run-spend.ts'
 
 /** One kanban task as Hermes recorded it (times in epoch ms). */
@@ -89,6 +90,11 @@ export interface ReportInput {
   approvals: ReportApproval[]
   /** What apps asked of models in the window. */
   apps?: AppSpend[]
-  /** `spendUsd` is the merged spend of every engine (`mergeSpend`); an agent missing from it is unknown, not $0. */
-  facts: Omit<ReportFacts, 'spendUsd'> & { spendUsd: Record<string, AgentSpend> }
+  /** The runs of coding agents at API prices, apart from the spend. */
+  coding?: Pick<CodingGauge, 'report' | 'cache' | 'runtimes'>
+  /**
+   * `spendUsd` is the merged spend of every engine (`mergeSpend`); an agent missing from it is unknown, not $0, and null is one
+   * that only runs a coding program.
+   */
+  facts: Omit<ReportFacts, 'spendUsd'> & { spendUsd: Record<string, AgentSpend | null> }
 }

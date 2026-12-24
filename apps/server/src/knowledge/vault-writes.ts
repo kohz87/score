@@ -17,6 +17,7 @@ import {
 } from './note.ts'
 import { prepareNoteContent } from './note-images.ts'
 import { HttpError } from '../errors.ts'
+import { clearRight, copyRight } from './rights.ts'
 import {
   historyOutcome,
   type HistoryOutcome,
@@ -168,11 +169,34 @@ export const writeMethods = {
       await this.atomicWrite(abs, content, { hash: currentHash, assertStill })
       const history = await this.commit([rel], `${stat ? 'Update' : 'Create'} ${rel}`, author, rel)
       await this.indexFile(rel, author)
+      // A new note under the name of a deleted one is as the switch says, not as that one was.
+      if (!stat) this.options.db.tx((sqlite) => clearRight(sqlite, rel))
       await this.publish({ path: rel, kind: 'written', to: null, by: author })
       // A memory note's weight or a new memory note changes its month's list (PLAN 8.2); the save stands either way.
       await this.refreshMemoryIndexes([rel], author)
       return { etag: etagOf(hash), path: rel, ...history }
     })
+  },
+
+  /** The notes with a link to `from`, or to a note called `name`: a second note of that name can break those. */
+  linkingTo(this: VaultRuntime, from: string, name: string): string[] {
+    const links = this.options.db.read((sqlite) =>
+      z
+        .array(z.object({ from_path: z.string(), to_path: z.string() }))
+        .parse(
+          sqlite
+            .prepare('SELECT from_path, to_path FROM knowledge_links WHERE to_path IS NOT NULL')
+            .all(),
+        ),
+    )
+    const same = (rel: string) => path.posix.basename(rel).toLowerCase() === name.toLowerCase()
+    return [
+      ...new Set(
+        links.flatMap(({ from_path, to_path }) =>
+          to_path === from || same(to_path) ? [from_path] : [],
+        ),
+      ),
+    ]
   },
 
   async moveNote(
@@ -205,14 +229,7 @@ export const writeMethods = {
       const paths = this.options.db.read((sqlite) => this.noteRows(sqlite).map((row) => row.path))
       const before = buildNoteIndex(paths)
       const after = buildNoteIndex([...paths.filter((item) => item !== from), to])
-      const linking = updateLinks
-        ? this.options.db.read((sqlite) =>
-            sqlite
-              .prepare('SELECT DISTINCT from_path FROM knowledge_links WHERE to_path = ?')
-              .all(from)
-              .map((row) => z.object({ from_path: z.string() }).parse(row).from_path),
-          )
-        : []
+      const linking = updateLinks ? this.linkingTo(from, path.posix.basename(to)) : []
       // Work out every rewrite first: a result over the size limit must refuse the whole move, not leave a note
       // that opens with 413 behind.
       const plan: Array<{ now: string; content: string; baseHash: string }> = []
@@ -251,6 +268,7 @@ export const writeMethods = {
       }
       // Written before anything moves: if Score stops half way, the next start finishes (or drops) the rewrites.
       await this.savePlan(movePlan)
+      copyRight(this.options.db, from, to)
       try {
         const moved = await this.moveNoReplace(source.abs, abs)
         if (!moved.synced)
@@ -263,9 +281,11 @@ export const writeMethods = {
           (error.code === 'exists' ||
             error.code === 'not_found' ||
             error.code === 'rename_unsupported')
-        )
+        ) {
+          // Somebody else's file at the new place keeps what was copied: too little is safe, too much is not.
+          if (error.code !== 'exists') this.options.db.tx((sqlite) => clearRight(sqlite, to))
           await this.clearPlan()
-        else await this.recoverMove()
+        } else await this.recoverMove()
         throw error
       }
       // What was actually moved (the file may have been saved again after the plan was written): recovery compares

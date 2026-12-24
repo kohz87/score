@@ -87,3 +87,24 @@ test('Recent runs: filter by outcome and show each run cost', async () => {
   fireEvent.click(within(group).getByRole('button', { name: 'All' }))
   expect(await screen.findByText('Fix the feed')).toBeDefined()
 })
+
+test('a run of a coding agent stands at API prices, never as a cost or as "cost unknown" (RT.U1-36)', async () => {
+  const run = {
+    ...{ origin: 'score', outcome: 'completed', startedAt: at, durationSec: 60, model: null },
+    ...{ task: null, brief: null, replaySeq: null },
+  }
+  override = (path) =>
+    path.includes('/history')
+      ? Response.json({
+          items: [
+            { ...run, runId: 'r1', title: 'Priced', costUsd: 9, apiPrice: { usd: 1.5 } },
+            { ...run, runId: 'r2', title: 'Unpriced', costUsd: null, apiPrice: { usd: null } },
+          ],
+          nextCursor: null,
+        })
+      : null
+  mount(<RunsCard agent={agent} />)
+  expect(await screen.findByText(/≈ \$1\.50 at API prices/)).toBeDefined()
+  expect(screen.getByText(/no price/)).toBeDefined()
+  expect(screen.queryByText(/\$9\.00|cost unknown/)).toBeNull()
+})

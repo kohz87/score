@@ -2,8 +2,10 @@ import type { AgentSummary, Reports } from '@score/contract'
 import { useId, useState } from 'react'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { onTeam } from './bold-agents.ts'
-import { agentFor, chartTone, spendText } from './bold-usage-model.ts'
+import { apiPriceText, codingByAgent, type Money } from './bold-usage-coding.ts'
+import { agentFor, chartTone, onlyCoding, spendText } from './bold-usage-model.ts'
 
+/** By agent: what was billed, and what its program used at API prices in a row of its own, with ≈. */
 export function SpendFigure({
   report,
   agents,
@@ -11,12 +13,12 @@ export function SpendFigure({
 }: {
   report: Reports
   agents: AgentSummary[]
-  money: (usd: number | null) => string
+  money: Money
 }) {
   const [showTable, setShowTable] = useState(false)
   const uid = useId().replace(/:/g, '')
   const tableId = `usage-spend-table-${uid}`
-  const max = Math.max(0, ...report.byAgent.map((row) => row.spendUsd ?? 0))
+  const coding = codingByAgent(report)
   // Left out for good: an agent that is only still running may yet get its amount.
   const leftOut = report.byAgent.filter(
     (row) =>
@@ -27,24 +29,30 @@ export function SpendFigure({
     // 3.7.13 (owner): a removed agent with nothing spent in the period is noise; one that spent stays, so totals add up.
     .filter((row) => {
       // Until the agents load nothing is hidden, so a row doesn't flicker in.
-      if (row.spendUsd !== null || agents.length === 0) return true
+      if (row.spendUsd !== null || coding.has(row.agentId) || agents.length === 0) return true
       const known = agents.find((agent) => agent.id === row.agentId)
       return known !== undefined && onTeam(known)
     })
-    .map((row) => ({
-      ...row,
-      agent: agentFor(agents, row.agentId),
-    }))
-    .sort((a, b) => {
-      if (a.spendUsd === null) return b.spendUsd === null ? 0 : 1
-      if (b.spendUsd === null) return -1
-      return b.spendUsd - a.spendUsd || a.agent.name.localeCompare(b.agent.name)
+    .flatMap((row) => {
+      const agent = agentFor(agents, row.agentId)
+      const used = coding.get(row.agentId)
+      const billed = { key: row.agentId, agent, usd: row.spendUsd, text: spendText(row, money) }
+      if (!used) return [billed]
+      const gauge = { ...billed, key: `${row.agentId} coding`, usd: used.usd }
+      const mine = { ...gauge, text: apiPriceText(used, money) }
+      return onlyCoding(row) ? [mine] : [billed, mine]
     })
+    .sort((a, b) => {
+      if (a.usd === null) return b.usd === null ? 0 : 1
+      if (b.usd === null) return -1
+      return b.usd - a.usd || a.agent.name.localeCompare(b.agent.name)
+    })
+  const max = Math.max(0, ...rows.map((row) => row.usd ?? 0))
 
   return (
     <section className="card usage-figure" aria-labelledby={`usage-spend-title-${uid}`}>
       <header className="row wrap usage-figure-head">
-        <h3 id={`usage-spend-title-${uid}`}>Spend by agent</h3>
+        <h3 id={`usage-spend-title-${uid}`}>By agent</h3>
         {rows.length > 0 && (
           <button
             type="button"
@@ -63,15 +71,13 @@ export function SpendFigure({
         <div
           className="usage-spend"
           role="img"
-          aria-label={`Spend by agent: ${rows
-            .map((row) => `${row.agent.name} ${spendText(row, money)}`)
-            .join(', ')}.`}
+          aria-label={`By agent: ${rows.map((row) => `${row.agent.name} ${row.text}`).join(', ')}.`}
         >
           {rows.map((row) => {
             const color = chartTone(row.agent)
-            const width = row.spendUsd === null || max === 0 ? 0 : (row.spendUsd / max) * 80
+            const width = row.usd === null || max === 0 ? 0 : (row.usd / max) * 80
             return (
-              <div className="usage-spend-row" key={row.agentId}>
+              <div className="usage-spend-row" key={row.key}>
                 <span className="usage-spend-name">
                   <AgentGlyph
                     agent={{ ...row.agent, style: { ...row.agent.style, color } }}
@@ -84,10 +90,10 @@ export function SpendFigure({
                 <span className="usage-spend-bar-wrap">
                   <span
                     className="usage-spend-bar"
-                    title={`${row.agent.name}: ${spendText(row, money)}`}
+                    title={`${row.agent.name}: ${row.text}`}
                     style={{ width: `${width}%`, background: color }}
                   />
-                  <span className="usage-spend-value">{spendText(row, money)}</span>
+                  <span className="usage-spend-value">{row.text}</span>
                 </span>
               </div>
             )
@@ -97,7 +103,7 @@ export function SpendFigure({
       <p className="small muted usage-note">
         Free models count as $0, where providers report it.
         {report.totals.spendEstimated
-          ? ' An estimated amount is what subscription work would cost at API prices.'
+          ? ' An estimated amount is counted from tokens and list prices.'
           : ''}
         {leftOut
           ? ` ${leftOut === 1 ? 'One agent gave' : 'Some agents gave'} no cost and ${leftOut === 1 ? 'is' : 'are'} left out.`
@@ -106,19 +112,19 @@ export function SpendFigure({
       <table
         id={tableId}
         className={showTable ? 'usage-table' : 'usage-sr-only'}
-        aria-label="Spend by agent"
+        aria-label="By agent"
       >
         <thead>
           <tr>
             <th scope="col">Agent</th>
-            <th scope="col">Spend</th>
+            <th scope="col">Cost</th>
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.agentId}>
+            <tr key={row.key}>
               <th scope="row">{row.agent.name}</th>
-              <td>{spendText(row, money)}</td>
+              <td>{row.text}</td>
             </tr>
           ))}
         </tbody>

@@ -44,5 +44,5 @@ test('totals are those of the agents and of the apps, and nothing else of the re
 test('the row of an app in the file', () => {
   const app = { appId: 'a', name: 'App: costs', calls: 4, knownTokens: 240, knownUsd: 0.14 }
   const report = computeReports({ ...input, apps: [{ ...app, unknownCalls: 2, openCalls: 1 }] })
-  expect(reportsToCsv(report, {})).toContain('\r\nApp: costs,,4,,,0.14,2,1\r\n')
+  expect(reportsToCsv(report, {})).toContain('\r\nApp: costs,,4,,,0.14,2,1,,,,,,\r\n')
 })

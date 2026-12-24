@@ -267,3 +267,22 @@ test('read answers [image: alt, size] instead of base64; write refuses a new ima
   }
   expect(hits.items[0]!.snippet).not.toContain('base64')
 })
+
+test('an agent tags a note, sees tags and its right, and gets nothing at all of a hidden one', async () => {
+  const tok = await token('builder')
+  const tagged = await call(tok, 'tag', { path: 'seed.md', add: ['Launch Pad', '#設計'] })
+  expect(tagged.json()).toMatchObject({ path: 'seed.md', tags: ['launch-pad', '設計'] })
+  expect((await h.vault.readNote('seed.md')).lastAuthor).toEqual({ agentId: 'builder' })
+  expect((await call(tok, 'tag', { path: 'seed.md', add: ['!!'] })).statusCode).toBe(400)
+  expect((await call(tok, 'read', { path: 'seed.md' })).json()).toMatchObject({
+    body: '# Seed\nhello world\n',
+    tags: ['launch-pad', '設計'],
+    mayEdit: true,
+  })
+  expect((await call(tok, 'list', {})).json()).toMatchObject({
+    notes: [{ path: 'seed.md', tags: ['launch-pad', '設計'] }],
+  })
+  await h.vault.setAccess('seed.md', 'none')
+  expect((await call(tok, 'list', {})).json()).toMatchObject({ notes: [] })
+  expect((await call(tok, 'read', { path: 'seed.md' })).statusCode).toBe(404)
+})

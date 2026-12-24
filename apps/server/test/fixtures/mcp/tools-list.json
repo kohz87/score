@@ -481,7 +481,7 @@
     },
     {
       "name": "knowledge.search",
-      "description": "Search the shared Knowledge in Score: Markdown notes and the text of uploaded documents (PDF, DOCX, CSV, JSON, HTML). Hits say whether they are a note or a document.",
+      "description": "Search the shared Knowledge in Score: Markdown notes and the text of uploaded documents (PDF, DOCX, CSV, JSON, HTML). Hits say whether they are a note or a document. Write #tag to find notes by their tags only.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -505,7 +505,7 @@
     },
     {
       "name": "knowledge.read",
-      "description": "Read one note from Score’s Knowledge by path. Returns its etag, needed to update it. Embedded images appear as numbered placeholders like [image 2: alt, 69 B] (the note’s 2nd image). For an uploaded document (e.g. .pdf, .docx, .csv) it returns the extracted text, read-only, with a notice when the text is missing or was cut.",
+      "description": "Read one note from Score’s Knowledge by path. Returns its etag, needed to update it, its tags, and mayEdit: whether you may change it. A link to a note you can’t see reads [[hidden note 3]] (the note’s 3rd link). Embedded images appear as numbered placeholders like [image 2: alt, 69 B] (the note’s 2nd image). For an uploaded document (e.g. .pdf, .docx, .csv) it returns the extracted text, read-only, with a notice when the text is missing or was cut.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -524,7 +524,7 @@
     },
     {
       "name": "knowledge.write",
-      "description": "Create or replace a note in Score’s Knowledge. Pass expectedEtag from knowledge.read to replace a note, or null to create a new one. Copy each [image 2: alt, 69 B] placeholder exactly as you read it, number included, to keep that image; delete one to remove its image; you can’t add images. The reply’s history field says whether the save reached history: committed or unchanged, not_versioned (the folder is Git-ignored: no earlier version), failed or git_unavailable (saved, history not updated).",
+      "description": "Create or replace a note in Score’s Knowledge. Pass expectedEtag from knowledge.read to replace a note, or null to create a new one. Copy each [image 2: alt, 69 B] placeholder exactly as you read it, number included, to keep that image; delete one to remove its image; you can’t add images. Copy each [[hidden note 3]] the same way to keep that link. The reply’s history field says whether the save reached history: committed or unchanged, not_versioned (the folder is Git-ignored: no earlier version), failed or git_unavailable (saved, history not updated).",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -552,6 +552,41 @@
           }
         },
         "required": ["path", "body"]
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "knowledge.tag",
+      "description": "Add tags to a note in Score’s Knowledge, or remove some; its text stays as it is, so no etag is needed. A tag is lower case without spaces, for example design or project/score. The reply lists the note’s tags. Uploaded documents have no tags.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024
+          },
+          "add": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          },
+          "remove": {
+            "maxItems": 50,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            }
+          }
+        },
+        "required": ["path"]
       },
       "execution": {
         "taskSupport": "forbidden"

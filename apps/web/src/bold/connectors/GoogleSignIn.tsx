@@ -99,9 +99,10 @@ export function GoogleSignIn({
             </div>
             <p className="small muted">
               Score lets no agent send mail. Google’s own page may still name sending, because it
-              has no smaller permission for drafts. Mail and invitations are other people’s words:
-              once they are read in a chat, Score’s own agents save nothing to their memory there.
-              Hermes and coding agents keep a memory of their own.
+              has no smaller permission for drafts. An event with guests can still make Google write
+              to them. Mail and invitations are other people’s words: once they are read in a chat,
+              Score’s own agents save nothing to their memory there. Hermes and coding agents keep a
+              memory of their own.
             </p>
             <PasswordField {...form.field} />
           </li>

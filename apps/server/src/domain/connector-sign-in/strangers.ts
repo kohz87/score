@@ -4,7 +4,7 @@ import { z } from 'zod'
 // Mail and invitations are text of strangers (RT.R3-10). Such text may write itself into nobody's memory: else a mail would
 // stand in every later chat, as the text of a trigger could. What counts is where the words came from, not which job asks:
 // whatever such words went into is marked (`stranger_words`), and whoever reads something marked is marked too. What the
-// database can see for itself (tasks, shared messages, pins, notes that move) its triggers mark (migration 0144); the rest is
+// database can see for itself (tasks, shared messages, pins, notes that move) its triggers mark (migration 0145); the rest is
 // marked here, by the connector's tool and by Score's own tools.
 
 /** What words can stand in. A job is its whole chat: its asks, hand-offs and helpers, and all steps of a workflow, are in it. */

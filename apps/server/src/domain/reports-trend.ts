@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Reports } from '@score/contract'
+import type { ApiPrice } from './prices/api-price.ts'
 import { addDays, reportWindow, startOfDay, type ReportRun } from './reports.ts'
 import type { RunSpend } from './run-spend.ts'
 import { profileSpendInWindow, type SessionCost } from './spend.ts'
@@ -58,6 +59,8 @@ export function computeTrend(input: {
   ownSpend?: (from: number, to: number) => RunSpend[]
   /** What apps asked of models on that day. */
   appSpend?: (day: string) => RunSpend[]
+  /** The coding agents' runs that started in [from, to], at API prices: beside the spend, never in it. */
+  codingPrice?: (from: number, to: number) => ApiPrice
   /** Demo adapter: one value per day, oldest first, used when there are no cost readings. */
   demoSpendUsd?: number[]
 }): Trend {
@@ -87,6 +90,7 @@ export function computeTrend(input: {
       }
       hermesUsd = total
     }
+    const coding = input.codingPrice?.(from, to)
     return {
       date,
       runs: runsPerDay.get(date) ?? 0,
@@ -94,6 +98,9 @@ export function computeTrend(input: {
         ...(input.ownSpend?.(from, to) ?? []),
         ...(input.appSpend?.(date) ?? []),
       ]),
+      ...(coding && coding.usd !== null
+        ? { codingUsd: roundUsd(coding.usd), ...(coding.atMost ? { codingAtMost: true } : {}) }
+        : {}),
     }
   })
 }

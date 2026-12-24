@@ -72,18 +72,13 @@ for (const size of sizes) {
     await pair(page)
     await openLibrary(page, size.width, size.height)
     const folder = `fold${Date.now().toString(36)}`
-    await page.getByRole('button', { name: 'More for Knowledge' }).click()
-    await page.getByRole('menuitem', { name: 'New folder…' }).click()
+    await page.getByRole('button', { name: /^New folder/ }).click()
     const dialog = page.getByRole('dialog', { name: 'New folder' })
     await dialog.getByLabel('Folder path').fill(folder)
     await dialog.getByRole('button', { name: /^Create/ }).click()
-    // RT.U1-10: the folders are chips over the one list; the new one is chosen, so the note starts in it.
-    const folders = page.getByRole('group', { name: 'Folders' })
-    await expect(folders.getByRole('button', { name: folder, exact: true })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    )
-    await page.getByRole('button', { name: 'New note' }).first().click()
+    // RT.U2-12: the new folder is the chosen one in the tree, so the note starts in it.
+    await expect(page.getByRole('treeitem', { name: `${folder}, 0 inside` })).toBeVisible()
+    await page.getByRole('button', { name: `New note in ${folder}` }).click()
     const note = page.getByRole('dialog', { name: 'New note' })
     await expect(note.getByLabel('Path in Knowledge')).toHaveValue(`${folder}/`)
     await note.getByLabel('Path in Knowledge').fill(`${folder}/first`)

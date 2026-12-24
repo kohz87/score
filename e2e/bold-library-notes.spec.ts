@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test'
 import {
+  closeDetails,
   createNote,
   editor,
   noteButton,
+  noteDetails,
   openLibrary,
   pickFrom,
   setupLibrary,
@@ -28,15 +30,14 @@ for (const size of sizes) {
 
       await expect(editor(page, sourcePath)).toContainText(`${target}-ghost`)
       await expect(
-        page
-          .getByRole('complementary', { name: 'Note details' })
-          .getByRole('button', { name: `Create ${target}-ghost` }),
+        (await noteDetails(page)).getByRole('button', { name: `Create ${target}-ghost` }),
       ).toBeVisible()
+      await closeDetails(page)
       await editor(page, sourcePath)
         .locator(`.cm-lp-wikilink[data-wikilink="${target}"]`)
         .click({ modifiers: ['Control'] })
       await expect(editor(page, targetPath)).toBeVisible()
-      const side = page.getByRole('complementary', { name: 'Note details' })
+      const side = await noteDetails(page)
       await expect(side.getByRole('button', { name: source })).toBeVisible()
       await side.getByRole('button', { name: source }).click()
       await expect(editor(page, sourcePath)).toBeVisible()
@@ -71,6 +72,7 @@ for (const size of sizes) {
           return ((await newest.json()) as { body: string }).body.includes('second version')
         })
         .toBe(true)
+      await noteDetails(page)
       const history = page
         .locator('.kn-panel')
         .filter({ has: page.getByRole('heading', { name: 'History' }) })

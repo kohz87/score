@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { antigravityCounts } from './antigravity-usage.ts'
 import { redactNote, rememberId, withBounds } from './note.ts'
 import type {
   CodingDriver,
@@ -24,6 +25,8 @@ const Usage = z
   .object({
     input_tokens: z.number().finite().nonnegative().optional(),
     output_tokens: z.number().finite().nonnegative().optional(),
+    cache_read_tokens: z.unknown().optional(),
+    total_tokens: z.unknown().optional(),
   })
   .loose()
 const Step = z.object({
@@ -224,12 +227,13 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
       if (strayed) lose(strayed)
       const { status, response, usage, denied_actions: denied = [] } = parsed.data.result
       const events: CodingEvent[] = []
-      if (usage)
+      if (usage?.input_tokens !== undefined && usage.output_tokens !== undefined)
         // `output_tokens` already counts the thinking tokens (total = input + output in the captures).
         events.push({
           kind: 'usage',
-          inputTokens: usage.input_tokens ?? 0,
-          outputTokens: usage.output_tokens ?? 0,
+          inputTokens: usage.input_tokens,
+          outputTokens: usage.output_tokens,
+          ...antigravityCounts(usage),
         })
       // What the level refused, as cards: "Antigravity refused: RunCommand".
       denied.forEach((action, index) => {

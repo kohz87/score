@@ -73,6 +73,8 @@ test('the chat itself: neither remember nor a note under Memory, however its pat
   expect(await remember(it, 'builder', HERE)).toContain('text of strangers')
   for (const path of ['Memory/builder/n.md', './Memory//builder/n.md', 'memory/n.md']) {
     const args = { path, body: 'MAIL1x', expectedEtag: null }
+    const tagged = await it.call('builder', HERE, 'knowledge.tag', { path, add: ['mail1x'] })
+    expect(tagged).toEqual({ state: 'error', text: expect.stringContaining('text of strangers') })
     const said = await it.call('builder', HERE, 'knowledge.write', args)
     expect([path, said.state, said.text]).toEqual([path, 'error', expect.stringContaining('text of strangers')]) // prettier-ignore
   }

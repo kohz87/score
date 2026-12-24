@@ -47,7 +47,12 @@ export function codingUsageSummary(
   runtime: CodingRuntime,
   now = new Date(),
 ): string {
-  const lines = [usageSummary(name, context)]
+  const cost = context.costUsd === null ? '' : ` This session: $${context.costUsd.toFixed(4)}.`
+  const lines = [
+    context.tokens
+      ? usageSummary(name, context)
+      : `${name} doesn’t say how full its context is.${cost}`,
+  ]
   if (context.costUsd === null) lines.push('Plan usage, so no dollar cost')
   lines.push('', `${planLabel(runtime).toUpperCase()} QUOTA`)
   if (quota === undefined) lines.push('Quota couldn’t be read.')

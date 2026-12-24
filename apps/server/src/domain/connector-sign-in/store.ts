@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { TokenService } from '../../net/oauth-client.ts'
 
 // The sign-ins of connectors as stored (RT.R3-10): the only SQL on `connector_sign_ins` and `connector_sign_in_servers`.
-// The database itself drops a connector's place in one when its address changes, it gets a token or it is removed (0144).
+// The database itself drops a connector's place in one when its address changes, it gets a token or it is removed (0145).
 
 export const GOOGLE = 'google:'
 

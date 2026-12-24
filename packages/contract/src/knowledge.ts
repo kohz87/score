@@ -1,4 +1,9 @@
 import { z } from 'zod'
+import {
+  KnowledgeAccessSchema,
+  KnowledgeTagInputSchema,
+  KNOWLEDGE_TAGS_MAX,
+} from './knowledge-tags.ts'
 
 // Contract §12 (Knowledge): the central vault of Markdown notes (design docs/briefs/6.0-workspace-knowledge.md § 6.2).
 // Paths are POSIX, relative to the vault, and end in `.md` for notes.
@@ -37,6 +42,10 @@ export const KnowledgeNoteSummarySchema = z.object({
   mtime: z.string(),
   /** Who last changed it through Score (git author), or null when unknown. */
   lastAuthor: KnowledgeAuthorSchema.nullable(),
+  /** From the frontmatter, in the one form of a tag (`knowledgeTag`). */
+  tags: z.array(z.string()).default([]),
+  /** What agents may do with it while Knowledge is on for them. */
+  access: KnowledgeAccessSchema.default('edit'),
 })
 // Task 6.6: documents are files in the vault that are not Markdown notes.
 export const KnowledgeDocumentTypeSchema = z.enum([
@@ -69,6 +78,7 @@ export const KnowledgeDocumentSummarySchema = z.object({
   /** Committed to the vault's git (documents up to 10 MB); larger ones are stored but not versioned. */
   versioned: z.boolean(),
   textStatus: KnowledgeTextStatusSchema,
+  access: KnowledgeAccessSchema.default('edit'),
 })
 export const KnowledgeTreeSchema = z.object({
   folders: z.array(z.string()),
@@ -157,6 +167,18 @@ export const KnowledgeFolderDeleteResponseSchema = z.object({
   leftBehind: z.array(LeftBehindSchema).default([]),
 })
 export type KnowledgeFolderDeleteResponse = z.infer<typeof KnowledgeFolderDeleteResponseSchema>
+/** `DELETE /api/knowledge/folders/*?to=inbox`: the folder goes, what was in it is in `inbox` now. */
+export const KnowledgeFolderToInboxResponseSchema = z.object({
+  /** The folder it all went to: `Inbox`, or the one there already is, whatever its capitals. */
+  inbox: z.string(),
+  moved: z.array(z.object({ from: z.string(), to: z.string() })),
+  updatedNotes: z.number().int().nonnegative(),
+  /** Notes whose links to a moved note were left as they are. */
+  skipped: z.array(z.object({ path: z.string(), reason: z.string() })).default([]),
+  /** What could not move; it stays where it is, and so does its folder. */
+  leftBehind: z.array(LeftBehindSchema).default([]),
+})
+export type KnowledgeFolderToInboxResponse = z.infer<typeof KnowledgeFolderToInboxResponseSchema>
 export const KnowledgeFromMediaRequestSchema = z.object({
   mediaId: z.string().min(1).max(64),
   /** Destination path including the file name. */
@@ -200,6 +222,8 @@ export const KnowledgeNoteSchema = z.object({
    * else `unchanged` (already in history).
    */
   history: KnowledgeHistoryStatusSchema.default('unchanged'),
+  tags: z.array(z.string()).default([]),
+  access: KnowledgeAccessSchema.default('edit'),
 })
 /** A note may be 8 MiB (PLAN 6.8: images are embedded as data URIs); the server counts bytes and answers 413. */
 export const KNOWLEDGE_NOTE_MAX_BYTES = 8 * 1024 * 1024
@@ -223,6 +247,9 @@ export const KnowledgeWriteResponseSchema = z.object({
   historyUpdated: z.boolean().default(true),
   /** The one status of the save; `versioned` and `historyUpdated` follow from it. */
   history: KnowledgeHistoryStatusSchema.default('committed'),
+})
+export const KnowledgeTagsResponseSchema = KnowledgeWriteResponseSchema.extend({
+  tags: z.array(z.string()),
 })
 export const KnowledgeMoveRequestSchema = z.object({
   from: z.string().min(1),
@@ -311,6 +338,11 @@ export const BridgeKnowledgeAppendRequestSchema = z.object({
     .min(1)
     .max(AGENT_NOTE_BYTES * 4),
 })
+export const BridgeKnowledgeTagRequestSchema = z.object({
+  path: KnowledgeToolPathSchema,
+  add: z.array(KnowledgeTagInputSchema).max(KNOWLEDGE_TAGS_MAX).default([]),
+  remove: z.array(KnowledgeTagInputSchema).max(KNOWLEDGE_TAGS_MAX).default([]),
+})
 export const BridgeKnowledgeSearchResponseSchema = z.object({
   items: z.array(KnowledgeSearchHitSchema).max(200),
   /** Set when a hit holds words of strangers. */
@@ -327,10 +359,20 @@ export const BridgeKnowledgeReadResponseSchema = z.object({
   kind: z.enum(['note', 'document']).default('note'),
   /** Set when a document's text is missing or was cut, so the agent can say so. */
   notice: z.string().nullable().default(null),
+  tags: z.array(z.string()).default([]),
+  /** Whether the agent may change it; never for a document. */
+  mayEdit: z.boolean().default(true),
 })
 export const BridgeKnowledgeListResponseSchema = z.object({
   folders: z.array(z.string()),
-  notes: z.array(z.object({ path: z.string(), title: z.string(), mtime: z.string() })),
+  notes: z.array(
+    z.object({
+      path: z.string(),
+      title: z.string(),
+      mtime: z.string(),
+      tags: z.array(z.string()).default([]),
+    }),
+  ),
   /** Uploaded documents (read with knowledge_read: returns their extracted text). */
   documents: z
     .array(
@@ -346,6 +388,7 @@ export const BridgeKnowledgeListResponseSchema = z.object({
   truncated: z.boolean(),
 })
 export const BridgeKnowledgeWriteResponseSchema = KnowledgeWriteResponseSchema
+export const BridgeKnowledgeTagResponseSchema = KnowledgeTagsResponseSchema
 
 export const KnowledgeAgentAccessSchema = z.object({ enabled: z.boolean() })
 export const KnowledgeAgentUsageSchema = z.object({
