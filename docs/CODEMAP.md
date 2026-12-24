@@ -681,6 +681,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldUsageSpeedTable.tsx` — per-agent first-token and tokens-per-second table.
 - `apps/web/src/bold/BoldUsageAppTable.tsx` — what apps asked models, shown only when one did.
 - `apps/web/src/bold/BoldUsageModelSpend.tsx` — spend by model, beside spend by agent.
+- `apps/web/src/bold/BoldUsageCodingAgents.tsx` — the card "Coding agents": tokens and what they come to at API prices.
+- `apps/web/src/bold/bold-usage-coding.ts` — words for amounts at API prices (≈, at most, no price) and short token numbers.
+- `apps/web/src/bold/bold-usage-coding.css` — that card, days in two parts, and table rows that open up on a phone.
 - `apps/web/src/bold/BoldUsageHeadline.tsx` — Usage headline stat card.
 - `apps/web/src/bold/bold-workbench-model.ts` — which item an address opens (`openItem`), comment labels, authorship and cursor helpers.
 - `apps/web/src/bold/BoldWorkbenchAgentName.tsx` — an agent’s name in its readable colour, with its glyph.
@@ -976,7 +979,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
-- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view.
+- `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
 - `apps/web/src/routes/chat/code-fold.ts` — folded code: when a block folds, what the person opened, the line a search result is in (with `code-fold.test.tsx`, `code-fold.property.test.tsx`).
 - `apps/web/src/routes/chat/use-code-fold.ts` — folds one block and keeps the chat where it is (with `code-fold.css`, the window of ten lines and its fade).
 - `apps/web/src/routes/chat/markdown-code.ts` — numbers the code blocks of a text and marks the one still being written.
@@ -1229,6 +1232,7 @@ likely to be the entry point for a change.
 - `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
+- `apps/server/src/engines/price-names.ts` — under which vendor and names the price list has a coding agent’s model.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
@@ -1310,7 +1314,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/browser-desks.ts` — which session uses which browser, what it read and opened there; `DeskPart`, what the desks hand in.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
-- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `provider-windows.ts` (context lengths from the provider's own list).
+- `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1587,7 +1591,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/reports-compute.ts` — report aggregation over tasks, runs, attempts and approvals.
 - `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
-- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known.
+- `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known, and rows of coding agents at API prices.
+- `apps/server/src/domain/coding-tokens.ts` — the tokens of each run of a coding agent (the only SQL on `coding_tokens`); hands what a program said to `coding-session.ts`.
+- `apps/server/src/domain/coding-session.ts` — the last totals of each coding session (the only SQL on `coding_session_totals`) and the share of one run told from them.
+- `apps/server/src/domain/coding-count.ts` — the shape of a token count, and making its parts fit each other.
+- `apps/server/src/domain/coding-gauge.ts` — coding agents in Reports: tokens at API prices by agent, model and day. No spending limit reads it.
 - `apps/server/src/domain/reports-read.ts` — run, approval and attempt row reads with their schemas.
 - `apps/server/src/domain/rooms.ts` — public room and message facade for the split domain modules.
 - `apps/server/src/domain/rooms-rows.ts` — room and message row schemas, name tags, import metadata and row lookup.
@@ -1781,7 +1789,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
@@ -1953,6 +1961,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/codex.ts` — public Codex driver import path and re-export facade.
 - `apps/server/src/runtimes/coding/codex-schemas.ts` — Codex JSONL record schemas and ignore lists.
 - `apps/server/src/runtimes/coding/codex-helpers.ts` — Codex retry-notice and agent-message detection helpers.
+- `apps/server/src/runtimes/coding/claude-usage.ts` — tokens of a Claude Code turn by model, sub-agents included.
+- `apps/server/src/runtimes/coding/antigravity-usage.ts` — tokens of an Antigravity turn.
 - `apps/server/src/runtimes/coding/codex-parser.ts` — Codex JSONL parser, loss handling and command, file and search events.
 - `apps/server/src/runtimes/coding/codex-driver.ts` — Codex driver configuration, arguments, help checks and worker policy.
 - `apps/server/src/runtimes/coding/opencode.ts` — names OpenCode for agents stored with it; it has no program.
@@ -2216,6 +2226,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
 - `packages/contract/src/mcp-servers.ts` — outside MCP servers of Score agents, their tools and requests (section 24).
+- `packages/contract/src/reports-coding.ts` — Reports, the part of coding agents at API prices (section 9).
 - `packages/contract/src/prices.ts` — the price list's status and the prices a person enters and reads back (section 23).
 - `packages/contract/src/shared-browser.ts` — the shared browser's settings (section 27).
 - `packages/contract/src/watch-browser.ts` — the page of a recorded browser step.

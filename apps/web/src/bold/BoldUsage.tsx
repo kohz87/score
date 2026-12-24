@@ -15,6 +15,7 @@ import {
 import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { ByAgentTable } from './BoldUsageAgentTable.tsx'
 import { ByAppTable } from './BoldUsageAppTable.tsx'
+import { CodingAgentsCard } from './BoldUsageCodingAgents.tsx'
 import { CustomRangeForm } from './BoldUsageCustomRangeForm.tsx'
 import { DaySpendFigure } from './BoldUsageDaySpend.tsx'
 import { Headline } from './BoldUsageHeadline.tsx'
@@ -240,11 +241,15 @@ export function BoldUsage() {
             />
             <Headline
               stat="spend"
-              label="Spend"
+              label="Billed"
               value={money(report.totals.spendUsd)}
-              detail={spendGap(report.byAgent, report.byApp) || 'where providers report it'}
+              detail={spendGap(report.byAgent, report.byApp) || 'to your API keys'}
             />
           </section>
+
+          {report.codingAgents && (
+            <CodingAgentsCard coding={report.codingAgents} agents={agents} money={money} />
+          )}
 
           <div className="grid2 usage-charts">
             <DaySpendFigure report={report} money={money} />
@@ -268,7 +273,8 @@ export function BoldUsage() {
 
           {report.unattributed && (
             <p className="usage-note small muted">
-              Unknown agent: {report.unattributed.runs} runs with no known agent,
+              Unknown agent: {report.unattributed.runs}{' '}
+              {report.unattributed.runs === 1 ? 'run' : 'runs'} with no known agent,
               {report.unattributed.workingSec === 0
                 ? ' no confirmed working time.'
                 : ` ${formatDuration(report.unattributed.workingSec)} of confirmed working time.`}

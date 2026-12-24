@@ -55,8 +55,7 @@ export const exceptions: Exception[] = [
     reason: 'one choice of a few is a control, not a card',
   },
   {
-    selector:
-      '.bold-tb-board, .bold-agent-menu, .bold-acts, .usage-table-scroll, .journey__table-scroll',
+    selector: '.bold-tb-board, .bold-agent-menu, .bold-acts, .journey__table-scroll',
     checks: ['edges', 'frame'],
     reason:
       'wider than a phone by design and moved with a finger: columns of tasks, links, tables, what one can do with a message',

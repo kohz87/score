@@ -51,6 +51,12 @@ test('/usage for a coding agent adds the plan windows and when they were read', 
   expect(text).toContain('Read after the 5:05 am turn.')
 })
 
+test('/usage of a coding agent that doesn’t say the size of its context says so, and keeps the cost of the session', () => {
+  const text = codingUsageSummary('Builder', { ...full, tokens: null }, null, 'claude-code', NOW)
+  expect(text).toContain('Builder doesn’t say how full its context is. This session: $0.5000.')
+  expect(text).not.toContain('100k')
+})
+
 test('/usage keeps a reported dollar cost and says when the plan reading is missing', () => {
   expect(codingUsageSummary('Builder', full, undefined, 'codex', NOW)).toContain('$0.5000')
   expect(codingUsageSummary('Builder', full, undefined, 'codex', NOW)).toContain(

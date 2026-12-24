@@ -94,7 +94,10 @@ test('codex fixture: thread, commands, file changes, message, usage without cost
   })
   expect(events[6]).toMatchObject({ detail: { type: 'file', change: 'add' } })
   expect(events[9]).toMatchObject({ ok: false, exitCode: 1 })
-  expect(events[11]).toEqual({ kind: 'usage', inputTokens: 2400, outputTokens: 150 })
+  expect(events[11]).toEqual({
+    ...{ kind: 'usage', inputTokens: 2400, outputTokens: 150, ofSession: true },
+    counts: [{ model: null, input: 2400, cached: 1000, cacheWrite: 0, output: 150 }],
+  })
   expect(parser.stats).toEqual({ unknown: 0, malformed: 0 })
 })
 
@@ -178,7 +181,10 @@ test('antigravity fixtures (recorded): a text turn becomes session, text and usa
     'AGY-OK',
     '\n',
   ])
-  expect(events[3]).toEqual({ kind: 'usage', inputTokens: 12624, outputTokens: 1567 })
+  expect(events[3]).toEqual({
+    ...{ kind: 'usage', inputTokens: 12624, outputTokens: 1567, ofSession: true },
+    counts: [{ model: null, input: 12624, cached: 0, cacheWrite: 0, output: 1567 }],
+  })
   expect(events[4]).toMatchObject({ kind: 'result', ok: true, verdict: { eligible: true } })
   expect(parser.stats).toEqual({ unknown: 0, malformed: 0 })
 })

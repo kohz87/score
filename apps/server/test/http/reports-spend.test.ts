@@ -82,30 +82,35 @@ const report = async () =>
 test('a partly known cost is shown with the number of runs that are missing, in the row, the total and the CSV', async () => {
   const before = (await report()).totals
   expect(before).not.toHaveProperty('spendUnknownRuns')
-  addCodexAgent('coder')
-  addRun('coder', 'codex', 0.02)
-  for (let i = 0; i < 9; i++) addRun('coder', 'codex', null)
+  storeProfile(env.db, 'coder', 'score')
+  addRun('coder', 'score', 0.02)
+  for (let i = 0; i < 9; i++) addRun('coder', 'score', null)
   const { byAgent, totals } = await report()
   expect(byAgent.find((row) => row.agentId === 'coder')).toMatchObject({
     runs: 10,
     spendUsd: 0.02,
     spendUnknownRuns: 9,
     spendBasis: 'estimated',
-    runtime: 'codex',
+    runtime: 'score',
   })
   expect(totals.spendUsd).toBeCloseTo(before.spendUsd! + 0.02, 6)
   expect(totals).toMatchObject({ spendUnknownRuns: 9, spendEstimated: true })
   expect(totals.spendExcluded).toBeUndefined()
-  expect(await csvOf('coder')).toMatch(/,0\.02,9,0$/)
+  expect(await csvOf('coder')).toMatch(/,0\.02,9,0,,,,,,$/)
 })
 
-test('an agent that went from Codex to Score keeps both', async () => {
+test('an agent that went from Codex to Score keeps both apart: what was billed, and what its program used', async () => {
   addRun('coder', 'codex', null, '08:00')
   addRun('coder', 'score', 0.5, '09:00')
   expect((await report()).byAgent.find((row) => row.agentId === 'coder')).toMatchObject({
     spendUsd: 0.5,
-    spendUnknownRuns: 1,
     runtime: 'score',
+    runs: 2,
+  })
+  expect(await rowOf('coder')).not.toHaveProperty('spendUnknownRuns')
+  expect((await report()).codingAgents).toMatchObject({
+    usd: null,
+    rows: [{ agentId: 'coder', runtime: 'codex', runs: 1, usd: null, noTokenRuns: 1 }],
   })
 })
 
@@ -135,22 +140,22 @@ test('a Hermes agent the adapter says nothing about is unknown, not $0', async (
 test('a run still open without an amount is said, alone and beside a known amount, and is not unknown', async () => {
   const before = (await report()).totals
   expect(before).not.toHaveProperty('spendOpenRuns')
-  addCodexAgent('coder')
-  addLive('coder', 'codex')
-  addRun('coder', 'codex', null, '09:00', 'running')
+  storeProfile(env.db, 'coder', 'score')
+  addLive('coder', 'score')
+  addRun('coder', 'score', null, '09:00', 'running')
   let row = await rowOf('coder')
   expect(row).toMatchObject({ spendUsd: null, spendBasis: 'unknown', spendOpenRuns: 1 })
   expect(row).not.toHaveProperty('spendUnknownRuns')
-  expect(await csvOf('coder')).toMatch(/,,0,1$/)
+  expect(await csvOf('coder')).toMatch(/,,0,1,,,,,,$/)
   let totals = (await report()).totals
   expect(totals).toMatchObject({ spendUsd: before.spendUsd, spendOpenRuns: 1 })
   expect(totals).not.toHaveProperty('spendUnknownRuns')
 
-  addRun('coder', 'codex', 0.02)
-  addRun('coder', 'codex', null, '09:10', 'waiting_for_approval')
+  addRun('coder', 'score', 0.02)
+  addRun('coder', 'score', null, '09:10', 'waiting_for_approval')
   row = await rowOf('coder')
   expect(row).toMatchObject({ spendUsd: 0.02, spendBasis: 'estimated', spendOpenRuns: 2 })
-  expect(await csvOf('coder')).toMatch(/,0\.02,0,2$/)
+  expect(await csvOf('coder')).toMatch(/,0\.02,0,2,,,,,,$/)
   totals = (await report()).totals
   expect(totals.spendUsd).toBeCloseTo(before.spendUsd! + 0.02, 6)
   expect(totals.spendOpenRuns).toBe(2)
@@ -171,7 +176,7 @@ test('a coding agent on the id of a deleted Hermes agent: the Hermes runs in the
   addRun('coder', 'codex', 0.02)
   expect(await rowOf('coder')).toMatchObject({
     runs: 3,
-    spendUsd: 0.02,
+    spendUsd: null,
     spendUnknownRuns: 2,
     runtime: 'codex',
   })
@@ -201,7 +206,7 @@ test('a stored run of a runtime this version does not know is an unknown run and
   expect((await report()).totals).toMatchObject({ spendUsd: before.spendUsd, spendUnknownRuns: 1 })
   addRun('coder', 'codex', 0.02, '07:00')
   expect(await rowOf('coder')).toMatchObject({
-    spendUsd: 0.02,
+    spendUsd: null,
     spendUnknownRuns: 1,
     runtime: 'codex',
   })
@@ -214,9 +219,9 @@ test('a Score agent without runs spent nothing, and that is known; its row keeps
   expect(idle).toMatchObject({ runs: 0, spendUsd: 0 })
   expect(idle).not.toHaveProperty('spendUnknownRuns')
   expect((await report()).totals).not.toHaveProperty('spendUnknownRuns')
-  // It ran on Codex before: the row is the live agent's, both spends stay.
+  // It ran on Codex before: the row is the live agent's, and the plan it used then is no spend.
   addRun('writer', 'codex', 0.25)
-  expect(await rowOf('writer')).toMatchObject({ runs: 1, spendUsd: 0.25, runtime: 'score' })
+  expect(await rowOf('writer')).toMatchObject({ runs: 1, spendUsd: 0, runtime: 'score' })
 })
 
 test('a removed Score agent stays in the numbers', async () => {
@@ -227,7 +232,7 @@ test('a removed Score agent stays in the numbers', async () => {
   expect((await report()).totals.spendUsd).toBeCloseTo(before.spendUsd! + 0.5, 6)
 })
 
-test('GATE-1a: the spend by day holds what Score’s own agents and coding agents cost that day', async () => {
+test('GATE-1a: the spend by day holds what Score’s own agents cost, never what coding agents used', async () => {
   const before = (await report()).trend.at(-1)!
   addCodexAgent('coder')
   addRun('coder', 'codex', 0.75)
@@ -236,8 +241,8 @@ test('GATE-1a: the spend by day holds what Score’s own agents and coding agent
   const day = (await report()).trend.at(-1)!
   // This adapter has no Hermes costs, which count as one more unknown.
   expect(before.spendUsd).toBeNull()
-  expect(day).toMatchObject({ runs: before.runs + 3, spendUnknownRuns: 2, spendEstimated: true })
-  expect(day.spendUsd).toBe(1.25)
+  expect(day).toMatchObject({ runs: before.runs + 3, spendUnknownRuns: 1, spendEstimated: true })
+  expect(day.spendUsd).toBe(0.5)
 })
 
 const callOf = (runId: string, k: number, model: string, cost: number | null) =>

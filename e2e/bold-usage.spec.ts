@@ -42,7 +42,7 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
   await openUsage(page)
   await expect(page.getByRole('region', { name: 'Spend by day' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Jobs done per day' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Spend by agent' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'By agent', exact: true })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Your approvals' })).toHaveCount(0)
 
   const jobs = page.getByRole('region', { name: 'Jobs done per day' })
@@ -54,7 +54,7 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
   await expect(jobs.locator('.usage-jobs-label')).toHaveText(
     Array.from({ length: 7 }, () => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/),
   )
-  const spend = page.getByRole('region', { name: 'Spend by agent' })
+  const spend = page.getByRole('region', { name: 'By agent', exact: true })
   await expect(spend.locator('.usage-spend-name')).toHaveText([
     'builder',
     'designer',
@@ -141,7 +141,7 @@ test('Download CSV delivers the rows of the chosen range', async ({ page }) => {
   expect(download.suggestedFilename()).toMatch(/^score-report-30d-\d{4}-\d{2}-\d{2}\.csv$/)
   const csv = (await readFile((await download.path())!, 'utf8')).trimEnd().split('\r\n')
   expect(csv[0]).toBe(
-    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost,Runs still open without a cost',
+    'Agent,Finished,Runs,Median time (min),First-time pass (%),Spend (USD),Runs without a known cost,Runs still open without a cost,Program,Tokens in,Of which cached,Tokens out,At API prices (USD),At most',
   )
   expect(csv.length).toBeGreaterThan(1)
   const names = csv.slice(1).map((line) => line.split(',')[0])
@@ -160,9 +160,9 @@ test('Show as table reveals the same task rows', async ({ page }) => {
   await expect(table.locator('thead th').nth(1)).toHaveText('Jobs done')
 })
 
-test('Custom range and the By agent table, desktop and phone', async ({ page }) => {
+test('Custom range and the Work by agent table, desktop and phone', async ({ page }) => {
   await openUsage(page)
-  const table = page.getByRole('table', { name: 'By agent', exact: true })
+  const table = page.getByRole('table', { name: 'Work by agent' })
   await expect(table).toBeVisible()
   await expect(table.locator('tbody tr')).not.toHaveCount(0)
   await expect(table.getByRole('rowheader', { name: 'builder' })).toBeVisible()
@@ -184,10 +184,11 @@ test('Custom range and the By agent table, desktop and phone', async ({ page }) 
   await expect(csvLink(page)).toHaveAttribute('href', /range=custom&from=/)
   await expect(table).toBeVisible()
 
-  // Phone: the page itself never scrolls sideways; the table scrolls inside its own box.
+  // Phone: the page itself never scrolls sideways; each agent's row opens up, with a name beside each number.
   await page.setViewportSize({ width: 390, height: 844 })
-  const scroller = page.getByRole('region', { name: /By agent table/ })
-  await expect(scroller).toBeVisible()
+  await expect(table.locator('[data-l="Median time"]').first()).toBeVisible()
+  const sideways = await table.evaluate((node) => node.scrollWidth - node.clientWidth)
+  expect(sideways).toBeLessThanOrEqual(0)
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
   )

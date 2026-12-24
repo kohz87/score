@@ -1,4 +1,6 @@
 import type { AgentSummary, Reports } from '@score/contract'
+import { apiPriceText, type Money } from './bold-usage-coding.ts'
+import type { DayBar } from './BoldUsageDayBars.tsx'
 import { runtimeLabel } from '../components/runtime-label.ts'
 import { reportRanges, viewerToday } from '../routes/reports/reports-queries.ts'
 
@@ -113,6 +115,10 @@ const missing = (unknown: number, open: number, uncounted = false): string =>
     .filter(Boolean)
     .join(' · ')
 
+/** Nothing was billed for it: only its program ran, on the person's plan. */
+export const onlyCoding = (row: SpendRow): boolean =>
+  (row.spendUsd === null || row.spendUsd === 0) && !row.spendUnknownRuns && !row.spendOpenRuns
+
 /** An agent's spend with what it leaves out beside it: a partial amount never stands alone. */
 export function spendText(row: SpendRow, money: (usd: number | null) => string): string {
   const gap = spendGap([row])
@@ -127,17 +133,32 @@ export function spendText(row: SpendRow, money: (usd: number | null) => string):
  * unknown. `note` is what stands beside a day's amount wherever there is room for it, and `partial` says in words what the
  * bars leave out.
  */
-export function spendDays(report: Reports, money: (usd: number | null) => string) {
+export function spendDays(
+  report: Reports,
+  money: Money,
+): { days: (DayBar & { note: string })[]; partial: string } {
   const trend = new Map(report.trend.map((day) => [day.date.slice(0, 10), day]))
   const days = report.byDay.map(({ date }) => {
     const day = trend.get(date.slice(0, 10))
     // Hermes's part counts as one run when it is unknown, so the number isn't one to show here.
     const gap = missing(day?.spendUnknownRuns ?? 0, day?.spendOpenRuns ?? 0, true)
     const value = day?.spendUsd ?? null
-    if (value === null)
-      return { date, value, text: gap || (day?.runs === 0 ? 'no runs' : 'not known'), note: '' }
+    const used = day?.codingUsd
+    const coding =
+      used === undefined
+        ? {}
+        : {
+            coding: {
+              value: used,
+              text: apiPriceText({ usd: used, atMost: day?.codingAtMost }, money),
+            },
+          }
+    if (value === null) {
+      const text = gap || (day?.runs === 0 ? 'no runs' : 'not known')
+      return { date, value, text, note: '', ...coding }
+    }
     const note = `${day?.spendEstimated ? ' estimated' : ''}${gap && ` · ${gap}`}`
-    return { date, value, text: money(value), note }
+    return { date, value, text: money(value), note, ...coding }
   })
   const shown = report.byDay.map(({ date }) => trend.get(date.slice(0, 10)))
   const partial = [

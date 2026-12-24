@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
-import { JourneySchema, ReportRangeSchema, ReportsSchema } from '@score/contract'
+import { JourneySchema, ReportRangeSchema, ReportsSchema, RuntimeSchema } from '@score/contract'
 import { appSpendInWindow, asRunSpend } from '../apps/ask-report.ts'
 import type { ScoreDb } from '../db/index.ts'
 import {
@@ -17,7 +17,15 @@ import { computeTrend, trendWindow } from '../domain/reports-trend.ts'
 import { computeJourney, readAgentNotes, readTaskTitles } from '../domain/journey.ts'
 import { reportsToCsv } from '../domain/reports-csv.ts'
 import { speedByAgent } from '../domain/run-speed.ts'
-import { mergeSpend, runSpendInWindow, type CountsRun } from '../domain/run-spend.ts'
+import { codingDayPrice, codingGauge } from '../domain/coding-gauge.ts'
+import { createApiPriceOf } from '../domain/prices/api-price.ts'
+import { finishedInHermes, finishedTasks } from '../domain/score-tasks/finished.ts'
+import {
+  mergeSpend,
+  runSpendInWindow,
+  type AgentSpend,
+  type CountsRun,
+} from '../domain/run-spend.ts'
 import { profileSpendInWindow, recordSessionCosts } from '../domain/spend.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { HttpError } from '../errors.ts'
@@ -111,6 +119,11 @@ export function registerReportRoutes(
       if (!runtimes.has(id)) return false
       return !isHermesRuntime(runtimes.get(id)) || !isCodingRuntime(runtime)
     }
+    // Coding agents work on the person's plan: their runs are measured in tokens at API prices, never as money spent.
+    const billed: CountsRun = (id, runtime) => !isCodingRuntime(runtime) && counts(id, runtime)
+    const priceOf = db && createApiPriceOf(db)
+    const coding =
+      db && priceOf ? db.read((sqlite) => codingGauge(sqlite, window, priceOf, counts)) : null
     const countsRow = (run: ReportRun) => counts(run.agentId, run.runtime ?? '')
     const own: ReturnType<typeof readReportRows> = db
       ? db.read((sqlite) => readReportRows(sqlite, window.from, window.to))
@@ -125,12 +138,29 @@ export function registerReportRoutes(
       if (run.agentId === null || at < window.from || at > window.to) continue
       hermesRuns.set(run.agentId, (hermesRuns.get(run.agentId) ?? 0) + 1)
     }
-    const spendUsd = mergeSpend(
+    const ownSpend = db
+      ? db.read((sqlite) => runSpendInWindow(sqlite, window.from, window.to, billed))
+      : []
+    const spendUsd: Record<string, AgentSpend | null> = mergeSpend(
       { ...Object.fromEntries(hermesIds.map((id) => [id, null])), ...facts.spendUsd },
-      db ? db.read((sqlite) => runSpendInWindow(sqlite, window.from, window.to, counts)) : [],
+      ownSpend,
       [...agentIds, ...removed],
       { hermesRuns, runtimes },
     )
+    // Only its program ran, so nothing was billed.
+    const paid = new Set([
+      ...[...Object.keys(facts.spendUsd), ...hermesRuns.keys(), ...hermesIds],
+      ...ownSpend.map(({ agentId }) => agentId),
+    ])
+    for (const id of coding?.runtimes.keys() ?? [])
+      if (!paid.has(id) && runtimes.get(id) !== 'score') spendUsd[id] = null
+    // A row names the engine of the live agent, and none for one of Hermes, whatever program ran under its id before.
+    for (const id of coding?.runtimes.keys() ?? []) {
+      if (!runtimes.has(id)) continue
+      const live = RuntimeSchema.safeParse(runtimes.get(id)).data
+      if (live && !isHermesRuntime(live)) coding!.runtimes.set(id, live)
+      else coding!.runtimes.delete(id)
+    }
     const seeded = (await port.reportHistoryRows?.(now, agentIds)) ?? { runs: [], approvals: [] }
     const rows = {
       runs: [...ownRuns, ...seeded.runs.filter(countsRow)],
@@ -163,7 +193,10 @@ export function registerReportRoutes(
             runs: [...trendOwn.runs, ...trendAttempts, ...trendSeeded.runs].filter(countsRow),
             ...(trendSeeded.trendSpendUsd ? { demoSpendUsd: trendSeeded.trendSpendUsd } : {}),
             ...(trendCosts ? { costs: trendCosts, agentIds: hermesIds, sqlite } : {}),
-            ownSpend: (from, to) => runSpendInWindow(sqlite, from, to, counts),
+            ownSpend: (from, to) => runSpendInWindow(sqlite, from, to, billed),
+            ...(priceOf
+              ? { codingPrice: (from, to) => codingDayPrice(sqlite, { from, to }, priceOf, counts) }
+              : {}),
             appSpend: (day) => appSpendInWindow(sqlite, { days: [day] }).map(asRunSpend),
           })
         })
@@ -173,21 +206,28 @@ export function registerReportRoutes(
           runs: trendSeeded.runs,
           ...(trendSeeded.trendSpendUsd ? { demoSpendUsd: trendSeeded.trendSpendUsd } : {}),
         })
+    const ownTasks = db
+      ? db
+          .read((sqlite) => finishedTasks(sqlite, window, finishedInHermes(facts.tasks)))
+          .filter(({ assignee }) => !assignee || !removed.has(assignee) || runtimes.has(assignee))
+      : []
     const computed = computeReports({
       range,
       ...(custom ? { custom } : {}),
       now,
       ...(tz ? { tz } : {}),
       agentIds,
-      facts: { ...facts, spendUsd },
+      facts: { ...facts, tasks: [...facts.tasks, ...ownTasks], spendUsd },
+      ...(coding ? { coding } : {}),
       apps: db ? db.read((sqlite) => appSpendInWindow(sqlite, window)) : [],
       ...rows,
       ...(own.attempts ? { attempts: own.attempts } : {}),
     })
     const byModel = db
       ? byModelOf(
-          db.read((sqlite) => modelSpendInWindow(sqlite, window, counts)),
+          db.read((sqlite) => modelSpendInWindow(sqlite, window, billed)),
           computed.totals.spendUsd,
+          coding?.byModel,
         )
       : undefined
     const report = ReportsSchema.parse({
@@ -234,6 +274,15 @@ export function registerReportRoutes(
     const window = reportWindow('custom', now, tz, { from: q.from, to: q.to })
     const agentIds = db ? db.read((sqlite) => readAgentNames(sqlite)).map((agent) => agent.id) : []
     const facts = await port.journeyFacts({ from: window.from, to: window.to, agentIds })
+    // Both boards, each task once.
+    const ownTasks = db
+      ? db.read((sqlite) =>
+          finishedTasks(sqlite, window, new Set(facts.tasks.map((task) => task.id))),
+        )
+      : []
+    for (const { assignee, completedAt, id, title } of ownTasks)
+      if (assignee && completedAt !== null)
+        facts.tasks.push({ agentId: assignee, at: completedAt, id, title })
     const done = facts.tasks.filter((task) => task.at >= window.from && task.at <= window.to)
     const { titles, notes } = db
       ? db.read((sqlite) => ({
