@@ -49,8 +49,6 @@ export function ConnectorList({
     setAdding(null)
     focusSoon('connector-add')
   }
-  const empty =
-    servers.data?.length === 0 && hermes.data?.toolServers.length === 0 && adding === null
   const problems = (
     <>
       {servers.isError && (
@@ -78,7 +76,7 @@ export function ConnectorList({
         <h1 id="connectors-title" ref={title} tabIndex={-1}>
           Connectors
         </h1>
-        {adding === null && !empty && (
+        {adding === null && (
           <button
             type="button"
             className="btn ghost bold-connector-acts"
@@ -123,45 +121,27 @@ export function ConnectorList({
       )}
       {(servers.isPending || hermes.isPending) && <p role="status">Loading connectors…</p>}
       {servers.isError && hermes.isError ? <div className="page-empty">{problems}</div> : problems}
-      {empty && (
-        <div className="page-empty">
-          <p>None yet. Add one by its address.</p>
-          <button
-            type="button"
-            className="btn primary"
-            id="connector-add"
-            onClick={() => setAdding('score')}
-          >
-            <span aria-hidden="true">+</span> Add your own
-          </button>
-          <button type="button" className="btn" onClick={() => setAdding('google')}>
-            Gmail and Google Calendar
-          </button>
-        </div>
-      )}
-      {!empty && (
-        <div className="bold-connector-grid">
-          {servers.data?.map((server) => (
-            <ScoreCard key={server.id} server={server} agents={own} onOpen={onOpen} />
+      <div className="bold-connector-grid">
+        {servers.data?.map((server) => (
+          <ScoreCard key={server.id} server={server} agents={own} onOpen={onOpen} />
+        ))}
+        {hermes.data?.toolServers.map((server) => (
+          <HermesCard key={server.id} server={server} agents={agents} onOpen={onOpenHermes} />
+        ))}
+        {servers.data &&
+          adding !== 'google' &&
+          googleMissing(servers.data).map(({ name, line }) => (
+            <Card
+              key={name}
+              name={name}
+              state={{ text: 'Not connected', tone: 'quiet' }}
+              line={line}
+              onOpen={() => setAdding('google')}
+            >
+              Sign in with Google
+            </Card>
           ))}
-          {hermes.data?.toolServers.map((server) => (
-            <HermesCard key={server.id} server={server} agents={agents} onOpen={onOpenHermes} />
-          ))}
-          {servers.data &&
-            adding !== 'google' &&
-            googleMissing(servers.data).map(({ name, line }) => (
-              <Card
-                key={name}
-                name={name}
-                state={{ text: 'Not connected', tone: 'quiet' }}
-                line={line}
-                onOpen={() => setAdding('google')}
-              >
-                Sign in with Google
-              </Card>
-            ))}
-        </div>
-      )}
+      </div>
     </section>
   )
 }

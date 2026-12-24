@@ -76,9 +76,10 @@ test('one with a token asks for the password, and neither stays anywhere after t
   renderInRoom(
     <ConnectorList agents={agents} own={agents} onOpen={opened} onOpenHermes={() => {}} />,
   )
-  const none = await screen.findByText(/None yet/)
-  // Its room is the last of the page: an empty list under it took a strip of it (RT.R7-8a).
-  expect(none.closest('section')!.lastElementChild).toBe(none.closest('.page-empty'))
+  // With nothing connected the page shows what can be: no empty page of its own.
+  await screen.findByText('Gmail')
+  expect(screen.getByText('Google Calendar')).toBeDefined()
+  expect(document.querySelector('.page-empty')).toBeNull()
   expect(screen.getAllByRole('button', { name: /Add your own/ })).toHaveLength(1)
   fireEvent.click(button('Add your own'))
   const set = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
