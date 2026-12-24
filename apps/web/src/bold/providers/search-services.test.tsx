@@ -110,8 +110,11 @@ test('SearXNG: saved, tested, and used once a search there worked', async () => 
   answers('json_off', 'works')
   await pick('service:searxng')
   expect(screen.queryByRole('note')).toBeNull()
-  type('Address of your SearXNG', 'http://localhost:8888/')
+  type('Address of your SearXNG', 'http://192.168.1.20:8888/')
   expect(screen.getByRole('note').textContent).toMatch(/cross the network unprotected/)
+  // This computer itself: nothing crosses a network.
+  type('Address of your SearXNG', 'http://localhost:8888/')
+  expect(screen.queryByRole('note')).toBeNull()
   fireEvent.click(button('Save and test'))
   const alert = await screen.findByRole('alert')
   expect(alert.textContent).toMatch(/JSON isn’t switched on/)

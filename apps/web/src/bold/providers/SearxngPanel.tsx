@@ -1,6 +1,7 @@
 import type { SearxngTest, WebSearchServices } from '@score/contract'
 import { useId, useState, type FormEvent } from 'react'
 import { settingProblem } from '../setting-problem.ts'
+import { crossesNetworkOpen } from './crosses-network.ts'
 import { useSearxng } from './web-search-queries.ts'
 
 const SAID: Record<Exclude<SearxngTest['result'], 'json_off'>, string> = {
@@ -81,7 +82,7 @@ export function SearxngPanel({
         />
         It runs on this computer or in my own network
       </label>
-      {typed.local && typed.address.startsWith('http://') && (
+      {typed.local && crossesNetworkOpen(typed.address) && (
         <p role="note">The search words then cross the network unprotected.</p>
       )}
       <div id={id} className="bold-search-said">
