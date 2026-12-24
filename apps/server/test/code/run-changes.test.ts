@@ -3,7 +3,7 @@ import path from 'node:path'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { tidyCode } from '../../src/code/tidy.ts'
-import { diffOf } from '../../src/hermes/fake/samples/code/repo.ts'
+import { diffOf } from '../../src/fake/samples/code/repo.ts'
 import { changesPlace } from './changes-helpers.ts'
 import { AGENT } from './helpers.ts'
 

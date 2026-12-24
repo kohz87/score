@@ -6,7 +6,7 @@ import { pair } from './pair.ts'
 // Settings. Everything is undone at the end so other specs see the demo as it was.
 test('fallback chain, aliases, speech models and the chosen-models list', async ({ page }) => {
   await pair(page)
-  await page.goto('/b/agents/designer')
+  await page.goto('/b/agents/keeper')
   const panel = page.locator('#agent-model')
 
   // Each row's button opens that row's form in place, one at a time.
@@ -67,7 +67,7 @@ test('fallback chain, aliases, speech models and the chosen-models list', async 
       await chosen.getByRole('button', { name: 'Save chosen models' }).click()
       expect((await saved).ok()).toBe(true)
       await expect(chosen.getByText('1 chosen. Pickers list only these.')).toBeVisible()
-      await page.goto('/b/agents/designer')
+      await page.goto('/b/agents/keeper')
       await page.locator('#agent-model').getByRole('button', { name: 'Change the model' }).click()
       const picker = page
         .locator('#agent-model')
@@ -95,7 +95,7 @@ test('fallback chain, aliases, speech models and the chosen-models list', async 
       })
     }
   })
-  await page.goto('/b/agents/designer')
+  await page.goto('/b/agents/keeper')
   const undo = page.locator('#agent-model')
   await undo.getByRole('button', { name: 'Edit model aliases' }).click()
   await undo.getByRole('button', { name: 'Remove alias quick' }).click()

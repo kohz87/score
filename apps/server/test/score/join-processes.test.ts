@@ -41,8 +41,9 @@ test('no process gets a key of the environment, and Score’s own environment ha
   const joined = await start()
   expect(Object.keys(process.env).filter((name) => name.startsWith('SCORE_KEY_'))).toEqual([])
   await addAgent(joined)
-  expect(await joined.api('GET', '/api/model-providers')).toMatchObject({
-    items: [{ key: { source: 'environment', last4: 't-01' } }],
+  const { items } = await joined.api<{ items: { id: string }[] }>('GET', '/api/model-providers')
+  expect(items.find(({ id }) => id === 'helper-models')).toMatchObject({
+    key: { source: 'environment', last4: 't-01' },
   })
   await settled(joined, await say(joined, await newChat(joined), 'Hello'))
 

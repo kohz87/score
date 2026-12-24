@@ -187,9 +187,12 @@ for (const [width, height] of [
       expect(await card(page).evaluate((one) => one.scrollWidth - one.clientWidth)).toBe(0)
       // Every commit can be reached.
       const last = card(page).locator('.code-ask-commits li').last()
-      await last.scrollIntoViewIfNeeded()
-      await expect(last).toBeInViewport()
-      expect(await isOnTop(last)).toBe(true)
+      // Other cards may still come in and move it between the scroll and the look.
+      await expect(async () => {
+        await last.scrollIntoViewIfNeeded()
+        await expect(last).toBeInViewport({ timeout: 500 })
+        expect(await isOnTop(last)).toBe(true)
+      }).toPass()
     }
   })
 

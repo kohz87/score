@@ -106,6 +106,9 @@ const ConfigSchema = z.object({
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
     .default(true),
+  // One agent on the made-up Hermes beside the team of fake mode (SCORE_FAKE_HERMES=1), for tests of what is left of it (RT.R7-12
+  // takes it out); fake mode only, see loadConfig.
+  fakeHermes: z.boolean().default(false),
   // Messages and files of every kind, to look at (SCORE_DEMO_SAMPLES=1); fake mode only, see loadConfig.
   demoSamples: z.boolean().default(false),
   // Serve the built web app from this server (production); Vite does it in development.
@@ -151,6 +154,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     updateRepo: env.SCORE_UPDATE_REPO || undefined,
     fakeSpeed: env.SCORE_FAKE_SPEED,
     fakeLoop: env.SCORE_FAKE_LOOP,
+    fakeHermes: z.enum(['0', '1']).optional().parse(env.SCORE_FAKE_HERMES) === '1',
     demoSamples: z.enum(['0', '1']).optional().parse(env.SCORE_DEMO_SAMPLES) === '1',
     ignoredInsecureHttp: env.SCORE_REMOTE_INSECURE_HTTP !== undefined,
     terminal: z.enum(['0', '1']).optional().parse(env.SCORE_TERMINAL) === '1',
@@ -175,6 +179,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (config.mode !== 'fake') {
     // Never in a real home, whatever the environment says.
     config.demoSamples = false
+    config.fakeHermes = false
     const inside = journalInsideHome(resolveJournalDir(config, env), config.home)
     if (inside) fail(inside)
   }

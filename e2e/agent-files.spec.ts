@@ -9,14 +9,14 @@ test('edit SOUL.md: preview the diff, hit a conflict, see the diff and overwrite
   page,
 }) => {
   await pair(page)
-  await page.goto('/b/agents/builder')
+  await page.goto('/b/agents/keeper')
   // The personality file is the editor the page opens with (the Persona section).
   const box = page.getByRole('textbox', { name: 'SOUL.md contents' })
-  await expect(box).toHaveValue(/I am builder/)
+  await expect(box).toHaveValue(/I am keeper/)
   const original = await box.inputValue()
 
-  await page.route('**/api/agents/builder/files/SOUL.md/preview', async (route) => {
-    const response = await page.request.post('/api/agents/builder/files/SOUL.md/preview', {
+  await page.route('**/api/agents/keeper/files/SOUL.md/preview', async (route) => {
+    const response = await page.request.post('/api/agents/keeper/files/SOUL.md/preview', {
       headers: { 'x-score-client': 'web' },
       data: route.request().postDataJSON(),
     })
@@ -28,7 +28,7 @@ test('edit SOUL.md: preview the diff, hit a conflict, see the diff and overwrite
   await expect(preview).toContainText('+Always run the tests.')
 
   const bodies: { content: string; etag: string }[] = []
-  await page.route('**/api/agents/builder/files/SOUL.md', async (route) => {
+  await page.route('**/api/agents/keeper/files/SOUL.md', async (route) => {
     if (route.request().method() !== 'PUT') return route.fallback()
     bodies.push(route.request().postDataJSON())
     if (bodies.length === 1)
@@ -60,7 +60,7 @@ test('edit SOUL.md: preview the diff, hit a conflict, see the diff and overwrite
 
 test('the rules file is reachable from the agent page', async ({ page }) => {
   await pair(page)
-  await page.goto('/b/agents/lead')
+  await page.goto('/b/agents/keeper')
   await expect(page.getByRole('textbox', { name: 'AGENTS.md contents' })).toHaveValue(
     /Keep changes small/,
   )

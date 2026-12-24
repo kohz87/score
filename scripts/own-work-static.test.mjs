@@ -10,6 +10,8 @@ const ROOT = 'apps/server/src'
 const MAKES = new Set(['createTask', 'createRoutine', 'moveRoutine'])
 /** The only places that make one, and what they call. */
 const MAKERS = {
+  // The live story of fake mode gives its tasks as a person would.
+  'fake/story.ts': ['port.createTask'],
   'http/plan-start.ts': ['port.createTask'],
   'http/rooms/message-post-routes.ts': ['port.createRoutine', 'port.createTask'],
   'http/routines.ts': ['port.createRoutine', 'port.moveRoutine'],

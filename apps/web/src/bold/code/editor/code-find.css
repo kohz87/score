@@ -1,0 +1,165 @@
+/* Find and replace over the text, and the two switches they share with the search in all files (RT.U4-13). */
+[data-ui='bold'] .code-editor .cm-panels {
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-find {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s2) var(--s3);
+  border-bottom: 1px solid var(--line2);
+  background: var(--deep);
+  font-family: var(--font-b);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-find-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .code-find-row[hidden] {
+  display: none;
+}
+
+/* Under the field over it. */
+[data-ui='bold'] .code-find-row:last-child {
+  gap: var(--s2);
+  padding-left: 36px;
+}
+
+[data-ui='bold'] .code-find-field {
+  flex: 0 1 260px;
+  min-width: 140px;
+  height: 32px;
+  padding: 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-m);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-find-field::placeholder {
+  color: var(--muted);
+  font-family: var(--font-b);
+}
+
+[data-ui='bold'] .code-find-field:focus-visible {
+  outline: 2px solid var(--code-mark);
+  outline-offset: -1px;
+}
+
+[data-ui='bold'] .code-find-toggles {
+  display: inline-flex;
+}
+
+[data-ui='bold'] .code-find-button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-find-button[hidden] {
+  display: none;
+}
+
+[data-ui='bold'] .code-find-button:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .code-find-toggle {
+  font-family: var(--font-m);
+}
+
+[data-ui='bold'] .code-find-toggle[aria-pressed='true'] {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+[data-ui='bold'] .code-find-word {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .code-find-state {
+  flex: 1 1 90px;
+  padding: 0 var(--s2);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .code-find-close {
+  font-size: 18px;
+}
+
+[data-ui='bold'] .code-editor .cm-searchMatch {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--you) 34%, transparent);
+}
+
+[data-ui='bold'] .code-editor .cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--you) 70%, transparent);
+  outline: 1px solid var(--ink);
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-find-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  /* Under 16px a phone zooms in. */
+  [data-ui='bold'] .code-find-field {
+    height: 44px;
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .code-find-row:last-child {
+    padding-left: 48px;
+  }
+}
+
+/* The field and Close in one line, the switches, the count and the arrows in the next. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .code-find {
+    padding: var(--s1) var(--s2);
+    gap: var(--s1);
+  }
+
+  [data-ui='bold'] .code-find-row > .code-find-field {
+    flex: 1 1 calc(100% - 100px);
+  }
+
+  [data-ui='bold'] .code-find-row > :is(.code-find-toggles, .code-find-state) {
+    order: 2;
+  }
+
+  [data-ui='bold'] .code-find-state ~ .code-find-button:not(.code-find-close) {
+    order: 3;
+  }
+
+  [data-ui='bold'] .code-find-row:last-child {
+    padding-left: 0;
+  }
+
+  [data-ui='bold'] .code-find-row:last-child > .code-find-field {
+    flex: 1 1 0;
+    min-width: 100px;
+  }
+}

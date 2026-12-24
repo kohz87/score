@@ -133,14 +133,16 @@ export function ConnectorList({
           </button>
         </div>
       )}
-      <div className="bold-connector-grid">
-        {servers.data?.map((server) => (
-          <ScoreCard key={server.id} server={server} agents={own} onOpen={onOpen} />
-        ))}
-        {hermes.data?.toolServers.map((server) => (
-          <HermesCard key={server.id} server={server} agents={agents} onOpen={onOpenHermes} />
-        ))}
-      </div>
+      {!empty && (
+        <div className="bold-connector-grid">
+          {servers.data?.map((server) => (
+            <ScoreCard key={server.id} server={server} agents={own} onOpen={onOpen} />
+          ))}
+          {hermes.data?.toolServers.map((server) => (
+            <HermesCard key={server.id} server={server} agents={agents} onOpen={onOpenHermes} />
+          ))}
+        </div>
+      )}
     </section>
   )
 }

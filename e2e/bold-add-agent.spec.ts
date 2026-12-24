@@ -99,7 +99,7 @@ for (const viewport of sizes) {
     }
   })
 
-  test(`copy from builder: inherited preview and confirmation at ${viewport.width}×${viewport.height}`, async ({
+  test(`copy from keeper: inherited preview and confirmation at ${viewport.width}×${viewport.height}`, async ({
     page,
   }) => {
     test.setTimeout(120_000)
@@ -107,8 +107,8 @@ for (const viewport of sizes) {
     const dialog = await openAdd(page, viewport.width)
     let created = false
     try {
-      await fillHermes(dialog, id, 'Reviews the queue compared by builder.')
-      await dialog.getByLabel('Copy from').selectOption('builder')
+      await fillHermes(dialog, id, 'Reviews the queue compared by keeper.')
+      await dialog.getByLabel('Copy from').selectOption('keeper')
       await dialog.getByRole('button', { name: 'Preview changes' }).click()
 
       await expect(dialog.getByRole('heading', { name: 'Review changes' })).toBeVisible()

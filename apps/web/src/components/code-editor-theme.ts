@@ -55,4 +55,8 @@ export const scoreHighlight = HighlightStyle.define([
   },
   { tag: [tags.function(tags.variableName), tags.propertyName], color: 'var(--agent-coral-text)' },
   { tag: [tags.typeName, tags.className, tags.tagName], color: 'var(--agent-coral-text)' },
+  { tag: [tags.attributeName, tags.regexp, tags.escape], color: 'var(--agent-saffron-text)' },
+  { tag: tags.standard(tags.variableName), color: 'var(--agent-violet-text)' },
+  { tag: tags.inserted, color: 'var(--agent-jade-text)' },
+  { tag: tags.deleted, color: 'var(--agent-coral-text)' },
 ])

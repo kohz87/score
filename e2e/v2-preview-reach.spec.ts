@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { sampleFiles } from '../apps/server/src/hermes/fake/samples/sample-files.ts'
+import { sampleFiles } from '../apps/server/src/fake/samples/sample-files.ts'
 import {
   close,
   frameIt,

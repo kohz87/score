@@ -1,24 +1,34 @@
 import type { AgentSummary, CodePresence, GitLogEntry } from '@score/contract'
-import { lazy, Suspense, useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
-import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import type { Place } from '../../components/code-editor-lines.ts'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
-import { isImagePath, isPdfPath } from '../../data/folder-files.ts'
-import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
+import { isImagePath, isPdfPath, type Fixed } from '../../data/folder-files.ts'
+import { agentDisplayName } from '../bold-agents.ts'
 import { boldOneToOneLink } from '../bold-links.ts'
 import { fileAddress } from './code-api.ts'
 import { draftAbout } from './code-links.ts'
 import { useComments } from './code-queries.ts'
 import { nameOf, sizeOf, written } from './code-words.ts'
 import { CommentForm } from './CommentForm.tsx'
+import { GoToLine } from './editor/GoToLine.tsx'
+import { KeyList } from './editor/KeyList.tsx'
+import type { EditorActs } from './editor/SourceEditor.tsx'
+import { useCodeKeys } from './editor/use-code-keys.ts'
+import { FileBar } from './FileBar.tsx'
 import { FileConflict } from './FileConflict.tsx'
 import { LineComments } from './LineComments.tsx'
-import { canSave, isUnsaved, partsOfKey, type FolderKey, type OpenFile } from './tabs-model.ts'
-import type { TabsSession } from './tabs-session.ts'
+import { partsOfKey, type FolderKey, type OpenFile } from './tabs-model.ts'
+import { troubleKey, type TabsSession } from './tabs-session.ts'
 
-const CodeEditor = lazy(async () => ({
-  default: (await import('../../components/CodeEditor.tsx')).CodeEditor,
+const SourceEditor = lazy(async () => ({
+  default: (await import('./editor/SourceEditor.tsx')).SourceEditor,
 }))
+
+const WHY_FIXED: Record<Fixed, string> = {
+  link: 'This file is behind a link. Score doesn’t write through links, so you can only read it here.',
+  rights: 'Score can’t write in the folder of this file, so you can only read it.',
+}
 
 export interface CodeFileProps {
   folder: FolderKey
@@ -32,8 +42,9 @@ export interface CodeFileProps {
   log: readonly GitLogEntry[]
   /** Why nothing can be saved here now; null when it can. */
   locked: string | null
-  goTo: { line: number } | null
-  onLine: (line: number) => void
+  /** Where in this file to go. */
+  goTo: Place | null
+  onPlace: (place: Place) => void
 }
 
 /** One open file: who is in it, its text, and the comments on its lines. */
@@ -101,12 +112,15 @@ function TextFile({
   log,
   locked,
   goTo,
-  onLine,
+  onPlace,
 }: CodeFileProps & { file: OpenFile & { text: string } }) {
   const navigate = useNavigate()
   const { ref } = partsOfKey(folder)
   const { path, note } = file
-  const [cursor, setCursor] = useState(1)
+  const [cursor, setCursor] = useState({ line: 1, column: 1 })
+  const [box, setBox] = useState<'line' | 'keys' | null>(null)
+  const acts = useRef<EditorActs>(null)
+  const why = locked ?? (file.fixed && WHY_FIXED[file.fixed])
   const [asking, setAsking] = useState<'busy' | 'failed' | null>(null)
   const here = presence.filter((one) => one.path === path)
   const faces = here.flatMap((one) => {
@@ -137,54 +151,30 @@ function TextFile({
       setAsking('failed')
     }
   }
+  useCodeKeys({
+    find: () => acts.current?.find(false),
+    replace: () => acts.current?.find(true),
+    line: () => setBox('line'),
+  })
   return (
     <>
-      <div className="code-bar">
-        {faces.map(({ agent, line }) => (
-          <span key={agent.id} className="code-here">
-            <AgentGlyph agent={agent} size="xs" bare decorative />
-            <span>
-              <b style={{ color: agentNameColor(agent) }}>{agentDisplayName(agent)}</b> is in this
-              file
-            </span>
-            {line !== null && <span className="code-quiet">line {line}</span>}
-          </span>
-        ))}
-        <span className="code-state" role="status">
-          {file.saving ? 'Saving…' : isUnsaved(file) ? 'Not saved' : ''}
-        </span>
-        <span className="code-gap" />
-        <button type="button" className="code-pill" onClick={() => comment(cursor)}>
-          Comment on line {cursor}
-        </button>
-        {reader && (
-          <button
-            type="button"
-            className="code-pill"
-            disabled={asking === 'busy'}
-            onClick={() => void ask()}
-          >
-            Ask {agentDisplayName(reader)} about this file
-          </button>
-        )}
-        {isUnsaved(file) && (
-          <button
-            type="button"
-            className="code-pill"
-            data-first=""
-            disabled={!canSave(file) || locked !== null}
-            onClick={save}
-          >
-            Save
-          </button>
-        )}
-      </div>
+      <FileBar
+        {...{ file, faces, cursor, reader }}
+        asking={asking === 'busy'}
+        readOnly={why !== null}
+        onLine={() => setBox('line')}
+        onFind={() => acts.current?.find(false)}
+        onKeys={() => setBox('keys')}
+        onComment={() => comment(cursor.line)}
+        onAsk={() => void ask()}
+        onSave={save}
+      />
       {asking === 'failed' && (
         <p className="code-warn" role="alert">
           The chat couldn’t be opened. Try again.
         </p>
       )}
-      {locked !== null && <p className="code-warn">{locked}</p>}
+      {why !== null && <p className="code-warn">{why}</p>}
       {file.problem && (
         <p className="code-warn" role="alert">
           {file.problem}
@@ -202,7 +192,7 @@ function TextFile({
         key={file.disk?.etag}
         file={file}
         who={reader && faces.length > 0 ? agentDisplayName(reader) : null}
-        locked={locked !== null}
+        locked={why !== null}
         onKeepMine={() => void session.keepMine(folder, path)}
         onTakeTheirs={() => session.takeTheirs(folder, path)}
       />
@@ -214,16 +204,20 @@ function TextFile({
             </p>
           }
         >
-          <CodeEditor
+          <SourceEditor
+            name={troubleKey(folder, path)}
             value={file.text}
             path={path}
             label={`Text of ${written(path)}`}
             onChange={(text) => session.type(folder, path, text)}
-            onSave={() => locked === null && save()}
+            onSave={() => why === null && save()}
             lines={{
-              ...{ marks, goTo, readOnly: locked !== null },
-              onLine: comment,
-              onCursor: setCursor,
+              ...{ marks, goTo, readOnly: why !== null, onLine: comment },
+              onCursor: (line, column) => setCursor({ line, column }),
+            }}
+            onGoToLine={() => setBox('line')}
+            onReady={(ready) => {
+              acts.current = ready
             }}
           />
         </Suspense>
@@ -234,13 +228,26 @@ function TextFile({
             <CommentForm {...{ folder, session, receivers }} file={{ ...file, note }} />
           )}
           <LineComments
-            {...{ folder: ref, agents, receivers, log, onLine }}
+            {...{ folder: ref, agents, receivers, log }}
+            onLine={(line) => onPlace({ line })}
             comments={comments.data ?? []}
             error={comments.data ? null : comments.error}
             onRetry={() => void comments.refetch()}
           />
         </div>
       )}
+      {box === 'line' && (
+        <GoToLine
+          now={cursor.line}
+          lines={file.text.split('\n').length}
+          onGo={(place) => {
+            setBox(null)
+            onPlace(place)
+          }}
+          onClose={() => setBox(null)}
+        />
+      )}
+      {box === 'keys' && <KeyList onClose={() => setBox(null)} />}
     </>
   )
 }

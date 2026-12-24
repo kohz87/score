@@ -62,7 +62,7 @@ test('the step list offers coding agents, refuses Antigravity, and Validate keep
   await expect(page.getByText('Settings › Coding')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Save as version 1' })).toBeDisabled()
 
-  await picker.selectOption({ label: 'builder' })
+  await picker.selectOption({ label: 'builder · Score' })
   await expect(page.getByText(/Coding agents can take workflow steps only/)).toBeHidden({
     timeout: 20_000,
   })
@@ -87,7 +87,7 @@ test("a failed live check says it couldn't check the recipe and keeps Save disab
   // 3.29.0: a new recipe starts with its first step unfinished (the one-line problem), and Score only asks the server once
   // the recipe has no problems of its own.
   await page.locator('[data-node="step1"]').click()
-  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder' })
+  await inspector(page).getByLabel('Agent').selectOption({ label: 'builder · Score' })
   await inspector(page).getByRole('combobox', { name: 'Instruction' }).fill('Write a short note.')
   await expect(page.getByText("Couldn't check this workflow", { exact: true })).toBeVisible({
     timeout: 20_000,

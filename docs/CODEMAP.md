@@ -22,6 +22,7 @@ likely to be the entry point for a change.
 - Server startup and route registration → `apps/server/src/index.ts`, `apps/server/src/start-server.ts`, `apps/server/src/app.ts`
 - Live event ingest and fan-out → `apps/server/src/hub/`
 - The Hermes adapter boundary → `apps/server/src/hermes/index.ts`
+- The seeds and samples of fake mode → `apps/server/src/fake/`
 - Fake Hermes for tests and e2e → `apps/server/src/hermes/fake/`
 - The Python bridge plugin → `hermes-plugin/score_bridge/`
 - A shared request or event schema → `packages/contract/src/`
@@ -327,6 +328,13 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/code/FolderSelect.tsx`, `apps/web/src/bold/code/CodeTree.tsx`, `apps/web/src/bold/code/use-code-tree.ts`, `apps/web/src/bold/code/EntryMenu.tsx`, `apps/web/src/bold/code/EntryDialog.tsx` — the folder's select; its files with the keys of a tree and Git's letters, each folder read when it is opened; a row's menu and the dialogs to make, rename and delete.
 - `apps/web/src/bold/code/CodeTabs.tsx`, `apps/web/src/bold/code/CodeFile.tsx`, `apps/web/src/bold/code/FileConflict.tsx` — the open files and the question at closing; one file with who is in it; the choice when it changed or went away on the disk.
 - `apps/web/src/bold/code/tabs-model.ts`, `apps/web/src/bold/code/tabs-session.ts`, `apps/web/src/bold/code/tabs-store.ts`, `apps/web/src/bold/code/line-ends.ts` — the open files and their unsaved texts (pure); reading and saving them for as long as the window lives; the same in the tab's storage; Windows line ends.
+- `apps/web/src/bold/code/FileBar.tsx`, `apps/web/src/bold/code/code-bar.css`, `apps/web/src/bold/code/FilesColumn.tsx` — the bar over a file, with the place of the cursor and Save; the left column: the tree or the search.
+- `apps/web/src/bold/code/editor/` — what makes Code an editor (RT.U4-13); `SourceEditor.tsx` is loaded with the first file.
+- `apps/web/src/bold/code/editor/SourceEditor.tsx`, `apps/web/src/bold/code/editor/source-editor.ts`, `apps/web/src/bold/code/editor/indent-of.ts`, `apps/web/src/bold/code/editor/suggestions.ts`, `apps/web/src/bold/code/editor/kept-places.ts`, `apps/web/src/bold/code/editor/code-source.css` — the shared editor with brackets, folding, suggestions and their keys; the file's own indentation; its words; place, folds and undo steps of each file while the window lives.
+- `apps/web/src/bold/code/editor/find-panel.ts`, `apps/web/src/bold/code/editor/find-hits.ts`, `apps/web/src/bold/code/editor/slow-pattern.ts`, `apps/web/src/bold/code/editor/slow-pattern.worker.ts`, `apps/web/src/bold/code/editor/run-pattern.ts`, `apps/web/src/bold/code/editor/code-find.css` — find and replace: its panel; exact hits and their count; an expression is tried in a worker first.
+- `apps/web/src/bold/code/editor/QuickBox.tsx`, `apps/web/src/bold/code/editor/GoToFile.tsx`, `apps/web/src/bold/code/editor/rank-files.ts`, `apps/web/src/bold/code/editor/GoToLine.tsx`, `apps/web/src/bold/code/editor/KeyList.tsx`, `apps/web/src/bold/code/editor/use-code-keys.ts`, `apps/web/src/bold/code/editor/quick-box.css` — the small windows: a file (which is nearest, pure), a line, the list of keys; the keys of the page.
+- `apps/web/src/bold/code/editor/SearchFiles.tsx`, `apps/web/src/bold/code/editor/search-files.css` — the search in all files.
+- `apps/web/src/components/code-languages.ts`, `apps/web/src/components/php-mode.ts` — the language of a file by its name, each grammar loaded when it is needed; PHP over the C family.
 - `apps/web/src/bold/code/LineComments.tsx`, `apps/web/src/bold/code/CommentForm.tsx` — the comments under a file, and writing one.
 - `apps/web/src/bold/code/CodeTerminal.tsx`, `apps/web/src/bold/code/use-terminal.ts`, `apps/web/src/bold/code/terminal-model.ts` — the terminal; `askCard` is the place of a question's row; its commands as they run; pieces of output and the arrow keys (pure).
 - `apps/web/src/bold/code/CodeSide.tsx`, `apps/web/src/bold/code/CodePanel.tsx` — the side: Git or Review, or the sentence why neither works here; tree and side as a column or a sheet.
@@ -1206,6 +1214,7 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
+- `apps/server/src/engines/absent-port.ts` — the port where no Hermes was ever seen: empty lists, and a refusal for all else. Fake mode has it.
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
 - `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
@@ -1224,7 +1233,18 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/bridge/translate-approvals.ts` — approval-signal persistence and application.
 - `apps/server/src/hermes/bridge/translate-system.ts` — session deletion, compaction, bridge gaps and system/message logs.
 - `apps/server/src/hermes/fake/fake-bot-screen.ts` — the made-up desktops, their steps and a fake take-over; pictures in `apps/server/src/hermes/fake/desktops/`, drawn by `scripts/fake-desktops.mjs`.
-- `apps/server/src/hermes/fake/` — scripted fake Hermes for development, tests and e2e: state, providers, settings, agents, tasks, runs, run control, the demo timeline and team-room seed.
+- `apps/server/src/hermes/fake/` — scripted fake Hermes for development, tests and e2e: state, providers, settings, agents, tasks, runs, run control, and the demo timeline.
+- `apps/server/src/fake/` — what fake mode shows: the four example agents, the seeds of the team room, boards and reports, and the samples.
+- `apps/server/src/fake/example-agents.ts` — the four example agents.
+- `apps/server/src/fake/report-history.ts` — thirty made-up days of work, for Reports.
+- `apps/server/src/fake/team.ts` — the team on Score’s own engine: the made-up provider with its price, the agents.
+- `apps/server/src/fake/members.ts` — what one agent of the team is made of, and making it.
+- `apps/server/src/fake/folders.ts` — the team’s small folders under the temporary folder, for as long as the server runs.
+- `apps/server/src/fake/replies.ts` — what the made-up model says: the phrases that show a state of a chat, and else some work and an answer.
+- `apps/server/src/fake/story.ts` — the live story: gives the team its tasks (`SCORE_FAKE_SPEED`, `SCORE_FAKE_LOOP`); `story-replies.ts` is what the model does in each.
+- `apps/server/src/fake/port.ts` — `absentPort`, with answers to the example requests that wait and the made-up month for Reports and Journey.
+- `apps/server/src/fake/history-seed.ts` — writes the made-up month as finished runs; `journey-history.ts` — the days of Journey.
+- `apps/server/src/fake/old-home.ts` — a data folder of fake mode from before RT.R7-8: moves its agents to Score, and keeps their runs as records.
 - `apps/server/src/hermes/live/` — live Hermes adapter: gateway, SQLite, CLI, profiles, profile setup/import/export/removal and tasks.
 - `apps/server/src/hermes/live/kanban-attempts/` — read, project and associate Kanban attempts.
 - `apps/server/src/hermes/live/kanban-attempts/writer.ts` — stable facade for the Kanban attempt writer exports.
@@ -1403,6 +1423,7 @@ likely to be the entry point for a change.
 - `apps/server/src/start-server-team.ts` — makes the team room at the start or with the first agent, and takes out the agent "default" of a home without a Hermes.
 - `apps/server/src/start-server-score-tools.ts` — `buildScoreTools`: the only maker of the gate, the sandboxes, the runners and the MCP client; gives them to the engine, and to Code only `personBox`: a person's command in Docker without network.
 - `apps/server/src/start-server-score-sandboxes.ts` — Docker, this computer or fake mode's memory: clean-up, probes, what is ready.
+- `apps/server/src/start-server-fake.ts` — what only fake mode has: its team, answers, story and port, and the made-up Hermes of `SCORE_FAKE_HERMES=1`.
 - `apps/server/src/start-server-state.ts` — the v2 home check, home and journal validation, installation resolution, database migration and event ingest startup.
 - `apps/server/src/app.ts` — Fastify app composition root and public app exports.
 - `apps/server/src/workspace/workspace.ts` — public Workspace facade, root opening and re-exported workspace constants, etag helper and write-event type.
@@ -1411,6 +1432,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/workspace-fs.ts` — filesystem error mapping, bounded reads and protected tree removal.
 - `apps/server/src/workspace/workspace-mutations.ts` — write, upload, create, move and remove operations.
 - `apps/server/src/workspace/workspace-reader.ts` — workspace listing and file reads.
+- `apps/server/src/workspace/workspace-search.ts`, `apps/server/src/workspace/folder-walk.ts`, `apps/server/src/workspace/ignore-rules.ts` — the names of all files and words in them, for Code; the walk with its limits; `.gitignore` as Git reads it.
 - `apps/server/src/workspace/workspace-types.ts` — workspace limits and tree, read-result and write-event types.
 - `apps/server/src/workspace/base.ts` — the folder new agents' workspaces are made in: `SCORE_WORKSPACES`, the saved setting, the default. “Make a folder” never takes one that is there, but for the agent's own.
 - `apps/server/src/workspace/made-folders.ts` — which folder Score made for which agent, and whether it is still that one.
@@ -1823,34 +1845,35 @@ likely to be the entry point for a change.
 - `apps/server/src/hermes/fake/fake-port-run-control.ts` — stop, MCP, bot screen, rewind, compaction, context and decisions.
 - `apps/server/src/hermes/fake/scenario.ts` — public demo-timeline export facade and scenario composer.
 - `apps/server/src/hermes/fake/scenario-types.ts` — scenario step event union.
-- `apps/server/src/hermes/fake/scenario-fixtures.ts` — example agents, status, runs and scenario duration.
+- `apps/server/src/hermes/fake/scenario-fixtures.ts` — status, runs and scenario duration.
 - `apps/server/src/hermes/fake/scenario-context.ts` — shared ids, timestamps, task, run and approval state for scenario segments.
 - `apps/server/src/hermes/fake/scenario-main-steps.ts` — core demo-timeline events, approvals, frames and run transitions.
 - `apps/server/src/hermes/fake/scenario-review-steps.ts` — review pass, room activity and interleaved run updates.
 - `apps/server/src/hermes/fake/scenario-brief-steps.ts` — brief, plan and build-to-review handoff events.
 - `apps/server/src/hermes/fake/scenario-docs-steps.ts` — secondary docs task and its approval events.
-- `apps/server/src/hermes/fake/team-seed.ts` — public team-room seed facade and idempotent startup orchestration.
-- `apps/server/src/hermes/fake/boards-seed.ts` — the two sample boards, once per data folder.
-- `apps/server/src/hermes/fake/team-seed-helpers.ts` — seed timestamps, message/read helpers and turn/action plumbing.
-- `apps/server/src/hermes/fake/team-seed-chats.ts` — direct rooms and seeded one-to-one chat histories.
-- `apps/server/src/hermes/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
-- `apps/server/src/hermes/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
-- `apps/server/src/hermes/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
-- `apps/server/src/hermes/fake/samples/seed-samples.ts` — seeds the rooms “Rendering samples” and “Many requests” and one direct chat, once per data folder.
-- `apps/server/src/hermes/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
-- `apps/server/src/hermes/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
-- `apps/server/src/hermes/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
-- `apps/server/src/hermes/fake/samples/seed-apps.ts` — once per data folder: the stand-up timer of `designer`, and the cost dashboard of `tester` with data, a schedule and a version that waits. Test: `apps/server/test/fake-app-samples.test.ts`.
-- `apps/server/src/hermes/fake/samples/code/` — the sample of Code: `seed.ts` (the folder of `builder` and the project “score”, and the box of plain fake mode, which is none), `files.ts` (its texts), `repo.ts`, `git.ts` and `remote.ts` (a repository in memory, its Git, push and pull), `box.ts` (the terminal's answers). Test: `apps/server/test/code/server.test.ts`.
-- `apps/server/src/hermes/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
-- `apps/server/src/hermes/fake/samples/sample-workflows.ts` — the three workflows.
-- `apps/server/src/hermes/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
-- `apps/server/src/hermes/fake/samples/sample-requests.ts` — the room “Many requests”: permission requests answered in every way, and ten that wait.
-- `apps/server/src/hermes/fake/samples/sample-steps.ts` — one step of every kind, and an edit with its change.
-- `apps/server/src/hermes/fake/samples/sample-files.ts` — one file of every kind, as bytes.
-- `apps/server/src/hermes/fake/samples/sample-markdown.ts` — Markdown, other scripts, hostile text and maths.
-- `apps/server/src/hermes/fake/samples/sample-code.ts` — code in every language, a diff, a long and a wide block.
+- `apps/server/src/fake/team-seed.ts` — public team-room seed facade and idempotent startup orchestration.
+- `apps/server/src/fake/boards-seed.ts` — the two sample boards, once per data folder.
+- `apps/server/src/fake/team-seed-helpers.ts` — seed timestamps, message/read helpers and turn/action plumbing.
+- `apps/server/src/fake/team-seed-chats.ts` — direct rooms and seeded one-to-one chat histories.
+- `apps/server/src/fake/team-seed-activity-feed.ts` — activity-feed job turns, workbench frames and package approval.
+- `apps/server/src/fake/team-seed-jobs.ts` — release-notes, queue-research and pinned-decision seed data.
+- `apps/server/src/fake/samples/` — the sample chats of fake mode, only with `SCORE_DEMO_SAMPLES=1` (RT.U1-11).
+- `apps/server/src/fake/samples/seed-samples.ts` — seeds the rooms “Rendering samples” and “Many requests” and one direct chat, once per data folder.
+- `apps/server/src/fake/samples/sample-pages.ts` — the two pages of the job “A page”: costs with a chart drawn by a script, release notes without one.
+- `apps/server/src/fake/samples/sample-folders.ts` — the job “A small site”: folders and files of `builder`, one handed over, one gone.
+- `apps/server/src/fake/samples/seed-work-samples.ts` — once per data folder: workflows with a run each, tasks, repeating jobs, the agent `tester`; the notes at every start when the vault is thrown away. Test: `apps/server/test/fake-work-samples.test.ts`.
+- `apps/server/src/fake/samples/seed-apps.ts` — once per data folder: the stand-up timer of `designer`, and the cost dashboard of `tester` with data, a schedule and a version that waits. Test: `apps/server/test/fake-app-samples.test.ts`.
+- `apps/server/src/fake/samples/code/` — the sample of Code: `seed.ts` (the folder of `builder` and the project “score”, and the box of plain fake mode, which is none), `files.ts` (its texts), `repo.ts`, `git.ts` and `remote.ts` (a repository in memory, its Git, push and pull), `box.ts` (the terminal's answers). Test: `apps/server/test/code/server.test.ts`.
+- `apps/server/src/fake/samples/sample-notes.ts` — eight notes in three folders and one file.
+- `apps/server/src/fake/samples/sample-workflows.ts` — the three workflows.
+- `apps/server/src/fake/samples/sample-turns.ts` — topics, questions, answers and handed-over files through the real store.
+- `apps/server/src/fake/samples/sample-requests.ts` — the room “Many requests”: permission requests answered in every way, and ten that wait.
+- `apps/server/src/fake/samples/sample-steps.ts` — one step of every kind, and an edit with its change.
+- `apps/server/src/fake/samples/sample-files.ts` — one file of every kind, as bytes.
+- `apps/server/src/fake/samples/sample-markdown.ts` — Markdown, other scripts, hostile text and maths.
+- `apps/server/src/fake/samples/sample-code.ts` — code in every language, a diff, a long and a wide block.
 - `apps/server/src/hermes/fake/copy-source.ts` — three made-up agents to copy.
+- `apps/server/src/hermes/fake/extra-agent.ts` — `keeper`, the one agent on the made-up Hermes with `SCORE_FAKE_HERMES=1` (until RT.R7-12).
 - `apps/server/src/knowledge/documents.ts` — public document upload facade; composition of the document modules.
 - `apps/server/src/knowledge/knowledge-document-model.ts` — document row schemas, prepared/unpacked types and shared path/name helpers.
 - `apps/server/src/knowledge/knowledge-document-index.ts` — document rows, reads, search and index maintenance.
@@ -2004,6 +2027,7 @@ likely to be the entry point for a change.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`, `refresh.test.ts`, `tell-refreshes.test.ts` (open pages hear how a refresh went), `ask.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes. For the browser specs: `apps-stage.ts`, the real routes over a store of their own; `reach-server.ts`, the same beside Score's built page, for the ways out; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker; comments, presence and reviews with `comment-helpers.ts`, a scripted agent and a made-up Git.
 - `apps/server/test/code/server.test.ts` — Code in a server that really starts, in fake mode: without a box, with the sample, and after a restart. `code-guard.test.ts`: every route of Code, and that it is made in one place; `person-box.test.ts`: what Code gets of the sandboxes.
+- `apps/server/test/code/search.property.test.ts`, `apps/server/test/code/search.test.ts` — the search of Code against a simple one and Git's own ignoring; its limits and its end.
 - `apps/server/test/code/real-docker.test.ts` — Code in the real Docker, only with `SCORE_REAL_DOCKER=1` (docs/SETUP.md, “Code”): Git 2.39, bundles, a large repository.
 - `apps/server/test/code/git/` — Git in Code with real Git on folders of the test: every act, the traps an agent can leave, any names, no text lost; `helpers.ts` starts the box's program here.
 - `apps/server/test/code/remote/` — push and pull with real Git and a folder as the remote: the whole way, traps, commits made to do harm (`hostile-commits.test.ts`), a folder that changes meanwhile, a server that dies at any step, addresses, keys, every end of Git; `helpers.ts`, a person's empty home; `made-up-keys.ts`, texts shaped like keys.
@@ -2125,6 +2149,7 @@ likely to be the entry point for a change.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
 - `apps/server/test/hermes-copy/` — tests of the copy.
+- `apps/server/test/fake/` — tests of fake mode: the counts of an empty home, a home from before RT.R7-8 (`test/fixtures/fake/`), nothing opened outside, and records of Hermes runs without its code.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
 - `apps/server/test/code-migration.test.ts` — migration 0135: both kinds of home, each CHECK, every step of an ask and a command.
@@ -2175,6 +2200,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/workflows.ts` — workflow schemas and types.
 - `packages/contract/src/themes.ts` — theme schemas and types.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
+- `packages/contract/src/code-search.ts` — names and words of the files of a folder of Code (section 30).
 - `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).
 - `packages/contract/src/app-guide.ts` — what an agent is told about writing an app, with an example that is tested.
@@ -2282,6 +2308,7 @@ likely to be the entry point for a change.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
 - `scripts/engine-boundary.mjs` — `runtimes/` takes nothing from `hermes/` (its allowlist is empty), `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/fake-boundary.mjs` — `apps/server/src/fake/` takes nothing from `hermes/`, opens nothing and has no runner, gate or table of its own; run by `structure-check.mjs`.
 - `scripts/engine-comparisons.test.mjs` — every place that names an engine, looks up a coding agent or holds the Hermes port type, with its reason; the lists only shrink.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
 - `scripts/codex-quota.sh` — tells `codex-task.sh` whether a run stopped on quota or credit (exit 75); tested by `codex-quota.test.mjs`.
@@ -2400,7 +2427,7 @@ likely to be the entry point for a change.
 - `e2e/workflow-fixtures-coding.ts` — coding workflow team, definition, run and preflight fixtures.
 - `e2e/workflow-fixtures-graphs.ts` — routed failure, rejection and join workflow graph fixtures.
 - `e2e/locks.ts` — cross-worker test locks.
-- `e2e/left-agents.ts` — takes away an agent a test left behind, for its `afterEach`.
+- `e2e/left-agents.ts` — takes away an agent a test left behind, for its `afterEach`; `makeHermesAgent` and `keeperWorks` for specs of an agent on the made-up Hermes.
 - `e2e/global-setup.ts` — pairs the browser every spec of the shared server starts with.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.

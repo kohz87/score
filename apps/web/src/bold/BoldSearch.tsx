@@ -4,8 +4,9 @@ import { useNavigate } from 'react-router'
 import { apiFetch } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
 import { codeFolds } from '../routes/chat/code-fold.ts'
+import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { clearDeviceLook, lookStore } from '../themes/look-store.ts'
-import { SETTINGS_SECTIONS } from './BoldSettings.tsx'
+import { settingsSections } from './BoldSettings.tsx'
 import { SearchIcon } from './BoldIcons.tsx'
 import {
   boldAddAgentLink,
@@ -75,7 +76,11 @@ export function BoldSearch({
   const commands = useBoldCommands()
   const pauseState = useBoldPaused()
   const paused = pausedOverride ?? (pauseState.isError ? null : (pauseState.data ?? false))
-  const settings = useMemo(() => SETTINGS_SECTIONS.map(({ id, title }) => ({ id, title })), [])
+  const withoutHermes = useWithoutHermes()
+  const settings = useMemo(
+    () => settingsSections(withoutHermes).map(({ id, title }) => ({ id, title })),
+    [withoutHermes],
+  )
 
   const groups = useMemo(
     () =>

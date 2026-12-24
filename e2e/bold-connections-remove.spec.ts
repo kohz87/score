@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { openRemovePanel, removeOpener } from './coding-helpers.ts'
-import { removeLeftAgent } from './left-agents.ts'
+import { makeHermesAgent, removeLeftAgent } from './left-agents.ts'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
@@ -141,40 +141,7 @@ for (const viewport of sizes) {
     await pair(page)
     const id = `rm-helper-${testInfo.repeatEachIndex}-${testInfo.retry}-${desktop ? 'd' : 'p'}`
     made = id
-    await page.goto('/b/agents')
-    await page.evaluate(async (agentId) => {
-      const headers = { 'content-type': 'application/json', 'X-Score-Client': 'web' }
-      const input = {
-        id: agentId,
-        name: agentId,
-        role: 'Exists to be removed',
-        style: { color: '#19C39A', shape: 'triangle' },
-        model: 'fake-model',
-      }
-      const preview = await fetch('/api/agents/preview', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ kind: 'create', ...input }),
-      })
-      const { hash } = (await preview.json()) as { hash: string }
-      const created = await fetch('/api/agents', {
-        method: 'POST',
-        headers: { ...headers, 'Idempotency-Key': crypto.randomUUID() },
-        body: JSON.stringify({ ...input, previewHash: hash }),
-      })
-      if (!created.ok) throw new Error(await created.text())
-    }, id)
-    await expect
-      .poll(
-        async () => {
-          const body = (await (await page.request.get('/api/agents')).json()) as {
-            items: { id: string; lifecycle?: { state?: string } }[]
-          }
-          return body.items.find((agent) => agent.id === id)?.lifecycle?.state ?? 'ready'
-        },
-        { timeout: 30_000 },
-      )
-      .toBe('ready')
+    await makeHermesAgent(page, id, 'Exists to be removed')
 
     await page.goto(`/b/agents/${id}`)
     await expect(page.getByRole('heading', { name: id, level: 1 })).toBeVisible()

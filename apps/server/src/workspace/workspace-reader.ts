@@ -1,3 +1,4 @@
+import { constants as C } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { parseRelativePath, WorkspaceError } from './policy.ts'
@@ -101,6 +102,13 @@ export class WorkspaceReader {
         etag: etagOf(bytes),
         size: bytes.length,
         mtime: lst.mtime.toISOString(),
+        fixed:
+          real !== path.join(this.access.root, ...segments)
+            ? 'link'
+            : await fs.access(dir.base, C.W_OK | C.X_OK).then(
+                () => null,
+                () => 'rights',
+              ),
       }
     } finally {
       await dir.close()

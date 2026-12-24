@@ -7,7 +7,12 @@ import { pair } from './pair.ts'
 
 test.describe.configure({ mode: 'serial' })
 
-async function start(page: Page, goal: string, policy: 'plan' | 'handoff' | 'risky' = 'plan') {
+async function start(
+  page: Page,
+  goal: string,
+  policy: 'plan' | 'handoff' | 'risky' = 'plan',
+  agents = ['builder', 'reviewer'],
+) {
   await page.goto('/b?start=job')
   const dialog = page.getByRole('dialog', { name: 'Start a job' })
   await expect(dialog).toBeVisible()
@@ -23,7 +28,7 @@ async function start(page: Page, goal: string, policy: 'plan' | 'handoff' | 'ris
       const label = labels.nth(i)
       const name = (await label.innerText({ timeout: 2_000 })).trim()
       const box = label.getByRole('checkbox')
-      if (['builder', 'reviewer'].includes(name)) await box.check({ timeout: 2_000 })
+      if (agents.includes(name)) await box.check({ timeout: 2_000 })
       else await box.uncheck({ timeout: 2_000 })
     }
   }).toPass({ timeout: 20_000 })
@@ -32,7 +37,7 @@ async function start(page: Page, goal: string, policy: 'plan' | 'handoff' | 'ris
   // The acknowledgement and the preflight are on the start screen.
   await expect(dialog.getByText(/Score controls the work it starts/).first()).toBeVisible()
   await expect(dialog.getByRole('region', { name: 'Before it starts' })).toContainText(
-    'The lead has an MCP token',
+    'lead is ready',
   )
   const startButton = dialog.getByRole('button', { name: 'Start the job' })
   await expect(startButton).toBeDisabled()
@@ -210,12 +215,29 @@ test('the lead asks a question: it appears on the run, the answer reaches the le
   await expect(question).toBeHidden({ timeout: 60_000 })
 })
 
-test('Stop: the run is Stopping and its attempts are not confirmed ended until the person abandons them, then it is Stopped', async ({
+test('Stop: a step that Score runs itself has ended for sure, so the run is Stopped at once', async ({
   page,
 }) => {
   test.setTimeout(120_000)
   await pair(page)
-  await start(page, 'Hold [fake:hold] e2e-e', 'risky')
+  await start(page, 'Hold [fake:hold] e2e-f', 'risky')
+  await openLive(page, 'Hold [fake:hold] e2e-f')
+  await expect(page.getByRole('region', { name: 'Job map' }).getByText('s1 running')).toBeVisible({
+    timeout: 60_000,
+  })
+  const panel = page.locator('.bold-topic-graph')
+  await panel.getByRole('button', { name: 'Stop', exact: true }).click()
+  await panel.getByRole('button', { name: 'Stop the run' }).click()
+  await expect(page.getByText('Stopped', { exact: true }).first()).toBeVisible({ timeout: 60_000 })
+  await expect(page.getByRole('region', { name: 'Not confirmed as ended' })).toHaveCount(0)
+})
+
+const unconfirmed =
+  'Stop: the run is Stopping and its attempts are not confirmed ended until the person abandons them, then it is Stopped'
+test(unconfirmed, { tag: '@hermes' }, async ({ page }) => {
+  test.setTimeout(120_000)
+  await pair(page)
+  await start(page, 'Hold [fake:hold] e2e-e', 'risky', ['keeper'])
   await openLive(page, 'Hold [fake:hold] e2e-e')
   await expect(page.getByRole('region', { name: 'Job map' }).getByText('s1 running')).toBeVisible({
     timeout: 60_000,

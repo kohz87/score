@@ -265,6 +265,9 @@ samples” and a direct chat with designer, work for the other pages, and two ap
 with a new version that waits. Each comes once per data folder. Live mode ignores it. In fake mode, `[fake:timer]` or
 `[fake:dashboard]` in a message to one of Score's own agents has it write such a page, to save as an app.
 
+The agents of fake mode run on Score's own engine, with a made-up model. `SCORE_FAKE_HERMES=1` adds one agent, `keeper`, on a
+made-up Hermes, for the tests of what Hermes still has; it goes with that code. Fake mode without it knows no Hermes.
+
 Launcher (background process, PID file `$SCORE_HOME/score.pid`, log `$SCORE_HOME/score.log`):
 ```bash
 scripts/score start     # start in the background and print the first pairing link

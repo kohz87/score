@@ -15,7 +15,7 @@ type Routine = {
 test('pause, run now and delete a routine from Tasks › Repeating', async ({ page }) => {
   let items: Routine[] = [
     {
-      id: 'builder:fake-routine-1',
+      id: 'keeper:fake-routine-1',
       title: 'Build check',
       schedule: 'every 2h',
       description: 'Check the build and report failures.',
@@ -27,17 +27,17 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
   const asJobs = () =>
     items.map((item) => ({
       ...item,
-      agentId: 'builder',
+      agentId: 'keeper',
       nextRunAt: null,
       provider: null,
       deliverTo: null,
     }))
   const sent: string[] = []
-  await page.route('**/api/agents/builder/routines', async (route) => {
+  await page.route('**/api/agents/keeper/routines', async (route) => {
     await route.fulfill({ json: { items } })
   })
-  await page.route('**/api/agents/builder/assigned', async (route) => {
-    await route.fulfill({ json: { agentId: 'builder', repeating: asJobs(), recipeSteps: [] } })
+  await page.route('**/api/agents/keeper/assigned', async (route) => {
+    await route.fulfill({ json: { agentId: 'keeper', repeating: asJobs(), recipeSteps: [] } })
   })
   await page.route('**/api/routines', async (route) => {
     await route.fulfill({ json: { items: asJobs(), unreadable: [] } })
@@ -53,22 +53,22 @@ test('pause, run now and delete a routine from Tasks › Repeating', async ({ pa
     } else if (request.method() === 'DELETE') {
       sent.push('delete')
       items = []
-      await route.fulfill({ json: { id: 'builder:fake-routine-1' } })
+      await route.fulfill({ json: { id: 'keeper:fake-routine-1' } })
     } else {
       sent.push('run')
       items = items.map((item) => ({ ...item, lastRunAt: '2026-10-08T09:00:00.000Z' }))
-      await route.fulfill({ json: { id: 'builder:fake-routine-1', queued: true } })
+      await route.fulfill({ json: { id: 'keeper:fake-routine-1', queued: true } })
     }
   })
 
-  await page.goto('/b/agents/builder#agent-routines')
-  await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
+  await page.goto('/b/agents/keeper#agent-routines')
+  await expect(page.getByRole('heading', { name: 'keeper', level: 1 })).toBeVisible()
   // The agent page's Work shows the job as Assigned (read-only); Open schedules goes to Workflows › Scheduled, where it is managed.
   const assigned = page.locator('.bold-assigned-tile')
   await expect(assigned).toContainText('Build check')
   await expect(assigned.getByRole('link', { name: 'New schedule' })).toBeVisible()
   await assigned.getByRole('link', { name: 'Open schedules' }).click()
-  await expect(page).toHaveURL(/\/b\/workflows\/scheduled\?agent=builder/)
+  await expect(page).toHaveURL(/\/b\/workflows\/scheduled\?agent=keeper/)
   const row = page.getByRole('listitem', { name: /Build check/ })
   await expect(row).toContainText('Every 2 hours')
   // Pause and Resume are in the job's panel.
@@ -105,10 +105,10 @@ test.describe('a browser that is not paired', () => {
   test('the fake server lists routines for an agent and rejects unpaired writes', async ({
     request,
   }) => {
-    const list = await request.get('/api/agents/builder/routines')
+    const list = await request.get('/api/agents/keeper/routines')
     expect(list.ok()).toBe(true)
     expect(await list.json()).toEqual({ items: [], needsPairing: true })
-    const create = await request.post('/api/agents/builder/routines', {
+    const create = await request.post('/api/agents/keeper/routines', {
       headers: { 'x-score-client': 'web' },
       data: { title: 'x', schedule: '1h', prompt: 'y' },
     })

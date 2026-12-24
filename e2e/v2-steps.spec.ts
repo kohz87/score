@@ -23,6 +23,9 @@ async function roomWithSteps(page: Page) {
     'Thought process',
     { timeout: 40_000 },
   )
+  // Its answer is whole: from here on nothing live changes what is made up below.
+  await expect(streamOf(page).getByRole('listitem').filter({ hasText: 'second' })).toBeVisible({ timeout: 40_000 }) // prettier-ignore
+  await expect(page.locator('.chat-stop-reply')).toHaveCount(0, { timeout: 20_000 })
   await page.route(
     (url) => url.pathname === `/api/rooms/${room.id}/messages`,
     async (route) => {

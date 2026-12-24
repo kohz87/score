@@ -43,7 +43,8 @@ const noSideways = async (what: string) =>
 
 test('an endpoint is added in Settings, with a price for its model', async () => {
   await page.goto(CONNECTIONS)
-  await expect(page.getByText('None yet. Add one to make an agent')).toBeVisible()
+  // The one of the example team; an empty list is in EndpointsCard's own tests.
+  await expect(endpoint('demo')).toContainText('Key …0000')
   await page.getByRole('button', { name: 'Add endpoint' }).click()
   const form = page.getByRole('form', { name: 'Add an API endpoint' })
   await expect(form.getByLabel('Name', { exact: true })).toBeFocused()
@@ -71,6 +72,7 @@ test('a Score agent is made; a reply its provider refused offers Retry, not anot
   const dialog = page.getByRole('dialog', { name: 'Add an agent' })
   await expect(dialog.getByLabel('Engine')).toHaveValue('score')
   await dialog.getByLabel('Name', { exact: true }).fill('asker')
+  await dialog.getByRole('combobox', { name: 'Endpoint' }).selectOption({ label: 'My models' })
   await expect(dialog).toContainText('My models has no key Score can use.')
   await dialog.getByRole('combobox', { name: 'Model' }).selectOption('fake-large')
   // What it may do without asking stands there before it is added (RT.U1-24a).
@@ -101,7 +103,7 @@ test('a key is stored with the keyboard alone, and only its last four characters
   const panel = page.getByRole('form', { name: 'Key for My models' })
   await expect(panel.getByLabel('API key')).toBeFocused()
   // Everyone who could read it stands there before anything can be saved, and the focus is seen on every stop.
-  await expect(panel).toContainText(/could read this key: .*lead \(Hermes\)/)
+  await expect(panel).toContainText(/could read this key: .*keeper \(Hermes\)/)
   const ring = (at: Locator) =>
     at.evaluate((element) => {
       const { outlineStyle, outlineWidth, boxShadow } = getComputedStyle(element)

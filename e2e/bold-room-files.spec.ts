@@ -57,8 +57,10 @@ test('the composer attaches an image, rejects a non-image, and the sent message 
   await expect
     .poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
     .toBe(1)
-  // The attachment reaches the addressed agent (the fake adapter reports how many images it received).
-  await expect(streamOf(page).getByText('I can see 1 image.')).toBeVisible({ timeout: 20_000 })
+  // Score's own engine sends no pictures to a model yet, and says so with the answer.
+  await expect(streamOf(page).getByText(/This agent can.t read pictures yet/)).toBeVisible({
+    timeout: 20_000,
+  })
 })
 
 test('a PDF and a CSV attach, preview, and reach the agent; a workspace file attaches by reference', async ({

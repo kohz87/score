@@ -32,8 +32,8 @@ test('ls, a test run and an asked `rm -rf build` on the scripted box', async () 
   const ls = await run('ls')
   expect(ls).toMatchObject({ state: 'running', askId: null, note: null, folder: AGENT })
   expect(await ended(ls.id)).toMatchObject({ state: 'ended', code: 0, piece: 'README.md\nbuild\n' })
-  // The scripted box has no such program and says so, as a test run that fails.
-  const tests = await run('pnpm test')
+  // The scripted box has no such program and says so, as a build that fails.
+  const tests = await run('pnpm build')
   expect(await ended(tests.id)).toMatchObject({ state: 'ended', code: 127 })
 
   const rm = await run('rm -rf build')

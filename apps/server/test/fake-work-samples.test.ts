@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { loadConfig } from '../src/config.ts'
+import { SCENES } from '../src/fake/story-replies.ts'
 import { startServer } from '../src/start-server.ts'
 
 // RT.R4-10: the work that fake mode shows with SCORE_DEMO_SAMPLES=1, seeded through a real start of the server.
@@ -34,17 +35,23 @@ async function start(samples = true) {
   const headers = { 'x-score-client': 'web', cookie }
   const get = async <T>(url: string) => (await server.app.inject({ url, headers })).json<T>()
   const raw = async (url: string) => (await server.app.inject({ url, headers })).rawPayload
-  return { get, raw, stop: async () => servers.splice(0)[0]?.close() }
+  const send = (url: string, payload: object) =>
+    server.app.inject({ method: 'POST', url, headers, payload })
+  return { get, raw, send, stop: async () => servers.splice(0)[0]?.close() }
 }
 type Get = Awaited<ReturnType<typeof start>>['get']
 interface Task {
   title: string
   by?: string
 }
+/** The story that fake mode tells by itself has tasks too, a moment after the start. */
+const told = ({ title }: Task) => SCENES.some((scene) => scene.title === title)
 const ownTasks = async (get: Get) => {
   const { columns } = await get<{ columns: Record<string, Task[]> }>('/api/tasks')
   return Object.entries(columns).flatMap(([column, tasks]) =>
-    tasks.filter(({ by }) => by === 'score').map(({ title }) => ({ column, title })),
+    tasks
+      .filter((task) => task.by === 'score' && !told(task))
+      .map(({ title }) => ({ column, title })),
   )
 }
 const workflows = async (get: Get) =>
@@ -100,9 +107,11 @@ test('the pages have something in them: also in a folder that was used before, a
   expect(await notes(again.get)).toContain('Release 2.4')
 }, 90_000)
 
-test('three desktops run with the samples and only builder’s without; each last step is what its picture shows', async () => {
+test('three of the team have a screen with the samples, and it runs once the agent opens its browser', async () => {
+  // Whose "Screen and browser" is off has none to look at.
+  const none = 'unavailable'
   const states = async (get: Get) => {
-    // A desktop is read from Score's own list of the team, which reading the agents fills.
+    // A screen is looked up in Score's own list of the team, which reading the agents fills.
     await get('/api/agents')
     return Promise.all(
       ['builder', 'designer', 'reviewer', 'lead'].map(
@@ -111,25 +120,25 @@ test('three desktops run with the samples and only builder’s without; each las
     )
   }
   const plain = await start(false)
-  expect(await states(plain.get)).toEqual(['running', 'off', 'off', 'off'])
+  expect(await states(plain.get)).toEqual([none, none, none, none])
   await plain.stop()
 
-  const { get, raw } = await start()
-  await expect
-    .poll(() => states(get), { timeout: 20_000 })
-    .toEqual(['running', 'running', 'running', 'off'])
-  const pictures = await Promise.all(
-    ['builder', 'designer', 'reviewer'].map((id) => raw(`/api/agents/${id}/bot-screen/frame`)),
-  )
-  for (const png of pictures) expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
-  expect(new Set(pictures.map((png) => png.toString('base64'))).size).toBe(3)
-  for (const [id, caption] of [
-    ['designer', 'Saved banner.png, 1200×630'],
-    ['reviewer', 'Opened the activity feed'],
-  ])
-    await expect
-      .poll(async () => JSON.stringify(await get(`/api/agents/${id}/watch`)), { timeout: 20_000 })
-      .toContain(caption)
+  const { get, raw, send } = await start()
+  expect(await states(get)).toEqual(['off', 'off', 'off', none])
+  const { directs } = await get<{ directs: { id: string; leadAgentId: string }[] }>('/api/rooms')
+  const chat = directs.find(({ leadAgentId }) => leadAgentId === 'reviewer')!
+  const text = '[fake:browser open https://form.example/]'
+  await send(`/api/rooms/${chat.id}/messages`, { text })
+  // The real gate asks before the first page.
+  const card = async () =>
+    (await get<{ items: { id: string; origin: string }[] }>('/api/approvals')).items.find(
+      ({ origin }) => origin === 'score-agent',
+    )
+  await expect.poll(card, { timeout: 20_000 }).toBeDefined()
+  await send(`/api/approvals/${(await card())!.id}/decision`, { choice: 'once' })
+  await expect.poll(() => states(get), { timeout: 20_000 }).toEqual(['off', 'off', 'running', none])
+  const png = await raw('/api/agents/reviewer/bot-screen/frame')
+  expect(png.subarray(1, 4).toString('latin1')).toBe('PNG')
 }, 60_000)
 
 test('live mode never has them, whatever the variable says', () => {

@@ -85,7 +85,6 @@ vi.mock('../src/db/index.ts', () => ({
 }))
 vi.mock('../src/hub/ingest.ts', () => ({ createIngest: mocks.createIngest }))
 vi.mock('../src/hermes/index.ts', () => ({
-  createHermesPort: mocks.createHermesPort,
   loadBridgeBootstrap: mocks.loadBridgeBootstrap,
   pruneBridge: mocks.pruneBridge,
   kanbanAttemptsEnabled: () => false,
@@ -93,16 +92,19 @@ vi.mock('../src/hermes/index.ts', () => ({
   createScreenshotImporter: mocks.createScreenshotImporter,
   sweepKanbanDenials: mocks.sweepKanbanDenials,
   RewindBroker: class {},
-  FakePort: class {},
-  // Code has its own tests (test/code); startup only hands on what runs its commands.
-  fakeCode: vi.fn(() => ({})),
-  attachFakeLead: vi.fn(),
   // Moving an agent away from Hermes has its own tests (test/hermes-copy); startup only hands the reader on.
   createHermesCopySource: vi.fn(() => ({})),
-  jobsOfPort: vi.fn(() => ({})),
   hermesPlaces: () => 'Hermes: made up',
   resolveHermesHome: () => `${startup.home}/hermes-home`,
 }))
+// The team of fake mode has its own tests (test/fake); startup only gets a port from there.
+vi.mock('../src/start-server-fake.ts', () => ({
+  createServerPort: mocks.createHermesPort,
+  fakeModeOf: () => undefined,
+  joinFakeHermes: vi.fn(),
+}))
+// Code has its own tests (test/code); startup only hands on what runs its commands.
+vi.mock('../src/fake/samples/code/seed.ts', () => ({ fakeCode: vi.fn(() => ({})) }))
 vi.mock('../src/hub/retention.ts', () => ({ pruneEvents: mocks.pruneEvents }))
 vi.mock('../src/db/fts.ts', () => ({ ensureMessageFts: vi.fn() }))
 vi.mock('../src/hub/retention-aux.ts', () => ({ pruneAuxiliary: vi.fn() }))

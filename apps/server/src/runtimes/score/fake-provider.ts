@@ -14,6 +14,7 @@ import {
   type ModelOption,
   type ModelProvider,
   type ModelRequest,
+  type ToolCall,
   type Usage,
 } from './types.ts'
 
@@ -104,8 +105,8 @@ export class FakeProvider implements ModelProvider {
 /** How often the loop asks one model. */
 const TRIES = LIMITS.retryWaitsMs.length + 1
 
-const say = (text: string): FakeStep => ({ event: { kind: 'text', text } })
-const finish = (usage: Usage | null): FakeStep => ({
+export const say = (text: string): FakeStep => ({ event: { kind: 'text', text } })
+export const finish = (usage: Usage | null = USAGE): FakeStep => ({
   event: { kind: 'finish', reason: 'stop', calls: [], usage, state: null },
 })
 
@@ -113,17 +114,29 @@ const finish = (usage: Usage | null): FakeStep => ({
  * The providers of fake mode. Tries count per message and over all of them, so `[fake:rate-limit]` fails once each time it is
  * sent, and `[fake:busy]` gets through at the first fallback, whichever provider that is.
  */
-export function fakeModeProviders(): () => FakeProvider {
+export function fakeModeProviders(team?: TeamReplies): (row: { id: string }) => FakeProvider {
   const tries = new Map<string, number>()
-  const scripts: FakeScripts = (request) => {
+  const scripts = (request: ModelRequest, first?: TeamReplies['first']) => {
     const input = lastInput(request)
     const n = (tries.get(input) ?? 0) + 1
-    const script = replyTo(request, n)
+    const script = first?.(request, input) ?? replyTo(request, n)
     if (script.some((step) => 'fail' in step)) tries.set(input, n)
     else tries.delete(input)
     return script
   }
-  return () => new FakeProvider(scripts)
+  return ({ id }) =>
+    team?.providerId === id
+      ? new FakeProvider((request) => scripts(request, team.first), { sleep: team.sleep })
+      : new FakeProvider((request) => scripts(request))
+}
+
+/** The example team's own answers, for the provider that only it has. */
+export interface TeamReplies {
+  providerId: string
+  /** Asked before the words below (`fake/replies.ts`). Null: it is one of those. */
+  first(this: void, request: ModelRequest, input: string): readonly FakeStep[] | null
+  /** Waits in a reply go by this, for `SCORE_FAKE_SPEED`. */
+  sleep: Clock['sleep']
 }
 
 /** Between two agents that hand over for ever, so that a person can follow, and press Stop. */
@@ -153,16 +166,22 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
       ...(reply.say === LAST_HANDOFF ? [{ wait: HANDOFF_MS }] : []),
       ...[say(reply.say), finish(USAGE)],
     ]
-  // Another id for each step, as vendors give them.
-  const calls = reply.call.map((call, i) => ({
-    ...call,
-    callId: `fake-${request.messages.length}-${i + 1}`,
-  }))
   return [
     ...(word === 'handoff' ? [{ wait: HANDOFF_MS }] : []),
     say('I use a tool for that.'),
-    { event: { kind: 'finish', reason: 'tool_calls', calls, usage: USAGE, state: null } },
+    callTools(request, reply.call),
   ]
+}
+
+/** The end of a step that uses tools. */
+export function callTools(request: ModelRequest, wanted: readonly Omit<ToolCall, 'callId'>[]) {
+  // Another id for each step, as vendors give them.
+  const calls = wanted.map((call, i) => ({
+    ...call,
+    callId: `fake-${request.messages.length}-${i + 1}`,
+  }))
+  const event = { kind: 'finish', reason: 'tool_calls', calls, usage: USAGE, state: null } as const
+  return { event } satisfies FakeStep
 }
 
 /**

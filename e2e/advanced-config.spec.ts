@@ -6,6 +6,10 @@ test('advanced settings: search by name and comment, preview the diff, apply, an
 }) => {
   await pair(page)
   await page.goto('/b/settings/advanced')
+  // Settings has this page only while an agent is on Hermes.
+  await expect(
+    page.getByRole('navigation', { name: 'Settings' }).getByRole('button', { name: /^Advanced/ }),
+  ).toBeVisible()
   const advanced = page.getByRole('region', { name: 'Advanced' })
   const search = advanced.getByRole('searchbox', { name: 'Search settings' })
 

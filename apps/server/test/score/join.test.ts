@@ -23,9 +23,16 @@ import {
   start,
   stop,
   until,
+  type Joined,
 } from './join-helpers.ts'
+import { TEAM_PROVIDER } from '../../src/fake/example-agents.ts'
 import { startServer } from '../../src/start-server.ts'
 
+/** All but the one of the example team. */
+const providersOf = async ({ api }: Joined) =>
+  (await api<{ items: { id: string }[] }>('GET', '/api/model-providers')).items.filter(
+    ({ id }) => id !== TEAM_PROVIDER,
+  )
 const BUSY = 'too busy or is limiting requests'
 
 test('a message to the finished reply: text, tokens, cost, one call, two entries, Reports; and the next turn', async () => {
@@ -173,7 +180,7 @@ test('the spending limit of a job: below it, at it, over it, an unknown cost, an
 
 test('a start without providers, and one with a provider that has no key: the others work', async () => {
   const joined = await start()
-  expect(await joined.api('GET', '/api/model-providers')).toEqual({ items: [] })
+  expect(await providersOf(joined)).toEqual([])
   await joined.api('POST', '/api/model-providers', {
     id: 'keyless',
     kind: 'openai',
@@ -184,9 +191,7 @@ test('a start without providers, and one with a provider that has no key: the ot
   })
   await stop(joined)
   const again = await start(joined.home)
-  expect(await again.api('GET', '/api/model-providers')).toMatchObject({
-    items: [{ id: 'keyless', key: null, keyProblem: null }],
-  })
+  expect(await providersOf(again)).toMatchObject([{ id: 'keyless', key: null, keyProblem: null }])
   const room = await again.api<{ id: string }>('POST', '/api/rooms', {
     name: 'work',
     leadAgentId: 'lead',
@@ -198,7 +203,7 @@ test('a start without providers, and one with a provider that has no key: the ot
       rows(
         again.server.db,
         `SELECT 1 AS yes FROM runs r JOIN message_runs m ON m.run_id = r.id
-         WHERE m.room_id = ? AND r.runtime = 'hermes'`,
+         WHERE m.room_id = ? AND r.runtime = 'score' AND r.status = 'completed'`,
         room.id,
       )[0],
   )
@@ -236,9 +241,9 @@ test('a sealing.key that can’t be read stops no start: the provider says so, a
   for (const [n, damage] of damages.entries()) {
     damage()
     const damaged = await start(home)
-    expect(await damaged.api('GET', '/api/model-providers')).toMatchObject({
-      items: [{ id: 'helper-models', key: null, keyProblem: 'unreadable' }],
-    })
+    expect(await providersOf(damaged)).toMatchObject([
+      { id: 'helper-models', key: null, keyProblem: 'unreadable' },
+    ])
     expect(damaged.log.join('')).not.toContain(put.key)
     // The last one is a good file, only another one: what it sealed is gone, and new secrets can be saved.
     const unreadable = n < 2

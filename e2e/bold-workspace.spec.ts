@@ -3,11 +3,12 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { composerOf, makeRoom, openBoldRoomById, streamOf } from './bold-chat-helpers.ts'
+import { acquireLock } from './locks.ts'
 import { pair } from './pair.ts'
 
 // 3.0.0: the classic workspace spec on the new shell's agent page (the Files panel a workspace link opens under Work). The fake adapter
-// gives each agent a small temp-dir workspace. `lead`'s folder is pinned for the screenshot (Settings › Workspaces moves it); `reviewer` is edited; `designer` has a remote
-// terminal backend.
+// gives each agent a small temp-dir workspace. `lead`'s folder is pinned for the screenshot (Settings › Workspaces moves it); `reviewer` is edited.
+
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce', viewport: { width: 1440, height: 900 } })
 
@@ -194,13 +195,25 @@ test('closing the Files panel clears the link from the address', async ({ page }
   await expect(page).toHaveURL(/\/b\/agents\/lead$/)
 })
 
-test('a remote terminal backend makes the workspace unavailable, with the reason', async ({
-  page,
-}) => {
-  await page.goto('/b/agents/designer#agent-workspace')
-  await expect(page.locator('#agent-files').getByRole('status')).toContainText(
-    'remote terminal (docker)',
-  )
+const onHermes = { tag: '@hermes' }
+test('a remote terminal backend makes the workspace unavailable', onHermes, async ({ page }) => {
+  const release = await acquireLock('keeper-place')
+  const runsOn = async (backend: 'docker' | 'local') => {
+    const set = await page.request.put('/api/agents/keeper/runs-on', {
+      headers: { 'x-score-client': 'web', 'Idempotency-Key': crypto.randomUUID() },
+      data: { backend },
+    })
+    expect(set.ok(), await set.text()).toBe(true)
+  }
+  try {
+    await runsOn('docker')
+    await page.goto('/b/agents/keeper#agent-workspace')
+    await expect(page.locator('#agent-files').getByRole('status')).toContainText(
+      'remote terminal (docker)',
+    )
+  } finally {
+    await runsOn('local').finally(release)
+  }
 })
 
 test('looks right at desktop and phone width', async ({ page }) => {
@@ -315,9 +328,9 @@ test('the file list can be resized by keyboard and by dragging, and the width is
   )
 })
 
-test("the agent page shows the agent's To do card", async ({ page }) => {
+test("the agent page shows the agent's To do card", onHermes, async ({ page }) => {
   // The Todo summary opens its card in place from the link.
-  await page.goto('/b/agents/reviewer#agent-todo')
+  await page.goto('/b/agents/keeper#agent-todo')
   const card = page.locator('#agent-todo')
   await expect(card).toBeVisible({ timeout: 15_000 })
   await expect(card.getByText('Pick the accent colours')).toBeVisible()

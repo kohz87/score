@@ -4,16 +4,17 @@ import { ACCEPTED_TOKEN, custom, drawn, expectRefused, wear } from './themes-con
 // ---------------------------------------------------------------------------------------------------------------------
 // MCP access
 
-test.describe('X1: MCP read and write access is one decision', () => {
+// An agent on Score has Score's tools anyway, so only the page of another one has this section.
+test.describe('X1: MCP read and write access is one decision', { tag: '@hermes' }, () => {
   async function mcpSection(page: Page) {
     const sent: string[] = []
-    await page.route('**/api/agents/lead/mcp', async (route) => {
+    await page.route('**/api/agents/keeper/mcp', async (route) => {
       if (route.request().method() !== 'PUT') return route.fallback()
       sent.push(route.request().url())
       await route.abort()
     })
     // The Score access line opens its card in place from the link.
-    await page.goto('/b/agents/lead#agent-score-access')
+    await page.goto('/b/agents/keeper#agent-score-access')
     const section = page.locator('#agent-score-access')
     await expect(section).toBeVisible()
     await expect(section).toHaveAttribute('data-protected', 'flex')
@@ -31,7 +32,7 @@ test.describe('X1: MCP read and write access is one decision', () => {
     )
     const { section } = await mcpSection(page)
     await drawn(section.getByText('Write too', { exact: false }).first())
-    await drawn(section.getByText('Lets lead use Score’s rooms', { exact: false }))
+    await drawn(section.getByText('Lets keeper use Score’s rooms', { exact: false }))
     await drawn(
       section.getByRole('checkbox', { name: /Read rooms, tasks, notes, boards and apps/ }),
     )

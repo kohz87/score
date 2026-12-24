@@ -93,6 +93,10 @@ export const SETTINGS_SECTIONS: readonly SettingsItem[] = [
   { id: 'system', title: 'System', description: 'Service, backups, logs', phase: '11.9b' },
 ]
 
+/** The pages there are: Advanced holds nothing but Hermes' own settings. */
+export const settingsSections = (withoutHermes: boolean): readonly SettingsItem[] =>
+  SETTINGS_SECTIONS.filter(({ id }) => !withoutHermes || id !== 'advanced')
+
 function isSettingsSection(value: string | undefined): value is SettingsSection {
   return SETTINGS_SECTIONS.some((section) => section.id === value)
 }
@@ -156,7 +160,7 @@ export function BoldSettings() {
     if (!location.hash) window.scrollTo(0, 0)
   }, [section, location.hash])
   // An unknown section is not silently Connections under its own name.
-  const isOff = withoutHermes && section === 'advanced'
+  const isOff = !settingsSections(withoutHermes).some(({ id }) => id === section)
   if (isOff || (params.section !== undefined && !isSettingsSection(params.section)))
     return <Navigate to="/b/settings/connections" replace />
   return (
@@ -164,7 +168,7 @@ export function BoldSettings() {
       <div className="setgrid" data-section-page={customizing ? true : undefined}>
         <nav className="setnav" aria-label="Settings">
           <h1>Settings</h1>
-          {SETTINGS_SECTIONS.filter(({ id }) => !withoutHermes || id !== 'advanced').map((item) => (
+          {settingsSections(withoutHermes).map((item) => (
             <button
               key={item.id}
               type="button"

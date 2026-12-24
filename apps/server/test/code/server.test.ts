@@ -22,6 +22,7 @@ import { AGENT, code } from './helpers.ts'
 // RT.U4-9: Code in the server as it really starts, in fake mode with and without the samples.
 const FEED = 'apps/server/src/rooms/feed.ts'
 const PROJECT = 'project:sample-score'
+const PER_REQUEST = { input: 120, output: 24, usd: 0.0042 }
 
 let home: string
 const servers: Awaited<ReturnType<typeof startServer>>[] = []
@@ -234,9 +235,11 @@ test('usage: a comment and a review are turns like one in a chat, with their tok
   ]
   expect(turns.map(({ profile }) => profile)).toEqual(['builder', 'reviewer', 'builder'])
   const spent = turns.map((turn) => Object.assign(turn, { profile: null }))
-  const [mine, theirs, usual] = spent
-  expect(Number(usual!['input_tokens'])).toBeGreaterThan(0)
-  expect([mine, theirs]).toEqual([usual, usual])
+  // Each request to the made-up model costs the same, and a turn that uses tools asks more than once.
+  const [mine, theirs, usual] = spent.map(({ input_tokens: input, output_tokens: output, cost_usd: usd, ...rest }) => ({ ...rest, requests: [Number(input) / PER_REQUEST.input, Number(output) / PER_REQUEST.output, Number((Number(usd) / PER_REQUEST.usd).toFixed(6))] })) // prettier-ignore
+  expect(mine).toEqual({ ...usual, requests: [3, 3, 3] })
+  expect(theirs).toEqual({ ...usual, requests: [1, 1, 1] })
+  expect(usual!.requests).toEqual([3, 3, 3])
   // The samples' own story may go on meanwhile, so at least these.
   expect(await counted('builder')).toBeGreaterThanOrEqual(before[0]! + 2)
   expect(await counted('reviewer')).toBeGreaterThanOrEqual(before[1]! + 1)

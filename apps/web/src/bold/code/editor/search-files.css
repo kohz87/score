@@ -1,0 +1,126 @@
+/* The search in all files, in the left column of Code (RT.U4-13). */
+[data-ui='bold'] .code-search {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .code-search-field {
+  flex: none;
+  width: 100%;
+  min-width: 0;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .code-search-how {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .code-search-how > [role='status'] {
+  flex: 1;
+  text-align: right;
+}
+
+[data-ui='bold'] .code-search-note {
+  flex: none;
+  padding: 0 var(--s2);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .code-hits {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* Only when it takes a moment. */
+[data-ui='bold'] .code-hits[data-waits] {
+  opacity: 0.6;
+  transition: opacity 0.15s 0.3s;
+}
+
+[data-ui='bold'] .code-hits section + section {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .code-hits h3 {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-height: 24px;
+  padding: 0 var(--s2);
+  font-family: var(--font-m);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .code-hits h3 > .code-ell:first-child {
+  flex: 0 0 auto;
+  max-width: 75%;
+}
+
+[data-ui='bold'] .code-hit {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  width: 100%;
+  min-height: 28px;
+  padding: var(--s1) var(--s2);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink2);
+  font-family: var(--font-m);
+  font-size: 12px;
+  text-align: left;
+}
+
+[data-ui='bold'] .code-hit:hover {
+  background: var(--panel);
+}
+
+[data-ui='bold'] .code-hit:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+[data-ui='bold'] .code-hit-line {
+  flex: none;
+  min-width: 24px;
+  color: var(--muted);
+  text-align: right;
+}
+
+[data-ui='bold'] .code-hit mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--you) 34%, transparent);
+  color: var(--ink);
+}
+
+/* Words need more room than names. */
+@media (min-width: 1281px) {
+  [data-ui='bold'] .code-wrap > .code-tree:has(.code-search) {
+    width: 300px;
+  }
+}
+
+@media (max-width: 900px), (pointer: coarse) {
+  [data-ui='bold'] .code-search-field {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .code-hit {
+    min-height: 44px;
+    align-items: center;
+    font-size: 14px;
+  }
+}

@@ -83,6 +83,8 @@ export function registerFolderFiles(
         case 'text':
           if (view === 'page' && /\.html?$/i.test(path))
             return sendPage(reply, result.content, runsScripts(request, scripts))
+          // Said before somebody types in it, not when they save.
+          if (result.fixed) void reply.header('X-Score-Read-Only', result.fixed)
           return reply
             .header('Content-Type', 'text/plain; charset=utf-8')
             .header('ETag', `"${result.etag}"`)

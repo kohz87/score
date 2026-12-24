@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import { textAfter, textBefore } from '../../src/code/undo-run.ts'
 import { unifiedDiff } from '../../src/domain/line-diff.ts'
 import { editorFramesFromTool } from '../../src/domain/watch-diff.ts'
-import { diffOf } from '../../src/hermes/fake/samples/code/repo.ts'
+import { diffOf } from '../../src/fake/samples/code/repo.ts'
 
 // U4-9a, the text: what comes out is exactly what was there before the run, or nothing at all. The diffs are made by the code
 // that records them; the words are few, so that the same lines stand at many places.

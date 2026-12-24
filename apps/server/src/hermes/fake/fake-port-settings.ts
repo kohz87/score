@@ -126,7 +126,7 @@ export abstract class FakePortSettings extends FakePortProviders {
   async readAgentTodos(agentId: string): Promise<AgentTodos> {
     this.agentOrThrow(agentId)
     // One neutral example list so the Todo card can be exercised; the other agents have none.
-    if (agentId !== 'reviewer') return null
+    if (agentId !== 'reviewer' && agentId !== 'keeper') return null
     return {
       todos: [
         { id: 'sketch', content: 'Sketch the settings page', status: 'completed' },

@@ -243,7 +243,7 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
   expect(naming(/['"`][^'"`\n]*\/asks(?:\.ts)?['"`]/)).toEqual([
     ...['code/command.ts', 'code/remote/push-pull.ts'],
     // The made-up remote of fake mode, and the one place that joins the parts of Code.
-    ...['hermes/fake/samples/code/remote.ts', routes, 'start-server-code.ts'],
+    ...['fake/samples/code/remote.ts', routes, 'start-server-code.ts'],
   ])
   expect(naming(/['"`][^'"`\n]*(?:code|\.)\/command(?:\.ts)?['"`]/)).toEqual([
     ...[routes, 'start-server-code.ts'],
@@ -251,7 +251,7 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
   // It takes the size of an ask from there.
   expect(naming(/code-commands/)).toEqual(['http/code-remote.ts', 'start-server-code.ts'])
   expect(naming(/remote\/push-pull\.ts/)).toEqual([
-    ...['hermes/fake/samples/code/remote.ts', 'http/code-remote.ts', 'start-server-code.ts'],
+    ...['fake/samples/code/remote.ts', 'http/code-remote.ts', 'start-server-code.ts'],
   ])
   // And who makes it: neither a tool of an agent nor anything the engines hold.
   expect(naming(/createAsks\(/)).toEqual(['code/asks.ts', 'start-server-code.ts'])

@@ -119,3 +119,23 @@ test('while a person is at the cards a new question of Code comes after what the
   expect(groups()).toEqual(['No chat yet', 'Code'])
   focusManager.setFocused(undefined)
 })
+
+// NEW U4-13h: right after opening, before the order is kept by itself.
+test('while a person has scrolled the cards (a finger, a wheel) a new question of Code comes after what they look at', async () => {
+  shellState.approvalFixture = true
+  let asks = [askAt('old', EARLY)]
+  serve(() => Response.json({ asks }))
+  open('/b/needs-you')
+  await waitFor(() => expect(groups()).toEqual(['No chat yet', 'Code']))
+  await waitFor(() => expect(cards()).toEqual(['ask:old']))
+  const box = document.querySelector('.bold-needs-scroll')!
+  box.scrollTop = 40
+  fireEvent.scroll(box)
+  asks = [askAt('old', EARLY), askAt('new', LATE)]
+  focusManager.setFocused(false)
+  focusManager.setFocused(true)
+  await waitFor(() => expect(cards()).toHaveLength(2))
+  expect(cards()).toEqual(['ask:old', 'ask:new'])
+  expect(groups()).toEqual(['No chat yet', 'Code'])
+  focusManager.setFocused(undefined)
+})

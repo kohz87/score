@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkEngineBoundary } from './engine-boundary.mjs'
+import { checkFakeBoundary } from './fake-boundary.mjs'
 import { checkLedgers } from './ledger-check.mjs'
 import { checkServerInvariants } from './server-invariants-static.mjs'
 
@@ -186,6 +187,7 @@ export function checkStructure(root = process.cwd()) {
   // Server invariants that a search of every source file can prove (docs/invariants/server-contract.md).
   errors.push(...checkServerInvariants(root))
   errors.push(...checkEngineBoundary(root))
+  errors.push(...checkFakeBoundary(root))
 
   return { errors, exceptionCount: exceptions.length, folderCount: folders.length }
 }
