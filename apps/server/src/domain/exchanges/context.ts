@@ -8,7 +8,7 @@ import { agentText } from '../message-text.ts'
 import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
-import { answersQuestion } from './actions.ts'
+import { answersQuestion, routesWork } from './actions.ts'
 import { crossContext } from './sharing.ts'
 import { missedByLastTurn } from './step-ins.ts'
 import { exchangeRow, jobRow } from './store.ts'
@@ -199,18 +199,17 @@ export function jobRunInput(
 ): string {
   const job = turn.job_id ? jobRow(sqlite, turn.job_id) : null
   if (!job) return turn.input
-  const room = sqlite.prepare('SELECT name, kind FROM rooms WHERE id = ?').get(turn.room_id) as {
+  const room = sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(turn.room_id) as {
     name: string
-    kind: string
   }
   const preamble = [
     `[Score] You are ${turn.agent_id}, working on the job "${redact(job.title)}" in ${redact(room.name)}.`,
     whoIsHere(sqlite, turn.room_id, turn.agent_id),
     role(sqlite, turn),
     turnsLine(sqlite, turn.exchange_id),
-    // Score's own agents have no such tools in a one-to-one chat: there is nobody to hand anything to.
+    // Nothing about it where there is nobody to hand anything to, as in a one-to-one chat.
     actions &&
-      !(inProcess && room.kind === 'direct') &&
+      routesWork(sqlite, turn) &&
       howToAct(coding, inProcess, !inProcess || answersQuestion(sqlite, turn)),
     // Score's own agents have it in their system text, in every chat.
     actions && !inProcess ? subagentRule(sqlite, turn.agent_id, job.id) : '',

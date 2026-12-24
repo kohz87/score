@@ -68,6 +68,11 @@ export interface ScreenSource {
         why?: DeskWhy
       }
   >
+  /**
+   * Whether the screen is still there, asked in the very step that connects: between `place` and that the desk may have gone
+   * off, and nobody asks for a line to one that is known to be gone. Left out: nobody can tell.
+   */
+  still?(id: string, place: ScreenPlace): boolean
   /** Who holds it now. A failure counts as a person holding it. */
   lease(id: string): Promise<LeaseView>
 }

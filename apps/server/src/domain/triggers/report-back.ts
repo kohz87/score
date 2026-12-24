@@ -13,11 +13,12 @@ import { sessionFor } from '../job-sessions.ts'
 import { reserveMessageRun } from '../message-runs.ts'
 import { roomMembers } from '../exchanges/actions.ts'
 import { latestMessage } from '../exchanges/store.ts'
+import { assertReportsBack } from './trigger-target.ts'
 
 // Report-back (PLAN 11.1d, docs/briefs/11.0-bold.md §7, F8). Score never holds the app's credential: the app's tool is
 // one of the lead's Hermes tools. Score renders the exact arguments, asks the lead in a constrained turn to call exactly
-// that tool with exactly them, and calls it reported back only when the bridge's record of that turn's session has the
-// tool with the same argument digest and success. Anything else is "not confirmed" with Try again.
+// that tool with exactly them, and calls it reported back only when the bridge's record of that turn's session (for one of
+// Score's own agents: Score's record of the turn's own calls) has the tool with the same argument digest and success. Anything else is "not confirmed" with Try again.
 
 const StoredSchema = z.object({
   state: z.literal('sending'),
@@ -197,7 +198,9 @@ export function startReportBack(sqlite: DatabaseSync, jobId: string, now: string
       lead_agent_id: string | null
     }
   ).lead_agent_id
-  if (!lead) throw new HttpError(409, 'no_lead', 'The team has no lead to report back.')
+  if (!lead) throw new HttpError(409, 'no_lead', 'There is nobody left here to report back.')
+  // The agent may run on another program by now, one whose tool calls Score can't see.
+  assertReportsBack(sqlite, { agent_id: lead, team_room_id: null }, true)
   const summary = (
     sqlite
       .prepare(
@@ -276,7 +279,7 @@ export function reportBackOf(sqlite: DatabaseSync, jobId: string): JobReportBack
   }
   const turn = sqlite
     .prepare(
-      'SELECT r.agent_id, r.state, r.created_at, r.room_id, r.job_id, x.session_id FROM message_runs r LEFT JOIN runs x ON x.id = r.run_id WHERE r.turn_id = ?',
+      'SELECT r.agent_id, r.state, r.created_at, r.room_id, r.job_id, r.run_id, x.session_id FROM message_runs r LEFT JOIN runs x ON x.id = r.run_id WHERE r.turn_id = ?',
     )
     .get(stored.data.turnId) as
     | {
@@ -285,6 +288,7 @@ export function reportBackOf(sqlite: DatabaseSync, jobId: string): JobReportBack
         created_at: string
         room_id: string
         job_id: string | null
+        run_id: string | null
         session_id: string | null
       }
     | undefined
@@ -310,7 +314,17 @@ export function reportBackOf(sqlite: DatabaseSync, jobId: string): JobReportBack
     )
     .get(turn.agent_id, session, stored.data.tool, stored.data.digest, turn.created_at) as
     { ended_at: string | null } | undefined
-  return call
-    ? { state: 'confirmed', tool: stored.data.tool, at: call.ended_at ?? stored.data.at }
+  // One of Score's own agents runs its tools here: its server's name for the tool counts too, not only the one the agent sees.
+  const own = sqlite
+    .prepare(
+      `SELECT ended_at FROM score_tool_runs
+       WHERE run_id = ?1 AND state = 'ok' AND args_digest = ?2 AND (model_name = ?3 OR own_name = ?3)
+       ORDER BY started_at DESC LIMIT 1`,
+    )
+    .get(turn.run_id, stored.data.digest, stored.data.tool) as
+    { ended_at: string | null } | undefined
+  const sent = call ?? own
+  return sent
+    ? { state: 'confirmed', tool: stored.data.tool, at: sent.ended_at ?? stored.data.at }
     : { state: 'not_confirmed', tool: stored.data.tool, at: stored.data.at }
 }

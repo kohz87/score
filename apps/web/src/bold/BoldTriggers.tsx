@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import type { Trigger } from '@score/contract'
+import type { AgentSummary, Trigger } from '@score/contract'
 import { LoadProblem } from '../components/LoadProblem.tsx'
+import { useStreamQuery } from '../data/query-client.ts'
+import { agentsQuery } from '../routes/chat/queries.ts'
 import { useTeamChoice } from './room/team-choice.tsx'
 import { cleanMapping } from './trigger-model.ts'
 import {
@@ -16,11 +18,15 @@ import {
 } from './trigger-queries.ts'
 import {
   CONFIRM_TITLE,
+  agentChoice,
   blankWizard,
+  canReport,
   createRequestOf,
   editWizard,
   plainProblem,
   reportBackOf,
+  targetChange,
+  targetName,
   teamNameOf,
   type Confirmation,
   type Secret,
@@ -29,6 +35,8 @@ import {
 import { SecretCard } from './triggers/SecretCard.tsx'
 import { TriggerCard } from './triggers/TriggerCard.tsx'
 import { WizardBody } from './triggers/WizardBody.tsx'
+
+const NO_AGENTS: AgentSummary[] = []
 
 /** PLAN 11.9a: the prototype's vTriggerWizard and sTools triggers, backed by contract §17. */
 export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[] }) {
@@ -39,6 +47,8 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
   const [pending, setPending] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const teams = useTeamChoice()
+  const everyone = useStreamQuery(agentsQuery).data ?? NO_AGENTS
+  const agents = useMemo(() => agentChoice(everyone), [everyone])
   const triggers = useTriggers(wizard?.step === 2)
   const live = wizard?.triggerId
     ? triggers.data?.find((trigger) => trigger.id === wizard.triggerId)
@@ -78,7 +88,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
 
   async function createAddress() {
     if (!wizard) return
-    const request: TriggerCreateRequest = createRequestOf(wizard, teams.several)
+    const request: TriggerCreateRequest = createRequestOf(wizard)
     update({ busy: true, problem: '' })
     try {
       const made = await createTrigger(request)
@@ -105,6 +115,24 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
     }
   }
 
+  /** Step 2 may wait for the app's first call, which has to reach the new choice, and is refused while the old one is gone. */
+  async function toStepTwo() {
+    if (!wizard?.triggerId) return
+    const target = live ? targetChange(wizard, live) : {}
+    if (!wizard.sample && Object.keys(target).length > 0) {
+      update({ busy: true, problem: '' })
+      try {
+        const off = !canReport(wizard, agents) && { reportBack: { mode: 'off' as const } }
+        await updateTrigger(wizard.triggerId, { ...target, ...off })
+        await invalidate()
+      } catch (error) {
+        update({ busy: false, problem: plainProblem(error, 'save this trigger') })
+        return
+      }
+    }
+    update({ step: 2, busy: false, problem: '' })
+  }
+
   async function saveTrigger() {
     if (!wizard?.triggerId) return
     update({ busy: true, problem: '' })
@@ -114,19 +142,16 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
         app: wizard.app.trim(),
         mapping: cleanMapping(wizard.mapping),
         template: wizard.template.trim(),
-        reportBack: reportBackOf(wizard),
-        ...(teams.several ? { teamRoomId: wizard.teamRoomId } : {}),
+        reportBack: canReport(wizard, agents) ? reportBackOf(wizard) : { mode: 'off' },
+        ...targetChange(wizard, live),
         closeWhenAnswered: wizard.closeWhenAnswered,
       })
       setNotice(
         wizard.mode === 'edit'
           ? 'Trigger saved.'
-          : `Trigger saved. The next call from ${wizard.app} starts a job in ${
-              teams.several
-                ? (teams.teams.find((team) => team.id === wizard.teamRoomId)?.name ??
-                  teams.teams[0]!.name)
-                : 'the team room'
-            }.`,
+          : `Trigger saved. The next call from ${wizard.app} ${
+              wizard.to === 'agent' ? 'starts a job for' : 'starts a job in'
+            } ${targetName(wizard, teams, agents) ?? 'Score'}.`,
       )
       closeWizard({ saved: true })
       void invalidate()
@@ -215,6 +240,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
             trigger={trigger}
             busy={pending !== null}
             teamName={teamNameOf(trigger, teams)}
+            agent={everyone.find((agent) => agent.id === trigger.agentId) ?? null}
             onEdit={() => {
               setNotice('')
               setSecret(null)
@@ -244,9 +270,11 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
               secret={secret?.triggerId === wizard.triggerId ? secret : null}
               appSuggestions={appSuggestions}
               teams={teams}
+              agents={agents}
               onChange={update}
               onClose={closeWizard}
               onCreate={() => void createAddress()}
+              onNext={() => void toStepTwo()}
               onShowSecret={() => void showWizardSecret()}
               onSecretClose={() => setSecret(null)}
               onSave={() => void saveTrigger()}
@@ -284,7 +312,7 @@ export function BoldTriggers({ appSuggestions = [] }: { appSuggestions?: string[
                 ? 'The old secret stops working immediately. Every app sending this trigger must be updated with the new one.'
                 : confirm.kind === 'unfinished'
                   ? `${confirm.trigger.name} is already live: until you finish it, every call to its address starts a job with placeholder wording. Delete it, or keep it and finish it later from its Edit button.`
-                  : `Calls to ${confirm.trigger.name} will stop working. Past jobs stay in the team room.`}
+                  : `Calls to ${confirm.trigger.name} will stop working. Past jobs stay where they are.`}
             </p>
             {pending === confirm.kind && <p role="status">Working…</p>}
             <div className="row wrap bold-trigger-actions">

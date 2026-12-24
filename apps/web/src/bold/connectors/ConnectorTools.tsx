@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import { LEVELS, toolNote } from './connector-model.ts'
+import { ConnectorReading } from './ConnectorReading.tsx'
 import { newerTool, setToolLevel, useKeepConnector } from './connector-queries.ts'
 
 const NAMES = Object.entries(LEVELS) as [McpToolLevel, string][]
@@ -59,6 +60,7 @@ export function ConnectorTools({ server }: { server: McpServer }) {
       {server.tools.length === 0 && (
         <p className="muted">None listed yet. Press Test to read the server’s list.</p>
       )}
+      <ConnectorReading server={server} />
       <ul className="bold-connector-tool-list">
         {server.tools.map((tool) => {
           const note = toolNote(tool)

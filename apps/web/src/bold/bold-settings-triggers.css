@@ -356,6 +356,24 @@
   background: var(--field);
 }
 
+/* Inside the form of step 1, whose labels stand above their fields. */
+.bold-settings-page .bold-trigger-form .bold-trigger-mode {
+  flex-direction: row;
+  gap: var(--s3);
+}
+
+.bold-settings-page .bold-trigger-problem {
+  margin: 0;
+  color: var(--bad);
+}
+
+.bold-settings-page .bold-trigger-agent {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s1);
+  vertical-align: bottom;
+}
+
 .bold-settings-page .bold-trigger-mode input {
   margin-top: var(--s1);
   accent-color: var(--ink);

@@ -70,6 +70,7 @@ export const exchangeCases = [
       lastCalledAt: null,
       createdAt: '2026-10-24T00:00:00.000Z',
       teamRoomId: null,
+      agentId: null,
       closeWhenAnswered: false,
     },
     { id: 'trg_1' },
@@ -79,7 +80,9 @@ export const exchangeCases = [
     { name: 'x', app: 'y', mapping: { ref: 'a' }, template: 'z', reportBack: { mode: 'off' } },
     { name: 'x' },
   ],
-  ['TriggerUpdateRequestSchema', { name: 'Renamed' }, { other: 1 }],
+  // One agent or one team, not both (RT.U3-16).
+  ['TriggerUpdateRequestSchema', { name: 'Renamed' }, { agentId: 'builder', teamRoomId: 'room' }],
+  ['TriggerWorkStateSchema', { state: 'queued' }, { state: 'skipped' }],
   ['TriggerSecretSchema', { secret: 'whsec_AAAA' }, { secret: 'plain' }],
   [
     'TriggerCreatedSchema',
@@ -96,6 +99,7 @@ export const exchangeCases = [
         lastCalledAt: null,
         createdAt: '2026-10-24T00:00:00.000Z',
         teamRoomId: null,
+        agentId: null,
         closeWhenAnswered: false,
       },
       secret: 'whsec_AAAA',

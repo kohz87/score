@@ -207,8 +207,7 @@ export function deleteRoom(
     .prepare('DELETE FROM trigger_calls WHERE job_id IN (SELECT id FROM jobs WHERE room_id = ?)')
     .run(roomId)
   sqlite.prepare('DELETE FROM jobs WHERE room_id = ?').run(roomId)
-  // A team's triggers go back to the first team room (3.6.0).
-  sqlite.prepare('UPDATE triggers SET team_room_id = NULL WHERE team_room_id = ?').run(roomId)
+  // A team's triggers keep pointing to it: their calls are refused until the person chooses again (RT.U3-16).
   // Score's tasks stay, without the chat; repeating jobs lose theirs by the table's own rule.
   const tasks = sqlite
     .prepare('UPDATE score_tasks SET room_id = NULL WHERE room_id = ? RETURNING id')

@@ -4,13 +4,14 @@ import { JobSourceSchema, type JobSource, type QueueItem } from '@score/contract
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
-import { activeJob } from '../exchanges/store.ts'
 import { roomChanged } from '../rooms.ts'
-import { WORK_KINDS, workKind, type WorkOptions } from './kinds.ts'
+import { WORK_KINDS, workKind, type WorkKindName, type WorkOptions } from './kinds.ts'
+import { lanesOf } from './lanes.ts'
 import { callRefusal, chatRefusal, sourceOf, startWork, type WorkCall } from './start-work.ts'
 
 // 3.28.0 (decision 164): a group chat runs one job at a time. Work that arrives while its job runs waits here (Next up),
-// oldest first, and starts when the job ends; the person can skip it. `trigger_id` and `webhook_id` are the two names of
+// oldest first, and starts when the job ends; the person can skip it. In a Direct chat only the calls of triggers wait for each
+// other (`lanes.ts`). `trigger_id` and `webhook_id` are the two names of
 // any call since RT.R5-2 (`WorkRef`); which kind it is stands in its source.
 
 const QueueRowSchema = z.object({
@@ -59,9 +60,9 @@ function enqueueCall(sqlite: DatabaseSync, call: WorkCall, now: string): string 
 
 /**
  * A call starts now when its room is free and nothing older waits; otherwise it goes to the back of the queue, and a free
- * room starts its oldest waiting call. A Direct chat has no queue of jobs: the turn waits behind the others there, and only
- * while the chat is being rewound does a call wait here. Throws the reason when the call can't be taken, before anything is
- * written.
+ * room starts its oldest waiting call. In a Direct chat a trigger's call waits for the one before it; a schedule or task has no
+ * queue there: its turn waits behind the others, and only while the chat is being rewound does it wait here. Throws the
+ * reason when the call can't be taken, before anything is written.
  */
 export function takeCall(
   sqlite: DatabaseSync,
@@ -73,7 +74,8 @@ export function takeCall(
   if (shut && !shut.passes) throw shut.error
   const terms = workKind(call.kind, options).wanted(sqlite, call)
   if ('dropped' in terms) throw new HttpError(409, 'conflict', terms.dropped)
-  const free = !shut && !activeJob(sqlite, call.roomId)
+  const lanes = lanesOf(sqlite, call.roomId)
+  const free = !shut && !lanes.taken(call.kind)
   const refused = callRefusal(sqlite, call)
   // A lead that isn't ready yet may be by the time the running job ends.
   if (refused && (free || !refused.passes)) throw refused.error
@@ -81,7 +83,8 @@ export function takeCall(
   if (free) {
     const older = startWaiting(sqlite, call.roomId, now, options)
     drafts = older.drafts
-    if (!older.stuck && !activeJob(sqlite, call.roomId)) {
+    const behind = rows(sqlite, call.roomId).some((row) => lanes.same(kindOf(row), call.kind))
+    if (!behind && !lanes.taken(call.kind)) {
       const made = startWork(sqlite, call, now, options)
       drafts.push(...made.drafts, ...(older.found ? roomChanged(sqlite, call.roomId, now) : []))
       return { started: true, jobId: made.jobId, drafts }
@@ -197,14 +200,21 @@ export function hasQueued(sqlite: DatabaseSync, roomId: string): boolean {
 }
 
 /** Whether `startQueued` has something to do in the room (also cheap). */
-export const canStartQueued = (
+export function canStartQueued(
   sqlite: DatabaseSync,
   roomId: string,
   options: WorkOptions = {},
-): boolean =>
-  hasQueued(sqlite, roomId) &&
-  !activeJob(sqlite, roomId) &&
-  chatRefusal(sqlite, roomId, options) === null
+): boolean {
+  if (!hasQueued(sqlite, roomId) || chatRefusal(sqlite, roomId, options) !== null) return false
+  const lanes = lanesOf(sqlite, roomId)
+  return rows(sqlite, roomId).some((row) => !lanes.taken(kindOf(row)) || !hasAgent(sqlite, roomId))
+}
+
+/** False once the agent of a Direct chat left the team: what waits there is dropped, also behind a job that stays open. */
+const hasAgent = (sqlite: DatabaseSync, roomId: string): boolean =>
+  sqlite
+    .prepare("SELECT 1 FROM rooms WHERE id = ? AND role = 'direct' AND lead_agent_id IS NULL")
+    .get(roomId) === undefined
 
 /** Every room with a call waiting. */
 export const queuedRooms = (sqlite: DatabaseSync): string[] =>
@@ -240,7 +250,8 @@ function startWaiting(
   options: WorkOptions,
 ): ReturnType<typeof startOldest> {
   const all = startOldest(sqlite, roomId, now, options)
-  for (let last = all; last.started && !activeJob(sqlite, roomId);) {
+  const lanes = lanesOf(sqlite, roomId)
+  for (let last = all; last.started && !(lanes.single && lanes.taken('trigger'));) {
     last = startOldest(sqlite, roomId, now, options)
     all.drafts.push(...last.drafts)
     all.stuck = last.stuck
@@ -248,7 +259,7 @@ function startWaiting(
   return all
 }
 
-/** The caller has checked that the room is free. `stuck`: the oldest call has to wait for its lead; nothing was written. */
+/** The oldest call whose lane is free. `stuck`: that one has to wait for its lead; nothing was written. */
 function startOldest(
   sqlite: DatabaseSync,
   roomId: string,
@@ -258,6 +269,10 @@ function startOldest(
   // Looked through first and written after, so that a call that is stuck leaves no half-emptied queue.
   const gone: { row: QueueRow; reason: string }[] = []
   let next: { row: QueueRow; call: WorkCall } | null = null
+  const lanes = lanesOf(sqlite, roomId)
+  /** The kinds of work whose first call can't start yet. */
+  const held: WorkKindName[] = []
+  let stuck: HttpError | null = null
   for (const row of rows(sqlite, roomId)) {
     const kind = kindOf(row)
     const terms = workKind(kind, options).wanted(sqlite, refOf(row))
@@ -265,10 +280,20 @@ function startOldest(
       gone.push({ row, reason: terms.dropped })
       continue
     }
+    if (held.some((other) => lanes.same(other, kind))) continue
+    if (lanes.taken(kind)) {
+      held.push(kind)
+      continue
+    }
     const { title, opening, source } = row
     const call = { ...refOf(row), ...terms, kind, title, opening, source }
     const refused = callRefusal(sqlite, call)
-    if (refused?.passes) return { started: false, found: true, stuck: refused.error, drafts: [] }
+    if (refused?.passes) {
+      stuck = refused.error
+      if (lanes.single) return { started: false, found: true, stuck, drafts: [] }
+      held.push(kind)
+      continue
+    }
     if (refused) {
       gone.push({ row, reason: refused.error.message })
       continue
@@ -284,7 +309,8 @@ function startOldest(
       ...workKind(kindOf(row), options).dropped(sqlite, refOf(row), { by: 'score', reason }, now),
     )
   }
-  if (!next) return { started: false, found: gone.length > 0, stuck: null, drafts }
+  if (!next)
+    return { started: false, found: gone.length > 0, stuck: gone.length ? null : stuck, drafts }
   leave(next.row)
   drafts.push(
     ...startWork(sqlite, next.call, now, options).drafts,

@@ -87,8 +87,8 @@ function player(w: WorkWorld) {
     settle()
   }
   const check = () => {
-    expect(w.active('team').length).toBeLessThanOrEqual(1)
-    expect(w.active('other').length).toBeLessThanOrEqual(1)
+    // In a Direct chat only a trigger's call has a job of its own, and those wait for each other (RT.U3-16).
+    for (const roomId of CHATS) expect(w.active(roomId).length, roomId).toBeLessThanOrEqual(1)
     const started = w.begun.map((work) => work.key)
     expect(new Set(started).size).toBe(started.length)
     const waiting = CHATS.flatMap((room) => w.waiting(room)).map(
@@ -99,9 +99,18 @@ function player(w: WorkWorld) {
       expect(places.length, key).toBe(1)
     }
     for (const key of refused.keys()) expect(started).not.toContain(key)
-    for (const roomId of CHATS) {
-      const order = w.begun.filter((work) => work.roomId === roomId).map((work) => work.key)
-      expect(order).toEqual(taken.map((call) => call.key).filter((key) => order.includes(key)))
+    for (const roomId of CHATS)
+      for (const calls of roomId === 'dm' ? [true, false] : [null]) {
+        const order = w.begun
+          .filter((work) => work.roomId === roomId)
+          .filter((work) => calls === null || (work.kind === 'trigger') === calls)
+          .map((work) => work.key)
+        expect(order).toEqual(taken.map((call) => call.key).filter((key) => order.includes(key)))
+      }
+    // Nothing but a call waits there: the person's talk and the other work go on beside one.
+    for (const row of w.waiting('dm')) {
+      expect(row.trigger_id).toBe(TRIGGER)
+      expect(w.active('dm')).toHaveLength(1)
     }
   }
   return { step, check, refused }
@@ -172,7 +181,7 @@ test('one job per group chat, each call at most once and in order, none that is 
           const turn = w.h.pending()[0]
           if (turn) step({ do: 'turn', agent: turn.agent_id, ok: round % 3 !== 0 })
           else {
-            const held = ['team', 'other'].filter((room) => w.active(room).length)
+            const held = CHATS.filter((room) => w.active(room).length)
             if (!held.length) break
             for (const room of held) {
               const kinds = w.begun.filter((work) => w.active(room).includes(work.jobId))
@@ -182,7 +191,7 @@ test('one job per group chat, each call at most once and in order, none that is 
           }
           check()
         }
-        expect(w.active('team').concat(w.active('other'))).toEqual([])
+        expect(CHATS.flatMap((room) => w.active(room))).toEqual([])
         expect(CHATS.flatMap((room) => w.waiting(room))).toEqual([])
       } finally {
         w.close()

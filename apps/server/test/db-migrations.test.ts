@@ -215,6 +215,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'tool_calls',
     'tool_results',
     'trigger_calls',
+    'trigger_waits',
     'triggers',
     'turn_messages',
     'watch_frames',

@@ -2272,14 +2272,14 @@ Hook → domain mapping lives in `apps/server/src/hermes/translate.ts`; payload 
 
 ## 17. Triggers and report-back (PLAN 11.1d; schemas in `packages/contract/src/triggers.ts`; design docs/briefs/11.0-bold.md §7)
 
-- `POST /hooks/:triggerId` (an outside app; no pairing, no CSRF header; in remote mode the only public addition) with
+- `POST /hooks/:triggerId` (an outside app; no pairing, no CSRF header; in remote mode public, with the question below) with
   `webhook-id`, `webhook-timestamp` (unix seconds, ±5 min) and `webhook-signature` (`v1,<base64 HMAC-SHA256 of
 "<id>.<timestamp>.<raw body>">`, keyed by the secret's bytes) → `200 { ok: true; jobId }`. `401` bad/missing/stale
   signature, `404` unknown trigger, `410` deleted, `413` body > 256 KB, `415` not JSON, `429` > 60 calls/min per
   trigger (failed calls count per caller and trigger; calls to trigger ids that don't exist share one budget per
   address), `429 trigger_busy` when the trigger already has 10 open jobs or started 100 in the last 24 h
   (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started),
-  `503 not_ready` without a team room. **3.28.0 (decision 164):** while the team room has a job running, or older calls
+  `503 not_ready` without a team room, `409 target_gone` when the agent or team of the trigger is gone (below). **3.28.0 (decision 164):** while the team room has a job running, or older calls
   still wait, a call is queued → `202 { ok: true; queued: true; queueId }` (a repeat answers the same `queueId`), and
   starts, oldest first, when that job ends. A repeat of a call the person skipped → `200 { ok: true; jobId: null }`.
   **S** `GET /api/rooms/:roomId/queue` → `RoomQueueResponse { asOfSeq; items: QueueItem[] }` (`QueueItem { id; roomId;
@@ -2304,10 +2304,27 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   report, review, feedback or reaction (`create_comment`, `add_review` pass; `create_issue`, `update_status`,
   `send_funds`, `post_tweet` warn): "This tool may change things, not just report." It is a name check only: no warning doesn't
   prove a tool is harmless. Any tool name is still accepted; the settings show the warning.
+- **How the work is doing (RT.U3-16).** `GET /hooks/:triggerId/work/:id`, `id` = the `jobId` or `queueId` a call was answered with.
+  The same three headers as a call, without a body: the signature is over `"<webhook-id>.<timestamp>.GET /hooks/<triggerId>/work/<id>"`
+  (the `webhook-id` may be used again) → `200 TriggerWorkState { state }`: `queued` (waits in Next up) · `working` · `waiting` (for the
+  person) · `ended` (done, closed or skipped). Every job Score still has stays answered, also when the trigger's team, agent or choice
+  changed since. `404 not_found` for an id this trigger never gave out and for a deleted job, with one and the same answer; `401`,
+  `410` and `429` as for a call. `TRIGGER_LIMITS.asksPerMinute` (60) a minute per trigger, counted apart from calls. It starts nothing, writes nothing and
+  tells nothing about the content.
 - **`Job.source.kind`** (RT.R5): `trigger`, `schedule` or `task`; absent means trigger. `triggerId` holds the id of whatever started the
   job: the trigger, the repeating job (`rj_…`) or the task (`st_…`). Only a job of kind trigger carries text of strangers.
-- **Team (3.6.0, decision 137).** `Trigger.teamRoomId: string | null` — the team room its jobs start in (its lead gets the
-  turn); `null` = the first (everyone) team room. Create and update accept `teamRoomId?: string | null`; anything but a team room that isn't archived is `400` (a call while its team is archived starts in the first team room). Deleting that team sets its triggers back to `null` in the same transaction.
+- **Who gets the calls (3.6.0, decision 137; one agent since RT.U3-16, decision 208).** `Trigger.agentId: string | null` and
+  `Trigger.teamRoomId: string | null`, at most one of them set; both `null` = the first (everyone) team. Create and update accept either; naming
+  one clears the other, both at once is `400`, and so is a team that isn't there or is archived, or an agent that isn't there.
+  - A team: its lead gets the turn, one job at a time in the room.
+  - An agent: each call is a job of its own in that agent's direct chat (made on first use), with the same source, cap, limits, repeat rule,
+    close when answered and report-back. Calls there wait for each other (Next up) and never for what the person writes, nor the other way round.
+  - Which agents: `ENGINE_CAPABILITIES.outside` (Hermes, Score and Codex; Claude Code and Antigravity work for the person only: `400`).
+    Codex can't report back: `400` with a `reportBack` other than `off`.
+  - `Trigger.problem?: string`, on every read: why its calls are refused now. The agent was removed or left in Hermes, its engine
+    is turned off, or its chat is archived; the team was deleted or is archived. A call then gets `409 target_gone` with that sentence and writes nothing; nobody else gets it.
+    A paused agent takes calls: the job is there and its turn waits for Resume. One still being set up answers `409` until it is ready.
+  - Calls that wait stay with the chat they were taken for when the trigger goes to someone else; those of an agent that left are let go of (`ended`).
 - **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
   update accept `closeWhenAnswered?: boolean`. When on, the trigger's job closes (`state: 'closed'`, as Close) as soon as a
   completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,
@@ -2323,7 +2340,7 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   exactly the rendered arguments. `Job.reportBack { state: 'waiting' | 'needs_ok' (lead_decides, before the trigger's
 first report-back) | 'sending' | 'confirmed' | 'not_confirmed' | 'off'; tool; at }` is derived on read: `confirmed`
   only when the bridge recorded that tool in the lead's session for this job, after the turn began, with status ok and
-  the same `args_digest`; otherwise `not_confirmed` (Try again = the same POST). Sending it automatically when a job is
+  the same `args_digest` (for one of Score's own agents, since RT.U3-16: Score's own record of that run's tool calls, by the server's name for the tool or the name the agent sees); otherwise `not_confirmed` (Try again = the same POST). Sending it automatically when a job is
   marked done comes with the job menu (11.4d). Listing a profile's MCP tools for a picker comes with 11.9a; until then
   the tool is named by hand (spike result, docs/briefs/11.1d-sources.md).
 
@@ -3587,6 +3604,7 @@ absent while the approval waits, once it was answered, and for every other origi
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
 | `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
+| `PUT /api/mcp-servers/:id/tools` | paired browser, Idempotency-Key; the security password | `RunMcpToolsRequest` `{ tools: { name, digest }[] (1 to 500), password }` | `McpServer` with exactly these tools at `run` (RT.U3-16); `409 conflict` with the `McpServer` in `details`, and nothing changed, when one of them isn't the one with its `digest` |
 | `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
 
 - `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,

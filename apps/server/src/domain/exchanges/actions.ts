@@ -114,6 +114,33 @@ export function answersQuestion(
   )
 }
 
+/** Why this agent of the room can't be handed work, or null. */
+function cannotTake(sqlite: DatabaseSync, agentId: string): [string, string] | null {
+  // It is a member of its own Direct chat, where others may work too.
+  if (!joinsRooms(sqlite, agentId)) return ['not_allowed', NO_HANDOFFS(agentId)]
+  return agentAdmits(sqlite, agentId)
+    ? null
+    : ['not_member', `${agentId} can’t take work right now (retired or being removed).`]
+}
+
+/**
+ * Whether the turn has any use for the words and tools that route work: somebody else in the room can be handed it, or the
+ * turn belongs to an exchange or decides on one. Told of them with nobody there, an agent ends its answer by explaining that
+ * it routed nothing (RT.U3-16). A one-to-one chat is always such a place.
+ */
+export function routesWork(
+  sqlite: DatabaseSync,
+  turn: Pick<Turn, 'turn_id' | 'room_id' | 'agent_id'> & {
+    exchange_id?: string | null | undefined
+  },
+): boolean {
+  const { room_id: roomId, agent_id: me } = turn
+  if (sqlite.prepare("SELECT 1 FROM rooms WHERE id = ? AND kind = 'direct'").get(roomId))
+    return false
+  if (turn.exchange_id || decidesOn(sqlite, turn.turn_id)) return true
+  return roomMembers(sqlite, roomId).some((id) => id !== me && cannotTake(sqlite, id) === null)
+}
+
 /** Why this agent may not take this action in this turn, or null. */
 function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [string, string] | null {
   const routing = z
@@ -141,10 +168,8 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
     if (action.to === turn.agent_id) return ['self', 'You can’t send this to yourself.']
     if (!roomMembers(sqlite, turn.room_id).includes(action.to))
       return ['not_member', `${action.to} isn’t in this room.`]
-    // It is a member of its own Direct chat, where others may work too.
-    if (!joinsRooms(sqlite, action.to)) return ['not_allowed', NO_HANDOFFS(action.to)]
-    if (!agentAdmits(sqlite, action.to))
-      return ['not_member', `${action.to} can’t take work right now (retired or being removed).`]
+    const cannot = cannotTake(sqlite, action.to)
+    if (cannot) return cannot
   }
   const reviewing =
     exchange?.kind === 'review' &&

@@ -20,6 +20,8 @@ const publicRoutes = new Set([
 const SHARE_PATH = /^\/s\/[A-Za-z0-9_-]{1,64}(?:\/media\/\d{1,4})?$/
 /** PLAN 11.1d: an outside app's webhook call; its Standard Webhooks signature is what authenticates it. */
 export const HOOK_PATH = /^\/hooks\/trg_[a-f0-9]{24}$/
+/** RT.U3-16: the app asks how its work is doing, signed the same way. */
+export const HOOK_WORK_PATH = /^\/hooks\/trg_[a-f0-9]{24}\/work\/[A-Za-z0-9_-]{1,64}$/
 
 export function registerRemoteGuard(
   app: FastifyInstance,
@@ -46,6 +48,7 @@ export function registerRemoteGuard(
       publicRoutes.has(`${request.method} ${path}`) ||
       (request.method === 'GET' && SHARE_PATH.test(path)) ||
       (request.method === 'POST' && HOOK_PATH.test(path)) ||
+      (request.method === 'GET' && HOOK_WORK_PATH.test(path)) ||
       (request.method === 'GET' && (assets.has(path) || isAppPath(path)))
     )
       return

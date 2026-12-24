@@ -95,4 +95,9 @@ export const scoreToolCases = [
     { level: 'off', digest: 'a'.repeat(64) },
     { level: 'run', digest: 'a'.repeat(64) },
   ],
+  [
+    'RunMcpToolsRequestSchema',
+    { tools: [{ name: 'search', digest: 'a'.repeat(64) }], password: 'made-up' },
+    { tools: [], password: 'made-up' },
+  ],
 ] as const

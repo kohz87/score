@@ -106,6 +106,26 @@ export function exchangeHarness() {
       )
       db.sqlite.prepare('UPDATE jobs SET holder_agent_id = ? WHERE id = ?').run(agentId, job())
     },
+    /** The same in another chat, into its own thread. */
+    askIn(roomId: string, agentId: string, id: string) {
+      const now = tick()
+      storeMessage(
+        db.sqlite,
+        {
+          ...{ id, roomId, author: { kind: 'you' }, to: [agentId], refs: [], streaming: false },
+          ...{ parts: [{ kind: 'text', text: id }], createdAt: now },
+        },
+        now,
+      )
+      reserveMessageRun(
+        db.sqlite,
+        {
+          ...{ parentMessageId: id, roomId, agentId, chainId: id, hop: 0, input: id },
+          agents: [agentId],
+        },
+        now,
+      )
+    },
     /** Starts the oldest queued turn of an agent (or the one named): a fresh capability, then admission. */
     start(agentId: string, turnId?: string): Running {
       const row = MessageRunSchema.parse(

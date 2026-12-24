@@ -29,6 +29,11 @@ test('a server is made, listed, changed and removed, and its id is not used agai
     ['POST', '/example/test', {}],
     ['PUT', '/example/agents', { agentIds: [] }],
     ['PUT', '/example/tools/search', level],
+    [
+      'PUT',
+      '/example/tools',
+      { tools: [{ name: 'search', digest: 'a'.repeat(64) }], password: PASSWORD },
+    ],
   ] as const)
     expect(refusal(await request(method, url, payload)), url).toEqual([404, 'not_found'])
 })
@@ -43,6 +48,7 @@ test('every write needs the paired browser, and a repeated one is done once', as
     ['POST', '/example/test', {}],
     ['PUT', '/example/agents', { agentIds: [] }],
     ['PUT', '/example/tools/search', { level: 'off', digest }],
+    ['PUT', '/example/tools', { tools: [{ name: 'search', digest }], password: PASSWORD }],
   ] as [Method, string, object?][])
     expect(refusal(await w.request(method, url, payload, { cookie: '' })), url).toEqual([
       401,

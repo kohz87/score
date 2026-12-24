@@ -1,6 +1,7 @@
 import fc from 'fast-check'
 import { linkSync } from 'node:fs'
 import { dirname } from 'node:path'
+import type { Duplex } from 'node:stream'
 import { setTimeout as realWait } from 'node:timers/promises'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import { createFakeBrowser, type FakeBrowser } from '../../src/desks/browser/fake-browser.ts'
@@ -13,7 +14,7 @@ import { closeAll, copyOf, engineSuite } from '../score/engine-helpers.ts'
 import { openRun } from '../score/gate-helpers.ts'
 import { clickAt, placeOf, typed } from '../score/r6-helpers.ts'
 import { SHORT } from './browser/helpers.ts'
-import { madeUpWorld, realSocket, shortFolder } from './made-up.ts'
+import { madeUpWorld, realSocket, refusedLine, shortFolder } from './made-up.ts'
 
 // R6-8b, R6-8c: the story of an agent and a person at real desks (made-up boxes and browsers), joined as the server joins
 // them, with a Stop, a crash of the browser, a restart of Score or a take-over in the middle of any call.
@@ -64,10 +65,12 @@ async function story(calls: Call[]) {
   /** Browsers a person drives now. */
   const held = new Set<FakeBrowser>()
   const boxAt = (path: string) => started.findLast(({ box }) => dirname(box) === dirname(dirname(path)))! // prettier-ignore
-  const browserAt = (path: string) => {
+  /** A line to the box; null when nobody is there any more, as at a real socket. Score may ask only when it can't know. */
+  const lineTo = <T extends Duplex>(path: string, made: (browser: FakeBrowser) => T): T => {
     const box = boxAt(path)
-    if (!world.lives(box)) wrong.push('a line to a box that is gone')
-    return browserIn(box)
+    if (world.lives(box)) return made(browserIn(box))
+    if (server.joined.keeper.pathsOf(box.desk) === null) wrong.push('a line to a box that is gone')
+    return refusedLine() as unknown as T
   }
   const browserIn = (box: (typeof started)[number]) => {
     let fake = browsers.get(box)
@@ -102,8 +105,8 @@ async function story(calls: Call[]) {
         listen: (_id, path) => Promise.resolve(linkSync(socket.path, path)),
         close: () => Promise.resolve(),
       }),
-      connect: (path) => browserAt(path).connect(),
-      viewer: { connect: (path) => connectFakeScreen(browserAt(path)), clock: clock.now },
+      connect: (path) => lineTo(path, (browser) => browser.connect()),
+      viewer: { connect: (path) => lineTo(path, connectFakeScreen), clock: clock.now },
       onError: (error) => errors.push(error),
     })
     const agents = browserWorld({

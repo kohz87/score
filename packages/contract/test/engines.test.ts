@@ -32,9 +32,11 @@ test('a personal program is offered and works like Codex, with more of the plan 
     expect(RequestedCodingRuntimeSchema.options).toContain(runtime)
     expect(EngineSchema.options).toContain(runtime)
     expect(ChangeableEngineSchema.options).not.toContain(runtime)
-    // Antigravity takes no steps of jobs: it can leave work behind that it scheduled itself.
+    // It works for the person only: nothing from outside starts it. Antigravity takes no steps of jobs either: it can leave
+    // work behind that it scheduled itself.
     expect(ENGINE_CAPABILITIES[runtime]).toEqual({
       ...ENGINE_CAPABILITIES.codex,
+      outside: false,
       ...(runtime === 'antigravity' && { worker: false }),
     })
     expect(defaultQuotaFloor(runtime)).toBe(20)
@@ -47,7 +49,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
   const { apiCost, ownProviders, rewind, rooms, lead, worker, approvals, ...more } =
     ENGINE_CAPABILITIES.score
   // RT.R4-9.
-  const { compact, memory, skills, subagents, tasks, schedules, screen, ...rest } = more
+  const { compact, memory, skills, subagents, tasks, schedules, screen, outside, ...rest } = more
   expect({ compact, memory, skills, subagents }).toEqual({
     compact: true,
     memory: true,
@@ -61,7 +63,10 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
     approvals: true,
   })
   // `screen` with RT.R6-8.
-  expect({ tasks, schedules, screen }).toEqual({ tasks: true, schedules: true, screen: true })
+  expect({ tasks, schedules, screen, outside }).toEqual({
+    ...{ tasks: true, schedules: true, screen: true },
+    outside: true,
+  })
   expect({ apiCost, ownProviders, rewind }).toEqual({
     apiCost: true,
     ownProviders: true,
@@ -72,6 +77,12 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
   expect(Object.values(rest).every((can) => can === false)).toBe(true)
   expect(ENGINE_CAPABILITIES.codex).toMatchObject({ lead: false, worker: true, rewind: 'fresh' })
   expect(ENGINE_CAPABILITIES.codex).toMatchObject({ tasks: false, schedules: false })
+})
+
+test('work from outside is for every engine but the programs on the person’s own plan (RT.U3-16)', () => {
+  // `originRefusal` stops exactly those when a turn begins: a trigger must not offer what would be refused then.
+  for (const engine of EngineSchema.options)
+    expect(ENGINE_CAPABILITIES[engine].outside, engine).toBe(!isPersonalRuntime(engine))
 })
 
 test('an agent summary keeps a null engine apart from a missing one', () => {

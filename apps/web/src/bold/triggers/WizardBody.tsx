@@ -1,5 +1,5 @@
 import type { TeamChoice } from '../room/team-choice.tsx'
-import { STEPS, type Secret, type Wizard } from './wizard-model.ts'
+import { canReport, STEPS, type AgentChoice, type Secret, type Wizard } from './wizard-model.ts'
 import { WizardMapStep } from './WizardMapStep.tsx'
 import { WizardReportStep } from './WizardReportStep.tsx'
 import { WizardSetupStep } from './WizardSetupStep.tsx'
@@ -12,9 +12,11 @@ export function WizardBody({
   secret,
   appSuggestions,
   teams,
+  agents,
   onChange,
   onClose,
   onCreate,
+  onNext,
   onShowSecret,
   onSecretClose,
   onSave,
@@ -26,9 +28,11 @@ export function WizardBody({
   secret: Secret | null
   appSuggestions: string[]
   teams: TeamChoice
+  agents: AgentChoice
   onChange: (change: Partial<Wizard>) => void
   onClose: () => void
   onCreate: () => void
+  onNext: () => void
   onShowSecret: () => void
   onSecretClose: () => void
   onSave: () => void
@@ -63,9 +67,11 @@ export function WizardBody({
           wizard={wizard}
           appSuggestions={appSuggestions}
           teams={teams}
+          agents={agents}
           onChange={onChange}
           onClose={onClose}
           onCreate={onCreate}
+          onNext={onNext}
         />
       )}
 
@@ -86,7 +92,12 @@ export function WizardBody({
       {wizard.step === 3 && <WizardMapStep wizard={wizard} sample={sample} onChange={onChange} />}
 
       {wizard.step === 4 && (
-        <WizardReportStep wizard={wizard} onChange={onChange} onSave={onSave} />
+        <WizardReportStep
+          wizard={wizard}
+          reports={canReport(wizard, agents)}
+          onChange={onChange}
+          onSave={onSave}
+        />
       )}
 
       {wizard.problem && wizard.step !== 3 && wizard.step !== 4 && (

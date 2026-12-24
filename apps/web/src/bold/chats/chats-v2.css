@@ -1,6 +1,8 @@
 /* RT.U1-8 room head and one column (prototype: chat.js, style.css). Sizes come from space.css. */
 [data-ui='bold'] .bold-room-head {
   display: flex;
+  /* A full column takes its room from the messages, never from the head: a squeezed head lies over the job line. */
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--s3);

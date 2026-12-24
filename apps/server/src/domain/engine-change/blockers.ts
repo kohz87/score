@@ -173,7 +173,7 @@ export function blockersOf(sqlite: DatabaseSync, agentId: string, to: Target): B
         agentId,
       ),
     )
-  // One that is off asks for its agents again before it is turned on. A trigger names only a room, whose lead is asked above.
+  // One that is off asks for its agents again before it is turned on. A trigger that names a team is asked about above, through its lead.
   if (!can.schedules)
     all.push(
       ...named(

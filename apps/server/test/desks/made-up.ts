@@ -1,7 +1,8 @@
 import { linkSync, mkdirSync, mkdtempSync, realpathSync, writeFileSync } from 'node:fs'
-import { createServer } from 'node:net'
+import { createServer, type Socket } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { Duplex } from 'node:stream'
 import { createDesks, type DesksDeps } from '../../src/desks/desks.ts'
 import type { DeskRow, DeskStore } from '../../src/desks/desk-store.ts'
 import { localPrograms } from '../../src/runtimes/confine/open-bound.ts'
@@ -37,6 +38,13 @@ export async function realSocket(folder: string) {
 }
 
 export const shortFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'd-')))
+
+/** What connecting to a socket gives that nobody listens at any more. */
+export function refusedLine(): Socket {
+  const line = new Duplex({ read: () => undefined, write: (_chunk, _encoding, done) => done() })
+  line.destroy(Object.assign(new Error('connect ECONNREFUSED'), { code: 'ECONNREFUSED' }))
+  return line as Socket
+}
 
 interface Started {
   desk: string

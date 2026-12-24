@@ -2,7 +2,12 @@ import { ExchangeActionSchema, type ExchangeAction } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
-import { answersQuestion, stageAction, turnById } from '../../../domain/exchanges/actions.ts'
+import {
+  answersQuestion,
+  routesWork,
+  stageAction,
+  turnById,
+} from '../../../domain/exchanges/actions.ts'
 import { joinsRooms } from '../../../domain/room-agents.ts'
 import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool } from '../tool-specs.ts'
@@ -94,14 +99,14 @@ export const handOffRight = (
 ): GateFacts['own'] =>
   TOOLS.has(name) ? (actingTurn(sqlite, agentId, null) ? 'allowed' : 'not_allowed') : null
 
-/** The tools of this turn. `score_reply` and the words about it are there only when the turn has a question to answer. */
+/** The tools of this turn; none when there is nobody to hand work to. `score_reply` and the words about it are there only when the turn has a question to answer. */
 export function handOffSpecs(
   sqlite: DatabaseSync,
   { agentId, runId }: { agentId: string; runId: string },
 ): OwnTool[] {
   const turnId = actingTurn(sqlite, agentId, runId)
   const turn = turnId === null ? null : turnById(sqlite, turnId)
-  if (!turn) return []
+  if (!turn || !routesWork(sqlite, turn)) return []
   const reply = answersQuestion(sqlite, turn)
   return [...TOOLS.values()]
     .filter(({ action }) => reply || action !== 'reply')

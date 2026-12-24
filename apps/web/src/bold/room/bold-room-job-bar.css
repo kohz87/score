@@ -111,6 +111,19 @@
   font-weight: 600;
 }
 
+/* Opened, the waiting calls scroll in a box of their own: 25 of them must not push out the chat and its message box. */
+[data-ui='bold'] .bold-next-up-all {
+  max-height: 24dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-next-up-more {
+  align-self: start;
+  min-height: 32px;
+  padding: var(--s1) 0;
+}
+
 [data-ui='bold'] .bold-next-up-error {
   margin: var(--s2) 0 0;
 }

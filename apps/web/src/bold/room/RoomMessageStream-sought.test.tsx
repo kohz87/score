@@ -15,12 +15,12 @@ const nth = (n: number) =>
     createdAt: new Date(Date.UTC(2026, 0, 1) + n * 1000).toISOString(),
   })
 
-function Linked({ to }: { to: string }) {
+function Linked({ to, topic = null }: { to: string; topic?: string | null }) {
   const [seek, setSeek] = useState<string | null>(to)
   return (
     <div className="stream">
       <RoomMessageStream
-        {...{ roomId: 'room-1', jobs, agents: [], showDeleted: false, seek }}
+        {...{ roomId: 'room-1', jobs, agents: [], showDeleted: false, seek, focusTopic: topic }}
         onSeeked={() => setSeek(null)}
       />
     </div>
@@ -53,4 +53,32 @@ test('an old message opened by a link stays after it was shown, and hears of its
   const data = { roomId: 'room-1', messageId: 'n70', parts: [{ kind: 'text', text: 'Changed.' }] }
   act(() => live.emit({ seq: 2, type: 'message.updated', data }))
   expect(screen.getByText('Changed.')).toBeDefined()
+})
+
+test('a link to a message in a topic shows the message, and doesn’t go on to the start of the topic', async () => {
+  stubLiveStream()
+  const other = vi.mocked(fetch).getMockImplementation()!
+  const topic = jobs[1]!.id
+  vi.mocked(fetch).mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input), 'http://x')
+    if (url.pathname !== '/api/rooms/room-1/messages') return other(input, init)
+    const items = [2, 1].map((n) => ({ ...nth(n), jobId: topic }))
+    return Promise.resolve(jsonResponse({ asOfSeq: 1, items, nextCursor: null, jobId: null }))
+  })
+  const went: string[] = []
+  const before = Element.prototype.scrollIntoView
+  Element.prototype.scrollIntoView = function (this: Element) {
+    went.push(this.id)
+  }
+  try {
+    renderInRoom(<Linked to="n2" topic={topic} />)
+    await waitFor(() =>
+      expect(document.getElementById('message-n2')?.className).toContain('bold-message-hit'),
+    )
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+    expect(document.getElementById(`topic-${topic}`)).not.toBeNull()
+    expect(went).toEqual(['message-n2'])
+  } finally {
+    Element.prototype.scrollIntoView = before
+  }
 })
