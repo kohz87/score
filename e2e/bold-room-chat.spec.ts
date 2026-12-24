@@ -203,14 +203,18 @@ test('a Markdown reply renders with a copyable code block, tool cards and a thin
   await expect(block.getByRole('button', { name: 'Copy ts code' })).toHaveText('Copied')
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('const pageSize = 25')
 
-  // The tool call and the reasoning are collapsed cards on the finished reply.
+  // The tool call and the reasoning are folded under one line on the finished reply, and each is folded in there.
+  const run = reply.getByRole('button', { name: /done · 1 step$/ })
+  await expect(run).toHaveAttribute('aria-expanded', 'false')
+  await expect(reply.locator('details.chat-tool')).toBeHidden()
+  await run.click()
   const tool = reply.locator('details.chat-tool')
   await expect(tool).toHaveCount(1)
   await expect(tool).not.toHaveAttribute('open', '')
   await tool.locator('summary').click()
   await expect(tool.getByLabel('Result')).toHaveText('3 checks passed')
   const thinking = reply.locator('details.chat-thinking')
-  await expect(thinking.locator('summary')).toHaveText('Thought process')
+  await expect(thinking.locator('summary')).toContainText('Thought')
   await expect(thinking).not.toHaveAttribute('open', '')
 })
 

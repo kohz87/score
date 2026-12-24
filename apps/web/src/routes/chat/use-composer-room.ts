@@ -1,10 +1,9 @@
 import type { AgentSummary } from '@score/contract'
 import { skipToken, useQuery, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
-import { apiFetch } from '../../data/api.ts'
-import { newId } from '../../data/ids.ts'
 import type { Notice, Snapshot } from './composer-types.ts'
 import { messagesQuery } from './queries.ts'
+import { stopReplies as stopThese } from './stop-replies.ts'
 
 export function useComposerRoom({
   roomId,
@@ -38,13 +37,9 @@ export function useComposerRoom({
   async function stopReplies() {
     setStopping(true)
     try {
-      await Promise.all(
-        writing.map((item) =>
-          apiFetch(
-            `rooms/${encodeURIComponent(roomId)}/messages/${encodeURIComponent(item.id)}/stop`,
-            { method: 'POST', headers: { 'Idempotency-Key': newId() }, body: '{}' },
-          ),
-        ),
+      await stopThese(
+        roomId,
+        writing.map(({ id }) => id),
       )
     } catch {
       setNotice({ kind: 'error', text: 'Couldn’t stop the reply. It may have just finished.' })

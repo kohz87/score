@@ -1,27 +1,33 @@
 /* The canvas of a board, its cards, its connections and what a card asks (RT.U2-4), from the prototype's `.bcanvas`,
    `.bitem` and `.bby`. */
-[data-ui='bold'] .board-cols {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-}
-
 [data-ui='bold'] .board-work {
   position: relative;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-[data-ui='bold'] .board-canvas {
+/* The canvas with the bar over it. What opens from the bar measures itself by it. */
+[data-ui='bold'] .board-stage {
+  position: relative;
   flex: 1;
   min-height: 0;
+  container-type: size;
+}
+
+[data-ui='bold'] .board-canvas {
+  position: absolute;
+  inset: 0;
+  box-sizing: border-box;
+  /* The last cards can be scrolled up past the bar. */
+  padding-bottom: var(--board-below, 0px);
+  scroll-padding-bottom: var(--board-covered, 0px);
   overflow: auto;
   touch-action: pan-x pan-y;
-  background: var(--bg) radial-gradient(var(--line) 1px, transparent 1px) local;
-  background-size: 20px 20px;
+  background: var(--bg);
   /* Shift and the mouse draw a frame here; they mark no text. */
   user-select: none;
 }
@@ -102,7 +108,10 @@
   padding: 10px;
   border-radius: 8px;
   background: var(--board-colour);
-  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+  /* The hairline tells a card from the ground when both have nearly one colour. */
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--ink) 16%, transparent),
+    0 2px 8px rgb(0 0 0 / 25%);
   color: #2a2112;
   font-size: 14px;
   line-height: 1.45;
@@ -120,7 +129,8 @@
 }
 
 [data-ui='bold'] .board-item[data-kind='frame'] {
-  border: 2px dashed var(--line);
+  /* On a plain ground its edge is all there is of a frame. */
+  border: 2px dashed color-mix(in srgb, var(--muted) 75%, var(--bg));
   background: transparent;
   box-shadow: none;
   color: var(--muted);

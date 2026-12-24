@@ -197,6 +197,9 @@ export const protectedClasses = [
   'bold-quota-floor-note',
   // RT.U2-4: two wrote on one card, or it was deleted under one's hands: both texts, and whose stays
   'board-question',
+  // RT.U3-15: over the bar of a board: an agent that needs you, and Stop
+  'board-talk-asks',
+  'board-talk-stop',
   // RT.U3-7: Score's own row above a running app, a version that waits, and what an app may spend on asking a model
   'app-run-row',
   'app-waiting',

@@ -7,11 +7,16 @@ import type {
   BoardChangesResponse,
   BoardSummary,
   BoardUndoResponse,
+  Room,
 } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
+import { assertAgentAdmits } from '../agent-lifecycle.ts'
+import { readRoom } from '../rooms.ts'
 import type { Who } from './apply.ts'
+import { boardChat, renameBoardChats } from './board-chats.ts'
 import {
+  boardRow,
   changeBoard,
   changesSince,
   deleteBoard,
@@ -30,6 +35,8 @@ export interface Boards {
   make(name: string): Promise<BoardSummary>
   rename(boardId: string, name: string): Promise<BoardSummary>
   remove(boardId: string): Promise<void>
+  /** The board's own chat with this agent, made when there is none. */
+  chat(boardId: string, agent: { id: string; name: string }): Promise<{ room: Room; made: boolean }>
   change(
     boardId: string,
     changes: readonly BoardChangeRequest[],
@@ -93,15 +100,24 @@ export function createBoards({ db, ingest }: { db: ScoreDb; ingest: Ingest }): B
         return { value, drafts: upserted(value.id, value.name) }
       }),
     rename: (boardId, name) =>
-      write((sqlite) => {
+      write((sqlite, now) => {
+        const from = boardRow(sqlite, boardId).name
         const value = renameBoard(sqlite, boardId, name)
-        return { value, drafts: upserted(boardId, value.name) }
+        const chats = renameBoardChats(sqlite, boardId, { from, to: value.name }, now)
+        return { value, drafts: [...upserted(boardId, value.name), ...chats] }
       }),
     remove: (boardId) =>
       write((sqlite, now) => ({
         value: undefined,
         drafts: upserted(boardId, deleteBoard(sqlite, boardId, now), true),
       })),
+    chat: (boardId, agent) =>
+      write((sqlite, now) => {
+        const board = boardRow(sqlite, boardId)
+        assertAgentAdmits(sqlite, agent.id)
+        const { roomId, made, drafts } = boardChat(sqlite, board, agent, now)
+        return { value: { room: readRoom(sqlite, roomId, now), made }, drafts }
+      }),
     change: (boardId, changes, by, runId) => draw(boardId, by, () => ({ changes, runId })),
     draw,
     undo: (boardId, changeId, seqs, by) =>

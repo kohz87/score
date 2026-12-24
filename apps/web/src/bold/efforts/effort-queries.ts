@@ -29,13 +29,14 @@ export type RoomEfforts = Omit<ChatEffortsResponse, 'asOfSeq'> & {
 }
 
 /**
- * One chat's efforts, kept live by `effort.changed`. The GET has no `asOfSeq`, so the snapshot is taken as 0: a replayed
+ * One chat's efforts, kept live by `effort.changed`. Null: a chat that isn't made yet has none. The GET has no `asOfSeq`, so the snapshot is taken as 0: a replayed
  * event only sets an agent's effort to what it says, so replaying in order ends on the newest one.
  */
-export function roomEffortsQuery(roomId: string) {
+export function roomEffortsQuery(roomId: string | null) {
   return defineStreamQuery<RoomEfforts>({
     key: ['bold', 'efforts', 'room', roomId],
     async fetch(signal) {
+      if (roomId === null) return { asOfSeq: 0, data: { items: [], notice: null } }
       const { asOfSeq, items } = ChatEffortsResponseSchema.parse(
         await apiFetch(roomPath(roomId), { signal }),
       )
@@ -45,7 +46,7 @@ export function roomEffortsQuery(roomId: string) {
     reduce(data, event) {
       if (event.type !== 'effort.changed') return data
       const change = EffortChangedSchema.parse(event.data)
-      if (change.roomId !== roomId) return data
+      if (roomId === null || change.roomId !== roomId) return data
       const others = data.items.filter((item) => item.agentId !== change.agentId)
       return {
         items:
@@ -59,7 +60,7 @@ export function roomEffortsQuery(roomId: string) {
   })
 }
 
-export function useRoomEfforts(roomId: string) {
+export function useRoomEfforts(roomId: string | null) {
   return useStreamQuery(roomEffortsQuery(roomId)).data ?? { items: [], notice: null }
 }
 

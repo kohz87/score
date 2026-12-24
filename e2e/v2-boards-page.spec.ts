@@ -54,7 +54,7 @@ async function overlaps(page: Page, selector: string) {
   })
 }
 
-const PARTS = '.board-head > *, .board-tools button, .board-percent, .board-canvas, .board-ask'
+const PARTS = '.board-head > *, .board-tools button, .board-percent, .board-canvas'
 
 for (const scheme of ['dark', 'light'] as const)
   for (const size of [
@@ -89,18 +89,13 @@ for (const scheme of ['dark', 'light'] as const)
         // One screen: the canvas goes from edge to edge, and only it scrolls.
         expect(canvas.left).toBeCloseTo(nav, 0)
         expect(canvas.top).toBeCloseTo(tools.bottom, 0)
-        const panel = page.locator('.board-ask')
-        if (size.width > 1180) {
-          const side = await edges(panel)
-          expect(side.width).toBe(250)
-          expect(side.left).toBeCloseTo(canvas.right, 0)
-          expect(side.right).toBeCloseTo(size.width, 0)
-          expect(side.top).toBeCloseTo(canvas.top, 0)
-          expect(side.bottom).toBeCloseTo(canvas.bottom, 0)
-        } else {
-          await expect(panel).toHaveCount(0)
-          expect(canvas.right).toBeCloseTo(size.width, 0)
-        }
+        expect(canvas.right).toBeCloseTo(size.width, 0)
+        // The bar floats in the middle of its lower edge, between the lines of the page and no wider than the message box of Chats.
+        const bar = await edges(page.getByRole('region', { name: 'Ask an agent to draw' }))
+        const lines = canvas.width - 2 * (title.left - nav)
+        expect(bar.width).toBeCloseTo(Math.min(720, lines), 0)
+        expect(bar.left - canvas.left).toBeCloseTo(canvas.right - bar.right, 0)
+        expect(canvas.bottom - bar.bottom).toBeCloseTo(phone ? 8 : 16, 0)
         expect(
           await page.evaluate(() => {
             const { scrollWidth, scrollHeight, clientWidth, clientHeight } =
@@ -219,7 +214,7 @@ test('a double click edits; the question of a conflict is all in sight', async (
   await page.keyboard.type('Mine')
   write(id, 'Theirs')
   await expect(field(page)).toHaveValue('Mine')
-  await page.locator('.board-canvas').click({ position: { x: 700, y: 500 } })
+  await page.locator('.board-canvas').click({ position: { x: 900, y: 150 } })
   const ask = page.getByRole('group', { name: 'lead changed this meanwhile' })
   await expect(ask).toBeVisible()
   if (process.env.BOARD_SHOTS)

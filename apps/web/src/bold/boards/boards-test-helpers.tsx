@@ -11,7 +11,7 @@ import { vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
 import { createStreamClient } from '../../data/stream.ts'
-import { makeJob } from '../room/room-test-utils.tsx'
+import { TestChats } from './bar/board-test-chats.ts'
 import type { TestBoard } from './board-test-server.ts'
 import { BoardsPage } from './BoardsPage.tsx'
 
@@ -38,6 +38,8 @@ export interface Stage {
   held: StoredBoardChange[]
   /** The list of agents, or that of boards, can't be read while it is named here. */
   broken: Set<string>
+  /** The chats of the boards. */
+  chats: TestChats
   tell(type: string, data: unknown): void
   unmount(): void
 }
@@ -51,14 +53,20 @@ export async function openBoards(
     drawers = ['designer'],
     agents = [agent('builder'), agent('designer', '#FF6B8A')],
     broken = new Set<string>(),
+    chats = new TestChats(),
+    waits = {},
   }: {
     path?: string
     drawers?: string[]
     agents?: AgentSummary[]
     broken?: Set<string>
+    chats?: TestChats
+    /** Requests to these paths are answered after this. */
+    waits?: Record<string, Promise<void>>
   } = {},
 ): Promise<Stage> {
   const source = new Source()
+  let seq = 0
   const stage: Stage = {
     ...{
       sent: [],
@@ -68,13 +76,15 @@ export async function openBoards(
       silent: false,
       held: [],
       broken,
+      chats,
       unmount: () => {},
     },
     tell(type, data) {
-      const frame = { seq: 1, ts: '2026-12-23T08:00:00.000Z', type, data }
+      seq += 1
+      const frame = { seq, ts: '2026-12-23T08:00:00.000Z', type, data }
       act(() => {
         source.dispatchEvent(
-          new MessageEvent(type, { data: JSON.stringify(frame), lastEventId: '1' }),
+          new MessageEvent(type, { data: JSON.stringify(frame), lastEventId: String(seq) }),
         )
       })
     },
@@ -84,6 +94,7 @@ export async function openBoards(
       if (stage.silent) stage.held.push(change)
       else stage.tell('board.changed', { boardId: board.id, changes: [change] })
     }
+  chats.tell = stage.tell
   const missing = () =>
     Response.json({ error: { code: 'not_found', message: 'It was deleted.' } }, { status: 404 })
   vi.stubGlobal('fetch', async (input: string, init: RequestInit = {}) => {
@@ -91,8 +102,17 @@ export async function openBoards(
     const method = init.method ?? 'GET'
     const body = init.body ? (JSON.parse(init.body as string) as Record<string, unknown>) : null
     const [, , area, id, rest] = url.pathname.split('/')
+    if (waits[url.pathname]) await waits[url.pathname]
     if (broken.has(url.pathname))
       return Response.json({ error: { code: 'unavailable', message: 'Not now.' } }, { status: 503 })
+    // What is about a board itself is answered at once, as before there were chats.
+    if (area !== 'boards' || rest === 'chats') {
+      const ofChats = await chats.answer(
+        ...([url, method, body, new Headers(init.headers).get('Idempotency-Key')] as const),
+        (id) => boards.find((one) => one.id === id)?.name,
+      )
+      if (ofChats) return ofChats
+    }
     if (area === 'boards') {
       if (stage.cut) throw new TypeError('Failed to fetch')
       const board = boards.find((one) => one.id === id)
@@ -132,18 +152,6 @@ export async function openBoards(
         ...{ postsThisHour: 0, postLimitPerHour: 30 },
       })
     }
-    if (method === 'POST') stage.posts.push({ path: `POST ${url.pathname}`, body })
-    if (rest === 'direct') return Response.json({ asOfSeq: 0, room: null, chats: [] })
-    if (rest === 'chats')
-      return Response.json(makeJob({ id: 'chat-1', roomId: 'direct-designer' }), { status: 201 })
-    if (rest === 'messages')
-      return Response.json({
-        message: {
-          ...{ id: 'message-1', roomId: id, author: { kind: 'you' }, to: ['designer'] },
-          ...{ parts: [], createdAt: '2026-12-23T08:00:00.000Z', streaming: false, refs: [] },
-        },
-        ...{ routedTo: ['designer'], command: null },
-      })
     return missing()
   })
   const client = createStreamClient({

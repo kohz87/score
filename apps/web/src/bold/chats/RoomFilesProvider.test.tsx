@@ -94,6 +94,9 @@ test('a link, a name in code letters, a chip and a step open the file they name'
   const click = async (parts: MessagePart[], name: string) => {
     cleanup()
     show('/b?room=r1', parts)
+    // The steps of a finished reply are folded under their line. The same reply stays open once it was opened.
+    const run = document.querySelector('.chat-step-head[aria-expanded="false"]')
+    if (run) fireEvent.click(run)
     fireEvent.click(screen.getByRole('link', { name }))
     await waitFor(() => expect(place.search).toContain('work='))
     return opened()

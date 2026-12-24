@@ -90,13 +90,20 @@ test.describe('with a finger', () => {
       board.act({ type: 'add', item: testImage({ ...size, image, text: `Stamp ${w}` }) })
     }
     await open(page, board)
-    for (const w of [36, 64, 96, 128]) {
+    for (const [at, w] of [36, 64, 96, 128].entries()) {
       const card = item(page, `Stamp ${w}`)
-      await card.scrollIntoViewIfNeeded()
+      // Clear of the chat bar, and far from the one before: two quick taps near each other are a double tap, which edits.
+      await card.evaluate(
+        (one, top) => {
+          const area = one.closest('.board-canvas')!
+          area.scrollTop += one.getBoundingClientRect().y - area.getBoundingClientRect().y - top
+        },
+        at % 2 ? 240 : 40,
+      )
       await card.tap()
       await expect(page.locator('[data-board-grip]')).toHaveCount(4)
       const more = await middle(page.getByRole('button', { name: 'Card menu' }))
-      const at = (place: { x: number; y: number }) =>
+      const under = (place: { x: number; y: number }) =>
         page.evaluate(({ x, y }) => {
           const one = document.elementFromPoint(x, y)
           const button = one?.closest('button')
@@ -111,10 +118,10 @@ test.describe('with a finger', () => {
         [0, -21],
         [0, 21],
       ] as const)
-        expect(await at({ x: more.x - 8 + dx, y: more.y + dy }), `${w} ${dx} ${dy}`).toBe(
+        expect(await under({ x: more.x - 8 + dx, y: more.y + dy }), `${w} ${dx} ${dy}`).toBe(
           'Card menu',
         )
-      expect(await at(await middle(grip(page, 'se')))).toBe('se')
+      expect(await under(await middle(grip(page, 'se')))).toBe('se')
     }
   })
 

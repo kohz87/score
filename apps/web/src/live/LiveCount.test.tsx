@@ -33,3 +33,15 @@ test('the status line keeps its height when empty and shows tool names in code s
   rerender(<StatusLine line={null} reserve={false} />)
   expect(container.querySelector('.live-status')).toBeNull()
 })
+
+test('a live line reads out what needs the person or ends the work, not every step', () => {
+  const { container, rerender } = render(<StatusLine line="Waiting for your approval" live />)
+  const quiet = () => container.querySelector('[role="status"] > [aria-hidden="true"]') !== null
+  expect(quiet()).toBe(false)
+  for (const line of ['Calling `read_file()`…', 'Thinking…']) {
+    rerender(<StatusLine line={line} live />)
+    expect([line, quiet()]).toEqual([line, true])
+  }
+  rerender(<StatusLine line="Writing the reply…" live />)
+  expect(quiet()).toBe(false)
+})

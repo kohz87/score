@@ -10,8 +10,8 @@ import { CodeFoldContext } from './use-code-fold.ts'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
-import type { Expansion, ToolPart } from './message-item-types.ts'
-import type { StepPlace } from './step-model.ts'
+import type { ToolPart } from './message-item-types.ts'
+import { Thought } from './Thought.tsx'
 import { isNotProcessedNotice, MODEL_DIDNT_ANSWER, runEnding } from './stall.ts'
 
 // A part keeps its component state (an open card, a code block's "Copied") when the final parts arrive with another kind
@@ -23,38 +23,24 @@ export function partKey(parts: MessagePart[], index: number) {
   return `${kind}-${ordinal}`
 }
 
-/** A thought is over once anything follows it, a card that waits for the person included. */
-function Thinking({ text, streaming }: { text: string; streaming: boolean }) {
-  return (
-    <details className="chat-card chat-thinking">
-      <summary>{streaming ? 'Thinking…' : 'Thought process'}</summary>
-      <p>{text}</p>
-    </details>
-  )
-}
-
 export function Part({
   part,
   agents,
   message,
-  expansion,
   authorName,
   readOnly,
   nested,
   bold,
   previous,
   approvalPointerIds,
-  place,
 }: {
   part: MessagePart
   nested: ToolPart[]
-  place?: StepPlace | undefined
   /** The message is of an earlier version of the chat. */
   previous: boolean
   approvalPointerIds?: ReadonlySet<string> | undefined
   agents: AgentSummary[]
   message: Message
-  expansion: Expansion
   authorName: string
   readOnly: boolean
   bold: boolean
@@ -63,6 +49,7 @@ export function Part({
   const jobId = message.jobId ?? null
   const typed = useTypedPlace(message, part, authorName)
   const index = message.parts.indexOf(part)
+  // Null for a part that isn't the message's own; a thought or a step always is.
   const codeAt = index < 0 ? null : `${message.id}/${partKey(message.parts, index)}`
   // The same functions from one drawing to the next: a link that is new each time would lose the focus.
   const open = useMemo<Pick<WorkspaceLinkContext, 'linkFor' | 'prepare'>>(
@@ -121,10 +108,9 @@ export function Part({
       return (
         <ToolCard
           part={part}
-          expansion={expansion}
+          at={codeAt!}
           live={message.streaming}
           nested={nested}
-          place={place}
           agent={
             message.author.kind === 'agent'
               ? agents.find((item) => item.id === (message.author as { agentId: string }).agentId)
@@ -134,7 +120,11 @@ export function Part({
       )
     case 'thinking':
       return (
-        <Thinking text={part.text} streaming={message.streaming && message.parts.at(-1) === part} />
+        <Thought
+          at={codeAt!}
+          text={part.text}
+          thinking={message.streaming && message.parts.at(-1) === part}
+        />
       )
     case 'tools':
       return <div className="chat-compact chat-tools">{part.summary}</div>
