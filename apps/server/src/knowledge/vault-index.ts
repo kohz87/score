@@ -5,7 +5,7 @@ import { buildNoteIndex, parseWikilinks, resolveLink } from './links.ts'
 import { authorToColumn, hashContent, MAX_NOTE_BYTES, noteTitle, parseNote } from './note.ts'
 import { forIndex } from './note-images.ts'
 import { isDocumentPath } from './doc-types.ts'
-import { isMemory } from './memory/places.ts'
+import { isAway, isMemory, unreachable } from './memory/places.ts'
 import { markGone } from './memory/versions.ts'
 import { CarriedRights } from './rights.ts'
 import {
@@ -51,8 +51,9 @@ export const indexMethods = {
     author: KnowledgeAuthor | null,
   ): void {
     // A key that somebody put into a memory from outside of Score is in the file only.
-    const raw = isMemory(rel) ? redactKeys(text) : text
-    if (isMemory(rel)) this.keepMemory(sqlite, rel, file.hash, raw, author ?? 'outside')
+    const memory = isMemory(sqlite, rel)
+    const raw = memory ? redactKeys(text) : text
+    if (memory) this.keepMemory(sqlite, rel, file.hash, raw, author ?? 'outside')
     const parsed = parseNote(raw)
     const title = noteTitle(rel, parsed.frontmatter, parsed.body)
     const existing = this.noteRow(sqlite, rel)
@@ -144,7 +145,7 @@ export const indexMethods = {
   },
 
   remove(this: VaultRuntime, sqlite: DatabaseSync, rel: string): void {
-    if (isMemory(rel)) markGone(sqlite, rel, new Date(this.now()).toISOString())
+    markGone(sqlite, rel, new Date(this.now()).toISOString())
     const existing = this.noteRow(sqlite, rel)
     if (!existing) return
     sqlite.prepare('DELETE FROM knowledge_fts WHERE rowid = ?').run(existing.id)
@@ -252,7 +253,8 @@ export const indexMethods = {
    * With `announce`, each change is published as made by "outside" (an edit Score did not make).
    */
   async scan(this: VaultRuntime, announce: boolean, verifyAll = false): Promise<string[]> {
-    if (this.closed) return []
+    // A disk that isn't there says nothing about the notes on it.
+    if (this.closed || isAway(this.options.db.sqlite, this.root)) return []
     // Paths the watcher reported are hashed even when (mtime, size) look unchanged: an edit can keep both.
     const dirty = this.dirty
     this.dirty = new Set()
@@ -361,6 +363,7 @@ export const indexMethods = {
   /** Drops the index and rebuilds it from the files (it is disposable). */
   rebuild(this: VaultRuntime): Promise<void> {
     return this.serial(async () => {
+      if (isAway(this.options.db.sqlite, this.root)) throw unreachable()
       this.options.db.tx((sqlite) => {
         sqlite.exec(
           'DELETE FROM knowledge_fts; DELETE FROM knowledge_tags; DELETE FROM knowledge_links; DELETE FROM knowledge_notes; DELETE FROM knowledge_doc_fts; DELETE FROM knowledge_documents;',

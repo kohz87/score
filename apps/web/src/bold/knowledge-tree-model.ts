@@ -1,6 +1,6 @@
 import type { KnowledgeNoteSummary, KnowledgeTree } from '@score/contract'
 import { baseName, folderOf } from '../routes/knowledge/knowledge-paths.ts'
-import { isMemory, MEMORY } from '../routes/knowledge/memory/memory-places.ts'
+import { isMemory, isMemoryRoot, MEMORY } from '../routes/knowledge/memory/memory-places.ts'
 
 // The tree of the Knowledge page as flat rows, the way a screen reader and the arrow keys walk through it.
 
@@ -22,7 +22,7 @@ const byName = (a: string, b: string) =>
 
 /** What agents remember stands last (contract §12, Memory). */
 const compareFolders = (a: string, b: string) =>
-  Number(isMemory(a)) - Number(isMemory(b)) || byName(a, b)
+  Number(isMemoryRoot(a)) - Number(isMemoryRoot(b)) || byName(a, b)
 
 /** `a/b/c` lies in `a/b` and `a`. */
 export function foldersAbove(path: string): string[] {
@@ -138,7 +138,7 @@ export const placeIn = (folder: string, path: string): string => {
 /** The note that is open when nobody chose one: the newest, one of an agent's memory only when there is no other. */
 export function newestNote(tree: KnowledgeTree): string | null {
   let newest: KnowledgeNoteSummary | null = null
-  const shared = tree.notes.filter((note) => !isMemory(note.path))
+  const shared = tree.notes.filter((note) => !isMemory(tree, note.path))
   for (const note of shared.length > 0 ? shared : tree.notes)
     if (!newest || Date.parse(note.mtime) > Date.parse(newest.mtime)) newest = note
   return newest?.path ?? null

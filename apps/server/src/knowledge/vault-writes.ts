@@ -6,8 +6,7 @@ import type {
   KnowledgeHistoryStatus,
   KnowledgeWriteRequest,
 } from '@score/contract'
-import { isMemory } from './memory/places.ts'
-import { dropVersions, versionText } from './memory/versions.ts'
+import { dropVersions } from './memory/versions.ts'
 import { buildNoteIndex, rewriteLinks } from './links.ts'
 import {
   etagOf,
@@ -34,6 +33,8 @@ export interface SaveNote {
   current: string | null
   author: KnowledgeAuthor
   assertStill?: (() => void) | undefined
+  /** For a memory: a version of its own, also right after another save of the same person. */
+  apart?: boolean
 }
 
 export const writeMethods = {
@@ -90,11 +91,14 @@ export const writeMethods = {
     author: KnowledgeAuthor,
     amendNote?: string,
   ): Promise<HistoryOutcome> {
-    // Memory has its versions in Score's own database (`memory/versions.ts`).
-    const shared = paths.filter((path) => !isMemory(path))
-    if (shared.length === 0) return historyOutcome('committed')
-    if (!this.git.available) return historyOutcome('git_unavailable')
+    // Memory has its versions in Score's own database (`memory/versions.ts`). Git only goes on with a note it had before.
+    const memory = paths.filter((path) => this.inMemory(path))
+    if (!this.git.available)
+      return historyOutcome(memory.length === paths.length ? 'committed' : 'git_unavailable')
     try {
+      const tracked = await this.git.trackedOf(memory)
+      const shared = paths.filter((path) => !memory.includes(path) || tracked.has(path))
+      if (shared.length === 0) return historyOutcome('committed')
       const ignored = await this.git.ignoredUntracked(shared)
       const rest = shared.filter((path) => !ignored.has(path))
       if (rest.length === 0) return historyOutcome('not_versioned')
@@ -121,7 +125,7 @@ export const writeMethods = {
     this: VaultRuntime,
     rel: string,
   ): Promise<{ versioned: boolean; history: KnowledgeHistoryStatus }> {
-    if (isMemory(rel)) return { versioned: true, history: 'unchanged' }
+    if (this.inMemory(rel)) return { versioned: true, history: 'unchanged' }
     if (!this.git.available) return { versioned: false, history: 'git_unavailable' }
     if ((await this.git.ignoredUntracked([rel])).has(rel))
       return { versioned: false, history: 'not_versioned' }
@@ -181,14 +185,15 @@ export const writeMethods = {
    */
   async save(
     this: VaultRuntime,
-    { rel, content, current, author, assertStill }: SaveNote,
+    { rel, content, current, author, assertStill, apart = false }: SaveNote,
     /** For a memory: the run that writes it. */
     runId: string | null,
   ): Promise<{ etag: string; path: string } & HistoryOutcome> {
-    const memory = isMemory(rel)
+    const memory = this.inMemory(rel)
     const currentHash = current === null ? null : hashContent(current)
     if (memory) {
       this.assertMemory(rel, current, content, author)
+      if (current !== null) await this.completeHistory(rel)
       if (current !== null)
         this.options.db.tx((sqlite) =>
           this.keepMemory(sqlite, rel, currentHash!, current, 'outside'),
@@ -201,7 +206,7 @@ export const writeMethods = {
     await this.atomicWrite(abs, content, { hash: currentHash, assertStill }, memory)
     const words = `${current === null ? 'Create' : 'Update'} ${rel}`
     const history = await this.commit([rel], words, author, rel)
-    this.writing = { rel, runId }
+    this.writing = { rel, runId, apart }
     try {
       await this.indexFile(rel, author)
     } finally {
@@ -348,7 +353,7 @@ export const writeMethods = {
     author: KnowledgeAuthor = 'you',
   ): Promise<void> {
     const rel = parseNotePath(input)
-    if (isMemory(rel)) return void (await this.forgetNote(rel))
+    if (this.inMemory(rel)) return this.forgetNote(rel)
     return this.serial(async () => {
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
@@ -373,17 +378,15 @@ export const writeMethods = {
   ): Promise<{ etag: string; path: string }> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
-      const raw = isMemory(rel)
-        ? this.options.db.read((sqlite) => versionText(sqlite, rel, commit))
-        : await this.git.version(rel, commit)
+      const raw = await this.rawVersion(rel, commit)
       if (raw === null) throw new HttpError(404, 'not_found', 'Couldn’t find that version.')
       if (Buffer.byteLength(raw) > MAX_NOTE_BYTES)
         throw new HttpError(413, 'payload_too_large', 'That version is too large.')
       const { abs: now, stat } = await this.lookup(rel.split('/'))
       if (stat && !stat.isFile()) throw new HttpError(400, 'not_a_note', 'That isn’t a note.')
-      if (isMemory(rel)) {
+      if (this.inMemory(rel)) {
         const current = stat ? await this.readRaw(now, stat) : null
-        return this.save({ rel, content: raw, current, author }, null)
+        return this.save({ rel, content: raw, current, author, apart: true }, null)
       }
       await this.commitOutside()
       const abs = await this.prepareParent(rel)

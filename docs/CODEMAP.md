@@ -302,6 +302,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in; `NeedsConnectors.test.tsx`.
+- `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
 - `apps/web/src/bold/needs/use-needs-panel.ts` — whether it is open, for this page; `?needs` (from /b/needs-you) opens it.
@@ -1134,7 +1135,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/knowledge/NoteTitle.tsx` — the title of the open note or file, under its folder.
 - `apps/web/src/routes/knowledge/KnowledgeSide.tsx` — the right column, or a sheet where the page has no room for one.
 - `apps/web/src/routes/knowledge/PropertiesCard.tsx` — Folder, Tags, Agents may (or the rows of a memory note) and Changed, for a note and a file.
-- `apps/web/src/routes/knowledge/memory/` — what agents remember, in Knowledge (RT.U2-13): `memory-places.ts` (whose folder a path is, what a move across the border means, the names), `memory-queries.ts`, `MemorySide.tsx` (the first card beside a note) with `MemoryFill.tsx` (the bar) and `MemorySuggestions.tsx` (what waits after the web), `MemoryProperties.tsx`, `MemoryAdd.tsx` (the line under the note), `MemoryDialogs.tsx` (forget; a move that changes who sees it).
+- `apps/web/src/routes/knowledge/memory/` — what agents remember, in Knowledge (RT.U2-13): `memory-places.ts` (whose folder a path is, what a move across the border means, the names), `memory-queries.ts`, `MemorySide.tsx` (the first card beside a note) with `MemoryFill.tsx` (the bar), `MemoryGone.tsx` (notes another program took away) and `MemorySuggestions.tsx` (what waits after the web), `MemoryProperties.tsx`, `MemoryAdd.tsx` (the line under the note), `MemoryDialogs.tsx` (forget a note or a line; a move that changes who sees it; what Git keeps).
 - `apps/web/src/routes/knowledge/TagField.tsx` — a note's tags: add with suggestions, remove, show the others.
 - `apps/web/src/routes/knowledge/save-note-text.ts` — a save that goes over changed properties, never over changed text.
 - `apps/web/src/routes/knowledge/NoteFold.tsx` — a right-column card that opens on its title.
@@ -1454,7 +1455,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/` — workspace roots, git, policy, per-agent workspaces, and workspace file access, reads and mutations.
 - `apps/server/migrations/` — forward-only numbered SQL migrations.
 - `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
-- `apps/server/migrations/0148_memory_in_knowledge.sql` — whose folder in Memory, its versions, suggestions and what is still to be forgotten (RT.U2-13).
+- `apps/server/migrations/0148_memory_in_knowledge.sql` — whose folder in Memory, its versions, suggestions, what is still to be forgotten, and the agents whose old folder nobody looked at yet (RT.U2-13).
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
 - `apps/server/migrations/0128_tool_results.sql` — the longer text of a step’s result.
@@ -1629,7 +1630,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
 - `apps/server/src/http/agent-skills.ts` — an agent's skill routes and the Hermes hub search.
 - `apps/server/src/http/agent-memory.ts` — an agent's memory routes: Hermes' list, and the folder of the others (what is read, a fact, a suggestion).
-- `apps/server/src/http/knowledge-memory.ts` — forgetting a note and when it is read.
+- `apps/server/src/http/knowledge-memory.ts` — forgetting a note or a line, what is kept of it, and when it is read.
 - `apps/server/src/http/agent-tab-support.ts` — the guard, receipts and announcement the agent tab routes share.
 - `apps/server/src/http/agent-engine.ts` — preview and change routes.
 - `apps/server/src/http/skills.ts` — the team's skill routes.
@@ -1989,7 +1990,7 @@ likely to be the entry point for a change.
 - `apps/server/src/knowledge/rights.ts` — what agents may do with one note or file: kept, carried along, cleared.
 - `apps/server/src/knowledge/hidden-notes.ts` — what is left of lists, notes and links for who may not see everything.
 - `apps/server/src/knowledge/memory-notes.ts` — a compaction's summary as a note of the agent.
-- `apps/server/src/knowledge/memory/` — what agents remember, `Memory/<agent>/` (RT.U2-13): `places.ts` (whose folder; SQL on `memory_folders`), `agent-memory.ts` (the way in for prompts, tools and the page), `plan.ts` (what stands in every prompt, counted), `read-folder.ts` (the files as they are now), `lines.ts` (what a fact is), `known-facts.ts`, `vault-memory.ts` (every write), `versions.ts` (history without Git; SQL on `memory_versions`), `vault-history.ts` (where that meets Git), `vault-forget.ts` and `git-purge.ts` (a text goes for good), `suggestions.ts` (what waits after the web; SQL on `memory_suggestions`), `vault-rows.ts` (rows become lines).
+- `apps/server/src/knowledge/memory/` — what agents remember, `Memory/<agent>/` (RT.U2-13): `places.ts` (whose folder; SQL on `memory_folders` and `memory_old_agents`), `old-folder.ts` (whether a folder of before holds only Score's summaries), `agent-memory.ts` (the way in for prompts, tools and the page), `plan.ts` (what stands in every prompt, counted), `read-folder.ts` (the files as they are now), `lines.ts` (what a fact is), `known-facts.ts`, `vault-memory.ts` (every write), `versions.ts` (history without Git; SQL on `memory_versions`), `vault-history.ts` (where that meets Git), `git-look.ts` (all that memory asks of Git, which it never changes), `vault-forget.ts` (a text goes for good), `suggestions.ts` (what waits after the web; SQL on `memory_suggestions`), `vault-rows.ts` (rows become lines).
 - `apps/server/src/http/knowledge-viewer.ts` — who reads Knowledge over HTTP: a paired browser, or only what agents see.
 - `apps/server/src/runtimes/coding/coding-socket.ts` — public coding-socket import path and re-export facade.
 - `apps/server/src/runtimes/coding/coding-socket-types.ts` — supervisor wire-protocol constants, frame schema, limits and public socket types.
@@ -2148,7 +2149,7 @@ likely to be the entry point for a change.
 - `apps/server/test/no-lead-turn-limit-migration.test.ts` — migration 0122: which lead-turn limits a run that goes on keeps.
 - `apps/server/test/no-turn-limit-migration.test.ts` — migration 0121: which turn limits an older job keeps.
 - `apps/server/test/knowledge-tree-migration.test.ts` — migration 0144: an older database’s texts stay findable, also by folder and tag.
-- `apps/server/test/memory-migration.test.ts` — migration 0148: a folder for each agent of now, and the old notes wait untouched.
+- `apps/server/test/memory-migration.test.ts` — migration 0148: the agents of now wait for a look at their folder, and the old notes wait untouched.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
@@ -2156,7 +2157,7 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/asked-together.property.test.ts` — several asked in one turn: any order of ends, caps, Stop, a lead that is gone.
 - `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold, and every 30 seconds; a deleted chat.
 - `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
-- `apps/server/test/knowledge/memory-*.ts` — memory in Knowledge: `memory-prompt.property` (prompt and page the same in any order, keys, Knowledge away), `memory-room` (what fits), `memory-privacy.property` (who sees a word of it), `memory-forget.property` (no trace, also in Git), `memory-rows.property` (old facts and summaries arrive once), `memory-notes` (summaries); `memory-helpers.ts` makes the vault.
+- `apps/server/test/knowledge/memory-*.ts` — memory in Knowledge: `memory-prompt.property` (prompt and page the same in any order, keys, Knowledge away), `memory-room` (what fits), `memory-privacy.property` (who sees a word of it), `memory-forget.property` (no trace in Score; only what was meant goes), `memory-git.property` (the person's Git is never changed), `git-never` (no code of Knowledge could), `memory-first-start` (a folder of before; a disk that isn't there), `memory-history` (versions), `memory-rows.property` (old facts arrive once), `memory-notes` (summaries); `memory-helpers.ts` makes the vault.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.
 - `apps/server/test/engines/endless-talk-fair.property.test.ts` — other rooms get their turns beside such agents.
 - `apps/server/test/engines/pass-wakes.test.ts` — a turn queued as a pass ends starts another pass.

@@ -1,6 +1,7 @@
 import type { AgentMemory, MemorySuggestion } from '@score/contract'
 import { knowledgeFailure, UnsavedDraftError } from '../knowledge-queries.ts'
-import { useMemoryFolderActions } from './memory-queries.ts'
+import { GitLine } from './MemoryDialogs.tsx'
+import { useKept, useMemoryFolderActions } from './memory-queries.ts'
 
 const WORDS: Record<MemorySuggestion['kind'], { asks: string; yes: string; no: string }> = {
   add: { asks: 'wants to remember', yes: 'Remember it', no: 'Drop it' },
@@ -42,6 +43,7 @@ export function MemorySuggestions({
             key={item.id}
             name={name}
             item={item}
+            path={memory.notes.find((note) => note.name === item.note)?.path ?? null}
             busy={answer.isPending}
             error={answer.isError && answer.variables.id === item.id ? answer.error : null}
             onAnswer={(accept) => void decide(item.id, accept).catch(() => undefined)}
@@ -55,17 +57,23 @@ export function MemorySuggestions({
 function Ask({
   name,
   item,
+  path,
   busy,
   error,
   onAnswer,
 }: {
   name: string
   item: MemorySuggestion
+  /** The note it is about, if there is one. */
+  path: string | null
   busy: boolean
   error: unknown
   onAnswer: (accept: boolean) => void
 }) {
   const words = WORDS[item.kind]
+  // Forgetting is for good, so it is asked with what Git has, like the person's own.
+  const forgets = item.kind === 'forget' ? path : null
+  const kept = useKept(forgets)
   const about = `${item.text.slice(0, 40)}${item.text.length > 40 ? '…' : ''}`
   return (
     <li>
@@ -75,12 +83,13 @@ function Ask({
         {item.chat && <>, from the chat “{item.chat.name}”</>}
       </p>
       <blockquote tabIndex={0}>{item.text}</blockquote>
+      {forgets !== null && <GitLine kept={kept} />}
       {error !== null && <p role="alert">{knowledgeFailure(error, 'save that')}</p>}
       <div className="kn-actions">
         <button
           type="button"
           className="kn-primary"
-          disabled={busy}
+          disabled={busy || (forgets !== null && kept.isPending)}
           aria-label={`${words.yes}: ${about}`}
           onClick={() => onAnswer(true)}
         >

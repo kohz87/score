@@ -103,6 +103,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   mcp_posts: { agent_id: 'history only' },
   mcp_server_agents: { agent_id: 'changed' },
   memory_folders: { agent_id: 'moves along' }, // RT.U2-13: its notes stay its own, whatever runs it
+  memory_old_agents: { agent_id: 'moves along' },
   memory_suggestions: { agent_id: 'moves along' },
   memory_versions: { author: 'history only' },
   message_runs: { agent_id: 'checked', from_agent_id: 'moves along', agents: 'moves along' },

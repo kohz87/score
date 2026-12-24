@@ -1,27 +1,14 @@
 import { execFile } from 'node:child_process'
-import { mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
-import { dirname, resolve } from 'node:path'
+import { realpath } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import type { KnowledgeAuthor, KnowledgeCommit } from '@score/contract'
-import { isMemory } from './memory/places.ts'
 import { authorFromGit, authorToColumn, gitIdentity, sameAuthor } from './note.ts'
 
 const IGNORE_BATCH = 500
-/** Git keeps every version for good, so what agents remember never gets there (RT.U2-13). */
-const MEMORY_RULE = '/[Mm][Ee][Mm][Oo][Rr][Yy]/'
-
-export interface GitVersion {
-  blob: string
-  path: string
-  at: string
-  author: KnowledgeAuthor
-  text: string
-}
-
 const run = promisify(execFile)
 
 /** File names from `--name-only -z` output after a format: NUL-separated, never quoted or trimmed. */
-function namesOf(rest: string): string[] {
+export function namesOf(rest: string): string[] {
   return rest
     .replace(/^\0?\n?/, '')
     .split('\0')
@@ -48,12 +35,14 @@ export interface CommitOptions {
 }
 
 // Git for the vault (design 6.0 § 6.2, review item 7). Every call is `git -C <vault>` through execFile with an
-// argument array. History is never rewritten except amending Score's own last commit within the window. Callers
-// serialise calls (the vault's lock); nothing here is Hermes-specific.
+// argument array. History is never rewritten, pruned or expired (`git-never.test.ts` holds that for all of Knowledge), except
+// amending Score's own last commit within the window. Callers serialise calls (the vault's lock); nothing here is Hermes-specific.
 export class VaultGit {
   available = false
   /** Paths the vault keeps out of git on purpose (stored-only documents). */
   private ignore: () => string[] = () => []
+  /** What agents remember: new files of it never get into Git, which keeps every version for good (RT.U2-13). */
+  private isMemory: (path: string) => boolean = () => false
   private last: LastCommit | undefined
 
   constructor(
@@ -67,12 +56,10 @@ export class VaultGit {
       author?: KnowledgeAuthor
       env?: Record<string, string>
       input?: string
-      encoding?: 'utf8' | 'latin1'
       timeout?: number
     } = {},
   ): Promise<string> {
     const identity = gitIdentity(options.author ?? 'you')
-    const { encoding = 'utf8' } = options
     const work = run(
       'git',
       [
@@ -86,11 +73,13 @@ export class VaultGit {
         'core.hooksPath=/dev/null',
         '-c',
         'core.autocrlf=false',
+        // A commit may tidy the repository by itself: that packs it, and never lets go of anything.
+        ...['-c', 'gc.pruneExpire=never', '-c', 'gc.reflogExpire=never'],
+        ...['-c', 'gc.reflogExpireUnreachable=never'],
         ...args,
       ],
       {
-        encoding,
-        maxBuffer: (options.timeout ? 512 : 32) * 1024 * 1024,
+        maxBuffer: 32 * 1024 * 1024,
         timeout: options.timeout ?? 60_000,
         env: {
           ...process.env,
@@ -107,63 +96,25 @@ export class VaultGit {
     if (options.input !== undefined) {
       // Git may be done before it read all of it; its own answer says what happened.
       work.child.stdin?.on('error', () => undefined)
-      work.child.stdin?.end(options.input, encoding)
+      work.child.stdin?.end(options.input)
     }
     return (await work).stdout
   }
 
-  /** For taking texts out of the history (`memory/git-purge.ts`): bytes in and out as one character each, and time for it. */
-  raw(args: string[], { input }: { input?: string } = {}): Promise<string> {
-    return this.git(args, {
-      encoding: 'latin1',
-      timeout: 600_000,
-      ...(input === undefined ? {} : { input }),
-    })
+  /** Only looks: for `memory/git-look.ts`. */
+  look(args: string[], options: { input?: string; timeout?: number } = {}): Promise<string> {
+    return this.git(args, options)
   }
 
-  /** The history was written anew, so the next save makes a commit of its own. */
-  forgetLast(): void {
-    this.last = undefined
+  /** Which of these Git tracks. */
+  async trackedOf(paths: string[]): Promise<Set<string>> {
+    if (!this.available || paths.length === 0) return new Set()
+    const out = await this.git(['ls-files', '-z', '--', ...paths])
+    return new Set(out.split('\0').filter((name) => name !== ''))
   }
 
-  /** Every version Git has of a note, oldest first, also from under its earlier names. */
-  async textsOf(notePath: string): Promise<GitVersion[]> {
-    if (!this.available) return []
-    const out = await this.git([
-      ...['log', '--follow', '-M90%', '--raw', '--no-abbrev', '-z'],
-      ...['--format=%x1e%cI%x1f%an%x1f%ae%x1f', '--', notePath],
-    ])
-    const found: GitVersion[] = []
-    for (const record of out.split('\x1e')) {
-      const [at, name, email, rest] = record.split('\x1f')
-      if (!at || rest === undefined) continue
-      const raw = /:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*\0([^]+)$/.exec(rest)
-      const path = raw && namesOf(raw[2]!).at(-1)
-      if (!path || /^0+$/.test(raw[1]!)) continue
-      const text = await this.git(['cat-file', 'blob', raw[1]!])
-      const author = authorFromGit(name ?? '', email ?? '')
-      found.push({ blob: raw[1]!, path, at: new Date(at).toISOString(), author, text })
-    }
-    return found.reverse()
-  }
-
-  /** Git lets go of these; the files stay where they are. */
-  async untrack(paths: string[]): Promise<void> {
-    for (let i = 0; i < paths.length; i += IGNORE_BATCH)
-      await this.git(['rm', '--cached', '-q', '--', ...paths.slice(i, i + IGNORE_BATCH)])
-    const message = 'Memory has a history of its own now'
-    await this.git(['commit', '-q', '--no-verify', '-m', message])
-    this.last = undefined
-  }
-
-  /** Keeps `rule` out of everything Git adds, without a file of the person's. */
-  private async exclude(rule: string): Promise<void> {
-    const place = (await this.git(['rev-parse', '--git-path', 'info/exclude'])).trim()
-    const file = resolve(this.vault, place)
-    const now = await readFile(file, 'utf8').catch(() => '')
-    if (now.split('\n').includes(rule)) return
-    await mkdir(dirname(file), { recursive: true })
-    await writeFile(file, `${now}${now === '' || now.endsWith('\n') ? '' : '\n'}${rule}\n`)
+  setMemory(isMemory: (path: string) => boolean): void {
+    this.isMemory = isMemory
   }
 
   /** Detects git, creates the repository when the vault has none, and makes the first commit. */
@@ -175,7 +126,6 @@ export class VaultGit {
       const top = await this.git(['rev-parse', '--show-toplevel'])
       // A vault inside another repository would commit into it: refuse rather than guess.
       if ((await realpath(top.trim())) !== (await realpath(this.vault))) return false
-      await this.exclude(MEMORY_RULE)
       this.available = true
       return true
     } catch {
@@ -204,11 +154,15 @@ export class VaultGit {
   private async dirty(): Promise<string[]> {
     const out = await this.git(['status', '--porcelain=v1', '-z', '-uall', '--no-renames'])
     const skip = new Set(this.ignore())
-    return out
-      .split('\0')
-      .filter((entry) => entry.length > 3)
-      .map((entry) => entry.slice(3))
-      .filter((entry) => !skip.has(entry) && !isMemory(entry))
+    return (
+      out
+        .split('\0')
+        .filter((entry) => entry.length > 3)
+        // A note of memory that Git doesn't know stays unknown to it; one it tracks from before goes on as it did.
+        .filter((entry) => !(entry.startsWith('??') && this.isMemory(entry.slice(3))))
+        .map((entry) => entry.slice(3))
+        .filter((entry) => !skip.has(entry))
+    )
   }
 
   /**
@@ -236,7 +190,9 @@ export class VaultGit {
       return
     } catch (error) {
       try {
-        await this.git(['add', '-u', '--', ...paths])
+        // The refused call may have staged a deletion already: Git knows no such path any more.
+        const known = [...(await this.trackedOf(paths))]
+        if (known.length > 0) await this.git(['add', '-u', '--', ...known])
         const fresh = (
           await this.git(['ls-files', '-z', '--others', '--exclude-standard', '--', ...paths])
         )

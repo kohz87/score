@@ -104,6 +104,31 @@
   margin-top: var(--s4);
 }
 
+[data-ui='bold'] .kn-mem-lines {
+  max-height: 300px;
+  overflow: auto;
+  margin: var(--s3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-ui='bold'] .kn-mem-lines label {
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .kn-mem-decide > p + p {
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .kn-mem-line-forget {
+  margin: var(--s2) 0 var(--s3);
+}
+
+[data-ui='bold'] .kn-mem-lines em {
+  color: var(--muted);
+}
+
 [data-ui='bold'] .kn-mem-says {
   margin: 0;
   padding: var(--s2) var(--s3);
@@ -173,6 +198,7 @@
 
 @media (max-width: 860px), (pointer: coarse) {
   [data-ui='bold'] :is(.kn-mem-add input, .kn-mem-add button),
+  [data-ui='bold'] .kn-mem-lines label,
   [data-ui='bold'] .kn-mem-asks .kn-actions button {
     min-height: 44px;
   }

@@ -4,7 +4,7 @@ import type { KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { isDocumentPath } from './doc-types.ts'
 import { suffixed } from './knowledge-document-model.ts'
-import { assertNoMemory, isMemory } from './memory/places.ts'
+import { assertNoMemory } from './memory/places.ts'
 import { parseVaultPath } from './note.ts'
 import type { MoveSkipped } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
@@ -27,7 +27,7 @@ export const folderMethods = {
     const segments = parseVaultPath(input)
     if (segments.some((segment) => segment.startsWith('.')))
       throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
-    assertNoMemory(segments.join('/'))
+    assertNoMemory(this.options.db.sqlite, segments.join('/'))
     return this.serial(async () => {
       const { stat } = await this.lookup(segments)
       if (stat) throw new HttpError(409, 'exists', 'That name already exists.')
@@ -141,7 +141,7 @@ export const folderMethods = {
       throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
     const from = fromSegments.join('/')
     const to = toSegments.join('/')
-    assertNoMemory(from, to)
+    assertNoMemory(this.options.db.sqlite, from, to)
     if (to === from) throw new HttpError(409, 'exists', 'That name already exists.')
     if (to.startsWith(`${from}/`))
       throw new HttpError(400, 'bad_path', 'A folder can’t move into itself.')
@@ -192,7 +192,7 @@ export const folderMethods = {
     if (segments.some((segment) => segment.startsWith('.')))
       throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
     const folder = segments.join('/')
-    assertNoMemory(folder)
+    assertNoMemory(this.options.db.sqlite, folder)
     const { inbox, files, folders, unmanaged } = await this.serial(async () => {
       const { stat } = await this.lookup(segments)
       if (!stat?.isDirectory()) throw new HttpError(404, 'not_found', 'Couldn’t find that folder.')
@@ -245,7 +245,7 @@ export const folderMethods = {
     if (segments.some((segment) => segment.startsWith('.')))
       throw new HttpError(400, 'bad_path', 'Hidden files and folders are not part of Knowledge.')
     const folder = segments.join('/')
-    assertNoMemory(folder)
+    assertNoMemory(this.options.db.sqlite, folder)
     const { files, folders, unmanaged } = await this.serial(async () => {
       const { stat } = await this.lookup(segments)
       if (!stat?.isDirectory()) throw new HttpError(404, 'not_found', 'Couldn’t find that folder.')
@@ -281,8 +281,7 @@ export const folderMethods = {
     const segments = parseVaultPath(input)
     // The empty folder of an agent that is gone may go.
     const rel = segments.join('/')
-    const kept = isMemory(rel) && (segments.length === 1 || this.reads(`${rel}/x`) !== null)
-    if (kept) assertNoMemory(rel)
+    if (!this.inMemory(rel) || this.reads(rel) !== null) assertNoMemory(this.options.db.sqlite, rel)
     return this.serial(async () => {
       const { abs, stat } = await this.lookup(segments)
       if (!stat?.isDirectory()) throw new HttpError(404, 'not_found', 'Couldn’t find that folder.')

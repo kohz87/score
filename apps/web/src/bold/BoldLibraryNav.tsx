@@ -2,7 +2,13 @@ import type { AgentSummary, KnowledgeTree as Tree } from '@score/contract'
 import { useRef } from 'react'
 import { ACCEPT_FILES } from '../routes/knowledge/knowledge-files.ts'
 import { KnowledgeMenu } from '../routes/knowledge/KnowledgeMenu.tsx'
-import { isMemory, MEMORY, placeLabel, readerOf } from '../routes/knowledge/memory/memory-places.ts'
+import {
+  isMemory,
+  isMemoryRoot,
+  MEMORY,
+  placeLabel,
+  readerOf,
+} from '../routes/knowledge/memory/memory-places.ts'
 import type { useKnowledgeTree, useSearch } from '../routes/knowledge/knowledge-queries.ts'
 import { PlusIcon, SearchIcon, UploadIcon } from './BoldIcons.tsx'
 import { SearchResults } from './BoldLibrarySearchResults.tsx'
@@ -69,9 +75,10 @@ export function BoldLibraryNav({
   tree: ReturnType<typeof useKnowledgeTree>
 }) {
   const uploadInput = useRef<HTMLInputElement>(null)
-  // Score keeps the folders of Memory: only notes go there, and only into the folder of an agent.
+  // An agent's folder takes notes only. What goes into Memory itself is no agent's memory, so nothing is offered to go there.
   const forNotes = folder === MEMORY ? '' : folder
-  const forFiles = isMemory(folder) ? '' : folder
+  const forFiles = folder === MEMORY || isMemory(tree.data, folder) ? '' : folder
+  const isKept = (path: string) => isMemoryRoot(path) || isMemory(tree.data, path)
   const where = (place: string) => (place === '' ? '' : ` in ${place}`)
   const newNote = (parent: string) => onDialog({ kind: 'new', initial: parent ? `${parent}/` : '' })
   const menuOf = (row: FolderRow, data: Tree) => {
@@ -85,7 +92,7 @@ export function BoldLibraryNav({
       label: 'Export…',
       onPick: () => onExport({ request: { folder: row.path }, heading: `Export ${row.name}` }),
     }
-    if (isMemory(row.path)) {
+    if (isKept(row.path)) {
       const reader = readerOf(data, agents, row.path)
       const keeps = reader ? reader.name : 'what agents remember'
       const said = `Score keeps this folder for ${keeps}. It can’t be renamed or deleted.`
@@ -214,7 +221,7 @@ export function BoldLibraryNav({
                 onFolder={onFolder}
                 onOpen={onOpen}
                 onRename={(row) =>
-                  !(row.kind === 'folder' && isMemory(row.path)) &&
+                  !(row.kind === 'folder' && isKept(row.path)) &&
                   onDialog({ kind: row.kind === 'folder' ? 'folder-move' : 'move', path: row.path })
                 }
               />

@@ -2,6 +2,7 @@ import path from 'node:path'
 import type { FSWatcher } from 'node:fs'
 import { VaultGit } from './git.ts'
 import { KnowledgeDocuments } from './documents.ts'
+import { isMemory } from './memory/places.ts'
 import { installVaultMethods, type VaultPublicMethods } from './vault-runtime.ts'
 import type { MoveIssue, VaultOptions } from './vault-types.ts'
 
@@ -34,7 +35,8 @@ const KnowledgeVaultCore = class KnowledgeVault {
   /** Paths the watcher reported since the last scan. */
   private dirty = new Set<string>()
   private verifyNext = false
-  private writing: { rel: string; runId: string | null } | null = null
+  private writing: { rel: string; runId: string | null; apart: boolean } | null = null
+  private excluded = new Set<string>()
 
   constructor(private readonly options: VaultOptions) {
     this.root = path.resolve(options.vault)
@@ -47,6 +49,7 @@ const KnowledgeVaultCore = class KnowledgeVault {
     )
     // Stored-only documents (over 10 MB) are not in git, so "Outside changes" must not sweep them in.
     this.git.setIgnore(() => this.docs.unversionedPaths())
+    this.git.setMemory((rel) => isMemory(options.db.sqlite, rel))
   }
 
   get vault(): string {

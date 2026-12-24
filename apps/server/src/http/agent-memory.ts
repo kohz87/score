@@ -7,6 +7,7 @@ import {
   MemoryIdSchema,
   MemoryPageSchema,
   MemoryQuerySchema,
+  MemoryWaitingSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
@@ -77,6 +78,7 @@ export function registerAgentMemoryRoutes(
       throw new HttpError(409, 'unsupported', 'Hermes keeps what this agent remembers.')
     return MemoryAddResponseSchema.parse(await memory.add(agentId, text, path))
   })
+  app.get('/api/memory-suggestions', guard, async () => MemoryWaitingSchema.parse(memory.waiting()))
   app.post('/api/agents/:agentId/memory-folder/suggestions/:id', mutation, async (request) => {
     const { id } = z.object({ id: z.string().min(1).max(64) }).parse(request.params)
     const { accept } = MemoryAnswerRequestSchema.parse(request.body)

@@ -10,6 +10,7 @@ import {
   type StrangerWords,
 } from '../../domain/connector-sign-in/strangers.ts'
 import { HttpError } from '../../errors.ts'
+import { isMemory } from '../../knowledge/memory/places.ts'
 import { parseNotePath } from '../../knowledge/note.ts'
 import type { Caller, OwnTool } from './types.ts'
 
@@ -93,10 +94,10 @@ export function minding(tool: OwnTool): OwnTool {
   }
 }
 
-/** For the moment a note is written: nothing of strangers goes into `Memory/`, and anywhere else the note is marked. */
+/** For the moment a note is written: nothing of strangers goes into the memory of an agent, and anywhere else the note is marked. */
 export function assertMayWriteNote(sqlite: DatabaseSync, who: Reached, path: string): void {
   if (!strangersReached(sqlite, who)) return
   const id = parseNotePath(path)
-  if (/^memory\//i.test(id)) throw new HttpError(403, 'strangers', NO_MEMORY)
+  if (isMemory(sqlite, id)) throw new HttpError(403, 'strangers', NO_MEMORY)
   carryStrangers(sqlite, who, { kind: 'note', id })
 }

@@ -50,7 +50,7 @@ export class KnowledgeDocumentZip extends KnowledgeDocumentFiles {
     if (!bytesMatch('zip', zipBytes))
       throw new HttpError(415, 'unsupported_type', 'That isn’t a zip file.')
     const folder = cleanSegments(folderInput).join('/')
-    assertNoMemory(folder)
+    assertNoMemory(this.db.sqlite, folder)
     const scratch = await fs.mkdtemp(path.join(os.tmpdir(), 'score-unzip-'))
     try {
       const zipFile = path.join(scratch, 'input.zip')

@@ -4,6 +4,7 @@ import type { AgentSummary } from '@score/contract'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionNeedsYou, questionsQuery } from '../../data/question-queries.ts'
 import { agentsQuery, roomsQuery } from '../../routes/chat/queries.ts'
+import { useMemoryWaiting } from '../../routes/knowledge/memory/memory-queries.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { boldRunLink } from '../bold-links.ts'
 import { chatAddress } from '../chats/chat-model.ts'
@@ -22,6 +23,7 @@ import { WaitsBehind } from '../room/WaitsBehind.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
 import { NeedsAsks, useCodeNeeds } from './NeedsAsks.tsx'
 import { NeedsConnectors } from './NeedsConnectors.tsx'
+import { NeedsMemory } from './NeedsMemory.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
 import { latestOf, sectionAt, useKeptOrder, useKeptRanks } from './needs-order.ts'
 import { useNeedsAnnounce } from './use-needs-announce.ts'
@@ -184,6 +186,7 @@ export function NeedsCards({
     title,
   })
   const code = useCodeNeeds(needs.asks)
+  const memory = useMemoryWaiting().data ?? []
   const drawn = new Map(pins.cards.map((card) => [card.key, card.count ?? 1]))
   // A later reread is not "Loading…" again: the line is a live region and would be spoken each time.
   const [wasReady, setWasReady] = useState(false)
@@ -207,7 +210,7 @@ export function NeedsCards({
   const byId = new Map(needs.sections.map((section) => [section.id, section]))
 
   let empty: ReactNode = null
-  if (needs.total === 0 && !needs.incomplete)
+  if (needs.total === 0 && !needs.incomplete && memory.length === 0)
     empty =
       needs.ready || wasReady ? (
         <p className="bold-needs-empty">Nothing waiting.</p>
@@ -268,6 +271,7 @@ export function NeedsCards({
             />
           )
         })}
+        {memory.length > 0 && <NeedsMemory waiting={memory} agents={agents} />}
       </div>
     </PinsProvider>
   )

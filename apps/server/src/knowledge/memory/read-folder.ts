@@ -2,6 +2,7 @@ import {
   constants as C,
   closeSync,
   fstatSync,
+  lstatSync,
   openSync,
   readdirSync,
   readFileSync,
@@ -10,8 +11,10 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { tagsOfFrontmatter } from '@score/contract'
+import { secretsRevision } from '../../redact.ts'
 import { parseNote } from '../note.ts'
 import { holdsKey } from './lines.ts'
+import { isOldList } from './old-folder.ts'
 import { nameInFolder } from './places.ts'
 import type { MemoryFile } from './plan.ts'
 
@@ -60,13 +63,40 @@ export function memoryFileOf(rel: string, raw: string, mtimeMs: number): MemoryF
   }
 }
 
+/**
+ * What was read of a file, while the file and the keys that Score knows are the same: every turn asks for the whole folder.
+ */
+const seen = new Map<string, { mark: string; files: MemoryFile[] }>()
+const MAX_SEEN = 5000
+/** A file that changed only just now could change again without another mark. */
+const SETTLED_MS = 1000
+
+function markOf(abs: string): string | null {
+  const stat = lstatSync(abs, { bigint: true, throwIfNoEntry: false })
+  if (!stat?.isFile() || Date.now() - Number(stat.ctimeMs) < SETTLED_MS) return null
+  return [secretsRevision(), stat.dev, stat.ino, stat.size, stat.mtimeNs, stat.ctimeNs].join(' ')
+}
+
 function fileAt(root: string, rel: string): MemoryFile[] {
+  const abs = path.join(root, rel)
+  const mark = markOf(abs)
+  const known = seen.get(abs)
+  if (mark !== null && known?.mark === mark) return known.files
+  const files = readFileAt(root, rel)
+  if (seen.size >= MAX_SEEN) seen.clear()
+  if (mark !== null && markOf(abs) === mark) seen.set(abs, { mark, files })
+  else seen.delete(abs)
+  return files
+}
+
+function readFileAt(root: string, rel: string): MemoryFile[] {
   const failed = (problem: MemoryFile['problem'], mtimeMs = 0): MemoryFile[] => [
     { ...memoryFileOf(rel, '', mtimeMs), problem },
   ]
   try {
     const { raw, mtimeMs } = readPlain(path.join(root, rel))
-    return raw === null ? failed('large', mtimeMs) : [memoryFileOf(rel, raw, mtimeMs)]
+    if (raw === null) return failed('large', mtimeMs)
+    return isOldList(rel, raw) ? [] : [memoryFileOf(rel, raw, mtimeMs)]
   } catch (error) {
     return isMissing(error) ? [] : failed('unreadable')
   }

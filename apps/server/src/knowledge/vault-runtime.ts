@@ -48,7 +48,9 @@ export interface VaultRuntime
   dirty: Set<string>
   verifyNext: boolean
   /** The memory note that is being saved, and the run that writes it. */
-  writing: { rel: string; runId: string | null } | null
+  writing: { rel: string; runId: string | null; apart: boolean } | null
+  /** The folders of memory that Git was told to leave out. */
+  excluded: Set<string>
 }
 
 type WithoutThis<T> = T extends (this: VaultRuntime, ...args: infer Args) => infer Result
@@ -97,8 +99,11 @@ export type VaultPublicMethods = {
     | 'deleteNote'
     | 'restoreNote'
   > &
-  PublicMethods<MemoryMethods, 'memoryOf' | 'memoryFact' | 'remember' | 'setReads' | 'memoryPath'> &
-  PublicMethods<ForgetMethods, 'forgetNote' | 'forgetFact'> &
+  PublicMethods<
+    MemoryMethods,
+    'inMemory' | 'memoryOf' | 'memoryFact' | 'remember' | 'setReads' | 'memoryPath'
+  > &
+  PublicMethods<ForgetMethods, 'memoryKept' | 'forgetNote' | 'forgetFact' | 'agentForgets'> &
   PublicMethods<RowMethods, 'moveRows'> &
   PublicMethods<MovePlanMethods, 'planFile' | 'moveIssue' | 'dismissMoveIssue'> &
   PublicMethods<

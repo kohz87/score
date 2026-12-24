@@ -4,7 +4,7 @@ import type { KnowledgeAccess } from '@score/contract'
 import { KnowledgeAccessSchema } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
-import { foldPath, isMemory, readerOf } from './memory/places.ts'
+import { foldPath, isMemory, memoryFolders, type MemoryFolders } from './memory/places.ts'
 
 // What agents may do with one note or file (contract §12). Kept in Score's own database, never in the note: an agent that
 // may edit a note could otherwise give itself more. The page, the tools and every reader who isn't a person ask here.
@@ -18,6 +18,8 @@ export interface Rights {
   of: AccessOf
   /** Every path agents may not see, also of a note that was deleted: other notes may still name it. */
   hidden: readonly string[]
+  /** The folders of agents, for links to notes that are gone. */
+  memory: MemoryFolders
 }
 
 /** Settings' switch: whether agents have Knowledge at all. */
@@ -30,8 +32,8 @@ const STRICTNESS: Record<KnowledgeAccess, number> = { edit: 0, read: 1, none: 2 
 
 const PathRows = z.array(z.object({ path: z.string() }))
 
-/** The notes and files of Memory that the index knows. */
-const memoryPaths = (sqlite: DatabaseSync): string[] =>
+/** The notes and files of agents' folders that the index knows. */
+const memoryPaths = (sqlite: DatabaseSync, memory: MemoryFolders): string[] =>
   PathRows.parse(
     sqlite
       .prepare(
@@ -39,7 +41,7 @@ const memoryPaths = (sqlite: DatabaseSync): string[] =>
          UNION ALL SELECT path FROM knowledge_documents WHERE path LIKE 'memory/%'`,
       )
       .all(),
-  ).map((row) => row.path)
+  ).flatMap((row) => (memory.has(row.path) ? [row.path] : []))
 
 /**
  * `agentId`: who asks. What agents remember is for the person and that one agent (RT.U2-13), whatever was chosen: it may read
@@ -54,17 +56,19 @@ export function readRights(sqlite: DatabaseSync, agentId?: string): Rights {
     const other = folded.get(fold)
     if (!other || STRICTNESS[access] > STRICTNESS[other]) folded.set(fold, access)
   }
-  const isMine = (rel: string) => agentId !== undefined && readerOf(sqlite, rel) === agentId
+  const memory = memoryFolders(sqlite)
+  const isMine = (rel: string) => agentId !== undefined && memory.readerOf(rel) === agentId
   const inMemory = (rel: string) => (isMine(rel) ? 'read' : 'none')
   return {
+    memory,
     of: (rel) =>
-      (isMemory(rel) ? inMemory(rel) : undefined) ??
+      (memory.has(rel) ? inMemory(rel) : undefined) ??
       own.get(rel) ??
       folded.get(foldPath(rel)) ??
       'edit',
     hidden: [
-      ...[...own].flatMap(([rel, access]) => (access === 'none' && !isMemory(rel) ? [rel] : [])),
-      ...memoryPaths(sqlite).filter((rel) => !isMine(rel)),
+      ...[...own].flatMap(([rel, access]) => (access === 'none' && !memory.has(rel) ? [rel] : [])),
+      ...memoryPaths(sqlite, memory).filter((rel) => !isMine(rel)),
     ],
   }
 }
@@ -126,7 +130,7 @@ export class CarriedRights {
     const own = sqlite.prepare('SELECT path, fold, access FROM knowledge_rights WHERE path = ?')
     this.rights = gone.flatMap(({ path: rel, hash }) => {
       // One that leaves Memory by another hand than Score's: nobody said that agents may see it.
-      if (isMemory(rel)) return [{ rel, hash, access: 'none' as const, taken: false }]
+      if (isMemory(sqlite, rel)) return [{ rel, hash, access: 'none' as const, taken: false }]
       const row = own.get(rel)
       return row === undefined
         ? []

@@ -44,7 +44,7 @@ export function PropertiesCard({
   const tree = useKnowledgeTree()
   const reader = readerOf(tree.data, agents, path)
   const memory = useAgentMemory(reader?.agentId ?? null)
-  const inMemory = isMemory(path)
+  const inMemory = isMemory(tree.data, path)
   return (
     <section className="kn-panel kn-properties" aria-labelledby={`${id}-head`}>
       <h3 id={`${id}-head`}>Properties</h3>

@@ -20,6 +20,12 @@ export async function memoryWorld(files: Record<string, string> = {}): Promise<H
   return h
 }
 
+/** Agents of before this Score, as the migration notes them: whether each is gone. */
+export function oldAgents(db: ScoreDb, agents: Record<string, boolean>): void {
+  const insert = db.sqlite.prepare('INSERT INTO memory_old_agents (agent_id, gone) VALUES (?, ?)')
+  for (const [id, gone] of Object.entries(agents)) insert.run(id, gone ? 1 : 0)
+}
+
 /** Another start of Score on the same folder and database. */
 export async function reopen(h: Harness): Promise<void> {
   await h.vault.close()
@@ -29,6 +35,7 @@ export async function reopen(h: Harness): Promise<void> {
       vault: h.vaultDir,
       db: h.db,
       stateDir: path.join(h.dir, 'home', 'knowledge'),
+      now: (h.vault as unknown as { now(): number }).now,
     },
     emit: (change) => void h.events.push(change),
   })

@@ -147,8 +147,8 @@ test('the newest note opens by itself, one of an agent’s memory only when ther
     fc.property(treeOf, (tree) => {
       const open = tree.notes.find((note) => note.path === newestNote(tree))
       expect(open === undefined).toBe(tree.notes.length === 0)
-      const shared = tree.notes.filter((note) => !isMemory(note.path))
-      if (open && shared.length > 0) expect(isMemory(open.path)).toBe(false)
+      const shared = tree.notes.filter((note) => !isMemory(tree, note.path))
+      if (open && shared.length > 0) expect(isMemory(tree, open.path)).toBe(false)
       for (const note of shared.length > 0 ? shared : tree.notes)
         expect(note.mtime <= open!.mtime).toBe(true)
     }),

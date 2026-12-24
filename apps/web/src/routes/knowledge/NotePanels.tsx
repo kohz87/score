@@ -63,7 +63,7 @@ function LinksInNote({
 function OtherProperties({ note: { frontmatter, path } }: { note: KnowledgeNote }) {
   const [open, setOpen] = useState(false)
   // Tags, and when an agent reads its note, are in Properties.
-  const shown = isMemory(path) ? ['tags', 'read'] : ['tags']
+  const shown = isMemory(useKnowledgeTree().data, path) ? ['tags', 'read'] : ['tags']
   const entries = Object.entries(frontmatter).filter(([key]) => !shown.includes(key))
   if (entries.length === 0) return null
   return (
@@ -124,7 +124,7 @@ export function NotePanels({
   onSaveFirst: () => Promise<boolean>
 }) {
   const tree = useKnowledgeTree()
-  const memory = isMemory(note.path)
+  const memory = isMemory(tree.data, note.path)
   const pathLink = (path: string, children: ReactNode) =>
     onOpenPath ? (
       <button type="button" className="kn-link-button" onClick={() => onOpenPath(path)}>
@@ -175,6 +175,7 @@ export function NotePanels({
         versioned={note.versioned}
         currentBody={currentBody}
         agents={agents}
+        onSaveFirst={onSaveFirst}
         onRestored={onRestored}
       />
       <button type="button" className="kn-side-delete" onClick={onDelete}>

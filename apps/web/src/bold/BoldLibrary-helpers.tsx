@@ -104,6 +104,7 @@ type LibraryState = {
   remembers: AgentMemory | null
   /** Answers a call to a route of memory. */
   answer: ((path: string, body: unknown) => Response | null) | null
+  history: unknown[]
   searchItems: Array<Record<string, unknown>>
   /** Answers of the chat search, by the words asked for. */
   messageHits: Record<string, unknown[]>
@@ -117,6 +118,7 @@ export const libraryState: LibraryState = {
   memory: [],
   remembers: null,
   answer: null,
+  history: [],
   searchItems: [],
   messageHits: {},
   client: null,
@@ -179,7 +181,7 @@ function respond(input: string, init: RequestInit = {}): Response {
   if (path.startsWith('/api/knowledge/notes/')) {
     if (method === 'DELETE') return new Response(null, { status: 204 })
     const rest = decodeURIComponent(path.slice('/api/knowledge/notes/'.length))
-    if (rest.endsWith('/history')) return json({ items: [] })
+    if (rest.endsWith('/history')) return json({ items: libraryState.history })
     const found = libraryState.entries.find((item) => item.path === rest)
     if (!found) return json({ error: { code: 'not_found', message: 'gone' } }, 404)
     return json(note(rest))
@@ -268,6 +270,7 @@ beforeEach(() => {
   libraryState.entries = notes
   libraryState.searchItems = []
   libraryState.memory = []
+  libraryState.history = []
   libraryState.remembers = null
   libraryState.answer = null
   libraryState.messageHits = {}

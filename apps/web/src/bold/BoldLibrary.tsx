@@ -145,8 +145,8 @@ export function BoldLibrary({
       ? folder
       : folderOf(active ?? '')
   const wanted = section === 'files' ? filesFolder : chosenFolder
-  // Memory takes notes only.
-  const uploadFolder = isMemory(wanted) ? '' : wanted
+  // An agent's folder takes notes only.
+  const uploadFolder = isMemory(tree.data, wanted) ? '' : wanted
 
   useEffect(() => {
     if (openedPath === null) {
@@ -284,7 +284,7 @@ export function BoldLibrary({
     setDragging(false)
     setDropTarget(null)
     if (files.length === 0) return
-    if (isMemory(folder))
+    if (isMemory(tree.data, folder))
       return setNotice('Memory takes notes only. Add the file to another folder.')
     void flow.start(
       files.map((file) => ({ name: file.name, blob: file })),

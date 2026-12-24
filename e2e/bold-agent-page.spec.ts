@@ -168,6 +168,7 @@ const fixtures: Record<string, unknown> = {
         chat: null,
       },
     ],
+    gone: [],
     suggestions: [],
     waiting: 0,
   },

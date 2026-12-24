@@ -487,13 +487,16 @@ An explicit setting per agent (owner), behind the security password. It runs in 
 
 **Memory is a folder in Knowledge** (RT.U2-13, decision 216)
 - `Memory/<agent>/` holds "About its work", "About you", other notes and "Chat summaries". The files are the truth. A row in `memory_folders` says whose folder it is; its name is given out once, so a later agent with the same id gets another one, and a removed agent's notes stay for the person alone.
-- One function (`knowledge/memory/plan.ts`) makes the text for the prompt and what the page shows. Notes read in every chat share 9,200 characters of the finished text, marks and titles included. A save that doesn't fit is refused; a note that grew outside Score is left out whole and named. Of other notes the prompt has title and tags, and `recall` reads one.
+- One function (`knowledge/memory/plan.ts`) makes the text for the prompt and what the page shows. Notes read in every chat share 9,200 characters of the finished text, marks and titles included. A save that doesn't fit is refused; a note that grew outside Score is left out whole and named. Of other notes the prompt has title and tags; those the room has no place for are counted in one line. `recall` reads one, or finds notes by words.
 - Every line of a note stands behind a mark, so none can pass for a heading of the prompt.
-- `Memory/` is outside Knowledge's Git. Its versions are in SQLite (`memory_versions`), so forgetting deletes them, the index and the step in the chat in one transaction, then the file, then what Git held from before.
+- Only a folder that Score gave to an agent is memory. At the first start an agent of before gets `Memory/<id>` if nothing is in it but summaries Score wrote for it, else `Memory/<id> 2`; the rest stays the person's own. Nothing is moved, deleted, staged or committed.
+- Score never rewrites, prunes or expires anything in Knowledge's Git. New notes of memory stay out of it through `.git/info/exclude`; what Git had before goes on in it. The person hears before forgetting whether Git has an older copy.
+- Versions are in SQLite (`memory_versions`): a person's saves of one minute are one, 4 MB for each note. A row in `memory_forgets` names file, content and newest version; then the file goes, then versions, index and the step in the chat in one transaction, which ends the row. After a stop only what the row names is finished.
+- An agent forgets its own line for good. A line of the person stays as an older version, with who took it out.
 - `score_memory` only holds facts on their way: those of an older Score, and those of a copy from Hermes. A row goes when its file is on the disk.
 - After a web tool ran in the job, what the agent wants to remember or forget is a suggestion for the person and in no prompt. In the job of a trigger there is not even that.
 - Codex and Claude Code get the notes for every chat in the instructions Score gives them; what they keep for themselves is not read.
-- If Knowledge's folder can't be read, the agent works on without its memory, the page says so, and nothing is written elsewhere.
+- If Knowledge's folder can't be read, or is empty although it had notes, the agent works on without its memory, the page says so, and nothing is written elsewhere.
 
 **Copy from Hermes** (R7, one agent at a time)
 1. Read through `hermes/index.ts` only: SOUL.md, the profile's AGENTS.md, description, model settings, skills, memory, approval rules, repeating jobs.

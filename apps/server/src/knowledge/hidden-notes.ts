@@ -4,7 +4,7 @@ import { z } from 'zod'
 import type { KnowledgeNote, KnowledgeTree } from '@score/contract'
 import { buildNoteIndex, linkedNote, parseWikilinks, resolveLink } from './links.ts'
 import { withPlaceholders } from './note-images.ts'
-import { isMemory } from './memory/places.ts'
+import { foldPath, MEMORY } from './memory/places.ts'
 import { readRights, type Rights } from './rights.ts'
 
 // What somebody who may not see every note gets to see (contract §12): agents, and whoever reads without a paired browser.
@@ -16,6 +16,8 @@ const LOOKS_HIDDEN = /^hidden note \d+$/i
 export interface HiddenNotes {
   /** Whether anything is hidden at all; without it every text stays as it is. */
   readonly any: boolean
+  /** The folder of an agent, or `Memory` itself: an empty one would still say that it is there. */
+  isMemoryFolder(rel: string): boolean
   isHidden(rel: string): boolean
   /** Whether this link, as written in the note at `from`, names a hidden note. */
   names(target: string, from: string): boolean
@@ -34,7 +36,7 @@ export function hiddenNotes(paths: readonly string[], rights: Rights): HiddenNot
     const note = linkedNote(target)
     // The name decides, not where the link leads: one with an old folder, or that fits two notes, says it too.
     // Also after that note was forgotten: nothing is left of it that could say it was one.
-    const inMemory = isMemory(note.replace(/^\.?\/+/, '')) && note.includes('/')
+    const inMemory = rights.memory.has(note.replace(/^\.?\/+/, ''))
     if (note === '' || !(inMemory || names.has(nameOf(note)) || names.has(`${nameOf(note)}.md`)))
       return false
     index ??= buildNoteIndex(paths)
@@ -44,6 +46,7 @@ export function hiddenNotes(paths: readonly string[], rights: Rights): HiddenNot
   return {
     any: names.size > 0,
     isHidden,
+    isMemoryFolder: (rel) => rights.memory.has(rel) || foldPath(rel) === foldPath(MEMORY),
     names: namesHidden,
     mask(text, from) {
       if (!text.includes('[[') || (names.size === 0 && !/hidden note \d|memory\//i.test(text)))
@@ -101,9 +104,8 @@ export function visibleTree(tree: KnowledgeTree, hidden: HiddenNotes): Knowledge
     }
   return {
     memory: [],
-    // An empty folder of another agent's memory would still say that it is there.
     folders: tree.folders.filter((folder) =>
-      used.has(folder) || isMemory(folder) ? shown.has(folder) : true,
+      used.has(folder) || hidden.isMemoryFolder(folder) ? shown.has(folder) : true,
     ),
     notes: tree.notes
       .filter(seen)

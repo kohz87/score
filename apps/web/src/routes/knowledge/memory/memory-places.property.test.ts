@@ -18,7 +18,14 @@ const agents = [
   { id: 'lead', name: 'lead' },
 ] as AgentSummary[]
 const tree = {
-  folders: ['Guides', 'Memory', 'Memory/builder', 'Memory/builder/Chat summaries', 'Memory/old'],
+  folders: [
+    'Guides',
+    'Memory',
+    'Memory/Childhood',
+    'Memory/builder',
+    'Memory/builder/Chat summaries',
+    'Memory/old',
+  ],
   notes: [],
   documents: [],
   memory: [
@@ -34,17 +41,24 @@ const anyCase = (text: string) =>
     .map((up) => [...text].map((c, i) => (up[i] ? c.toUpperCase() : c)).join(''))
 /** A place and who sees it: `all`, one agent, or only the person. */
 const place = fc.oneof(
-  fc.constantFrom('a.md', 'Guides/a.md', 'Memories/builder/a.md').map((path) => ({
-    path,
-    seen: 'all',
-  })),
+  // Also what the person put into Memory: a folder is an agent's only when Score gave it to one.
+  fc
+    .constantFrom(
+      'a.md',
+      'Guides/a.md',
+      'Memories/builder/a.md',
+      'Memory/a.md',
+      'Memory/Childhood/a.md',
+    )
+    .map((path) => ({
+      path,
+      seen: 'all',
+    })),
   fc
     .tuple(anyCase('memory/builder'), fc.constantFrom('', '/Chat summaries'))
     .map(([folder, inside]) => ({ path: `${folder}${inside}/a.md`, seen: 'builder' })),
   anyCase('memory/lead').map((folder) => ({ path: `${folder}/a.md`, seen: 'lead' })),
-  fc
-    .constantFrom('Memory/a.md', 'Memory/old/a.md', 'Memory/nobody/a.md')
-    .map((path) => ({ path, seen: 'person' })),
+  anyCase('memory/old').map((folder) => ({ path: `${folder}/a.md`, seen: 'person' })),
 )
 
 test('a move is asked about exactly when other people see the note after it (property-tested)', () => {
@@ -64,7 +78,7 @@ test('a move is asked about exactly when other people see the note after it (pro
 test('nobody is named as the reader of a note but the agent whose folder it is (property-tested)', () => {
   fc.assert(
     fc.property(place, ({ path, seen }) => {
-      expect(isMemory(path)).toBe(seen !== 'all')
+      expect(isMemory(tree, path)).toBe(seen !== 'all')
       expect(readerOf(tree, agents, path)?.agentId ?? null).toBe(
         seen === 'all' || seen === 'person' ? null : seen,
       )
@@ -76,7 +90,10 @@ test('Memory takes notes only, into the folder of an agent that is there, and gi
   const into = (kind: 'folder' | 'note' | 'document', folder: string, path = 'Guides/x') =>
     memoryTakes(tree, { path, kind }, folder)
   expect(into('note', 'Memory/builder')).toBe(true)
-  expect(into('note', 'Memory')).toBe(false)
+  expect(into('note', 'Memory')).toBe(true)
+  expect(into('document', 'Memory/Childhood')).toBe(true)
+  expect(into('folder', 'Guides', 'Memory/Childhood')).toBe(true)
+  expect(into('folder', 'Guides', 'Memory')).toBe(false)
   expect(into('note', 'Memory/old')).toBe(false)
   expect(into('document', 'Memory/builder')).toBe(false)
   expect(into('folder', 'Memory/builder')).toBe(false)
@@ -88,10 +105,14 @@ test('Memory takes notes only, into the folder of an agent that is there, and gi
 test('the Folder property offers the agents by name, for notes only, and always the folder it is in', () => {
   expect(movePlaces(tree, agents, 'Guides', true).map(({ label }) => label)).toEqual([
     'Guides',
+    'Memory / Childhood',
     'Memory / Mason',
     'Memory / lead',
   ])
-  expect(movePlaces(tree, agents, 'Guides', false).map(({ label }) => label)).toEqual(['Guides'])
+  expect(movePlaces(tree, agents, 'Guides', false).map(({ label }) => label)).toEqual([
+    'Guides',
+    'Memory / Childhood',
+  ])
   const now = folderOf('Memory/builder/Chat summaries/x.md')
   expect(movePlaces(tree, agents, now, true).at(-1)).toEqual({
     path: now,

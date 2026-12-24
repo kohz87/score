@@ -1,8 +1,13 @@
-import { cpSync, mkdirSync, readdirSync } from 'node:fs'
+import { cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
 import { migrate } from '../src/db/index.ts'
-import { claimFolder, folderOfAgent } from '../src/knowledge/memory/places.ts'
+import {
+  claimFolder,
+  folderOfAgent,
+  leaveFolder,
+  takeOldFolders,
+} from '../src/knowledge/memory/places.ts'
 import { dir, migrationDir, open } from './db-helpers.ts'
 import { storeAgent, storeProfile } from './engines/engines-helpers.ts'
 
@@ -11,7 +16,7 @@ import { storeAgent, storeProfile } from './engines/engines-helpers.ts'
 
 const AT = '2026-12-01T00:00:00.000Z'
 
-test('each agent of now has the folder with its id, a removed one has none, and the notes wait untouched', () => {
+test('each agent of now has the folder with its id, a removed one’s is closed, and the notes wait untouched', () => {
   const old = join(dir, 'before-memory-moved')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
@@ -34,17 +39,41 @@ test('each agent of now has the folder with its id, a removed one has none, and 
 
   migrate(db, migrationDir)
 
+  // What the disk has decides whose a folder is, so nobody has one before Knowledge looked.
   const folders = sqlite.prepare('SELECT name, agent_id, left_at FROM memory_folders ORDER BY name')
+  expect(folders.all()).toEqual([])
+  const vault = join(dir, 'vault')
+  mkdirSync(join(vault, 'Memory/left/2026/11'), { recursive: true })
+  const summary = '---\nagent: left\nsource: compaction\n---\nx\n'
+  writeFileSync(join(vault, 'Memory/left/2026/11/a.md'), summary)
+  takeOldFolders(sqlite, vault, AT)
   expect(folders.all()).toEqual(
-    ['Lead', 'coder', 'writer'].map((id) => ({ name: id, agent_id: id, left_at: null })),
+    ['Lead', 'coder', 'left', 'writer'].map((id) => ({
+      ...{ name: id, agent_id: id, left_at: id === 'left' ? AT : null },
+    })),
   )
   expect(sqlite.prepare('SELECT text FROM score_memory').all()).toEqual([{ text: 'Uses tabs' }])
-  // A folder of a removed agent that is on the disk goes to nobody else who has its id now.
-  mkdirSync(join(dir, 'vault/Memory/left'), { recursive: true })
+  // It goes to nobody else who has its id now.
   expect(folderOfAgent(sqlite, 'left')).toBeNull()
-  expect(claimFolder(sqlite, join(dir, 'vault'), 'left')).toBe('Memory/left 2')
+  expect(claimFolder(sqlite, vault, 'left')).toBe('Memory/left 2')
   // One folder has one agent, and an agent one folder.
   expect(() =>
     sqlite.exec("INSERT INTO memory_folders (fold, name, agent_id) VALUES ('x', 'x', 'writer')"),
   ).toThrow('UNIQUE')
+})
+
+// Fixed bug: an agent that was removed while Knowledge was off left its old summaries to the next one with its id.
+test('an agent that is removed before Knowledge looked at its old folder leaves it to nobody', () => {
+  const db = open()
+  const { sqlite } = db
+  migrate(db, migrationDir)
+  sqlite.prepare("INSERT INTO memory_old_agents (agent_id, gone) VALUES ('writer', 0)").run()
+  const vault = join(dir, 'vault-off')
+  mkdirSync(join(vault, 'Memory/writer'), { recursive: true })
+  const summary = '---\nagent: writer\nsource: compaction\n---\nx\n'
+  writeFileSync(join(vault, 'Memory/writer/a.md'), summary)
+  leaveFolder(sqlite, 'writer', AT)
+  takeOldFolders(sqlite, vault, AT)
+  expect(folderOfAgent(sqlite, 'writer')).toBeNull()
+  expect(claimFolder(sqlite, vault, 'writer')).toBe('Memory/writer 2')
 })

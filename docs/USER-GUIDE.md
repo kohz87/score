@@ -331,12 +331,19 @@ Knowledge must be on for agents (Settings › System). An agent with a terminal 
 there. **Save to Library** on a message puts a result here. Don't keep secrets in notes: Score can't recognise every one.
 
 **Memory** holds what your agents remember: one folder for each agent, with notes such as **About its work** and **About you**, and
-**Chat summaries**. Only you and that agent see them. Beside a note you read how much of it fits in every chat, and choose when the
+**Chat summaries**. Only you and that agent see them. Other folders you put into Memory stay your own. Beside a note you read how much of it fits in every chat, and choose when the
 agent reads it: **In every chat** or **When it is needed**. Correct a note like any other, or type a line under it: "Something
-builder should remember". A note you move out of Memory is shared with the other agents, one you move in is private; Score asks
-first. Older versions stay in **History** until you **forget** the note or the line; then the text is gone, also from the chat step
-that wrote it, and that can't be undone. Backups you made before still hold it. After an agent read the web, what it wants to
-remember waits here until you press **Remember it** or **Drop it**. Codex and Claude Code get the notes for every chat, and what
+builder should remember". Other agents can read a note you move out of the agent's folder, and one you move in is private; Score
+asks first. When the list of names is full, the agent hears how many more notes there are and can search them.
+
+Older versions stay in **History** until you **forget** the note, or one line of it (**History › Forget a line…**). Then Score removes
+the text everywhere it keeps it, also in the chat step that wrote it, and that can't be undone. An older copy may stay in the Git
+history of your notes folder: Score tells you before you answer. It never changes that history; cleaning it is up to you. Backups you made
+before still hold the text too. When an agent takes out a line that you wrote, it stays as an older version, and History shows who
+took it out.
+
+After an agent read the web, what it wants to remember or forget waits here until you say yes or no; the bell shows it as a quiet row.
+If another program takes a note away, you can bring it back beside the agent's other notes for seven days. Codex and Claude Code get the notes for every chat, and what
 these programs keep for themselves stays with them. Hermes agents keep their own memory; only their chat summaries are here.
 
 On a phone the tree fills the page, **‹ Files** leads back to it, and **Properties** opens as a sheet.

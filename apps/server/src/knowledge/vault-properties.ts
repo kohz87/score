@@ -2,7 +2,6 @@ import type { KnowledgeAccess, KnowledgeAuthor } from '@score/contract'
 import { tagsOfFrontmatter } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { readHidden, type HiddenNotes } from './hidden-notes.ts'
-import { isMemory } from './memory/places.ts'
 import { changeTags } from './note-tags.ts'
 import { prepareNoteContent } from './note-images.ts'
 import { etagOf, hashContent, parseNote, parseNotePath, parseVaultPath } from './note.ts'
@@ -29,7 +28,7 @@ export const propertyMethods = {
       const known =
         this.docs.isDocument(rel) ||
         this.options.db.read((sqlite) => this.noteRow(sqlite, rel)) !== undefined
-      if (isMemory(rel))
+      if (this.inMemory(rel))
         throw new HttpError(
           409,
           'memory_folder',
@@ -61,7 +60,7 @@ export const propertyMethods = {
       const content = changeTags(raw, change)
       const hash = hashContent(content)
       const tags = tagsOfFrontmatter(parseNote(content).frontmatter)
-      if (isMemory(rel) && content !== raw) {
+      if (this.inMemory(rel) && content !== raw) {
         const saved = await this.save({ rel, content, current: raw, author, assertStill }, null)
         return { ...saved, tags }
       }

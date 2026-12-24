@@ -39,12 +39,30 @@ async function start(page: Page, open = true) {
   await expect(page.locator('.bold-library')).toBeVisible()
   return { id, name: nameOf(id), shared, folder: `Guides ${id}` }
 }
+/** Said before the person answers. */
+const IN_GIT =
+  'An older copy stays in the Git history of your notes folder. Score never changes that history.'
 const noSideways = async (page: Page) =>
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
     ),
   ).toBeLessThanOrEqual(0)
+
+/** The bell hears of suggestions of this agent; how one comes is in score-web-search.spec.ts. */
+const suggests = (page: Page, id: string) =>
+  page.route('**/api/memory-suggestions', (route) =>
+    route.fulfill({
+      json: {
+        items: [
+          {
+            ...{ agentId: id, count: 2, at: '2026-12-24T08:00:00.000Z' },
+            ...{ folder: `Memory/${id}`, note: work(id) },
+          },
+        ],
+      },
+    }),
+  )
 
 test.describe('with a mouse', () => {
   test.use({ viewport: { width: 1440, height: 900 } })
@@ -61,6 +79,7 @@ test.describe('with a mouse', () => {
     await row(page, `Plan ${id}`).dragTo(row(page, `${name}, 1 inside`))
     const into = page.getByRole('dialog', { name: `Move “Plan ${id}” to what ${name} remembers?` })
     await expect(into).toContainText(`Only you and ${name} will see it there.`)
+    await expect(into).toContainText(IN_GIT)
     expect((await read(page, shared)).ok()).toBe(true)
     await into.getByRole('button', { name: 'Move it' }).click()
     await expect(page.getByText(`Moved. Only you and ${name} see it now.`)).toBeVisible()
@@ -74,7 +93,10 @@ test.describe('with a mouse', () => {
     await row(page, `Plan ${id}`).dragTo(row(page, `${folder}, 0 inside`))
     await out.getByRole('button', { name: 'Move it' }).click()
     await expect(page.getByText('Moved. Every agent can read it now.')).toBeVisible()
-    await expect(side.getByLabel('Agents may')).toHaveValue('edit')
+    await expect(side.getByLabel('Agents may')).toHaveValue('read')
+    // Its history went along both ways.
+    await side.getByRole('button', { name: 'History' }).click()
+    await expect(side.locator('.kn-history-list li').nth(2)).toBeVisible()
   })
 
   test('a corrected line stays in the history until the note is forgotten, with all of it', async ({
@@ -90,10 +112,14 @@ test.describe('with a mouse', () => {
     const side = page.getByRole('complementary', { name: 'Note details' })
     await side.getByRole('button', { name: 'History' }).click()
     await expect(side.getByText(/What you correct stays here as an older version/)).toBeVisible()
-    await expect(side.locator('.kn-history-list li').nth(1)).toBeVisible()
+    // All within a minute, by the same person: one version.
+    await expect(side.locator('.kn-history-list li')).toHaveCount(1)
     await side.getByRole('button', { name: 'Forget this note' }).click()
     const ask = page.getByRole('dialog', { name: 'Forget “About its work”?' })
     await expect(ask).toContainText('can’t be undone')
+    // It was never in Git, so nothing is said of it.
+    await expect(ask.getByRole('button', { name: 'Forget it' })).toBeEnabled()
+    await expect(ask).not.toContainText('Git')
     await ask.getByRole('button', { name: 'Forget it' }).click()
     await expect(page.getByText('Forgot About its work.')).toBeVisible()
     expect((await read(page, work(id))).status()).toBe(404)
@@ -101,6 +127,37 @@ test.describe('with a mouse', () => {
       headers: web,
     })
     expect(await history.text()).not.toContain('commit')
+  })
+
+  test('one line is forgotten from History, and the bell leads to what an agent suggests', async ({
+    page,
+  }) => {
+    const { id, name } = await start(page)
+    const side = page.getByRole('complementary', { name: 'Note details' })
+    await side.getByRole('button', { name: 'History' }).click()
+    await side.getByRole('button', { name: 'Forget a line…' }).click()
+    const ask = page.getByRole('dialog', { name: 'Forget a line?' })
+    await expect(ask.getByRole('button', { name: 'Forget this line' })).toBeDisabled()
+    await ask.getByLabel('Release notes go out on Fridays.').check()
+    await ask.getByRole('button', { name: 'Forget this line' }).click()
+    await expect(ask).toHaveCount(0)
+    await expect(textOf(page, work(id))).not.toContainText('Fridays')
+    await expect(textOf(page, work(id))).toContainText('Run the tests')
+    const kept = await page.request.get(
+      `/api/knowledge/memory/kept?path=${encodeURIComponent(work(id))}`,
+      { headers: web },
+    )
+    expect(await kept.text()).not.toContain('Fridays')
+
+    await suggests(page, id)
+    await page.goto('/b/tasks')
+    await page
+      .getByRole('button', { name: /^Needs you/ })
+      .first()
+      .click()
+    await expect(page.getByText(`${name} suggests 2 changes to what it remembers.`)).toBeVisible()
+    await page.getByRole('link', { name: `Look at what ${name} suggests` }).click()
+    await expect(textOf(page, work(id))).toBeVisible()
   })
 
   test('what is read in every chat is in the next chat, and what isn’t is not', async ({
@@ -196,7 +253,7 @@ if (shots)
       test(`pictures at ${width}px, ${colorScheme}`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 })
         await page.emulateMedia({ colorScheme })
-        const { id, name } = await start(page)
+        const { id, name, shared } = await start(page)
         const shot = async (what: string) => {
           await noSideways(page)
           await page.screenshot({ path: `${shots}/${what}-${width}-${colorScheme}.png` })
@@ -214,13 +271,35 @@ if (shots)
         }
         await page.getByRole('button', { name: 'Note actions' }).click()
         await page.getByRole('menuitem', { name: 'Forget this note…' }).click()
-        await expect(page.getByRole('dialog')).toBeVisible()
+        await expect(page.getByRole('button', { name: 'Forget it' })).toBeEnabled()
         await shot('forget')
         await page.getByRole('button', { name: 'Keep it' }).click()
+        if (width === 390 || width === 1440) {
+          if (width === 390) await properties.click()
+          await page.getByRole('button', { name: 'History' }).click()
+          await page.getByRole('button', { name: 'Forget a line…' }).click()
+          await page.getByLabel('Release notes go out on Fridays.').check()
+          await shot('forget-line')
+          await page.getByRole('button', { name: 'Keep it' }).click()
+          if (width === 390) await page.getByRole('button', { name: 'Close' }).click()
+        }
         if (width === 390) {
           await page.getByRole('button', { name: '‹ Files' }).click()
           await expect(row(page, `${name}, 1 inside`)).toBeVisible()
           await shot('tree')
+        }
+        if (width === 390 || width === 1440) {
+          // Git has had this one: the question says so.
+          await page.goto(`/b/knowledge?note=${encodeURIComponent(shared)}`)
+          await page.getByRole('button', { name: 'Note actions' }).click()
+          await page.getByRole('menuitem', { name: 'Rename or move…' }).click()
+          await page.getByLabel('New path').fill(`Memory/${id}/Plan`)
+          await expect(page.getByRole('dialog')).toContainText(IN_GIT)
+          await shot('move-in')
+          await suggests(page, id)
+          await page.goto('/b/needs-you')
+          await expect(page.getByText(`${name} suggests 2 changes`)).toBeVisible()
+          await shot('bell')
         }
         await page.goto(`/b/agents/${id}#agent-memory`)
         await expect(page.getByRole('meter')).toBeVisible()

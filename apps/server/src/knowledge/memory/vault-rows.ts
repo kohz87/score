@@ -8,11 +8,10 @@ import {
 import { hashContent, serialiseNote } from '../note.ts'
 import type { VaultRuntime } from '../vault-runtime.ts'
 import { factOf, factsOf, hashOfFact, withoutFact } from './lines.ts'
-import { ABOUT, claimFolder } from './places.ts'
+import { ABOUT, claimFolder, unreachable } from './places.ts'
 import { planMemory } from './plan.ts'
 import { memoryFileOf, readMemoryFolder } from './read-folder.ts'
 import { addVersion, dropVersions, versionsOf } from './versions.ts'
-import { unreachable } from './vault-memory.ts'
 
 // Facts that wait in rows become lines of notes (RT.U2-13): once those of an older Score, and later what a copy from Hermes
 // brings, which is one write of the database and can't write files. A row goes only when its file is on the disk.

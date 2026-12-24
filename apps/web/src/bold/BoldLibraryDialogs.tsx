@@ -16,10 +16,11 @@ import { ForgetDialog, MemoryMoveDialog } from '../routes/knowledge/memory/Memor
 import {
   crossing,
   crossingAhead,
+  gitWords,
   isMemory,
   readerOf,
 } from '../routes/knowledge/memory/memory-places.ts'
-import { useMemoryFolderActions } from '../routes/knowledge/memory/memory-queries.ts'
+import { useKept, useMemoryFolderActions } from '../routes/knowledge/memory/memory-queries.ts'
 import type {
   useKnowledgeActions,
   useKnowledgeTree,
@@ -72,20 +73,23 @@ export function BoldLibraryDialogs({
   const outcome = { onDone: onClose, onError: onDialogError }
   const { forget } = useMemoryFolderActions()
   const changes = (from: string, to: string) => crossing(tree.data, agents, from, to)
-  const forgetting = dialog?.kind === 'delete' && isMemory(dialog.path) && isNotePath(dialog.path)
+  const forgetting =
+    dialog?.kind === 'delete' && isMemory(tree.data, dialog.path) && isNotePath(dialog.path)
+  const kept = useKept(dialog?.kind === 'move' && isNotePath(dialog.path) ? dialog.path : null)
   const moveChange = dialog?.kind === 'memory-move' ? changes(dialog.path, dialog.to) : null
 
   function forgetNote(path: string) {
-    forget.mutate(path, {
-      onSuccess: ({ inGit }) => {
-        onClose()
-        onSetNotice(
-          `Forgot ${baseName(path)}.${inGit ? ' An older copy is still in the Git history of Knowledge. Score tries again by itself.' : ''}`,
-        )
-        if (path === active) onSelect(null)
+    forget.mutate(
+      { path },
+      {
+        onSuccess: () => {
+          onClose()
+          onSetNotice(`Forgot ${baseName(path)}.`)
+          if (path === active) onSelect(null)
+        },
+        onError: onDialogError,
       },
-      onError: onDialogError,
-    })
+    )
   }
 
   function create(newPath: string) {
@@ -120,7 +124,11 @@ export function BoldLibraryDialogs({
           error={dialogError}
           says={(to) => {
             const change = changes(dialog.path, to)
-            return change && crossingAhead(change)
+            if (change?.kind !== 'private') return change && crossingAhead(change)
+            const git = kept.isPending
+              ? 'Looking for older copies…'
+              : gitWords(kept.data?.git ?? 'maybe')
+            return [crossingAhead(change), git].filter(Boolean).join(' ')
           }}
           onClose={onClose}
           onSubmit={(to, updateLinks) => {

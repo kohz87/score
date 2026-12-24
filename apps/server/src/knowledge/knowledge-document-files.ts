@@ -39,7 +39,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
   }> {
     const from = this.knownPath(fromInput)
     const to = cleanSegments(toInput).join('/')
-    assertNoMemory(to)
+    assertNoMemory(this.db.sqlite, to)
     if (documentTypeOfPath(to) !== documentTypeOfPath(from))
       throw new HttpError(400, 'bad_path', 'A document keeps its file type when it is renamed.')
     return this.vault.runLocked(async () => {

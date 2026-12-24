@@ -330,9 +330,11 @@ if you may want to go back to the previous version.
 
 Knowledge vault (PLAN 6.2): notes live in `~/score-vault` (override with `SCORE_VAULT`), plain Markdown in a git repository
 Score creates on first use. It needs `git` on the PATH; without it notes still save but there is no history. Back the folder
-up like any other (it is the source of truth; Score's index of it is disposable). What agents remember is in it too, under `Memory/`, but not in its Git: the versions of those
-notes are in `score.db`, so a full backup has the folder and `score.db`. A copy of the repository pushed elsewhere before keeps
-what it got. Fake mode uses a temporary seeded vault.
+up like any other (it is the source of truth; Score's index of it is disposable). What agents remember is in it too, under `Memory/<agent>/`. New notes there stay out of
+its Git (Score adds a line for each agent's folder to `.git/info/exclude`), and their versions are in `score.db`, so a full backup
+has the folder and `score.db`. What Git had there before stays in it. Score never rewrites, prunes or expires anything in that repository.
+If the folder is missing or empty although it had notes, Score takes its disk as not connected: Knowledge stays off and nothing is
+written. Connect the disk and start Score again, or put any file into the folder to begin with an empty one. Fake mode uses a temporary seeded vault.
 
 Agent workspaces: a new coding agent without a folder of its own gets `<base>/<agent id>`. The base is `SCORE_WORKSPACES` (a
 full path or `~/…`), else the one saved in Settings, else `~/score-workspaces`. Existing agents keep their folder. It can't be in

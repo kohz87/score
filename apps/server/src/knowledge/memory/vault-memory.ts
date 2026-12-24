@@ -9,16 +9,17 @@ import {
   ABOUT,
   claimFolder,
   fixedFolder,
-  folderFoldOf,
   folderOfAgent,
   foldPath,
   isMemory,
   readerOf,
   SUMMARIES,
+  unreachable,
 } from './places.ts'
 import { MEMORY_ROOM, planMemory, type MemoryPlan, type MemoryFile } from './plan.ts'
 import { memoryFileOf, MEMORY_NOTE_BYTES, readMemoryFolder } from './read-folder.ts'
-import { keepVersion } from './versions.ts'
+import { keepVersion, versionsOf } from './versions.ts'
+import { excludeFolders } from './git-look.ts'
 
 // The vault's side of memory (RT.U2-13): what an agent's folder holds now, and every write into one. All under the vault's lock.
 
@@ -53,6 +54,23 @@ const startsAs = (note: string): 'always' | 'needed' =>
     : 'needed'
 
 export const memoryMethods = {
+  /** Whether this is the folder of an agent, or lies in one. */
+  inMemory(this: VaultRuntime, rel: string): boolean {
+    return isMemory(this.options.db.sqlite, rel)
+  },
+
+  /** Before a file gets there: what agents remember stays out of what anybody adds to Git. */
+  async hideFromGit(this: VaultRuntime, folders: string[]): Promise<void> {
+    const fresh = folders.filter((folder) => !this.excluded.has(folder))
+    if (fresh.length === 0) return
+    try {
+      await excludeFolders(this.git, this.root, fresh)
+      for (const folder of fresh) this.excluded.add(folder)
+    } catch (error) {
+      this.options.log?.warn({ err: error }, 'Couldn’t tell Git to leave memory out')
+    }
+  },
+
   /** Null when Knowledge's folder can't be read. Reads the files, not the index. */
   memoryOf(this: VaultRuntime, sqlite: DatabaseSync, agentId: string): MemoryLook | null {
     const folder = folderOfAgent(sqlite, agentId)
@@ -84,10 +102,11 @@ export const memoryMethods = {
     text: string,
     author: KnowledgeAuthor,
   ): void {
-    const runId = this.writing?.rel === rel ? this.writing.runId : null
-    keepVersion(sqlite, {
-      ...{ path: rel, at: new Date(this.now()).toISOString(), author, runId, hash, text },
-    })
+    const writing = this.writing?.rel === rel ? this.writing : null
+    const at = new Date(this.now()).toISOString()
+    const runId = writing?.runId ?? null
+    const version = { path: rel, at, author, runId, hash, text }
+    keepVersion(sqlite, version, writing?.apart)
   },
 
   /**
@@ -105,8 +124,12 @@ export const memoryMethods = {
     if (Buffer.byteLength(next) > MEMORY_NOTE_BYTES)
       throw new HttpError(413, 'payload_too_large', 'A note in memory can have at most 256 KB.')
     const parts = rel.split('/')
-    const known = parts.length === 3 || (parts.length === 4 && parts[2] === SUMMARIES)
     this.options.db.read((sqlite) => {
+      const known =
+        parts.length === 3 ||
+        (parts.length === 4 && parts[2] === SUMMARIES) ||
+        // It was there before, where an older Score put it, and comes back.
+        (current === null && versionsOf(sqlite, rel).length > 0)
       const reader = readerOf(sqlite, rel)
       if (typeof author !== 'string' && author.agentId !== reader)
         throw new HttpError(403, 'not_yours', 'This is the memory of somebody else.')
@@ -126,7 +149,10 @@ export const memoryMethods = {
   },
 
   /** Adds one fact to a note of the agent, as a line of its own. The same fact twice is one. */
-  remember(this: VaultRuntime, ask: Remember): Promise<{ path: string; etag: string }> {
+  remember(
+    this: VaultRuntime,
+    ask: Remember,
+  ): Promise<{ path: string; etag: string; isNew: boolean }> {
     const { agentId, note, author, assertStill } = ask
     const fact = factOf(noteText(ask.text))
     return this.serial(async () => {
@@ -140,21 +166,21 @@ export const memoryMethods = {
       const { abs, stat } = await this.lookup(rel.split('/'))
       const current = stat ? await this.readRaw(abs, stat) : null
       if (current !== null && factsOf(current).includes(fact))
-        return { path: rel, etag: etagOf(hashContent(current)) }
+        return { path: rel, etag: etagOf(hashContent(current)), isNew: false }
       const body = current ?? serialiseNote('', { read: startsAs(note) })
       const next = `${body}${body.endsWith('\n') ? '' : '\n'}- ${fact}\n`
       const saved = await this.save(
         { rel, content: next, current, author, assertStill },
         ask.runId ?? null,
       )
-      return { path: rel, etag: saved.etag }
+      return { path: rel, etag: saved.etag, isNew: true }
     })
   },
 
   /** The path of a note in an agent's folder, whatever capitals the agent used. */
   memoryPath(this: VaultRuntime, folder: string, note: string): string {
     const rel = parseNotePath(`${folder}/${note.trim().replace(/\.md$/i, '')}.md`)
-    if (folderFoldOf(rel) !== folderFoldOf(`${folder}/x`)) throw refused('That name can’t be used.')
+    if (!foldPath(rel).startsWith(`${foldPath(folder)}/`)) throw refused('That name can’t be used.')
     const files = readMemoryFolder(this.root, folder)
     if (files === null) throw unreachable()
     return files.find((file) => foldPath(file.path) === foldPath(rel))?.path ?? rel
@@ -164,7 +190,7 @@ export const memoryMethods = {
   setReads(this: VaultRuntime, input: string, reads: 'always' | 'needed'): Promise<void> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
-      if (!isMemory(rel)) throw refused('Only a note in memory is read in every chat.')
+      if (!this.inMemory(rel)) throw refused('Only a note in memory is read in every chat.')
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
       const current = await this.readRaw(abs, stat)
@@ -180,13 +206,6 @@ export const memoryMethods = {
     return file && fact !== '' && factsOf(file.body).includes(fact) ? hashOfFact(fact) : null
   },
 }
-
-export const unreachable = () =>
-  new HttpError(
-    503,
-    'memory_away',
-    'The folder of Knowledge can’t be reached, so nothing was noted.',
-  )
 
 /** The note with this way of reading it, everything else as it was. */
 export function withReads(raw: string, reads: 'always' | 'needed' | null): string {

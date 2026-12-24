@@ -40,7 +40,7 @@ test('the note lands under Memory/<agent>/Chat summaries/ with the date in GMT+8
     source: 'compaction',
   })
   expect(note.body.trim()).toBe('## Goal\nShip it.')
-  // RT.U2-13: nothing of it is in Git, where it couldn’t be forgotten.
+  // RT.U2-13: nothing of it is in Git, which keeps every version for good.
   expect(gitOut(h.vaultDir, 'ls-files')).not.toContain('Memory')
   const history = await h.vault.history(rel)
   expect(history[0]?.author).toEqual({ agentId: 'builder' })

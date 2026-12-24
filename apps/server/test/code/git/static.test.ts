@@ -30,8 +30,8 @@ test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothi
     ...[
       'domain/about.ts',
       'knowledge/git.ts',
-      // The same repository of Score's own: it takes what is forgotten out of the history.
-      'knowledge/memory/git-purge.ts',
+      // The same repository of Score's own: it looks whether an older copy is there.
+      'knowledge/memory/git-look.ts',
       'workspace/git.ts',
     ],
   ])

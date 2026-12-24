@@ -2,6 +2,7 @@ import { watch } from 'node:fs'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import type { KnowledgeChanged } from '@score/contract'
+import { allFolders, isAway, takeOldFolders } from './memory/places.ts'
 import { SEED_NOTES } from './seed.ts'
 import { README } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
@@ -34,6 +35,11 @@ export const lifecycleMethods = {
 
   /** Creates the vault on first use (`git init`, README.md, optional seed), indexes it, starts the watcher. */
   async start(this: VaultRuntime): Promise<void> {
+    // A demo's folder is a new one at each start: nothing is missing there.
+    if (!this.options.seed && isAway(this.options.db.sqlite, this.root))
+      throw new Error(
+        `${this.root} is empty, but Knowledge had notes in it. Connect its disk and start Score again. To begin with an empty folder, put any file into it first.`,
+      )
     await fs.mkdir(this.root, { recursive: true })
     this.root = await fs.realpath(this.root)
     this.git.setVault(this.root)
@@ -42,6 +48,13 @@ export const lifecycleMethods = {
       .then(() => true)
       .catch(() => false)
     await this.git.init(hasGitDir)
+    // Before anything is added to Git, and before anybody asks whose a folder is.
+    const now = new Date(this.now()).toISOString()
+    const folders = this.options.db.tx((sqlite) => {
+      takeOldFolders(sqlite, this.root, now)
+      return allFolders(sqlite)
+    })
+    await this.hideFromGit(folders.map((folder) => folder.path))
     await this.serial(async () => {
       await this.migrateLegacyPlan().catch((error: unknown) =>
         this.options.log?.warn({ err: error }, 'Couldn’t move an old move plan'),
@@ -65,14 +78,8 @@ export const lifecycleMethods = {
         })
       // Before the folder is looked at: what is being forgotten must not come back.
       await this.finishForgets()
-      await this.untrackMemory().catch((error: unknown) =>
-        this.options.log?.warn({ err: error }, 'Couldn’t take memory out of the Git history yet'),
-      )
       this.fillTags()
       await this.scan(false)
-      await this.tidySummaries().catch((error: unknown) =>
-        this.options.log?.warn({ err: error }, 'Couldn’t tidy the chat summaries yet'),
-      )
       await this.docs
         .reconcileHistory()
         .catch((error: unknown) =>

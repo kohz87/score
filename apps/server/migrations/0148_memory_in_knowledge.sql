@@ -9,7 +9,7 @@ CREATE TABLE memory_folders (
 ) STRICT;
 CREATE UNIQUE INDEX memory_folders_live ON memory_folders(agent_id) WHERE left_at IS NULL;
 
--- The versions of a memory note. Knowledge's Git history never holds them, because nothing can be taken out of that.
+-- The versions of a memory note, outside Knowledge's Git, so that they can be taken out again.
 CREATE TABLE memory_versions (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   path TEXT NOT NULL,
@@ -18,17 +18,19 @@ CREATE TABLE memory_versions (
   run_id TEXT, -- the run that wrote it, for "From chat"
   hash TEXT NOT NULL,
   text TEXT NOT NULL, -- the whole file, without keys
-  git_blob TEXT, git_path TEXT, -- where Knowledge's Git history has it, for a note that was in it before
-  CHECK ((git_blob IS NULL) = (git_path IS NULL))
+  git_path TEXT, -- where Knowledge's Git has it, for a version from before the note was memory
+  thinned INTEGER NOT NULL DEFAULT 0 CHECK (thinned IN (0, 1)) -- older ones before it were let go
 ) STRICT;
 CREATE INDEX memory_versions_path ON memory_versions(path, at, id);
 
--- Forgetting that isn't finished: the database has let go of the text, the file or Git may still have it. No text in here.
+-- Forgetting that has begun: a stop in between only delays it. It names what it was made for, so it can take nothing newer. No text.
 CREATE TABLE memory_forgets (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   path TEXT NOT NULL,
   line_hash TEXT, -- NULL: the whole note
-  in_git TEXT NOT NULL CHECK (json_valid(in_git)) -- [blob, path or null][]
+  file_hash TEXT NOT NULL, -- the file as it was then
+  up_to INTEGER NOT NULL, -- the newest version then
+  file_done INTEGER NOT NULL DEFAULT 0 CHECK (file_done IN (0, 1))
 ) STRICT;
 
 -- What an agent wanted to remember after it read the web. In no prompt; the person takes it or drops it.
@@ -44,13 +46,17 @@ CREATE TABLE memory_suggestions (
 ) STRICT;
 CREATE INDEX memory_suggestions_agent ON memory_suggestions(agent_id, at);
 
--- The agents of now keep the folder that has their id. One that was removed doesn't: a later one with its id reads none of it.
-INSERT OR IGNORE INTO memory_folders (fold, name, agent_id)
-SELECT lower(id), id, id FROM (
-  SELECT id FROM agent_profiles WHERE removed_at IS NULL
-  UNION SELECT id FROM coding_agents WHERE removed_at IS NULL
-  UNION SELECT id FROM agents_proj WHERE COALESCE(json_extract(detail, '$.lifecycle.state'), 'ready') != 'removed'
-) WHERE id != '' AND instr(id, '/') = 0 AND substr(id, 1, 1) != '.' ORDER BY id;
+-- The agents there were until now. Knowledge looks once whether `Memory/<id>` is what Score wrote for them; the row goes then.
+CREATE TABLE memory_old_agents (
+  agent_id TEXT PRIMARY KEY,
+  gone INTEGER NOT NULL CHECK (gone IN (0, 1))
+) STRICT;
+INSERT INTO memory_old_agents (agent_id, gone)
+SELECT id, MIN(gone) FROM (
+  SELECT id, removed_at IS NOT NULL AS gone FROM agent_profiles
+  UNION ALL SELECT id, removed_at IS NOT NULL FROM coding_agents
+  UNION ALL SELECT id, COALESCE(json_extract(detail, '$.lifecycle.state'), 'ready') = 'removed' FROM agents_proj
+) WHERE id != '' GROUP BY id;
 
 -- What is deleted from the search index leaves nothing behind in it.
 INSERT INTO knowledge_fts(knowledge_fts, rank) VALUES ('secure-delete', 1);

@@ -1,43 +1,41 @@
-import { existsSync } from 'node:fs'
 import fs from 'node:fs/promises'
-import path from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
+import type { KnowledgeAuthor, MemoryKept } from '@score/contract'
 import { z } from 'zod'
-import type { KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { hashContent, parseNotePath } from '../note.ts'
 import type { VaultRuntime } from '../vault-runtime.ts'
-import { blobOf, purgeFromGit, type GitText } from './git-purge.ts'
+import { holdsOlder } from './git-look.ts'
 import { factsOf, hashOfFact, withoutFact } from './lines.ts'
-import { isMemory, readerOf } from './places.ts'
-import { dropVersions, scrubFact, versionsOf, type MemoryVersion } from './versions.ts'
+import { readerOf } from './places.ts'
+import {
+  dropIfOnlyGone,
+  dropVersions,
+  isPersonsLine,
+  newestId,
+  scrubFact,
+  versionsOf,
+  type MemoryVersion,
+} from './versions.ts'
 
-// Forgetting takes a text out of everything (RT.U2-13): the versions, the index and the step in the chat in one transaction, then
-// the file, then Git where the note was in it once. What is left to do is a row without any text, so a stop in between only
-// delays it: the next start, and every full look at the folder, goes on.
+// Forgetting takes a text out of everything Score has (RT.U2-13): first a row that says what is meant, then the file, then the
+// versions, the index and the step in the chat in one transaction, which ends the row. A stop in between only delays it. The row
+// holds no text, and names the file and the versions of that moment, so whatever comes later at the same place is safe. Git is
+// never changed: the person hears before they answer when it has an older copy.
 
 const ForgetRow = z.object({
   id: z.int(),
   path: z.string(),
   line_hash: z.string().nullable(),
-  in_git: z.string(),
+  file_hash: z.string(),
+  up_to: z.int(),
+  file_done: z.int(),
 })
-const TextsSchema = z.array(z.object({ blob: z.string(), path: z.string().nullable() }))
-
-/** Where Git may have these versions: at the place it was imported from, or, if somebody copied the file, by its words. */
-const textsOf = (versions: readonly MemoryVersion[]): GitText[] =>
-  versions.flatMap(({ git_blob, git_path, text }) => [
-    ...(git_blob === null ? [] : [{ blob: git_blob, path: git_path }]),
-    ...(text === '' ? [] : [{ blob: blobOf(text), path: null }]),
-  ])
+type Forget = z.infer<typeof ForgetRow>
 
 /** The agents whose chats may hold the step that wrote one of these. */
-function writersOf(
-  sqlite: DatabaseSync,
-  rel: string,
-  versions: readonly MemoryVersion[],
-): string[] {
+function writersOf(sqlite: DatabaseSync, rel: string, versions: readonly MemoryVersion[]) {
   const agents = new Set<string>()
   const reader = readerOf(sqlite, rel)
   if (reader !== null) agents.add(reader)
@@ -59,120 +57,190 @@ export const forgetMethods = {
     else this.options.db.tx(apply)
   },
 
-  /** The whole note. `inGit`: an older copy is still in Knowledge's Git history, and Score tries again. */
-  forgetNote(this: VaultRuntime, input: string): Promise<{ path: string; inGit: boolean }> {
+  /** What is kept of a note, for the question before it is forgotten or moved. */
+  memoryKept(this: VaultRuntime, input: string): Promise<MemoryKept> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
-      if (!isMemory(rel)) throw new HttpError(400, 'bad_request', 'This note isn’t in memory.')
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
       const raw = await this.readRaw(abs, stat)
-      await this.letGo(rel, raw, null, 'you')
-      return { path: rel, inGit: !(await this.finishForgets()) }
+      await this.completeHistory(rel).catch(() => undefined)
+      const versions = this.options.db.read((sqlite) => versionsOf(sqlite, rel))
+      const texts = [raw, ...versions.map(({ text }) => text)]
+      const now = new Set(factsOf(raw))
+      const places = versions.flatMap(({ git_path }) => (git_path === null ? [] : [git_path]))
+      return {
+        path: rel,
+        git: await holdsOlder(this.git, [...new Set([rel, ...places])], texts),
+        tracked: (await this.git.trackedOf([rel]).catch(() => new Set())).size > 0,
+        // Those of now in their order, then what only older versions say.
+        lines: !this.inMemory(rel)
+          ? []
+          : [...new Set(texts.flatMap(factsOf))].map((text) => ({
+              ...{ id: hashOfFact(text), text, now: now.has(text) },
+            })),
+      }
     })
   },
 
-  /** One fact. `hash`: `hashOfFact`. False when the note doesn't have it. */
-  forgetFact(
+  /** The whole note. */
+  forgetNote(this: VaultRuntime, input: string): Promise<void> {
+    const rel = parseNotePath(input)
+    return this.serial(async () => {
+      if (!this.inMemory(rel)) throw new HttpError(400, 'bad_request', 'This note isn’t in memory.')
+      await this.beginForget(rel, null)
+    })
+  },
+
+  /** One fact, for good, also when only an older version says it. `hash`: `hashOfFact`. False when the note never said it. */
+  forgetFact(this: VaultRuntime, input: string, hash: string): Promise<boolean> {
+    const rel = parseNotePath(input)
+    return this.serial(async () => {
+      if (!this.inMemory(rel)) return false
+      return this.beginForget(rel, hash)
+    })
+  },
+
+  /**
+   * An agent takes a line out of its note. Its own line is forgotten for good; one that a person wrote stays as an older version,
+   * and History says who took it out.
+   */
+  agentForgets(
     this: VaultRuntime,
     rel: string,
     hash: string,
     author: KnowledgeAuthor,
-    assertStill?: () => void,
-  ): Promise<boolean> {
+    assertStill: () => void,
+  ): Promise<'forgotten' | 'kept' | 'missing'> {
     return this.serial(async () => {
       const { abs, stat } = await this.lookup(rel.split('/'))
-      if (!isMemory(rel) || !stat?.isFile()) return false
+      if (!this.inMemory(rel) || !stat?.isFile()) return 'missing'
       const raw = await this.readRaw(abs, stat)
-      if (!factsOf(raw).some((fact) => hashOfFact(fact) === hash)) return false
-      assertStill?.()
-      await this.letGo(rel, raw, hash, author)
-      await this.finishForgets()
-      return true
+      if (!factsOf(raw).some((fact) => hashOfFact(fact) === hash)) return 'missing'
+      await this.completeHistory(rel)
+      this.keepNow(rel, raw)
+      if (this.options.db.read((sqlite) => isPersonsLine(sqlite, rel, hash))) {
+        const content = withoutFact(raw, hash)
+        await this.save({ rel, content, current: raw, author, assertStill }, null)
+        return 'kept'
+      }
+      assertStill()
+      return (await this.beginForget(rel, hash, author)) ? 'forgotten' : 'missing'
     })
   },
 
-  /** The database's part, all or nothing. After it nothing of Score says the text any more, and the rest is certain to come. */
-  async letGo(
+  /** What another program wrote since the last look is a version too, or forgetting would not know what it said. */
+  keepNow(this: VaultRuntime, rel: string, raw: string): void {
+    this.options.db.tx((sqlite) => this.keepMemory(sqlite, rel, hashContent(raw), raw, 'outside'))
+  },
+
+  async beginForget(
     this: VaultRuntime,
     rel: string,
-    raw: string,
     hash: string | null,
-    author: KnowledgeAuthor,
-  ): Promise<void> {
-    await this.inWrite((sqlite) => {
-      const versions = versionsOf(sqlite, rel)
-      const had = hash === null ? versions : scrubFact(sqlite, rel, hash)
-      const facts = new Set([raw, ...versions.map(({ text }) => text)].flatMap(factsOf))
-      const gone = (fact: string) => (hash === null ? facts.has(fact) : hashOfFact(fact) === hash)
-      const drafts = writersOf(sqlite, rel, versions).flatMap(
-        (agentId) => this.options.blank?.(sqlite, agentId, gone) ?? [],
+    author: KnowledgeAuthor = 'you',
+  ): Promise<boolean> {
+    const { abs, stat } = await this.lookup(rel.split('/'))
+    if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
+    const raw = await this.readRaw(abs, stat)
+    await this.completeHistory(rel)
+    this.keepNow(rel, raw)
+    const says = (text: string) => factsOf(text).some((fact) => hashOfFact(fact) === hash)
+    const row = this.options.db.durableTx((sqlite) => {
+      if (hash !== null && !says(raw) && !versionsOf(sqlite, rel).some(({ text }) => says(text)))
+        return null
+      const { lastInsertRowid } = sqlite
+        .prepare(
+          'INSERT INTO memory_forgets (path, line_hash, file_hash, up_to) VALUES (?, ?, ?, ?)',
+        )
+        .run(rel, hash, hashContent(raw), newestId(sqlite))
+      return ForgetRow.parse(
+        sqlite.prepare('SELECT * FROM memory_forgets WHERE id = ?').get(lastInsertRowid),
       )
-      if (hash === null) {
-        dropVersions(sqlite, rel)
-        this.remove(sqlite, rel)
-      } else {
-        const next = withoutFact(raw, hash)
-        this.upsert(sqlite, rel, { mtimeMs: 0, size: 0, hash: hashContent(next) }, next, author)
-      }
-      const texts = [...textsOf(had), { blob: blobOf(raw), path: null }]
-      sqlite
-        .prepare('INSERT INTO memory_forgets (path, line_hash, in_git) VALUES (?, ?, ?)')
-        .run(rel, hash, JSON.stringify(texts))
-      return drafts
     })
+    if (row === null) return false
+    try {
+      await this.forgetInFile(row)
+    } catch (error) {
+      // Nothing is forgotten then, and the person hears so: a row left behind would do it at a moment nobody expects.
+      this.options.db.tx((sqlite) =>
+        sqlite.prepare('DELETE FROM memory_forgets WHERE id = ?').run(row.id),
+      )
+      throw error
+    }
+    await this.forgetInScore(row, author)
+    return true
   },
 
-  /** Goes on with all that is open. True when nothing is left. */
-  async finishForgets(this: VaultRuntime): Promise<boolean> {
+  /** What a stop left open. What still fails waits for the next round. */
+  async finishForgets(this: VaultRuntime): Promise<void> {
     const rows = this.options.db.read((sqlite) =>
       z.array(ForgetRow).parse(sqlite.prepare('SELECT * FROM memory_forgets ORDER BY id').all()),
     )
-    let done = true
     for (const row of rows)
       try {
-        await this.finishForget(row)
-        this.options.db.tx((sqlite) =>
-          sqlite.prepare('DELETE FROM memory_forgets WHERE id = ?').run(row.id),
-        )
+        if (row.file_done === 0) await this.forgetInFile(row)
+        await this.forgetInScore(row)
       } catch (error) {
-        done = false
         this.options.log?.warn({ err: error, path: row.path }, 'Couldn’t finish forgetting a note')
       }
-    // What was deleted would else stand in the log of the database until it is written over.
-    if (rows.length > 0) this.options.db.sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)')
-    return done
   },
 
-  async finishForget(this: VaultRuntime, row: z.infer<typeof ForgetRow>): Promise<void> {
+  /** Only the file that was meant: another one at its place, or a changed one, stays as it is. */
+  async forgetInFile(this: VaultRuntime, row: Forget): Promise<void> {
     const { path: rel, line_hash: hash } = row
-    const by: KnowledgeAuthor = 'you'
     const { abs, stat } = await this.lookup(rel.split('/'))
     if (stat?.isFile()) {
-      if (hash === null) await fs.unlink(abs)
-      else {
-        const raw = await this.readRaw(abs, stat)
-        const next = withoutFact(raw, hash)
-        if (next !== raw) await this.atomicWrite(abs, next, { hash: hashContent(raw) }, true)
-        await this.indexFile(rel, null)
+      const raw = await this.readRaw(abs, stat)
+      if (hashContent(raw) === row.file_hash) {
+        const next = hash === null ? null : withoutFact(raw, hash)
+        if (next === null) await fs.unlink(abs)
+        else if (next !== raw) await this.atomicWrite(abs, next, { hash: row.file_hash }, true)
       }
-      const kind = hash === null ? 'deleted' : 'written'
-      await this.publish({ path: rel, kind, to: null, by })
     }
-    // Once more: a look at the folder may have read the file while it couldn't be changed.
-    this.options.db.tx((sqlite) => {
-      if (hash === null) {
-        dropVersions(sqlite, rel)
-        this.remove(sqlite, rel)
-      } else scrubFact(sqlite, rel, hash)
-      this.relink(sqlite)
-    })
-    if (!this.git.available) return
-    await purgeFromGit(
-      this.git,
-      TextsSchema.parse(JSON.parse(row.in_git)),
-      (at) => !isMemory(at) && existsSync(path.join(this.root, at)),
+    this.options.db.tx((sqlite) =>
+      sqlite.prepare('UPDATE memory_forgets SET file_done = 1 WHERE id = ?').run(row.id),
     )
+  },
+
+  /** The database's part, all or nothing, with the end of the row. */
+  async forgetInScore(
+    this: VaultRuntime,
+    row: Forget,
+    author: KnowledgeAuthor = 'you',
+  ): Promise<void> {
+    const { path: rel, line_hash: hash, up_to: upTo } = row
+    const { stat } = await this.lookup(rel.split('/'))
+    await this.inWrite((sqlite) => {
+      const all = versionsOf(sqlite, rel)
+      const old = all.filter(({ id }) => id <= upTo)
+      // Written again since: that is another fact, in another step.
+      const again = new Set(all.filter(({ id }) => id > upTo).flatMap(({ text }) => factsOf(text)))
+      const facts = new Set(old.flatMap(({ text }) => factsOf(text)))
+      const gone = (fact: string) =>
+        !again.has(fact) && facts.has(fact) && (hash === null || hashOfFact(fact) === hash)
+      const drafts = writersOf(sqlite, rel, old).flatMap(
+        (agentId) => this.options.blank?.(sqlite, agentId, gone) ?? [],
+      )
+      if (hash === null) dropVersions(sqlite, rel, upTo)
+      else scrubFact(sqlite, rel, hash, upTo)
+      if (!stat) {
+        // Without a version of it there is nothing to say that the file is gone.
+        this.remove(sqlite, rel)
+        // What somebody wrote there since, and took away again, still waits to be brought back.
+        if (hash === null) dropIfOnlyGone(sqlite, rel)
+        this.relink(sqlite)
+      }
+      sqlite.prepare('DELETE FROM memory_forgets WHERE id = ?').run(row.id)
+      return drafts
+    })
+    if (stat?.isFile()) await this.indexFile(rel, hash === null ? null : author)
+    // What was deleted would else stand in the log of the database until it is written over.
+    this.options.db.sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+    // Git tracks a note from before it was memory: the file it has now goes on as it is, its older commits stay.
+    await this.commit([rel], `${stat ? 'Update' : 'Delete'} ${rel}`, author)
+    const kind = stat ? 'written' : 'deleted'
+    await this.publish({ path: rel, kind, to: null, by: author })
   },
 }
 

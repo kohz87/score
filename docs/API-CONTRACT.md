@@ -2054,31 +2054,39 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   `memoryNotes` is on, Score writes `Memory/<agent>/Chat summaries/<YYYY-MM-DD> <room name>.md` (day in GMT+8, `SCORE_TIMEZONE` overrides;
   the room name is made file-safe and cut at 60 characters; a second note the same day gets ` (2)`, ` (3)`, …; an existing note is never
   overwritten), frontmatter `date`, `agent`, `room`, `session`, `source: compaction`, body = the summary. The write never fails the
-  compaction: if the vault is off or refuses, `memoryNote` is null and Score logs it. Links to the place an older Score used
-  (`Memory/<agent>/<YYYY>/<MM>/…`) still answer.
+  compaction: if the vault is off or refuses, `memoryNote` is null and Score logs it. What an older Score wrote stays at
+  `Memory/<agent>/<YYYY>/<MM>/…`.
 - **Memory** (RT.U2-13; schemas in `packages/contract/src/memory-notes.ts`). What an agent remembers is the notes in its folder
   `Memory/<name>/`: "About its work", "About you", notes of its own and `Chat summaries/`. The files are the only copy.
+    Only a folder that Score gave to an agent is memory. Any other folder or file in `Memory/` is the person's own, with the rights and the Git of every note.
   - **Whose.** `KnowledgeTree.memory` is `MemoryFolder[]` `{ path, agentId, left }`. A folder has one agent, and its name is given out once: when the
     agent is removed (`left: true`) the person keeps the notes, and a later agent with the same id gets a folder of its own.
   - **Who sees it.** The person and that agent. To every other agent, and to a request without a paired browser, a note there is missing in
     every answer, as one with `access: 'none'` is. `PUT /api/knowledge/access` answers `409 memory_folder` there. The agent reads it with its
-    tools and writes only with `remember` and `forget` (§25). Moving a note out shares it like a new note; moving one in makes it private.
+    tools and writes only with `remember` and `forget` (§25). Moving a note out lets
+    agents read it (`access: 'read'`); moving one in makes it private. Its history goes along both ways.
     Folders and files that aren't notes can't be made, moved or deleted there: `409 memory_folder`.
   - **Reading.** Frontmatter `read: always` puts the note into every chat of the agent; anything else names it, and the agent reads it when it
     needs to. **H** `PUT /api/knowledge/memory/reads` `{ path, reads: 'always' | 'needed' }` → the same. A save after which the notes for every chat
     wouldn't fit answers `409 memory_full`; one that makes a note smaller always goes. Keys and passwords: `400 bad_request`.
   - **History** has no Git commits: `commit` is an id of Score's own. Correcting a note keeps the older version until the note or the line is
-    forgotten. **H** `POST /api/knowledge/memory/forget` `{ path }` → `{ path, inGit }` (as `DELETE` of the note): the file, its versions, the index, the
-    step in the chat that wrote it, and what an older Score had put into Git. `inGit: true`: Git still has an old copy; Score tries again by itself.
+    forgotten; what a person saves within a minute is one version, and over 4 MB for one note the oldest go. **H** `POST /api/knowledge/memory/forget`
+    `{ path, line? }` → `{ path }` (without `line` as `DELETE` of the note): it goes from the file, its versions, the index, and the step in the chat that wrote
+    it. `line` is an `id` of `kept`; `404` when the note never said it.
+  - **Git.** Score never changes the Git history of Knowledge. **H** `GET /api/knowledge/memory/kept?path=` → `{ path, git: 'yes' | 'no' | 'maybe', tracked, lines: { id, text,
+    now }[] }`, for every note, so the person hears before they answer: `yes`: a commit of a branch or tag has an older copy; `maybe`: Git has the text elsewhere, or can't say.
+    `tracked`: Git had the note before it was memory, and goes on with it. New notes of memory stay outside of Git (a line for each agent's folder in `.git/info/exclude`).
   - **H** `GET /api/agents/:agentId/memory-folder` → `AgentMemory` `{ agentId, kept: 'score' | 'program' | 'outside', state: 'ready' | 'away', folder, used,
-    room, notes, suggestions, waiting }`. `away`: Knowledge is off or its folder can't be read, and nothing is written. `used` and `room` are characters
-    of the prompt. `kept: 'program'`: a coding program keeps something for itself as well; `'outside'`: Hermes keeps it. A note is `{ path, name, reads, inPrompt, problem: 'key' | 'large' | 'unreadable' | 'no_room' | null, chat }`: with a `problem` it stays
-    out of the prompt whole. `chat` `{ roomId, name }`: where it was first written.
+    room, notes, gone, suggestions, waiting }`. `away`: Knowledge is off, or its folder can't be read or is empty although it had notes, and nothing is written. `used` and `room` are characters
+    of the prompt. `kept: 'program'`: a coding program keeps something for itself as well; `'outside'`: Hermes keeps it. A note is `{ path, name, reads, inPrompt, problem: 'key' | 'large' | 'unreadable' | 'no_room' | 'unlisted' | null, chat }`: with a `problem` it stays
+    out of the prompt whole; `unlisted`: only its name does, and the prompt says how many such notes there are. `gone`: `{ path, name, at, version }` of a note whose
+    file was taken away outside of Score; `restore` with that `version` brings it back, for seven days. `chat` `{ roomId, name }`: where it was first written.
   - **H** `POST …/memory-folder/facts` `{ text, path? }` → `{ path, etag }`: one line more, in "About its work" without a `path`. `409 unsupported` for a
     Hermes agent, `503 memory_away` when the folder can't be reached.
   - **Suggestions.** After a web tool ran in a chat (`web_fetch`, `web_search`, the browser), what the agent wants to remember or forget there, and a
     summary of it (`memorySuggested`), waits for the person: `{ id, kind: 'add' | 'forget' | 'summary', note, text, at, chat }`, in no prompt.
-    **H** `POST …/memory-folder/suggestions/:id` `{ accept }` → `AgentMemory`.
+    **H** `POST …/memory-folder/suggestions/:id` `{ accept }` → `AgentMemory`. **H** `GET /api/memory-suggestions` → `{ items: { agentId, count, at, folder, note }[] }`: who
+    has some, for the bell, which doesn't count them. `note`: one to open the folder at, or null.
 - `GET /api/agents/:agentId/knowledge` → `{ enabled }`; **H** `PUT` same path `{ enabled }` → `{ enabled }`: the per-agent
   "Knowledge tools" switch (Team › agent › Tools; default on; the global `agentAccess` is checked first).
 - `GET /api/knowledge/agent-usage` → `{ items: { agentId; writesToday }[] }`: agent writes since local midnight

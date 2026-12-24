@@ -20,6 +20,8 @@ export interface Harness {
 export async function makeVault(
   options: Partial<Omit<VaultOptions, 'db' | 'emit' | 'vault'>> & {
     files?: Record<string, string>
+    /** Before the first start. */
+    prepare?(dir: string, vaultDir: string, db: ScoreDb): void
   } = {},
 ): Promise<Harness> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'score-kn-')))
@@ -31,9 +33,11 @@ export async function makeVault(
   }
   const db = openDatabase(path.join(dir, 'home', 'score.db'))
   migrate(db, migrations)
+  options.prepare?.(dir, vaultDir, db)
   const events: KnowledgeChanged[] = []
   const rest: Partial<VaultOptions> = { ...options }
   delete (rest as { files?: unknown }).files
+  delete (rest as { prepare?: unknown }).prepare
   const vault = new KnowledgeVault({
     watch: false,
     stateDir: path.join(dir, 'home', 'knowledge'),

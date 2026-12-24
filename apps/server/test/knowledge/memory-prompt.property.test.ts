@@ -8,7 +8,7 @@ import {
   memoryForPrompt,
 } from '../../src/knowledge/memory/agent-memory.ts'
 import { hashOfFact, factOf } from '../../src/knowledge/memory/lines.ts'
-import { MEMORY_AWAY, MEMORY_ROOM, planMemory } from '../../src/knowledge/memory/plan.ts'
+import { MEMORY_AWAY, MEMORY_ROOM, MORE_LINE, planMemory } from '../../src/knowledge/memory/plan.ts'
 import { memoryFileOf } from '../../src/knowledge/memory/read-folder.ts'
 import { forgetKnownSecret, registerKnownSecret } from '../../src/redact.ts'
 import { buildSystem } from '../../src/runtimes/score/prompt.ts'
@@ -85,7 +85,15 @@ test('any files: each line of a note stands behind its mark, the room holds, and
       )
       const plan = planMemory(files)
       const text = [plan.always, plan.list].filter(Boolean).join('\n\n')
-      expect(letters(text)).toBeLessThanOrEqual(MEMORY_ROOM)
+      // Only the line that counts the others may stand beyond the room.
+      const unlisted = [...plan.leftOut.values()].filter((why) => why === 'unlisted').length
+      const [, more = '0'] =
+        /\n- (?:and )?(\d+) (?:more|notes?): search for \S+ by/.exec(plan.list) ?? []
+      expect(unlisted).toBe(Number(more))
+      const listedNow = plan.list === '' ? 0 : plan.list.split('\n').length - 1 - (unlisted ? 1 : 0)
+      const needed = files.filter(({ reads, problem }) => reads === 'needed' && !problem).length
+      expect(listedNow + unlisted).toBe(needed)
+      expect(letters(text)).toBeLessThanOrEqual(MEMORY_ROOM + (unlisted ? MORE_LINE : 0))
       expect(plan.used).toBe(letters(plan.always))
       // Whatever ends a line anywhere ends one here.
       for (const line of plan.always.split(/[\n\r\v\f\u0085\u2028\u2029]/).slice(1))
@@ -160,7 +168,7 @@ test('person, agent, an editor, stops and restarts in any order: the page shows 
               body.split('\n').map((line) => ({ rel, fact: factOf(line) })),
             )
             const found = facts.filter(({ fact }) => fact !== '')[one.n]
-            if (found) await world.vault.forgetFact(found.rel, hashOfFact(found.fact), 'you')
+            if (found) await world.vault.forgetFact(found.rel, hashOfFact(found.fact))
           }
         } catch (error) {
           if (String(error).includes('doesn’t fit')) full += 1

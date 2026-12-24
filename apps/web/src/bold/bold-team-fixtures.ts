@@ -185,7 +185,7 @@ export const systemWithHermes = {
 /** What an agent remembers: nothing yet. */
 const memoryOf = (agentId: string) => ({
   ...{ agentId, kept: 'score', state: 'ready', folder: null, used: 0, room: 9200 },
-  ...{ notes: [], suggestions: [], waiting: 0 },
+  ...{ notes: [], gone: [], suggestions: [], waiting: 0 },
 })
 
 export function emptyFor(pathname: string): Response {

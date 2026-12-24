@@ -1,10 +1,12 @@
 import type { AgentMemory, AgentSummary, MemoryNote } from '@score/contract'
 import { AgentGlyph } from '../../../components/AgentGlyph.tsx'
+import { MemoryGone } from './MemoryGone.tsx'
 
 /** Over this the bar turns to the colour of what needs you. */
 const NEARLY_FULL = 0.85
 
-const WHY: Record<NonNullable<MemoryNote['problem']>, string> = {
+/** `unlisted` isn't among them: such a note is only counted, and found by searching. */
+const WHY: Record<Exclude<NonNullable<MemoryNote['problem']>, 'unlisted'>, string> = {
   key: 'looks like it holds a key or password',
   large: 'is too long',
   unreadable: 'can’t be read',
@@ -24,7 +26,10 @@ export function MemoryFill({
   onOpenPath?: ((path: string) => void) | undefined
 }) {
   const share = Math.min(1, memory.used / memory.room)
-  const out = memory.notes.filter((note) => note.problem !== null)
+  const out = memory.notes.flatMap(({ path, name: called, problem }) =>
+    problem === null || problem === 'unlisted' ? [] : [{ path, called, why: WHY[problem] }],
+  )
+  const unlisted = memory.notes.filter(({ problem }) => problem === 'unlisted').length
   return (
     <>
       <h3 className="kn-mem-head">
@@ -74,16 +79,24 @@ export function MemoryFill({
                   className="kn-link-button"
                   onClick={() => onOpenPath(note.path)}
                 >
-                  {note.name}
+                  {note.called}
                 </button>
               ) : (
-                <b>{note.name}</b>
+                <b>{note.called}</b>
               )}{' '}
-              {WHY[note.problem!]}, so {name} doesn’t get it.
+              {note.why}, so {name} doesn’t get it.
             </li>
           ))}
         </ul>
       )}
+      {unlisted > 0 && (
+        <p className="kn-muted">
+          {name} doesn’t see the names of{' '}
+          {unlisted === 1 ? 'one more note' : `${unlisted} more notes`}, because the list is full.
+          It hears how many there are and can search them.
+        </p>
+      )}
+      <MemoryGone name={name} gone={memory.gone} />
       {memory.waiting > 0 && (
         <p className="kn-muted" role="status">
           {memory.waiting === 1 ? 'One fact' : `${memory.waiting} facts`} from before still wait to

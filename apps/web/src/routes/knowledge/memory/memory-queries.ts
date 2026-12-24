@@ -2,13 +2,15 @@ import {
   AgentMemorySchema,
   MemoryAddResponseSchema,
   MemoryForgetResponseSchema,
+  MemoryKeptSchema,
+  MemoryWaitingSchema,
   type AgentMemory,
   type MemoryReads,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../../data/api.ts'
 import { newId } from '../../../data/ids.ts'
-import { knowledgeKey, noteKey } from '../knowledge-queries.ts'
+import { historyKey, knowledgeKey, noteKey } from '../knowledge-queries.ts'
 
 // What an agent remembers, as the page shows it (contract §12, Memory).
 
@@ -24,6 +26,31 @@ export function useAgentMemory(agentId: string | null) {
     enabled: agentId !== null,
     queryFn: async ({ signal }) =>
       AgentMemorySchema.parse(await apiFetch(folderApi(agentId!), { signal })),
+    refetchInterval: LOOK_AGAIN_MS,
+    retry: false,
+  })
+}
+
+/** What is kept of a note, for the question before it is forgotten or moved. Not kept in this browser. */
+export function useKept(path: string | null) {
+  return useQuery({
+    queryKey: [...knowledgeKey, 'kept', path ?? ''],
+    enabled: path !== null,
+    queryFn: async ({ signal }) =>
+      MemoryKeptSchema.parse(
+        await apiFetch(`knowledge/memory/kept?path=${encodeURIComponent(path!)}`, { signal }),
+      ),
+    gcTime: 0,
+    retry: false,
+  })
+}
+
+/** The agents with suggestions that wait for the person. */
+export function useMemoryWaiting() {
+  return useQuery({
+    queryKey: [...knowledgeKey, 'waiting'],
+    queryFn: async ({ signal }) =>
+      MemoryWaitingSchema.parse(await apiFetch('memory-suggestions', { signal })).items,
     refetchInterval: LOOK_AGAIN_MS,
     retry: false,
   })
@@ -65,16 +92,18 @@ export function useMemoryFolderActions() {
       onSuccess: refresh,
     }),
     forget: useMutation({
-      mutationFn: async (path: string) =>
+      /** `line`: the id of one line; without it the whole note. */
+      mutationFn: async (ask: { path: string; line?: string }) =>
         MemoryForgetResponseSchema.parse(
           await apiFetch('knowledge/memory/forget', {
             method: 'POST',
-            body: JSON.stringify({ path }),
+            body: JSON.stringify(ask),
           }),
         ),
-      onSuccess: ({ path }) => {
-        // Its text doesn't stay in this browser either.
-        queryClient.removeQueries({ queryKey: noteKey(path) })
+      onSuccess: ({ path }, { line }) => {
+        // Its text doesn't stay in this browser either. A note that loses a line stays open: its editor loads it again.
+        queryClient.removeQueries({ queryKey: historyKey(path) })
+        if (line === undefined) queryClient.removeQueries({ queryKey: noteKey(path) })
         return refresh()
       },
     }),

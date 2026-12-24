@@ -51,6 +51,19 @@ export const suggestionsOf = (sqlite: DatabaseSync, agentId: string): MemorySugg
     .all(agentId)
     .map((row) => RowSchema.parse(row))
 
+const WaitingRows = z.array(z.object({ agentId: z.string(), count: z.int(), at: z.string() }))
+
+/** Who waits for the person, with how much and since when. */
+export const waitingAgents = (sqlite: DatabaseSync) =>
+  WaitingRows.parse(
+    sqlite
+      .prepare(
+        `SELECT agent_id AS agentId, COUNT(*) AS count, MAX(at) AS at FROM memory_suggestions
+         GROUP BY agent_id ORDER BY agent_id`,
+      )
+      .all(),
+  )
+
 export function suggestionOf(sqlite: DatabaseSync, agentId: string, id: string): MemorySuggestion {
   const found = suggestionsOf(sqlite, agentId).find((one) => one.id === id)
   if (!found) throw new HttpError(404, 'not_found', 'This suggestion isn’t there any more.')

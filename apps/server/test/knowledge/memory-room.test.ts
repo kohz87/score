@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterEach, expect, test } from 'vitest'
 import { memoryForPrompt } from '../../src/knowledge/memory/agent-memory.ts'
-import { MEMORY_ROOM, planMemory } from '../../src/knowledge/memory/plan.ts'
+import { MEMORY_ROOM, MORE_LINE, planMemory } from '../../src/knowledge/memory/plan.ts'
 import { memoryFileOf } from '../../src/knowledge/memory/read-folder.ts'
 import { forgetKnownSecret, registerKnownSecret } from '../../src/redact.ts'
 import type { Harness } from './helpers.ts'
@@ -65,9 +65,22 @@ test('the list: by weight, 5 first, then the newest; what is no weight counts as
   const files = [file('a', 9, 1), file('b', 'high', 2), file('c', 4, 0), file('d', 2, 9)]
   expect(named(planMemory(files).list)).toEqual(['c', 'b', 'a', 'd'])
   const many = Array.from({ length: 900 }, (_, n) => file(`note${n}`, 3, n))
-  const { list } = planMemory(many)
-  expect(list.length).toBeLessThanOrEqual(MEMORY_ROOM)
-  expect(list).toMatch(new RegExp(`- and ${900 - named(list).length} more$`))
+  const plan = planMemory(many)
+  const { list } = plan
+  expect(list.length).toBeLessThanOrEqual(MEMORY_ROOM + MORE_LINE)
+  const others = 900 - named(list).length
+  expect(list).toMatch(new RegExp(`\\n- and ${others} more: search for them, by`))
+  expect([...plan.leftOut.values()]).toEqual(Array(others).fill('unlisted'))
+  // Also when the notes of every chat leave no room at all (fault 11 of the second look).
+  const long = memoryFileOf(
+    'Memory/builder/a.md',
+    `---\nread: always\n---\n${'x'.repeat(9060)}\n`,
+    0,
+  )
+  const full = planMemory([long, file('plans', 3, 1), file('accounts', 3, 2)])
+  expect(full.always).toContain('xxx')
+  expect(full.list).toMatch(/\n- 2 notes: search for them, by/)
+  expect(planMemory([long, file('plans', 3, 1)]).list).toMatch(/\n- 1 note: search for it, by/)
 })
 
 test('a file that is too large, not text or a link is named with its reason, and the others are read', async () => {

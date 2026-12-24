@@ -1,4 +1,10 @@
-import { AgentDetailSchema, AgentMemorySchema, MemoryPageSchema } from '@score/contract'
+import {
+  AgentDetailSchema,
+  AgentMemorySchema,
+  MemoryKeptSchema,
+  MemoryPageSchema,
+  MemoryWaitingSchema,
+} from '@score/contract'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, vi } from 'vitest'
@@ -104,6 +110,8 @@ test('each write needs the paired browser, and a repeated one is done once', asy
     ['POST', url('writer', '/suggestions/s-1'), { accept: true }],
     ['POST', '/api/knowledge/memory/forget', { path: WORK }],
     ['PUT', '/api/knowledge/memory/reads', { path: WORK, reads: 'needed' }],
+    ['GET', `/api/knowledge/memory/kept?path=${encodeURIComponent(WORK)}`, undefined],
+    ['GET', '/api/memory-suggestions', undefined],
   ] as const) {
     const response = await world.app.inject({
       ...{ method, url: path, headers: { 'x-score-client': 'web' } },
@@ -173,6 +181,48 @@ test('a suggestion is taken or dropped by the person, once, and only for its own
   expect((await answer('writer', obey!.id, true)).statusCode).toBe(404)
   expect(textOf(WORK)).toBe('---\nread: always\n---\n- Uses tabs\n')
   expect(suggestionsOf(db.sqlite, 'writer')).toEqual([])
+})
+
+test('the person hears what is kept of a note, and forgets one line of it for good', async () => {
+  await made()
+  await add('writer', 'Ships on Fridays')
+  await add('writer', 'Uses tabs')
+  const kept = async (path: string) => {
+    const url = `/api/knowledge/memory/kept?path=${encodeURIComponent(path)}`
+    return MemoryKeptSchema.parse((await world.request('GET', url)).json())
+  }
+  const { lines, git } = await kept(WORK)
+  expect(git).toBe('no')
+  expect(lines.map(({ text }) => text)).toEqual(['Ships on Fridays', 'Uses tabs'])
+  const body = { path: WORK, line: lines[1]!.id }
+  expect((await forget(body)).statusCode).toBe(200)
+  expect((await forget(body)).statusCode).toBe(404)
+  expect(textOf(WORK)).toBe('---\nread: always\n---\n- Ships on Fridays\n')
+  expect(tablesWith('Uses tabs')).toEqual([])
+  // An ordinary note has no such lines, but may move into a memory: the person hears about Git before that too.
+  await world.vault!.writeNote('Plan.md', { body: '- x\n', etag: null })
+  expect(await kept('Plan.md')).toMatchObject({ git: 'yes', tracked: true, lines: [] })
+  expect((await forget({ path: 'Plan.md', line: lines[0]!.id })).statusCode).toBe(404)
+})
+
+test('the bell hears which agents have suggestions, and where', async () => {
+  await made()
+  await made('other')
+  const waiting = async () => (await world.request('GET', '/api/memory-suggestions')).json()
+  expect(await waiting()).toEqual({ items: [] })
+  await add('writer', 'Uses tabs')
+  const ask = { kind: 'add' as const, note: 'About its work', runId: null }
+  world.env.db.tx((sqlite) => {
+    suggest(sqlite, { ...ask, agent_id: 'writer', text: 'one' }, '2026-12-24T08:00:00.000Z')
+    suggest(sqlite, { ...ask, agent_id: 'writer', text: 'two' }, '2026-12-24T09:00:00.000Z')
+    suggest(sqlite, { ...ask, agent_id: 'other', text: 'one' }, '2026-12-24T08:30:00.000Z')
+  })
+  expect(MemoryWaitingSchema.parse(await waiting()).items).toEqual([
+    { agentId: 'other', count: 1, at: '2026-12-24T08:30:00.000Z', folder: 'Memory/other', note: null }, // prettier-ignore
+    { agentId: 'writer', count: 2, at: '2026-12-24T09:00:00.000Z', folder: 'Memory/writer', note: WORK }, // prettier-ignore
+  ])
+  expect((await world.request('DELETE', '/api/score-agents/writer')).statusCode).toBe(204)
+  expect(MemoryWaitingSchema.parse(await waiting()).items).toHaveLength(1)
 })
 
 test('a removed agent has no memory page, no write brings it back, and the person keeps its notes', async () => {

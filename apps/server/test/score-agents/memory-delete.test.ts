@@ -42,7 +42,7 @@ test('a note the agent wrote is gone from the chat and from what the model gets 
   const [note] = AgentMemorySchema.parse(page.json()).notes
   expect(note).toMatchObject({ name: 'About you', chat: { roomId: 'direct-writer' } })
   const forgot = await world.request('POST', '/api/knowledge/memory/forget', { path: note!.path })
-  expect([forgot.statusCode, forgot.json()]).toEqual([200, { path: note!.path, inGit: false }])
+  expect([forgot.statusCode, forgot.json()]).toEqual([200, { path: note!.path }])
   expect(tables()).toEqual(['events'])
   const told = db.sqlite
     .prepare("SELECT data FROM events WHERE type = 'message.updated' ORDER BY seq DESC LIMIT 1")

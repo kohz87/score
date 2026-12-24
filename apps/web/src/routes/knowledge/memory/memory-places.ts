@@ -1,4 +1,4 @@
-import type { AgentSummary, KnowledgeTree, MemoryFolder } from '@score/contract'
+import type { AgentSummary, KnowledgeTree, MemoryFolder, MemoryKept } from '@score/contract'
 import { folderLabel } from '../knowledge-paths.ts'
 
 // Whose memory a path of Knowledge is (contract §12, Memory), and what a move into or out of one means. The server decides; this
@@ -9,17 +9,20 @@ const fold = (path: string) => path.normalize('NFC').toLowerCase()
 
 export const MEMORY = 'Memory'
 
-export const isMemory = (path: string): boolean => fold(path).split('/')[0] === fold(MEMORY)
+type Folders = Pick<KnowledgeTree, 'memory'> | undefined
 
-/** The agent's folder a note or folder is in, or is; null outside of Memory and for what lies in it directly. */
-export function memoryFolderOf(
-  tree: Pick<KnowledgeTree, 'memory'> | undefined,
-  path: string,
-): MemoryFolder | null {
+export const isMemoryRoot = (path: string): boolean => fold(path) === fold(MEMORY)
+
+/** The agent's folder a note or folder is in, or is; null for the person's own folders in Memory too. */
+export function memoryFolderOf(tree: Folders, path: string): MemoryFolder | null {
   const [top, name] = fold(path).split('/')
   if (top !== fold(MEMORY) || !name) return null
   return tree?.memory.find((folder) => fold(folder.path) === `${top}/${name}`) ?? null
 }
+
+/** Whether an agent's folder has it, also one of an agent that is gone. Until the folders are known, its place decides. */
+export const isMemory = (tree: Folders, path: string): boolean =>
+  tree ? memoryFolderOf(tree, path) !== null : fold(path).startsWith(`${fold(MEMORY)}/`)
 
 export interface Reader {
   agentId: string
@@ -52,16 +55,16 @@ export function crossing(
   from: string,
   to: string,
 ): Crossing | null {
-  if (!isMemory(to)) return isMemory(from) ? { kind: 'shared' } : null
+  if (!isMemory(tree, to)) return isMemory(tree, from) ? { kind: 'shared' } : null
   const reader = readerOf(tree, agents, to)
-  const same = isMemory(from) && readerOf(tree, agents, from)?.agentId === reader?.agentId
+  const same = isMemory(tree, from) && readerOf(tree, agents, from)?.agentId === reader?.agentId
   return same ? null : { kind: 'private', reader }
 }
 
 /** Before the move. */
 export const crossingAhead = (change: Crossing): string =>
   change.kind === 'shared'
-    ? 'Agents can read and change it there, like any other note.'
+    ? 'Agents can read it there, and change it only when you allow that. From then on Git keeps every version of it.'
     : change.reader
       ? `Only you and ${change.reader.name} will see it there. For other agents it is gone, and links to it too.`
       : 'Only you will see it there. For agents it is gone, and links to it too.'
@@ -74,14 +77,20 @@ export const crossingDone = (change: Crossing): string =>
       ? `Moved. Only you and ${change.reader.name} see it now.`
       : 'Moved. Only you see it now.'
 
-/** Whether something can go into that folder: Memory takes notes only, and only into the folder of an agent. */
+/** What Git still has of a note, for the question before it is forgotten or becomes memory. Null: nothing. */
+export const gitWords = (git: MemoryKept['git']): string | null =>
+  git === 'no'
+    ? null
+    : `An older copy ${git === 'yes' ? 'stays' : 'may still be'} in the Git history of your notes folder. Score never changes that history.`
+
+/** Whether something can go into that folder: an agent's takes notes only, while the agent is there. */
 export function memoryTakes(
   tree: Pick<KnowledgeTree, 'memory'> | undefined,
   item: { path: string; kind: 'folder' | 'note' | 'document' },
   folder: string,
 ): boolean {
-  if (item.kind === 'folder' && isMemory(item.path)) return false
-  if (!isMemory(folder)) return true
+  if (item.kind === 'folder' && (isMemoryRoot(item.path) || isMemory(tree, item.path))) return false
+  if (!isMemory(tree, folder)) return true
   return item.kind === 'note' && memoryFolderOf(tree, folder)?.left === false
 }
 
@@ -104,7 +113,7 @@ export function movePlaces(
   current: string,
   notes: boolean,
 ): { path: string; label: string }[] {
-  const plain = (tree?.folders ?? []).filter((path) => !isMemory(path))
+  const plain = (tree?.folders ?? []).filter((path) => !isMemoryRoot(path) && !isMemory(tree, path))
   const memory = notes ? (tree?.memory ?? []).filter(({ left }) => !left) : []
   const paths = new Set([...plain.sort((a, b) => a.localeCompare(b))])
   for (const { path } of memory) paths.add(path)

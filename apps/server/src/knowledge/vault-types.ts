@@ -109,8 +109,8 @@ export const MAX_EVENTS_PER_SCAN = 200
 export const README = `# Knowledge
 
 Notes shared by you and your agents. Plain Markdown files with optional frontmatter; link notes with [[wikilinks]].
-Every save is a git commit, so nothing is ever lost. Only the folder Memory is apart: what agents remember there can be
-forgotten for good.
+Every save is a git commit, so nothing is ever lost. Only what agents remember, in the folder Memory, is apart: Score keeps its
+versions itself, and you can forget them.
 `
 
 /** A stat that failed because the path is genuinely gone (anything else is "couldn't verify"). */
