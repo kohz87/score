@@ -727,11 +727,11 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/providers/` — Settings › Connections for Score's own engine (RT.R2-13):
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
-  - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
+  - `KeyForm.tsx` — a key with the security password and one tick for everyone who could read it (protected); `KeyPanel.tsx` — the same for one endpoint.
   - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
-  - `WebSearchCard.tsx` — which connection and model search the web for Score's own agents, and what it costs.
+  - `WebSearchCard.tsx` — which connection and model, or which search service, searches the web for Score's own agents, and what it costs; `TavilyPanel.tsx` (its key) and `SearxngPanel.tsx` (its address, and Test) — what a service needs; `web-search-queries.ts` — their routes.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
@@ -1353,8 +1353,8 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/grants.ts` — live grants, and ending them; called where a job, an agent, its rules or its MCP servers change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
-- `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, by hand, with the day it was looked up.
-- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can).
+- `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, and what a search service costs, by hand, with the day it was looked up.
+- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can), `services.ts` (Tavily's key and SearXNG's address: the only SQL on `search_services`).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1365,7 +1365,8 @@ likely to be the entry point for a change.
 - `apps/server/src/http/coding-sign-in.ts` — whether a coding program is signed in, and starting and ending the sign-in of Codex (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
-- `apps/server/src/http/web-search.ts` — the setting "Web search".
+- `apps/server/src/http/web-search.ts` — the setting "Web search", and what its two services need.
+- `apps/server/src/http/key-door.ts` — what every key and address a person types passes on its way in: the password, who could read it, the spelling, sealing.
 - `apps/server/test/prices/` — price tests; every list is made up.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
@@ -1414,8 +1415,11 @@ likely to be the entry point for a change.
 - `apps/server/test/mcp-servers/` — their tests, with a made-up server.
 - `apps/server/src/runtimes/score/tools/web-fetch.ts` — the `web_fetch` runner; `web-address.ts` reads addresses, `html-text.ts` turns HTML into text.
 - `apps/server/src/runtimes/score/tools/web-search.ts` — the `web_search` runner: requests, their rows and limits, a sentence for what goes wrong; `tools/plain.ts` removes hidden marks from one line of text.
+- `apps/server/src/runtimes/score/tools/service-search.ts` — the same for a search service: one request, its row, and a sentence for what goes wrong.
+- `apps/server/src/runtimes/score/search-services/` — search services of the person's own (RT.R3-14): `create.ts` (the request through the guards; asks for the key), `tavily.ts` and `searxng.ts` (alone know their shapes), `types.ts`, `made-up.ts` (fake mode's).
 - `apps/server/src/runtimes/score/providers/search.ts` — one search as one request; `search-anthropic.ts` and `search-openai.ts` alone know the vendors' shapes; `../search-types.ts` is what they turn them into.
 - `apps/server/src/runtimes/score/search-answer.ts` — findings and pages of any answer, bounded and without keys; `fake-search.ts` is fake mode's.
+- `apps/server/test/score/search-services*.test.ts`, `search-service-helpers.ts` — the tool through a service: requests, rows, addresses, any answer.
 - `apps/server/test/score/web-search*.test.ts`, `web-search-helpers.ts` — the tool, any answer, its card, whole turns; `scripts/web-search-static.test.mjs` — who knows the vendors' shapes.
 - `apps/web/src/routes/chat/StepSources.tsx` — the pages of a web search as links in its step (with `step-sources.css`).
 - `apps/server/src/runtimes/score/tools/browser.ts` — the runner of the browser tools, and the wait while a person drives; `browser-answer.ts` puts a page into words for the model.

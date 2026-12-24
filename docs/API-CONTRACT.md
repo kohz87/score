@@ -3683,8 +3683,20 @@ absent while the approval waits, once it was answered, and for every other origi
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/settings/web-search` | | | `WebSearchSetting` |
-| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key |
+| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key, `422 service_missing` for a service without its key or address |
+| `PUT /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23) | `WebSearchSetting`; refusals as for a provider's key (§23) |
+| `DELETE /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `{ password }` | `WebSearchSetting` |
+| `PUT /api/settings/web-search/searxng` | paired browser, Idempotency-Key | `PutSearxngRequest` `{ address, local }` | `WebSearchSetting`; `422 bad_address` by the rules of a provider's `baseUrl`: http, and the person's own network, only with `local` |
+| `DELETE /api/settings/web-search/searxng` | paired browser, Idempotency-Key | | `WebSearchSetting` |
+| `POST /api/settings/web-search/searxng/test` | paired browser, Idempotency-Key | | `SearxngTest` `{ result }`: one search at the saved address; `422 service_missing` without one |
 
+- **Search services** (RT.R3-14): `tavily` (a key of the person's own) and `searxng` (their own server, free). `{ use: 'service', service }`
+  chooses one; `auto` never does, and a key or an address alone turns nothing on. No model is asked: `model` is null, and
+  the agent gets the pages with a short piece of each. Only `query` is sent, so the card and the step don't show `need`.
+- `WebSearchSetting.services` `{ tavily: { label, cost, last4, keyLost }, searxng: { label, cost, address, local } }`. No answer holds
+  the key. `keyLost`: it can't be opened any more. While `now` is a service, its `id` is the service's name.
+- `SearxngTest.result`: `works`, `no_answer`, `json_off` (its settings don't allow JSON), `not_searxng`, `moved` (a redirect, which isn't
+  followed), `sign_in`, `busy` (it limits searches) or `trouble` (an error of its own).
 - `WebSearchChoice` is `{ use: 'auto' }` (at first: on while exactly one connection can search, otherwise off), `{ use: 'off' }` or
   `{ use: 'on', providerId, model }`; `model: null` is the cheapest of that connection's own list, by the price list. Only a
   provider (§23) of kind `anthropic` or `openai` with a key can search.
@@ -3694,7 +3706,8 @@ absent while the approval waits, once it was answered, and for every other origi
 - The tool `web_search` `{ query, need }` is offered while `now` isn't null and the agent's `webSearch` is on. It asks by the same rules as
   `web_fetch`; "for this session" covers every search through that connection, and another connection or address asks anew.
 - A search is a call of the run: its cost (tokens and the provider's fee) counts in the run, in Reports and against the
-  spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`.
+  spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`. A search of Tavily counts the
+  credits it names at their price; one of SearXNG costs 0, also when it fails. In Reports' `byModel` a service has its own name.
 - `WebSource` `{ url, title, age }`: `url` is http or https and never holds a name, a password or a key; at most 12 on a `tool` part.
   Clients show them as links; the providers' terms ask for it.
 

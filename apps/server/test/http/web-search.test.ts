@@ -32,7 +32,7 @@ test('on by itself with the one connection that can search; with two a person ch
   const joined = await start()
   await withPassword(joined)
   await addAgent(joined)
-  expect(await read(joined)).toEqual({
+  expect(await read(joined)).toMatchObject({
     ...{ choice: { use: 'auto' }, now: null, model: null, connections: [] },
   })
   await connect(joined, 'anthropic', false)

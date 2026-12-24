@@ -18,6 +18,10 @@ const MAKERS = {
   createShellTool: ['runtimes/score/tools/shell-tool.ts', { [JOIN]: 'makes the runner' }],
   createFileTools: ['runtimes/score/tools/file-tools.ts', { [JOIN]: 'makes the runner' }],
   createWebFetch: ['runtimes/score/tools/web-fetch.ts', { [JOIN]: 'makes the runner' }],
+  createSearchService: [
+    'runtimes/score/search-services/create.ts',
+    { 'start-server-score.ts': 'for the runner of web_search and the button Test' },
+  ],
   createWebSearch: ['runtimes/score/tools/web-search.ts', { [JOIN]: 'makes the runner' }],
   createBrowserTool: ['runtimes/score/tools/browser.ts', { [JOIN]: 'makes the runner' }],
   createBrowserDesks: [
@@ -54,13 +58,16 @@ const MAKERS = {
     {
       'net/mcp-client.ts': 'talks to MCP servers',
       'net/oauth-fetch.ts': 'services that sign a person in to a connector',
-      'net/pinned-fetch.ts': 'model servers a person marked as local',
+      'net/pinned-fetch.ts': 'model servers a person marked as local, and search services',
       'runtimes/score/tools/web-fetch.ts': 'the runner of web_fetch',
     },
   ],
   pinnedFetch: [
     'net/pinned-fetch.ts',
-    { 'runtimes/score/providers/create.ts': 'model servers a person marked as local' },
+    {
+      'runtimes/score/providers/create.ts': 'model servers a person marked as local',
+      'runtimes/score/search-services/create.ts': 'the search service a person chose',
+    },
   ],
   callMcpTool: [
     'net/mcp-client.ts',

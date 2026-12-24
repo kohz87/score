@@ -51,7 +51,7 @@ function previewOf(call: CheckedCall): string {
       return call.url
     // All that goes out.
     case 'web_search':
-      return `${call.query} — ${call.need}`
+      return call.service ? call.query : `${call.query} — ${call.need}`
     case 'read_file':
     case 'write_file':
     case 'edit_file':

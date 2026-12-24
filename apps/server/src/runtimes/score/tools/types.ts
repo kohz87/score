@@ -1,4 +1,4 @@
-import type { WebSource } from '@score/contract'
+import type { WebSearchServiceId, WebSource } from '@score/contract'
 import type { Allowed } from './allowed.ts'
 
 // What a tool call of a Score agent is, from the model's words to the result (RT-runtime.md 7, brief RT.R3-1).
@@ -33,8 +33,7 @@ export type CheckedCall =
   | { tool: 'write_file'; path: string; text: string }
   | { tool: 'edit_file'; path: string; old: string; new: string }
   | { tool: 'web_fetch'; url: string }
-  /** The words go to the connection that was chosen when it was asked; through another one it is another call. */
-  | { tool: 'web_search'; query: string; need: string; providerId: string; origin: string }
+  | SearchCall
   /** Address and digest are of the tool as the model was shown it. One that moved or changed since is another call. */
   | {
       tool: 'mcp'
@@ -47,6 +46,15 @@ export type CheckedCall =
   | { tool: 'own'; name: string; args: Record<string, unknown> }
   /** `site`: `hostKeyOf` of the page it acts on, or opens. */
   | { tool: 'browser'; desk: 'own' | 'shared'; action: BrowserAction; site: string }
+
+/**
+ * The words go to what was chosen when it was asked, a connection or a search service; through another one it is another call.
+ * `need` is there only when it is sent: a service gets the words to search for and nothing else.
+ */
+export type SearchCall = { tool: 'web_search'; query: string; origin: string } & (
+  | { need: string; providerId: string; service?: never }
+  | { service: WebSearchServiceId; need?: never; providerId?: never }
+)
 
 // prettier-ignore
 export const BROWSER_KEYS = [

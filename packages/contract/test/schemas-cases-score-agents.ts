@@ -42,6 +42,10 @@ const profile = {
   screen: false,
   webSearch: true,
 }
+const services = {
+  tavily: { label: 'Tavily', cost: 'Some cents', last4: 'wxyz', keyLost: false },
+  searxng: { label: 'SearXNG', cost: 'Free', address: null, local: false },
+}
 const price = {
   model: 'example/large',
   inputUsd: 0,
@@ -69,9 +73,21 @@ export const scoreAgentCases = [
   ['WebSearchConnectionSchema', searches, { ...searches, cost: 1 }],
   [
     'WebSearchSettingSchema',
-    { choice: { use: 'auto' }, now: searches, model: null, connections: [searches] },
-    { choice: { use: 'yes' }, now: null, model: null, connections: [] },
+    { choice: { use: 'auto' }, now: searches, model: null, connections: [searches], services },
+    { choice: { use: 'yes' }, now: null, model: null, connections: [], services },
   ],
+  ['WebSearchServiceIdSchema', 'searxng', 'brave'],
+  [
+    'WebSearchServicesSchema',
+    services,
+    { ...services, tavily: { ...services.tavily, last4: 'a whole key' } },
+  ],
+  [
+    'PutSearxngRequestSchema',
+    { address: 'http://localhost:8888', local: true },
+    { address: 'http://localhost:8888' },
+  ],
+  ['SearxngTestSchema', { result: 'json_off' }, { result: 'no' }],
   ['ModelProviderIdSchema', 'local-models', 'local-origin'],
   ['ModelProviderKindSchema', 'google', 'xai'],
   ['ModelPricingSchema', 'person', 'unknown'],

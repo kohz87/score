@@ -12,14 +12,19 @@ import { mcpSecrets } from './domain/mcp-servers/store.ts'
 import { createPriceStore } from './domain/prices/store.ts'
 import { createProviderFor } from './domain/provider-factory.ts'
 import { createSearchModels, type SearchModels } from './domain/web-search/models.ts'
+import { serviceRow } from './domain/web-search/services.ts'
 import { searchNow, type HasKey } from './domain/web-search/setting.ts'
 import { scoreAgentDetails } from './domain/score-agents/detail.ts'
 import type { ScoreEngine } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { MediaStore } from './media/store.ts'
+import type { PinnedDeps } from './net/pinned-client.ts'
 import { createScoreEngine } from './runtimes/score/engine.ts'
 import { fakeModeProviders, type TeamReplies } from './runtimes/score/fake-provider.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
+import { createSearchService } from './runtimes/score/search-services/create.ts'
+import { madeUpSearchService } from './runtimes/score/search-services/made-up.ts'
+import type { SearchServiceFor } from './runtimes/score/search-services/types.ts'
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { AskerDeps } from './apps/ask.ts'
 import type { Clock, ProviderFor } from './runtimes/score/types.ts'
@@ -37,7 +42,7 @@ export interface ScoreParts {
   /** For the questions of apps (RT.U3-6). */
   asks: Pick<AskerDeps, 'clock' | 'provider' | 'priceCall' | 'windowOf'>
   /** For its setting (RT.R3-13). */
-  webSearch: { hasKey: HasKey; models: SearchModels }
+  webSearch: { hasKey: HasKey; models: SearchModels; serviceFor: SearchServiceFor }
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
 }
@@ -68,6 +73,8 @@ export interface ScorePartsDeps {
   media?: Pick<MediaStore, 'read' | 'store'>
   /** The agents' screens (RT.R6-8). Left out: no agent is offered a browser. */
   desks?: MakeDeskPart
+  /** Tests only: a made-up network for the search services. */
+  net?: PinnedDeps
 }
 
 /**
@@ -82,6 +89,8 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   // The redactor learns every stored key here, before the first request, event or log line of an agent (5.1); those of the
   // environment it knows already. A key that doesn't open stops nothing: its provider says so (`keyProblem`).
   for (const row of listProviderRows(db.sqlite)) keys.describe(row)
+  const searchKey = serviceRow(db.sqlite, 'tavily')?.key
+  if (searchKey) keys.describe(searchKey)
 
   const provider = createProviderFor({
     db,
@@ -92,6 +101,9 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   const priceCall = createPriceCall(db)
   const hasKey: HasKey = (row) => keys.describe(row).key !== null
   const searchModels = createSearchModels({ db, provider, clock })
+  const serviceFor: SearchServiceFor = fake
+    ? madeUpSearchService
+    : (row) => createSearchService(row, { keys, net: deps.net })
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
   const { engineTools, ...tools } = buildScoreTools({
     helpers,
@@ -106,7 +118,9 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
       madeUp: deps.programs !== undefined,
     }),
     onNote: deps.onNote ?? (() => undefined),
-    search: { now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels },
+    search: {
+      ...{ now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels, serviceFor },
+    },
   })
   const prices = createPriceStore(db)
   const windowOf: AskerDeps['windowOf'] = ({ providerId, model }) =>
@@ -128,6 +142,6 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   })
   const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
   const asks = { clock, provider, priceCall, windowOf }
-  const webSearch = { hasKey, models: searchModels }
+  const webSearch = { hasKey, models: searchModels, serviceFor }
   return { engine, keys, provider, tools, asks, webSearch, priceJob }
 }

@@ -47,6 +47,7 @@ import { toolText } from './runtimes/score/tools/tool-text.ts'
 import type { Place, ToolRunner } from './runtimes/score/tools/types.ts'
 import { createWebFetch } from './runtimes/score/tools/web-fetch.ts'
 import { createWebSearch } from './runtimes/score/tools/web-search.ts'
+import type { SearchServiceFor } from './runtimes/score/search-services/types.ts'
 import { readWorkspaceRules } from './runtimes/score/tools/workspace-rules.ts'
 import type { EngineTools, WaitHooks } from './runtimes/score/turn-tools.ts'
 import type { ProviderFor } from './runtimes/score/types.ts'
@@ -99,6 +100,7 @@ export interface WebSearching {
   now(this: void, sqlite: DatabaseSync): SearchNow
   provider: ProviderFor
   models: SearchModels
+  serviceFor: SearchServiceFor
 }
 
 export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
@@ -242,6 +244,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         search &&
         createWebSearch({
           ...{ db, clock, provider: search.provider, models: search.models, toolText: text },
+          serviceFor: search.serviceFor,
           now: () => db.read(search.now),
         }),
       ownRunners: team.ownRunners,

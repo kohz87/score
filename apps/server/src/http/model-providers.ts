@@ -1,14 +1,12 @@
 import {
   CreateModelProviderRequestSchema,
   DeleteModelKeyRequestSchema,
-  KeyReadersResponseSchema,
   ModelProviderSchema,
   ModelProvidersResponseSchema,
   PatchModelProviderRequestSchema,
   ProviderModelSchema,
   ProviderModelsResponseSchema,
   PutModelKeyRequestSchema,
-  type KeyReader,
   type ModelPricing,
   type ModelProvider,
   type ModelProviderKind,
@@ -18,10 +16,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
-import { isKey, type ProviderKeys } from '../auth/provider-keys.ts'
-import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { keyReaders, type KeyReaderFacts } from '../domain/key-readers.ts'
 import {
   agentsUsing,
   clearKey,
@@ -36,49 +31,33 @@ import {
   type ProviderFields,
 } from '../domain/model-providers.ts'
 import { keepProviderWindows } from '../domain/prices/provider-windows.ts'
-import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
-import { redactLogError } from '../logging.ts'
-import { addressProblem } from '../net/address-problem.ts'
 import { withoutKnownSecrets } from '../redact.ts'
 import { presetOf } from '../runtimes/score/presets.ts'
 import { sentenceOf } from '../runtimes/score/sentences.ts'
 import { ModelError, TurnError, type ProviderFor } from '../runtimes/score/types.ts'
 import { requestIdempotency } from './idempotency.ts'
-import { sessionKey } from './session.ts'
+import {
+  addressOf,
+  assertKey,
+  assertNoKeyIn,
+  holdsSecret,
+  keyDoor,
+  type KeyDoorDeps,
+} from './key-door.ts'
 
 const ROOT = '/api/model-providers'
 const Params = z.object({ id: z.string().min(1).max(64) })
 const MOST_MODELS = 2000
-/** Hermes may be asked for every profile; the person waits for the answer. */
-const READERS_MS = 10_000
-
 const badRequest = (status: number, message: string) =>
   new HttpError(status, 'bad_request', message)
 const notFound = () => new HttpError(404, 'not_found', 'Couldn’t find that model provider.')
-const badAddress = (message: string) => new HttpError(422, 'bad_address', message)
 
-const holdsSecret = (text: string) => withoutKnownSecrets(text) !== text
-/** Id, name and address are shown to everyone, so a key pasted into one of them must not get that far. */
-function assertNoKeyIn(...texts: string[]): void {
-  if (texts.some(holdsSecret))
-    throw badRequest(422, 'This holds one of your keys. A key goes only into the key field.')
-}
 function labelOf(label: string): string {
   // SQLite would keep neither as sent: a NUL ends the text, half a surrogate pair becomes another character.
   if (!/^[^\p{Cc}\p{Zl}\p{Zp}\p{Cs}]+$/u.test(label))
     throw badRequest(400, 'The name has to be one line of ordinary characters.')
   return label
-}
-/** The one spelling an address is stored in. */
-function addressOf(typed: string, local: boolean): string {
-  const problem = addressProblem(typed, local)
-  if (problem) throw badAddress(problem)
-  const address = new URL(typed).href.replace(/\/+$/, '')
-  // Spelling a character as %XX makes it longer; an address over the limit could be stored and never answered.
-  if (!ModelProviderSchema.shape.baseUrl.safeParse(address).success)
-    throw badAddress('This address is too long.')
-  return address
 }
 function assertPricing(
   pricing: ModelPricing,
@@ -118,20 +97,14 @@ function shownAddress(baseUrl: string): string {
 /** Model providers and their keys (contract section 23). A key goes in once; no answer, log or receipt holds it. */
 export function registerModelProviderRoutes(
   app: FastifyInstance,
-  deps: {
+  deps: KeyDoorDeps & {
     db: ScoreDb
-    /** Its list of agents is read now, not taken from what Score last knew: a new Hermes agent could read the key too. */
-    port: Pick<EnginePort, 'engines'>
-    keys: ProviderKeys
-    /** Without it no key and no address can be changed. */
-    security: Pick<SecurityPassword, 'verify'> | undefined
     provider: ProviderFor
-    /** Asked each time: what is confined can change while Score runs. */
-    facts: () => KeyReaderFacts
     clock?: (() => number) | undefined
   },
 ): void {
-  const { db, port, keys, security, provider, facts, clock = Date.now } = deps
+  const { db, keys, provider, clock = Date.now } = deps
+  const { readersNow, verifyPassword, assertAccepted, sealed } = keyDoor(deps)
   const now = () => new Date(clock()).toISOString()
   // Every body here can hold a key or the password, a mistyped one too: no receipt may confirm a guess at it.
   const receipts = requestIdempotency(db, clock, undefined, { secretBody: true })
@@ -166,10 +139,6 @@ export function registerModelProviderRoutes(
       inUseBy: agentsUsing(sqlite, row.id),
     })
   }
-  async function verifyPassword(request: FastifyRequest, password: string): Promise<void> {
-    if (!security) throw new HttpError(501, 'unsupported', 'Keys can’t be changed here.')
-    await security.verify(password, sessionKey(request.headers.cookie))
-  }
   function assertNotFromEnvironment(id: string): void {
     if (keys.hasEnvironmentKey(id))
       throw new HttpError(
@@ -178,41 +147,6 @@ export function registerModelProviderRoutes(
         'This key comes from the environment. Change it there.',
       )
   }
-  async function readersNow(request: FastifyRequest): Promise<KeyReader[]> {
-    let timer: NodeJS.Timeout | undefined
-    try {
-      const late = new Promise<never>((_, reject) => {
-        timer = setTimeout(
-          () => reject(new Error('The agents were not listed in time')),
-          READERS_MS,
-        )
-      })
-      const agents = await Promise.race([port.engines.listAgents(), late])
-      return KeyReadersResponseSchema.parse({ items: keyReaders(agents, facts()) }).items
-    } catch (error) {
-      request.log.warn({ err: redactLogError(error, request.headers) }, 'Agents not listed')
-      throw new HttpError(
-        503,
-        'agents_unknown',
-        "Score couldn't list the agents, so it can't say who could read this key.",
-      )
-    } finally {
-      clearTimeout(timer)
-    }
-  }
-  function sealed(request: FastifyRequest, row: ModelProviderRow, key: string) {
-    try {
-      return keys.seal({ id: row.id, origin: row.origin }, key)
-    } catch (error) {
-      request.log.error({ err: redactLogError(error, request.headers) }, 'Key not sealed')
-      throw new HttpError(
-        503,
-        'security_store_unavailable',
-        'Can’t read the file that protects saved keys, so this key wasn’t saved. Check `sealing.key` in Score’s folder.',
-      )
-    }
-  }
-
   // The redactor knows every stored key before the first request (design 5.1). A key that doesn't open stops nothing.
   for (const row of listProviderRows(db.sqlite)) keys.describe(row)
 
@@ -287,28 +221,11 @@ export function registerModelProviderRoutes(
     // The origin of this moment: a change while the agents are listed makes the write below fail.
     const row = rowOf(db.sqlite, id)
     assertNotFromEnvironment(id)
-    // What the key store wouldn't take is refused here, not trimmed in silence.
-    const address = key.includes('://')
-    if (!address && !isKey(key))
-      throw badRequest(400, 'A key has 16 to 512 letters, digits and signs, without spaces.')
-    const shown = listProviderRows(db.sqlite).flatMap((one) => [one.id, one.label, one.baseUrl])
-    if (shown.some((text) => text.includes(key)))
-      throw badRequest(422, 'This is part of a provider’s name or address, so it can’t be a key.')
-    if (address)
-      throw badRequest(
-        400,
-        'This is a web address, not a key. The address goes into its own field.',
-      )
-    const readers = await readersNow(request)
-    const accepted = new Set(acceptReaders)
-    const current = new Set(readers.map((reader) => reader.agentId))
-    if (accepted.size !== current.size || [...current].some((agentId) => !accepted.has(agentId)))
-      throw new HttpError(
-        409,
-        'readers_changed',
-        'The agents that could read this key have changed. Check the list and try again.',
-        readers,
-      )
+    assertKey(
+      key,
+      listProviderRows(db.sqlite).flatMap((one) => [one.id, one.label, one.baseUrl]),
+    )
+    await assertAccepted(request, acceptReaders)
     // Nothing waits from here on, so the list above is still the one the key is stored under.
     const value = sealed(request, row, key)
     return db.tx((sqlite) => {

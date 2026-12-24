@@ -14,6 +14,7 @@ const CallRowSchema = z
     cost_usd: z.number().nullable(),
     input_tokens: z.int().nullable(),
     output_tokens: z.int().nullable(),
+    service: z.string().nullable(),
   })
   .transform((row) => ({
     outcome: row.outcome,
@@ -21,6 +22,7 @@ const CallRowSchema = z
     costUsd: row.cost_usd,
     inputTokens: row.input_tokens,
     outputTokens: row.output_tokens,
+    service: row.service !== null,
   }))
 
 /** The sum of a run's model calls; with `only`, of those with these numbers: what one helper of the run cost. */
@@ -32,7 +34,7 @@ export const callTotals = (
   runTotals(
     sqlite
       .prepare(
-        `SELECT outcome, cost_kind, cost_usd, input_tokens, output_tokens FROM model_calls
+        `SELECT outcome, cost_kind, cost_usd, input_tokens, output_tokens, service FROM model_calls
          WHERE run_id = ?1 AND (?2 IS NULL OR n IN (SELECT value FROM json_each(?2)))`,
       )
       .all(runId, only ? JSON.stringify(only) : null)
