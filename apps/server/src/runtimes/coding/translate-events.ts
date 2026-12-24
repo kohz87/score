@@ -6,6 +6,7 @@ import { OUTPUT_BYTES, tailBytes } from '../../domain/watch-frames.ts'
 import type { DomainEventDraft, Observation } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
+import { beginSession } from '../../domain/coding-session.ts'
 import { keepResult, resultPreview } from '../../domain/step-results.ts'
 import { boundEvent, MAX_REMEMBERED_IDS, redactNote } from './note.ts'
 import { chargeObservation } from '../../domain/orchestration/ops.ts'
@@ -46,6 +47,8 @@ export function eventObservation(
       const seq = translation.seq
       switch (event.kind) {
         case 'session': {
+          const run = readRun(sqlite, runId)
+          if (run.session_id !== event.sessionId) beginSession(sqlite, run.runtime, event.sessionId)
           setRun(sqlite, runId, now, {
             session_id: event.sessionId,
             ...(event.model ? { model: event.model } : {}),
@@ -197,6 +200,8 @@ export function eventObservation(
             output: Math.round(event.outputTokens),
             costUsd: event.costUsd ?? null,
             ...(event.ttftMs !== undefined ? { ttftMs: event.ttftMs } : {}),
+            ...(event.counts ? { counts: event.counts } : {}),
+            ...(event.ofSession ? { ofSession: true } : {}),
           }
           break
         case 'subagent':

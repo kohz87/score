@@ -1,4 +1,6 @@
-import type { Trigger } from '@score/contract'
+import type { AgentSummary, Trigger } from '@score/contract'
+import { AgentGlyph } from '../../components/AgentGlyph.tsx'
+import { agentDisplayName } from '../bold-agents.ts'
 import { copyText } from '../../data/clipboard.ts'
 import { when } from './wizard-model.ts'
 
@@ -6,6 +8,7 @@ export function TriggerCard({
   trigger,
   busy,
   teamName,
+  agent,
   onEdit,
   onReveal,
   onRotate,
@@ -15,6 +18,8 @@ export function TriggerCard({
   busy: boolean
   /** Set only when several team rooms exist and this trigger starts jobs somewhere but the first. */
   teamName: string | null
+  /** The one agent that gets the calls; null: a team does. */
+  agent: AgentSummary | null
   onEdit: () => void
   onReveal: () => void
   onRotate: () => void
@@ -67,6 +72,11 @@ export function TriggerCard({
           Delete
         </button>
         <span className="small muted bold-trigger-push">
+          {agent && (
+            <span className="bold-trigger-agent">
+              <AgentGlyph agent={agent} size="xs" decorative /> Goes to {agentDisplayName(agent)}.
+            </span>
+          )}{' '}
           {teamName ? `Starts jobs in ${teamName}. ` : ''}
           {trigger.closeWhenAnswered ? 'Closes when answered. ' : ''}
           {trigger.reportBack.mode === 'off'
@@ -74,6 +84,11 @@ export function TriggerCard({
             : `Reports back with ${trigger.reportBack.tool}.`}
         </span>
       </div>
+      {trigger.problem && (
+        <p className="bold-trigger-problem" role="alert" data-protected="block">
+          <b>Calls are refused.</b> {trigger.problem} Press Edit to choose who gets them.
+        </p>
+      )}
       {trigger.warning && (
         <span className="small" role="note" data-protected="flex">
           {trigger.warning}

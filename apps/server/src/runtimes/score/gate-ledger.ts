@@ -2,8 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
 import { readFacts, type BrowserSource, type Facts, type OwnRight } from './gate-facts.ts'
-import { callDigest, placeOfCall } from './tools/digest.ts'
+import { callDigest, canonicalJson, placeOfCall, sha256 } from './tools/digest.ts'
 import { decide, type GateDecision } from './tools/gate-rules.ts'
+import { modelName } from './tools/names.ts'
 import type { AskedCall, CheckedCall, Place } from './tools/types.ts'
 
 // What the database says about one call, always read at that moment, and the one write that lets a tool start.
@@ -148,8 +149,9 @@ export function startTool(
   const digest = callDigest(wanted.checked, wanted.place)
   sqlite
     .prepare(
-      `INSERT INTO score_tool_runs (request_id, run_id, step, call, tool, digest, allowed_by, approval_id, state, started_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'started', ?)`,
+      `INSERT INTO score_tool_runs (request_id, run_id, step, call, tool, digest, allowed_by, approval_id, state, started_at,
+                                    model_name, own_name, args_digest)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'started', ?, ?, ?, ?)`,
     )
     .run(
       wanted.requestId,
@@ -161,6 +163,7 @@ export function startTool(
       by,
       approvalId,
       at,
+      ...calledAs(wanted.checked),
     )
   // A change while the card waited ended the grants there were; this one would come to life after it.
   if (
@@ -176,6 +179,16 @@ export function startTool(
       .run(card.approvalId, wanted.agentId, wanted.sessionId, card.grantKey, at)
   return { ok: true, digest }
 }
+
+/** What a report-back is confirmed by (`reportBackOf`): the tool's two names and what it was given, wherever it ran. */
+const calledAs = (call: CheckedCall): [string, string, string] | [null, null, null] =>
+  call.tool === 'mcp' || call.tool === 'own'
+    ? [
+        modelName(call.tool === 'mcp' ? call : call.name),
+        call.name,
+        sha256(canonicalJson(call.args)),
+      ]
+    : [null, null, null]
 
 const wasAsked = (sqlite: DatabaseSync, { agentId, runId, requestId }: Wanted): boolean =>
   sqlite

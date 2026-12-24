@@ -225,7 +225,7 @@ export function QuotaLowCard({
       aria-label={`${hold.agentId}’s limit is low`}
     >
       <h3>
-        {what} is held: <AgentChip agentId={hold.agentId} agents={agents} />
+        {what} is held: <AgentChip agentId={hold.agentId} agents={agents} program={false} />
         ’s limit is low
       </h3>
       <p>

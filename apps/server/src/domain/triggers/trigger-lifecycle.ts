@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { Sealer } from '../../auth/sealing.ts'
 import { HttpError } from '../../errors.ts'
 import { parseArgsTemplate } from './report-back.ts'
+import { assertReportsBack, assertTarget } from './trigger-target.ts'
 import { context, live, row, RowSchema, toTrigger } from './trigger-rows.ts'
 import { newWebhookSecret } from './signature.ts'
 
@@ -21,18 +22,7 @@ export function listTriggers(sqlite: DatabaseSync, origin: string | null): Trigg
         .prepare('SELECT * FROM triggers WHERE deleted_at IS NULL ORDER BY created_at, id')
         .all(),
     )
-    .map((item) => toTrigger(item, origin))
-}
-
-/** 3.6.0: a trigger's team must be a team room (null: the first one). */
-function assertTeamRoom(sqlite: DatabaseSync, roomId: string | null | undefined): void {
-  if (!roomId) return
-  if (
-    !sqlite
-      .prepare("SELECT 1 FROM rooms WHERE id = ? AND role = 'team' AND archived = 0")
-      .get(roomId)
-  )
-    throw new HttpError(400, 'bad_request', 'Choose one of your teams.')
+    .map((item) => toTrigger(sqlite, item, origin))
 }
 
 export function createTrigger(
@@ -40,13 +30,15 @@ export function createTrigger(
   seal: Sealer,
   req: Pick<Trigger, 'name' | 'app' | 'mapping' | 'template' | 'reportBack'> & {
     teamRoomId?: string | null
+    agentId?: string | null
     closeWhenAnswered?: boolean
   },
   origin: string | null,
   now: string,
 ): { trigger: Trigger; secret: string } {
   if (req.reportBack.mode !== 'off') parseArgsTemplate(req.reportBack.args)
-  assertTeamRoom(sqlite, req.teamRoomId)
+  const target = { agent_id: req.agentId ?? null, team_room_id: req.teamRoomId ?? null }
+  assertTarget(sqlite, target, req.reportBack.mode !== 'off')
   // A create that is retried (the first answer was lost) must not leave a second trigger nobody knows: the same request
   // within a few minutes, on a trigger nobody has called yet, answers with that trigger and its secret again.
   const since = new Date(Date.parse(now) - RETRY_MINUTES * 60_000).toISOString()
@@ -55,7 +47,7 @@ export function createTrigger(
       .prepare(
         `SELECT * FROM triggers WHERE deleted_at IS NULL AND last_called_at IS NULL AND created_at >= ?
              AND name = ? AND app = ? AND mapping = ? AND template = ? AND report_back = ? AND team_room_id IS ?
-             AND close_when_answered = ?`,
+             AND agent_id IS ? AND close_when_answered = ?`,
       )
       .all(
         since,
@@ -64,21 +56,21 @@ export function createTrigger(
         JSON.stringify(req.mapping),
         req.template,
         JSON.stringify(req.reportBack),
-        req.teamRoomId ?? null,
+        ...[target.team_room_id, target.agent_id],
         req.closeWhenAnswered ? 1 : 0,
       ),
   )[0]
   if (same) {
     const again = seal.unseal(same.secret_sealed, context(same.id))
-    if (again) return { trigger: toTrigger(same, origin), secret: again }
+    if (again) return { trigger: toTrigger(sqlite, same, origin), secret: again }
   }
   const id = `trg_${randomBytes(12).toString('hex')}`
   const secret = newWebhookSecret()
   sqlite
     .prepare(
       `INSERT INTO triggers (id, name, app, secret_sealed, mapping, template, report_back, created_at, updated_at, team_room_id,
-                             close_when_answered)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                             agent_id, close_when_answered)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       id,
@@ -88,12 +80,11 @@ export function createTrigger(
       JSON.stringify(req.mapping),
       req.template,
       JSON.stringify(req.reportBack),
-      now,
-      now,
-      req.teamRoomId ?? null,
+      ...[now, now],
+      ...[target.team_room_id, target.agent_id],
       req.closeWhenAnswered ? 1 : 0,
     )
-  return { trigger: toTrigger(row(sqlite, id)!, origin), secret }
+  return { trigger: toTrigger(sqlite, row(sqlite, id)!, origin), secret }
 }
 
 export function updateTrigger(
@@ -102,20 +93,35 @@ export function updateTrigger(
   change: Partial<
     Pick<
       Trigger,
-      'name' | 'app' | 'mapping' | 'template' | 'reportBack' | 'teamRoomId' | 'closeWhenAnswered'
+      | 'name'
+      | 'app'
+      | 'mapping'
+      | 'template'
+      | 'reportBack'
+      | 'teamRoomId'
+      | 'agentId'
+      | 'closeWhenAnswered'
     >
   >,
   origin: string | null,
   now: string,
 ): Trigger {
-  const current = toTrigger(live(sqlite, id), origin)
+  const current = toTrigger(sqlite, live(sqlite, id), origin)
   const next = { ...current, ...change }
   if (next.reportBack.mode !== 'off') parseArgsTemplate(next.reportBack.args)
-  assertTeamRoom(sqlite, next.teamRoomId)
+  // Naming an agent or a team clears the other.
+  if (change.agentId) next.teamRoomId = null
+  else if (change.teamRoomId !== undefined) next.agentId = null
+  const target = { agent_id: next.agentId, team_room_id: next.teamRoomId }
+  const reportsBack = next.reportBack.mode !== 'off'
+  // One whose agent or team is gone can still be renamed.
+  if (change.agentId !== undefined || change.teamRoomId !== undefined)
+    assertTarget(sqlite, target, reportsBack)
+  else if (change.reportBack !== undefined) assertReportsBack(sqlite, target, reportsBack)
   sqlite
     .prepare(
       `UPDATE triggers SET name = ?, app = ?, mapping = ?, template = ?, report_back = ?, team_room_id = ?,
-         close_when_answered = ?, updated_at = ? WHERE id = ?`,
+         agent_id = ?, close_when_answered = ?, updated_at = ? WHERE id = ?`,
     )
     .run(
       next.name,
@@ -123,12 +129,12 @@ export function updateTrigger(
       JSON.stringify(next.mapping),
       next.template,
       JSON.stringify(next.reportBack),
-      next.teamRoomId ?? null,
+      ...[target.team_room_id, target.agent_id],
       next.closeWhenAnswered ? 1 : 0,
       now,
       id,
     )
-  return toTrigger(row(sqlite, id)!, origin)
+  return toTrigger(sqlite, row(sqlite, id)!, origin)
 }
 
 /** The full secret again (a paired browser only: the route checks that). */

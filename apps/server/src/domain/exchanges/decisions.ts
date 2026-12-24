@@ -11,6 +11,7 @@ import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
 import { storeMessage } from '../rooms.ts'
 import { roomMembers } from './actions.ts'
 import { stopExchanges } from './apply.ts'
+import { tellAsker } from './asked-together.ts'
 import { stopDecider, stopJobTurns } from './exchange-stops.ts'
 import { heldTurn, hold, release, type HeldTurn } from './budget.ts'
 import {
@@ -31,6 +32,13 @@ import { leadExtensionMax, raiseTurnLimit } from './turn-limits.ts'
 export interface Decided {
   drafts: DomainEventDraft[]
   running: { agentId: string; runId: string }[]
+}
+
+/** A turn that comes from what the person decided, after the newest message. */
+export function fromPerson(sqlite: DatabaseSync, job: { id: string; room_id: string }) {
+  const messageId = latestMessage(sqlite, job.id)
+  const agents = roomMembers(sqlite, job.room_id)
+  return { agentId: null, messageId, chain_id: messageId, agents }
 }
 
 /** The agent this choice gives a turn to, or null. */
@@ -182,7 +190,8 @@ export function decideExchange(
           ...updateJob(sqlite, job.id, { state: 'waiting_on_you' }, now),
         ])
       const stopped = stopExchanges(sqlite, [exchange.id], 'stopped by you', now)
-      return { drafts: stopped.drafts, running: [...leadRunning, ...stopped.running] }
+      const told = tellAsker(sqlite, exchange.id, fromPerson(sqlite, job), now)
+      return { drafts: [...stopped.drafts, ...told], running: [...leadRunning, ...stopped.running] }
     }
     case 'retry':
       // The person's own caps hold for these too: one that is reached is shown, and the turn waits for its answer.

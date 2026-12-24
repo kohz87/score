@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setTimeout as wait } from 'node:timers/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { afterEach } from 'vitest'
 import { loadConfig, type Config } from '../../src/config.ts'
 import type { StartServerOptions } from '../../src/start-server-options.ts'
@@ -152,7 +153,9 @@ export async function say(joined: Joined, chat: Chat, text: string): Promise<str
     () =>
       rows(
         joined.server.db,
-        'SELECT run_id FROM message_runs WHERE parent_message_id = ? AND run_id IS NOT NULL',
+        // It may be read together with others that waited (RT.U3-17).
+        `SELECT t.run_id FROM message_runs t JOIN turn_messages g ON g.turn_id = t.turn_id
+         WHERE g.message_id = ? AND t.run_id IS NOT NULL`,
         message.id,
       )[0]?.['run_id'] as string | undefined,
   )
@@ -185,5 +188,27 @@ export const databaseFiles = (home: string): string[] =>
   ['score.db', 'score.db-wal', 'score.db-shm']
     .map((name) => join(home, name))
     .filter((path) => existsSync(path))
+/** The runs in the database of a server that is closed. */
+export function runsIn(home: string): Set<string> {
+  const sqlite = new DatabaseSync(join(home, 'score.db'), { readOnly: true })
+  try {
+    return new Set(
+      sqlite
+        .prepare('SELECT id FROM runs')
+        .all()
+        .map((row) => String(row['id'])),
+    )
+  } finally {
+    sqlite.close()
+  }
+}
+/**
+ * Whose model call is still open, of these runs. The others are of this server's own time: fake mode's team begins to work
+ * 20 ms after every start (`fake/story.ts`), and a call of it that goes on is no call that was left.
+ */
+export const openCallsOf = ({ server: { db } }: Joined, runs: ReadonlySet<string>): Row[] =>
+  rows(db, "SELECT run_id, n FROM model_calls WHERE outcome = 'started'").filter((row) =>
+    runs.has(String(row['run_id'])),
+  )
 export const rowsOf = ({ server: { db } }: Joined, sql: string, ...args: string[]): Row[] =>
   rows(db, sql, ...args)

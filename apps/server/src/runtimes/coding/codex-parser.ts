@@ -91,11 +91,22 @@ function createInnerCodexParser(cwd?: string): LineParser & { ownBytes(): number
         const events: CodingEvent[] = []
         const usage = completed.data.usage
         // `input_tokens` already counts the cached share.
-        if (usage)
+        if (usage?.input_tokens !== undefined && usage.output_tokens !== undefined)
           events.push({
             kind: 'usage',
-            inputTokens: usage.input_tokens ?? 0,
-            outputTokens: usage.output_tokens ?? 0,
+            inputTokens: usage.input_tokens,
+            outputTokens: usage.output_tokens,
+            // Its events never name the model. Codex counts a resumed session from its beginning.
+            counts: [
+              {
+                model: null,
+                input: usage.input_tokens,
+                cached: usage.cached_input_tokens ?? null,
+                cacheWrite: usage.cached_input_tokens === undefined ? null : 0,
+                output: usage.output_tokens,
+              },
+            ],
+            ofSession: true,
           })
         // Any record dropped so far (unparseable line) means the stream is not whole: no authority. Loss that comes after
         // this record is applied once the whole stream was processed (`lossReason`).

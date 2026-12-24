@@ -14,6 +14,8 @@ export interface EngineCapabilities {
   subagents: boolean
   tasks: boolean
   schedules: boolean
+  /** May do work that an outside app starts (a trigger, RT.U3-16). A program on the person's own plan may not. */
+  outside: boolean
   /** Watching and taking over the agent's desktop. */
   screen: boolean
   /** Its program reports plan quota. */
@@ -38,6 +40,7 @@ const CODING_WORKER: Readonly<EngineCapabilities> = {
   subagents: false,
   tasks: false,
   schedules: false,
+  outside: false,
   screen: false,
   quota: true,
   apiCost: false,
@@ -57,6 +60,7 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     subagents: true,
     tasks: true,
     schedules: true,
+    outside: true,
     screen: true,
     quota: false,
     apiCost: true,
@@ -74,13 +78,14 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     subagents: true,
     tasks: true,
     schedules: true,
+    outside: true,
     screen: true,
     quota: false,
     apiCost: true,
     ownProviders: true,
     rewind: 'yes',
   },
-  codex: CODING_WORKER,
+  codex: { ...CODING_WORKER, outside: true },
   'claude-code': CODING_WORKER,
   // No steps of jobs: it can leave work behind that it scheduled itself (docs/briefs/7.7b-coding-workers.md).
   antigravity: { ...CODING_WORKER, worker: false },

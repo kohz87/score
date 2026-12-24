@@ -2,7 +2,12 @@ import { ExchangeActionSchema, type ExchangeAction } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
-import { answersQuestion, stageAction, turnById } from '../../../domain/exchanges/actions.ts'
+import {
+  answersQuestion,
+  routesWork,
+  stageAction,
+  turnById,
+} from '../../../domain/exchanges/actions.ts'
 import { joinsRooms } from '../../../domain/room-agents.ts'
 import { jsonWithoutKeys } from '../../../redact-keys.ts'
 import type { OwnTool } from '../tool-specs.ts'
@@ -19,7 +24,8 @@ type Kind = ExchangeAction['action']
 
 const COMMON =
   'Use this for your current turn in a Score exchange. The action takes effect when the turn ends, and only if the turn ' +
-  'completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back); to replace a second ' +
+  'completes. Use at most one routing action per turn (handoff, ask, review, approve or send_back), except that score_ask ' +
+  'may be called once for each of several agents: they work at the same time and all answers come back together. To replace a second ' +
   "one, pass replaces with the first action's command id. score_approve and score_send_back are only for the reviewer of " +
   'an open review.'
 const REPLY =
@@ -28,7 +34,7 @@ const DECIDE =
   'Only when Score asked you, as the lead, to decide on a paused exchange; once per exchange.'
 const WORDS: Record<Kind, string> = {
   handoff: 'Hand work on to another agent.',
-  ask: 'Ask another agent a question.',
+  ask: 'Ask another agent a question or for a piece of work. To ask several at once, call it for each of them.',
   review: 'Ask another agent to review the work.',
   approve: 'Approve the work you are reviewing.',
   send_back: 'Send reviewed work back for changes.',
@@ -93,14 +99,14 @@ export const handOffRight = (
 ): GateFacts['own'] =>
   TOOLS.has(name) ? (actingTurn(sqlite, agentId, null) ? 'allowed' : 'not_allowed') : null
 
-/** The tools of this turn. `score_reply` and the words about it are there only when the turn has a question to answer. */
+/** The tools of this turn; none when there is nobody to hand work to. `score_reply` and the words about it are there only when the turn has a question to answer. */
 export function handOffSpecs(
   sqlite: DatabaseSync,
   { agentId, runId }: { agentId: string; runId: string },
 ): OwnTool[] {
   const turnId = actingTurn(sqlite, agentId, runId)
   const turn = turnId === null ? null : turnById(sqlite, turnId)
-  if (!turn) return []
+  if (!turn || !routesWork(sqlite, turn)) return []
   const reply = answersQuestion(sqlite, turn)
   return [...TOOLS.values()]
     .filter(({ action }) => reply || action !== 'reply')

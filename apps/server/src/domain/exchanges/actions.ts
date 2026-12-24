@@ -15,8 +15,8 @@ import { leadExtensionMax } from './turn-limits.ts'
 import { hasCapabilityText, hashXtc } from './capability.ts'
 
 // Staging an agent's action (docs/briefs/11.0-bold.md §4.2–§4.4). A call is checked at once and answered with a
-// receipt; nothing happens until the turn completes (apply.ts). One routing action per turn; a second one must name
-// the first in `replaces`.
+// receipt; nothing happens until the turn completes (apply.ts). One routing action per turn, but questions to several
+// agents go together; any other second one must name the first in `replaces`.
 
 export const TurnSchema = z.object({
   turn_id: z.string(),
@@ -114,6 +114,33 @@ export function answersQuestion(
   )
 }
 
+/** Why this agent of the room can't be handed work, or null. */
+function cannotTake(sqlite: DatabaseSync, agentId: string): [string, string] | null {
+  // It is a member of its own Direct chat, where others may work too.
+  if (!joinsRooms(sqlite, agentId)) return ['not_allowed', NO_HANDOFFS(agentId)]
+  return agentAdmits(sqlite, agentId)
+    ? null
+    : ['not_member', `${agentId} can’t take work right now (retired or being removed).`]
+}
+
+/**
+ * Whether the turn has any use for the words and tools that route work: somebody else in the room can be handed it, or the
+ * turn belongs to an exchange or decides on one. Told of them with nobody there, an agent ends its answer by explaining that
+ * it routed nothing (RT.U3-16). A one-to-one chat is always such a place.
+ */
+export function routesWork(
+  sqlite: DatabaseSync,
+  turn: Pick<Turn, 'turn_id' | 'room_id' | 'agent_id'> & {
+    exchange_id?: string | null | undefined
+  },
+): boolean {
+  const { room_id: roomId, agent_id: me } = turn
+  if (sqlite.prepare("SELECT 1 FROM rooms WHERE id = ? AND kind = 'direct'").get(roomId))
+    return false
+  if (turn.exchange_id || decidesOn(sqlite, turn.turn_id)) return true
+  return roomMembers(sqlite, roomId).some((id) => id !== me && cannotTake(sqlite, id) === null)
+}
+
 /** Why this agent may not take this action in this turn, or null. */
 function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [string, string] | null {
   const routing = z
@@ -141,10 +168,8 @@ function whyNot(sqlite: DatabaseSync, turn: Turn, action: ExchangeAction): [stri
     if (action.to === turn.agent_id) return ['self', 'You can’t send this to yourself.']
     if (!roomMembers(sqlite, turn.room_id).includes(action.to))
       return ['not_member', `${action.to} isn’t in this room.`]
-    // It is a member of its own Direct chat, where others may work too.
-    if (!joinsRooms(sqlite, action.to)) return ['not_allowed', NO_HANDOFFS(action.to)]
-    if (!agentAdmits(sqlite, action.to))
-      return ['not_member', `${action.to} can’t take work right now (retired or being removed).`]
+    const cannot = cannotTake(sqlite, action.to)
+    if (cannot) return cannot
   }
   const reviewing =
     exchange?.kind === 'review' &&
@@ -245,42 +270,57 @@ export function stageAction(
   }
   const why = whyNot(sqlite, turn, action)
   if (why) return record('refused', refusal(action, commandId, why[0], why[1]))
-  // One routing action per turn, and one reply: a later one must say which earlier one it replaces.
-  const earlier = z
+  // One routing action per turn, and one reply: a later one must say which earlier one it replaces. Questions to different
+  // agents stand beside each other.
+  const same = z
     .array(StoredSchema)
     .parse(
       sqlite
         .prepare("SELECT * FROM exchange_actions WHERE turn_id = ? AND state = 'staged'")
         .all(turn.turn_id),
     )
-    .find(
+    .filter(
       (row) => actionGroup(row.action as ExchangeAction['action']) === actionGroup(action.action),
     )
-  if (earlier) {
-    const replaces = 'replaces' in action ? action.replaces : undefined
-    if (action.action !== 'reply' && replaces !== earlier.command_id)
-      return record(
-        'refused',
-        refusal(
-          action,
-          commandId,
-          'action_limit',
-          `You already chose an action this turn (${earlier.command_id}). To change it, pass replaces: ${earlier.command_id}.`,
-        ),
-      )
+  const replaces = 'replaces' in action ? action.replaces : undefined
+  const replaced = (row: (typeof same)[number]) =>
+    action.action === 'reply' || row.command_id === replaces
+  const beside = same.filter((row) => !replaced(row))
+  const clash = beside.find(
+    (row) =>
+      row.action !== 'ask' ||
+      action.action !== 'ask' ||
+      (JSON.parse(row.args) as { to: string }).to === action.to,
+  )
+  if (clash) {
+    const what =
+      clash.action === 'ask' && action.action === 'ask'
+        ? `You already ask ${action.to} something this turn`
+        : 'You already chose an action this turn'
+    const how =
+      beside.length === 1
+        ? `To change it, pass replaces: ${clash.command_id}.`
+        : 'Several questions can go together, but nothing else beside them.'
+    return record(
+      'refused',
+      refusal(action, commandId, 'action_limit', `${what} (${clash.command_id}). ${how}`),
+    )
+  }
+  for (const row of same.filter(replaced))
     sqlite
       .prepare(
         "UPDATE exchange_actions SET state = 'replaced' WHERE turn_id = ? AND command_id = ?",
       )
-      .run(turn.turn_id, earlier.command_id)
-  }
+      .run(turn.turn_id, row.command_id)
   return record(
     'staged',
     ExchangeReceiptSchema.parse({
       status: 'staged',
       commandId,
       action: action.action,
-      message: plainReceipt(sqlite, turn, action),
+      message:
+        plainReceipt(sqlite, turn, action) +
+        (beside.length > 0 ? ' All answers come to you together.' : ''),
     }),
   )
 }

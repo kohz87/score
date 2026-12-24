@@ -1,6 +1,6 @@
 import type { Reports } from '@score/contract'
 import { useId, useState } from 'react'
-import { DayBars } from './BoldUsageDayBars.tsx'
+import { DayBars, dayText } from './BoldUsageDayBars.tsx'
 import { dayTitle, spendDays } from './bold-usage-model.ts'
 
 /** Spend by day (RT.U1-10), of every engine: the server has it for the last 30 days, and the note says what is left out. */
@@ -14,7 +14,8 @@ export function DaySpendFigure({
   const [showTable, setShowTable] = useState(false)
   const uid = useId().replace(/:/g, '')
   const { days, partial } = spendDays(report, money)
-  const known = days.some((day) => day.value !== null)
+  const known = days.some((day) => day.value !== null || day.coding)
+  const coding = days.some((day) => day.coding)
   return (
     <section className="card usage-figure" aria-labelledby={`usage-days-title-${uid}`}>
       <header className="row wrap usage-figure-head">
@@ -35,7 +36,7 @@ export function DaySpendFigure({
         <DayBars
           days={days}
           everyValue={days.length <= 7}
-          label={`Spend by day: ${days.map((day) => `${dayTitle(day.date)}: ${day.text}${day.note}`).join(', ')}.`}
+          label={`Spend by day: ${days.map((day) => `${dayTitle(day.date)}: ${dayText(day)}`).join(', ')}.`}
         />
       ) : (
         <p className="usage-empty">No day in this range has a known spend.</p>
@@ -50,7 +51,8 @@ export function DaySpendFigure({
           <thead>
             <tr>
               <th scope="col">Day</th>
-              <th scope="col">Spend</th>
+              <th scope="col">{coding ? 'Billed' : 'Spend'}</th>
+              {coding && <th scope="col">Coding agents, at API prices</th>}
             </tr>
           </thead>
           <tbody>
@@ -61,6 +63,7 @@ export function DaySpendFigure({
                   {day.text}
                   {day.note}
                 </td>
+                {coding && <td>{day.coding?.text ?? '—'}</td>}
               </tr>
             ))}
           </tbody>

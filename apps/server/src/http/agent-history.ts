@@ -17,6 +17,9 @@ import {
   listAttempts,
   type KanbanAttempt,
 } from '../domain/kanban-attempts.ts'
+import { codingUseOfRuns } from '../domain/coding-tokens.ts'
+import { addPrices, createApiPriceOf } from '../domain/prices/api-price.ts'
+import { money } from '../domain/reports-metrics.ts'
 import { readProjectedTask } from '../domain/tasks.ts'
 import type { EnginePort } from '../engines/registry.ts'
 
@@ -199,6 +202,14 @@ export function registerAgentHistoryRoutes(
       )
       .all(...args, HISTORY_PAGE_SIZE + 1 + attemptsOffset, offset - attemptsOffset)
     const parsed = z.array(RowSchema).parse(rows)
+    const used = db.read((sqlite) => codingUseOfRuns(sqlite, parsed.map(({ id }) => id))) // prettier-ignore
+    const priceOf = createApiPriceOf(db)
+    const apiPrice = (id: string) => {
+      const run = used.get(id)
+      if (!run) return {}
+      const { usd, atMost } = addPrices(run.use.map((one) => priceOf(one, run.runtime, one.model)))
+      return { apiPrice: { usd: money(usd), ...(atMost ? { atMost: true as const } : {}) } }
+    }
     const runItems: AgentHistoryItem[] = parsed.map((row) => {
       const ended = row.ended_at ? Date.parse(row.ended_at) : null
       return {
@@ -213,6 +224,7 @@ export function registerAgentHistoryRoutes(
             : Math.max(0, Math.round((ended - Date.parse(row.started_at)) / 1000)),
         model: row.model,
         costUsd: row.cost_usd,
+        ...apiPrice(row.id),
         task: row.task_id ? { id: row.task_id, title: row.task_title ?? row.task_id } : null,
         brief: row.brief_id ? { id: row.brief_id, title: row.brief_title ?? row.brief_id } : null,
         replaySeq: row.replay_seq,

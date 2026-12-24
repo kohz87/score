@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { migrate } from '../src/db/index.ts'
 import { dir, migrationDir, open } from './db-helpers.ts'
 
-// Migration 0143 builds both search tables of Knowledge again with folder and tags. The texts are copied, so an older
+// Migration 0144 builds both search tables of Knowledge again with folder and tags. The texts are copied, so an older
 // database finds everything at once, before the vault is read again.
 
 const HASH = '0'.repeat(64)
@@ -13,7 +13,7 @@ test('texts of an older database are found after the update, also by folder and 
   const old = join(dir, 'before-the-tree')
   mkdirSync(old)
   for (const name of readdirSync(migrationDir))
-    if (name.endsWith('.sql') && name < '0143') cpSync(join(migrationDir, name), join(old, name))
+    if (name.endsWith('.sql') && name < '0144') cpSync(join(migrationDir, name), join(old, name))
   const db = open()
   const { sqlite } = db
   migrate(db, old)

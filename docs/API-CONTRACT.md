@@ -279,7 +279,7 @@ type RunSummary = {
   tokens: { input: number; output: number } | null
   costUsd: number | null
   runtime?: Runtime /* PLAN 7.2; absent = 'hermes' */
-  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null */
+  costKind?: CostKind /* coding agents only: 'estimated' = API-price equivalent (a subscription isn't billed per token); 'unknown' = the CLI gave no cost, costUsd is null. `costUsd` is this run's share: the CLI says the total of its session (RT.U1-36) */
   refs: Ref[]
   gaps: { from: string; to: string | null; reason: string }[] /* unrecoverable intervals */
 }
@@ -741,9 +741,12 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   `exchanges` (D3.3, every room people talk in: agents act with the exchange actions of
   §11; a prose `@name` from an agent hands nothing off and gets a `notice` part `mention_not_handoff`). In an
   `exchanges` room a person's message goes to the addressed agents, else the lead (`409 no_lead` in the team room
-  without one); unaddressed into a job with a live exchange it is a step in: the next turn of the job reads it. When the work ends
-  without another turn, it goes to the lead then, as a turn (RT.U1-17). The addressed agent
-  becomes the job's holder. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
+  without one), also while others work or an exchange waits (RT.U3-17): it is at once a turn of each agent it is for, or that
+  agent's very next turn if it is at work, whatever way the present one ends. What waits for one agent is read together in one
+  turn, oldest first; another model, a plan first, a paused request, or a turn whose input is already fixed makes a turn of its
+  own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
+  for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
+  it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
 'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
   - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
     (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
@@ -955,7 +958,8 @@ null; number; count; hiddenCount; rewound; skipped; createdAt }`: `number` of `c
   edits (the correction itself was edited again). `404` unknown room or anchor.
 - **S** `GET /api/agents/:agentId/context` → `AgentContext` `{ model: string | null; tokens: { input; output } | null;
 costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of the agent's latest finished or running run
-  with usage and the model's context window when Hermes's model options carry one (else `null`). `404` unknown agent.
+  with usage and the model's context window when Hermes's model options carry one (else `null`). A coding agent's `tokens` is `null`: its program says what a turn or a
+  session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
 autoCompactAt: number | null; compactions: number }` (PLAN 5.36): what the context meter and its popover show for one room
@@ -1404,7 +1408,7 @@ tts?: { provider?; model?; voice? } } }`, strict. Only keys whose value differs 
   shown for the person to run in their own terminal.
 - `GET /api/agents/:agentId/history?q=&outcome=&cursor=` → `AgentHistoryPage` `{ items: { runId; title; origin; outcome:
 'completed' | 'failed' | 'stopped' | 'interrupted' | 'waiting' | 'running' | 'unknown'; startedAt; durationSec: number | null; model: string | null;
-costUsd: number | null; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
+costUsd: number | null; apiPrice?: { usd: number | null; atMost?: true } /* RT.U1-36: a coding agent's run with tokens, at API prices (section 9); a gauge beside `costUsd` */; task: { id; title } | null; brief: { id; title } | null; replaySeq: number | null; attempt?: AttemptSummary }[]; nextCursor }`.
   Score's own runs for the agent (all origins), newest first, 50 per page; the cursor is an offset. `outcome` filters,
   `q` matches task/brief title and model. `stopped` is a cancelled run; `interrupted` is a reclaimed attempt (not proof the
   worker stopped); `unknown` is any status Score does not recognise (never shown as running). Replay opens `/watch/:agentId?from=<replaySeq>`.
@@ -1611,7 +1615,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       firstPassRate: number | null
       medianTaskSec: number | null
       spendUsd: number | null
-      spendEstimated?: boolean /* 7.2: includes a coding agent's API-price equivalent */
+      spendEstimated?: boolean /* an amount in it was counted from tokens and list prices */
       spendExcluded?: AgentId[] /* 7.2: agents of another engine than Hermes without any amount; left out, never counted as 0 */
       spendUnknownRuns?: number /* RT.R2: runs that may have cost something nobody could say; not in spendUsd */
       spendOpenRuns?: number /* RT.R2: runs still open without an amount so far; not in spendUsd */
@@ -1639,7 +1643,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendBasis?: CostKind /* 7.2: agents of every engine but Hermes (absent = Hermes, or no run in the range) */
       spendUnknownRuns?: number /* RT.R2 */
       spendOpenRuns?: number /* RT.R2 */
-      runtime?: Runtime /* 7.2: the agent's own engine; absent as spendBasis is */
+      runtime?: Runtime /* 7.2: the agent's own engine; absent for Hermes, or without a run in the range */
       cacheHitRate: number | null /* 5.29 */
     }
     ;[]
@@ -1656,7 +1660,26 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       model: string | null /* null, last: what of totals.spendUsd belongs to no known model */
       spendUsd: number
       estimated?: true
+      atApiPrices?: true /* RT.U1-36: a row of its own for what coding agents used of the model; in no total */
+      atMost?: true
     }[] /* U1-32: the dearest first; absent when Score knows the model of nothing */
+    codingAgents?: {
+      usd: number | null /* the sum of the rows; null: nothing has a price, never 0 */
+      atMost?: true
+      rows: {
+        agentId
+        runtime: CodingRuntime
+        runs: number
+        tokensIn: number /* all of it, the cached share included */
+        tokensCached: number | null /* as far as the program said it */
+        tokensOut: number
+        usd: number | null
+        atMost?: true
+        noTokenRuns?: number /* over, without a word on tokens */
+        openRuns?: number /* still open, without tokens so far */
+      }[] /* one for each agent and program, the largest amount first */
+      noPrice?: { model: string | null; runs: number }[] /* tokens without a price; null: nothing says which model */
+    } /* RT.U1-36: only with a run of a coding agent in the range */
     speedByAgent?: {
       agentId
       runs: number /* runs in the range that have a measured figure */
@@ -1671,6 +1694,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
       spendUnknownRuns?: number /* these three as in `byAgent` and `totals`, for that day */
       spendOpenRuns?: number
       spendEstimated?: true
+      codingUsd?: number /* RT.U1-36: that day's runs of coding agents at API prices, beside `spendUsd` */
+      codingAtMost?: true
     }[] /* 5.29: last 30 local days, any range */
     approvals: {
       asked: number
@@ -1688,8 +1713,12 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   `workingSec` = merged proven intervals), never in `totals`, `byAgent`, `trend` or spend. Copies from an earlier history of the same source
   are counted once. Session spend is unchanged and stays per session. The CSV has the same per-agent `Runs` and, when `unattributed`
   exists, a last row `Unknown agent` with its run count. Its columns: Agent, Finished, Runs, Median time (min), First-time pass (%),
-  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and, last, `Runs still open without a cost`
-  (`spendOpenRuns`).
+  Spend (USD), and since RT.R2 `Runs without a known cost` (`spendUnknownRuns`) and `Runs still open without a cost`
+  (`spendOpenRuns`). Last, since RT.U1-36, for coding agents: `Program`, `Tokens in`, `Of which cached`, `Tokens out`,
+  `At API prices (USD)` (empty without a price) and `At most` (`yes`). A second program of one agent has a further row with only its name
+  and these.
+  Tasks of Score's own board count as Hermes' do, here and in the journey, each once: a copy of a task that Hermes finished itself stays
+  out. Its work was reviewed when somebody took it or sent it back after an agent handed it in.
   Definitions (from Hermes Kanban history, read-only): a task is finished when `completed_at` falls in the range (day
   buckets in the server's time zone); task time = created → completed; reviewed = had `review_requested`, first pass =
   reviewed and never `changes_requested` (null when nothing was reviewed). Time split per agent (integer %, sum 100):
@@ -1708,26 +1737,33 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   - `spendOpenRuns`: runs still open (queued, running or waiting) without an amount so far. They are not unknown.
   - Both are left out when 0. With no known amount and either of them, the agent's `spendUsd` is null, never 0.
 
-  **Coding and Score agents (7.2, RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
-  `estimated` when any amount is an API-price equivalent (Claude Code; also `totals.spendEstimated`), `reported` when all amounts
+  **Score agents (RT.R2).** Their spend is the sum of their own runs' `costUsd` in the range. `spendBasis` is
+  `estimated` when any amount was counted from tokens and list prices (also `totals.spendEstimated`), `reported` when all amounts
   are what was charged, and `unknown` when no run has an amount: `spendUsd` is then null and the agent is listed in
-  `totals.spendExcluded` and left out of the total (not counted as 0). Codex often reports tokens only, but a Codex row carries an
-  amount when its runs have one. An agent with no run in the range has no `spendBasis` and spent 0.
+  `totals.spendExcluded` and left out of the total (not counted as 0). An agent with no run in the range has no `spendBasis` and spent 0.
   A row's runs, spend and speed come from the same runs. A removed coding agent leaves the numbers; a removed Score agent stays.
   When a live agent has the id of an earlier one, the row names the live agent's engine; a removed coding agent's runs still leave.
+
+  **Coding agents at API prices (RT.U1-36).** They work on the person's plan, so nothing of theirs is spend: an agent that only ran its
+  program has `spendUsd: null` and none of the spend fields. `codingAgents` has their tokens times the API price of the model: the
+  vendor's price in the price list in use when the report is read, else a price a person typed for a model of that name. Prices that
+  hold only above some length of a call can't be told from a run's total, so the plain price counts. `atMost`: the cached share or its
+  price isn't known, and all of the input counts at the highest price it can have. Everything here is a gauge. It is in none of the
+  `spend` fields, and no spending limit reads it: those go on counting `costUsd` of a run (the run's share of what Claude Code says its session cost).
 
   **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
   Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
   `trend` as a run's are. A question counts for the server's day on which it was asked. A deleted app keeps its row. In the CSV: a row
   each after the agents, the questions under `Runs`.
 
-  **By model (U1-32).** `byModel` has the model calls of Score agents, the runs of coding agents that name a model, and the questions
-  of apps, each only where its cost is in the spend. Hermes keeps its costs per session and most coding runs name no model: that
-  amount is the row with `model: null`. Not in the CSV.
+  **By model (U1-32).** `byModel` has the model calls of Score agents and the questions of apps, each only where its cost is in the spend.
+  Hermes keeps its costs per session: that amount is the row with `model: null`. What coding agents used of a model is a row of its own
+  with `atApiPrices`. Not in the CSV.
 - **Cache hit rate and trend (5.29).** `cacheHitRate` = cache-read tokens / (uncached input + cache-read + cache-write) of the
   Hermes sessions that _started_ in the range (a session's counters are cumulative), read-only from each profile's
   `state.db` through the report-facts adapter. `null` ("—") when no such session exists, a counter is missing, or Hermes
-  never recorded a cache token (a provider without caching is not a 0% hit rate). The total is over the agents that report;
+  never recorded a cache token (a provider without caching is not a 0% hit rate). A coding agent's is the cached share of
+  its tokens, when every run says it. The total is over the agents that report;
   null when none does. `trend` is always the last 30 local days (oldest first) whatever `range` is: `runs` = runs started
   that day; `spendUsd` = that day's share of Hermes session costs from Score's cost snapshots (the same method as the
   range spend) plus the cost of the other engines' runs that started that day; `null` when nothing of
@@ -2287,8 +2323,14 @@ must be the turn's agent. Answer `200 ExchangeReceipt { status: "staged" | "refu
 `score_handoff`, `score_ask`, `score_review`, `score_approve`, `score_send_back`, `score_reply` (toolset
 `score_exchanges`); when the model omits `command_id` the plugin derives one from the capability, action and arguments,
 so an exact repeat is idempotent. Coding agents send the same `ExchangeAction` JSON as exactly one fenced
-` ```score-action ` block in their authoritative final reply (no capability: the turn is known); zero blocks = no action,
+` ```score-action ` block in their authoritative final reply, or a list of only `ask` actions in it (no capability: the turn is known); zero blocks = no action,
 more than one opening marker or an invalid body = no action and a visible notice.
+
+One routing action per turn, but `ask` may be staged for several agents, once for each (RT.U3-17); any other second one is
+refused with `action_limit`. They work at the same time. The asker gets one turn when each has answered, failed or been stopped,
+with every result named. A failed one waits for the person as before (`turn_failed`: try again, reassign, stop) and holds nobody
+back; if it answers later, the asker gets a further turn with that answer. An answer held at a cap counts as given: the turn back
+waits at that cap. A question alone behaves as it always did.
 
 **Tool-call argument digest** (PLAN 11.1d). A `post_tool_call` event's payload may carry `args_digest`: sha256 hex of the
 call's arguments as canonical JSON (sorted keys, no spaces, UTF-8, `ensure_ascii=False`), stored on
@@ -2299,14 +2341,14 @@ Hook → domain mapping lives in `apps/server/src/hermes/translate.ts`; payload 
 
 ## 17. Triggers and report-back (PLAN 11.1d; schemas in `packages/contract/src/triggers.ts`; design docs/briefs/11.0-bold.md §7)
 
-- `POST /hooks/:triggerId` (an outside app; no pairing, no CSRF header; in remote mode the only public addition) with
+- `POST /hooks/:triggerId` (an outside app; no pairing, no CSRF header; in remote mode public, with the question below) with
   `webhook-id`, `webhook-timestamp` (unix seconds, ±5 min) and `webhook-signature` (`v1,<base64 HMAC-SHA256 of
 "<id>.<timestamp>.<raw body>">`, keyed by the secret's bytes) → `200 { ok: true; jobId }`. `401` bad/missing/stale
   signature, `404` unknown trigger, `410` deleted, `413` body > 256 KB, `415` not JSON, `429` > 60 calls/min per
   trigger (failed calls count per caller and trigger; calls to trigger ids that don't exist share one budget per
   address), `429 trigger_busy` when the trigger already has 10 open jobs or started 100 in the last 24 h
   (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started),
-  `503 not_ready` without a team room. **3.28.0 (decision 164):** while the team room has a job running, or older calls
+  `503 not_ready` without a team room, `409 target_gone` when the agent or team of the trigger is gone (below). **3.28.0 (decision 164):** while the team room has a job running, or older calls
   still wait, a call is queued → `202 { ok: true; queued: true; queueId }` (a repeat answers the same `queueId`), and
   starts, oldest first, when that job ends. A repeat of a call the person skipped → `200 { ok: true; jobId: null }`.
   **S** `GET /api/rooms/:roomId/queue` → `RoomQueueResponse { asOfSeq; items: QueueItem[] }` (`QueueItem { id; roomId;
@@ -2331,10 +2373,27 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   report, review, feedback or reaction (`create_comment`, `add_review` pass; `create_issue`, `update_status`,
   `send_funds`, `post_tweet` warn): "This tool may change things, not just report." It is a name check only: no warning doesn't
   prove a tool is harmless. Any tool name is still accepted; the settings show the warning.
+- **How the work is doing (RT.U3-16).** `GET /hooks/:triggerId/work/:id`, `id` = the `jobId` or `queueId` a call was answered with.
+  The same three headers as a call, without a body: the signature is over `"<webhook-id>.<timestamp>.GET /hooks/<triggerId>/work/<id>"`
+  (the `webhook-id` may be used again) → `200 TriggerWorkState { state }`: `queued` (waits in Next up) · `working` · `waiting` (for the
+  person) · `ended` (done, closed or skipped). Every job Score still has stays answered, also when the trigger's team, agent or choice
+  changed since. `404 not_found` for an id this trigger never gave out and for a deleted job, with one and the same answer; `401`,
+  `410` and `429` as for a call. `TRIGGER_LIMITS.asksPerMinute` (60) a minute per trigger, counted apart from calls. It starts nothing, writes nothing and
+  tells nothing about the content.
 - **`Job.source.kind`** (RT.R5): `trigger`, `schedule` or `task`; absent means trigger. `triggerId` holds the id of whatever started the
   job: the trigger, the repeating job (`rj_…`) or the task (`st_…`). Only a job of kind trigger carries text of strangers.
-- **Team (3.6.0, decision 137).** `Trigger.teamRoomId: string | null` — the team room its jobs start in (its lead gets the
-  turn); `null` = the first (everyone) team room. Create and update accept `teamRoomId?: string | null`; anything but a team room that isn't archived is `400` (a call while its team is archived starts in the first team room). Deleting that team sets its triggers back to `null` in the same transaction.
+- **Who gets the calls (3.6.0, decision 137; one agent since RT.U3-16, decision 208).** `Trigger.agentId: string | null` and
+  `Trigger.teamRoomId: string | null`, at most one of them set; both `null` = the first (everyone) team. Create and update accept either; naming
+  one clears the other, both at once is `400`, and so is a team that isn't there or is archived, or an agent that isn't there.
+  - A team: its lead gets the turn, one job at a time in the room.
+  - An agent: each call is a job of its own in that agent's direct chat (made on first use), with the same source, cap, limits, repeat rule,
+    close when answered and report-back. Calls there wait for each other (Next up) and never for what the person writes, nor the other way round.
+  - Which agents: `ENGINE_CAPABILITIES.outside` (Hermes, Score and Codex; Claude Code and Antigravity work for the person only: `400`).
+    Codex can't report back: `400` with a `reportBack` other than `off`.
+  - `Trigger.problem?: string`, on every read: why its calls are refused now. The agent was removed or left in Hermes, its engine
+    is turned off, or its chat is archived; the team was deleted or is archived. A call then gets `409 target_gone` with that sentence and writes nothing; nobody else gets it.
+    A paused agent takes calls: the job is there and its turn waits for Resume. One still being set up answers `409` until it is ready.
+  - Calls that wait stay with the chat they were taken for when the trigger goes to someone else; those of an agent that left are let go of (`ended`).
 - **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
   update accept `closeWhenAnswered?: boolean`. When on, the trigger's job closes (`state: 'closed'`, as Close) as soon as a
   completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,
@@ -2350,7 +2409,7 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
   exactly the rendered arguments. `Job.reportBack { state: 'waiting' | 'needs_ok' (lead_decides, before the trigger's
 first report-back) | 'sending' | 'confirmed' | 'not_confirmed' | 'off'; tool; at }` is derived on read: `confirmed`
   only when the bridge recorded that tool in the lead's session for this job, after the turn began, with status ok and
-  the same `args_digest`; otherwise `not_confirmed` (Try again = the same POST). Sending it automatically when a job is
+  the same `args_digest` (for one of Score's own agents, since RT.U3-16: Score's own record of that run's tool calls, by the server's name for the tool or the name the agent sees); otherwise `not_confirmed` (Try again = the same POST). Sending it automatically when a job is
   marked done comes with the job menu (11.4d). Listing a profile's MCP tools for a picker comes with 11.9a; until then
   the tool is named by hand (spike result, docs/briefs/11.1d-sources.md).
 
@@ -3615,6 +3674,7 @@ absent while the approval waits, once it was answered, and for every other origi
 | `DELETE /api/mcp-servers/:id` | paired browser, Idempotency-Key | | `204`. Its id can't be used again |
 | `POST /api/mcp-servers/:id/test` | paired browser, Idempotency-Key | `TestMcpServerRequest` `{}` | `McpServer` with the tools it lists now; `502 mcp_error` with a sentence |
 | `PUT /api/mcp-servers/:id/agents` | paired browser, Idempotency-Key | `PutMcpServerAgentsRequest` `{ agentIds }` | `McpServer` |
+| `PUT /api/mcp-servers/:id/tools` | paired browser, Idempotency-Key; the security password | `RunMcpToolsRequest` `{ tools: { name, digest }[] (1 to 500), password }` | `McpServer` with exactly these tools at `run` (RT.U3-16); `409 conflict` with the `McpServer` in `details`, and nothing changed, when one of them isn't the one with its `digest` |
 | `PUT /api/mcp-servers/:id/tools/:name` | paired browser, Idempotency-Key; the security password for `run` | `PutMcpToolLevelRequest` `{ level, digest, password? }` | `McpTool`; `409 conflict` with the tool in `details` when it isn't the one with this `digest` |
 
 - `McpServer` `{ id, label, url, local, auth, headerName, hasSecret, agentIds, tools }`. **No answer holds the secret or a part of it**,

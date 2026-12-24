@@ -11,7 +11,11 @@ import { storeTrigger } from './work-helpers.ts'
 // RT.R5-2: the queue that serves every kind of work does with trigger calls exactly what the triggers' own queue did.
 
 type Queue = Pick<typeof old, 'takeCall' | 'startQueued' | 'skipQueued'>
-const now: Queue = { takeCall, startQueued, skipQueued }
+const now: Queue = {
+  takeCall: (sqlite, { team, ...call }, at) => takeCall(sqlite, { ...call, roomId: team }, at),
+  startQueued,
+  skipQueued,
+}
 type Op =
   | { do: 'call'; trigger: number }
   | { do: 'turn'; ok: boolean }

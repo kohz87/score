@@ -158,8 +158,7 @@ export class RoutingDispatcher {
             }
             this.busySince.delete(job.turn_id)
           }
-          const images =
-            job.hop === 0 ? this.db.read((sqlite) => imageIds(sqlite, job.parent_message_id)) : []
+          const images = this.db.read((sqlite) => imageIds(sqlite, job))
           // Before the run's limits are written: a person's new request in a room's own thread has its total to itself.
           if (job.hop === 0 && job.job_id) {
             const jobId = job.job_id

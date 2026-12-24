@@ -5,7 +5,7 @@ import { AgentIdSchema, RoomSchema } from './types.ts'
 import { JobReportBackSchema, JobSourceSchema } from './triggers.ts'
 
 // Exchanges and agent actions (PLAN 11.1b; design docs/briefs/11.0-bold.md §3.4, §4). An agent in a room with
-// `routing = exchanges` hands work on, asks, reviews, approves or sends back with one action per turn. Hermes agents
+// `routing = exchanges` hands work on, asks, reviews, approves or sends back with one action per turn; only questions go out several at a time. Hermes agents
 // call the bridge plugin tools `score_*`; coding agents end their reply with one fenced `score-action` block. Both
 // reach the same server applier.
 
@@ -42,7 +42,7 @@ export const ExchangeActionKindSchema = z.enum([
 ])
 export type ExchangeActionKind = z.infer<typeof ExchangeActionKindSchema>
 
-/** Routing actions: at most one per turn (a second needs `replaces`). `reply` only marks the answer to an `ask`. */
+/** Routing actions: at most one per turn (a second needs `replaces`), but `ask` may go to several agents. `reply` only marks the answer to an `ask`. */
 export const ROUTING_ACTIONS: readonly ExchangeActionKind[] = [
   'handoff',
   'ask',
@@ -187,6 +187,10 @@ export const JobSchema = z.object({
   unread: z.int().nonnegative(),
   /** Agents busy in this job now (answering, or waiting on an approval). */
   activeAgents: z.array(AgentIdSchema),
+  /** RT.U3-17: the person's messages that wait for an agent's next turn. Optional for readers of older servers. */
+  waitingMessages: z
+    .array(z.object({ messageId: z.string().min(1), agentId: AgentIdSchema }))
+    .optional(),
   lastMessageAt: z.iso.datetime().nullable(),
   messageCount: z.int().nonnegative(),
   /** One line for lists ("Earlier chats"): the job's summary, else its first message's first line (≤ 160 chars). */

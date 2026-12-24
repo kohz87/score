@@ -97,6 +97,12 @@ export function PropertiesCard({
               Knowledge is off for agents. <Link to="/b/settings/system">Change</Link>
             </p>
           )}
+          {agentAccess !== false && shown === 'none' && (
+            <p className="kn-muted">
+              Holds in Score. An agent that runs commands on this computer could still open the
+              file.
+            </p>
+          )}
           {setAccess.isError && (
             <p role="alert">{knowledgeFailure(setAccess.error, 'change what agents may do')}</p>
           )}

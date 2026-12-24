@@ -126,9 +126,10 @@ test.each(TURNED_OFF)('%s: start-up recovery, history, spend and Remove', async 
   ).toEqual({ runtime, cost_usd: 0.5, cost_kind: 'estimated' })
   const spend = (await request('GET', '/api/reports?range=7d')).json()
   expect(spend.byAgent.find((row: { agentId: string }) => row.agentId === agent)).toMatchObject({
-    spendUsd: 0.5,
+    spendUsd: null,
     runtime,
   })
+  expect(spend.codingAgents.rows).toMatchObject([{ agentId: agent, runtime, runs: 2 }])
 
   const removed = await request('DELETE', `/api/coding-agents/${agent}`)
   expect(removed.statusCode, removed.body).toBe(204)

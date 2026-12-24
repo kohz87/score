@@ -1,21 +1,26 @@
 import { useId } from 'react'
 import type { TeamChoice } from '../room/team-choice.tsx'
-import type { Wizard } from './wizard-model.ts'
+import { TriggerTarget } from './TriggerTarget.tsx'
+import { targetChosen, type AgentChoice, type Wizard } from './wizard-model.ts'
 
 export function WizardSetupStep({
   wizard,
   appSuggestions,
   teams,
+  agents,
   onChange,
   onClose,
   onCreate,
+  onNext,
 }: {
   wizard: Wizard
   appSuggestions: string[]
   teams: TeamChoice
+  agents: AgentChoice
   onChange: (change: Partial<Wizard>) => void
   onClose: () => void
   onCreate: () => void
+  onNext: () => void
 }) {
   const appListId = useId()
 
@@ -49,27 +54,7 @@ export function WizardSetupStep({
           ))}
         </datalist>
       </label>
-      {teams.several && (
-        <label>
-          <span>Starts jobs in</span>
-          <select
-            className="field"
-            value={wizard.teamRoomId ?? teams.teams[0]!.id}
-            onChange={(event) =>
-              onChange({
-                teamRoomId: event.target.value === teams.teams[0]!.id ? null : event.target.value,
-                problem: '',
-              })
-            }
-          >
-            {teams.teams.map((team) => (
-              <option key={team.id} value={team.id}>
-                {team.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
+      <TriggerTarget wizard={wizard} teams={teams} agents={agents} onChange={onChange} />
       <span className="small muted">
         {wizard.mode === 'create' && !wizard.triggerId
           ? 'Score makes the address and shows its secret once. The app sends one signed test call before you map fields.'
@@ -82,10 +67,15 @@ export function WizardSetupStep({
         <button
           type="button"
           className="btn primary bold-trigger-push"
-          disabled={wizard.busy || !wizard.name.trim() || !wizard.app.trim()}
+          disabled={
+            wizard.busy ||
+            !wizard.name.trim() ||
+            !wizard.app.trim() ||
+            !targetChosen(wizard, teams, agents)
+          }
           onClick={() => {
             if (wizard.mode === 'create' && !wizard.triggerId) onCreate()
-            else onChange({ step: 2, problem: '' })
+            else onNext()
           }}
         >
           {wizard.busy

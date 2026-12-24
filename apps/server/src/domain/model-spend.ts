@@ -1,6 +1,7 @@
-import { CodingRuntimeSchema, type Reports } from '@score/contract'
+import type { Reports } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { CodingGauge } from './coding-gauge.ts'
 import { money } from './reports-metrics.ts'
 import type { ReportWindow } from './reports-types.ts'
 import type { CountsRun } from './run-spend.ts'
@@ -17,12 +18,9 @@ const Row = z.object({
   ...{ usd: z.number(), estimated: z.int() },
 })
 
-/** As SQL: the runs of coding agents. */
-const CODING = CodingRuntimeSchema.options.map((name) => `'${name}'`).join(', ')
-
 /**
- * Spend by model (U1-32): the calls of Score's own agents, the coding agents' runs that name a model, and the questions of
- * apps. Only of runs whose cost counts (`runSpendInWindow`), so that this never adds up to more than the spend by agent. Hermes
+ * Spend by model (U1-32): the calls of Score's own agents and the questions of apps. Coding agents cost no money by the token
+ * (`coding-gauge.ts`). Only of runs whose cost counts (`runSpendInWindow`), so that this never adds up to more than the spend by agent. Hermes
  * keeps its costs per session, of which Score knows no model.
  */
 export function modelSpendInWindow(
@@ -39,11 +37,7 @@ export function modelSpendInWindow(
            WHERE started_at >= ?1 AND started_at <= ?2 AND cost_usd IS NOT NULL AND cost_kind IS NOT 'unknown')
          SELECT o.profile, o.runtime, c.model, total(c.cost_usd) AS usd, max(c.cost_kind = 'estimated') AS estimated
          FROM own o JOIN model_calls c ON c.run_id = o.id
-         WHERE o.runtime = 'score' AND c.cost_usd IS NOT NULL GROUP BY o.profile, o.runtime, c.model
-         UNION ALL
-         SELECT o.profile, o.runtime, m.model, total(o.cost_usd), max(o.cost_kind IS 'estimated')
-         FROM own o JOIN message_runs m ON m.run_id = o.id
-         WHERE o.runtime IN (${CODING}) AND m.model != '' GROUP BY o.profile, o.runtime, m.model`,
+         WHERE o.runtime = 'score' AND c.cost_usd IS NOT NULL GROUP BY o.profile, o.runtime, c.model`,
       )
       .all(...range),
   )
@@ -69,20 +63,29 @@ export function modelSpendInWindow(
 /** Less than this is what rounding leaves. */
 const HALF_A_CENT = 0.005
 
-/** The rows for the page, the dearest first; last, with `model: null`, what of the total belongs to no known model. */
+/**
+ * The rows for the page, the dearest first; last, with `model: null`, what of the total belongs to no known model. What coding
+ * agents used of a model has a row of its own, so an amount spent and one at API prices are never added up.
+ */
 export function byModelOf(
   spend: readonly ModelSpend[],
   totalUsd: number | null,
+  coding: CodingGauge['byModel'] = [],
 ): NonNullable<Reports['byModel']> | undefined {
-  if (spend.length === 0) return undefined
+  if (spend.length === 0 && coding.length === 0) return undefined
   const rest = (totalUsd ?? 0) - spend.reduce((total, { usd }) => total + usd, 0)
+  const rows = [
+    ...spend.map(({ model, usd, estimated }) => ({
+      ...{ model, spendUsd: money(usd) ?? 0 },
+      ...(estimated ? { estimated: true as const } : {}),
+    })),
+    ...coding.map(({ model, price }) => ({
+      ...{ model, spendUsd: money(price.usd) ?? 0, atApiPrices: true as const },
+      ...(price.atMost ? { atMost: true as const } : {}),
+    })),
+  ]
   return [
-    ...[...spend]
-      .sort((a, b) => b.usd - a.usd || (a.model < b.model ? -1 : 1))
-      .map(({ model, usd, estimated }) => ({
-        ...{ model, spendUsd: money(usd) ?? 0 },
-        ...(estimated ? { estimated: true as const } : {}),
-      })),
+    ...rows.sort((a, b) => b.spendUsd - a.spendUsd || (a.model < b.model ? -1 : 1)),
     ...(rest >= HALF_A_CENT ? [{ model: null, spendUsd: money(rest) ?? 0 }] : []),
   ]
 }

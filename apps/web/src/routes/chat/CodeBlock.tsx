@@ -34,9 +34,17 @@ export function CodeBlock({
   const codeId = useId()
   const [copied, setCopied] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(timer.current), [])
+  const here = useRef(false)
+  useEffect(() => {
+    here.current = true
+    return () => {
+      here.current = false
+      clearTimeout(timer.current)
+    }
+  }, [])
   async function copy() {
-    if (!(await copyText(code))) return
+    // The clipboard may answer after the block has gone: then nothing is said, and no timer is left behind.
+    if (!(await copyText(code)) || !here.current) return
     setCopied(true)
     clearTimeout(timer.current)
     timer.current = setTimeout(() => setCopied(false), 2000)

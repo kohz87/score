@@ -1,3 +1,4 @@
+import type { Socket } from 'node:net'
 import { afterEach, expect, test } from 'vitest'
 import type { DeskProxyDeps } from '../../src/desks/proxy/desk-proxy.ts'
 import { joinDesks, type JoinedDesks } from '../../src/desks/desk-join.ts'
@@ -6,6 +7,7 @@ import type { DeskUser } from '../../src/runtimes/score/browser-desks.ts'
 import { openRun } from '../score/gate-helpers.ts'
 import { copyOf, engineSuite, realClock } from '../score/engine-helpers.ts'
 import { SHORT } from './browser/helpers.ts'
+import { refusedLine } from './made-up.ts'
 
 // How the parts of a desk are joined (R6-8b): each case is a promise that no part can keep alone.
 
@@ -18,14 +20,19 @@ const never = new AbortController().signal
 const FORM = 'https://form.example/'
 const SITE = 'https://form.example:443'
 
-function world() {
+function world(screen?: () => Socket) {
   const { db } = copyOf()
   const fake = createFakeDesks({ sharedOn: () => true })
   let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort'>
   const closed: string[] = []
+  let looks = Infinity
   const joined = joinDesks({
     ...{ db, clock: realClock, waits: SHORT, nameOf: (id) => `Agent ${id}` },
-    ...{ keeper: fake.keeper, connect: fake.connect, viewer: { connect: fake.screen } },
+    ...{ connect: fake.connect, viewer: { connect: screen ?? fake.screen } },
+    keeper(parts) {
+      const keeper = fake.keeper(parts)
+      return { ...keeper, pathsOf: (id) => (looks-- > 0 ? keeper.pathsOf(id) : null) }
+    },
     proxy(parts) {
       way = parts
       return {
@@ -42,7 +49,8 @@ function world() {
   const user = (agentId: string, run: string): DeskUser => openRun(db, run, agentId, `s-${agentId}`)
   const open = (who: DeskUser) =>
     part.act(who.agentId, who, never, ({ browser }) => browser.open(FORM, never))
-  return { db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
+  const offAfterLooks = (count: number) => void (looks = count)
+  return { offAfterLooks, db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
 }
 const taken = async ({ joined }: ReturnType<typeof world>, id: string) => {
   const result = await joined.screens.botScreenTake(id, 'me')
@@ -122,4 +130,23 @@ test('closing ends a take-over first, and nothing starts any more', async () => 
   expect(closed).toEqual(['builder'])
   expect(db.sqlite.prepare("SELECT 1 FROM bot_takeovers WHERE state != 'ended'").all()).toEqual([])
   await expect(part.open('builder', me, never)).rejects.toThrow('Score is closing.')
+})
+
+// RT.U3-16: the viewer had read where the screen is, and asked for a line to it after Score had switched it off.
+test('taking a screen that goes off meanwhile is refused in plain words, and nobody holds it', async () => {
+  const refused = { ok: false, code: 'not_running', message: 'The screen isn’t running right now.' }
+  let asked = 0
+  // `known`: Score switched it off itself. Else it is gone without a word, and only the line says so.
+  for (const known of [true, false]) {
+    const made = world(() => (asked++, refusedLine()))
+    const { db, joined, part, user } = made
+    const me = user('builder', 'r1')
+    await part.open('builder', me, never)
+    // The first look says where it is; from then on it is off.
+    if (known) made.offAfterLooks(1)
+    expect(await joined.screens.botScreenTake('builder', 'me')).toEqual(refused)
+    expect(asked).toBe(known ? 0 : 1)
+    expect(part.personDrives('builder')).toBe(false)
+    expect(db.sqlite.prepare('SELECT state FROM bot_takeovers').all()).toEqual([])
+  }
 })

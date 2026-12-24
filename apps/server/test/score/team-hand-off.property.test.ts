@@ -138,6 +138,7 @@ test('the tools are there only for a turn that can hand work on, and refuse one 
     const names = (turn: Running) =>
       h.db.read((sqlite) => handOffSpecs(sqlite, turn)).map(({ name }) => name)
     const set = (sql: string) => h.db.sqlite.exec(sql)
+    const ALL = JSON.stringify(AGENTS)
     h.ask('builder', 'Build the feed.')
     const turn = h.start('builder')
     expect(names(turn)).toEqual([])
@@ -149,6 +150,11 @@ test('the tools are there only for a turn that can hand work on, and refuse one 
       ["UPDATE rooms SET routing = 'mentions'", "UPDATE rooms SET routing = 'exchanges'"],
       // A one-to-one chat: there is nobody to hand anything to.
       ["UPDATE rooms SET kind = 'direct'", "UPDATE rooms SET kind = 'room'"],
+      // RT.U3-16: nor in a room where it is alone.
+      [
+        `UPDATE rooms SET members = '["builder"]', lead_agent_id = 'builder'`,
+        `UPDATE rooms SET members = '${ALL}', lead_agent_id = 'lead'`,
+      ],
     ] as const) {
       set(without)
       expect(names(turn), without).toEqual([])

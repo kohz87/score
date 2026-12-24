@@ -3,12 +3,14 @@ import type { FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { sessionTotals } from '../domain/coding-session.ts'
+import { isCodingRuntime } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 
 const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const RowSchema = z.object({
-  model: z.string().nullable(),
+  ...{ model: z.string().nullable(), runtime: z.string(), session_id: z.string().nullable() },
   input_tokens: z.int().nonnegative().nullable(),
   output_tokens: z.int().nonnegative().nullable(),
   cost_usd: z.number().nonnegative().nullable(),
@@ -38,7 +40,7 @@ export async function readAgentContext(
   const row = RowSchema.nullish().parse(
     db.sqlite
       .prepare(
-        `SELECT model, input_tokens, output_tokens, cost_usd FROM runs
+        `SELECT model, runtime, session_id, input_tokens, output_tokens, cost_usd FROM runs
            WHERE profile = ? AND input_tokens IS NOT NULL AND output_tokens IS NOT NULL
              -- A summary that a person asked for is no answer of the agent.
              AND NOT (runtime = 'score' AND score_turn_id IS NULL)
@@ -52,10 +54,17 @@ export async function readAgentContext(
     const options = await port.listModels(model).catch(() => [])
     contextLength = options.find((item) => item.model === model)?.contextLength ?? null
   }
+  // A coding program says what a turn or a session used in all, which is not how full its context is.
+  const coding = row !== null && row !== undefined && isCodingRuntime(row.runtime)
   return AgentContextSchema.parse({
     model,
-    tokens: row ? { input: row.input_tokens, output: row.output_tokens } : null,
-    costUsd: row?.cost_usd ?? null,
+    tokens: row && !coding ? { input: row.input_tokens, output: row.output_tokens } : null,
+    costUsd:
+      (coding && row.session_id !== null
+        ? sessionTotals(db.sqlite, row.runtime, row.session_id)?.costUsd
+        : null) ??
+      row?.cost_usd ??
+      null,
     contextLength,
   })
 }

@@ -212,17 +212,19 @@ export function pinsContext(sqlite: DatabaseSync, roomId: string): string | null
 
 /**
  * What a turn gets besides its job's messages (§5 items 3–4): the room's pinned decisions and the frozen summaries of
- * the jobs the message it answers references. Null when there is neither.
+ * the jobs the messages it answers reference. Null when there is neither.
  */
 export function crossContext(
   sqlite: DatabaseSync,
   roomId: string,
-  parentMessageId: string,
+  ...messageIds: string[]
 ): string | null {
-  const parent = sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(parentMessageId)
-  const sections = [
-    pinsContext(sqlite, roomId),
-    parent === undefined ? null : refsContext(messageFromRow(parent).parts),
-  ].filter((section) => section !== null)
+  const parts = messageIds.flatMap((id) => {
+    const message = sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id)
+    return message === undefined ? [] : messageFromRow(message).parts
+  })
+  const sections = [pinsContext(sqlite, roomId), refsContext(parts)].filter(
+    (section) => section !== null,
+  )
   return sections.length ? sections.join('\n\n') : null
 }

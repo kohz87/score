@@ -11,9 +11,20 @@ import {
 } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, expect, test } from 'vitest'
-import { FILE_WORDS } from '../../src/runtimes/score/tools/file-tools.ts'
+import { redactKeys } from '../../src/redact-keys.ts'
+import { createFileTools, FILE_WORDS } from '../../src/runtimes/score/tools/file-tools.ts'
+import { createSeenFiles } from '../../src/runtimes/score/tools/seen-files.ts'
+import type { CheckedCall } from '../../src/runtimes/score/tools/types.ts'
 import type { Sandbox } from '../../src/runtimes/score/tools/sandbox.ts'
-import { body, filesIn, folder, madeUpKey } from './files-helpers.ts'
+import {
+  body,
+  filesIn,
+  folder,
+  madeUpKey,
+  NO_NOTES,
+  permission,
+  programSandbox,
+} from './files-helpers.ts'
 
 let root: string
 beforeEach(() => {
@@ -225,6 +236,35 @@ test('two writes at the same moment: one wins, the other says so', async () => {
   await Promise.all([one.edit('b.txt', 'left', 'L'), two.edit('b.txt', 'right', 'R')])
   expect(get('b.txt')).toBe('L R')
   expect(readdirSync(root).sort()).toEqual(['a.txt', 'b.txt', 'new'])
+})
+
+test('two agents asked at once work in one folder: no change of either is lost, whatever they do at the same time (U3-17c)', async () => {
+  const lines = Array.from({ length: 12 }, (_, i) => `line ${i}.`)
+  put('shared.txt', lines.join('\n'))
+  // As in Score: one set of tools, two runs.
+  const tools = createFileTools({
+    ...{ sandbox: programSandbox(root), redactKeys, seen: createSeenFiles(), notes: NO_NOTES },
+  })
+  const as = (runId: string) => (call: CheckedCall) =>
+    tools.run(permission(call, runId, root), new AbortController().signal)
+  const [builder, reviewer] = [as('run-builder'), as('run-reviewer')]
+  const path = 'shared.txt'
+  await Promise.all(
+    [builder, reviewer].map((run) => run({ tool: 'read_file', path, offset: 1, limit: 2000 })),
+  )
+  const edits = await Promise.all(
+    lines.map((line, i) =>
+      (i % 2 ? builder : reviewer)({ tool: 'edit_file', path, old: line, new: `${line} done` }),
+    ),
+  )
+  expect(edits.map((end) => end.state)).toEqual(lines.map(() => 'ok'))
+  expect(get(path)).toBe(lines.map((line) => `${line} done`).join('\n'))
+  // Each knows the file as it left it, not as the other one did: neither may put its own in the place of the whole.
+  const whole = await Promise.all(
+    [builder, reviewer].map((run, i) => run({ tool: 'write_file', path, text: `all ${i}` })),
+  )
+  expect(whole.filter((end) => end.state === 'ok').length).toBeLessThanOrEqual(1)
+  expect(whole.find((end) => end.state === 'error')).toEqual(error(FILE_WORDS.changed))
 })
 
 test('a write that is refused or fails leaves no file of its own, and an old one is cleared', async () => {

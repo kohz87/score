@@ -5,8 +5,10 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { roomMembers } from './actions.ts'
 import { hold } from './budget.ts'
 import { jobState } from './job-state.ts'
+import { askedTogether } from './asked-together.ts'
 import {
   exchangeRow,
+  jobEvent,
   latestMessage,
   OPEN_EXCHANGE,
   updateExchange,
@@ -70,6 +72,8 @@ export function stopExchanges(
     if (
       child.kind !== 'ask' ||
       !parent ||
+      // Others were asked with it: the asker hears of them all together (`tellAsker`).
+      askedTogether(sqlite, id).some((one) => !stopping.has(one.id)) ||
       stopping.has(parent.id) ||
       parent.state !== 'waiting_on_agent' ||
       parent.to_agent_id !== child.from_agent_id
@@ -162,6 +166,22 @@ export function stopJobTurns(sqlite: DatabaseSync, jobId: string, now: string) {
   return stopTurns(sqlite, turns, now)
 }
 
+/** What the person wrote to this agent before they pressed Stop doesn't start by itself; its next turn is told of it as talk. */
+function dropWaiting(
+  sqlite: DatabaseSync,
+  roomId: string,
+  { agent_id, job_id }: z.infer<typeof ReplyRowSchema>,
+): DomainEventDraft[] {
+  if (!job_id) return []
+  const { changes } = sqlite
+    .prepare(
+      `UPDATE message_runs SET state = 'failed' WHERE state = 'pending' AND room_id = ? AND job_id = ? AND agent_id = ?
+         AND turn_id IN (SELECT turn_id FROM turn_messages)`,
+    )
+    .run(roomId, job_id, agent_id)
+  return changes ? jobEvent(sqlite, job_id) : []
+}
+
 const ReplyRowSchema = TurnToStopSchema.extend({
   job_id: z.string().nullable(),
   exchange_id: z.string().nullable(),
@@ -185,8 +205,9 @@ export function stopReply(
     .get(messageId, roomId)
   if (!found) throw new HttpError(404, 'not_found', 'Couldn’t find that message.')
   const reply = ReplyRowSchema.parse(found)
+  const waited = dropWaiting(sqlite, roomId, reply)
   if (reply.state === 'active' && reply.run_id)
-    return { drafts: [], running: stopTurns(sqlite, [reply], now) }
+    return { drafts: waited, running: stopTurns(sqlite, [reply], now) }
   const after = z.array(ReplyRowSchema).parse(
     sqlite
       .prepare(
@@ -212,6 +233,7 @@ export function stopReply(
   const jobs = routed ? [...new Set(after.flatMap((turn) => turn.job_id ?? []))] : []
   return {
     drafts: [
+      ...waited,
       ...stopped.drafts,
       ...jobs.flatMap((id) => updateJob(sqlite, id, { state: jobState(sqlite, id, '') }, now)),
     ],

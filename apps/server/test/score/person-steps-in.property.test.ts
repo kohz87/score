@@ -55,7 +55,7 @@ const said = fc.record({
   to: fc.constantFrom(null, ...AGENTS),
 })
 
-test('U17-d: whenever the person writes, each message is one turn or is read by the next one, in order, also over a crash', async () => {
+test('U17-d: whenever the person writes, each message is in one turn of the agent it is for, in order, also over a crash', async () => {
   let current = await start()
   for (const id of AGENTS) await addAgent(current, id)
   const ways = new Set<string>()
@@ -95,14 +95,19 @@ test('U17-d: whenever the person writes, each message is one turn or is read by 
         const { db } = current.server
         const turns = turnsOf(current, roomId)
         const stored = rows(db, "SELECT * FROM messages WHERE room_id = ? AND author_kind = 'you'", roomId) // prettier-ignore
+        const answered = rows(db, 'SELECT * FROM turn_messages')
         for (const { id, to, mark } of posted) {
           expect(stored.filter((row) => text(row).includes(mark))).toHaveLength(1)
-          const own = turns.filter((turn) => turn['parent_message_id'] === id && turn['hop'] === 0)
+          const own = turns.filter(
+            (turn) => turn['hop'] === 0 && answered.some((row) => row['message_id'] === id && row['turn_id'] === turn['turn_id']), // prettier-ignore
+          )
           const told = turns.filter((turn) => String(turn['admission_input']).includes(mark))
-          if (to) expect([mark, own.map((turn) => turn['agent_id'])]).toEqual([mark, [to]])
-          else expect(own.length).toBeLessThanOrEqual(1)
+          // Without a name it is the lead's.
+          expect([mark, own.map((turn) => turn['agent_id'])]).toEqual([mark, [to ?? 'first']])
+          expect(own.every((turn) => told.includes(turn))).toBe(true)
           expect([mark, told.length > 0]).toEqual([mark, true])
-          ways.add(to ? 'named' : own.length ? 'to the lead' : 'stepped in')
+          ways.add(to ? 'named' : 'to the lead')
+          if (own.some((turn) => turn['parent_message_id'] !== id)) ways.add('read with another')
           // An agent that answered was told once. After a crash its unanswered turn is told again.
           if (crashAt === null)
             for (const agent of AGENTS)
@@ -130,6 +135,8 @@ test('U17-d: whenever the person writes, each message is one turn or is read by 
       endOnFailure: true,
       // In the middle, during the last turn, and long after.
       examples: [
+        // Right behind each other: read together.
+        [Array.from({ length: 4 }, () => ({ after: 0, to: null })), null],
         [
           [
             { after: 200, to: null },
@@ -154,5 +161,5 @@ test('U17-d: whenever the person writes, each message is one turn or is read by 
       ],
     },
   )
-  expect([...ways]).toEqual(expect.arrayContaining(['named', 'stepped in', 'to the lead']))
+  expect([...ways]).toEqual(expect.arrayContaining(['named', 'to the lead', 'read with another']))
 }, 120_000)

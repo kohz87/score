@@ -8,6 +8,7 @@ import { isBehindChange } from './engine-change/points.ts'
 import { ensureJobSession } from './job-sessions.ts'
 import { messageTurnId } from './routing.ts'
 import { storeMessage } from './rooms.ts'
+import { copyMessages } from './turn-messages.ts'
 
 export const MessageRunSchema = z.object({
   alternative_of: z.string().nullable().default(null),
@@ -198,6 +199,7 @@ export function retryReply(
     },
     now,
   )
+  copyMessages(sqlite, parsed.turn_id, retried.slice('reply:'.length))
   // Decision 182: a retry runs on what the first attempt ran on, the agent's own included, not a model chosen since.
   if (!sameEngine) return retried
   sqlite

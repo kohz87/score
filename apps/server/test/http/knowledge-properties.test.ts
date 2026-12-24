@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
+import { reconcileAgents } from '../../src/domain/agents.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
@@ -109,4 +110,28 @@ test('a tag is added to the note as it is now: text saved meanwhile stays, and a
   expect(late.statusCode).toBe(412)
   expect((await send('PUT', 'notes/a.md', { body: 'three\n', etag })).statusCode).toBe(200)
   expect(await vault.readNote('a.md')).toMatchObject({ body: 'three\n', tags: ['x'] })
+})
+
+test('U212-d: Reports names a note agents may not see to a paired browser only', async () => {
+  await reconcileAgents(ingest, await new FakePort(1, {}, false).listAgentDetails())
+  const secret = await vault.writeNote('secret-plan.md', { body: 'x\n', etag: null })
+  await vault.writeNote('open.md', { body: '# See [[secret-plan]]\n', etag: null })
+  expect(secret.path).toBe('secret-plan.md')
+  db.sqlite.prepare("UPDATE knowledge_notes SET last_author = 'agent:builder'").run()
+  const day = new Date().toISOString().slice(0, 10)
+  const journey = async (paired: boolean) =>
+    (
+      await app.inject({
+        url: `/api/reports/journey?from=${day}&to=${day}&tz=UTC`,
+        headers: paired ? { cookie } : {},
+      })
+    ).body
+  expect(await journey(false)).toContain('secret-plan')
+  await send('PUT', 'access', { path: 'secret-plan.md', access: 'none' })
+  expect(await journey(true)).toContain('secret-plan')
+  expect(await journey(false)).not.toContain('secret-plan')
+  expect(await journey(false)).toContain('open.md')
+  vault.setAgentAccess(false)
+  expect(await journey(true)).toContain('open.md')
+  expect(await journey(false)).not.toContain('open.md')
 })

@@ -6,6 +6,7 @@ import {
   PatchMcpServerRequestSchema,
   PutMcpServerAgentsRequestSchema,
   PutMcpToolLevelRequestSchema,
+  RunMcpToolsRequestSchema,
   TestMcpServerRequestSchema,
   type McpServer,
   type McpTool,
@@ -313,6 +314,27 @@ export function registerMcpServerRoutes(
       if (agentIds.some((agentId) => !agents.has(agentId)))
         throw badRequest(422, 'Only Score’s own agents can use this server.')
       setMcpAgents(sqlite, id, agentIds, now())
+      return view(sqlite, row)
+    })
+  })
+
+  app.put(`${ROOT}/:id/tools`, mutation, async (request) => {
+    const id = idOf(request)
+    const { tools, password } = RunMcpToolsRequestSchema.parse(request.body)
+    rowOf(db.sqlite, id)
+    await verifyPassword(request, password)
+    return db.tx((sqlite) => {
+      const row = rowOf(sqlite, id)
+      const listed = new Set(
+        mcpToolsOf(sqlite, id).flatMap((tool) =>
+          tool.gone ? [] : [JSON.stringify([tool.name, tool.digest])],
+        ),
+      )
+      // Looked at before anything is written: all of them, or none.
+      if (tools.some(({ name, digest }) => !listed.has(JSON.stringify([name, digest]))))
+        throw conflict('Some of these tools changed. Look at them again.', view(sqlite, row))
+      for (const { name, digest } of tools)
+        setMcpToolLevel(sqlite, { serverId: id, name, digest }, 'run', now())
       return view(sqlite, row)
     })
   })

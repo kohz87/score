@@ -49,6 +49,10 @@ const price = {
   cacheWriteUsd: 1.25,
 }
 
+const codingRow = {
+  ...{ agentId: 'builder', runtime: 'codex', runs: 2, usd: 1.5, atMost: true },
+  ...{ tokensIn: 2400, tokensCached: null, tokensOut: 150 },
+}
 export const scoreAgentCases = [
   ['ModelProviderIdSchema', 'local-models', 'local-origin'],
   ['ModelProviderKindSchema', 'google', 'xai'],
@@ -94,6 +98,12 @@ export const scoreAgentCases = [
     { updateDaily: true, source: 'models.dev', stale: false, held: 0, lastProblem: null },
   ],
   ['PutPriceSettingsSchema', { updateDaily: false }, { updateDaily: false, source: 'person' }],
+  ['ApiPriceSchema', { usd: null }, { usd: 1, atMost: false }],
+  [
+    'CodingAgentsReportSchema',
+    { usd: 1.5, rows: [codingRow], noPrice: [{ model: null, runs: 1 }] },
+    { usd: 1.5, rows: [{ ...codingRow, runtime: 'score' }] },
+  ],
   ['PersonPriceRequestSchema', price, { ...price, outputUsd: 100_001 }],
   ['PutPersonPriceRequestSchema', { ...price, pictures: true }, { ...price, pictures: 'yes' }],
   [

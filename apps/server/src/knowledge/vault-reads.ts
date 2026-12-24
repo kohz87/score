@@ -4,7 +4,7 @@ import { tagsOfFrontmatter } from '@score/contract'
 import type { KnowledgeCommit, KnowledgeInfo, KnowledgeNote, KnowledgeTree } from '@score/contract'
 import { authorFromColumn, etagOf, hashContent, parseNote, parseNotePath } from './note.ts'
 import { HttpError } from '../errors.ts'
-import { readRights } from './rights.ts'
+import { readAgentAccess, readRights } from './rights.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
 
 function tagsByPath(sqlite: DatabaseSync): Map<string, string[]> {
@@ -24,10 +24,7 @@ export const readMethods = {
   // ---- reads -------------------------------------------------------------------------------------------------
 
   agentAccess(this: VaultRuntime): boolean {
-    const row = this.options.db.read((sqlite) =>
-      sqlite.prepare('SELECT agent_access FROM knowledge_settings WHERE id = 1').get(),
-    )
-    return z.object({ agent_access: z.number() }).parse(row).agent_access === 1
+    return this.options.db.read(readAgentAccess)
   },
 
   /** Settings › Knowledge: "Save compacted summaries as memory notes". */

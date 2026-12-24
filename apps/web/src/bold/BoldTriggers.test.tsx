@@ -21,6 +21,7 @@ const trigger: Trigger = {
   lastCalledAt: null,
   createdAt: '2026-10-24T10:00:00.000Z',
   teamRoomId: null,
+  agentId: null,
   closeWhenAnswered: false,
 }
 
@@ -126,7 +127,7 @@ test('rotate and delete confirm first; rotate shows the new secret, delete remov
 
   fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
   const remove = screen.getByRole('alertdialog', { name: 'Delete this trigger?' })
-  expect(remove.textContent).toContain('Past jobs stay in the team room.')
+  expect(remove.textContent).toContain('Past jobs stay where they are.')
   setList([])
   fireEvent.click(within(remove).getByRole('button', { name: 'Delete trigger' }))
   expect(await screen.findByText(/Deleted New support ticket/)).toBeDefined()
@@ -205,8 +206,8 @@ test('a new trigger is made through the four steps, the secret is shown once, an
 test('a create sends Close when answered only when it is on', async () => {
   const { calls } = mount([])
   const draft = { ...blankWizard(), name: 'New support ticket', app: 'Tickets app' }
-  await createTrigger(createRequestOf(draft, false))
-  await createTrigger(createRequestOf({ ...draft, closeWhenAnswered: true }, false))
+  await createTrigger(createRequestOf(draft))
+  await createTrigger(createRequestOf({ ...draft, closeWhenAnswered: true }))
   const posts = calls.filter((call) => call.path === '/api/triggers' && call.method === 'POST')
   expect(posts[0]?.body).not.toHaveProperty('closeWhenAnswered')
   expect(posts[1]?.body).toMatchObject({ closeWhenAnswered: true })

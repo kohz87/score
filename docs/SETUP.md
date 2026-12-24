@@ -193,8 +193,17 @@ reach that address:
 - **Remote mode**: `/hooks/*` is the only path an unpaired caller can use, and only with a valid signature.
 - **Local mode**: the address is `http://127.0.0.1:…`; an app elsewhere needs a tunnel to it (for example
   `tailscale funnel` for that one path, or the app running on the same VM).
-Report-back needs the app's tool server (MCP) configured in the **lead's** Hermes profile (`hermes --profile <lead> mcp
-add …`, with its token kept by Hermes): Score names the tool and the arguments; it never holds the app's token.
+**Who gets this?** in the trigger's form: one agent (each call is a job of its own in that agent's chat) or a team (its
+lead takes the jobs). When that agent or team is gone or archived, calls are refused with `409 target_gone` and the
+trigger's card says why; choose again under Edit. Triggers from before that choice go to the team they had.
+
+The app may ask how its work is doing: `GET <Score address>/hooks/<trigger id>/work/<jobId or queueId>`, signed like a call but
+over `<webhook-id>.<timestamp>.GET /hooks/<trigger id>/work/<id>`. The answer is `{"state":"queued"|"working"|"waiting"|"ended"}`,
+up to 60 times a minute per trigger.
+
+Report-back needs the app's tool server (MCP): for a Hermes agent in the Hermes profile of whoever gets the calls, the
+team's **lead** or the one agent (`hermes --profile <name> mcp add …`, with its token kept by Hermes), for a Score agent
+under Connectors. Score names the tool and the arguments. Codex can't report back.
 
 ## 6c. Web terminal (optional, PLAN 7.3)
 

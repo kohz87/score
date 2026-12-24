@@ -22,6 +22,12 @@ export interface Rights {
   hidden: readonly string[]
 }
 
+/** Settings' switch: whether agents have Knowledge at all. */
+export function readAgentAccess(sqlite: DatabaseSync): boolean {
+  const row = sqlite.prepare('SELECT agent_access FROM knowledge_settings WHERE id = 1').get()
+  return z.object({ agent_access: z.number() }).parse(row).agent_access === 1
+}
+
 const STRICTNESS: Record<KnowledgeAccess, number> = { edit: 0, read: 1, none: 2 }
 
 export function readRights(sqlite: DatabaseSync): Rights {
