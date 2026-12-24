@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { spawnCli } from '../../src/runtimes/coding/process.ts'
+import { CODING_LIMITS } from '../../src/runtimes/coding/types.ts'
 import { script, setupProcessTestLifecycle } from './coding-process-helpers.ts'
 
 setupProcessTestLifecycle()
@@ -26,7 +27,9 @@ test('#9: a final stdout line with no newline is no record: the stream is incomp
 
 test('#9: an oversized record is a dropped record and the stream is incomplete', async () => {
   const run = spawnCli({
-    ...script(`process.stdout.write('x'.repeat(1100 * 1024) + '\\n{"a":1}\\n')`),
+    ...script(
+      `process.stdout.write('x'.repeat(${CODING_LIMITS.maxLineBytes + 1024}) + '\\n{"a":1}\\n')`,
+    ),
     onEvent: async () => undefined,
   })
   const outcome = await run.done

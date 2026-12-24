@@ -11,8 +11,9 @@ import type {
 
 // Antigravity CLI (`agy`, PLAN 7.6), headless: `agy -p <prompt> --output-format stream-json`. Event shapes are the ones
 // recorded from agy 1.3.3 (apps/server/test/fixtures/coding/antigravity-*.jsonl): `init`, `step_update`, `result`.
-// They are read strictly (RT.CC-2): an event, step or state that isn't known here is named in the turn's note, and a turn
-// that had one is never a success.
+// They are read strictly (RT.CC-2): an event or state that isn't known here is named in the turn's note, and a turn that had
+// one is never a success. A kind of step that isn't known is shown as a step (RT.CC-8): whether the turn succeeded, and its
+// answer, stand in `result` alone.
 
 const Envelope = z.object({ event: z.string() }).loose()
 const Init = z.object({
@@ -123,20 +124,16 @@ const ENDED = new Set(['DONE', 'ERROR', 'FAILED', 'CANCELLED', 'CANCELED'])
 const shown = (name: string): string =>
   /^[A-Za-z][\w.-]{0,39}$/.test(name) ? `“${redactNote(name, 60)}”` : 'with a name Score can’t show'
 
-/** Neither text nor a tool, whatever the field is called. */
-const saysNothing = (step: Record<string, unknown>): boolean =>
-  !Object.entries(step).some(
-    ([name, value]) =>
-      /text|content|message|tool/i.test(name) &&
-      value !== '' &&
-      value !== null &&
-      value !== undefined,
-  )
+/** What a step of another kind is called in the chat; what it says isn't the agent's answer and is left out. */
+const otherStep = (type: string): string =>
+  /^sub_?agents?$/i.test(type) ? 'Sub-agent' : `Step ${shown(type)}`
 
 function createInnerAntigravityParser(cwd?: string): LineParser {
   const stats = { unknown: 0, malformed: 0 }
   const started = new Set<number>()
   let spoke = false
+  /** A sub-agent works in a conversation of its own. */
+  let subagents = false
   let conversation: string | null = null
   let ended = false
   let lossNote: string | null = null
@@ -145,7 +142,7 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
     lossNote ??= why
     return []
   }
-  const unknown = (what: 'event' | 'step' | 'state', name: string) =>
+  const unknown = (what: 'event' | 'state', name: string) =>
     lose(`Antigravity sent something Score doesn’t know (${what} ${shown(name)})`)
   /** Work and a success belong to the conversation the turn began with. */
   const stray = (id: string | undefined): string | null =>
@@ -186,6 +183,8 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
         if (!parsed.success) return lose()
         const step = parsed.data.step_update
         const strayed = stray(step.conversation_id)
+        // What a sub-agent does there is neither this agent's step nor its answer.
+        if (strayed && conversation !== null && subagents) return []
         if (strayed) return lose(strayed)
         if (step.state !== 'ACTIVE' && !ENDED.has(step.state)) return unknown('state', step.state)
         if (step.step_type === 'user_input') return []
@@ -195,11 +194,12 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
           spoke = true
           return [{ kind: 'text', text: step.text_delta }]
         }
-        // Sent on every later turn of a conversation (1.6.3), and known only while it says nothing.
-        if (step.step_type === 'system_message' && saysNothing(step)) return []
-        if (step.step_type !== 'tool') return unknown('step', step.step_type)
-        const tool = step.tool_name ?? step.tool_info?.name
+        // Sent on every later turn of a conversation (1.6.3): what the program tells its model.
+        if (step.step_type === 'system_message') return []
+        const own = step.step_type === 'tool'
+        const tool = own ? (step.tool_name ?? step.tool_info?.name) : otherStep(step.step_type)
         if (!tool) return lose()
+        if (tool === 'Sub-agent') subagents = true
         const callId = `step-${step.step_index}`
         const events: CodingEvent[] = []
         if (!started.has(step.step_index)) {
@@ -208,7 +208,7 @@ function createInnerAntigravityParser(cwd?: string): LineParser {
             kind: 'tool_start',
             callId,
             tool,
-            ...toolDetail(tool, step.tool_info?.parameters, cwd),
+            ...(own ? toolDetail(tool, step.tool_info?.parameters, cwd) : { preview: '' }),
           })
         }
         if (ENDED.has(step.state))
