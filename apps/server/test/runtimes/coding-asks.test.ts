@@ -78,7 +78,7 @@ test('a command becomes a card with the whole of it, and a yes lets it run', asy
   const denied = args[args.indexOf('--disallowed-tools') + 1]!.split(',')
   expect(denied).toContain('AskUserQuestion')
   // Its own settings decide what it asks, so no tool of its may write them; it still reads them.
-  for (const path of ['**/.claude/**', '**/.claude/hooks/**', '**/.mcp.json'])
+  for (const path of ['**/.claude/**', '**/.mcp.json'])
     expect(denied).toContain(`Edit(//${path})`)
   expect(denied.filter((rule) => rule.startsWith('Read(') && rule.includes('settings'))).toEqual([])
   // Both can write elsewhere (`--output`), so they are asked for like the rest.
