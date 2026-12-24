@@ -16,7 +16,7 @@ for (const [width, height] of [
       const shell = page.locator('.bold-shell')
       await expect(shell).toBeVisible()
       await page.waitForTimeout(1000)
-      const moved = await shell.evaluate((frame) => {
+      const moved = await shell.evaluate(async (frame) => {
         if (getComputedStyle(frame).overflowY === 'visible') return 'the page scrolls'
         const deep = document.createElement('button')
         deep.style.cssText = 'position:absolute;top:2500px;width:1px;height:1px'
@@ -24,6 +24,7 @@ for (const [width, height] of [
         deep.focus()
         deep.scrollIntoView()
         frame.scrollTop = 200
+        for (let n = 0; n < 3; n += 1) await new Promise((done) => requestAnimationFrame(done))
         const at = [frame.scrollTop, Math.round(frame.getBoundingClientRect().top)]
         deep.remove()
         return at.join()
