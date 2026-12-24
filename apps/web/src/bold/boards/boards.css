@@ -13,8 +13,7 @@
 
 body:not(:has(.look-banner)):has(.board-page) [data-ui='bold'].bold-shell {
   height: 100dvh;
-  /* Not even the browser may scroll it: it did for a focus, and nothing brings it back (U1-35). */
-  overflow: clip;
+  overflow: hidden;
 }
 
 [data-ui='bold'] .board-page {

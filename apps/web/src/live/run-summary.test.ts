@@ -35,6 +35,7 @@ describe('summaryLine', () => {
 describe('helpers', () => {
   it('formats durations and spend', () => {
     expect(durationText(5)).toBe('5 seconds')
+    expect(durationText(0.4)).toBe('1 second')
     expect(durationText(3600 + 300)).toBe('1 h 5 min')
     expect(durationText(7200)).toBe('2 h')
     expect(spendText(0.0094, false)).toBe('$0.009')
