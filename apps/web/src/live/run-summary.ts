@@ -30,7 +30,7 @@ export function spendText(usd: number, estimated: boolean): string {
 }
 
 export function durationText(seconds: number): string {
-  if (seconds < 60) return `${Math.max(1, Math.round(seconds))} seconds`
+  if (seconds < 60) return count(Math.max(1, Math.round(seconds)), 'second', 'seconds')
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes} min`
   const hours = Math.floor(minutes / 60)

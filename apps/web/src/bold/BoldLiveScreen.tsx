@@ -58,12 +58,15 @@ export function LivePicture({
   live,
   agentId,
   agentName,
+  own = false,
   boxRef,
   releaseRef,
 }: {
   live: LiveScreen
   agentId: string
   agentName: string
+  /** A screen of Score's own: a person at it came through Score, not through Hermes. */
+  own?: boolean
   boxRef: RefObject<HTMLDivElement | null>
   releaseRef: RefObject<(() => void) | null>
 }) {
@@ -72,7 +75,7 @@ export function LivePicture({
   if (view === 'person')
     return (
       <div className="bold-screen-human" data-protected="block">
-        <h3>Someone else took over in the Hermes app</h3>
+        <h3>{own ? 'Another browser has control' : 'Someone else took over in the Hermes app'}</h3>
         <p>
           Score hides the screen while they work: they may be typing a password. It shows again when
           they hand back.
@@ -113,11 +116,14 @@ export function LiveSide({
   live,
   agentId,
   agentName,
+  screenName,
   boxRef,
 }: {
   live: LiveScreen
   agentId: string
   agentName: string
+  /** Where typed text goes, when it isn't one agent's own desktop but every agent's. */
+  screenName?: string | undefined
   boxRef: RefObject<HTMLDivElement | null>
 }) {
   const { ended } = live
@@ -125,6 +131,7 @@ export function LiveSide({
     return (
       <ControlBar
         agentName={agentName}
+        screenName={screenName}
         boxRef={boxRef}
         lastInputAt={live.session.lastInputAt}
         push={live.session.push}
@@ -148,8 +155,8 @@ export function LiveSide({
         data-tone={ended.how === 'lost' ? 'warn' : undefined}
       >
         {ended.how === 'lost'
-          ? `Control went back to ${agentName} at ${hhmm(ended.at)}.`
-          : `You handed control back at ${hhmm(ended.at)}. ${agentName} carries on.`}
+          ? `Control went back to ${screenName ? 'the agents' : agentName} at ${hhmm(ended.at)}.`
+          : `You handed control back at ${hhmm(ended.at)}. ${screenName ? 'Agents can use it again.' : `${agentName} carries on.`}`}
       </p>
     )
   return null

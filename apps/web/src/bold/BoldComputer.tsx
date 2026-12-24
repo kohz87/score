@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { ComputerScreens } from './shared-browser/ComputerScreens.tsx'
 import { sandboxStatusQuery } from './agent-page/place-queries.ts'
 
 /** Settings › Computer (prototype setup.js): whether Score's own agents can run commands here, and in what. */
@@ -66,6 +67,7 @@ export function BoldComputer() {
           this computer, so no agent is given that access.
         </p>
       </section>
+      <ComputerScreens desk={status.data?.desk} />
     </div>
   )
 }

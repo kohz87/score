@@ -23,9 +23,14 @@ import { BoldScreenAsk } from './BoldScreenApproval.tsx'
 import { BoldScreenHeader, type ScreenAction } from './BoldScreenHeader.tsx'
 import { BoldScreenReplay } from './BoldScreenReplay.tsx'
 import { BoldScreenSteps } from './BoldScreenSteps.tsx'
+import { agentCan } from './agent-page/engine-sections.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { Desk, DeskLine, RecordedDesk } from './screens/Desk.tsx'
 import { deskAt } from './screens/desk-lines.ts'
+import { ScreenAddress } from './screens/ScreenAddress.tsx'
+import { ScreenNote } from './screens/ScreenNote.tsx'
+import { screenWords } from './screens/screen-state.ts'
+import { useTryAgain } from './screens/use-try-again.ts'
 import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
 
@@ -92,6 +97,7 @@ export function BoldScreenView({
   others?: WatchOverviewItem[]
 }) {
   const name = agentDisplayName(agent)
+  const again = useTryAgain(agent.id)
   const [selected, setSelected] = useState<WatchMarker | null>(null)
   const [playing, setPlaying] = useState(false)
   const [pinned, setPinned] = useState<{ from: Surface | null; surface: Surface } | null>(null)
@@ -249,13 +255,25 @@ export function BoldScreenView({
   const { width, height } = (!desktop?.hidden && desktop?.status) || {}
   const size =
     (view === 'control' || view === 'picture') && width && height ? { width, height } : null
-  const note = live && desktop ? liveNote(desktop) : null
+  // Its models are Score's own, and so is its screen: Score knows the page on it, and what to do when it is off.
+  const own = agentCan(agent, 'ownProviders')
+  const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name }) : null
+  const note = !own && live && desktop ? liveNote(desktop) : null
+  const last = step ? ' This is its last recorded step.' : ''
 
   return (
     <section className="page bold-screen" aria-labelledby="bold-screen-title">
       <BoldScreenHeader
         agent={agent}
-        chip={<LiveChip live={desktop} />}
+        chip={
+          words && !desktop?.hidden ? (
+            <span className="bold-sc-chip bold-sc-chip--off">
+              {desktop?.status?.starting ? 'starting' : 'off'}
+            </span>
+          ) : (
+            <LiveChip live={desktop} />
+          )
+        }
         control={
           desktop && (
             <LiveButton
@@ -300,9 +318,11 @@ export function BoldScreenView({
           onGoLive={goLive}
         />
         <div ref={stageRef} className="bold-screen-stage">
+          {own && picture && <ScreenAddress live={picture} />}
           <Desk size={size}>
             {picture ? (
               <LivePicture
+                own={own}
                 live={picture}
                 agentId={agent.id}
                 agentName={name}
@@ -344,8 +364,17 @@ export function BoldScreenView({
           {note && (
             <p className="bold-screen-quiet" role="status">
               {note}
-              {step ? ' This is its last recorded step.' : ''}
+              {last}
             </p>
+          )}
+          {words && (
+            <ScreenNote
+              words={words}
+              after={last}
+              problem={again.problem}
+              onShow={() => desktop?.toggleHidden()}
+              onAgain={() => void again.tryAgain()}
+            />
           )}
           {said && (
             <p className="bold-screen-quiet" role="status">

@@ -18,6 +18,7 @@ export const BROWSER_SWITCHES: readonly (readonly [name: string, reason: string]
   ['--disable-quic', 'the proxy carries no UDP'],
   ['--no-first-run', 'no welcome page'],
   ['--no-default-browser-check', 'no question about the default browser'],
+  ['--hide-crash-restore-bubble', 'no “Restore pages?” over the page after Score was stopped hard'],
   ['--disable-search-engine-choice-screen', 'no question about the search engine'],
   ['--search-engine-choice-country=', 'the same question, by country'],
   ['--password-store=basic', 'there is no keyring in the box to ask'],

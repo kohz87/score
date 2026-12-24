@@ -8,13 +8,14 @@ import { pair } from './pair.ts'
 
 // RT.E1: an agent of a turned-off engine, as a 3.x database holds it. It can't be added any more, so it is written
 // straight into the run's own throwaway database. Its page keeps it, says why it is off and offers only Remove.
-for (const [runtime, label, sentence] of [
+// The switch is written there too, and taken away again: on this server nobody can type the password that turns it on (RT.CC-5).
+for (const [runtime, label, other, sentence] of [
   [
-    ...(['claude-code', 'Claude Code'] as const),
+    ...(['claude-code', 'Claude Code', 'Antigravity'] as const),
     'Claude Code is turned off. You can turn it on in Settings › Connections.',
   ],
   [
-    ...(['antigravity', 'Antigravity'] as const),
+    ...(['antigravity', 'Antigravity', 'Claude Code'] as const),
     'Antigravity is turned off. You can turn it on in Settings › Connections.',
   ],
 ] as const) {
@@ -27,16 +28,26 @@ for (const [runtime, label, sentence] of [
     mkdirSync(workspace, { recursive: true })
     await pair(page)
     await withLock('roster', async () => {
-      const db = new DatabaseSync(join(home, 'home', 'score.db'))
-      try {
-        db.exec('PRAGMA busy_timeout = 5000')
+      const write = (work: (db: DatabaseSync) => unknown) => {
+        const db = new DatabaseSync(join(home, 'home', 'score.db'))
+        try {
+          db.exec('PRAGMA busy_timeout = 5000')
+          work(db)
+        } finally {
+          db.close()
+        }
+      }
+      const key = `coding.switch.${runtime}`
+      write((db) => {
+        db.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)').run(
+          key,
+          JSON.stringify({ on: false, atOnce: 1 }),
+        )
         db.prepare(
           `INSERT INTO coding_agents (id, name, role, runtime, workspace, permission, color, shape, created_at)
            VALUES (?, ?, '', ?, ?, 'read-only', '#19C39A', 'hexagon', ?)`,
         ).run(id, id, runtime, workspace, new Date().toISOString())
-      } finally {
-        db.close()
-      }
+      })
       try {
         // The team list is what publishes an agent Score didn't add through its own form.
         await expect(async () => {
@@ -62,9 +73,10 @@ for (const [runtime, label, sentence] of [
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })
         await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
-          ...['Score runtime', 'Codex'],
+          ...['Score runtime', 'Codex', other],
         ])
       } finally {
+        write((db) => db.prepare('DELETE FROM meta WHERE key = ?').run(key))
         await removeCodingAgent(page, id)
       }
     })

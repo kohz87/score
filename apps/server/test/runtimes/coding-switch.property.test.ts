@@ -59,7 +59,8 @@ beforeEach(async () => {
 const settle = () =>
   vi.waitFor(
     () => {
-      expect(openRuns()).toEqual([])
+      // The made-up Hermes agents get work of their own after two and a half minutes.
+      expect(openRuns().filter(({ profile }) => Object.hasOwn(PROGRAMS, profile))).toEqual([])
       expect(openReplies()).toEqual([])
     },
     { timeout: 20_000, interval: 10 },
@@ -139,6 +140,22 @@ const WORDS: Record<SwitchedCodingRuntime, string[]> = {
   antigravity: ['-p', '--version', '--help', 'models'],
 }
 
+const row = fc.constantFrom(
+  { row: null, on: true },
+  { row: '{"on":true,"atOnce":1}', on: true },
+  { row: '{"on":false,"atOnce":1}', on: false },
+  { row: '{"on":true}', on: false },
+  { row: '', on: false },
+)
+const home = fc.record({ 'claude-code': row, antigravity: row })
+function storeRow(runtime: SwitchedCodingRuntime, value: string | null): void {
+  const key = `coding.switch.${runtime}`
+  db.sqlite.prepare('DELETE FROM meta WHERE key = ?').run(key)
+  if (value !== null)
+    db.sqlite.prepare('INSERT INTO meta (key, value) VALUES (?, ?)').run(key, value)
+  coding.switched(runtime)
+}
+
 test('random switches, restarts and starts: never a process while it is off, never a turn it may not do', async () => {
   const of = (calls: Call[]) =>
     fc.record({ call: fc.constantFrom(...calls), agent: fc.constantFrom(...AGENTS) })
@@ -146,7 +163,7 @@ test('random switches, restarts and starts: never a process while it is off, nev
     {
       weight: 3,
       arbitrary: fc.record({
-        on: fc.constantFrom(true, true, false),
+        on: fc.constantFrom(true, true, false, undefined),
         runtime: fc.constantFrom(...RUNTIMES),
       }),
     },
@@ -155,18 +172,23 @@ test('random switches, restarts and starts: never a process while it is off, nev
   )
   const turns = { 'claude-code': 0, antigravity: 0 }
   await fc.assert(
-    fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 9 }), async (steps) => {
+    fc.asyncProperty(fc.array(step, { minLength: 2, maxLength: 9 }), home, async (steps, homes) => {
+      // A home begins with any row: none, one a person left, or one that nobody can read (RT.CC-5).
       const on = { 'claude-code': false, antigravity: false }
-      for (const runtime of RUNTIMES) flip({ on: false }, runtime)
+      for (const runtime of RUNTIMES) {
+        on[runtime] = homes[runtime].on
+        storeRow(runtime, homes[runtime].row)
+      }
       for (const one of steps) {
         if ('on' in one) {
-          on[one.runtime] = one.on
-          flip({ on: one.on }, one.runtime)
+          // The number alone never turns one on or off.
+          if (one.on === undefined) flip({ atOnce: 1 }, one.runtime)
+          else flip({ on: (on[one.runtime] = one.on) }, one.runtime)
           continue
         }
         record.clear()
         const may = await CALLS[one.call](one.agent)
-        const at = JSON.stringify({ steps, one, on })
+        const at = JSON.stringify({ homes, steps, one, on })
         const started = record.started().filter(([runtime]) => runtime !== 'codex')
         for (const runtime of RUNTIMES) {
           const its = started.filter(([of]) => of === runtime)

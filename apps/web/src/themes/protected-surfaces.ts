@@ -178,6 +178,12 @@ export const protectedClasses = [
   'bold-to-handback',
   'bold-to-bar',
   'bold-to-status',
+  // RT.R6-9: which page stands on a screen's picture, who drives the shared browser, the dialog that takes the password for
+  // it, and the switch that gives an agent a screen
+  'bold-screen-address',
+  'bold-sb-driver',
+  'bold-sb-dialog',
+  'bold-screen-switch',
   // 3.16.0: the Tasks board's count of what needs you, its needs-you cards and the panel's needs-you block
   'bold-tb-pill',
   'bold-tb-need',

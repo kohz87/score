@@ -34,6 +34,7 @@ import { registerAgentEngineRoutes } from './http/agent-engine.ts'
 import { registerHermesCopyRoutes } from './http/hermes-copy.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
 import { registerSharedBrowserRoutes } from './http/shared-browser.ts'
+import { registerScreenRoutes } from './http/screens.ts'
 import { registerSettingsRoutes } from './http/settings.ts'
 import { registerTaskRoutes } from './http/tasks.ts'
 import { registerThemeRoutes } from './http/themes.ts'
@@ -116,6 +117,7 @@ export function registerDataRoutes({
         },
       })
     registerSandboxStatusRoute(app, sandboxes.status)
+    if (desks) registerScreenRoutes(app, { db, port, desks })
     if (desks)
       registerSharedBrowserRoutes(app, {
         ...{ db, ingest, port, desks, clock, security: getSecurityPassword },

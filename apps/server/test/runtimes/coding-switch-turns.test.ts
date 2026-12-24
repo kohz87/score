@@ -42,6 +42,8 @@ const reboot = (ingestWrap?: (real: Ingest) => Pick<Ingest, 'submit'>) =>
 beforeEach(async () => {
   record = recorder(dir)
   await reboot()
+  // On until somebody turns them off (RT.CC-5); most of these tests turn one on themselves.
+  for (const runtime of ['claude-code', 'antigravity'] as const) flip({ on: false }, runtime)
   addClaude('one')
   addClaude('two')
   await reconcileAgents(ingest, await coding.details())
@@ -69,7 +71,7 @@ const waits = () =>
     .map(({ agentId, text }) => [agentId, text])
 const runOf = (agent: string) => runs().find((run) => run.profile === agent)!
 
-test('off at first: a turn says so and nothing is started; on: it runs; off again: nothing', async () => {
+test('off: a turn says so and nothing is started; on: it runs; off again: nothing', async () => {
   await say('@one please do it')
   await settled()
   expect(said()).toContain(SENTENCE['claude-code'])

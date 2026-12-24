@@ -96,7 +96,6 @@ const EXECUTABLES = {
   'code/run-changes.ts': [1, 'Git’s “may be run” mode of a file'],
   'runtimes/coding/cli.ts': [4, 'the locator: the launch, and its “not installed” messages'],
   'runtimes/coding/pdeathsig-exec.py': [1, 'Python’s own sys.executable'],
-  'runtimes/coding/service-views.ts': [1, 'the live session, after `offers()` (below)'],
   'start-server-code.ts': [1, 'the same file mode, handed to the undo'],
 }
 
@@ -133,14 +132,19 @@ test('no file starts an engine by naming its program', () => {
 })
 
 test('the live session asks the locator whether the engine is offered before it looks for the program', () => {
-  const views = sources.find((file) => file.rel === 'runtimes/coding/service-views.ts').text
+  const text = (rel) => sources.find((file) => file.rel === rel).text
+  const views = text('runtimes/coding/service-views.ts')
   const gate = views.indexOf('!this.deps.locator.offers(driver)) return null')
   expect(gate).toBeGreaterThan(-1)
-  expect(gate).toBeLessThan(views.indexOf('resolveOnPath(driver.executable'))
-  expect(views.match(/driver\.executable/g)).toHaveLength(1)
+  expect(gate).toBeLessThan(views.indexOf('this.deps.locator.interactive(driver)'))
+  // Only the locator looks on the PATH for it, and there the refusal is the first line (RT.CC-5).
+  expect(views).not.toMatch(/resolveOnPath|driver\.executable/)
+  expect(text('runtimes/coding/cli.ts')).toMatch(
+    /\binteractive\(driver: CodingDriver\)[^{]*\{[^}]*\} \| null \{\s*if \(this\.options\.disabled \|\| !this\.offers\(driver\)\) return null/,
+  )
 })
 
-// RT.CC-1, RT.CC-2: what could start Claude Code or Antigravity besides the person's switch.
+// RT.CC-1, RT.CC-2: what else than its switch could decide about Claude Code or Antigravity.
 const mentions = (pattern) => sources.filter((file) => pattern.test(file.text)).map((f) => f.rel)
 
 test('one switch decides about a switched program, written by one route and read where the real locator is made', () => {

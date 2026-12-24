@@ -124,12 +124,12 @@ test('every combination of rows has the engine the table says', () => {
                 runtime === 'hermes' ||
                 runtime === 'score' ||
                 OfferedCodingRuntimeSchema.safeParse(runtime).success
-              expect(engineOf(sqlite, ID), at).toBe(offered ? runtime : null)
-              // RT.CC-1: a switched program is an engine while its switch is on, and only then; no other changes with it.
-              for (const id of SwitchedCodingRuntimeSchema.options)
-                writeSwitch(sqlite, id, { on: true })
+              // RT.CC-5: a switched program is an engine until its switch is off, and no other changes with it.
               const on = offered || isSwitched(runtime)
               expect(engineOf(sqlite, ID), at).toBe(on ? runtime : null)
+              for (const id of SwitchedCodingRuntimeSchema.options)
+                writeSwitch(sqlite, id, { on: false })
+              expect(engineOf(sqlite, ID), at).toBe(offered ? runtime : null)
               expect(isIdTaken(sqlite, ID), at).toBe(
                 profile !== 'none' || coding !== 'none' || left,
               )

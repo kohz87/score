@@ -214,6 +214,7 @@ test('a Score agent’s desk answers under its own path; with the switch off, a 
   expect((await get(WRITER)).json()).toEqual({
     state: 'unavailable',
     reason: 'Turn on “Screen and browser” for this agent first.',
+    why: 'switched_off',
   })
 })
 

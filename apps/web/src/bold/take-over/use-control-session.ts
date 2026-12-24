@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useRef } from 'react'
 import type { BotInputEvent } from '@score/contract'
 import { ApiError, apiFetch } from '../../data/api.ts'
+import { screenPath } from '../../routes/watch/watch-queries.ts'
 import { InputBatcher } from './batcher.ts'
 
 export const SEND_EVERY_MS = 50
 export const HEARTBEAT_EVERY_MS = 10_000
 export const IDLE_SECONDS = 300
 
-const path = (agentId: string, leaf: string) =>
-  `agents/${encodeURIComponent(agentId)}/bot-screen/${leaf}`
+const path = (agentId: string, leaf: string) => `${screenPath(agentId)}/${leaf}`
 
 /** Hand back that survives the page going away (sendBeacon can't set the web-client header). Errors are ignored. */
 function handBackNow(agentId: string, takeoverId: string) {

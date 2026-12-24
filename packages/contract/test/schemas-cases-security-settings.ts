@@ -11,6 +11,24 @@ export const securitySettingsCases = [
   ['PutSharedBrowserRequestSchema', { on: false }, { on: true }],
   ['ForgetSharedBrowserRequestSchema', { password: 'made up' }, {}],
   [
+    'SharedBrowserStepsSchema',
+    { asOfSeq: 3, items: [] },
+    { asOfSeq: 3, items: [{ surface: 'browser' }] },
+  ],
+  [
+    'ScreensStatusSchema',
+    {
+      ...{ on: 1, max: 3 },
+      reached: [
+        {
+          ...{ agentId: null, name: 'Shared browser' },
+          hosts: [{ host: 'docs.example', times: 2, lastAt: '2026-12-24T08:00:00.000Z' }],
+        },
+      ],
+    },
+    { on: 1, max: 3, reached: [{ agentId: '', name: 'builder', hosts: [] }] },
+  ],
+  [
     'PairingLinkSchema',
     { url: 'http://10.1.1.199:8741/pair#abc', expiresAt: '2026-10-08T13:00:00.000Z' },
     { url: 'javascript:alert(1)', expiresAt: '2026-10-08T13:00:00.000Z' },

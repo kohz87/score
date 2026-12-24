@@ -13,11 +13,13 @@ const MORE_KEYS = SHORTCUTS.filter((shortcut) => shortcut !== CTRL_C && shortcut
 /** The keys card beside the screen while in control (prototype): until when, a field to type from, and the keys a page can't catch. */
 export function ControlBar({
   agentName,
+  screenName = `${agentName}’s desktop`,
   boxRef,
   lastInputAt,
   push,
 }: {
   agentName: string
+  screenName?: string | undefined
   boxRef: RefObject<HTMLDivElement | null>
   lastInputAt: { current: number }
   push: (...events: BotInputEvent[]) => void
@@ -60,7 +62,7 @@ export function ControlBar({
         <input
           ref={field}
           type="text"
-          aria-label={`Text to type on ${agentName}’s desktop`}
+          aria-label={`Text to type on ${screenName}`}
           placeholder="Type to the screen, Enter sends"
           autoComplete="off"
           autoCapitalize="off"

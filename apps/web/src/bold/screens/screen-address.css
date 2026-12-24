@@ -1,0 +1,49 @@
+/* RT.R6-9: which page stands on the picture, and the line that says why there is no picture. */
+[data-ui='bold'] .bold-screen-address {
+  max-width: none;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  /* Whole, however long: a cut address could end where a trusted one does. */
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-screen-address[data-known] {
+  color: var(--ink2);
+  font-family: var(--font-m);
+}
+
+[data-ui='bold'] .bold-screen-address b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* The picture under it is lower by one line, so that the slider stays in the window. */
+[data-ui='bold'] .bold-screen-address + .bold-desk.sized {
+  width: min(100%, calc(max(260px, 100dvh - 240px) * var(--desk-ratio)));
+}
+
+/* In the head of a screen that is off. */
+[data-ui='bold'] .bold-sc-chip--off {
+  background: var(--field);
+  color: var(--muted);
+}
+
+[data-ui='bold'] .bold-screen-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+}
+
+[data-ui='bold'] .bold-screen-note > p {
+  margin: 0;
+  color: var(--ink2);
+  font-size: 14px;
+  line-height: 1.5;
+}

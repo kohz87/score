@@ -2689,3 +2689,26 @@ lead's brief, 2026-12-24). Changes 201: a turn of Antigravity starts only in bwr
 own per agent; no setting turns this off, and without bwrap there is no turn. Two levels, "Read only" and "Workspace write"; full access isn't
 offered. The tick when an agent is added says that it can use the network and the Google sign-in and that what it reads goes to Google. Reading the
 limits, the models, the version and the help are no turns and stay outside. To undo: `onlyLocked` in `antigravity.ts`.
+
+## 2026-12-24 - RT.R6-9 joined; live checks 5 and 7 with the real browser
+
+- **R6-9g, a real fault found by 4,000 random stories instead of 150:** a look at a screen that had read who drives just before a person took over
+  ended the take-over and left the screen locked in that person's name. The lease is read again when the take-over changed meanwhile, and a
+  take-over that is given up is always handed back. Two more red stories were the test's own (timers and steps of a "dead" Score went on);
+  16,000 stories pass now.
+- **Check 5** (`take-over-real.test.ts`, real bwrap, Xvnc and Chrome, a page of the test's own): the typed password reached the page and stood in no
+  table, no log line and no file of the desk. Through the page itself, on a phone's width, it stopped at the security password, which is the
+  owner's to type; that way is covered by the e2e with a made-up browser. Not done: by hand from a real phone.
+- **Check 7:** three screens are on after 246 to 301 ms each and hold 177 to 180 MB (peak 191 MB); the fourth waits and is on once one is off. Not measured with
+  the real browser: off after 15 minutes without use (`desks.property.test.ts` has it with a made-up clock).
+- **R6-9h:** no "Restore pages?" over the page after a hard stop.
+- The two real tests of a desk must run one after the other: they share a made-up installation and clean up after each other.
+
+## 2026-12-24 - RT.CC-5: Claude Code and Antigravity are there like Codex
+
+Both are on as soon as they are installed. The switch in Settings stays for turning one off. No test, browser test or fake mode can start the real
+programs: stand-ins come first on the PATH, and a run that starts one is red. Three bugs fixed (CC-5a to CC-5c). Not run: the runbook's steps with the real programs.
+
+**Decision 204.** *Claude Code and Antigravity are on as long as they are installed, like Codex* (owner, 2026-12-24: "shouldn't it be just like
+codex, enabled as long it's available?"). Changes "off at first" of 200 and 201; every other rule of 200 to 202 holds. A home without a stored switch has
+them on; one that says off, or that can't be read, is off. Off needs no password, on again does.

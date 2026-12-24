@@ -13,7 +13,7 @@ import { createDeskStore } from './desks/desk-store.ts'
 import { askToEnd, createDesks, SHARED_OFF, type DeskKeeper } from './desks/desks.ts'
 import { createFakeDesks } from './desks/fake-desks.ts'
 import { createDeskProxy } from './desks/proxy/desk-proxy.ts'
-import { createSeenHosts } from './desks/proxy/seen-hosts.ts'
+import { createSeenHosts, type SeenHost, type SeenHosts } from './desks/proxy/seen-hosts.ts'
 import type { DeskScreens } from './desks/screen-port.ts'
 import { DeskError, SHARED_DESK, type DeskId } from './desks/types.ts'
 import { removedAgents, sharedBrowserIsOn } from './domain/shared-browser.ts'
@@ -43,6 +43,11 @@ export interface ServerDesks {
   make: MakeDeskPart
   /** For the port alone. */
   screens: DeskScreens
+  /** For the page: which are on, and what each reached since Score started. */
+  running(this: void): DeskId[]
+  reached(this: void, id: DeskId): SeenHost[]
+  /** After three crashes: a person wants it once more. It starts when it is needed. */
+  tryAgain(this: void, id: DeskId): void
   /** The shared browser goes off now. */
   stopShared(): Promise<void>
   /** "Forget this browser". False: nobody could see that all of it ended, so nothing was deleted. */
@@ -82,6 +87,8 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
   /** Before the first desk. */
   begin(cleanUp: () => Promise<void>): Promise<void>
   look(): Promise<void>
+  /** Which hosts were reached; without a way out there are none. */
+  hosts?: Pick<SeenHosts, 'list' | 'forget'>
 }
 
 export function buildDesks(deps: ServerDeskDeps): ServerDesks {
@@ -115,6 +122,9 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
 
   return {
     screens,
+    running: () => keeper.running(),
+    reached: (id) => kind.hosts?.list(id) ?? [],
+    tryAgain: (id) => keeper.tryAgain(id),
     make: (questions) => {
       const part = joined.part(
         questions,
@@ -143,13 +153,17 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
         throw error
       }
       forgetFolders(SHARED_DESK)
+      kind.hosts?.forget(SHARED_DESK)
       return true
     },
     removed(agentId) {
       joined.agentGone(agentId)
       if (agentId === SHARED_DESK) return
       stopped(agentId)
-        .then((gone) => gone && forgetFolders(agentId))
+        .then((gone) => {
+          kind.hosts?.forget(agentId)
+          if (gone) forgetFolders(agentId)
+        })
         .catch(onError)
     },
     close: () => joined.close(),
@@ -161,9 +175,9 @@ const nothing = () => Promise.resolve()
 
 /** Fake mode: no process, no connection and no lookup. */
 function fakeKind(sharedOn: () => boolean): DeskKind {
-  const { keeper, connect, screen } = createFakeDesks({ sharedOn })
+  const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn })
   return {
-    ...{ keeper, connect, proxy: () => NO_PROXY, viewer: { connect: screen } },
+    ...{ keeper, connect, hosts, proxy: () => NO_PROXY, viewer: { connect: screen } },
     ...{ unready: () => null, begin: (cleanUp) => cleanUp(), look: nothing },
   }
 }
@@ -173,6 +187,7 @@ function noKind(reason: string): DeskKind {
     state: () => ({ state: 'unavailable', reason }),
     open: () => Promise.reject(new DeskError(reason)),
     ...{ pathsOf: () => null, used: () => undefined, tryAgain: () => undefined },
+    ...{ running: () => [], whyNot: () => 'not_ready' as const },
     // Nothing is known of what an earlier start left, so nothing may be deleted.
     stop: () => Promise.resolve('unconfirmed'),
     ...{ close: nothing, cleanUp: nothing, forget: nothing },
@@ -225,6 +240,7 @@ function liveKind(
   const seenHosts = createSeenHosts({ now: clock.now, log: onNote })
 
   return {
+    hosts: seenHosts,
     keeper: (parts) =>
       createDesks({
         ...{ ...parts, units, programs, bwrap, python, forbidden, clock, askToEnd },

@@ -1421,8 +1421,8 @@ unsupported`. Hermes-profile endpoints for an agent id that is a coding agent (`
 `/routines`, …) answer `409 unsupported`. Rewind is not available for them: a room rewind hides the messages in Score and drops that
 room's CLI session (`skipped: no_session`).
 
-**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200 and 201).** This version starts Codex, and Claude Code and
-Antigravity only while the switch of each is on (below). With its switch off a program is turned off: it is never run, not even for its version. `…/runtimes` leaves them out; creating one is
+**Turned-off runtimes (RT.E1, decision 190; changed by decisions 200, 201 and 204).** This version starts Codex, and Claude Code and
+Antigravity unless a person turned the switch of each off (below). With its switch off a program is turned off: it is never run, not even for its version. `…/runtimes` leaves them out; creating one is
 `422 cli_not_installed` with the sentence "<label> is turned off in this version of Score." (one with a switch: "<label> is turned off.
 You can turn it on in Settings › Connections."); an existing agent's
 `cli.state` is `not_supported` and `cli.problem` is that sentence; its new turns, job steps and recipe steps are refused
@@ -1434,15 +1434,15 @@ the node's `reason` is the sentence) and `try-again` answers `409` with it. `PUT
 `…/models/:agentId` refuse a new value with `422 unsupported` and the sentence; clearing one still works. The rest of this
 section describes every runtime the schemas name.
 
-**Switched runtimes (RT.CC-1, RT.CC-2, decisions 200 and 201; schemas in `packages/contract/src/coding-switches.ts`).** A program in
-`SwitchedCodingRuntimeSchema` (`claude-code`, `antigravity`) starts only while a person's switch for it is on; each has its own. It is off until then, also in a home
-from before. The switch is kept in Score's database; no environment variable or other setting changes it. Both routes are for a
+**Switched runtimes (RT.CC-1, RT.CC-2, RT.CC-5, decisions 200, 201 and 204; schemas in `packages/contract/src/coding-switches.ts`).** A program in
+`SwitchedCodingRuntimeSchema` (`claude-code`, `antigravity`) starts only while its switch is on; each has its own. It is on until a person turns it off, also in a home
+from before that stored nothing about it; a stored `off` stays, and one that nobody can read counts as off. The switch is kept in Score's database; no environment variable or other setting changes it. Both routes are for a
 paired person (`401 not_paired`) and answer with `Cache-Control: no-store`:
 
 - `GET /api/coding-agents/switches[?fresh=1]` → `{ items: CodingSwitch[] }`: `{ runtime; label; on; atOnce: 1–3; program: { state; version; message; signedIn:
-'signed_in'|'signed_out'|'unknown' } | null }`. `program` is null while it is off: the program isn't even asked for its version. `signedIn` is always `unknown` for Antigravity, which has no documented command that says it. For Claude Code it is read with `claude auth status`: only its exit code and its
-  yes or no count, both must agree, and nothing else of the answer is kept or sent. It is reused for 30 seconds; `fresh=1` asks again. Score has no route that signs in to such a program.
-- **H** `PATCH /api/coding-agents/switches/:runtime` `{ on?; atOnce?; password? }` (at least one of the first two) → `CodingSwitch`. Turning it on needs the security password (`409 password_not_set`,
+'signed_in'|'signed_out'|'unknown' } | null }`. `program` is null while it is off: the program isn't even asked for its version. One that isn't installed is on with `state: 'not_installed'` and a `message`, as in `…/runtimes`. `signedIn` is always `unknown` for Antigravity, which has no documented command that says it. For Claude Code it is read with `claude auth status`: only its exit code and its
+  yes or no count, both must agree, and nothing else of the answer is kept or sent. It is reused for a minute, as for Codex, and so is the version; `fresh=1` asks again. Nothing is asked when Score starts, unless there is an agent of the program. Score has no route that signs in to such a program.
+- **H** `PATCH /api/coding-agents/switches/:runtime` `{ on?; atOnce?; password? }` (at least one of the first two) → `CodingSwitch`. Turning it on again needs the security password (`409 password_not_set`,
   `403 wrong_password`, `429`); turning it off and `atOnce` don't. Off counts at once: nothing new starts, a turn that waits ends with the sentence, a running one goes on and can be stopped.
 - **One turn at a time.** `atOnce` (1 at first) is how many turns of all its agents together run at once, in chats, jobs and workflows. The others stay `queued` in the order they came; the agent's `activity`
   is "Waiting for its turn: one <label> turn runs at a time", and its chat gets the same sentence as `typing` until the turn has come.
@@ -3688,7 +3688,19 @@ Score, which asks the same questions as `web_fetch` (section 24).
 - **Approvals:** `sandbox.kind` of a `score-agent` approval may be `desk` (the browser on the agent's own screen) or
   `shared-desk` ("in the shared browser, with your sign-ins"). No agent's own `sandbox` setting can be either. An allowed
   `web_fetch` or approvals set to `off` never open the shared browser.
-- `WatchFrame` is unchanged: a step in the browser has the surface `browser`.
+- `WatchFrame`: a step in the browser has the surface `browser`; `payload.shared: true` when it was the shared browser (RT.R6-9, absent
+  otherwise). Its `caption` is a sentence ("Opened docs.example/upgrade", "Clicked the button “Send”"); what was typed is never in it.
+- `BotScreenStatus` has four more optional fields (RT.R6-9), absent for every Hermes desktop: `starting: true` beside `off` (it is coming up,
+  or waits for a place, which `reason` says); `why` beside `unavailable`: `switched_off`, `not_ready` (this computer lacks something) or
+  `failed` (it ended three times); `address`, scheme, host and path of the page on this picture in the browser's own word, absent while a page loads, while a
+  person drives and whenever Score can't be sure; `agent` `{ id, name }`, of the shared browser only: whose turn has it.
+- A `tool` part of a message (section 3) may have `image`, the `mediaId` of the picture that step took (RT.R6-9, `GET /api/media/:mediaId`); it may be
+  gone later, as the replay's is.
+- **H** `POST /api/agents/:agentId/bot-screen/try-again` → `204` (RT.R6-9): after three crashes it may start once more, when it is needed. `404` for an
+  agent without a screen of Score's. Taking the shared browser over does the same for it.
+- **H** `GET /api/shared-browser/steps` → `SharedBrowserSteps { asOfSeq, items: WatchFrame[] }` (RT.R6-9): the last 30 steps agents took in it, the oldest first.
+- **H** `GET /api/settings/screens` → `ScreensStatus { on, max, reached: [{ agentId, name, hosts: [{ host, times, lastAt }] }] }` (RT.R6-9): how many
+  screens are on, and which hosts each reached since Score started, names only; `agentId: null` is the shared browser. All three are for a paired browser.
 
 ## 28. Boards (RT.U2; schemas in `packages/contract/src/boards.ts`; briefs docs/briefs/RT.U2-0-overview.md)
 

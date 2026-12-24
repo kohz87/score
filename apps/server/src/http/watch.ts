@@ -112,8 +112,8 @@ export function registerWatchRoutes(
   }
   /** What the page reads for an agent whose engine has no desktop: an answer, so its card goes on to its last picture. */
   function withoutScreen(agentId: string): BotScreenStatus | null {
-    const reason = whyNoScreen(db.sqlite, agentId, port.engines.engineOf(agentId))
-    return reason === null ? null : { state: 'unavailable', reason }
+    const none = whyNoScreen(db.sqlite, agentId, port.engines.engineOf(agentId))
+    return none && { state: 'unavailable', ...none }
   }
   type Screens = Pick<ScreenPort, 'botScreenStatus' | 'botScreenFrame'>
   /** Whose screen a request is about, or the answer when there is none to ask. */

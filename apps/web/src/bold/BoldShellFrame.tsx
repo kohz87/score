@@ -33,6 +33,7 @@ import { BoldStartJob, StartJobContext, type StartJobOptions } from './BoldStart
 import { DeleteToast } from '../routes/chat/DeleteToast.tsx'
 import { JobUndoToast } from './room/JobUndoToast.tsx'
 import { HermesCheckNotice, ShellFenceNotice } from './BoldShellNotices.tsx'
+import { SHARED_BROWSER_LINK } from './bold-links.ts'
 import { PHONE, viewOf } from './bold-shell-model.ts'
 
 export function BoldShellFrame() {
@@ -204,13 +205,17 @@ export function BoldShellFrame() {
     fit ||
     view === 'knowledge' ||
     location.pathname.startsWith('/b/settings') ||
-    location.pathname.startsWith('/b/screen/')
+    location.pathname.startsWith('/b/screen/') ||
+    location.pathname === SHARED_BROWSER_LINK
 
   return (
     <StartJobContext value={startContext}>
       <div
         ref={shellRef}
         className="bold-shell"
+        // Where it fills the window it must not scroll, but the browser moves it for a focus deep in a long list, and nothing
+        // brought it back (U1-35). Not `overflow: clip`: pictures below the window would then load only once they are seen.
+        onScroll={({ currentTarget: frame }) => frame.scrollTo(0, 0)}
         data-ui="bold"
         data-look={resolvedLook}
         style={{ '--scale': scale } as CSSProperties}

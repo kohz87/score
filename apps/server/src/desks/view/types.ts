@@ -1,4 +1,5 @@
 import type { Socket } from 'node:net'
+import type { DeskWhy } from '../types.ts'
 
 export const MAX_SIDE = 4096
 
@@ -9,6 +10,14 @@ export interface BotScreenStatus {
   height?: number
   frameSeq?: number
   reason?: string
+  /** Beside `off`: it is coming up, or waits for a place. */
+  starting?: true
+  /** Beside `unavailable`. */
+  why?: DeskWhy
+  /** The page on this picture (`page-shown.ts`). */
+  address?: string
+  /** The agent whose turn has the shared browser. */
+  agent?: { id: string; name: string }
   control?: { takeoverId: string; since: string; idleExpiresAt: string; expiresAt: string }
 }
 export interface BotScreenFrame {
@@ -50,9 +59,15 @@ export interface ScreenPlace {
 }
 export interface ScreenSource {
   /** Where the screen of this id is, or why there is none. */
-  place(
-    id: string,
-  ): Promise<ScreenPlace | { state: 'off' | 'sandboxed' | 'unavailable'; reason?: string }>
+  place(id: string): Promise<
+    | ScreenPlace
+    | {
+        state: 'off' | 'sandboxed' | 'unavailable'
+        reason?: string
+        starting?: true
+        why?: DeskWhy
+      }
+  >
   /** Who holds it now. A failure counts as a person holding it. */
   lease(id: string): Promise<LeaseView>
 }

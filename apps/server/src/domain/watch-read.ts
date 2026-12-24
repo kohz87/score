@@ -132,3 +132,20 @@ export function isLive(sqlite: DatabaseSync, agentId: string): boolean {
       .get(agentId) !== undefined
   )
 }
+
+/** The last steps in the shared browser, whichever agent took them, the oldest first. */
+export function readSharedSteps(sqlite: DatabaseSync, limit: number): WatchFrame[] {
+  return z
+    .array(FrameRowSchema)
+    .parse(
+      sqlite
+        .prepare(
+          `SELECT ${FRAME_COLUMNS} FROM watch_frames
+           WHERE surface = 'browser' AND json_extract(payload, '$.shared') = 1
+           ORDER BY at DESC, seq DESC LIMIT ?`,
+        )
+        .all(limit),
+    )
+    .map(toFrame)
+    .reverse()
+}

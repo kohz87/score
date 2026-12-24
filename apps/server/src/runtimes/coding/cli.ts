@@ -56,6 +56,8 @@ export interface DetectedCli {
 export class CliLocator {
   readonly fake: boolean
   private readonly cache = new Map<string, { at: number; value: DetectedCli }>()
+  /** Questions on the way: whoever asks meanwhile waits for the same answer (RT.CC-5). */
+  private readonly asking = new Map<string, Promise<DetectedCli>>()
   private readonly options: Required<Pick<CliLocatorOptions, 'cacheMs'>> & CliLocatorOptions
 
   constructor(options: CliLocatorOptions = {}) {
@@ -106,6 +108,17 @@ export class CliLocator {
       : { ...resolved, cause: 'cli_missing' }
   }
 
+  /**
+   * The program for a live session in a terminal, or null. Like every other start it is the fake one with a fake CLI, and
+   * none where no program may be started: it never looks for the real one then (RT.CC-5).
+   */
+  interactive(driver: CodingDriver): { file: string; args: string[] } | null {
+    if (this.options.disabled || !this.offers(driver)) return null
+    const { file, args } = this.command(driver)
+    const found = this.fake ? file : resolveOnPath(file, this.childEnv().PATH)
+    return found === null ? null : { file: found, args }
+  }
+
   childEnv(): Record<string, string> {
     return buildChildEnv(this.options.env ?? process.env, { fake: this.fake })
   }
@@ -134,6 +147,7 @@ export class CliLocator {
 
   invalidate(): void {
     this.cache.clear()
+    this.asking.clear()
   }
 
   /**
@@ -203,9 +217,18 @@ export class CliLocator {
     const now = (this.options.clock ?? Date.now)()
     const hit = this.cache.get(driver.runtime)
     if (!fresh && hit && now - hit.at < this.options.cacheMs) return hit.value
-    const value = await this.read(driver)
-    this.cache.set(driver.runtime, { at: now, value })
-    return value
+    const known = fresh ? undefined : this.asking.get(driver.runtime)
+    if (known) return known
+    const answer = this.read(driver).then((value) => {
+      // Not when the switch was used since.
+      if (this.asking.get(driver.runtime) === answer) {
+        this.cache.set(driver.runtime, { at: now, value })
+        this.asking.delete(driver.runtime)
+      }
+      return value
+    })
+    this.asking.set(driver.runtime, answer)
+    return answer
   }
 
   private read(driver: CodingDriver): Promise<DetectedCli> {
@@ -297,7 +320,7 @@ export const turnedOff = ({ runtime, label }: CodingDriver): string =>
 /**
  * The locator for a server mode. Fake mode never executes a real CLI, whatever the environment says: it uses the
  * fake script when `SCORE_CODING_FAKE_CLI` names one, and otherwise coding agents are unavailable. Under test the
- * override is honoured in any mode; a live server ignores it.
+ * override is honoured in any mode, and without one a live server starts none either (RT.CC-5); a real server ignores it.
  */
 export function locatorForMode(
   mode: 'live' | 'fake',
@@ -308,10 +331,10 @@ export function locatorForMode(
   const fakeCli = env.SCORE_CODING_FAKE_CLI
   if (fakeCli && (mode === 'fake' || env.NODE_ENV === 'test'))
     return new CliLocator({ fakeCli, ...offers })
-  if (mode === 'fake')
+  if (mode === 'fake' || env.NODE_ENV === 'test')
     return new CliLocator({
       ...offers,
-      disabled: 'Coding agents need a real CLI, which fake mode never starts.',
+      disabled: `Coding agents need a real CLI, which ${mode === 'fake' ? 'fake mode' : 'a test'} never starts.`,
     })
   return new CliLocator(offers)
 }

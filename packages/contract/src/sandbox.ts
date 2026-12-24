@@ -29,6 +29,28 @@ export const SandboxStatusSchema = z.object({
 })
 export type SandboxStatus = z.infer<typeof SandboxStatusSchema>
 
+/** RT.R6-9: how many screens of Score's agents are on, and which hosts each reached since Score started. */
+export const ScreensStatusSchema = z.object({
+  on: z.int().nonnegative(),
+  max: z.int().positive(),
+  reached: z.array(
+    z.object({
+      /** Null: the shared browser. */
+      agentId: z.string().min(1).nullable(),
+      name: z.string(),
+      /** The last one reached first. Names only: no path, no query. */
+      hosts: z.array(
+        z.object({
+          host: z.string().min(1),
+          times: z.int().positive(),
+          lastAt: z.iso.datetime(),
+        }),
+      ),
+    }),
+  ),
+})
+export type ScreensStatus = z.infer<typeof ScreensStatusSchema>
+
 /**
  * Why an approval of a Score agent ended without an answer. `cancelled`: an error in Score. `run_ended`: the turn ended in
  * another way than by Stop or a restart.
