@@ -1,15 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import type { DatabaseSync } from 'node:sqlite'
 import type { CommandResult, Message } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
 import { freezeRef } from '../../domain/exchanges/sharing.ts'
-import { giveUnreadStepIn } from '../../domain/exchanges/step-ins.ts'
-import { updateJob } from '../../domain/exchanges/store.ts'
+import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
+import { whoWorks } from '../../domain/exchanges/who-works.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
-import { reserveMessageRun } from '../../domain/message-runs.ts'
 import { resolveAlias } from '../../domain/model-aliases.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
@@ -17,6 +15,7 @@ import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
 import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
+import { giveMessage } from '../../domain/turn-messages.ts'
 import { editableMessage, markEdited } from '../../domain/versions.ts'
 import { HttpError } from '../../errors.ts'
 import { resolveAttachments } from '../message-attachments.ts'
@@ -54,8 +53,9 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
     const attached = await resolveAttachments(body.attachments ?? [], media, workspaces, known)
     const mediaIds = attached.mediaIds
     const room = db.read((sqlite) => readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at))
-    const stepIn = db.read((sqlite) => openExchangeIn(sqlite, roomId, jobId))
-    const route = routeMessage(body.text, to, room, known, stepIn)
+    const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
+    const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
+    const route = routeMessage(body.text, to, room, known, atWork?.agentId)
     let command: CommandResult | null = modelCommand(route.model)
     // `/model <alias>` names the model the alias stands for on each recipient (aliases belong to a profile).
     const typedModel = route.model ?? body.model
@@ -103,7 +103,6 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
       command = { kind: 'routine', routineId: created.id }
     }
     let message: Message | undefined
-    let routedTo = route.routedTo
     // Plan first goes to the lead when it is among the recipients, otherwise to the first recipient.
     const planner =
       body.planFirst && route.routedTo.length
@@ -171,37 +170,42 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
         media?.retain(sqlite, mediaIds, now)
         const drafts = storeMessage(sqlite, message, now)
         message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
-        // In an exchanges room the agent the person addresses has the work (PLAN 11.1b).
-        if (room.routing === 'exchanges' && message.jobId && holder)
-          drafts.push(...updateJob(sqlite, message.jobId, { holder, state: 'working' }, now))
+        // In an exchanges room the agent the person addresses has the work (PLAN 11.1b). Without a name whoever has it keeps it.
+        if (room.routing === 'exchanges' && message.jobId && holder) {
+          const keeps = !route.named && whoWorks(sqlite, message.jobId)
+          const change = { ...(keeps ? {} : { holder }), state: 'working' as const }
+          drafts.push(...updateJob(sqlite, message.jobId, change, now))
+        }
         if (original) drafts.push(...markEdited(sqlite, roomId, original, id, now))
         // Plan first admits only the planner; the others are named in its prompt and start from the plan.
         const team = route.routedTo.filter((agentId) => agentId !== planner)
         const teamNote = team.length
           ? `\n\nThe request was addressed to the team: ${route.routedTo.map((id) => `@${id}`).join(', ')}.`
           : ''
+        let starts = false
         for (const agentId of recipients)
-          reserveMessageRun(
-            sqlite,
-            {
-              parentMessageId: id,
-              roomId,
-              agentId,
-              chainId: id,
-              hop: 0,
-              input:
-                agentId === planner
-                  ? route.input + (notes.get(agentId) ?? '') + teamNote + PLAN_FIRST_ADDENDUM
-                  : route.input + (notes.get(agentId) ?? ''),
-              agents: known,
-              ...(agentId === planner ? { planFirst: true } : {}),
-              ...(modelOf.has(agentId) ? modelOf.get(agentId) : {}),
-            },
-            now,
-          )
-        // Every human message that starts a turn (or creates a task with /assign) is a brief. It is created after
-        // the turns are reserved so its first status already counts them.
-        if (route.routedTo.length || command?.kind === 'assign')
+          starts =
+            giveMessage(
+              sqlite,
+              {
+                parentMessageId: id,
+                roomId,
+                agentId,
+                chainId: id,
+                hop: 0,
+                input:
+                  agentId === planner
+                    ? route.input + (notes.get(agentId) ?? '') + teamNote + PLAN_FIRST_ADDENDUM
+                    : route.input + (notes.get(agentId) ?? ''),
+                agents: known,
+                ...(agentId === planner ? { planFirst: true } : {}),
+                ...(modelOf.has(agentId) ? modelOf.get(agentId) : {}),
+              },
+              now,
+            ) || starts
+        // Every human message that starts a turn (or creates a task with /assign) is a brief; one that a waiting turn takes in
+        // belongs to that turn's. It is created after the turns are reserved so its first status already counts them.
+        if (starts || command?.kind === 'assign')
           drafts.push(
             ...createBrief(
               sqlite,
@@ -215,34 +219,12 @@ export function registerMessagePostRoutes(app: FastifyInstance, deps: RoomRouteD
               now,
             ),
           )
-        // The exchange it was to step into ended while this was prepared.
-        if (!routedTo.length && room.routing === 'exchanges' && message.jobId) {
-          const job = { id: message.jobId, roomId, agents: known }
-          const given = giveUnreadStepIn(sqlite, job, null, now)
-          if (given) routedTo = [given.agentId]
-          drafts.push(...(given?.drafts ?? []))
-        }
+        // It may have to wait: who reads it next is told with the job.
+        if (atWork && message.jobId) drafts.push(...jobEvent(sqlite, message.jobId))
         return drafts
       },
     })
     routing.kick()
-    return { message, routedTo, command, ...(notices.length ? { notices } : {}) }
+    return { message, routedTo: route.routedTo, command, ...(notices.length ? { notices } : {}) }
   })
-}
-
-/** A job with an exchange still going (live, waiting on an agent or paused): a message into it steps in. */
-function openExchangeIn(
-  sqlite: DatabaseSync,
-  roomId: string,
-  jobId: string | null | undefined,
-): boolean {
-  const job = jobId ?? defaultJobId(sqlite, roomId)
-  return Boolean(
-    job &&
-    sqlite
-      .prepare(
-        "SELECT 1 FROM exchanges WHERE job_id = ? AND state IN ('live', 'waiting_on_agent', 'paused_budget')",
-      )
-      .get(job),
-  )
 }

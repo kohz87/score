@@ -253,13 +253,15 @@ export class BotScreens {
     entry.session.close()
     this.sessions.delete(agentId)
   }
-  private async open(agentId: string, { socket: path }: ScreenPlace): Promise<Entry | null> {
+  private async open(agentId: string, place: ScreenPlace): Promise<Entry | null> {
+    const { socket: path } = place
     let entry = this.sessions.get(agentId)
     if (entry && (entry.session.closed || entry.socket !== path)) {
       this.drop(agentId)
       entry = undefined
     }
     if (!entry) {
+      if (this.options.source.still?.(agentId, place) === false) return null
       const socket = (this.options.connect ?? ((to) => connect(to)))(path)
       entry = {
         session: new RfbSession(socket, this.options.clock),

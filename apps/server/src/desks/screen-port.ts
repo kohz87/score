@@ -59,6 +59,7 @@ export function createDeskScreens(
           ...(why ? { why } : {}),
         })
       },
+      still: (id, { socket }) => desks.pathsOf(id)?.rfb === socket,
       lease: (id) => Promise.resolve(lease.lease(id)),
     },
     onLost: (id, control) => takeovers.lost(id, control),

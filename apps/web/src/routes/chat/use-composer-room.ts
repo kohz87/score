@@ -49,12 +49,13 @@ export function useComposerRoom({
     }
   }
 
-  // The agent the meter and /usage speak about: the first "To" chip, else whoever answered last, else the lead.
+  // The agent the meter and /usage speak about: the first "To" chip, else the lead, whose turn a message without
+  // a name is (RT.U3-17); in a room without one whoever answered last.
   const lastReplier = (items ?? []).find((item) => item.author.kind === 'agent')?.author
   const subject =
     to[0] ??
-    (lastReplier?.kind === 'agent' ? lastReplier.agentId : null) ??
-    (leadAgentId && agents.some((agent) => agent.id === leadAgentId) ? leadAgentId : null)
+    (leadAgentId && agents.some((agent) => agent.id === leadAgentId) ? leadAgentId : null) ??
+    (lastReplier?.kind === 'agent' ? lastReplier.agentId : null)
   const subjectAgent = agents.find((agent) => agent.id === subject)
   const finishedReplies = (items ?? []).filter((item) => !item.streaming).length
   // One ring per addressed agent (PLAN 5.36), or the subject when nobody is addressed.

@@ -36,7 +36,7 @@ const { create, call, jobs } = createWebhookTestHelpers(testState)
 setupWebhooksTest(testState)
 
 // 3.6.0 (decision 137): a trigger can start its jobs in a chosen team.
-test('a trigger starts its jobs in its chosen team; deleting that team sends them to the first team room', async () => {
+test('a trigger starts its jobs in its chosen team; while that one is archived or deleted its calls are refused (RT.U3-16)', async () => {
   const team = await app.inject({
     method: 'POST',
     url: '/api/team-rooms',
@@ -83,37 +83,38 @@ test('a trigger starts its jobs in its chosen team; deleting that team sends the
   })
   expect(refused.statusCode).toBe(400)
 
-  // An archived team can't be chosen, and a call while the chosen team is archived goes to the first team room.
+  // An archived team can't be chosen, and takes no calls: nobody else gets them, and the trigger's card says why.
+  const others = (id: string) => JSON.stringify({ ticket: { ...ticket.ticket, id } })
+  const problem = async () => {
+    const listed = await app.inject({ method: 'GET', url: '/api/triggers', headers })
+    return listed.json().items.find((item: { id: string }) => item.id === trigger.id).problem
+  }
+  const refusedWith = async (webhookId: string, says: string) => {
+    const written = () => [
+      db.sqlite.prepare('SELECT max(seq) AS n FROM events').get(),
+      jobs().length,
+    ]
+    const before = written()
+    const answer = await call(trigger.id, secret, others(webhookId), { webhookId })
+    expect([answer.statusCode, answer.json().error]).toMatchObject([
+      409,
+      { code: 'target_gone', message: `${says} Nothing was started.` },
+    ])
+    expect(written()).toEqual(before)
+    expect(await problem()).toBe(says)
+  }
+  expect(await problem()).toBeUndefined()
   db.sqlite.prepare('UPDATE rooms SET archived = 1 WHERE id = ?').run(teamId)
-  expect(
-    (
-      await app.inject({
-        method: 'PATCH',
-        url: `/api/triggers/${trigger.id}`,
-        headers,
-        payload: { teamRoomId: teamId },
-      })
-    ).statusCode,
-  ).toBe(400)
-  expect(
-    (
-      await call(
-        trigger.id,
-        secret,
-        JSON.stringify({ ticket: { ...ticket.ticket, id: 'TCK-3' } }),
-        {
-          webhookId: 'msg_3',
-        },
-      )
-    ).statusCode,
-  ).toBe(200)
-  const everyone = db.sqlite
-    .prepare("SELECT id FROM rooms WHERE role = 'team' AND team_everyone = 1")
-    .get() as { id: string }
-  expect(room(jobs().at(-1)!.id)).toBe(everyone.id)
+  const again = await app.inject({
+    method: 'PATCH',
+    url: `/api/triggers/${trigger.id}`,
+    headers,
+    payload: { teamRoomId: teamId },
+  })
+  expect(again.statusCode).toBe(400)
+  await refusedWith('msg_3', 'The team of this trigger is archived.')
   db.sqlite.prepare('UPDATE rooms SET archived = 0 WHERE id = ?').run(teamId)
 
-  // Deleting the team (after its job is closed) sends the trigger back to the first team room.
   db.sqlite.prepare("UPDATE jobs SET state = 'closed' WHERE room_id = ?").run(teamId)
   db.sqlite
     .prepare(
@@ -127,34 +128,22 @@ test('a trigger starts its jobs in its chosen team; deleting that team sends the
     payload: { confirm: 'Support' },
   })
   expect(deleted.statusCode, deleted.body).toBe(204)
-  const listed = (await app.inject({ method: 'GET', url: '/api/triggers', headers })).json() as {
-    items: { id: string; teamRoomId: string | null }[]
-  }
-  expect(listed.items.find((item) => item.id === trigger.id)!.teamRoomId).toBeNull()
-  // 3.28.0: the first team room runs one job at a time; its job from the archived-team call ends first.
-  db.sqlite
-    .prepare(
-      "UPDATE jobs SET state = 'closed' WHERE room_id = (SELECT id FROM rooms WHERE role = 'team' AND team_everyone = 1)",
-    )
-    .run()
-  expect(
-    (
-      await call(
-        trigger.id,
-        secret,
-        JSON.stringify({ ticket: { ...ticket.ticket, id: 'TCK-2' } }),
-        {
-          webhookId: 'msg_2',
-        },
-      )
-    ).statusCode,
-  ).toBe(200)
-  const first = db.sqlite
-    .prepare("SELECT id FROM rooms WHERE role = 'team' AND team_everyone = 1")
-    .get() as {
-    id: string
-  }
-  expect(room(jobs().at(-1)!.id)).toBe(first.id)
+  await refusedWith('msg_2', 'The team of this trigger was deleted.')
+
+  // The person chooses again, and the same call is taken.
+  const everyone = String(
+    db.sqlite.prepare("SELECT id FROM rooms WHERE role = 'team' AND team_everyone = 1").get()!.id,
+  )
+  const chosen = await app.inject({
+    method: 'PATCH',
+    url: `/api/triggers/${trigger.id}`,
+    headers,
+    payload: { teamRoomId: everyone },
+  })
+  expect(chosen.statusCode, chosen.body).toBe(200)
+  const taken = await call(trigger.id, secret, others('msg_2'), { webhookId: 'msg_2' })
+  expect(taken.statusCode).toBe(200)
+  expect(room(taken.json().jobId)).toBe(everyone)
 })
 
 test('3.28.0: a call while the team room’s job runs waits as Next up, starts when the job ends, and can be skipped', async () => {

@@ -6,6 +6,7 @@ import { redact } from '../../redact.ts'
 import { reportBackOf } from '../triggers/report-back.ts'
 import { HAS_SUMMARY, lastMessageAt, unreadOf } from '../message-reads.ts'
 import { chosenTotal } from '../subagents.ts'
+import { waitingMessages } from '../waiting-messages.ts'
 import { jobRow } from './row-reads.ts'
 import type { JobRow } from './row-schemas.ts'
 import { turnsCounted } from './turn-limits.ts'
@@ -39,6 +40,7 @@ export function jobFromRow(sqlite: DatabaseSync, row: JobRow): Job {
       row.recipe_kind && row.recipe_ref ? { kind: row.recipe_kind, ref: row.recipe_ref } : null,
     unread: unreadOf(sqlite, row.id),
     activeAgents: busy.map((agent) => agent.agent_id),
+    waitingMessages: waitingMessages(sqlite, row.id),
     lastMessageAt: lastMessageAt(sqlite, row.id),
     messageCount: row.message_count,
     summary: jobSummaryLine(sqlite, row),

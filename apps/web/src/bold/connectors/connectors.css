@@ -247,6 +247,12 @@
   overflow-wrap: anywhere;
 }
 
+[data-ui='bold'] .bold-connector-reading {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 @media (max-width: 900px) {
   [data-ui='bold'] .bold-connector-two {
     grid-template-columns: minmax(0, 1fr);

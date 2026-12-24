@@ -6,10 +6,10 @@ import { COMMANDS, parseMessage } from './parse.ts'
 export function routeMessage(
   text: string,
   to: string[],
-  room: Pick<Room, 'leadAgentId' | 'routing' | 'role'>,
+  room: Pick<Room, 'leadAgentId' | 'role'>,
   agents: string[],
-  /** PLAN 11.1b: the job has an open exchange, so an unaddressed message steps in instead of going to the lead. */
-  stepIn = false,
+  /** Who takes a message without a name in a room that has no lead: somebody at work in it. */
+  atWork: string | null = null,
 ) {
   const parsed = parseMessage(text, agents)
   const command = parsed.command
@@ -23,17 +23,15 @@ export function routeMessage(
       usage: COMMANDS.find((item) => item.name === command.kind)!.usage,
     })
   if (command?.kind === 'assign' || command?.kind === 'routine')
-    return { parsed, routedTo: [], input: text, model: undefined }
+    return { parsed, routedTo: [], named: false, input: text, model: undefined }
   const input = command?.kind === 'model' ? command.message : text
   const mentions =
     command?.kind === 'model' ? parseMessage(input, agents).mentions : parsed.mentions
   const routedTo = [...new Set([...to, ...mentions])]
-  // In an exchanges room a message into a job with work going on is a step in: kept in the job and read at the next
-  // turn of whoever runs next, starting nothing by itself (brief §4.4).
-  if (!routedTo.length && stepIn && room.routing === 'exchanges')
-    return { parsed, routedTo, input, model: command?.kind === 'model' ? command.model : undefined }
-  if (!routedTo.length && room.leadAgentId && agents.includes(room.leadAgentId))
-    routedTo.push(room.leadAgentId)
+  const named = routedTo.length > 0
+  // The lead's, also while others work (RT.U3-17).
+  const taker = [room.leadAgentId, atWork].find((id) => id != null && agents.includes(id))
+  if (!named && taker) routedTo.push(taker)
   if (!routedTo.length && room.role === 'team')
     throw new HttpError(
       409,
@@ -42,7 +40,10 @@ export function routeMessage(
     )
   if (!routedTo.length)
     throw new HttpError(400, 'no_recipient', 'This room has no agent to receive messages.')
-  return { parsed, routedTo, input, model: command?.kind === 'model' ? command.model : undefined }
+  return {
+    ...{ parsed, routedTo, named, input },
+    model: command?.kind === 'model' ? command.model : undefined,
+  }
 }
 
 /** Whom a reply hands the work to: each agent it mentions, once. No number of hand-offs ends the talk (decision 197). */

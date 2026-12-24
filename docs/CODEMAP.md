@@ -400,6 +400,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents.
 - `apps/web/src/bold/connectors/ConnectorForm.tsx` — adding or changing one; token and password leave it after every answer.
 - `apps/web/src/bold/connectors/ConnectorTools.tsx` — what each tool may do.
+- `apps/web/src/bold/connectors/ConnectorReading.tsx` — sets the chosen reading tools to "run" in one step, with the password once; `connector-reading.test.tsx`.
 - `apps/web/src/bold/connectors/connector-model.ts` — levels, notes, state chips and requests (pure).
 - `apps/web/src/bold/connectors/connector-queries.ts` — reads and writes of connectors.
 - `apps/web/src/bold/connectors/connectors.css` — these pages and the agent page's ticks.
@@ -541,6 +542,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/agent-page/engine-stays.test.tsx` — the sentence where an engine is chosen: none is changed to or from Claude Code or Antigravity.
 - `apps/web/src/bold/direct/Welcome.tsx` — the one-to-one welcome with privacy note and starter questions.
 - `apps/web/src/bold/direct/RemovedDirect.tsx` — the one-to-one of an agent that left the team, to read only; `RemovedDirect.test.tsx` opens it by link and from Search.
+- `apps/web/src/bold/direct/CallStrip.tsx` — the call of a trigger that is open in this agent's chat, apart from the person's own thread; `direct-calls.test.tsx`.
 - `apps/web/src/bold/direct/NoRoomYet.tsx` — first-chat creation for an agent with no direct room yet.
 - `apps/web/src/bold/direct/LoadedDirect.tsx` — the loaded one-to-one surface: stream, sharing, composer and chat menus.
 - `apps/web/src/bold/direct/use-direct-topic-commands.ts` — the one-to-one slash-command palette and its `/new` handler.
@@ -722,7 +724,8 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/triggers/SecretCard.tsx` — signing-secret card and copy action.
 - `apps/web/src/bold/triggers/TriggerCard.tsx` — trigger card actions and trigger state summary.
 - `apps/web/src/bold/triggers/WizardBody.tsx` — trigger wizard shell, step indicator and step dispatch.
-- `apps/web/src/bold/triggers/WizardSetupStep.tsx` — trigger name, app and team setup step.
+- `apps/web/src/bold/triggers/WizardSetupStep.tsx` — trigger name and app, and who gets it.
+- `apps/web/src/bold/triggers/TriggerTarget.tsx` — "Who gets this?": one agent or a team; tested in `BoldTriggers-target.test.tsx`.
 - `apps/web/src/bold/triggers/WizardTestStep.tsx` — webhook address, secret and test-call step.
 - `apps/web/src/bold/triggers/WizardMapStep.tsx` — payload field mapping and job wording step.
 - `apps/web/src/bold/triggers/WizardReportStep.tsx` — report-back mode, tool and argument template step.
@@ -816,6 +819,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/StartedBy.tsx` — trigger source card and report-back line.
 - `apps/web/src/bold/room/BoldTeamRoom-helpers.tsx` — shared fixtures, setup and DOM probes for the split BoldTeamRoom tests.
 - `apps/web/src/bold/room/RoomMessageStream.tsx` — draws the conversation: messages, topic dividers, system lines, rows where messages are missing, and the jump to a linked message.
+- `apps/web/src/bold/room/ReadsNext.tsx` — under the person's message while it waits: who reads it next.
 - `apps/web/src/bold/room/RoomTyping.tsx` — agent typing rows under the conversation.
 - `apps/web/src/bold/room/room-message-pages.tsx` — message page state keys and latest, earlier and seek collectors.
 - `apps/web/src/bold/room/chat-run.ts` — what a chat's loaded pages are together: one run of messages, and where some are missing (`use-message-pages.test.ts`, the merging).
@@ -1404,6 +1408,7 @@ likely to be the entry point for a change.
 - `apps/server/migrations/0140_run_texts.sql` — what is known of each file before and after the writes of Score's own agents (RT.U4-12).
 - `apps/server/migrations/0139_run_files.sql` — what a run left in each file it changed, and whose folder a copy for push and pull was made of (RT.U4-9).
 - `apps/server/migrations/0133_boards.sql` — boards, their items and connections, and every change in order (RT.U2-1).
+- `apps/server/migrations/0142_trigger_target.sql` — a trigger’s one agent, what became of calls that waited, and what confirms a report-back of Score’s own agents (RT.U3-16).
 - `apps/server/migrations/0138_pressed_runs.sql` — which runs of repeating jobs a person pressed (RT.CC-2).
 - `apps/server/migrations/0136_board_images.sql` — images on boards: the items’ table built anew, with the file each image names (RT.U2-8).
 - `apps/server/migrations/0129_desks.sql` — `score_desks`, the agent’s switch `screen`, and `approvals` rebuilt so that a card can name a desk.
@@ -1676,6 +1681,8 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/ops-storage.ts` — storage accounting and coding reserve sizing.
 - `apps/server/src/domain/exchanges/apply.ts` — re-exports the exchange turn settlement, job state and stop entry points.
 - `apps/server/src/domain/message-runs.ts` — run domain facade re-exporting turn, stream, card, completion, context and failure modules.
+- `apps/server/src/domain/turn-messages.ts` — which messages of the person a turn answers: into the waiting turn or one of its own, tried again, taken back.
+- `apps/server/src/domain/waiting-messages.ts` — the person's messages that wait, and for whom.
 - `apps/server/src/domain/message-runs-turns.ts` — run schema, reservation, retry, cancellation and run-to-message attachment.
 - `apps/server/src/domain/message-runs-stream.ts` — streamed reply redaction holding, append and progress.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
@@ -1698,7 +1705,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/exchanges/typed-pages.ts` — the pages agents typed into a chat, and one block of a message by its number.
 - `apps/server/src/domain/exchanges/command-files.ts` — the files of a job's commands, as records for `chat-files.ts`.
 - `apps/server/src/domain/exchanges/chat-files.ts` — those records as files, each once; only paths of the maker's own folder, no secret ones.
-- `apps/server/src/domain/exchanges/step-ins.ts` — the person's message that came too late for the last turn of the work: found, and given to the lead as a turn.
+- `apps/server/src/domain/exchanges/step-ins.ts` — what a turn has read of the person's messages; one that no turn was made for (Score before RT.U3-17) goes to the lead.
+- `apps/server/src/domain/exchanges/asked-together.ts` — several agents asked in one turn: when all have ended, and the one turn that tells the asker.
+- `apps/server/src/domain/exchanges/who-works.ts` — whether work is going on in a job, and who takes a message there without a lead.
 - `apps/server/src/domain/exchanges/job-state.ts` — derives a job's working or waiting-on-you state.
 - `apps/server/src/domain/exchanges/lead-decision.ts` — applies the room lead's decision on a budget pause.
 - `apps/server/src/domain/exchanges/exchange-answers.ts` — answers, reviews, hand-offs and questions between agents.
@@ -1727,6 +1736,10 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/triggers/trigger-calls.ts` — signed call verification, idempotency, budgets, job source and queue hand-off.
 - `apps/server/src/domain/triggers/close-when-answered.ts` — closes a trigger's job once the lead has answered and nothing is open (decision 187).
 - `apps/server/src/domain/triggers/trigger-work.ts` — a trigger call as a `WorkKind`.
+- `apps/server/src/domain/triggers/trigger-target.ts` — who gets a trigger's calls (an agent or a team), why nobody does now, and who may be chosen.
+- `apps/server/src/domain/triggers/waits.ts` — what became of a call that had to wait, by the id its app was given.
+- `apps/server/src/domain/triggers/work-state.ts` — how the work of a call is doing, for its app.
+- `apps/server/src/http/trigger-hooks.ts` — `/hooks`: an app's calls and its question about its work, signature and limits; the person's side is `http/triggers.ts`.
 - `apps/server/src/domain/workflows/planner.ts` — planner entry point and public facade.
 - `apps/server/src/domain/workflows/planner-context.ts` — planner pass loading, state/token primitives and run failure.
 - `apps/server/src/domain/workflows/planner-observe.ts` — executor-step observation and coding-hold handling.
@@ -1767,7 +1780,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
-- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
+- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
@@ -2050,7 +2063,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, split by feature (SQLite, SSE, agent tabs, Kanban projection, profile management).
 - `apps/server/test/hub/` — ingest test suites split by commit, listeners, snapshot, lifecycle, checkpoints, sync safety and projection order, plus their shared harness.
 - `apps/server/test/mcp/` — MCP integration tests split by tools, auth, management, lifecycle, removed profiles, content and limits.
-- `apps/server/test/triggers/` — webhook trigger tests split by delivery, validation, secrets, payload safety, report-back, limits and team routing; shared setup lives in `webhooks-helpers.ts`.
+- `apps/server/test/triggers/` — webhook trigger tests split by delivery, validation, secrets, payload safety, report-back, limits, team routing, one agent (`webhooks-one-agent.test.ts`) and the app's question (`webhooks-work-state.test.ts`); any order of calls, changes and leaving in `trigger-target.property.test.ts`; shared setup lives in `webhooks-helpers.ts`.
 
 ### Key files
 
@@ -2065,6 +2078,8 @@ likely to be the entry point for a change.
 - `apps/server/test/domain/endless-talk.property.test.ts` — agents that never finish: no turn limit, Stop, a limit set midway, bounded input.
 - `apps/server/test/domain/stop-reply.property.test.ts` — Stop on one reply, at any moment, in both kinds of rooms.
 - `apps/server/test/score/person-steps-in.property.test.ts` — a person who writes while two agents talk, at any moment and over a crash; `apps/server/test/domain/step-ins.test.ts` — the three cases that went wrong.
+- `apps/server/test/http/room-talk.property.test.ts` — the person writes at any moment of sends, ends, failures, Stops, retries, restarts and deletes (made-up clock); `room-talk.test.ts` by example; `room-talk-helpers.ts` a room whose agents work until the test ends them.
+- `apps/server/test/domain/asked-together.property.test.ts` — several asked in one turn: any order of ends, caps, Stop, a lead that is gone.
 - `apps/server/test/http/one-job-reopened.test.ts` — the next waiting call after a rewind, an unarchive or a hold, and every 30 seconds; a deleted chat.
 - `apps/server/test/knowledge/note-repeats.test.ts` — YAML names in a note's top that repeat without end.
 - `apps/server/test/domain/endless-mentions.property.test.ts` — the same in rooms that route by @mention.

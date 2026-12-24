@@ -20,12 +20,14 @@ import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
 import { reopenJob } from '../room/reopen-job.ts'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
+import { StartedBy } from '../room/StartedBy.tsx'
 import { roomChatMessagesQuery } from '../room/chat-page-queries.ts'
 import { changeCachedJob } from '../room/room-queries.ts'
 import type { SystemLine } from '../room/topic-divider.tsx'
 import { DirectBar } from './DirectHeader.tsx'
 import type { DirectChatProps } from './direct-chat-props.ts'
-import { currentChat } from './direct-model.ts'
+import { CallStrip } from './CallStrip.tsx'
+import { calledBy, currentChat, isCall } from './direct-model.ts'
 import { createDirectChat } from './direct-queries.ts'
 import { ReferenceChip, ShareMenu } from './direct-parts.tsx'
 import { useDirectTopicCommands } from './use-direct-topic-commands.ts'
@@ -172,6 +174,13 @@ export function LoadedDirect({
           That chat isn’t here any more.
         </p>
       )}
+      <CallStrip
+        roomId={room.id}
+        chats={chats}
+        agents={agents}
+        shown={picked?.id ?? null}
+        onShow={setChat}
+      />
       <RoomRequests roomId={room.id} jobs={chats} agents={agents} selectedJob="all" />
       {empty ? (
         <div className="stream">
@@ -186,6 +195,7 @@ export function LoadedDirect({
               onAsk={prefill}
             />
           )}
+          {picked && isCall(picked) && <StartedBy job={picked} />}
           <RoomMessageStream
             roomId={room.id}
             jobs={chats}
@@ -196,6 +206,8 @@ export function LoadedDirect({
             systemLines={systemLines}
             onSeeked={clearSeek}
             messageExtras={(message, { lastReply }) => {
+              const from = calledBy(message, chats)
+              if (from) return { from }
               if (message.author.kind !== 'agent' || message.streaming) return undefined
               if (message.id.startsWith('pending-')) return undefined
               const name = agentDisplayName(agent)

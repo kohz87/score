@@ -20,9 +20,10 @@ import {
   type WorkTerms,
 } from './kinds.ts'
 
-// Starting work (RT.R5-2): this text, in that chat, for that agent. A group chat gets a job of its own for it. A Direct
-// chat goes on in its one thread, so the agent remembers the last time; that thread also holds the person's talk, so such
-// work is known by its opening message (`message_runs.chain_id` of its turns), never by the job.
+// Starting work (RT.R5-2): this text, in that chat, for that agent. A group chat gets a job of its own for it. In a Direct
+// chat a schedule or a task goes on in its one thread, so the agent remembers the last time; that thread also holds the
+// person's talk, so such work is known by its opening message (`message_runs.chain_id` of its turns), never by the job. A
+// trigger's call is a job of its own there too (RT.U3-16): its text comes from outside and stays apart from that talk.
 
 export interface WorkCall extends WorkRef, WorkTerms {
   kind: WorkKindName
@@ -87,7 +88,7 @@ export function callRefusal(
   if (room.role !== 'direct' && room.routing !== 'exchanges')
     return no(409, 'conflict', 'Only rooms that route with exchanges hold several jobs.')
   // Written on the Direct chat's one thread, a cap would stop ordinary talk too.
-  if (room.role === 'direct' && call.spendCapUsd !== null)
+  if (room.role === 'direct' && call.kind !== 'trigger' && call.spendCapUsd !== null)
     return no(400, 'bad_request', 'A spending limit needs a group chat.')
   if (call.agentId !== null && !roomMembers(sqlite, call.roomId).includes(call.agentId))
     return no(409, 'conflict', 'This agent isn’t in that chat.')
@@ -108,7 +109,7 @@ export function callRefusal(
 }
 
 /**
- * Starts the call now; in a group chat the caller has checked that no job runs. Throws before it writes anything, so a
+ * Starts the call now; the caller has checked that no job it has to wait for runs. Throws before it writes anything, so a
  * caller may store the reason in the same transaction. The dispatcher is the caller's to start, after the commit.
  */
 export function startWork(
@@ -123,7 +124,10 @@ export function startWork(
   const { roomId } = call
   const room = workRoom(sqlite, roomId)
   const agentId = call.agentId ?? room.lead_agent_id
-  const job = room.role === 'direct' ? directThread(sqlite, roomId) : ownJob(sqlite, call, now)
+  const job =
+    room.role === 'direct' && call.kind !== 'trigger'
+      ? directThread(sqlite, roomId)
+      : ownJob(sqlite, call, now)
   const drafts = [...job.drafts]
   const messageId = randomUUID()
   drafts.push(

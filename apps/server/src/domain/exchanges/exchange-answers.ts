@@ -2,7 +2,9 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ExchangeAction } from '@score/contract'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
+import { redact } from '../../redact.ts'
 import { quote } from './agent-quote.ts'
+import { askedTogether } from './asked-together.ts'
 import { hold } from './budget.ts'
 import type { Give } from './give.ts'
 import {
@@ -33,6 +35,14 @@ export function answerExchange(
       // A nested question keeps this one open until its answer comes back.
       if (routing?.action === 'ask') return []
       const answer = marked?.action === 'reply' ? marked.text : reply
+      // Its asker waits for the others too (`tellAsker`).
+      if (askedTogether(sqlite, exchange.id).length > 1)
+        return updateExchange(
+          sqlite,
+          exchange.id,
+          { state: 'done', outcome: 'answered', answer: redact(answer), told: 0 },
+          now,
+        )
       const parent = exchange.parent_id ? exchangeRow(sqlite, exchange.parent_id) : null
       const back = `${me} answered your question.\n\n${quote(me, answer)}`
       // The asker can't take it (retired, being removed): the answer waits for the person (§4.6).

@@ -103,6 +103,20 @@ test('remote mode: a webhook call needs no pairing; everything else about trigge
     (await app.inject({ url: `/api/triggers/${made.trigger.id}/secret`, headers: remote }))
       .statusCode,
   ).toBe(401)
+  // RT.U3-16: the app may also ask how its work is doing, signed as well; no other method gets there.
+  const path = `/hooks/${made.trigger.id}/work/${hook.json().jobId}`
+  const ask = (method: 'GET' | 'DELETE', signature: string) =>
+    app.inject({
+      ...{ method, url: path },
+      headers: {
+        ...{ host: 'score.lan:8741', 'webhook-id': 'ask', 'webhook-timestamp': String(at) },
+        'webhook-signature': signature,
+      },
+    })
+  const signed = signWebhook(made.secret, 'ask', at, `GET ${path}`)
+  expect((await ask('GET', signed)).json()).toEqual({ state: 'working' })
+  expect((await ask('GET', 'v1,bm8=')).statusCode).toBe(401)
+  expect((await ask('DELETE', signed)).statusCode).toBe(401)
   // Only POST to a trigger's exact path reaches the route; a GET is just an unknown app page (no data).
   expect(
     (await app.inject({ url: `/hooks/${made.trigger.id}`, headers: { host: 'score.lan:8741' } }))

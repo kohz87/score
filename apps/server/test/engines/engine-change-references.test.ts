@@ -152,7 +152,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   score_skill_agents: { agent_id: 'moves along' }, // rests while its engine takes no skills
   score_task_activity: { author: 'history only' },
   score_tasks: { assignee: 'checked', created_by: 'history only' },
-  score_tool_runs: { allowed_by: 'no agent' },
+  score_tool_runs: { allowed_by: 'no agent', args_digest: 'no agent' },
   session_cost_snapshots: { profile: 'hermes only' },
   session_successors: { agent_id: 'hermes only' },
   session_tool_calls: {
@@ -165,6 +165,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
   subagents: { profile: 'hermes only' },
   task_projections: { detail: 'hermes only' },
   tool_calls: { subagent: 'no agent' },
+  // Every engine a change can go to takes calls from outside; whether it can report back is asked when a report is sent.
+  triggers: { agent_id: 'moves along' },
   watch_frames: { agent_id: 'history only', payload: 'history only' },
   wf_commands: { payload_hash: 'no agent' },
   wf_gates: { payload: 'history only', payload_hash: 'no agent' },
@@ -215,7 +217,7 @@ test('every column with rows of Hermes agents only is sorted for a move from the
   expect(only.sort()).toEqual(Object.keys(FROM_HERMES).sort())
 })
 
-/** Tables without a column that could hold an agent. A trigger names a team room only, and that room's lead is checked. */
+/** Tables without a column that could hold an agent. */
 const NONE =
   `app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
@@ -226,7 +228,7 @@ const NONE =
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
   routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links sessions share_media task_rooms team_paused_briefs team_paused_tasks
-  team_rules team_state theme_swaps themes tool_results trigger_calls triggers wf_consumed wf_nodes wf_results wf_steps
+  team_rules team_state theme_swaps themes tool_results trigger_calls trigger_waits turn_messages wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)
 
 /** These two name their agent in `id`, as the projection does. */

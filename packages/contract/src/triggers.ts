@@ -1,13 +1,15 @@
 import { z } from 'zod'
 
 // Webhook triggers, job sources and report-back (PLAN 11.1d; docs/briefs/11.1d-sources.md, docs/briefs/11.0-bold.md §7).
-// An outside app calls `POST /hooks/<triggerId>` with a Standard Webhooks signature; a call starts a job in the team
-// room. Score holds only its own signing secret, never an app's credential: report-back is a constrained lead turn
+// An outside app calls `POST /hooks/<triggerId>` with a Standard Webhooks signature; a call starts a job in a team
+// room, or in one agent's own chat (RT.U3-16). Score holds only its own signing secret, never an app's credential: report-back is a constrained lead turn
 // that calls a tool of the lead's Hermes profile, confirmed by the bridge's record of that call.
 
 export const TRIGGER_LIMITS = {
   bodyBytes: 256 * 1024,
   callsPerMinute: 60,
+  /** RT.U3-16: how often an app may ask how its work is doing (`GET /hooks/:triggerId/work/:id`), counted apart from calls. */
+  asksPerMinute: 60,
   /** Standard Webhooks timestamp tolerance. */
   toleranceSeconds: 300,
   /** How long a `webhook-id` is remembered (idempotency). */
@@ -76,8 +78,12 @@ export const TriggerSchema = z.object({
   sample: z.unknown().nullable(),
   lastCalledAt: z.iso.datetime().nullable(),
   createdAt: z.iso.datetime(),
-  /** 3.6.0: the team room its jobs start in; null = the first (everyone) team room. */
+  /** 3.6.0: the team room its jobs start in; null = the first (everyone) team room, or `agentId` gets them. */
   teamRoomId: z.string().min(1).nullable().default(null),
+  /** RT.U3-16: the one agent that gets the calls, each as a job of its own in that agent's chat; null = a team does. */
+  agentId: z.string().min(1).nullable().default(null),
+  /** Why calls are refused now, in plain words: its team or agent is gone. Such a call never goes to someone else. */
+  problem: z.string().optional(),
   /**
    * 3.39.0 (decision 187): close the job when the lead has answered — the first turn that leaves the job waiting on
    * the person with nothing open (no hand-off, question or report-back) closes it, so the team's next call starts.
@@ -88,18 +94,32 @@ export const TriggerSchema = z.object({
 })
 export type Trigger = z.infer<typeof TriggerSchema>
 
-export const TriggerCreateRequestSchema = z
+const TriggerFieldsSchema = z
   .object({
     name: z.string().trim().min(1).max(100),
     app: z.string().trim().min(1).max(100),
     mapping: TriggerMappingSchema,
     template: z.string().min(1).max(TRIGGER_LIMITS.templateChars),
     reportBack: ReportBackSchema,
+    /** At most one of the two holds an id. In a change, naming one clears the other. */
     teamRoomId: z.string().min(1).nullable().optional(),
+    agentId: z.string().min(1).nullable().optional(),
     closeWhenAnswered: z.boolean().optional(),
   })
   .strict()
-export const TriggerUpdateRequestSchema = TriggerCreateRequestSchema.partial().strict()
+const oneTarget = (value: { teamRoomId?: string | null; agentId?: string | null }) =>
+  !(value.teamRoomId && value.agentId)
+const ONE_TARGET = 'Choose one agent or one team, not both.'
+export const TriggerCreateRequestSchema = TriggerFieldsSchema.refine(oneTarget, ONE_TARGET)
+export const TriggerUpdateRequestSchema = TriggerFieldsSchema.partial()
+  .strict()
+  .refine(oneTarget, ONE_TARGET)
+/** `GET /hooks/:triggerId/work/:id`: how the work of one call is doing, and nothing about what it says. */
+export const TriggerWorkStateSchema = z.object({
+  /** `waiting`: for the person. `ended`: done, closed or skipped. */
+  state: z.enum(['queued', 'working', 'waiting', 'ended']),
+})
+export type TriggerWorkState = z.infer<typeof TriggerWorkStateSchema>
 /** The signing secret, shown in full on creation and on rotation, and again only to a paired browser. */
 export const TriggerSecretSchema = z.object({
   secret: z.string().regex(/^whsec_[A-Za-z0-9+/]+=*$/),

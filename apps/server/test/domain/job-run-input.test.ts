@@ -1,7 +1,7 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { jobRunInput } from '../../src/domain/exchanges/context.ts'
-import { MessageRunSchema } from '../../src/domain/message-runs.ts'
+import { MessageRunSchema, type MessageRun } from '../../src/domain/message-runs.ts'
 import {
   act,
   ask,
@@ -118,25 +118,48 @@ test('a Score agent is told of the tools it has, in the words of a Hermes agent,
   }
 })
 
-test('in a one-to-one chat a Score agent is told nothing about handing work on; the others keep their words', () => {
-  const { direct } = turns()
-  const all = (coding: boolean) => jobRunInput(db.sqlite, direct, { coding })
-  const inRoom = [all(false), all(true)]
-  db.sqlite.prepare("UPDATE rooms SET kind = 'direct'").run()
-  // Who else is in the room is not said there either; how to act is the rest.
-  for (const [i, coding] of [false, true].entries())
-    expect(all(coding)).toContain(
-      inRoom[i]!.split('\n').find((line) => line.startsWith('To route the work'))!,
-    )
+/** What nobody is told where there is nobody to hand work to. */
+const ROUTING = /score_|score-action|route the work|hand anything off|@name|handoff|routing/i
+const ENGINES = [{ coding: false }, { coding: true }, { coding: false, inProcess: true }] as const
+const toldOf = (turn: MessageRun, text: string, engine: (typeof ENGINES)[number]) => {
+  const input = `Please: ${text}`
+  const told = jobRunInput(db.sqlite, { ...turn, input }, engine)
+  expect(told.endsWith(`\n\n${input}`)).toBe(true)
+  return told.slice(0, told.length - input.length)
+}
+
+test('with nobody to hand work to, no agent is told of routing it (RT.U3-16)', () => {
+  const { direct, review } = turns()
+  for (const engine of ENGINES) expect(toldOf(direct, '', engine)).toMatch(ROUTING)
+  const alone = [
+    // The only one of its room.
+    () => db.sqlite.exec(`UPDATE rooms SET members = '["builder"]', lead_agent_id = 'builder'`),
+    // Everybody else is leaving, or gone.
+    () =>
+      db.sqlite.exec("UPDATE agent_lifecycle SET state = 'deleting' WHERE agent_id != 'builder'"),
+    // A one-to-one chat, whoever else its row names.
+    () => db.sqlite.exec("UPDATE rooms SET kind = 'direct'"),
+  ]
   fc.assert(
-    fc.property(fc.string(), (text) => {
-      const input = `Please: ${text}`
-      const told = jobRunInput(db.sqlite, { ...direct, input }, { coding: false, inProcess: true })
-      expect(told.endsWith(`\n\n${input}`)).toBe(true)
-      expect(told.slice(0, told.length - input.length)).not.toMatch(
-        /score_|route the work|hand anything off|@name|handoff|exchange/i,
-      )
-    }),
-    { numRuns: 40 },
+    fc.property(
+      fc.constantFrom(...alone),
+      fc.constantFrom(...ENGINES),
+      fc.string(),
+      (make, engine, text) => {
+        db.sqlite.exec('SAVEPOINT one')
+        try {
+          make()
+          expect(toldOf(direct, text, engine)).not.toMatch(ROUTING)
+        } finally {
+          db.sqlite.exec('ROLLBACK TO one; RELEASE one')
+        }
+      },
+    ),
+    { numRuns: 60 },
   )
+  // One that was handed the work still answers there, when all the others left meanwhile.
+  alone[1]!()
+  db.sqlite.exec("UPDATE agent_lifecycle SET state = 'ready' WHERE agent_id = 'reviewer'")
+  db.sqlite.exec("UPDATE agent_lifecycle SET state = 'deleting' WHERE agent_id = 'builder'")
+  for (const engine of ENGINES) expect(toldOf(review, '', engine)).toMatch(ROUTING)
 })

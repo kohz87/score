@@ -20,6 +20,8 @@ export function useFollowEnd(
   const [mounted, setMounted] = useState(0)
   const following = useRef(true)
   const shown = useRef(resetKey)
+  /** Where the stream stood when a link began to seek; null while none does. */
+  const soughtFrom = useRef<number | null>(null)
 
   useEffect(() => {
     const element = holder.current
@@ -27,6 +29,15 @@ export function useFollowEnd(
     if (shown.current !== resetKey) {
       shown.current = resetKey
       following.current = true
+    }
+    const atEnd = () =>
+      element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+    // The link let go in the same step in which it scrolled: no scroll event has said yet that the reader left the end.
+    if (paused) soughtFrom.current ??= element.scrollTop
+    else {
+      if (soughtFrom.current !== null && element.scrollTop !== soughtFrom.current)
+        following.current = atEnd()
+      soughtFrom.current = null
     }
     // The scroll event arrives a frame after the scroll, but the observer below runs in a microtask: a reader who just
     // scrolled up while a reply streams would be snapped back. So the position is compared at every snap, and wheel,
@@ -55,8 +66,7 @@ export function useFollowEnd(
       edited = box !== null && (was || box.contains(document.activeElement))
       if (edited || was) {
         // Closed again: whoever is at the end now is followed from here on.
-        following.current =
-          !edited && element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+        following.current = !edited && atEnd()
         remember()
         return
       }
@@ -66,9 +76,7 @@ export function useFollowEnd(
     }
     const onScroll = () => {
       if (movedUp()) following.current = false
-      else
-        following.current =
-          element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+      else following.current = atEnd()
       remember()
     }
     const onWheel = (event: WheelEvent) => {
@@ -89,8 +97,7 @@ export function useFollowEnd(
     const isHeld = (node: Node | null) =>
       !!(node instanceof Element ? node : node?.parentElement)?.closest('[data-held]')
     const stay = () => {
-      following.current =
-        element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+      following.current = atEnd()
       remember()
     }
     const isContent = (record: MutationRecord) => {

@@ -153,7 +153,9 @@ export async function say(joined: Joined, chat: Chat, text: string): Promise<str
     () =>
       rows(
         joined.server.db,
-        'SELECT run_id FROM message_runs WHERE parent_message_id = ? AND run_id IS NOT NULL',
+        // It may be read together with others that waited (RT.U3-17).
+        `SELECT t.run_id FROM message_runs t JOIN turn_messages g ON g.turn_id = t.turn_id
+         WHERE g.message_id = ? AND t.run_id IS NOT NULL`,
         message.id,
       )[0]?.['run_id'] as string | undefined,
   )

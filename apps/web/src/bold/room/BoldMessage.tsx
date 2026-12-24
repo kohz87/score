@@ -148,6 +148,7 @@ export function BoldMessage({
   replyGroup,
   editor,
   extraActions,
+  from,
   readOnly = false,
   children,
 }: {
@@ -171,6 +172,8 @@ export function BoldMessage({
   editor?: ReactNode
   /** Extra buttons at the end of the action row (a one-to-one's Share to the team room). */
   extraActions?: ReactNode
+  /** The app that wrote it, for the call of a trigger: not the person's own words, so theirs to neither claim nor edit. */
+  from?: string | undefined
   /** The chat of an agent that left: only Copy and Save to Library stay. */
   readOnly?: boolean
   /** Extra rows that belong to the message (the one-to-one's share menu). */
@@ -202,8 +205,8 @@ export function BoldMessage({
     [],
   )
   const imported = message.id.startsWith('import:')
-  const mine = message.author.kind === 'you'
-  const author = authorName(message, agents)
+  const mine = message.author.kind === 'you' && from === undefined
+  const author = from ?? authorName(message, agents)
   const text = messageText(message)
   const finished = !message.streaming && !message.id.startsWith('pending-')
   const canSave = saveCandidates(message, author).length > 0
@@ -280,6 +283,7 @@ export function BoldMessage({
         agents={agents}
         bold={bold}
         locked={readOnly}
+        from={from}
         approvalPointerIds={approvalPointerIds}
         editor={editing ? editor : undefined}
         versionControl={
