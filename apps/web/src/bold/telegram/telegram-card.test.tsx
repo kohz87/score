@@ -16,7 +16,15 @@ const CODE = 'AbCdEfGhIjKlMnOpQrStUv'
 const SAM = { id: 4711, name: 'Sam' }
 const none: TelegramSetting = {
   ...{ bot: null, last4: null, keyLost: false, trouble: null, person: null, asks: null },
-  ...{ codeUntil: null, roomId: null, goesTo: null, chats: [], send: 'answers', approvals: false },
+  ...{
+    codeUntil: null,
+    bareStart: false,
+    roomId: null,
+    goesTo: null,
+    chats: [],
+    send: 'answers',
+    approvals: false,
+  },
   ...{ strangers: 0, queued: 0 },
 }
 const connected: TelegramSetting = {
@@ -88,13 +96,34 @@ test('the code is shown, who sent it is asked about with name and number, and on
     { name: 'Link this Telegram account' },
     { timeout: 4000 },
   )
-  expect(ask.textContent).toContain('Sam, number 4711, sent the code')
+  expect(ask.textContent).toContain('Number 4711 sent the code, with the name “Sam”. Is this you?')
   const yes = within(ask).getByRole<HTMLButtonElement>('button', { name: 'Yes, that’s me' })
   expect(yes.disabled).toBe(true)
   type('Security password', 'made-up')
   fireEvent.click(yes)
   expect(await screen.findByText(/Nobody else can write to your agents there/)).toBeDefined()
   expect(last(server)?.body).toEqual({ userId: 4711, password: 'made-up' })
+})
+
+test('a name can’t pass itself off as a number', async () => {
+  const odd = { id: 6666, name: 'Sam, number 4711' }
+  open({ ...connected, asks: odd })
+  const ask = await screen.findByRole('form', { name: 'Link this Telegram account' })
+  expect(ask.textContent).toContain('Number 6666 sent the code, with the name “Sam, number 4711”.')
+  disposeRoomTest()
+  open({ ...connected, person: odd })
+  const line = await screen.findByText(/Nobody else can write/)
+  expect(line.textContent).toContain('Linked with number 6666, “Sam, number 4711”.')
+})
+
+test('Start without the link: the card says to use the link', async () => {
+  const words = /pressed Start without the link/
+  open({ ...connected, codeUntil: new Date(Date.now() + 600_000).toISOString(), bareStart: true })
+  expect(await screen.findByText(words)).toBeDefined()
+  disposeRoomTest()
+  open(connected)
+  await screen.findByRole('button', { name: 'Link my Telegram' })
+  expect(screen.queryByText(words)).toBeNull()
 })
 
 test('"Not me" says so to the server, and nobody is linked', async () => {

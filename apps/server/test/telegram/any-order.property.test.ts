@@ -81,8 +81,12 @@ async function play(world: World, steps: readonly Step[]) {
   let quietUntil = 0
   let faults: Fault[] = []
   const tooEarly: string[] = []
+  /** Questions that went there with the switch off. */
+  const leaked: string[] = []
   const times: number[] = []
-  telegram.before = ({ method }) => {
+  telegram.before = ({ method, params }) => {
+    const isCard = JSON.stringify(params['reply_markup'] ?? '').includes('Approve')
+    if (isCard && !world.bot?.approvals) leaked.push(String(params['text']))
     const sends = ['sendMessage', 'sendDocument', 'editMessageText'].includes(method)
     if (sends) {
       if (world.now < quietUntil) tooEarly.push(method)
@@ -223,7 +227,7 @@ async function play(world: World, steps: readonly Step[]) {
     }
   }
   faults = []
-  return { wrote, asks, tooEarly, epoch }
+  return { wrote, asks, tooEarly, leaked, epoch }
 }
 
 test('any order of what can happen', async () => {
@@ -244,10 +248,11 @@ test('any order of what can happen', async () => {
       fc.array(step, { minLength: 5, maxLength: 60 }),
       async (first, steps) => {
         const world = new World(db)
-        const { wrote, asks, tooEarly, epoch } = await play(world, [...first, ...steps])
+        const { wrote, asks, tooEarly, leaked, epoch } = await play(world, [...first, ...steps])
         await world.settle()
         // f) A second between two messages, and as long as Telegram asked for.
         expect(tooEarly).toEqual([])
+        expect(leaked).toEqual([])
         expect(world.errors).toEqual([])
         const posted = world.posted.map(({ text }) => text)
         // a) Only what the linked person wrote themselves, in their private chat, while they were linked.
@@ -306,18 +311,31 @@ test('an approval counts once, for the linked person, while the switch is on, ho
   const db = open()
   migrate(db, migrationDir)
   let pressed = 0
+  let lost = 0
   await fc.assert(
     fc.asyncProperty(fc.array(aboutQuestions, { minLength: 5, maxLength: 25 }), async (steps) => {
       const world = new World(db)
-      const { asks } = await play(world, [...LINK, ...steps.flat()])
+      const { asks, leaked } = await play(world, [...LINK, ...steps.flat()])
       await world.settle()
       expect(world.errors).toEqual([])
+      expect(leaked).toEqual([])
       for (const id of asks) {
         const all = world.decisions.get(id) ?? []
         expect(all.length).toBeLessThanOrEqual(1)
         // The message then says how it ended, and has no button any more. After a crash it may have come twice: the newest does.
         const card = world.telegram.sent.findLast(({ pre }) => pre === `rm -rf ${id}`)
         if (!card || all.length === 0) continue
+        // One exception: the process died before it knew the number of the message, and with the switch off no question may go
+        // there again to be written over. Its buttons stay, and do nothing (`decisions`, `errors`).
+        const did = steps.flat()
+        const isLost =
+          !world.db.sqlite
+            .prepare('SELECT 1 FROM telegram_outbox WHERE telegram_id = ?')
+            .get(card.id) &&
+          did.some((one) => one.do === 'killedTend') &&
+          did.some((one) => one.do === 'switch' && !one.on)
+        if (isLost) lost += 1
+        if (isLost) continue
         expect(card.buttons).toEqual([])
         const how = all[0] === 'deny' ? 'You didn’t allow this.' : 'You allowed this.'
         expect(card.text).toContain(how)
@@ -330,4 +348,5 @@ test('an approval counts once, for the linked person, while the switch is on, ho
     { numRuns: 800 },
   )
   expect(pressed).toBeGreaterThan(200)
+  expect(lost).toBeLessThan(5)
 }, 180_000)

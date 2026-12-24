@@ -3,16 +3,11 @@ import { HttpError } from '../../src/errors.ts'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { approvalView, readApprovalRow } from '../../src/domain/approval-store.ts'
 import { MADE_UP_BOT, MADE_UP_TOKEN, MadeUpTelegram } from '../../src/fake/telegram.ts'
+import type { ReadFile } from '../../src/telegram/files.ts'
 import { confirmLink, newCode, unlink } from '../../src/telegram/link.ts'
 import { createTelegramService, type TelegramService } from '../../src/telegram/service.ts'
-import {
-  botOf,
-  forgetBot,
-  saveBot,
-  setApprovals,
-  setRoom,
-  setTrouble,
-} from '../../src/telegram/store.ts'
+import { botOf, forgetBot, saveBot, setRoom, setTrouble } from '../../src/telegram/store.ts'
+import { switchApprovals } from '../../src/telegram/waiting.ts'
 
 // The bot's service over a real database and a made-up Telegram, with a clock that the test moves (RT.U5-2). What the chat
 // does with a message is made up too: every one is answered at once with "Answer to <text>".
@@ -28,11 +23,14 @@ export class World {
   now = T0
   readonly telegram = new MadeUpTelegram({ clock: () => this.now })
   service: TelegramService
-  readonly posted: { text: string; strangers: string }[] = []
+  readonly posted: { text: string; strangers: string; roomId: string; files: number }[] = []
+  readonly stopped: string[] = []
   readonly decisions = new Map<string, string[]>()
   /** Decisions that came from Telegram. */
   pressed = 0
   readonly errors: unknown[] = []
+  /** How a file of an answer is read. */
+  slowFile: ReadFile = async ({ name }) => `The file “${name}” is in Score.`
   readonly db: ScoreDb
   /** So many transactions of the service go through, and then the process is dead. */
   #left = Infinity
@@ -78,8 +76,8 @@ export class World {
       ingest: { onCommitted: () => () => undefined },
       media: { store: () => ({ mediaId: randomUUID(), contentType: 'text/plain', size: 1 }) },
       approvals: () => ({}),
-      readFile: async ({ name }) => `The file “${name}” is in Score.`,
-      stop: async () => undefined,
+      readFile: (file) => this.slowFile(file),
+      stop: async (_, id) => void this.stopped.push(id),
       onError: (error) => void this.errors.push(error),
       post: async (roomId, body, from) => {
         const message = db.tx((sqlite) => {
@@ -98,7 +96,10 @@ export class World {
           return message
         })
         // Only what was kept counts.
-        this.posted.push({ text: body.text, strangers: from.strangers ?? '' })
+        this.posted.push({
+          ...{ text: body.text, strangers: from.strangers ?? '', roomId },
+          files: body.attachments?.length ?? 0,
+        })
         return { message, routedTo: [AGENT], command: null }
       },
       decide: async ({ approvalId, choice }, also) => {
@@ -163,7 +164,7 @@ export class World {
     this.db.tx((sqlite) => setTrouble(sqlite, null))
   }
   approvalsOn(on: boolean): void {
-    this.db.tx((sqlite) => setApprovals(sqlite, on))
+    this.db.tx((sqlite) => switchApprovals(sqlite, on, this.iso()))
   }
 
   /** An agent asks whether it may run something. */
@@ -211,6 +212,32 @@ export class World {
     return view
   }
 
+  /** Another chat; answers with its id. */
+  room(id: string, name: string): string {
+    this.db.sqlite
+      .prepare(
+        `INSERT OR IGNORE INTO rooms (id, name, kind, lead_agent_id, members, created_at, updated_at) VALUES (?, ?, 'room', ?, '[]', ?, ?)`,
+      )
+      .run(id, name, AGENT, this.iso(), this.iso())
+    return id
+  }
+  /** A linked person, and the first words of the bot are there. */
+  async link(who: { id: number; name: string }): Promise<void> {
+    this.telegram.write(who, `/start ${this.code()}`)
+    await this.service.poll(0)
+    await this.confirm(who.id)
+    await this.settle()
+  }
+  /** `times` turns of the loop, a second each. What is fetched beside it goes on meanwhile. */
+  async go(times: number, ms = 1000): Promise<void> {
+    for (let i = 0; i < times; i += 1) {
+      await this.service.poll(0)
+      await this.service.tend()
+      await new Promise((resolve) => setImmediate(resolve))
+      this.now += ms
+    }
+  }
+
   /** Everything that can happen without anybody doing something more. */
   async settle(): Promise<void> {
     for (let round = 0; round < 400; round += 1) {
@@ -229,6 +256,7 @@ export class World {
               .get() !== undefined,
         )
       if (!busy) return
+      await new Promise((resolve) => setImmediate(resolve))
       this.now += Math.min(Math.max(wait ?? 0, 100), 5000)
     }
     throw new Error('It never comes to rest')

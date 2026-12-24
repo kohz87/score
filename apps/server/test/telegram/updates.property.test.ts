@@ -84,4 +84,30 @@ test('others’ words are never the person’s own', () => {
   expect(said(quote)).toMatchObject({ text: 'Hello', strangers: 'Theirs', passedOn: false })
   for (const kind of ['voice', 'sticker', 'poll', 'video', 'location', 'contact'])
     expect(said({ text: undefined, [kind]: {} }).unread).toBe(true)
+  // With words under it too: they are about something that the agent wouldn't get.
+  for (const kind of ['voice', 'video', 'audio', 'animation'])
+    expect(said({ text: undefined, caption: 'Look', [kind]: {} }).unread).toBe(true)
+  const file = { document: { file_id: 'f' } }
+  expect(said({ text: undefined, caption: 'Look', ...file }).unread).toBe(false)
+})
+
+test('a number that couldn’t be counted on from is broken', () => {
+  const last = Number.MAX_SAFE_INTEGER
+  expect(readUpdate({ update_id: last, message: plain })).toEqual({ id: null, what: 'broken' })
+  expect(readUpdate({ update_id: last - 1, message: plain }).id).toBe(last - 1)
+})
+
+test('a name shows what it is made of, or that there is none', () => {
+  const unseen = fc.constantFrom('\u3164', '\u2800', '\u200b', '\u202e', '\u00ad', '\ufe0f', '\u115f', '\u{e0041}', ' ', '\u00a0') // prettier-ignore
+  const named = (first: string) => {
+    const from = { ...plain.from, first_name: first }
+    const update = readUpdate({ update_id: 1, message: { ...plain, from } })
+    return 'name' in update ? update.name : null
+  }
+  fc.assert(
+    fc.property(fc.array(unseen, { maxLength: 12 }), fc.array(unseen), (before, after) => {
+      expect(named([...before, ...after].join(''))).toBe('No name')
+      expect(named([...before, 'Sam', ...after].join(''))).toBe('Sam')
+    }),
+  )
 })

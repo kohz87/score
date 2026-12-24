@@ -1,17 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { Approval } from '@score/contract'
 import { z } from 'zod'
-import { readAgent } from '../domain/agents.ts'
-import {
-  approvalView,
-  readApprovalRow,
-  type ApprovalReadOptions,
-} from '../domain/approval-store.ts'
+import type { ApprovalReadOptions } from '../domain/approval-store.ts'
 import { redact } from '../redact.ts'
-import { approvalMessage, decidedText } from './approval-text.ts'
+import { closeCards, openCards, putCard, readApproval, takeCardBack } from './cards.ts'
 import { FROM_TELEGRAM } from './chains.ts'
-import { makeButton, putOutbox, type Place } from './outbox.ts'
-import type { Bot } from './store.ts'
+import { chatName, nameOf } from './names.ts'
+import { putOutbox, type Place } from './outbox.ts'
+import { setApprovals, type Bot } from './store.ts'
 
 // What waits for the person, and what is done (RT.U5-2, 4 and 5). A line names the kind and the chat and nothing of what is
 // asked; only an approval may stand there whole, and only when the person turned that on.
@@ -29,7 +24,7 @@ const RowSchema = z.object({
 type Row = z.infer<typeof RowSchema>
 
 /** `?1`: since when. What waits in a chain that began in Telegram is always told, or its answer would just not come. */
-const WAITS = `
+export const WAITS = `
   SELECT x.id, x.what || ':' || x.id AS origin, x.agent_id, x.what, NULL AS title,
     t.room_id, t.job_id, t.turn_id IS NOT NULL AND ${FROM_TELEGRAM('t')} AS mine
   FROM (SELECT id, 'approval' AS what, profile AS agent_id, run_id, created_at FROM approvals
@@ -45,7 +40,8 @@ const WAITS = `
   UNION ALL
   SELECT id, 'code:' || id, NULL, 'code', NULL, NULL, NULL, 0 FROM code_asks WHERE state = 'open' AND created_at >= ?1
   UNION ALL
-  SELECT id, status || ':' || id || ':' || coalesce(completed_at, revision), assignee, status, title, room_id, NULL, 0
+  SELECT id, status || ':' || id || ':' || coalesce(completed_at, revision), assignee, status,
+    CASE status WHEN 'done' THEN title END, room_id, NULL, 0
   FROM score_tasks WHERE status IN ('blocked', 'done') AND updated_at >= ?1`
 
 const SAID: Record<Row['what'], (who: string) => string> = {
@@ -55,21 +51,6 @@ const SAID: Record<Row['what'], (who: string) => string> = {
   code: () => 'Code waits for your approval',
   blocked: (who) => `A task of ${who} waits for you`,
   done: (who) => `${who} is done with a task`,
-}
-
-const nameOf = (sqlite: DatabaseSync, agentId: string | null) =>
-  (agentId && (readAgent(sqlite, agentId)?.name ?? agentId)) || 'An agent'
-export function chatName(sqlite: DatabaseSync, roomId: string): string {
-  const row = z
-    .object({ name: z.string(), kind: z.string(), lead: z.string().nullable() })
-    .optional()
-    .parse(
-      sqlite
-        .prepare('SELECT name, kind, lead_agent_id AS lead FROM rooms WHERE id = ?')
-        .get(roomId),
-    )
-  if (!row) return 'a chat that is gone'
-  return row.kind === 'direct' && row.lead ? nameOf(sqlite, row.lead) : row.name
 }
 
 /** Whether this kind is to be told with this setting. Who answers approvals there gets them all. */
@@ -83,7 +64,7 @@ const wanted = (
 
 export const lineOf = (sqlite: DatabaseSync, row: Row): string => {
   const chat = row.room_id === null ? '' : ` in ${chatName(sqlite, row.room_id)}`
-  // The title of a task is no content of a call; the person or an agent gave it to be read in lists.
+  // Only of one that is done, which the person asked to hear of.
   const title = row.title === null ? '' : `: ${row.title}`
   return redact(`${SAID[row.what](nameOf(sqlite, row.agent_id))}${chat}${title}.`).slice(0, 1000)
 }
@@ -91,15 +72,10 @@ export const lineOf = (sqlite: DatabaseSync, row: Row): string => {
 export const waitingRows = (sqlite: DatabaseSync, since: string): Row[] =>
   z.array(RowSchema).parse(sqlite.prepare(WAITS).all(since))
 
-/** An approval as it stands now. */
-export function readApproval(
-  sqlite: DatabaseSync,
-  id: string,
-  options: ApprovalReadOptions,
-): Approval | null {
-  const row = readApprovalRow(sqlite, id)
-  return row?.visible ? approvalView(sqlite, row, options) : null
-}
+/** What stands in Telegram for something that can't be answered there. */
+export const plainLine = (sqlite: DatabaseSync, row: Row): string =>
+  // Doing the next thing after a task is a matter of Score's pages.
+  lineOf(sqlite, row) + (row.what === 'done' ? '' : ' Open Score to answer.')
 
 /** Puts what waits or is done, and wasn't told, into the outbox; and how a question that stands there ended. */
 export function lookForWaiting(
@@ -115,67 +91,27 @@ export function lookForWaiting(
     const place: Place | null =
       row.room_id === null ? null : { roomId: row.room_id, jobId: row.job_id }
     told = true
-    const approval = row.what === 'approval' ? readApproval(sqlite, row.id, options) : null
-    if (
-      approval &&
-      bot.approvals &&
-      approval.actionable &&
-      putCard(sqlite, bot, approval, place, at)
+    const approval = row.what === 'approval' && bot.approvals && readApproval(sqlite, row.id, options) // prettier-ignore
+    if (approval && approval.actionable && putCard(sqlite, bot, approval, place, at)) continue
+    putOutbox(
+      sqlite,
+      { origin: row.origin, body: { kind: 'text', text: plainLine(sqlite, row) }, place },
+      at,
     )
-      continue
-    // Doing it is a thing of Score's pages.
-    const more = row.what === 'done' ? '' : ' Open Score to answer.'
-    const body = { kind: 'text', text: lineOf(sqlite, row) + more } as const
-    putOutbox(sqlite, { origin: row.origin, body, place }, at)
   }
   return closeCards(sqlite, options, at) || told
 }
 
-function putCard(
-  sqlite: DatabaseSync,
-  bot: Bot,
-  approval: Approval,
-  place: Place | null,
-  at: string,
-): boolean {
-  const asked = approvalMessage(approval, nameOf(sqlite, approval.agentId))
-  if (!asked || !bot.person || approval.expiresAt === null) return false
-  const button = (choice: 'once' | 'deny') =>
-    makeButton(
-      sqlite,
-      {
-        ...{ userId: bot.person!.id, kind: 'approval', about: approval.id, choice },
-        ...{ digest: asked.digest, endsAt: approval.expiresAt! },
-      },
-      at,
-    )
-  const buttons = [
-    [{ text: 'Approve', data: button('once') }],
-    [{ text: 'Don’t', data: button('deny') }],
-  ]
-  const { text, entities } = asked
-  const body = { kind: 'card', approvalId: approval.id, text, entities, buttons } as const
-  putOutbox(sqlite, { origin: `approval:${approval.id}`, body, place }, at)
-  return true
-}
-
-/** Questions that stand in Telegram with buttons, and are decided by now, wherever that was. */
-function closeCards(sqlite: DatabaseSync, options: ApprovalReadOptions, at: string): boolean {
-  const cards = z.array(z.object({ n: z.number(), id: z.string() })).parse(
-    sqlite
-      .prepare(
-        `SELECT o.n, a.id FROM telegram_outbox o JOIN approvals a ON o.origin = 'approval:' || a.id
-         WHERE o.kind = 'card' AND o.state != 'dropped' AND a.phase != 'human_pending'
-           AND NOT EXISTS (SELECT 1 FROM telegram_outbox e WHERE e.origin = 'decided:' || a.id)`,
-      )
-      .all(),
-  )
-  for (const { n, id } of cards) {
-    const row = readApprovalRow(sqlite, id)
-    const approval = row && approvalView(sqlite, row, options)
-    const said = (approval && decidedText(approval)) ?? 'This is no longer waiting.'
-    const text = `${nameOf(sqlite, approval?.agentId ?? null)} asked for your approval. ${said}`
-    putOutbox(sqlite, { origin: `decided:${id}`, body: { kind: 'edit', n, text } }, at)
+/**
+ * Whether questions are answered there. Off means that no question stands there any more: a card that waits to be sent becomes
+ * the plain line, and one that was sent is written over with it, as far as Telegram lets that happen.
+ */
+export function switchApprovals(sqlite: DatabaseSync, on: boolean, now: string): void {
+  setApprovals(sqlite, on)
+  if (on) return
+  const waits = new Map(waitingRows(sqlite, '').map((row) => [row.origin, row]))
+  for (const card of openCards(sqlite)) {
+    const row = waits.get(card.origin)
+    takeCardBack(sqlite, card, row ? plainLine(sqlite, row) : 'This is answered in Score.', now)
   }
-  return cards.length > 0
 }

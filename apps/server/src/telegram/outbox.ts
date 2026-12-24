@@ -6,7 +6,7 @@ import { z } from 'zod'
 // `origin` names what it tells of.
 
 const Entity = z.object({
-  type: z.enum(['pre', 'bold']),
+  type: z.enum(['pre', 'code']),
   offset: z.number(),
   length: z.number(),
 })
@@ -18,8 +18,8 @@ const Text = z.object({
 })
 const BodySchema = z.discriminatedUnion('kind', [
   Text.extend({ kind: z.literal('text') }),
-  /** A question that waits for the person. */
-  Text.extend({ kind: z.literal('card'), approvalId: z.string() }),
+  /** A question that waits for the person, until then. */
+  Text.extend({ kind: z.literal('card'), until: z.string() }),
   /** Takes the place of what the card `n` says. */
   z.object({ kind: z.literal('edit'), n: z.number(), text: z.string() }),
   z.object({
@@ -53,15 +53,32 @@ export interface Place {
 /** Null: this was told before. `place`: where a reply to it goes. */
 export function putOutbox(
   sqlite: DatabaseSync,
-  { origin, body, place }: { origin: string; body: OutBody; place?: Place | null | undefined },
+  {
+    origin,
+    body,
+    place,
+    urgent = false,
+    after = null,
+  }: {
+    origin: string
+    body: OutBody
+    place?: Place | null | undefined
+    /** Before all that waits. */
+    urgent?: boolean
+    /** Of a file: the message it goes after. */
+    after?: number | null
+  },
   now: string,
 ): number | null {
   const row = sqlite
     .prepare(
-      `INSERT INTO telegram_outbox (origin, kind, body, room_id, job_id, created_at) VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT (origin) DO NOTHING RETURNING n`,
+      `INSERT INTO telegram_outbox (origin, kind, body, room_id, job_id, urgent, after, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (origin) DO NOTHING RETURNING n`,
     )
-    .get(origin, body.kind, JSON.stringify(body), place?.roomId ?? null, place?.jobId ?? null, now)
+    .get(
+      ...[origin, body.kind, JSON.stringify(body), place?.roomId ?? null, place?.jobId ?? null],
+      ...[urgent ? 1 : 0, after, now],
+    )
   return row === undefined ? null : z.object({ n: z.number() }).parse(row).n
 }
 /** It needs no message, and isn't looked at again. */
@@ -73,10 +90,16 @@ export function nothingToTell(sqlite: DatabaseSync, origin: string, now: string)
     )
     .run(origin, now)
 }
-export function nextOut(sqlite: DatabaseSync): OutRow | null {
-  const row = sqlite
-    .prepare("SELECT * FROM telegram_outbox WHERE state = 'waiting' ORDER BY n LIMIT 1")
-    .get()
+/** Words go one after the other. Files go beside them, each after the words it belongs to: a slow one holds up no answer. */
+export type Lane = 'words' | 'files'
+const NEXT: Record<Lane, string> = {
+  words: `SELECT * FROM telegram_outbox WHERE state = 'waiting' AND kind != 'file' ORDER BY urgent DESC, n LIMIT 1`,
+  // One that can't be sent lets the others pass.
+  files: `SELECT * FROM telegram_outbox f WHERE state = 'waiting' AND kind = 'file'
+    AND NOT EXISTS (SELECT 1 FROM telegram_outbox w WHERE w.n = f.after AND w.state = 'waiting') ORDER BY tries, n LIMIT 1`,
+}
+export function nextOut(sqlite: DatabaseSync, lane: Lane): OutRow | null {
+  const row = sqlite.prepare(NEXT[lane]).get()
   return row === undefined ? null : RowSchema.parse(row)
 }
 /** Its text isn't kept: it stands in Score. */
@@ -92,6 +115,13 @@ export const dropOut = (sqlite: DatabaseSync, n: number) =>
       "UPDATE telegram_outbox SET state = 'dropped', body = '{}' WHERE n = ? AND state = 'waiting'",
     )
     .run(n)
+/** What stands in its place now, while it still waits. */
+export function waitingBody(sqlite: DatabaseSync, n: number): OutBody | null {
+  const row = sqlite
+    .prepare("SELECT * FROM telegram_outbox WHERE n = ? AND state = 'waiting'")
+    .get(n)
+  return row === undefined ? null : RowSchema.parse(row).body
+}
 /** Something else takes its place in the line. */
 export const changeOut = (sqlite: DatabaseSync, n: number, body: OutBody) =>
   sqlite

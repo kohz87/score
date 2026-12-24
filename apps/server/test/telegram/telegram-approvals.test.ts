@@ -39,6 +39,8 @@ test('the switch takes the password, and shows the whole call with Approve and D
   await joined.api('PUT', `${ROOT}/approvals`, { on: true, password: PASSWORD })
   ask(joined)
   const card = await waits(joined)
+  // An agent's own chat has the agent's name.
+  expect(card.text.split('\n')[0]).toMatch(/^The \S+ needs you in its own chat · Command$/)
   expect(card.pre).toBe('rm -rf build')
   expect(card.buttons.map(({ text }) => text)).toEqual(['Approve', 'Don’t'])
   for (const { data } of card.buttons) expect(Buffer.byteLength(data)).toBeLessThanOrEqual(64)

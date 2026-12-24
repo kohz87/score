@@ -15,16 +15,17 @@ Pair the browser, set a security password, add a connection with a free model an
 
 **3. Connect and link.** Settings, Connections, Telegram.
 - A token with one letter changed: which sentence? Then the right one: the card shows the bot's name.
-- Link my Telegram, on the phone press Start. The card shows your name and number. Before the yes, write "one": it must never reach Score.
+- Link my Telegram. First press Start in the bot without the link: the card says to use the link. Then with it. The card shows your name and number. Before the yes, write "one": it must never reach Score.
 - Say yes. Choose the chat. From a second account (the owner's choice) and from a group with the bot: no answer, and the count goes up.
 
 **4. Back and forth.** Note how long each answer takes.
 - A question; one that makes a long answer with a table and links; `@name`; `/to`, `/stop` while it works, `/status`, `/other`.
-- A photo, three photos as one album, a PDF, a voice message, a sticker. A forwarded message alone, then one with your own words.
+- A photo, three photos as one album, a PDF, a voice message, a sticker, a video with words under it. While a big file goes up, write `/status`: it answers at once. A forwarded message alone, then one with your own words.
 - Change a message in Telegram: one line, and nothing changes in Score. Ask for a file to be made: it comes as a document.
 
 **5. Approvals.** Let the agent run something that asks. Off: one line without contents. Switch on: the whole question; compare it word for word
 with the card. Approve there; decide the next one in Score and look at the message; press the old button.
+Switch off while a question stands there: its text and buttons go. Is an address in a question a link there? It shouldn't be. `sudo` gets no buttons.
 
 **6. What we don't know.** Write down exactly what the card says and how long it takes:
 - the bot's token revoked at @BotFather (`/revoke`) while Score runs; a second Score with the same token at the same time;

@@ -25,10 +25,19 @@ export interface Context {
   direct: string
 }
 
+/** A simple command as the shell takes it apart. */
+export interface Simple {
+  words: readonly string[]
+  /** The place of the program, and of the wrappers before it. -1: Score sees no program. */
+  program: number
+  wrappers: readonly number[]
+}
+
 export interface Split {
   /** Every simple command: as written, and as `name words` where that differs. */
   parts: string[]
   contexts: Context[]
+  commands: readonly Simple[]
   /** The command, with the line breaks inside quotes as spaces. */
   text: string
   /** A person has to look: Score can't tell what this runs. */
@@ -42,6 +51,7 @@ const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/
 class Splitter implements Findings {
   readonly parts = new Set<string>()
   readonly contexts: Context[] = []
+  readonly commands: Simple[] = []
   broken = false
   tooComplex = false
   private count = 0
@@ -74,6 +84,8 @@ class Splitter implements Findings {
     // The words before `)` in a `case` are patterns.
     const wrappers: number[] = []
     const name = end === ')' ? -1 : this.nameAt(words, level, wrappers, command.compared === true)
+    if (words.length > 0)
+      this.commands.push({ words: words.map(({ value }) => value), program: name, wrappers })
     const program = name < 0 ? null : programOf(words[name]!.value)
     const named = program?.name ?? null
     const args = name < 0 ? [] : words.slice(name + 1)
@@ -245,6 +257,7 @@ export function split(command: string): Split {
   return {
     parts: [...splitter.parts],
     contexts: splitter.contexts,
+    commands: splitter.commands,
     text,
     tooComplex: splitter.tooComplex || splitter.broken,
     broken: splitter.broken,

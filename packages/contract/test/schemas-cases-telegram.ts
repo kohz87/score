@@ -4,7 +4,15 @@ import type * as contract from '../src/index.ts'
 const person = { id: 4711, name: 'Sam' }
 const setting = {
   ...{ bot: { username: 'example_bot', name: 'My Score' }, last4: '89ab', keyLost: false },
-  ...{ trouble: null, person, asks: null, codeUntil: null, roomId: 'garden', goesTo: 'garden' },
+  ...{
+    trouble: null,
+    person,
+    asks: null,
+    codeUntil: null,
+    bareStart: false,
+    roomId: 'garden',
+    goesTo: 'garden',
+  },
   chats: [{ roomId: 'garden', name: 'Garden', agent: false }],
   ...{ send: 'answers', approvals: false, strangers: 0, queued: 0 },
 }

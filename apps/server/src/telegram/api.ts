@@ -55,7 +55,7 @@ export interface Button {
 }
 /** `offset` and `length` in UTF-16 units, as a JS string counts. */
 export interface Entity {
-  type: 'pre' | 'bold'
+  type: 'pre' | 'code'
   offset: number
   length: number
 }

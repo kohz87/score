@@ -39,9 +39,12 @@ export interface Asked {
   path: string
   params: Record<string, unknown>
 }
-/** `status` with `body`, or a connection that breaks: before the answer, or after Telegram did what was asked. */
+/** `status` with `body`, or a connection that breaks (before the answer, or after Telegram did what was asked) or hangs. */
 export type Fault =
-  { status: number; body?: unknown; headers?: Record<string, string> } | 'refused' | 'lost'
+  | { status: number; body?: unknown; headers?: Record<string, string> }
+  | 'refused'
+  | 'lost'
+  | 'hangs'
 
 class Line extends Duplex {
   readonly remoteAddress = PUBLIC
@@ -167,6 +170,7 @@ export class MadeUpTelegram {
     this.asked.push(asked)
     const fault = this.before(asked)
     if (fault === 'refused') return null
+    if (fault === 'hangs') return new Promise<never>(() => undefined)
     if (fault && fault !== 'lost')
       return written(
         fault.status,
@@ -219,7 +223,8 @@ export class MadeUpTelegram {
 
   #keep(chat: number, text: string, params: Record<string, unknown>, file: string | null): Buffer {
     const id = this.#nextMessage++
-    const [pre] = (params['entities'] ?? []) as { type: string; offset: number; length: number }[]
+    const marks = (params['entities'] ?? []) as { type: string; offset: number; length: number }[]
+    const pre = marks.find(({ type }) => type === 'pre')
     const reply = params['reply_parameters'] as { message_id: number } | undefined
     this.sent.push({
       ...{ id, chat, text, file, edited: false, at: this.#clock() },

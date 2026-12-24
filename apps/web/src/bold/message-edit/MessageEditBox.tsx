@@ -18,7 +18,7 @@ import {
   useEdit,
   useWantsFocus,
 } from './edit-store.ts'
-import type { MessageEdit } from './edit-model.ts'
+import { hasStrangers, type MessageEdit } from './edit-model.ts'
 import { sendEdit, sendRewound } from './send-edit.ts'
 import { useEditInView } from './use-edit-in-view.ts'
 import './message-edit.css'
@@ -33,6 +33,7 @@ function effect(edit: MessageEdit, agents: AgentSummary[]): string {
     ? 'Replaces this message and hides everything after it.'
     : 'Replaces this message and all after it, and takes the agents back to before it.'
 }
+const KEPT = ' What you passed on in it stays as it is.'
 
 /** A person's own message as a text box in its place, with what goes with it: its attachments, the buttons, every question. */
 export function MessageEditBox({
@@ -170,7 +171,7 @@ export function MessageEditBox({
               ? 'Sending…'
               : lost
                 ? `This message was ${lost === 'removed' ? 'removed' : 'changed somewhere else'}. Your text is still here to copy.`
-                : `${names.length ? `To ${names.join(', ')}. ` : ''}${effect(edit, agents)}`}
+                : `${names.length ? `To ${names.join(', ')}. ` : ''}${effect(edit, agents)}${hasStrangers(edit.message) ? KEPT : ''}`}
           </p>
           <div className="bold-edit-buttons">
             {lost ? (

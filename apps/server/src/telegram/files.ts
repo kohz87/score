@@ -1,6 +1,6 @@
 import { ownPath } from '../domain/exchanges/chat-files.ts'
 import type { MediaStore } from '../media/store.ts'
-import { hasKeyBody, redact, withoutKnownSecrets } from '../redact.ts'
+import { redact, withoutKnownSecrets } from '../redact.ts'
 import type { AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { UPLOAD_MAX } from './api.ts'
 import type { OutBody } from './outbox.ts'
@@ -14,13 +14,14 @@ export type ReadFile = (file: FileBody) => Promise<{ name: string; bytes: Buffer
 const TYPES: Record<string, string> = {
   ...{ 'image/png': '.png', 'image/jpeg': '.jpg', 'image/gif': '.gif', 'image/webp': '.webp' },
 }
-/** In any file one of the keys Score knows; in a text also what only looks like one. */
+/** In any file one of the keys Score knows; in a text also what the redactor takes for one, as everywhere in Score. */
 function holdsKey(bytes: Buffer): boolean {
   const raw = bytes.toString('latin1')
   if (withoutKnownSecrets(raw) !== raw) return true
   if (raw.includes('\0')) return false
   const text = bytes.toString('utf8')
-  return hasKeyBody(text) || redact(text) !== text
+  // Also line by line: in the whole, a line that ends with a colon hides the name of the key that stands under it.
+  return redact(text) !== text || text.split('\n').some((line) => redact(line) !== line)
 }
 
 export function fileReader({

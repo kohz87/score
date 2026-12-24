@@ -30,6 +30,7 @@ export function newCode(sqlite: DatabaseSync, now: number): { code: string; unti
 }
 
 /** Whether these words are the code, sent in its time. Then it is used up, whoever sent it. */
+export const isStart = (text: string): boolean => /^\/start(?:@\w+)?(?:\s|$)/.test(text)
 export function takeCode(
   sqlite: DatabaseSync,
   bot: Bot,

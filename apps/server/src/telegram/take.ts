@@ -1,12 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { withoutKnownSecrets } from '../redact.ts'
-import { takeCode } from './link.ts'
+import { commandOf } from './commands.ts'
+import { isStart, takeCode } from './link.ts'
 import { putOutbox } from './outbox.ts'
 import {
   botOf,
   countBroken,
   countStranger,
   putInbox,
+  setBareStart,
   setNext,
   setTrouble,
   takeOnce,
@@ -47,7 +49,10 @@ export function takeUpdate(sqlite: DatabaseSync, update: Update, now: number): v
     const text = what !== 'edited' && what.kind === 'message' ? what.text : ''
     const isCode =
       who !== null && !bot.person && takeCode(sqlite, bot, { id: who, name, text }, now)
-    if (!isCode) countStranger(sqlite)
+    if (isCode) return
+    // The bot stays silent; the card says that the link is what counts.
+    if (who !== null && !bot.person && isStart(text)) setBareStart(sqlite, at)
+    countStranger(sqlite)
     return
   }
   // They write again, so they don't block the bot any more.
@@ -59,8 +64,16 @@ export function takeUpdate(sqlite: DatabaseSync, update: Update, now: number): v
   }
   const sentAt = new Date(update.sentAt ?? now).toISOString()
   const kept = { userId: who, telegramId, what: withoutKeys(what), album: update.album, sentAt }
-  putInbox(sqlite, kept, at)
+  putInbox(sqlite, { kind: kindOf(what), ...kept }, at)
 }
+
+/** What stops work or only asks never waits for a message. /to keeps its place: it says where the next ones go. */
+const kindOf = (what: Incoming | Pressed) =>
+  what.kind === 'press'
+    ? 'press'
+    : ['stop', 'status'].includes(commandOf(what.text) ?? '')
+      ? 'control'
+      : 'message'
 
 /** A key that Score knows goes no further, whoever typed it there. */
 const withoutKeys = (what: Incoming | Pressed): Incoming | Pressed =>

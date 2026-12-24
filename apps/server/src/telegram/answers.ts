@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { readAgent } from '../domain/agents.ts'
 import { messageFromRow } from '../domain/rooms.ts'
 import { redact } from '../redact.ts'
-import { ANSWERS } from '../domain/turn-messages.ts'
+import { FIRST_TURNS, FROM_TELEGRAM } from './chains.ts'
 import { nothingToTell, putOutbox, type OutBody, type Place } from './outbox.ts'
 import { pieces } from './split.ts'
 
@@ -17,17 +17,17 @@ const RowSchema = z.object({
   direct: z.number(),
 })
 /** A reply is final when it is written and handed nothing on. */
-const FINAL = `
-  SELECT DISTINCT t.message_id, t.job_id, r.kind = 'direct' AS direct, t.created_at
-  FROM telegram_asked a
-  JOIN message_runs first ON first.room_id = a.room_id AND ${ANSWERS('first', 'a.message_id')}
-  JOIN message_runs t ON t.chain_id = first.chain_id
-  JOIN messages m ON m.id = t.message_id
-  JOIN rooms r ON r.id = t.room_id
-  WHERE t.state IN ('completed', 'failed') AND m.streaming = 0 AND m.deleted_at IS NULL AND t.rewound_at IS NULL
-    AND t.purpose IS NULL AND (t.created_at >= a.at OR t.turn_id = first.turn_id)
-    AND NOT EXISTS (SELECT 1 FROM message_runs next WHERE next.parent_message_id = t.message_id)
+export const FINAL = `
+  WITH first AS (${FIRST_TURNS})
+  SELECT DISTINCT t.message_id, t.job_id, room.kind = 'direct' AS direct, t.created_at
+  FROM first CROSS JOIN message_runs t ON t.chain_id = first.chain_id
+  CROSS JOIN messages m ON m.id = t.message_id
+  CROSS JOIN rooms room ON room.id = t.room_id
+  WHERE t.state IN ('completed', 'failed') AND t.rewound_at IS NULL
+    AND t.purpose IS NULL AND (t.created_at >= first.at OR t.turn_id = first.turn_id)
     AND NOT EXISTS (SELECT 1 FROM telegram_outbox o WHERE o.origin = 'answer:' || t.message_id)
+    AND NOT EXISTS (SELECT 1 FROM message_runs next WHERE next.parent_message_id = t.message_id)
+    AND m.streaming = 0 AND m.deleted_at IS NULL
   ORDER BY t.created_at, t.message_id LIMIT 20`
 
 /** Files a message brings along, at most; the rest is in Score. */
@@ -84,19 +84,21 @@ export function lookForAnswers(sqlite: DatabaseSync, now: string): boolean {
     const origin = `answer:${id}`
     const bodies: OutBody[] = [...texts.map((text) => ({ kind: 'text' as const, text })), ...files]
     if (bodies.length === 0) nothingToTell(sqlite, origin, now)
-    for (const [index, body] of bodies.entries())
-      putOutbox(sqlite, { origin: index === 0 ? origin : `${origin}:${index}`, body, place }, now)
+    let after: number | null = null
+    for (const [index, body] of bodies.entries()) {
+      const told = { origin: index === 0 ? origin : `${origin}:${index}`, body, place, after }
+      const n = putOutbox(sqlite, told, now)
+      if (body.kind === 'text') after = n
+    }
   }
   return rows.length > 0
 }
 
-/** Whether somebody works on what was asked from there: Telegram shows that they write. */
+/**
+ * Whether somebody works on what was asked from there: Telegram shows that they write. The index is named, because by the numbers
+ * nearly every turn has the same state, and SQLite then prefers to read them all.
+ */
+export const WORKING = `
+  SELECT 1 FROM message_runs t INDEXED BY message_runs_queue WHERE t.state = 'active' AND ${FROM_TELEGRAM('t', '?1')} LIMIT 1`
 export const isWorking = (sqlite: DatabaseSync, since: string): boolean =>
-  sqlite
-    .prepare(
-      `SELECT 1 FROM telegram_asked a
-       JOIN message_runs first ON first.room_id = a.room_id AND ${ANSWERS('first', 'a.message_id')}
-       JOIN message_runs t ON t.chain_id = first.chain_id
-       WHERE a.at > ? AND t.state = 'active' LIMIT 1`,
-    )
-    .get(since) !== undefined
+  sqlite.prepare(WORKING).get(since) !== undefined

@@ -3,7 +3,7 @@ import { TelegramSendSchema, type TelegramSend } from '@score/contract'
 import { z } from 'zod'
 import { IncomingSchema, PressedSchema, type Incoming, type Pressed } from './updates.ts'
 
-// The tables of the bot (0152): the bot and its link, and what came and waits. `outbox.ts` has what goes out.
+// The tables of the bot: the bot and its link, and what came and waits. `outbox.ts` has what goes out.
 
 const BotSchema = z
   .object({
@@ -24,6 +24,7 @@ const BotSchema = z
     asked_id: z.number().nullable(),
     asked_name: z.string().nullable(),
     asked_at: z.string().nullable(),
+    bare_start_at: z.string().nullable(),
     user_id: z.number().nullable(),
     user_name: z.string().nullable(),
     linked_at: z.string().nullable(),
@@ -41,6 +42,8 @@ const BotSchema = z
         : { id: row.asked_id, name: row.asked_name ?? '', at: row.asked_at! },
     person: row.user_id === null ? null : { id: row.user_id, name: row.user_name ?? '' },
     strangers: row.strangers,
+    /** Somebody pressed Start without the link, since the last code was made. */
+    bareStart: row.bare_start_at !== null,
   }))
 export type Bot = z.infer<typeof BotSchema>
 export type Trouble = NonNullable<Bot['trouble']>
@@ -85,17 +88,21 @@ export const setSend = (sqlite: DatabaseSync, send: TelegramSend, now: string) =
   set(sqlite, 'send_since = CASE send WHEN ? THEN send_since ELSE ? END, send = ?', send, now, send)
 export const setApprovals = (sqlite: DatabaseSync, on: boolean) =>
   set(sqlite, on ? 'may_decide = iif(user_id IS NULL, 0, 1)' : 'may_decide = 0')
+/** Never earlier than somebody else has set it: words and files go at the same time. */
 export const setQuiet = (sqlite: DatabaseSync, until: string) =>
-  set(sqlite, 'quiet_until = ?', until)
+  set(sqlite, "quiet_until = max(coalesce(quiet_until, ''), ?)", until)
 export const setNext = (sqlite: DatabaseSync, next: number, now: string) =>
   set(sqlite, 'next_update = ?, last_update_at = ?', next, now)
 export const countStranger = (sqlite: DatabaseSync) => set(sqlite, 'strangers = strangers + 1')
+export const setBareStart = (sqlite: DatabaseSync, now: string) =>
+  set(sqlite, 'bare_start_at = ?', now)
 export const countBroken = (sqlite: DatabaseSync) => set(sqlite, 'broken = broken + 1')
 
 export const setCode = (sqlite: DatabaseSync, hash: string, until: string) =>
   set(
     sqlite,
-    'code_hash = ?, code_until = ?, asked_id = NULL, asked_name = NULL, asked_at = NULL',
+    `code_hash = ?, code_until = ?, asked_id = NULL, asked_name = NULL, asked_at = NULL,
+     bare_start_at = NULL`,
     ...[hash, until],
   )
 /** The code goes with its first use. */
@@ -122,7 +129,7 @@ export const setPerson = (sqlite: DatabaseSync, now: string) =>
      asked_id = NULL, asked_name = NULL, asked_at = NULL`,
     ...[now, now],
   )
-/** With the link goes all that waited (triggers of 0152). */
+/** With the link goes all that waited (triggers of its migration). */
 export const clearPerson = (sqlite: DatabaseSync) =>
   set(
     sqlite,
@@ -148,6 +155,8 @@ const InboxSchema = z
     sent_at: z.string(),
     arrived_at: z.string(),
     state: z.enum(['new', 'asks', 'yes']),
+    room_id: z.string().nullable(),
+    job_id: z.string().nullable(),
     tries: z.number(),
     next_at: z.string().nullable(),
   })
@@ -156,6 +165,8 @@ const InboxSchema = z
     what: z.discriminatedUnion('kind', [IncomingSchema, PressedSchema]).parse(row.what),
     ...{ sentAt: Date.parse(row.sent_at), arrivedAt: Date.parse(row.arrived_at) },
     ...{ state: row.state, tries: row.tries },
+    /** The chat that "Still do this?" named. */
+    place: row.room_id === null ? null : { roomId: row.room_id, jobId: row.job_id },
     nextAt: row.next_at === null ? 0 : Date.parse(row.next_at),
   }))
 export type InboxRow = z.infer<typeof InboxSchema>
@@ -165,6 +176,7 @@ export type InboxPress = InboxRow & { what: Pressed }
 export function putInbox(
   sqlite: DatabaseSync,
   row: {
+    kind: 'press' | 'control' | 'message'
     userId: number
     telegramId: number
     what: Incoming | Pressed
@@ -175,15 +187,48 @@ export function putInbox(
 ): void {
   sqlite
     .prepare(
-      `INSERT INTO telegram_inbox (user_id, telegram_id, what, album, sent_at, arrived_at) VALUES (?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO telegram_inbox (kind, user_id, telegram_id, what, album, sent_at, arrived_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(row.userId, row.telegramId, JSON.stringify(row.what), row.album, row.sentAt, now)
+    .run(
+      ...[row.kind, row.userId, row.telegramId, JSON.stringify(row.what), row.album, row.sentAt],
+      now,
+    )
 }
-/** What waits, in the order it came. The first ones are enough: nothing overtakes them. */
-export const inbox = (sqlite: DatabaseSync): InboxRow[] =>
+// Each kind is read by itself (RT.U5-2, 4): a press, /stop and /status never wait for a message, and one that waits for the
+// person's yes, for its next try or for its files stands in nobody's way.
+const rowsOf = (sqlite: DatabaseSync, where: string, ...values: SQLInputValue[]): InboxRow[] =>
   z
     .array(InboxSchema)
-    .parse(sqlite.prepare('SELECT * FROM telegram_inbox ORDER BY n LIMIT 100').all())
+    .parse(sqlite.prepare(`SELECT * FROM telegram_inbox WHERE ${where}`).all(...values))
+export const nextPress = (sqlite: DatabaseSync): InboxPress | undefined =>
+  rowsOf(sqlite, "kind = 'press' ORDER BY n LIMIT 1")[0] as InboxPress | undefined
+export const nextControl = (sqlite: DatabaseSync): InboxMessage | undefined =>
+  rowsOf(sqlite, "kind = 'control' ORDER BY n LIMIT 1")[0] as InboxMessage | undefined
+/** The messages that can be dealt with now, but for the `busy` ones. The first ones are enough. */
+export const readyMessages = (
+  sqlite: DatabaseSync,
+  now: string,
+  busy: readonly number[],
+): InboxMessage[] =>
+  rowsOf(
+    sqlite,
+    `kind = 'message' AND state != 'asks' AND (next_at IS NULL OR next_at <= ?)
+       AND n NOT IN (SELECT value FROM json_each(?)) ORDER BY n LIMIT 100`,
+    ...[now, JSON.stringify(busy)],
+  ) as InboxMessage[]
+/** Everything from before `n` that no answer was asked for: what /stop takes away. */
+export const messagesBefore = (sqlite: DatabaseSync, n: number): InboxMessage[] =>
+  rowsOf(sqlite, "kind = 'message' AND state != 'asks' AND n < ? ORDER BY n", n) as InboxMessage[]
+/** When the next try of any message is due. */
+export function nextTry(sqlite: DatabaseSync, now: string): number | null {
+  const row = sqlite
+    .prepare("SELECT min(next_at) AS at FROM telegram_inbox WHERE state != 'asks' AND next_at > ?")
+    .get(now)
+  const { at } = z.object({ at: z.string().nullable() }).parse(row)
+  return at === null ? null : Date.parse(at)
+}
+export const stillThere = (sqlite: DatabaseSync, ns: readonly number[]): boolean =>
+  rowsOf(sqlite, 'n IN (SELECT value FROM json_each(?))', JSON.stringify(ns)).length === ns.length
 /** All of them, or none: false when one has gone (the link ended meanwhile). */
 export function dropInbox(sqlite: DatabaseSync, ns: readonly number[]): boolean {
   const { changes } = sqlite
@@ -200,6 +245,20 @@ export const setInboxState = (
     sqlite
       .prepare('UPDATE telegram_inbox SET state = ? WHERE n IN (SELECT value FROM json_each(?))')
       .run(state, JSON.stringify(ns)).changes,
+  ) === ns.length
+/** They wait for "Still do this?", which names this chat. */
+export const askInbox = (
+  sqlite: DatabaseSync,
+  ns: readonly number[],
+  { roomId, jobId }: { roomId: string; jobId: string | null },
+): boolean =>
+  setInboxState(sqlite, ns, 'asks') &&
+  Number(
+    sqlite
+      .prepare(
+        'UPDATE telegram_inbox SET room_id = ?, job_id = ? WHERE n IN (SELECT value FROM json_each(?))',
+      )
+      .run(roomId, jobId, JSON.stringify(ns)).changes,
   ) === ns.length
 export const retryInbox = (sqlite: DatabaseSync, ns: readonly number[], nextAt: string): void => {
   sqlite
@@ -229,9 +288,6 @@ export function tidyTelegram(sqlite: DatabaseSync, now: number): void {
   sqlite
     .prepare("DELETE FROM telegram_outbox WHERE state != 'waiting' AND created_at < ?")
     .run(before(KEEP.sent))
-  sqlite
-    .prepare("DELETE FROM telegram_inbox WHERE state = 'asks' AND arrived_at < ?")
-    .run(before(DAY_MS))
   sqlite.prepare('DELETE FROM telegram_buttons WHERE ends_at < ?').run(before(KEEP.sent))
   sqlite
     .prepare('UPDATE telegram_bot SET code_hash = NULL, code_until = NULL WHERE code_until < ?')

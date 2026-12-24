@@ -62,14 +62,19 @@ async function link(page: Page, shot: (name: string) => Promise<void> = async ()
   await card(page).getByRole('button', { name: 'Link my Telegram' }).click()
   const start = card(page).getByText(/^\/start /)
   await expect(start).toBeVisible()
+  // Start in the bot itself, without the link: the bot stays silent, the card helps.
+  await write(page, '/start')
+  await expect(card(page)).toContainText('pressed Start without the link', { timeout: 15_000 })
   await shot('code')
   await write(page, (await start.textContent())!)
   const ask = card(page).getByRole('form', { name: 'Link this Telegram account' })
-  await expect(ask).toContainText('Sam, number 4711', { timeout: 15_000 })
+  await expect(ask).toContainText('Number 4711 sent the code, with the name “Sam”', {
+    timeout: 15_000,
+  })
   await shot('is-it-you')
   await ask.getByLabel('Security password').fill(SCORE_PASSWORD)
   await ask.getByRole('button', { name: 'Yes, that’s me' }).click()
-  await expect(card(page)).toContainText('Linked with Sam, number 4711')
+  await expect(card(page)).toContainText('Linked with number 4711, “Sam”')
 }
 /** As if there had never been a bot. */
 async function without(page: Page) {
@@ -126,7 +131,7 @@ for (const { width, colorScheme } of looks)
     await card(page).getByLabel('Security password').fill(SCORE_PASSWORD)
     await card(page).getByRole('button', { name: 'Turn on' }).click()
     await expect(card(page)).toContainText('comes there whole')
-    await expect(card(page)).toContainText('1 message from others or from groups', {
+    await expect(card(page)).toContainText('2 messages from others or from groups', {
       timeout: 25_000,
     })
     await shot('6-linked')

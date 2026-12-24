@@ -27,6 +27,8 @@ export const TelegramSettingSchema = z.object({
   asks: TelegramPersonSchema.nullable(),
   /** Until when the last code counts; the code itself was in the answer that made it. */
   codeUntil: z.iso.datetime().nullable(),
+  /** While that code counts, somebody pressed Start without the link. The bot says nothing to them; the card does. */
+  bareStart: z.boolean(),
   /** The chat that was picked. */
   roomId: z.string().nullable(),
   /** Where a message goes now: the picked chat, else the main agent's. Null: nowhere yet. */

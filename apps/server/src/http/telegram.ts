@@ -22,11 +22,11 @@ import {
   forgetBot,
   queued,
   saveBot,
-  setApprovals,
   setRoom,
   setSend,
   setTrouble,
 } from '../telegram/store.ts'
+import { switchApprovals } from '../telegram/waiting.ts'
 import { chatsOf, goesTo } from '../telegram/where.ts'
 import { requestIdempotency } from './idempotency.ts'
 import { assertKey, keyDoor, type KeyDoorDeps } from './key-door.ts'
@@ -76,6 +76,7 @@ export function registerTelegramRoutes(
         person: bot?.person ?? null,
         asks: bot && !bot.person ? askedNow(askedOf(bot, at)) : null,
         codeUntil: (bot && codeOf(bot, at)?.until) ?? null,
+        bareStart: bot !== null && codeOf(bot, at) !== null && bot.bareStart,
         roomId: bot?.roomId ?? null,
         goesTo: bot && goesTo(sqlite, bot),
         chats: bot ? chatsOf(sqlite) : [],
@@ -138,7 +139,8 @@ export function registerTelegramRoutes(
     return setting()
   })
 
-  app.post(`${ROOT}/link`, mutation, async () => {
+  // Without a receipt: it would hold the code. Asked for twice, the first code just ends.
+  app.post(`${ROOT}/link`, { onRequest, preHandler: paired }, async () => {
     const { username } = connected()
     const { code, until } = db.tx((sqlite) => newCode(sqlite, clock()))
     service.changed()
@@ -150,7 +152,7 @@ export function registerTelegramRoutes(
     const { userId, password } = LinkTelegramRequestSchema.parse(request.body)
     await door.verifyPassword(request, password)
     // What they wrote before this yes is taken first, as a stranger's.
-    await asked(() => service.drain())
+    await asked(() => service.drain(), REFUSED_NOW)
     db.tx((sqlite) => confirmLink(sqlite, userId, clock()))
     service.changed()
     return setting()
@@ -172,7 +174,8 @@ export function registerTelegramRoutes(
     if (body.on) await door.verifyPassword(request, body.password)
     if (body.on && !connected().person)
       throw new HttpError(409, 'conflict', 'Link your Telegram account first.')
-    db.tx((sqlite) => setApprovals(sqlite, body.on))
+    db.tx((sqlite) => switchApprovals(sqlite, body.on, now()))
+    service.changed()
     return setting()
   })
 }
@@ -180,18 +183,20 @@ export function registerTelegramRoutes(
 const askedNow = (asked: { id: number; name: string } | null) =>
   asked && { id: asked.id, name: asked.name }
 
+/** For a token that worked before. Telegram doesn't promise which of the two its numbers mean. */
+const REFUSED_NOW =
+  'Telegram refuses what Score asks. Either another program reads this bot’s messages too, or the token isn’t valid any more.'
 /** What Telegram's answers mean for the person who waits for one. Its own words are not repeated. */
-async function asked<T>(ask: (signal: AbortSignal) => Promise<T>): Promise<T> {
+async function asked<T>(
+  ask: (signal: AbortSignal) => Promise<T>,
+  refused = 'Telegram refuses this token. Copy it again from @BotFather.',
+): Promise<T> {
   try {
     return await ask(AbortSignal.timeout(ASK_MS))
   } catch (error) {
     if (error instanceof HttpError) throw error
     if (error instanceof TelegramError && error.kind === 'refused')
-      throw new HttpError(
-        422,
-        'refused',
-        'Telegram refuses this token. Copy it again from @BotFather.',
-      )
+      throw new HttpError(422, 'refused', refused)
     throw new HttpError(503, 'unreached', 'Telegram can’t be reached now. Try again in a moment.')
   }
 }

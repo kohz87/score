@@ -25,6 +25,8 @@ export interface Bundle {
 
 const joins = (first: InboxMessage, last: InboxMessage, next: InboxMessage, size: number) =>
   next.state === first.state &&
+  // What was tried already is whole.
+  next.tries === first.tries &&
   ((next.album !== null && next.album === last.album) ||
     (first.what.text !== '' &&
       commandOf(first.what.text) === null &&
@@ -32,43 +34,58 @@ const joins = (first: InboxMessage, last: InboxMessage, next: InboxMessage, size
       next.sentAt - last.sentAt <= RIGHT_AFTER_MS &&
       size + next.what.strangers.length <= STRANGERS_MAX))
 
-/** The first message that waits, with all of its parts; or until when to wait for more of it. */
-export function nextBundle(
-  rows: readonly InboxMessage[],
-  now: number,
-): Bundle | { until: number } | null {
-  const waiting = rows.filter(({ state }) => state !== 'asks')
-  const [first] = waiting
-  if (!first) return null
-  if (first.nextAt > now) return { until: first.nextAt }
-  const parts = [first]
-  let size = first.what.strangers.length
-  for (const next of waiting.slice(1)) {
-    if (!joins(first, parts.at(-1)!, next, size)) break
-    size += next.what.strangers.length
-    parts.push(next)
-  }
-  const last = parts.at(-1)!
-  const settled = last.arrivedAt + SETTLE_MS
-  // A clock that was set back must not hold a message up.
-  const fresh = settled > now && last.arrivedAt <= now
-  if (commandOf(first.what.text) === null && last === waiting.at(-1) && fresh)
-    return { until: settled }
+const whole = (parts: InboxMessage[]): Bundle => {
   const texts = (of: 'text' | 'strangers') =>
     parts
       .map(({ what }) => what[of])
       .filter(Boolean)
       .join('\n\n')
-  const files = parts.flatMap(({ what }) => what.files)
   return {
     ...{ rows: parts, text: texts('text'), strangers: texts('strangers') },
-    files,
+    files: parts.flatMap(({ what }) => what.files),
     fromStrangers: parts.some(
       ({ what }) =>
         what.strangers !== '' || what.passedOn || what.files.some(({ photo }) => !photo),
     ),
     unread: parts.some(({ what }) => what.unread),
   }
+}
+
+/** The messages in these rows, each with all of its parts. */
+export function bundlesOf(rows: readonly InboxMessage[]): Bundle[] {
+  const all: InboxMessage[][] = []
+  let size = 0
+  for (const next of rows) {
+    const parts = all.at(-1)
+    if (parts && joins(parts[0]!, parts.at(-1)!, next, size)) {
+      parts.push(next)
+      size += next.what.strangers.length
+    } else {
+      all.push([next])
+      size = next.what.strangers.length
+    }
+  }
+  return all.map(whole)
+}
+
+/** The first message that can be dealt with; or until when to wait for more of the last one. */
+export function nextBundle(
+  rows: readonly InboxMessage[],
+  now: number,
+  /** Not now: the next one goes first. */
+  skip: (bundle: Bundle) => boolean = () => false,
+): Bundle | { until: number } | null {
+  const bundles = bundlesOf(rows)
+  for (const bundle of bundles) {
+    const last = bundle.rows.at(-1)!
+    const settled = last.arrivedAt + SETTLE_MS
+    // A clock that was set back must not hold a message up.
+    const fresh = settled > now && last.arrivedAt <= now
+    if (commandOf(bundle.rows[0]!.what.text) === null && last === rows.at(-1) && fresh)
+      return { until: settled }
+    if (!skip(bundle)) return bundle
+  }
+  return null
 }
 
 export const tooMany = ({ files }: Bundle) => files.length > MAX_ATTACHMENTS

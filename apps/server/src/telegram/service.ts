@@ -1,10 +1,14 @@
 import type { ApprovalReadOptions } from '../domain/approval-store.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import type { MediaStore } from '../media/store.ts'
 import type { PinnedDeps } from '../net/pinned-client.ts'
 import { isWorking, lookForAnswers } from './answers.ts'
 import { TelegramError, telegramOf, type Telegram, type TokenStore } from './api.ts'
 import { createBell } from './bell.ts'
+import { createDownloads } from './downloads.ts'
+import { giveUpOld } from './old.ts'
+import type { Lane } from './outbox.ts'
 import { listens, pollOnce, REFUSALS, stopAsking } from './poll.ts'
 import { pressOnce, type PressDeps } from './press.ts'
 import { sendOnce, type SendDeps } from './send.ts'
@@ -12,8 +16,8 @@ import { botOf, tidyTelegram, type Bot } from './store.ts'
 import { lookForWaiting } from './waiting.ts'
 import { workOnce, type WorkDeps } from './work.ts'
 
-// The bot at work (RT.U5-2): one loop fetches, one deals with what came, looks for answers and sends. Everything they know
-// stands in the database, so a restart goes on where the last one stopped.
+// The bot at work (RT.U5-2): one loop fetches, one deals with what came and looks for answers, and two send, words and files.
+// Everything they know stands in the database, so a restart goes on where the last one stopped.
 
 const LONG_POLL_S = 25
 const TYPING_MS = 4500
@@ -25,10 +29,13 @@ const BREATH_MS = 250
 const LOOK_MS = 15_000
 const TIDY_MS = 60 * 60_000
 const TROUBLE_MAX_MS = 60_000
+/** So many things in one go, before answers are looked for again. */
+const AT_ONCE = 20
 
 export interface TelegramDeps
   extends Omit<WorkDeps, 'onError'>, Omit<PressDeps, 'db' | 'clock'>, Pick<SendDeps, 'readFile'> {
   keys: TokenStore
+  media: Pick<MediaStore, 'store'>
   ingest: Pick<Ingest, 'onCommitted'>
   approvals: () => ApprovalReadOptions
   onError(this: void, error: unknown): void
@@ -43,7 +50,9 @@ export function createTelegramService(deps: TelegramDeps) {
   const { db, clock, keys, net, onError } = deps
   const closed = new AbortController()
   const toPoll = createBell()
-  const toTend = createBell()
+  const toDeal = createBell()
+  const toSend = { words: createBell(), files: createBell() }
+  const downloads = createDownloads(deps.media)
   let known: { sealed: string; telegram: Telegram | null } | undefined
   const refused = { poll: 0, send: 0 }
   let failures = 0
@@ -84,7 +93,7 @@ export function createTelegramService(deps: TelegramDeps) {
       const { came, moved } = await alone((signal) => pollOnce(deps, telegram, bot, waitS, signal))
       failures = 0
       refused.poll = 0
-      if (came > 0) toTend.ring()
+      if (came > 0) toDeal.ring()
       return came > 0 && !moved ? TROUBLE_MAX_MS : 0
     } catch (error) {
       if (closed.signal.aborted) return null
@@ -106,8 +115,11 @@ export function createTelegramService(deps: TelegramDeps) {
     }
   }
 
+  /** Only the little wheel on a button waits for these; what was decided stands already. */
+  const wheels = new Set<Promise<unknown>>()
+
   /** Deals with all that can be done now; answers with how long until there may be more. */
-  async function tend(): Promise<number | null> {
+  async function deal(): Promise<number | null> {
     const { signal } = closed
     const { bot, telegram } = now()
     awake = Boolean(bot?.person && telegram)
@@ -115,14 +127,27 @@ export function createTelegramService(deps: TelegramDeps) {
     const at = clock()
     if (at - tidiedAt > TIDY_MS || at < tidiedAt) {
       tidiedAt = at
-      db.tx((sqlite) => tidyTelegram(sqlite, at))
+      db.tx((sqlite) => {
+        tidyTelegram(sqlite, at)
+        giveUpOld(sqlite, new Date(at).toISOString())
+      })
     }
-    for (let press = await pressOnce(deps); press; press = await pressOnce(deps))
-      // Only the little wheel on the button waits for this; what was decided stands already.
-      await telegram.answerPress(press.pressId, press.said, signal).catch(() => undefined)
-    const until: number[] = [clock() + LOOK_MS]
-    const work = await workOnce(deps, telegram, signal)
-    if (typeof work === 'number') until.push(work)
+    let work: boolean | number = true
+    for (let i = 0; i < AT_ONCE && work === true && !signal.aborted; i += 1) {
+      // One that came meanwhile goes before the next message.
+      for (let press = await pressOnce(deps); press; press = await pressOnce(deps)) {
+        const wheel = telegram
+          .answerPress(press.pressId, press.said, signal)
+          .catch(() => undefined)
+          .finally(() => wheels.delete(wheel))
+        wheels.add(wheel)
+      }
+      work = await workOnce(deps, downloads, (bundle, place) => {
+        void downloads.bring(telegram, bundle, place, signal).then(() => {
+          if (!signal.aborted) toDeal.ring()
+        })
+      })
+    }
     db.tx((sqlite) => {
       const fresh = botOf(sqlite)
       if (!fresh?.person) return
@@ -130,20 +155,36 @@ export function createTelegramService(deps: TelegramDeps) {
       lookForWaiting(sqlite, fresh, { ...deps.approvals(), now: clock() })
       lookForAnswers(sqlite, new Date(clock()).toISOString())
     })
-    if (bot.trouble === null) {
-      const sent = await sendOnce(deps, telegram, signal)
-      if (sent === true) refused.send = 0
-      if (sent instanceof TelegramError) {
-        refused.send += 1
-        if (refused.send >= REFUSALS) {
-          refused.send = 0
-          await stopAsking(db, telegram, bot, sent, signal)
-        }
+    toSend.words.ring()
+    toSend.files.ring()
+    if (work === true) return 0
+    return Math.max(0, Math.min(clock() + LOOK_MS, work === false ? Infinity : work) - clock())
+  }
+
+  /** Sends what may go now; answers with how long to wait (null: until there is something). */
+  async function send(lane: Lane): Promise<number | null> {
+    const { signal } = closed
+    const { bot, telegram } = now()
+    if (!bot?.person || !telegram || bot.trouble !== null) return null
+    const sent = await sendOnce(deps, telegram, lane, signal)
+    if (sent === true) refused.send = 0
+    if (sent instanceof TelegramError) {
+      refused.send += 1
+      if (refused.send >= REFUSALS) {
+        refused.send = 0
+        await stopAsking(db, telegram, bot, sent, signal)
       }
-      if (sent !== false) until.push(typeof sent === 'number' ? sent : clock())
-      until.push(...(await showTyping(telegram, bot.person.id)))
     }
-    return Math.max(0, Math.min(...until, work === true ? 0 : Infinity) - clock())
+    const until = lane === 'words' ? await showTyping(telegram, bot.person.id) : []
+    if (sent !== false) until.push(typeof sent === 'number' ? sent : clock())
+    return until.length === 0 ? null : Math.max(0, Math.min(...until) - clock())
+  }
+
+  /** Every step once and one after the other, as the tests want it. */
+  async function tend(): Promise<number | null> {
+    const waits = [await deal(), await send('words'), await send('files')]
+    await Promise.all(wheels)
+    return waits.reduce((a, b) => (a === null ? b : b === null ? a : Math.min(a, b)))
   }
 
   async function showTyping(telegram: Telegram, chat: number): Promise<number[]> {
@@ -182,13 +223,19 @@ export function createTelegramService(deps: TelegramDeps) {
 
   let loops: Promise<unknown> | undefined
   const unlisten = deps.ingest.onCommitted(() => {
-    if (awake) toTend.ring()
+    if (awake) toDeal.ring()
   })
   return {
     poll,
     tend,
+    send,
     start(): void {
-      loops ??= Promise.all([loop(toPoll, poll, 0), loop(toTend, tend, BREATH_MS)])
+      loops ??= Promise.all([
+        loop(toPoll, poll, 0),
+        loop(toDeal, deal, BREATH_MS),
+        loop(toSend.words, () => send('words'), BREATH_MS),
+        loop(toSend.files, () => send('files'), BREATH_MS),
+      ])
     },
     async stop(): Promise<void> {
       unlisten()
@@ -200,7 +247,9 @@ export function createTelegramService(deps: TelegramDeps) {
       refused.poll = refused.send = failures = 0
       current.abort()
       toPoll.ring()
-      toTend.ring()
+      toDeal.ring()
+      toSend.words.ring()
+      toSend.files.ring()
     },
     /** Takes all that Telegram still has, so that nothing written before this moment counts for whoever is linked after it. */
     async drain(): Promise<void> {

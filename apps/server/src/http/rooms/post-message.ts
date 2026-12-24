@@ -5,6 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ServerCode } from '../../start-server-code.ts'
 import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
+import { markStrangers } from '../../domain/connector-sign-in/strangers.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
 import { freezeRef } from '../../domain/exchanges/sharing.ts'
 import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
@@ -41,6 +42,19 @@ export type PostMessageDeps = Omit<
   log: Pick<FastifyBaseLogger, 'info'>
 }
 
+/** What others said in a message of the person: the server keeps the mark, whatever the page sends back. */
+const strangersIn = (message: Message): string | undefined =>
+  message.parts
+    .flatMap((part) => (part.kind === 'text' && part.strangers ? [part.text] : []))
+    .join('\n\n') || undefined
+/** A page that was open before it knew the mark sends both back as one text. */
+function ownWords(text: string, others: string | undefined): string {
+  if (!others || !text.includes(others)) return text
+  const own = text.replace(others, () => '').trim()
+  if (own) return own
+  throw new HttpError(400, 'bad_request', 'Write what should be done with it.')
+}
+
 /** A message of the person: checked, stored, and given to the agents it is for. */
 export async function postMessage(
   deps: PostMessageDeps,
@@ -75,7 +89,9 @@ export async function postMessage(
     throw new HttpError(400, 'bad_request', 'A file of Code goes only to one agent’s own chat.')
   const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
   const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
-  const route = routeMessage(body.text, to, room, known, atWork?.agentId)
+  const others = from?.strangers ?? (original && strangersIn(original))
+  const text = ownWords(body.text, others)
+  const route = routeMessage(text, to, room, known, atWork?.agentId)
   let command: CommandResult | null = modelCommand(route.model)
   // `/model <alias>` names the model the alias stands for on each recipient (aliases belong to a profile).
   const typedModel = route.model ?? body.model
@@ -187,8 +203,8 @@ export async function postMessage(
         author: { kind: 'you' },
         to,
         parts: [
-          { kind: 'text', text: body.text, ...(from ? { via: from.via } : {}) },
-          ...(from?.strangers ? [{ kind: 'text' as const, text: from.strangers }] : []),
+          { kind: 'text', text, ...(from ? { via: from.via } : {}) },
+          ...(others ? [{ kind: 'text' as const, text: others, strangers: true as const }] : []),
           ...(seen ? [seen.part] : []),
           ...attached.parts,
           ...(body.refs ?? []).map((ref) => freezeRef(sqlite, ref.jobId, now)),
@@ -206,6 +222,7 @@ export async function postMessage(
       const drafts = storeMessage(sqlite, message, now)
       message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
       from?.also(sqlite, message, now)
+      if (others && message.jobId) markStrangers(sqlite, { kind: 'job', id: message.jobId })
       // In an exchanges room the agent the person addresses has the work (PLAN 11.1b). Without a name whoever has it keeps it.
       if (room.routing === 'exchanges' && message.jobId && holder) {
         const keeps = !route.named && whoWorks(sqlite, message.jobId)
@@ -231,7 +248,7 @@ export async function postMessage(
               hop: 0,
               input:
                 route.input +
-                (from?.strangers ? `\n\n${from.strangers}` : '') +
+                (others ? `\n\n${others}` : '') +
                 (seen?.note ?? '') +
                 (notes.get(agentId) ?? '') +
                 (agentId === planner ? teamNote + PLAN_FIRST_ADDENDUM : ''),
@@ -250,7 +267,7 @@ export async function postMessage(
             {
               id,
               roomId,
-              text: body.text,
+              text,
               tasks:
                 command?.kind === 'assign' ? [{ taskId: command.taskId, origin: 'assign' }] : [],
             },

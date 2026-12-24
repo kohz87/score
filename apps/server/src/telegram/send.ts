@@ -1,5 +1,6 @@
 import type { ScoreDb } from '../db/index.ts'
 import { TelegramError, type Telegram } from './api.ts'
+import { waitsFor } from './approval-text.ts'
 import type { ReadFile } from './files.ts'
 import {
   changeOut,
@@ -9,12 +10,15 @@ import {
   putOutbox,
   telegramIdOf,
   triedOut,
+  waitingBody,
+  type Lane,
   type OutRow,
 } from './outbox.ts'
 import { botOf, setQuiet } from './store.ts'
 
-// One message at a time goes to the chat, in the order they were written down (RT.U5-2 c, f). It is marked once Telegram has
-// taken it: a crash in between sends it twice, and never not at all.
+// What goes to the chat (RT.U5-2 c, f): words in the order they were written down, and files beside them, so that a slow one
+// holds up no answer. Both keep one second between any two. A message is marked once Telegram has taken it: a crash in between
+// sends it twice, and never not at all.
 
 /** Telegram's own advice for one chat. */
 export const PACE_MS = 1000
@@ -32,26 +36,40 @@ export interface SendDeps {
 const iso = (at: number) => new Date(at).toISOString()
 
 /**
- * Sends the first message that waits, when it may go now. A number: until when to wait; false: nothing waits; a `TelegramError`
+ * Sends the first one of a lane that waits, when it may go now. A number: until when to wait; false: nothing waits; a `TelegramError`
  * comes back when Telegram refused, so that whoever calls counts it.
  */
 export async function sendOnce(
   { db, clock, readFile }: SendDeps,
   telegram: Telegram,
+  lane: Lane,
   signal: AbortSignal,
 ): Promise<true | false | number | TelegramError> {
   const now = clock()
-  const { bot, row } = db.read((sqlite) => ({ bot: botOf(sqlite), row: nextOut(sqlite) }))
-  if (!bot?.person || !row) return false
-  const quiet = bot.quietUntil === null ? 0 : Date.parse(bot.quietUntil)
-  if (quiet > now) return quiet
-  // Written down before it is sent: a crash must not be a way to send faster.
-  db.tx((sqlite) => setQuiet(sqlite, iso(now + PACE_MS)))
+  const { person, row } = db.read((sqlite) => ({
+    person: botOf(sqlite)?.person,
+    row: nextOut(sqlite, lane),
+  }))
+  if (!person || !row) return false
+  // Written down before it is sent: a crash must not be a way to send faster, nor the other lane.
+  const quiet = db.tx((sqlite) => {
+    const { quietUntil } = botOf(sqlite)!
+    if (quietUntil !== null && Date.parse(quietUntil) > now) return Date.parse(quietUntil)
+    setQuiet(sqlite, iso(now + PACE_MS))
+    return null
+  })
+  if (quiet !== null) return quiet
   try {
-    const telegramId = await deliver({ db, readFile }, telegram, bot.person.id, row, signal)
+    const telegramId = await deliver({ db, clock, readFile }, telegram, person.id, row, signal)
     const at = clock()
     db.tx((sqlite) => {
+      // Approvals were switched off while the question was on its way: it is taken back.
+      const body = waitingBody(sqlite, row.n)
       markSent(sqlite, row.n, telegramId, iso(at))
+      if (row.body.kind === 'card' && body?.kind === 'text') {
+        const instead = { kind: 'edit', n: row.n, text: body.text } as const
+        putOutbox(sqlite, { origin: `off:${row.n}`, body: instead, urgent: true }, iso(at))
+      }
       setQuiet(sqlite, iso(at + PACE_MS))
     })
     return true
@@ -62,15 +80,19 @@ export async function sendOnce(
 }
 
 async function deliver(
-  { db, readFile }: Pick<SendDeps, 'db' | 'readFile'>,
+  { db, clock, readFile }: SendDeps,
   telegram: Telegram,
   chat: number,
   { body }: OutRow,
   signal: AbortSignal,
 ): Promise<number | null> {
   switch (body.kind) {
-    case 'text':
     case 'card': {
+      const { entities, buttons } = body
+      const text = `${body.text}\n${waitsFor(body.until, clock())}`
+      return telegram.send(chat, { text, entities, buttons }, signal)
+    }
+    case 'text': {
       const { text, entities, buttons, replyTo } = body
       return telegram.send(chat, { text, entities, buttons, replyTo }, signal)
     }

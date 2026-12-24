@@ -110,7 +110,7 @@ function ApprovalsSwitch({ on }: { on: boolean }) {
       </label>
       <p id={id} className="small muted">
         {on
-          ? 'Every question of an agent comes there whole, with Approve and Don’t. What doesn’t fit into one message or needs your password is answered in Score.'
+          ? 'A question of an agent comes there whole, with Approve and Don’t. What needs your password, doesn’t fit into one message or can’t be judged for sure is answered in Score.'
           : 'Off: Telegram only says that something waits, and nothing of what it is about.'}
       </p>
       {asking && !on && (

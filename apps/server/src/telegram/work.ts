@@ -1,34 +1,37 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../errors.ts'
-import type { MediaStore } from '../media/store.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { markStrangers, STRANGERS_SAID } from '../domain/connector-sign-in/strangers.ts'
 import type { postMessage } from '../http/rooms/post-message.ts'
-import { DOWNLOAD_MAX, TelegramError, type Telegram, type TextToSend } from './api.ts'
-import { nextBundle, tooMany, type Bundle } from './bundle.ts'
+import { DOWNLOAD_MAX, TelegramError, type TextToSend } from './api.ts'
+import { bundlesOf, nextBundle, tooMany, type Bundle } from './bundle.ts'
 import { answerCommand, commandOf, PICK_FIRST, runningIn } from './commands.ts'
-import { makeButton, putOutbox, type Place } from './outbox.ts'
+import type { Downloads, Fetched } from './downloads.ts'
+import { chatName } from './names.ts'
+import { askAgain } from './old.ts'
+import { putOutbox, type Place } from './outbox.ts'
 import {
   botOf,
   dropInbox,
-  inbox,
+  messagesBefore,
+  nextControl,
+  nextTry,
+  readyMessages,
   retryInbox,
-  setInboxState,
+  stillThere,
   type Bot,
   type InboxMessage,
 } from './store.ts'
-import { chatName } from './waiting.ts'
 import { placeFor } from './where.ts'
 
 // What the person wrote in Telegram becomes a message in Score (RT.U5-2, 3 and 6 to 8). A message leaves the inbox in the
 // transaction that stores what comes of it: after a crash it is either still there or was dealt with.
 
 const HOUR_MS = 60 * 60_000
-const DAY_MS = 24 * HOUR_MS
 const TRIES = 5
 const MESSAGE_MAX = 16_000
 
-export const UNREAD = 'Score can’t read that yet.'
+export const UNREAD = 'Score can’t read that yet. Nothing was started.'
 export const OWN_WORDS =
   'Write what should be done with it: as its caption, or in a message right before you forward it.'
 export const TOO_LATE =
@@ -36,7 +39,6 @@ export const TOO_LATE =
 
 export interface WorkDeps {
   db: ScoreDb
-  media: Pick<MediaStore, 'store'>
   clock: () => number
   post(
     roomId: string,
@@ -47,114 +49,124 @@ export interface WorkDeps {
   onError(error: unknown): void
 }
 
-/** The link ended while this was worked on: nothing of it counts. */
+/** The link ended, or /stop came, while this was worked on: nothing of it counts. */
 class Gone extends Error {}
 
+const nsOf = ({ rows }: Pick<Bundle, 'rows'>) => rows.map(({ n }) => n)
+/** One answer, and the message is dealt with. */
+function say(
+  { db, clock }: WorkDeps,
+  rows: readonly InboxMessage[],
+  message: TextToSend | ((sqlite: DatabaseSync) => TextToSend),
+  urgent = false,
+): void {
+  db.tx((sqlite) => {
+    const ns = nsOf({ rows: [...rows] })
+    if (!dropInbox(sqlite, ns)) return
+    const what = typeof message === 'function' ? message(sqlite) : message
+    const body = { kind: 'text', replyTo: rows[0]!.telegramId, ...what } as const
+    putOutbox(sqlite, { origin: `said:${ns[0]}`, body, urgent }, new Date(clock()).toISOString())
+  })
+}
+const isOld = ({ state, sentAt }: InboxMessage, now: number) =>
+  state === 'new' && now - sentAt > HOUR_MS
+
 /**
- * Deals with the message that has waited longest. True: look again at once; a number: look again then; false: nothing waits.
+ * Deals with one thing: /stop and /status first, then a message whose files are here, then the message that has waited longest
+ * and can go on. True: look again at once; a number: look again then; false: nothing waits.
  */
 export async function workOnce(
   deps: WorkDeps,
-  telegram: Telegram,
-  signal: AbortSignal,
+  downloads: Downloads,
+  /** Fetches the files of a message beside this. */
+  bring: (bundle: Bundle, place: Place) => void,
 ): Promise<boolean | number> {
   const { db, clock } = deps
   const now = clock()
-  const { bot, bundle } = db.read((sqlite) => ({
+  const at = new Date(now).toISOString()
+  const { bot, control } = db.read((sqlite) => ({
     bot: botOf(sqlite),
-    bundle: nextBundle(
-      inbox(sqlite).filter((row): row is InboxMessage => row.what.kind === 'message'),
-      now,
-    ),
+    control: nextControl(sqlite),
   }))
-  if (!bot?.person || !bundle) return false
-  if ('until' in bundle) return bundle.until
-  const [first] = bundle.rows
-  const ns = bundle.rows.map(({ n }) => n)
-  /** One answer, and the message is dealt with. */
-  const say = (message: TextToSend, place?: Place | null) =>
-    db.tx((sqlite) => {
-      if (!dropInbox(sqlite, ns)) return
-      const body = { kind: 'text', replyTo: first!.telegramId, ...message } as const
-      putOutbox(sqlite, { origin: `said:${ns[0]}`, body, place }, new Date(now).toISOString())
-    })
-  const old = first!.state === 'new' && now - first!.sentAt > HOUR_MS
-  const command = commandOf(bundle.text)
-  if (command !== null) {
-    if (old) return (say({ text: TOO_LATE }), true)
-    const answer = db.tx((sqlite) => answerCommand(sqlite, bot, command, now))
-    say(answer === 'stop' ? { text: await stopThere(deps, bot, first!) } : answer)
+  if (!bot?.person) return false
+  if (control) {
+    if (isOld(control, now)) say(deps, [control], { text: TOO_LATE }, true)
+    else if (commandOf(control.what.text) === 'stop') await stopThere(deps, bot, control, downloads)
+    else say(deps, [control], (sqlite) => answerCommand(sqlite, bot, 'status', now), true)
     return true
   }
-  if (bundle.unread) return (say({ text: UNREAD }), true)
-  if (bundle.text.trim() === '') return (say({ text: OWN_WORDS }), true)
-  if (tooMany(bundle))
-    return (say({ text: 'That is more than 10 files. Send fewer at once.' }), true)
-  const place = db.read((sqlite) => placeFor(sqlite, bot, first!.what.replyTo))
-  if (!place) return (say({ text: PICK_FIRST }), true)
-  if (old) return (askAgain(db, bot, first!, ns, place, now), true)
-  if (bundle.files.some(({ size }) => size !== null && size > DOWNLOAD_MAX))
-    return (say({ text: 'A file is over 20 MB. Telegram doesn’t give it to Score.' }), true)
-  try {
-    await toScore(deps, telegram, bundle, place, signal)
-  } catch (error) {
-    if (signal.aborted) throw error
-    if (error instanceof Gone) return true
-    const again = !(error instanceof HttpError) && !(error instanceof TelegramError && error.kind === 'refused') // prettier-ignore
-    if (again && first!.tries + 1 < TRIES) {
-      const wait = error instanceof TelegramError ? (error.retryAfterMs ?? 0) : 0
-      const nextAt = now + Math.max(wait, 2000 * 2 ** first!.tries)
-      db.tx((sqlite) => retryInbox(sqlite, ns, new Date(nextAt).toISOString()))
-      return nextAt
-    }
-    if (!(error instanceof HttpError) && !(error instanceof TelegramError)) deps.onError(error)
-    const why = error instanceof HttpError ? ` ${error.message}` : ''
-    say({ text: `Score couldn’t take this, so nothing was started.${why}`.slice(0, 1000) })
+  const fetched = downloads.next()
+  if (fetched) {
+    await finish(deps, fetched)
+    return true
   }
+  const { next, retryAt } = db.read((sqlite) => ({
+    next: nextBundle(
+      readyMessages(sqlite, at, downloads.busy()),
+      now,
+      ({ files }) => files.length > 0 && downloads.full(),
+    ),
+    retryAt: nextTry(sqlite, at),
+  }))
+  if (!next || 'until' in next) return Math.min(next?.until ?? Infinity, retryAt ?? Infinity)
+  const [first] = next.rows
+  const answer = (text: string) => (say(deps, next.rows, { text }), true)
+  const command = commandOf(next.text)
+  if (command !== null) {
+    if (isOld(first!, now)) return answer(TOO_LATE)
+    say(deps, next.rows, (sqlite) => answerCommand(sqlite, bot, command, now))
+    return true
+  }
+  if (next.unread) return answer(UNREAD)
+  if (next.text.trim() === '') return answer(OWN_WORDS)
+  if (tooMany(next)) return answer('That is more than 10 files. Send fewer at once.')
+  // After a yes it goes where the question said, whatever was picked since.
+  const place = first!.place ?? db.read((sqlite) => placeFor(sqlite, bot, first!.what.replyTo))
+  if (!place) return answer(PICK_FIRST)
+  if (next.files.some(({ size }) => size !== null && size > DOWNLOAD_MAX))
+    return answer('A file is over 20 MB. Telegram doesn’t give it to Score.')
+  if (isOld(first!, now)) {
+    db.tx((sqlite) => askAgain(sqlite, bot, next, place, now))
+    return true
+  }
+  if (next.files.length > 0) bring(next, place)
+  else await finish(deps, { bundle: next, place, files: [], error: null })
   return true
 }
 
-/** It came while Score was off: it is shown, and only a button starts it. */
-function askAgain(
-  db: ScoreDb,
-  bot: Bot,
-  first: InboxMessage,
-  ns: number[],
-  place: Place,
-  now: number,
-): void {
-  const at = new Date(now).toISOString()
-  db.tx((sqlite) => {
-    if (!setInboxState(sqlite, ns, 'asks')) return
-    const button = { userId: bot.person!.id, kind: 'old', about: JSON.stringify(ns) } as const
-    const endsAt = new Date(now + DAY_MS).toISOString()
-    const data = makeButton(sqlite, { ...button, choice: 'yes', endsAt }, at)
-    const words = first.what.text
-    const quote = words.length > 500 ? `${words.slice(0, 500).toWellFormed().trimEnd()}…` : words
-    const text = `You wrote this more than an hour ago, for ${chatName(sqlite, place.roomId)}:\n\n${quote}\n\nStill do this?`
-    const buttons = [[{ text: 'Yes, do it', data }]]
-    const body = { kind: 'text', text, buttons, replyTo: first.telegramId } as const
-    putOutbox(sqlite, { origin: `old:${ns[0]}`, body, place }, at)
-  })
+/** Its files are here, or can't be had: it goes to the chat, is tried again later, or a line says that nothing was started. */
+async function finish(deps: WorkDeps, { bundle, place, files, error }: Fetched): Promise<void> {
+  const { db, clock, onError } = deps
+  const [first] = bundle.rows
+  const ns = nsOf(bundle)
+  if (!db.read((sqlite) => stillThere(sqlite, ns))) return
+  try {
+    if (error !== null) throw error
+    await toScore(deps, bundle, place, files)
+  } catch (caught) {
+    if (caught instanceof Gone) return
+    const refused = caught instanceof TelegramError && caught.kind === 'refused'
+    if (!(caught instanceof HttpError) && !refused && first!.tries + 1 < TRIES) {
+      const wait = caught instanceof TelegramError ? (caught.retryAfterMs ?? 0) : 0
+      const nextAt = clock() + Math.max(wait, 2000 * 2 ** first!.tries)
+      db.tx((sqlite) => retryInbox(sqlite, ns, new Date(nextAt).toISOString()))
+      return
+    }
+    if (!(caught instanceof HttpError) && !(caught instanceof TelegramError)) onError(caught)
+    const why = caught instanceof HttpError ? ` ${caught.message}` : ''
+    const text = `Score couldn’t take this, so nothing was started.${why}`.slice(0, 1000)
+    say(deps, bundle.rows, { text })
+  }
 }
 
 async function toScore(
-  { db, media, clock, post }: WorkDeps,
-  telegram: Telegram,
+  { db, clock, post }: WorkDeps,
   bundle: Bundle,
   place: Place,
-  signal: AbortSignal,
+  attachments: Fetched['files'],
 ): Promise<void> {
   const [first] = bundle.rows
-  const attachments: { mediaId: string; name: string }[] = []
-  // All of them, or nothing is started: an agent would work on half of what was meant.
-  for (const { fileId, name, type } of bundle.files) {
-    const bytes = await telegram.download(fileId, signal)
-    const stored = media.store(bytes, type, name)
-    attachments.push({ mediaId: stored.mediaId, name: name.slice(0, 200) })
-  }
   const strangers = bundle.strangers && `${STRANGERS_SAID}\n\n${bundle.strangers}`
-  const at = new Date(clock()).toISOString()
   const { notices } = await post(
     place.roomId,
     {
@@ -166,8 +178,7 @@ async function toScore(
       via: 'telegram',
       ...(strangers ? { strangers } : {}),
       also(sqlite: DatabaseSync, { id, roomId, jobId }, now) {
-        const ns = bundle.rows.map(({ n }) => n)
-        if (!dropInbox(sqlite, ns)) throw new Gone('The link ended')
+        if (!dropInbox(sqlite, nsOf(bundle))) throw new Gone('It isn’t waiting any more')
         sqlite
           .prepare(
             'INSERT INTO telegram_asked (message_id, telegram_id, room_id, job_id, at) VALUES (?, ?, ?, ?, ?)',
@@ -180,24 +191,51 @@ async function toScore(
   if (notices?.length)
     db.tx((sqlite) => {
       const body = { kind: 'text', text: notices.join('\n').slice(0, 2000) } as const
+      const at = new Date(clock()).toISOString()
       if (botOf(sqlite)?.person)
         putOutbox(sqlite, { origin: `notices:${first!.n}`, body, place }, at)
     })
 }
 
-async function stopThere(deps: WorkDeps, bot: Bot, { what }: InboxMessage): Promise<string> {
+/** Ends what runs there, and takes away what the person wrote for that chat before and Score hasn't begun. */
+async function stopThere(
+  deps: WorkDeps,
+  bot: Bot,
+  control: InboxMessage,
+  downloads: Downloads,
+): Promise<void> {
   const { db, stop, onError } = deps
-  const place = db.read((sqlite) => placeFor(sqlite, bot, what.replyTo))
-  if (!place) return PICK_FIRST
+  const place = db.read((sqlite) => placeFor(sqlite, bot, control.what.replyTo))
+  if (!place) return say(deps, [control], { text: PICK_FIRST }, true)
   const running = db.read((sqlite) => runningIn(sqlite, place))
-  const chat = db.read((sqlite) => chatName(sqlite, place.roomId))
-  if (running.length === 0) return `Nothing runs in ${chat}.`
   const ends = await Promise.allSettled(
     running.map(({ room_id: roomId, message_id: messageId }) => stop(roomId, messageId)),
   )
   const failed = ends.flatMap((end) => (end.status === 'rejected' ? [end.reason as unknown] : []))
   for (const error of failed) if (!(error instanceof HttpError)) onError(error)
-  return failed.length === 0
-    ? `Stopped what ran in ${chat}.`
-    : `Not everything in ${chat} could be stopped. Look in Score.`
+  const words = (sqlite: DatabaseSync): TextToSend => {
+    const chat = chatName(sqlite, place.roomId)
+    const isThere = ({ rows: [first], text }: Bundle) => {
+      const to =
+        first!.place ?? downloads.placeOf(first!.n) ?? placeFor(sqlite, bot, first!.what.replyTo)
+      const same = to?.roomId === place.roomId && (place.jobId === null || to.jobId === place.jobId)
+      return same && commandOf(text) === null
+    }
+    const waiting = bundlesOf(messagesBefore(sqlite, control.n)).filter(isThere)
+    dropInbox(sqlite, waiting.flatMap(nsOf))
+    const begun =
+      failed.length > 0
+        ? `Not everything in ${chat} could be stopped. Look in Score.`
+        : running.length > 0
+          ? `Stopped what ran in ${chat}.`
+          : `Nothing runs in ${chat}.`
+    const notBegun =
+      waiting.length === 0
+        ? ''
+        : waiting.length === 1
+          ? ' 1 message that still waited for it wasn’t started.'
+          : ` ${waiting.length} messages that still waited for it weren’t started.`
+    return { text: begun + notBegun }
+  }
+  say(deps, [control], words, true)
 }

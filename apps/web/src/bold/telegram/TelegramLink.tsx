@@ -11,7 +11,7 @@ const at = (iso: string) =>
 
 /** Whose Telegram account it is: the link with the code, who sent it, and the person's yes. */
 export function TelegramLink({ setting }: { setting: TelegramSetting }) {
-  const { person, asks, codeUntil } = setting
+  const { person, asks, codeUntil, bareStart } = setting
   const client = useQueryClient()
   const { notMe } = useTelegramActions()
   /** Only here: the server keeps no more than its digest. */
@@ -36,7 +36,7 @@ export function TelegramLink({ setting }: { setting: TelegramSetting }) {
       <>
         <div className="row wrap">
           <p className="grow">
-            Linked with <b>{person.name}</b>, number {person.id}. Nobody else can write to your
+            Linked with number {person.id}, <b>“{person.name}”</b>. Nobody else can write to your
             agents there.
           </p>
           {!asking && (
@@ -74,7 +74,7 @@ export function TelegramLink({ setting }: { setting: TelegramSetting }) {
         onNo={() => notMe.mutate(undefined, { onSuccess: () => setCode(null) })}
       >
         <p role="status">
-          <b>{asks.name}</b>, number {asks.id}, sent the code. Is this you?
+          Number <b>{asks.id}</b> sent the code, with the name “{asks.name}”. Is this you?
         </p>
         <p className="small muted">
           Anybody can take any name in Telegram. If you didn’t send the code just now, it isn’t you.
@@ -90,6 +90,12 @@ export function TelegramLink({ setting }: { setting: TelegramSetting }) {
         <p>
           Nobody can write to your agents there yet. Link your own Telegram account: you send the
           bot a code, and then say here that it was you.
+        </p>
+      )}
+      {bareStart && (
+        <p role="status" data-key-tone="warn">
+          Somebody pressed Start without the link. Open the bot with the link from here, or send it
+          the whole line with the code.
         </p>
       )}
       {problem && <p role="alert">{problem}</p>}

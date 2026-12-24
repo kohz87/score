@@ -17,6 +17,7 @@ CREATE TABLE telegram_bot (
   -- The link: only the hash of the code is kept, and it goes with its first use.
   code_hash TEXT, code_until TEXT,
   asked_id INTEGER, asked_name TEXT, asked_at TEXT, -- who sent the code; nobody yet
+  bare_start_at TEXT, -- somebody pressed Start without the link: the card says so
   user_id INTEGER CHECK (user_id > 0), user_name TEXT, linked_at TEXT,
   strangers INTEGER NOT NULL DEFAULT 0 CHECK (strangers >= 0), -- messages of anybody else, and of groups: only counted
   broken INTEGER NOT NULL DEFAULT 0 CHECK (broken >= 0),
@@ -35,11 +36,14 @@ CREATE TABLE telegram_taken ( -- each update once, for as long as Telegram could
 CREATE TABLE telegram_inbox ( -- what the linked person sent and Score hasn't dealt with yet
   n INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL, telegram_id INTEGER NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'message' CHECK (kind IN ('press', 'control', 'message')), -- control: /stop and /status
   what TEXT NOT NULL CHECK (json_valid(what)),
   album TEXT, sent_at TEXT NOT NULL, arrived_at TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'asks', 'yes')), -- asks: "Still do this?" stands in Telegram
+  room_id TEXT, job_id TEXT, -- the chat that "Still do this?" named
   tries INTEGER NOT NULL DEFAULT 0, next_at TEXT
 ) STRICT;
+CREATE INDEX telegram_inbox_kind ON telegram_inbox(kind, n);
 
 CREATE TABLE telegram_asked ( -- the messages in Score that came from there: their answers go back
   message_id TEXT PRIMARY KEY, telegram_id INTEGER NOT NULL, room_id TEXT NOT NULL, job_id TEXT, at TEXT NOT NULL
@@ -51,12 +55,15 @@ CREATE TABLE telegram_outbox (
   kind TEXT NOT NULL CHECK (kind IN ('text', 'file', 'card', 'edit')),
   body TEXT NOT NULL CHECK (json_valid(body)), -- emptied once it is sent
   room_id TEXT, job_id TEXT, -- where a reply to it goes
+  urgent INTEGER NOT NULL DEFAULT 0 CHECK (urgent IN (0, 1)), -- goes before what waits: the answer to /stop
+  after INTEGER, -- a file goes after this message, and holds up no other
   state TEXT NOT NULL DEFAULT 'waiting' CHECK (state IN ('waiting', 'sent', 'dropped')),
   tries INTEGER NOT NULL DEFAULT 0,
   telegram_id INTEGER, created_at TEXT NOT NULL, sent_at TEXT,
   CHECK ((state = 'sent') = (sent_at IS NOT NULL))
 ) STRICT;
 CREATE INDEX telegram_outbox_waiting ON telegram_outbox(n) WHERE state = 'waiting';
+CREATE INDEX telegram_outbox_cards ON telegram_outbox(n) WHERE kind = 'card';
 CREATE INDEX telegram_outbox_telegram ON telegram_outbox(telegram_id) WHERE telegram_id IS NOT NULL;
 
 CREATE TABLE telegram_buttons ( -- a button carries the id only: all that it means is here
@@ -70,6 +77,12 @@ CREATE TABLE telegram_buttons ( -- a button carries the id only: all that it mea
   CHECK (kind != 'approval' OR choice IN ('once', 'deny'))
 ) STRICT;
 CREATE INDEX telegram_buttons_about ON telegram_buttons(kind, about);
+
+-- What the bot looks for after every stored change must not read every turn, task or hand-off there ever was.
+CREATE INDEX message_runs_parent ON message_runs(parent_message_id);
+CREATE INDEX message_runs_run ON message_runs(run_id) WHERE run_id IS NOT NULL;
+CREATE INDEX exchanges_waiting ON exchanges(updated_at) WHERE state IN ('paused_budget', 'waiting_on_you');
+CREATE INDEX score_tasks_told ON score_tasks(updated_at) WHERE status IN ('blocked', 'done');
 
 -- Only the linked person ever leads to anything (RT.U5-2 a), whatever the code does.
 CREATE TRIGGER telegram_inbox_linked BEFORE INSERT ON telegram_inbox

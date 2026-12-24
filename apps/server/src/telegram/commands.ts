@@ -3,7 +3,8 @@ import { z } from 'zod'
 import type { TextToSend } from './api.ts'
 import { makeButton, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
-import { chatName, lineOf, waitingRows } from './waiting.ts'
+import { chatName } from './names.ts'
+import { lineOf, waitingRows } from './waiting.ts'
 import { chatsOf, goesTo } from './where.ts'
 
 // What a message that begins with "/" does (RT.U5-2, 3). None of them reaches an agent, nor Score's own "/" commands.
@@ -36,19 +37,17 @@ export const runningIn = (sqlite: DatabaseSync, place: Place | null) =>
       .all(place?.roomId ?? null, place?.jobId ?? null),
   )
 
-/** The answer to a command that only reads or shows. `stop` is for whoever can stop. */
+/** The answer to a command; /stop is for whoever can stop. */
 export function answerCommand(
   sqlite: DatabaseSync,
   bot: Bot,
   command: string,
   now: number,
-): TextToSend | 'stop' {
+): TextToSend {
   switch (command) {
     case 'start':
     case 'help':
       return { text: HELP }
-    case 'stop':
-      return 'stop'
     case 'to':
       return pickList(sqlite, bot, now)
     case 'status':

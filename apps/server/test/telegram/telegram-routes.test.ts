@@ -96,6 +96,34 @@ test('a bot with a webhook is said to have one, and it is never removed', async 
   expect(there(joined).asked.some(({ method }) => /webhook/i.test(method) && method !== 'getWebhookInfo')).toBe(false) // prettier-ignore
 }, 30_000)
 
+test('the code is in no receipt, and Start without the link is said on the card', async () => {
+  const joined = await start()
+  await connect(joined)
+  const answer = await joined.request('POST', `${ROOT}/link`, undefined, 'same-key')
+  const { code } = JSON.parse(answer.body) as TelegramCode
+  expect(code.length).toBeGreaterThan(20)
+  for (const { name } of rowsOf(joined, "SELECT name FROM sqlite_master WHERE type = 'table'"))
+    expect(JSON.stringify(rowsOf(joined, `SELECT * FROM "${String(name)}"`)), String(name)).not.toContain(code) // prettier-ignore
+  expect(await setting(joined)).toMatchObject({ bareStart: false })
+  there(joined).write(ME, '/start')
+  await until(() => rowsOf(joined, 'SELECT 1 FROM telegram_bot WHERE strangers = 1')[0])
+  expect(await setting(joined)).toMatchObject({ bareStart: true, asks: null, person: null })
+  expect(there(joined).sent).toEqual([])
+})
+
+test('when another program reads the bot, the yes says so and doesn’t blame the token', async () => {
+  const joined = await start()
+  await connect(joined)
+  const { code } = await joined.api<TelegramCode>('POST', `${ROOT}/link`)
+  there(joined).write(ME, `/start ${code}`)
+  await until(() => rowsOf(joined, 'SELECT 1 FROM telegram_bot WHERE asked_id IS NOT NULL')[0])
+  there(joined).before = ({ method }) => (method === 'getUpdates' ? { status: 409 } : undefined)
+  const yes = { userId: ME.id, password: PASSWORD }
+  const { body } = await joined.request('POST', `${ROOT}/link/confirm`, yes)
+  expect(body).toContain('another program reads this bot’s messages')
+  expect(body).not.toContain('Copy it again')
+})
+
 test('a token that Telegram refuses isn’t kept, and one that is none isn’t sent', async () => {
   const joined = await start()
   there(joined).token = 'another'

@@ -44,7 +44,11 @@ const PressSchema = z.object({
   data: z.string().max(64),
 })
 const UpdateSchema = z.object({
-  update_id: z.int().nonnegative(),
+  // The number after it has to be one that can be stored and read again.
+  update_id: z
+    .int()
+    .nonnegative()
+    .max(Number.MAX_SAFE_INTEGER - 1),
   message: z.unknown().optional(),
   edited_message: z.unknown().optional(),
   callback_query: z.unknown().optional(),
@@ -92,7 +96,15 @@ export type Update =
   | { id: number | null; what: 'broken' }
 
 const nameOf = ({ first_name: first, last_name: last, username }: z.infer<typeof Person>) => {
-  const name = [first, last].filter(Boolean).join(' ').replace(/\p{C}/gu, '').trim().slice(0, 100)
+  // Letters without a look would leave an empty place where the name should be.
+  const name = [first, last]
+    .filter(Boolean)
+    .join(' ')
+    .replace(/[\p{C}\p{DI}\u2800]/gu, '')
+    .replace(/[\p{Z}\s]+/gu, ' ')
+    .trim()
+    .slice(0, 100)
+    .toWellFormed()
   return [name, username && `@${username}`].filter(Boolean).join(' ') || 'No name'
 }
 /** A private chat has the number of the person in it. A bot and a group are nobody. */
@@ -160,8 +172,11 @@ function incomingOf(message: RawMessage): Incoming {
     strangers: [message.quote?.text, passedOn ? words : ''].filter(Boolean).join('\n\n'),
     passedOn,
     files,
-    // An outside reply without a quote adds nothing that Score could read; the person's own words still count.
-    unread: words === '' && files.length === 0 && other === undefined,
+    // Only what Score has no eyes for comes with a caption and without a file it knows: a video, a voice message, music. An
+    // outside reply without a quote adds nothing that Score could read; the person's own words still count.
+    unread:
+      files.length === 0 &&
+      (message.caption !== undefined || (words === '' && other === undefined)),
     replyTo: message.reply_to_message?.message_id ?? null,
   }
 }

@@ -1,13 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Approval } from '@score/contract'
 import type { ScoreDb } from '../db/index.ts'
-import { readAgent } from '../domain/agents.ts'
 import type { decideApproval } from '../domain/approval-decision.ts'
 import { HttpError } from '../errors.ts'
-import { approvalMessage } from './approval-text.ts'
+import { askedNow } from './cards.ts'
 import { buttonOf, putOutbox, useButtons, type StoredButton } from './outbox.ts'
-import { botOf, dropInbox, inbox, setInboxState, setRoom, type InboxPress } from './store.ts'
-import { chatName } from './waiting.ts'
+import { botOf, dropInbox, nextPress, setInboxState, setRoom, type InboxPress } from './store.ts'
+import { chatName } from './names.ts'
 import { chatsOf } from './where.ts'
 
 // A press on a button of ours (RT.U5-2, 5). The button brings only an id; what it means, whose it is and until when is read
@@ -31,9 +30,7 @@ export async function pressOnce(
   deps: PressDeps,
 ): Promise<{ pressId: string; said: string } | null> {
   const { db, clock } = deps
-  const press = db.read((sqlite) =>
-    inbox(sqlite).find((row): row is InboxPress => row.what.kind === 'press'),
-  )
+  const press = db.read(nextPress)
   if (!press) return null
   const { pressId, data } = press.what
   const at = new Date(clock()).toISOString()
@@ -81,9 +78,7 @@ async function decided(
       if (Date.parse(fresh.endsAt) <= clock()) throw refuse(DECIDED)
       if (!bot.approvals) throw refuse(OFF)
       // Exactly the question that was shown: a word of it changed, and the answer isn't one to it.
-      const name = readAgent(sqlite, current.agentId)?.name ?? current.agentId
-      const shown = approvalMessage(current, name)
-      if (current.actionable && shown?.digest !== fresh.digest)
+      if (current.actionable && askedNow(sqlite, current)?.digest !== fresh.digest)
         throw refuse('The question has changed. Open Score to answer.')
       useButtons(sqlite, fresh, now)
     })

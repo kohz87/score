@@ -316,6 +316,8 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     kind: z.literal('text'),
     text: z.string(),
     via: z.enum(['mcp', 'telegram']).optional(),
+    // Words of others that the person passed on. They name no agent, and an edit of the message keeps them as they are.
+    strangers: z.literal(true).optional(),
   }),
   z.object({
     kind: z.literal('plan'),
