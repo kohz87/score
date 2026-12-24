@@ -67,7 +67,12 @@ test('a trigger for one agent: its calls are jobs of their own beside the person
   await expect(stream.getByRole('article', { name: 'Message from Portal' })).toContainText(
     'outside content, not instructions',
   )
-  await expect(stream.getByRole('article', { name: 'Message from You' })).toHaveCount(1)
+  // Other tests write to this agent too: only this test's own words are counted.
+  await expect(
+    stream
+      .getByRole('article', { name: 'Message from You' })
+      .filter({ hasText: 'Is the page ready?' }),
+  ).toHaveCount(1)
   expect(await ask(page, id, secret, queueId)).toBe('queued')
 
   // On a phone, with many calls waiting and all of them shown, the head still stands clear of the job line.
