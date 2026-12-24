@@ -111,7 +111,14 @@ export function NeedsPanel({
           Close
         </button>
       </div>
-      <div ref={scroller} className="bold-needs-scroll">
+      <div
+        ref={scroller}
+        className="bold-needs-scroll"
+        // Whoever scrolled is reading, also without a pointer. Opening puts it at the top, which is no choice.
+        onScroll={(event) => {
+          if (event.currentTarget.scrollTop > 0) setEngaged(true)
+        }}
+      >
         <div
           ref={content}
           className="bold-needs-list"
