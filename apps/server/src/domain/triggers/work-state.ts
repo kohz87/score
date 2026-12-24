@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { TriggerWorkState } from '@score/contract'
 import { z } from 'zod'
-import { FROM_TRIGGER_SQL } from '../work/lanes.ts'
+import { FROM_TRIGGER_SQL } from '../work/holds-line.ts'
 import { readWait } from './waits.ts'
 
 // How the work of one call is doing, for the app that sent it (RT.U3-16). Reads only, and says nothing about the content.

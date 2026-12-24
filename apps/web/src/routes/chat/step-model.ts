@@ -1,4 +1,5 @@
 import type { MessagePart } from '@score/contract'
+import { handOffWords, type NameOf } from './hand-off-words.ts'
 
 // RT.U1-2, RT.U1-37: pure model for the work in a reply. Its consecutive thoughts and steps read as one run under one line.
 
@@ -144,17 +145,27 @@ export function firstWords(text: string): string {
   return words.slice(0, WORDS_MAX)
 }
 
-const stepWords = (part: StepPart) =>
-  `${stepVerb(part.tool)} ${part.subagent?.description || part.args || part.tool}`
-    .replace(/\s+/g, ' ')
-    .slice(0, WORDS_MAX)
+/** A step in its two columns: what was done, and to what. */
+export function stepSays(part: StepPart, nameOf: NameOf): { verb: string; target: string } {
+  // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
+  return handOffWords(part, nameOf) ?? { verb: stepVerb(part.tool), target: part.args || part.tool }
+}
+
+function stepWords(part: StepPart, nameOf: NameOf) {
+  const { verb, target } = stepSays(part, nameOf)
+  return `${verb} ${part.subagent?.description || target}`.replace(/\s+/g, ' ').slice(0, WORDS_MAX)
+}
 
 /** What the agent is at in a run that goes on, in a few words. Null when Score can't tell: the cap left it out. */
-export function currentStep(parts: readonly MessagePart[], run: StepRun): string | null {
+export function currentStep(
+  parts: readonly MessagePart[],
+  run: StepRun,
+  nameOf: NameOf,
+): string | null {
   const members = run.members.map((index) => parts[index]!)
   const running = members.findLast((part) => part.kind === 'tool' && part.status === 'running')
-  if (running?.kind === 'tool') return stepWords(running)
+  if (running?.kind === 'tool') return stepWords(running, nameOf)
   if (run.cut) return null
   const last = members.at(-1)
-  return last?.kind === 'tool' ? stepWords(last) : 'Thinking…'
+  return last?.kind === 'tool' ? stepWords(last, nameOf) : 'Thinking…'
 }

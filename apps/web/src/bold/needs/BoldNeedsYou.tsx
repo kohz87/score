@@ -18,6 +18,7 @@ import { RoomFence } from '../room/RoomFenceCard.tsx'
 import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
 import { teamRoomsQuery } from '../room/room-queries.ts'
 import { BlockedTaskCard } from '../room/RoomTasks.tsx'
+import { WaitsBehind } from '../room/WaitsBehind.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
 import { NeedsAsks, useCodeNeeds } from './NeedsAsks.tsx'
 import { NO_CHAT, type NeedsSection } from './needs-model.ts'
@@ -92,6 +93,7 @@ function Section({
       {run ? ' in this run' : chat.to && section.closedRuns.length === 0 ? ' in this chat' : ''}
     </span>
   )
+  const behind = (card: string) => <WaitsBehind key={card} roomId={roomId} card={card} />
   return (
     <section className="bold-needs-section" aria-label={chat.name}>
       {run ? (
@@ -127,9 +129,15 @@ function Section({
           jobs={allJobs}
           selectedJob="all"
           agents={agents}
+          foot={behind}
         />
         <OneAtATime what="question">
-          <RoomQuestions questions={section.questions} jobs={allJobs} agents={agents} />
+          <RoomQuestions
+            questions={section.questions}
+            jobs={allJobs}
+            agents={agents}
+            foot={behind}
+          />
         </OneAtATime>
         {exchangeJobs.length > 0 && <RoomExchanges jobs={exchangeJobs} agents={agents} />}
         {reportBackWaiting(jobs).length > 0 && <RoomReportBacks roomId={roomId} jobs={jobs} />}

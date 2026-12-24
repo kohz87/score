@@ -775,7 +775,8 @@ default to no limit (decision 197); spendCapUsd? (> 0, ≤ 10000; default none);
 title }` (`JobRunningDetails`, the running one). Rooms that already held several keep them; nothing new starts there
     until none is active. Direct chats (their one-to-ones) are not limited. A run's job (`Job.recipe`) closes itself when
     its run ends (succeeded, failed, stopped, finished with unresolved). Any job that closes, finishes or is deleted
-    starts the oldest trigger call waiting for its room (§17).
+    starts the oldest trigger call waiting for its room (§17). A trigger's job that broke off gives way (RT.U3-18, §17): it is
+    still open, and does not count here.
   - **H** `POST /api/jobs/:jobId/end` `{}` → `Job` (`state: closed`): **Stop job**. Stops the job's run first (when it
     has a recipe run that hasn't ended), then stops its exchanges and turns as `…/stop` does and closes the job in the
     same transaction, even while that work is still settling (a closed job stays closed whatever settles in it).
@@ -2278,12 +2279,13 @@ Hook → domain mapping lives in `apps/server/src/hermes/translate.ts`; payload 
   signature, `404` unknown trigger, `410` deleted, `413` body > 256 KB, `415` not JSON, `429` > 60 calls/min per
   trigger (failed calls count per caller and trigger; calls to trigger ids that don't exist share one budget per
   address), `429 trigger_busy` when the trigger already has 10 open jobs or started 100 in the last 24 h
-  (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started),
+  (`TRIGGER_LIMITS.openJobs`, `jobsPerDay`; decision 121; calls waiting in the queue count as open and as started, a job that gave way (below) not as open),
   `503 not_ready` without a team room, `409 target_gone` when the agent or team of the trigger is gone (below). **3.28.0 (decision 164):** while the team room has a job running, or older calls
   still wait, a call is queued → `202 { ok: true; queued: true; queueId }` (a repeat answers the same `queueId`), and
   starts, oldest first, when that job ends. A repeat of a call the person skipped → `200 { ok: true; jobId: null }`.
   **S** `GET /api/rooms/:roomId/queue` → `RoomQueueResponse { asOfSeq; items: QueueItem[] }` (`QueueItem { id; roomId;
-title; source { app; ref; title; triggerId }; createdAt }`, oldest first); **H** `DELETE /api/rooms/:roomId/queue/:itemId`
+title; source { app; ref; title; triggerId }; createdAt }`, oldest first; `heldBy: string[]` (RT.U3-18, default `[]`): the ids of the open
+  approvals and questions of the job these calls wait for, so a card can say how many wait behind it); **H** `DELETE /api/rooms/:roomId/queue/:itemId`
   → `204` (Skip; `404` once it started or was skipped). Queue changes emit the room's `room.upserted`. A trigger's job starts
   with `spendCapUsd` = `TRIGGER_LIMITS.jobSpendCapUsd` ($5); the person can raise it on the job. A repeated `webhook-id` (24 h) answers with the same `jobId` and starts
   nothing. A call starts a job in the team room titled "<ref> · <title>", `Job.source { app; ref; title; link; triggerId;
@@ -2325,6 +2327,11 @@ mapping: { ref; title?; link?; details? } (dot paths); template; reportBack }` �
     is turned off, or its chat is archived; the team was deleted or is archived. A call then gets `409 target_gone` with that sentence and writes nothing; nobody else gets it.
     A paused agent takes calls: the job is there and its turn waits for Resume. One still being set up answers `409` until it is ready.
   - Calls that wait stay with the chat they were taken for when the trigger goes to someone else; those of an agent that left are let go of (`ended`).
+- **A call that broke off gives way (RT.U3-18).** A trigger's job keeps the next call of its line waiting until it ends, except when its
+  last turn failed, was interrupted or was stopped, or an exchange of it is paused (a spending cap, a turn that failed), and nothing of it runs, is
+  queued or asks. It then stays open, `waiting_on_you` with its Try again, and the next call starts; in a team room so may a job the person begins. An open
+  approval or question still holds the line, and so does a job that was answered and is open. Try again while a later call runs is queued behind
+  that call's turn. Several jobs of one trigger can therefore be open in one chat, at most one of them holding its line.
 - **Close when answered (3.39.0, decision 187).** `Trigger.closeWhenAnswered: boolean` (default `false`); create and
   update accept `closeWhenAnswered?: boolean`. When on, the trigger's job closes (`state: 'closed'`, as Close) as soon as a
   completed turn leaves it `waiting_on_you` with nothing open: no exchange that isn't done or stopped, no pending question,

@@ -1,9 +1,9 @@
-import { RoomQueueResponseSchema, type AgentSummary, type Job } from '@score/contract'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState, type ReactNode } from 'react'
+import type { AgentSummary, Job } from '@score/contract'
+import { useQueryClient } from '@tanstack/react-query'
+import { useState, type ReactNode } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
-import { useStream, useStreamQuery } from '../../data/query-client.ts'
+import { useStreamQuery } from '../../data/query-client.ts'
 import { useRun, orchestrationsQuery } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { agentDisplayName } from '../bold-agents.ts'
@@ -14,6 +14,7 @@ import { useStopJob } from './StopJob.tsx'
 import { recipeRun } from './thread-model.ts'
 import { jobDot } from './job-dot.ts'
 import { goToCard } from './needs-jump-dom.ts'
+import { roomQueueKey, useRoomQueue } from './room-queue.ts'
 import { useNeedsJump } from './use-needs-jump.ts'
 import { useJobSubagentRows } from '../subagents/subagent-queries.ts'
 import { subagentJobLine } from '../subagents/subagent-model.ts'
@@ -213,24 +214,7 @@ function JobBarBody({
 /** `fold`: only the first, with a button for the rest, where they are not what the chat is about (an agent's own chat). */
 export function NextUp({ roomId, fold = false }: { roomId: string; fold?: boolean }) {
   const queryClient = useQueryClient()
-  const stream = useStream()
-  const key = ['bold', 'room-queue', roomId]
-  const queue = useQuery({
-    queryKey: key,
-    queryFn: async ({ signal }) =>
-      RoomQueueResponseSchema.parse(
-        await apiFetch(`rooms/${encodeURIComponent(roomId)}/queue`, { signal }),
-      ).items,
-  })
-  // Queue changes are announced as the room's `room.upserted`; the list is read again then.
-  useEffect(
-    () =>
-      stream.subscribe((event) => {
-        if (event.type === 'room.upserted' && event.data.id === roomId)
-          void queryClient.invalidateQueries({ queryKey: ['bold', 'room-queue', roomId] })
-      }),
-    [queryClient, roomId, stream],
-  )
+  const queue = useRoomQueue(roomId)
   const [skipping, setSkipping] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   async function skip(itemId: string) {
@@ -245,11 +229,11 @@ export function NextUp({ roomId, fold = false }: { roomId: string; fold?: boolea
       setError('Couldn’t skip that. Try again.')
     } finally {
       setSkipping(null)
-      await queryClient.invalidateQueries({ queryKey: ['bold', 'room-queue', roomId] })
+      await queryClient.invalidateQueries({ queryKey: roomQueueKey(roomId) })
     }
   }
   const [unfolded, setUnfolded] = useState(false)
-  const items = queue.data ?? []
+  const items = queue?.items ?? []
   if (items.length === 0 && !error) return null
   const more = fold ? items.length - 1 : 0
   const lines = (more > 0 && !unfolded ? items.slice(0, 1) : items).map((item) => (

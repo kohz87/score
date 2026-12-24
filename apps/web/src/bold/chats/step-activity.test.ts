@@ -3,6 +3,8 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { activityRows, stepCount } from './step-activity.ts'
 
+const rowsOf = (messages: readonly Message[]) => activityRows(messages, (id) => id)
+
 function message(over: Partial<Message> & Pick<Message, 'id'>, parts: MessagePart[]): Message {
   return {
     roomId: 'r1',
@@ -21,7 +23,7 @@ function tool(over: Partial<Extract<MessagePart, { kind: 'tool' }>> = {}): Messa
 }
 
 test('rows: every tool call in message then part order, with its agent and verb', () => {
-  const rows = activityRows([
+  const rows = rowsOf([
     message({ id: 'm1' }, [
       { kind: 'text', text: 'hi' },
       tool({ tool: 'grep', args: 'needle' }),
@@ -45,13 +47,13 @@ test('the count of the tab is the number of rows, whatever the messages hold', (
   fc.assert(
     fc.property(fc.array(fc.array(part, { maxLength: 6 }), { maxLength: 6 }), (parts) => {
       const messages = parts.map((list, index) => message({ id: `m${index}` }, list))
-      expect(stepCount(messages)).toBe(activityRows(messages).length)
+      expect(stepCount(messages)).toBe(rowsOf(messages).length)
     }),
   )
 })
 
 test('a running call in a finished message reads ok; in a streaming one it stays running', () => {
-  const rows = activityRows([
+  const rows = rowsOf([
     message({ id: 'done', streaming: false }, [tool({ status: 'running' })]),
     message({ id: 'live', streaming: true }, [tool({ status: 'running' })]),
     message({ id: 'bad', streaming: false }, [tool({ status: 'error' })]),
@@ -60,7 +62,7 @@ test('a running call in a finished message reads ok; in a streaming one it stays
 })
 
 test('a message with no tool calls gives no rows', () => {
-  expect(activityRows([message({ id: 'm' }, [{ kind: 'text', text: 'only text' }])])).toEqual([])
+  expect(rowsOf([message({ id: 'm' }, [{ kind: 'text', text: 'only text' }])])).toEqual([])
 })
 
 test('property: keys are unique for messages with unique ids, whatever the part counts', () => {
@@ -76,7 +78,7 @@ test('property: keys are unique for messages with unique ids, whatever the part 
             Array.from({ length: counts[index] ?? 0 }, () => tool()),
           ),
         )
-        const rows = activityRows(messages)
+        const rows = rowsOf(messages)
         expect(new Set(rows.map((row) => row.key)).size).toBe(rows.length)
         expect(rows.length).toBe(
           counts.slice(0, messageIds.length).reduce((sum, count) => sum + count, 0),
