@@ -15,6 +15,7 @@ import {
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fakeCodexLogin } from './fake-codex-login.mjs'
+import { openAsks } from './fake-asks.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -140,11 +141,18 @@ if (runtime === 'codex' && process.env.CODEX_HOME && !process.env.SCORE_CODING_F
     )
   }
 }
+// RT.CC-11: `{"_ask":{…}}` puts the question to the server of --mcp-config, as the real program does, and waits.
+const asks = runtime === 'claude-code' ? openAsks(args) : null
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 process.on('SIGINT', () => process.exit(130))
 for (const line of lines) {
   const directive = JSON.parse(line.startsWith('{"_') ? line : '{}')
   if (directive._fixture) continue
+  if (directive._ask || directive._answer) {
+    for (const shown of await asks.step(directive))
+      process.stdout.write(`${JSON.stringify(shown)}\n`)
+    continue
+  }
   if (directive._sleep) await sleep(directive._sleep)
   else if (directive._hang) await sleep(600_000)
   // A tool the CLI started and left running (same process group), for this many ms.
@@ -167,3 +175,4 @@ for (const line of lines) {
         .replaceAll('{{RECEIVED}}', () => JSON.stringify(received || 'none').slice(1, -1))}\n`,
     )
 }
+await asks?.close()

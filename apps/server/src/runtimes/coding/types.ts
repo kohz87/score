@@ -120,6 +120,11 @@ export interface DriverRunOptions {
   /** Absolute file patterns off limits too (the CLIs' own login files). */
   denyFiles: readonly string[]
   /**
+   * More that the CLI must never write, for a driver that has rules of its own: what decides what it asks, and folders that no
+   * workspace may be in. Not part of the worker policy: it only takes something away.
+   */
+  denyWrites?: { folders: readonly string[]; settings: readonly string[] }
+  /**
    * An orchestration worker launch (7.7b §3): the driver adds the flags that turn off what the CLI would otherwise read
    * on its own (see `CodingDriver.worker`). Chat turns never set it.
    */
@@ -131,6 +136,8 @@ export interface DriverRunOptions {
   instructionsFile?: string | null
   /** A resumed session whose recorded system prompt must be rendered again so an edit (or a removal) applies. */
   refreshSystemPrompt?: boolean
+  /** The program's questions go to Score's bridge, which this MCP file names (RT.CC-11). Only at `workspace-write`. */
+  askConfig?: string | null
   /** 3.14.1 (decision 151): the advisor model on call (Claude Code's `--advisor`); null/absent = none. */
   advisorModel?: string | null
 }
@@ -170,6 +177,13 @@ export interface WorkerDeclaration {
 }
 export type HelpPhrase = string | readonly string[]
 
+/** How a program puts its permission questions to somebody (RT.CC-11), checked like `WorkerDeclaration.help`. */
+export interface AskDeclaration {
+  /** Tried with the real program. */
+  readonly versions: readonly string[]
+  readonly help: WorkerDeclaration['help']
+}
+
 export interface CodingDriver {
   readonly runtime: CodingRuntime
   readonly label: string
@@ -205,6 +219,8 @@ export interface CodingDriver {
   readonly resumeRefusal?: RegExp
   /** Present for the runtimes that can take orchestration steps (7.7b): Claude Code and Codex. */
   readonly worker?: WorkerDeclaration
+  /** Present when it can ask the person through Score; absent: what it may not do alone is refused. */
+  readonly asks?: AskDeclaration
   /**
    * How the owner's role and instructions reach the CLI (PLAN 8.8). `file`: the driver has a flag that takes a file.
    * Absent: no such flag, so Score puts the block in front of the first message of a session.

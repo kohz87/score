@@ -9,10 +9,12 @@ import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
+import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
 import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
 import { codingProjection } from '../../src/domain/orchestration/coding-checkpoint.ts'
 import { ExecutionJournal } from '../../src/domain/orchestration/journal.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
@@ -132,8 +134,11 @@ export async function boot(options: BootOptions = {}) {
     },
   }
   coding = new CodingRuntime(deps)
+  // The person's answers reach a program's questions through it (RT.CC-11).
+  const outbox = new ApprovalOutbox({ db, ingest, port: enginePort({ port, db, coding }) })
   app = awaitTurns(
     buildApp({
+      outbox,
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home }),
       logger: false,
       db,
@@ -144,6 +149,8 @@ export async function boot(options: BootOptions = {}) {
     }),
     ingest,
   )
+  app.addHook('onClose', () => outbox.stop())
+  await outbox.start()
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

@@ -1,0 +1,5 @@
+{"_fixture": "hand-made: the questions are shaped after 2.1.355 (RT.CC-11)"}
+{"type": "system", "subtype": "init", "session_id": "77777777-1111-4111-8111-111111111111", "model": "claude-sonnet-fixture", "cwd": "/work", "tools": ["Bash", "Read", "Write", "Edit"]}
+{"_ask": {"tool_name": "Bash", "input": {"command": "cat ~/.ssh/id_example", "description": "Reads a file"}, "tool_use_id": "toolu_k1"}}
+{"_answer": "toolu_k1", "allowed": [{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "It was allowed."}]}}], "refused": [{"type": "assistant", "message": {"role": "assistant", "content": [{"type": "text", "text": "It was not allowed."}]}}]}
+{"type": "result", "subtype": "success", "is_error": false, "result": "Done.", "session_id": "77777777-1111-4111-8111-111111111111", "total_cost_usd": 0.0123, "num_turns": 3, "usage": {"input_tokens": 1200, "output_tokens": 340}}

@@ -38,6 +38,8 @@ export interface TerminalInfo {
   group?: 'released' | 'unconfirmed'
   /** The eligible authoritative reply (7.7a §6): plans and hand-offs read only this. `null` = none; absent = legacy. */
   reply?: string | null
+  /** Score's own words under the reply of a turn that completed. */
+  notice?: string
   /**
    * An orchestration-owned run (7.7b §7): the complete eligible reply is also stored, up to 32 KiB, in the same
    * transaction as the terminal state, for the executor to take as the worker's result.

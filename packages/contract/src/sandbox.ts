@@ -70,4 +70,11 @@ export const SCORE_AGENT_APPROVAL_FIELDS = {
   sandbox: ApprovalPlaceSchema.optional(),
   grant: z.string().nullable().optional(),
   closedReason: ApprovalClosedReasonSchema.optional(),
+  /**
+   * Only where a coding program asks (RT.CC-11): it runs on this computer as the person, outside any sandbox. `name` is the
+   * program, `words` how the agent described the call, `hides` whether a key was taken out of `command`.
+   */
+  program: z
+    .object({ name: z.string().min(1), words: z.string().nullable(), hides: z.boolean() })
+    .optional(),
 }

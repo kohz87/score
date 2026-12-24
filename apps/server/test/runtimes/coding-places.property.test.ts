@@ -96,3 +96,59 @@ test('a turn that fails gives its place back', async () => {
   ).rejects.toThrow('no')
   await places.hold('claude-code', 'b', never, () => Promise.resolve())
 })
+
+// RT.CC-11
+test('turns that wait for the person hold all places but one at most, and twice the places is the end', async () => {
+  const act = fc.record({
+    kind: fc.constantFrom('come', 'come', 'end', 'ask', 'ask', 'answer'),
+    pick: fc.nat(20),
+  })
+  let beyond = 0
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(act, { maxLength: 50 }),
+      fc.constantFrom(1, 2, 3),
+      async (acts, limit) => {
+        const places = new CodingPlaces(() => limit)
+        const running = new Map<string, () => void>()
+        const asking = new Set<string>()
+        let come = 0
+        const held = () => running.size - asking.size + Math.min(asking.size, limit - 1)
+        const room = () => held() < limit && running.size < 2 * limit
+        for (const { kind, pick } of acts) {
+          const id = [...running.keys()][pick % (running.size || 1)]
+          if (kind === 'come')
+            void places.hold(
+              'claude-code',
+              `run-${++come}`,
+              () => false,
+              ((name) => () => {
+                expect(room()).toBe(true)
+                return new Promise<void>((end) => running.set(name, end))
+              })(`run-${come}`),
+            )
+          else if (id === undefined) continue
+          else if (kind === 'end') {
+            running.get(id)!()
+            running.delete(id)
+            asking.delete(id)
+          } else {
+            if (kind === 'ask') asking.add(id)
+            else asking.delete(id)
+            places.asks('claude-code', id, kind === 'ask')
+          }
+          await flush()
+          if (running.size > limit) beyond += 1
+          expect(running.size).toBeLessThanOrEqual(2 * limit)
+          // Nobody waits while there is room, however many wait for the person.
+          const waits = Array.from({ length: come }, (_, i) => `run-${i + 1}`).some((one) =>
+            places.isWaiting('claude-code', one),
+          )
+          expect(waits && room()).toBe(false)
+        }
+      },
+    ),
+    { numRuns: 300 },
+  )
+  expect(beyond).toBeGreaterThan(20)
+})

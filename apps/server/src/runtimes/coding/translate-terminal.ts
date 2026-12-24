@@ -1,3 +1,4 @@
+import { closeRunApprovals } from '../../domain/approval-runs.ts'
 import { endRunningSubagentsOf } from '../../domain/subagent-rows.ts'
 import { keepCodingTokens } from '../../domain/coding-tokens.ts'
 import { completeRunMessage } from '../../domain/message-runs.ts'
@@ -71,6 +72,8 @@ export function terminalObservation(
         ...(share ? { cost_usd: share.costUsd } : {}),
       })
       return [
+        // After the run's own end, which says why they closed.
+        ...closeRunApprovals(sqlite, runId, now),
         ...stoppedSubagents,
         ...(changed ? [runDraft(sqlite, runId)] : []),
         ...completeRunMessage(sqlite, runId, now, {
@@ -79,6 +82,7 @@ export function terminalObservation(
           status: info.status,
           error: info.error ?? null,
           ...(info.reply === undefined ? {} : { reply: info.reply }),
+          ...(info.notice === undefined ? {} : { notice: info.notice }),
         }),
       ]
     },

@@ -9,7 +9,9 @@ import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
+import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
@@ -87,6 +89,7 @@ export async function boot(
   options: {
     version?: string
     maxTurnMs?: number
+    askTimes?: CodingRuntimeDeps['askTimes']
     graceMs?: number
     terminalRetryMs?: number
     killGroup?: CodingRuntimeDeps['killGroup']
@@ -110,6 +113,7 @@ export async function boot(
     home,
     policy: defaultRootPolicy([home]),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
+    ...(options.askTimes ? { askTimes: options.askTimes } : {}),
     ...(options.graceMs ? { graceMs: options.graceMs } : {}),
     terminalRetryMs: options.terminalRetryMs ?? 10,
     ...(options.killGroup ? { killGroup: options.killGroup } : {}),
@@ -132,8 +136,11 @@ export async function boot(
       })
     },
   })
+  // The person's answers reach a program's questions through it (RT.CC-11).
+  const outbox = new ApprovalOutbox({ db, ingest, port: enginePort({ port, db, coding }) })
   app = awaitTurns(
     buildApp({
+      outbox,
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home }),
       logger: false,
       db,
@@ -144,6 +151,8 @@ export async function boot(
     }),
     ingest,
   )
+  app.addHook('onClose', () => outbox.stop())
+  await outbox.start()
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',

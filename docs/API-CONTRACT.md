@@ -116,6 +116,7 @@ type Approval = {
   choices: ApprovalChoice[] /* kanban: ['once','always','deny']; score-agent: never 'always' */
   sandbox?: { kind: 'docker' | 'local' | null; network: boolean; folder: string | null } /* score-agent: where it would run; kind null: not known */
   grant?: string | null /* score-agent: what 'session' would cover, in words; without it 'session' isn't offered */
+  program?: { name: string; words: string | null; hides: boolean } /* score-agent: the coding program that asks (§24) */
   createdAt: string
   expiresAt: string | null
   decision: {
@@ -3664,6 +3665,12 @@ always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and o
 completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
 (Score was), `settings_changed`, `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
 absent while the approval waits, once it was answered, and for every other origin. `sandbox.folder` is null for an agent without a folder.
+
+A coding program's own permission question (Claude Code, RT.CC-11) is such an approval too, with `program`: its `name`, `words` (how
+the agent described it; not Score's words) and `hides` (something that looks like a key isn't shown in `command`, but is there when it
+runs). It runs on this computer as the person, outside any sandbox; `sandbox` is `{ kind: 'local', network: true, folder }`. Changing the agent's
+level or folder closes it (`settings_changed`) and ends its grants. A grant also ends with its job, when messages of its chat are undone, and
+after 12 hours at the latest. Where the command may run files that the agent can change, `choices` has no `session` and `grant` is null.
 
 **Where tools run**
 

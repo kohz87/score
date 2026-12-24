@@ -230,6 +230,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
       runId,
       turnId: req.turnId,
       ...(owner ? { owner } : {}),
+      ...(req.owner ? { unattended: true } : {}),
       ...(req.jobId ? { jobId: req.jobId } : {}),
       ...(req.effort ? { effort: req.effort } : {}),
       ended: new Promise<boolean>((resolve) => {
@@ -256,6 +257,7 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
       .catch((error: unknown) => this.deps.onError?.(error))
       .finally(() => entry.settle())
     this.queues.set(agent.id, tail)
+    void this.tellWaits()
     void tail.finally(() => {
       // A result still waiting to be saved keeps the entry (S3-004): it goes once the delivery has committed.
       const delivery = this.deliveries.get(runId)

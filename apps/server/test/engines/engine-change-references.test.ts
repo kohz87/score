@@ -52,6 +52,10 @@ const REFERENCES: Record<string, Record<string, What>> = {
   code_copies: { ref: 'moves along' },
   code_reviews: { ref: 'moves along', reviewer: 'moves along' },
   coding_agents: { id: 'changed' },
+  // Only of Claude Code, whose engine can't be changed (RT.CC-11).
+  coding_allows: { allowed_by: 'no agent' },
+  coding_asks: { agent_id: 'history only' },
+  coding_grants: { agent_id: 'history only' },
   coding_launches: {
     agent_id: 'checked',
     owner_orchestration: 'no agent',

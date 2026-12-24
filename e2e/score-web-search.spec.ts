@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { streamOf } from './bold-chat-helpers.ts'
+import { withLock } from './locks.ts'
 import { makeWorker, openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
 
 // Web search of Score's own agents in fake mode (RT.R3-13): what is found is made up, with pages of example.com. The model
@@ -177,7 +178,7 @@ for (const width of [1440, 390])
     test(`Tavily and a SearXNG in the setting, and a search through it, at ${width}px, ${colorScheme}`, async ({
       page,
     }) => {
-      test.setTimeout(120_000)
+      test.setTimeout(240_000)
       await page.setViewportSize({ width, height: 900 })
       await page.emulateMedia({ colorScheme })
       await openWorker(page)
@@ -199,16 +200,19 @@ for (const width of [1440, 390])
         await setting.evaluate((card) => card.scrollIntoView({ block: 'center' }))
         if (shots) await page.screenshot({ path: `${shots}/${name}-${width}-${colorScheme}.png` })
       }
-      await through.selectOption({ label: 'Tavily' })
-      await expect(setting).toContainText('until it can search, Anthropic does')
-      await shot('tavily-key')
-      await setting.getByLabel('API key').fill('tvly-made-up-key-of-nobody')
-      await setting.getByLabel('Security password').fill(SCORE_PASSWORD)
-      const accept = setting.getByLabel('I accept that')
-      await expect(setting.getByText('Checking who could read this key…')).toBeHidden()
-      if (await accept.isVisible()) await accept.check()
-      await setting.getByRole('button', { name: 'Save key' }).click()
-      await expect(setting).toContainText('Key …body')
+      // Who could read the key is on the page: an agent of another spec that comes or goes meanwhile would refuse the key.
+      await withLock('roster', async () => {
+        await through.selectOption({ label: 'Tavily' })
+        await expect(setting).toContainText('until it can search, Anthropic does')
+        await shot('tavily-key')
+        await setting.getByLabel('API key').fill('tvly-made-up-key-of-nobody')
+        await setting.getByLabel('Security password').fill(SCORE_PASSWORD)
+        const accept = setting.getByLabel('I accept that')
+        await expect(setting.getByText('Checking who could read this key…')).toBeHidden()
+        if (await accept.isVisible()) await accept.check()
+        await setting.getByRole('button', { name: 'Save key' }).click()
+        await expect(setting).toContainText('Key …body')
+      })
       await expect(setting).toContainText('About 0.8 cents for each search, after 1,000 free ones')
       await expect(setting.getByLabel('Model that searches')).toHaveCount(0)
       await shot('tavily')

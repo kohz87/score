@@ -1,6 +1,7 @@
 import { CODING_EFFORTS, type CodingSignedIn } from '@score/contract'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { PROJECT_SETTINGS_BELOW } from './asks/protected.ts'
 import { checkedEffort } from './types.ts'
 import { inRoots } from './worker-sources.ts'
 import { createClaudeParser } from './claude-parser.ts'
@@ -32,13 +33,31 @@ export function claudeDenyRules(
   )
 }
 
-// Shell use at `workspace-write`: only read-only git queries. Everything else a shell could do is refused by the CLI.
-const WORKSPACE_ALLOWED = [
-  'Bash(git status:*)',
-  'Bash(git diff:*)',
-  'Bash(git log:*)',
-  'Bash(ls:*)',
-]
+const CLAUDE_WRITE_TOOLS = ['Edit', 'Write', 'NotebookEdit'] as const
+
+/**
+ * What decides which questions Claude Code asks, and other programs' settings: edits in its folder are accepted without a
+ * question, so without these an agent could allow itself everything (RT.CC-11).
+ */
+export function claudeWriteRules({
+  folders,
+  settings,
+}: NonNullable<DriverRunOptions['denyWrites']>): string[] {
+  const own = [...folders, ...settings].flatMap((path) => [`/${path}`, `/${path}/**`])
+  const below = PROJECT_SETTINGS_BELOW.map((pattern) => `/${pattern}`)
+  return CLAUDE_WRITE_TOOLS.flatMap((tool) =>
+    [...new Set([...own, ...below])].map((pattern) => `${tool}(${pattern})`),
+  )
+}
+
+// Shell use at `workspace-write`: read-only queries. Everything else a shell could do is asked, or refused where nobody can be.
+const ALLOWED_UNASKED = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(ls:*)']
+/**
+ * Where somebody can be asked, diff and log are. `--output=x` writes and `--no-index` reads elsewhere, and a project's
+ * settings can name a program for `diff`; a rule holds only the beginning of a command, so it can't leave those out. The other
+ * list stays as it is: it is a part of what was approved for a worker.
+ */
+const ALLOWED_ASKING = ALLOWED_UNASKED.filter((rule) => !/diff|log/.test(rule))
 
 /**
  * `claude auth status` prints JSON that also names the account. Only `loggedIn` is read, and it has to agree with the exit
@@ -59,7 +78,11 @@ export function claudeSignedIn(exitCode: number | null, stdout: string): CodingS
 export const claudeDriver: CodingDriver = {
   // A background sub-agent makes Claude Code report a second result, and one run has one result (claude-parser). With this
   // set the same request runs in the foreground: tested on 2.1.319 (docs/briefs/SA-subagents.md).
-  runEnv: { CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1' },
+  // Each command begins in the folder that its card shows, wherever the one before went (RT.CC-11).
+  runEnv: {
+    CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: '1',
+    CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR: '1',
+  },
   runtime: 'claude-code',
   resumeRefusal: /^No conversation found with session ID\b/i,
   label: 'Claude Code',
@@ -69,7 +92,8 @@ export const claudeDriver: CodingDriver = {
   // 2.1.301: real read-only turn on 2026-10-16 (owner-approved), record shapes unchanged. 2.1.302: a read-only turn and a
   // workspace-write turn with a sub-agent on 2026-10-17 (decision 95), both replayed without loss.
   // 2.1.355: both levels, resuming, two at once and turned off, with the real program (docs/runbooks/RT.CC-real-check.md).
-  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355'],
+  // 2.1.358: chats with approval cards on 2026-12-24 (docs/runbooks/RT.CC-11-real-check.md).
+  testedVersions: ['2.1.295', '2.1.296', '2.1.301', '2.1.302', '2.1.355', '2.1.358'],
   supported: true,
   quota: 'Uses your Claude plan quota (the CLI’s own login).',
   instructions: 'file',
@@ -82,8 +106,14 @@ export const claudeDriver: CodingDriver = {
   },
   buildArgs(options: DriverRunOptions) {
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
-    // Never answer a permission prompt: what the mode doesn't allow is refused.
-    args.push('--permission-prompts', 'none')
+    const asks = options.permission === 'workspace-write' && !options.worker && options.askConfig
+    // What the mode doesn't allow is asked through Score's bridge (RT.CC-11), and refused where nobody could answer.
+    if (asks)
+      args.push(
+        ...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'],
+        ...['--mcp-config', asks],
+      )
+    else args.push('--permission-prompts', 'none')
     switch (options.permission) {
       case 'read-only':
         // Only the reading tools exist at all; dontAsk refuses anything else.
@@ -94,7 +124,7 @@ export const claudeDriver: CodingDriver = {
           '--permission-mode',
           'acceptEdits',
           '--allowed-tools',
-          WORKSPACE_ALLOWED.join(','),
+          (asks ? ALLOWED_ASKING : ALLOWED_UNASKED).join(','),
         )
         break
       case 'full':
@@ -109,7 +139,10 @@ export const claudeDriver: CodingDriver = {
       '--disallowed-tools',
       [
         ...claudeDenyRules(options.denyPaths, options.denyFiles),
+        ...(options.denyWrites ? claudeWriteRules(options.denyWrites) : []),
         ...(options.subagentsOff ? ['Agent', 'Task'] : []),
+        // It appears once somebody answers prompts, and Score has no place for its questions yet.
+        ...(asks ? ['AskUserQuestion'] : []),
       ].join(','),
     )
     if (options.model) args.push('--model', options.model)
@@ -124,6 +157,31 @@ export const claudeDriver: CodingDriver = {
     // worker's checked flags: sent on every turn of an agent with its own advisor set, and a CLI without it fails that turn visibly.
     if (options.advisorModel) args.push('--advisor', options.advisorModel)
     return args
+  },
+  asks: {
+    // 2.1.355: tried by the lead with these arguments (2026-12-24, docs/runbooks/RT.CC-11-real-check.md).
+    versions: ['2.1.355'],
+    help: {
+      args: ['--help'],
+      flags: [
+        {
+          flag: '--permission-prompts',
+          // `--permission-prompt-tool` has no entry of its own.
+          phrases: ['"host" (the SDK host or --permission-prompt-tool)'],
+        },
+        { flag: '--mcp-config', phrases: ['Load MCP servers from JSON files or strings'] },
+        {
+          flag: '--strict-mcp-config',
+          phrases: [
+            [
+              'Only use MCP servers from --mcp-config, ignoring all other MCP configurations',
+              'Only use built-in MCP servers and those from --mcp-config, ignoring all other MCP configurations',
+            ],
+          ],
+        },
+        { flag: '--disallowed-tools', phrases: ['list of tool names to deny'] },
+      ],
+    },
   },
   worker: {
     // Checked against `claude --help` of 2.1.296 (the installed CLI, 2026-10-13); 2.1.295 is the pinned test version.

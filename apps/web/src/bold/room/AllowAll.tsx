@@ -1,6 +1,6 @@
 import type { AgentSummary, Approval } from '@score/contract'
 import { useEffect, useRef } from 'react'
-import { approvalReasons, placeLine } from '../../routes/chat/score-approval-model.ts'
+import { approvalReasons, placeLine, programFacts } from '../../routes/chat/score-approval-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 
 /** The step before "Allow all": every request in full, as its own card would show it. Each is allowed once, by itself. */
@@ -33,6 +33,9 @@ export function AllowAll({
         {requests.map((approval) => (
           <li key={approval.id}>
             <code>{approval.command}</code>
+            {programFacts(approval).map((fact) => (
+              <span key={fact}>{fact}</span>
+            ))}
             {approvalReasons(approval).map((reason, index) => (
               <span key={index}>{reason}</span>
             ))}

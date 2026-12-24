@@ -109,77 +109,120 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     }
   }
 
-  /** Said of an agent whose turn waits only for others of the same program (RT.CC-1). */
-  protected waitingNote(agent: StoredCodingAgent): string | null {
-    const waits = [...this.active.values()].some(
-      (entry) => entry.agentId === agent.id && this.places.isWaiting(agent.runtime, entry.runId),
-    )
-    if (!waits) return null
-    return `${WAITS_FOR_PLACE}: ${PERSONAL_TURNS_AT_ONCE} ${driverFor(agent.runtime).label} turns run at a time`
+  /** The chats where these turns wait for the person, by name; '' when none does. */
+  private askingIn(turns: readonly ActiveRun[]): string {
+    const names = turns.map(({ turnId, agentId }) => {
+      const room = this.deps.db.sqlite
+        .prepare(
+          'SELECT r.name, r.kind FROM message_runs m JOIN rooms r ON r.id = m.room_id WHERE m.turn_id = ?',
+        )
+        .get(turnId) as { name: string; kind: string } | undefined
+      const { name } = getCodingAgent(this.deps.db.sqlite, agentId, true) ?? { name: agentId }
+      return room?.kind === 'room' ? room.name : `your chat with ${name}`
+    })
+    return [...new Set(names)].join(' and ')
   }
 
-  /** Runs the turn in its place, and says in its chat that it waits for one, for as long as it does. */
+  /** What a turn that hasn't begun waits for: a place among those of its program, or the person's answer to one before it. */
+  private waitsFor(entry: ActiveRun): string | null {
+    if (entry.begun) return null
+    const agent = getCodingAgent(this.deps.db.sqlite, entry.agentId, true)
+    if (!agent) return null
+    const isPlace = this.places.isWaiting(agent.runtime, entry.runId)
+    // Only one program has places (`isPersonalRuntime`), so every turn that asks is one of it.
+    const asking = [...this.active.values()].filter(
+      (one) => one.asking && (isPlace || one.agentId === entry.agentId),
+    )
+    const answer = asking.length ? `waiting for your approval in ${this.askingIn(asking)}` : ''
+    if (!isPlace) return answer ? `${WAITS_FOR_PLACE}: ${answer}` : null
+    const places = `${WAITS_FOR_PLACE}: ${PERSONAL_TURNS_AT_ONCE} ${driverFor(agent.runtime).label} turns run at a time`
+    return answer ? `${places}, some ${answer}` : places
+  }
+
+  /** Said of an agent with a turn that waits only for others (RT.CC-1). */
+  protected waitingNote(agent: StoredCodingAgent): string | null {
+    for (const entry of this.active.values()) {
+      const note = entry.agentId === agent.id ? this.waitsFor(entry) : null
+      if (note !== null) return note
+    }
+    return null
+  }
+
+  private telling: Promise<unknown> = Promise.resolve()
+  private tellings = 0
+
+  /** Tells each chat what its turn waits for, where that has changed. Done when all of it was said. */
+  protected async tellWaits(): Promise<void> {
+    for (const entry of this.active.values()) {
+      const text = this.waitsFor(entry)
+      if (text === (entry.told ?? null)) continue
+      entry.told = text
+      this.telling = this.telling.then(() => this.sayWaits(entry, text))
+    }
+    await this.telling
+  }
+
+  private async sayWaits({ agentId, runId }: ActiveRun, text: string | null): Promise<void> {
+    const { db, ingest, onError } = this.deps
+    const room = db.sqlite
+      .prepare(
+        'SELECT j.room_id AS id FROM message_runs m JOIN jobs j ON j.id = m.job_id WHERE m.run_id = ?',
+      )
+      .get(runId) as { id: string } | undefined
+    if (!room) return
+    await ingest
+      .submit({
+        source: `coding:${agentId}`,
+        identity: `waits:${runId}:${(this.tellings += 1)}`,
+        apply: () => [{ type: 'typing', data: { roomId: room.id, agentId, text } }],
+      })
+      .catch((error: unknown) => onError?.(error))
+  }
+
+  /** Runs the turn in its place, and says in its chat what it waits for, for as long as it does. */
   protected async inPlace(
     agent: StoredCodingAgent,
-    entry: Pick<ActiveRun, 'runId' | 'stopBeforeStart'>,
+    entry: ActiveRun,
     turn: () => Promise<void>,
   ): Promise<void> {
-    const { db, ingest } = this.deps
-    const { runId } = entry
-    const say = async (text: string | null): Promise<void> => {
-      const room = db.sqlite
-        .prepare(
-          'SELECT j.room_id AS id FROM message_runs m JOIN jobs j ON j.id = m.job_id WHERE m.run_id = ?',
-        )
-        .get(runId) as { id: string } | undefined
-      if (!room) return
-      const data = { roomId: room.id, agentId: agent.id, text }
-      await ingest
-        .submit({
-          source: `coding:${agent.id}`,
-          identity: `waits:${runId}:${text === null ? 'no' : 'yes'}`,
-          apply: () => [{ type: 'typing', data }],
-        })
-        .catch((error: unknown) => this.deps.onError?.(error))
-    }
     const gaveUp = () => entry.stopBeforeStart !== undefined
-    let told: Promise<void> | null = null
-    const held = this.places.hold(agent.runtime, runId, gaveUp, async () => {
-      if (told) await told.then(() => say(null))
+    const held = this.places.hold(agent.runtime, entry.runId, gaveUp, async () => {
+      entry.begun = true
+      await this.tellWaits()
       await turn()
     })
-    const note = this.places.isWaiting(agent.runtime, runId) ? this.waitingNote(agent) : null
-    if (note !== null) told = say(note)
+    void this.tellWaits()
     await held
   }
 
   /** Coding agents as `AgentDetail`, so Team, Now, Flow and rooms treat them like any agent. */
   async details(): Promise<AgentDetail[]> {
     const rows = this.agents()
-    const busy = new Set(
+    const busy = new Map(
       z
-        .array(z.object({ profile: z.string() }))
+        .array(z.object({ profile: z.string(), waits: z.int() }))
         .parse(
           this.deps.db.sqlite
             .prepare(
-              `SELECT DISTINCT profile FROM runs WHERE runtime IN ${CODING_RUNTIMES_SQL} AND status IN ('queued','running')`,
+              `SELECT profile, MAX(status = 'waiting_for_approval') AS waits FROM runs
+               WHERE runtime IN ${CODING_RUNTIMES_SQL} AND status IN ('queued','running','waiting_for_approval') GROUP BY profile`,
             )
             .all(),
         )
-        .map((row) => row.profile),
+        .map((row) => [row.profile, row.waits === 1 ? 'waiting' : 'working'] as const),
     )
     return Promise.all(
       rows.map(async (agent): Promise<AgentDetail> => {
         const view = await this.view(agent)
         const driver = driverFor(agent.runtime)
         const usable = view.cli.state === 'ready' || view.cli.state === 'untested_version'
-        const working = busy.has(agent.id)
+        const working = busy.get(agent.id)
         return {
           id: agent.id,
           name: agent.name,
           role: agent.role || `${driver.label} coding agent`,
           style: agent.style,
-          status: !usable ? 'offline' : working ? 'working' : 'idle',
+          status: !usable ? 'offline' : (working ?? 'idle'),
           activity: working ? (this.waitingNote(agent) ?? 'Running a turn') : null,
           model: {
             id: agent.model ?? 'default',
