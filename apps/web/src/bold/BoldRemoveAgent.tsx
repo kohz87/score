@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import type { AgentSummary } from '@score/contract'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import { apiFetch } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
@@ -37,7 +37,9 @@ export function BoldRemoveAgent({
   const del = useAgentDelete(agentId, null, true)
   const { review } = del
   const mounted = useRef(true)
-  useEffect(() => {
+  // In the step that takes the panel away: a plain effect is cleaned up later, and a removal that ends in between would
+  // still move the page.
+  useLayoutEffect(() => {
     mounted.current = true
     return () => {
       mounted.current = false
