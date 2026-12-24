@@ -979,6 +979,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/named-file.test.ts` — names, line numbers, and words that are no file.
 - `apps/web/src/routes/chat/diff-lines.ts` — a unified diff as rows with line numbers (pure).
 - `apps/web/src/routes/chat/step-model.ts` — the work of a reply (pure): its runs of thoughts and steps, a step's verb and how it ended, the words of the run's line.
+- `apps/web/src/routes/chat/hand-off-words.ts` — the steps by which agents ask, hand over and review, in words with the agents' names (pure).
 - `apps/web/src/routes/chat/step-model.test.ts` — property and example tests for the runs, the verbs and the words of the line.
 - `apps/web/src/routes/chat/StepRun.tsx` — a run of thoughts and steps under one line that opens and closes it (agent, working or done, count, what failed, the current step), with "Hide steps" under the last.
 - `apps/web/src/routes/chat/Thought.tsx` — one thought of a run: its first words, the whole of it when opened.
@@ -1211,6 +1212,7 @@ likely to be the entry point for a change.
 - `apps/web/src/styles/protected-screens.css` — the address line, who drives, the shared browser's dialog and an agent's screen switch under a custom look (`protected-screens.test.ts`).
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
+- `apps/web/src/components/ScoreMark.tsx`, `score-mark.ts` — Score's mark (decision 213); its one shape, also for `scripts/make-pwa-icons.mjs`.
 - `apps/web/src/components/AgentGlyph.tsx` — agent colour-and-shape identity: one of nine drawn bodies, with eyes in the new shell.
 - `apps/web/src/components/agent-shapes.ts` — the nine drawn bodies, `drawnShape` (the other 13 names map to one of them) and `shapeName`.
 - `apps/web/src/components/agent-eyes.ts` — each shape's own eyes (dot, rect, capsule, half-moon, triangle), their outlines, the lid cut.
@@ -1813,7 +1815,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/` — changing an agent's engine: `preview.ts`, `blockers.ts`, `apply.ts` (the one transaction), `profile-rows.ts`, `points.ts` (where a chat changed; the recap).
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
-- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
+- `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `holds-line.ts` (the one rule which open job keeps the next one waiting, and the cards that hold the waiting calls up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
 - `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
@@ -2104,7 +2106,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/live/` — live Hermes adapter tests, split by feature (SQLite, SSE, agent tabs, Kanban projection, profile management).
 - `apps/server/test/hub/` — ingest test suites split by commit, listeners, snapshot, lifecycle, checkpoints, sync safety and projection order, plus their shared harness.
 - `apps/server/test/mcp/` — MCP integration tests split by tools, auth, management, lifecycle, removed profiles, content and limits.
-- `apps/server/test/triggers/` — webhook trigger tests split by delivery, validation, secrets, payload safety, report-back, limits, team routing, one agent (`webhooks-one-agent.test.ts`) and the app's question (`webhooks-work-state.test.ts`); any order of calls, changes and leaving in `trigger-target.property.test.ts`; shared setup lives in `webhooks-helpers.ts`.
+- `apps/server/test/triggers/` — webhook trigger tests split by delivery, validation, secrets, payload safety, report-back, limits, team routing, one agent (`webhooks-one-agent.test.ts`) and the app's question (`webhooks-work-state.test.ts`); any order of calls, changes and leaving in `trigger-target.property.test.ts`; any order of calls, failures, restarts, Try again, answers and Stop in `calls-give-way.property.test.ts`; shared setup lives in `webhooks-helpers.ts`.
 
 ### Key files
 
@@ -2509,6 +2511,7 @@ likely to be the entry point for a change.
 - `e2e/global-teardown.ts` — shared fake-server teardown.
 - `e2e/now-fixture.ts` — deterministic clock fixture.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
+- `e2e/score-calls.spec.ts` — how many calls wait behind the bell's card, and the steps of agents that ask each other in words.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
 - `e2e/score-connectors.spec.ts` — signing in to made-up services and Google, the bell's card, signing out; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.

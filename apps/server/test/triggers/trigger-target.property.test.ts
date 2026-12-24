@@ -17,6 +17,7 @@ import {
 import { live } from '../../src/domain/triggers/trigger-rows.ts'
 import { readWait } from '../../src/domain/triggers/waits.ts'
 import { workState } from '../../src/domain/triggers/work-state.ts'
+import { HOLDS_LINE_SQL } from '../../src/domain/work/holds-line.ts'
 import { originOfTurn } from '../../src/domain/work/origin.ts'
 import {
   canStartQueued,
@@ -237,8 +238,9 @@ function play(ops: Op[], met: Record<string, number>) {
     for (const agentId of PEOPLE) {
       const room = w.direct(agentId)
       if (!room) continue
-      const open = "source IS NOT NULL AND state NOT IN ('done', 'closed')"
-      expect(count(`jobs WHERE room_id = '${room}' AND ${open}`)).toBeLessThanOrEqual(1)
+      // One that broke off stays open and gives way (RT.U3-18).
+      const open = `source IS NOT NULL AND ${HOLDS_LINE_SQL}`
+      expect(count(`jobs j WHERE room_id = '${room}' AND ${open}`)).toBeLessThanOrEqual(1)
       // What a person writes never lands in an outsider's job, nor a call in the person's thread.
       const mixed = `messages m JOIN jobs j ON j.id = m.job_id WHERE m.room_id = '${room}'
         AND m.author_kind = 'you' AND (j.source IS NULL) != (m.id GLOB 'm[0-9]*')`

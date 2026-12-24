@@ -4,6 +4,7 @@ import { endJob } from '../../../src/domain/exchanges/decisions.ts'
 import { insertRoom } from '../../../src/domain/rooms.ts'
 import { triggerWork } from '../../../src/domain/triggers/trigger-work.ts'
 import type { WorkKind, WorkKindName, WorkKinds } from '../../../src/domain/work/kinds.ts'
+import { HOLDS_LINE_SQL } from '../../../src/domain/work/holds-line.ts'
 import { startQueued, takeCall } from '../../../src/domain/work/queue.ts'
 import type { WorkCall } from '../../../src/domain/work/start-work.ts'
 import { AGENTS, exchangeHarness } from '../exchange-harness.ts'
@@ -156,9 +157,15 @@ export function workWorld() {
           .all(roomId) as { id: string }[]
       ).map((row) => row.id),
   }
+  /** Of the active ones, those the next work waits for: a call that broke off gives way (RT.U3-18). */
+  const holding = (roomId: string) =>
+    db.sqlite
+      .prepare(`SELECT j.id FROM jobs j WHERE j.room_id = ? AND ${HOLDS_LINE_SQL}`)
+      .all(roomId)
+      .map((row) => String(row['id']))
   const roomOf = (jobId: string) =>
     (db.sqlite.prepare('SELECT room_id FROM jobs WHERE id = ?').get(jobId) as { room_id: string })
       .room_id
-  return w
+  return { ...w, holding }
 }
 export type WorkWorld = ReturnType<typeof workWorld>

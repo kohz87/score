@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
 import { NamedFile } from './FileLink.tsx'
+import { nameIn } from './hand-off-words.ts'
 import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
 import { useRoomFiles } from './message-files.ts'
 import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
@@ -111,6 +112,7 @@ export function Part({
           at={codeAt!}
           live={message.streaming}
           nested={nested}
+          nameOf={nameIn(agents)}
           agent={
             message.author.kind === 'agent'
               ? agents.find((item) => item.id === (message.author as { agentId: string }).agentId)

@@ -4,6 +4,7 @@ import type { Sealer } from '../../auth/sealing.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
+import { HOLDS_LINE_SQL } from '../work/holds-line.ts'
 import { takeCall } from './queue.ts'
 import { renderOpening, safeLink, sampleOf, valueAt } from './trigger-content.ts'
 import { context, row, type Row } from './trigger-rows.ts'
@@ -83,10 +84,10 @@ export function receiveCall(
   const chat: DomainEventDraft[] = []
   const roomId = targetRoom(sqlite, trigger, now, chat)
   // Each call starts a job and a lead turn: bound how many a trigger can have open and start in a day (decision 121).
-  const ofTrigger = "json_extract(source, '$.triggerId') = ?"
+  // One that broke off and gave way doesn't count: only a person can move it, and the app would be refused for good.
   const open = sqlite
     .prepare(
-      `SELECT count(*) AS n FROM jobs WHERE ${ofTrigger} AND state NOT IN ('done', 'closed') AND deleted_at IS NULL`,
+      `SELECT count(*) AS n FROM jobs j WHERE json_extract(j.source, '$.triggerId') = ? AND ${HOLDS_LINE_SQL}`,
     )
     .get(id) as { n: number }
   // Calls waiting in the queue count as open jobs (3.28.0), so a busy team room can't collect an endless queue.

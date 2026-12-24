@@ -38,6 +38,9 @@ body.fit [data-ui='bold'] .bold-first-run {
 }
 
 [data-ui='bold'] .bold-first-run-hero .word {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
   align-self: flex-start;
 }
 

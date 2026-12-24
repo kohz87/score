@@ -11,6 +11,8 @@
   --rail: #0b0d11;
   --line2: #1f232b;
   --you: #e0a526;
+  /* The two outer lines of the Score mark (decision 213). */
+  --mark: #9a8cff;
   --build: #2fbf8f;
   /* "Needs you" (RT.U1-8): the small tag, and the card's ground, edge, heading, reason, command box, filled button and
      quiet button's edge. The edges are 3:1 and the words 4.5:1 on their ground in both looks (need-contrast.test.ts). */
@@ -81,6 +83,7 @@
   --line: #d9dde4;
   --rail: #eceef2;
   --line2: #e3e6ec;
+  --mark: #6a58ea;
   --tag-bg: #fbeccb;
   --tag-ink: #7a5200;
   --live-chip-bg: #dcf3e8;

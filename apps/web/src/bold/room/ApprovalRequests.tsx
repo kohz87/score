@@ -24,6 +24,7 @@ export function RoomApprovals({
   jobs,
   selectedJob,
   agents,
+  foot,
 }: {
   roomId: string
   /** The requests that wait on the person, from any chat. */
@@ -32,6 +33,8 @@ export function RoomApprovals({
   jobs: Job[]
   selectedJob: string
   agents: AgentSummary[]
+  /** What stands under the card that is shown. */
+  foot?: (approvalId: string) => ReactNode
 }) {
   const runs = useMemo(
     () => requestRuns(messages.toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))),
@@ -96,6 +99,7 @@ export function RoomApprovals({
               onAnswer={(choice, event) => requests.answer(queue.current, choice, event)}
             />
           )}
+          {foot?.(queue.current.id)}
           <QueueFoot queue={queue} requests={requests} agents={agents} />
         </Card>
       )}

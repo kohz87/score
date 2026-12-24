@@ -1,5 +1,5 @@
 import type { AgentQuestion, AgentSummary } from '@score/contract'
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import {
   questionDeadline,
@@ -22,10 +22,12 @@ export function QuestionCard({
   question,
   agent,
   jobTitle,
+  foot,
 }: {
   question: AgentQuestion
   agent: AgentSummary | undefined
   jobTitle?: string | undefined
+  foot?: ReactNode
 }) {
   const { posted, busy, error, answer } = useAnswerQuestion(question.id)
   const [picked, setPicked] = useState<string[]>([])
@@ -166,6 +168,7 @@ export function QuestionCard({
         </span>
       )}
       {deadline && <span className="small muted bold-question-deadline">{deadline}</span>}
+      {foot}
     </PinCard>
   )
 }

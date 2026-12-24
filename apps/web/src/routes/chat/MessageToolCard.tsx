@@ -2,9 +2,10 @@ import type { AgentSummary } from '@score/contract'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentCan } from '../../bold/agent-page/engine-sections.ts'
 import { subagentLine } from '../../components/subagent.ts'
+import { handOffWords, type NameOf } from './hand-off-words.ts'
 import type { ToolPart } from './message-item-types.ts'
 import { StepDetail } from './StepDetail.tsx'
-import { stepEnd, stepVerb } from './step-model.ts'
+import { stepEnd, stepSays } from './step-model.ts'
 import { nestedKey } from './StepRun.tsx'
 import { useStepOpen } from './use-step-open.ts'
 
@@ -24,6 +25,7 @@ export function ToolCard({
   live,
   nested = [],
   agent,
+  nameOf,
 }: {
   part: ToolPart
   /** `<message>/<part>`, and more for a sub-agent's call: what is kept open is kept by it. */
@@ -34,10 +36,13 @@ export function ToolCard({
   /** The calls a sub-agent made under this Agent call (PLAN 8.7), shown inside the card. */
   nested?: ToolPart[]
   agent?: AgentSummary | undefined
+  nameOf: NameOf
 }) {
   const { open, props } = useStepOpen(at, member)
   const status = stepEnd(part, live, agent !== undefined && agentCan(agent, 'ownProviders'))
   const sub = part.subagent
+  const { verb, target } = stepSays(part, nameOf)
+  const asked = handOffWords(part, nameOf)?.whole
   const taskLine = sub && part.args
   return (
     <details
@@ -48,7 +53,7 @@ export function ToolCard({
         <span className="chat-step-mark" aria-hidden>
           {status === 'running' ? <span className="chat-step-spin" /> : MARK[status]}
         </span>
-        <span className="chat-step-verb">{stepVerb(part.tool)}</span>
+        <span className="chat-step-verb">{verb}</span>
         {sub && (
           <>
             {agent && <AgentGlyph agent={agent} size="xs" decorative />}
@@ -61,8 +66,7 @@ export function ToolCard({
                 sub.status === 'running' && !live ? { ...sub, status: 'done' } : sub,
                 nested.length,
               )
-            : // Codex sends MCP calls with no arguments: the full name is then the only thing that tells them apart.
-              part.args || part.tool}
+            : target}
         </span>
         <span className="chat-tool-status">{STATUS_LABEL[status]}</span>
         <span className="chat-step-chevron" aria-hidden />
@@ -81,11 +85,14 @@ export function ToolCard({
               at={nestedKey(at, index)}
               member={member}
               live={live}
+              nameOf={nameOf}
             />
           ))}
         </div>
       )}
-      {(!taskLine || part.result) && <StepDetail part={part} open={open} />}
+      {(!taskLine || part.result) && (
+        <StepDetail part={asked ? { ...part, args: asked } : part} open={open} />
+      )}
     </details>
   )
 }
