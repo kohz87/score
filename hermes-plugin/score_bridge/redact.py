@@ -22,8 +22,6 @@ _CREDENTIAL_PATH = re.compile(
 _PATCH_PATHS = re.compile(r"^(?:\*\*\* (?:Update|Add|Delete) File:|\*\*\* Move to:|---|\+\+\+)\s+(?:[ab]/)?(\S.*?)\s*$", re.M)
 _NAMES = ("password", "passwd", "secret", "token", "apikey", "accesskey", "privatekey",
           "clientsecret", "authorization", "cookie", "credential")
-_ASSIGNMENT = re.compile(
-    r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''', re.I)
 # A run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word.
 _KEY_BODY = re.compile(r"(?=[A-Za-z0-9]*\d)[A-Za-z0-9]{16,}")
 
@@ -84,19 +82,44 @@ _AWS_KEY_ID = re.compile(r"(?:AKIA|ASIA)[A-Z0-9]{16}")
 _GOOGLE_OR_XAI_KEY = re.compile(r"AIza[A-Za-z0-9_-]{35}|xai-[A-Za-z0-9]{20,}")
 
 
+# The same rule as `withoutAssigned` in `redact.ts` (U5-2v), where it is explained.
+_ASSIGNED = re.compile(
+    r'''(?<![\w-])(["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*)(?!\[redacted\])("[^"\r\n]*"|'[^'\r\n]*'|[^\s&,;}\]]+)''')
+_NAMED = re.compile(r'''(?<![\w-])["']?([\w-]+(?: +[\w-]+){0,3})["']?\s*[=:]\s*''')
+_VALUE = re.compile(
+    r'''(?:\\"(?:[^"\\\r\n]|\\[^"])*\\"(?=["']?(?:[\s&,;}\]]|$))|"[^"\r\n]*"|'[^'\r\n]*')(?:[\\"']*[\w-]+)*|[^\s&,;}\]]+''')
+_ENDS_AS_NAME = re.compile(r'''([\w-]+)["']?[=:]\Z''')
+_GAP = re.compile(r"\s*")
+_SIGN = re.compile(r'''["']?\s*[=:]\s*''')
+_CLOSES = re.compile(r'''[^"']["']\Z''')
+
+
+def _end_of(value: str) -> int:
+    return len(value) - (len(value) > 1 and value[0] not in "\"'\\" and _CLOSES.search(value[-2:]) is not None)
+
+
 def _without_assigned(text: str) -> str:
-    # As in `redact.ts` (U5-2v): in "Use this: API_KEY=..." the assignment is itself the value of "Use this".
-    result, copied, at = [], 0, 0
-    while match := _ASSIGNMENT.search(text, at):
-        start, value = match.end(1), match[3]
-        if credential_key(match[2]):
-            result += [text[copied:start], _REDACTED]
-        elif len(value) > 1 and value[0] in "\"'" and value[-1] == value[0]:
-            result += [text[copied:start + 1], _without_assigned(value[1:-1]), value[-1]]
-        else:
-            at = start
+    found = [(m.start(3), m.start(3) + _end_of(m[3])) for m in _ASSIGNED.finditer(text) if credential_key(m[2])]
+    start = 0
+    while named := _NAMED.search(text, start):
+        start = named.end()
+        if not credential_key(named[1]):
             continue
-        copied = at = match.end()
+        while not text.startswith(_REDACTED, start) and (match := _VALUE.match(text, start)):
+            value = match[0]
+            last = _ENDS_AS_NAME.search(value[-100:])
+            is_name = last is not None and credential_key(last[1])
+            end = start + (len(value) if is_name else _end_of(value))
+            found.append((start, end))
+            following = (_GAP if is_name else _SIGN).match(text, end)
+            start = following.end() if following else end
+            if not following:
+                break
+    result, copied = [], 0
+    for at, end in sorted(found):
+        if at >= copied:
+            result += [text[copied:at], _REDACTED]
+        copied = max(copied, end)
     return "".join(result) + text[copied:]
 
 
