@@ -388,6 +388,7 @@ Envelope (`data`): `{ seq: number; ts: string; type: string; data: object }`
 | `session.compacted`     | `SessionCompacted` (PLAN 5.36: the answer to a `…/compact` request; one per `commandId`)                                                                                                                                                                                                                                            | Chat context meter                                                                                        |
 | `room.version.created`  | `RoomVersion` (a rewind hid the anchor and everything after it; the `message.deleted` events for those messages precede it)                                                                                                                                                                                                         | Chat                                                                                                      |
 | `workflow.run.upserted` | `WorkflowRunSummary` (§15; after every change of a workflow run, which is not announced as `orchestration.upserted`)                                                                                                                                                                                                                | Flow › Workflows run view, Now "Needs you"                                                                |
+| `home.changed`          | `{ main: AgentId \| null }` (section 31: the main agent was chosen, it gave work out, or a message went to another agent from Home; read `GET /api/home` again) | Home |
 | `knowledge.changed`     | `{ path; kind: 'written'\|'moved'\|'deleted'\|'restored'; to; by: 'you'\|'outside'\|{agentId} }`                                                                                                                                                                                                                                    | Knowledge                                                                                                 |
 | `typing`                | `{ roomId, agentId, text /* "is re-reading the read layer" */ \| null }`                                                                                                                                                                                                                                                            | Chat, Now thread                                                                                          |
 | `approval.requested`    | `Approval`                                                                                                                                                                                                                                                                                                                          | Now card, Chat, Flow, Watch, Tasks, header dot                                                            |
@@ -996,6 +997,7 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   ```ts
   req: { text: string; to?: AgentId[] /* explicit "To" chips; @mentions in text are merged */
          planFirst?: boolean; model?: string /* one-shot /model */; attachments?: ({ mediaId: string; name?: string } | { workspace: { agentId: AgentId; path: string; root?: string /* root the file was picked from: a changed root is 409 workspace_changed */ } })[] /* ≤ 10 */
+         home?: boolean /* written on Home (section 31) */
          edits?: MessageId /* edit and resend: the sender's own earlier message in this room */
          code?: CodeAboutRequest /* RT.U4-13: what the person had open in Code; section 30 */
          jobId?: JobId /* PLAN 11.1b: the job (thread) to post in; default: the room's default job, or the job of `edits` */ }
@@ -1239,7 +1241,7 @@ Hermes' until they are copied. One without an agent is Score's.
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
   agent that is removed or being set up; `422 unsupported` for a coding agent.
 - **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
-- **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
+- **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from?; seen? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
   `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
   or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
   not_implemented` for an unknown action. `unblock` also closes the task's open Kanban denials.
@@ -1250,6 +1252,8 @@ Hermes' until they are copied. One without an agent is Score's.
     hasn't begun waits again, one that is running, ended or blocked stays as it is.
   - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
     ignore it.
+  - `seen`: the task's `updatedAt` when the person read it (RT.U5-1). A Score task that was changed since isn't touched: `409 conflict`;
+    a `start` of one that somebody has started already is no error. Hermes' tasks ignore it.
   - The text of `request_changes` stands in what the agent is told when it begins again.
 - **S** `GET /api/attempts/:attemptId` → `AttemptDetail`; `404 not_found` when attempts are off or the id is unknown. Also for an
   attempt of an earlier copy of the board, read-only.
@@ -4203,3 +4207,33 @@ And beside them:
   1,000 hits in 5 s; `cut` is then a sentence, else null. The work ends when the browser goes away or asks something else.
 - `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
   browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.
+
+## 31. Home (RT.U5; schemas in `packages/contract/src/home.ts`)
+
+One agent that Score runs itself can be the person's **main agent**. Home is no new kind of chat: it is the first thread of that agent's own
+direct chat, so its messages, limits, Stop and undo are those of section 5. Nobody is the main agent until the person says so.
+
+| Method and path | Meaning |
+| --- | --- |
+| `GET /api/home` | → `HomeResponse` `{ asOfSeq, main: { agentId, roomId, jobId } \| null, candidates: AgentId[], passed: PassedWork[], sent: HomeSent[] }` |
+| **H** `PUT /api/home/main` `{ agentId: AgentId \| null }` | chooses the main agent, or none → `HomeResponse`. `422 not_main`: Score doesn't run this agent itself (Codex, Claude Code and Hermes' agents). `409 conflict`: it isn't ready |
+
+- `main` is null also when the chosen agent was removed or changed to a program that can't be it. The choice is kept and counts again if the
+  agent gets its engine back.
+- `passed` `{ taskId, messageId, held }`: the work the main agent gave out in this chat, oldest first, the newest 200, and its reply that gave it.
+  `held`: it didn't start by itself (below).
+  How it stands is the task's own state (section 6).
+- `sent` `{ messageId, agentId, roomId, text, at, state: 'waiting' \| 'working' \| 'answered' \| 'failed', answer }`: what the person wrote from Home
+  to other agents, oldest first, the newest 50. The message and its answer stand in that agent's own direct chat; a deleted one isn't here.
+- **A message from Home** is `POST /api/rooms/:roomId/messages` with `home: true`, to the main agent's direct chat or to another agent's. It is
+  `400 bad_request` in a room of several. Only the agent of that chat answers it, whoever else its words name.
+- **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId? }` in place of `tasks.create`, only in this chat
+  and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
+  agent, or in an open room for its lead or a named member. At most 10 for one message, and 20 an hour as for every agent. No MCP client has the tool.
+- **After words from outside it waits.** Once words of the web or of strangers (mail, events, whatever they went into) have reached this chat, the
+  task is made `todo` and only the person starts it, by `start` of section 6 with `seen`. That holds for the whole chat from then on, as for
+  memory, also when such words came with the result of earlier work. It is asked in the transaction that makes the task, and the tool's answer
+  says `startsByItself: false` and why.
+- **The result comes back once**, in a turn of the main agent in this chat: what ended together for one message is told together. The turn and
+  the note that it was told are one write, so a restart neither loses nor repeats it. What the person ended themselves isn't told, nor anything
+  for a message that was deleted. The words of the result are given to the model as content, not as instructions.

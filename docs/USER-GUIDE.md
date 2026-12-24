@@ -18,6 +18,13 @@ you" means a decision of yours is open for that agent. Click an agent to talk to
 [One-to-ones](#one-to-ones)). On the right are **Search**, the **Settings** gear and, when the server's terminal is on, a
 **Terminal** button.
 
+**Home.** Open **Home** in the rail and choose your main agent: one agent that Score runs itself. From then on Score opens there,
+in your one ongoing chat with it. Ask for anything: it does it, or gives the work to another agent or a room. A card under its
+answer shows how that work stands, and the result comes back into the chat. Once that chat holds words
+from the web, mail or other people, work it gives out says **Waits for you**: read it and press **Start**. To reach another agent
+yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
+it. The ⋯ menu changes the main agent, or has none.
+
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.
 Type `@` to talk to someone and `/` for a command.

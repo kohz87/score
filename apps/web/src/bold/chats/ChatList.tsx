@@ -20,7 +20,7 @@ function Mark({ entry }: { entry: ChatEntry }) {
   return <span className={`bold-chat-dot${state}`} aria-hidden="true" />
 }
 
-function Row({ entry, selected }: { entry: ChatEntry; selected: boolean }) {
+export function ChatRow({ entry, selected }: { entry: ChatEntry; selected: boolean }) {
   return (
     <Link
       className={`bold-chat-row${selected ? ' on' : ''}${entry.kind === 'direct' ? ' direct' : ''}${entry.unread > 0 ? ' has-unread' : ''}`}
@@ -133,7 +133,7 @@ export function ChatList({
             </button>
           </div>
           {rooms.map((entry) => (
-            <Row key={entry.id} entry={entry} selected={isOn(entry)} />
+            <ChatRow key={entry.id} entry={entry} selected={isOn(entry)} />
           ))}
         </section>
         {directs.length > 0 && (
@@ -142,7 +142,7 @@ export function ChatList({
               Direct
             </h2>
             {directs.map((entry) => (
-              <Row key={entry.id} entry={entry} selected={isOn(entry)} />
+              <ChatRow key={entry.id} entry={entry} selected={isOn(entry)} />
             ))}
           </section>
         )}

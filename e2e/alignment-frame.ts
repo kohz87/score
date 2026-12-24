@@ -124,11 +124,11 @@ export function checkReach(): string[] {
         letters += word[0].length
         longest = Math.max(longest, letters - 1)
       }
-    // In a card of Settings, of an agent's page or of a connector a sentence goes to the card's edge: checkFilled.
+    // In a card of Settings, of an agent's page, of a connector or where one chooses the main agent a sentence goes to the card's edge: checkFilled.
     if (
       longest > 75 &&
       !p.closest(
-        '.setmain:not([data-section-page] *), .bold-agent-section, .bold-connectors :is(.card, .bold-connector-form)',
+        '.setmain:not([data-section-page] *), .bold-agent-section, .bold-home-choose, .bold-connectors :is(.card, .bold-connector-form)',
       )
     )
       found.push(`reach: a line of ${longest} letters: “${p.textContent!.slice(0, 40)}”`)
@@ -145,7 +145,7 @@ export function checkFilled(): string[] {
     return el.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight)
   }
   for (const p of document.querySelectorAll(
-    ':is(.setmain, .bold-agent-section, .bold-connectors :is(.card, .bold-connector-form)) :is(p, .small.muted)',
+    ':is(.setmain, .bold-agent-section, .bold-home-choose, .bold-connectors :is(.card, .bold-connector-form)) :is(p, .small.muted)',
   )) {
     // The Customizer is a tool as wide as the frame: its sentences keep the length of running text.
     if (!p.checkVisibility() || !p.parentElement || p.closest('[data-section-page]')) continue

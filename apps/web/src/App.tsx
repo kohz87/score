@@ -1,8 +1,9 @@
-import { Outlet, redirect, RouterProvider } from 'react-router'
+import { Outlet, redirect, replace, RouterProvider } from 'react-router'
 import type { DataRouter, RouteObject } from 'react-router'
 import { BoldTerminalPage } from './bold/BoldTerminal.tsx'
 import { classicRedirectFor } from './shell/framed-paths.tsx'
 import { BoldHome } from './bold/BoldHome.tsx'
+import { HomePage } from './bold/home/HomePage.tsx'
 import { BoldShell } from './bold/BoldShell.tsx'
 import { BoldAgentPage } from './bold/BoldAgent.tsx'
 import { BoldAttemptPage } from './bold/BoldAttempt.tsx'
@@ -114,6 +115,7 @@ export const appRoutes: RouteObject[] = [
         HydrateFallback: BoldShell,
         children: [
           { index: true, Component: BoldHome },
+          { path: 'home', Component: HomePage },
           { path: 'agents', Component: BoldTeam },
           { path: 'agents/:agentId', Component: BoldAgentPage },
           { path: 'knowledge', Component: BoldKnowledgePage },
@@ -166,7 +168,8 @@ export const appRoutes: RouteObject[] = [
           { path: '*', loader: () => redirect('/b') },
         ],
       },
-      { index: true, loader: () => redirect('/b') },
+      // `replace`: BoldHome tells by it that Score is being opened.
+      { index: true, loader: () => replace('/b') },
       ...CLASSIC_PATHS.map((path): RouteObject => ({ path, loader: classicLoader })),
       ...MOVED_PATHS.map((path): RouteObject => ({ path, loader: movedLoader })),
       // Stored links and notifications from before 11.11 still open the page they meant.

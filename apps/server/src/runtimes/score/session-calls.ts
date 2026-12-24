@@ -80,7 +80,10 @@ export function createSessionCalls(
           .prepare('SELECT job_id AS id FROM score_sessions WHERE agent_id = ? AND session_id = ?')
           .get(key.agentId, key.sessionId) as { id: string } | undefined
         if (!agent || !job) return null
-        const system = { ...agentTexts(sqlite, key.agentId, job.id, deps.memory), ...workspace }
+        const system = {
+          ...agentTexts(sqlite, key.agentId, job.id, deps.memory, job.id),
+          ...workspace,
+        }
         return sessionContextOf(sqlite, {
           ...key,
           window: deps.windowOf(agent.model),

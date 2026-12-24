@@ -38,6 +38,7 @@ const BodySchema = z.object({
     .refine((value) => !value.includes('\0'))
     .optional(),
   from: TaskColumnSchema.optional(),
+  seen: z.iso.datetime().optional(),
 })
 export function registerTaskRoutes(
   app: FastifyInstance,
@@ -177,6 +178,7 @@ export function registerTaskRoutes(
         action: body.action,
         ...(body.text !== undefined ? { text: body.text } : {}),
         ...(body.from !== undefined ? { from: body.from } : {}),
+        ...(body.seen !== undefined ? { seen: body.seen } : {}),
       }),
     )
     if (body.action === 'unblock' && ingest && oldIds.length)

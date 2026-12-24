@@ -4,6 +4,7 @@ export const SHEET = '(max-width: 900px)'
 export const NO_LIST = '(max-width: 1180px)'
 
 export type View =
+  | 'home'
   | 'room'
   | 'agents'
   | 'code'
@@ -18,6 +19,7 @@ export type View =
   | 'settings'
 
 export function viewOf(path: string): View {
+  if (path.startsWith('/b/home')) return 'home'
   if (path.startsWith('/b/agents')) return 'agents'
   if (path.startsWith('/b/code')) return 'code'
   if (path.startsWith('/b/knowledge')) return 'knowledge'

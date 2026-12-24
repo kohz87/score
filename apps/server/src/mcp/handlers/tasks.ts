@@ -70,8 +70,8 @@ const comment: OwnTool<{ taskId: string; text: string }> = {
   },
 }
 
-const TITLE_BYTES = 1000
-const BODY_BYTES = 8000
+export const TITLE_BYTES = 1000
+export const BODY_BYTES = 8000
 /** New tasks of one agent in an hour. They are counted among its tasks, so there is nothing to reserve. */
 export const TASKS_PER_HOUR = 20
 const HOUR = 60 * 60 * 1000
@@ -104,7 +104,7 @@ function turnOf(sqlite: DatabaseSync, caller: Caller): Turn | null {
   return turns.length === 1 ? TurnSchema.parse(turns[0]) : null
 }
 
-function assertNotTooMany(sqlite: DatabaseSync, agentId: string, now: string): void {
+export function assertNotTooMany(sqlite: DatabaseSync, agentId: string, now: string): void {
   const { made } = z
     .object({ made: z.int() })
     .parse(

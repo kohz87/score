@@ -158,6 +158,7 @@ test.describe('layout options never weaken a protected surface', () => {
         '',
         // The bell: its number, when something waits.
         /^\d*\+?$/,
+        'Home',
         /^Chats/,
         'Tasks',
         'Workflows',

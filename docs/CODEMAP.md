@@ -303,6 +303,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
+- `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `home.css`; tests with `home-test-helpers.tsx`, and `e2e/v2-home.spec.ts`.
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
 - `apps/web/src/bold/needs/use-needs-panel.ts` — whether it is open, for this page; `?needs` (from /b/needs-you) opens it.
@@ -1229,6 +1230,7 @@ likely to be the entry point for a change.
 - `apps/web/src/styles/protected-setup.css` — protected colours that don't fit in `protected.css`: the subagent setup card, the chat picker, the chat's amber cards, the questions of Code, and the ground of the bars' own buttons.
 - `apps/web/src/styles/select.test.ts` — a pill select's arrow against its pill, in both looks.
 - `apps/web/src/styles/protected-asks.test.ts` — the questions of Code are on the protected list, out of a theme's reach and in Score's own colours.
+- `apps/web/src/styles/protected-home-ask.test.ts` — the same for work on Home that waits for the person’s Start.
 - `apps/web/src/styles/protected-screens.css` — the address line, who drives, the shared browser's dialog and an agent's screen switch under a custom look (`protected-screens.test.ts`).
 - `apps/web/src/styles/protected-chat-select.test.ts` — the chat picker is on the protected list and has its own colours.
 - `apps/web/src/styles/protected.css` — surfaces that themes may never hide or fake.
@@ -1460,6 +1462,10 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/compact-run.ts` — a summary a person asked for: its run, its limit, its end.
 - `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
 - `apps/server/src/runtimes/score/session-calls.ts` — what a person does with a whole session: rewind, Compact, the meter.
+- `apps/server/src/runtimes/score/fake-home-words.ts` — the `[fake:give …]` words, and what the made-up main agent says about a result.
+- `apps/server/src/domain/main-agent/` — the main agent: `main.ts` (who it is and which chat is its own: `mainAgent()`, the one place that says so), `passed.ts` (which work came from which message), `give.ts` (the tool `tasks.give`), `tell.ts` (results go back once), `sent.ts` (words to other agents from Home), `team-text.ts` (what it is told about agents and rooms).
+- `apps/server/src/http/home.ts` — `GET /api/home` and the choice of the main agent.
+- `apps/server/test/main-agent/` — results come back once whatever happens between (property), work given out after words from outside waits for the person (property), Start starts the version that was read (property), the tool and its limits, the whole server with restarts; `helpers.ts` is their world.
 - `apps/server/src/runtimes/score/fake-task-tools.ts` — the `[fake:task …]` words.
 - `apps/server/test/score/own-tools-keys.property.test.ts` — keys and cut notes in Score's own tools; `apps/server/test/score/tools-loop-ask.test.ts` — a question inside a real turn; `apps/server/test/score/sandbox-next-command.test.ts` — after a command that could not be ended.
 - `apps/server/test/score/docker*.ts`, `apps/server/test/score/sandbox-real.test.ts` — its tests, with a made-up Docker; the last needs `SCORE_REAL_DOCKER=1`.
@@ -1469,6 +1475,7 @@ likely to be the entry point for a change.
 - `apps/server/src/workspace/` — workspace roots, git, policy, per-agent workspaces, and workspace file access, reads and mutations.
 - `apps/server/migrations/` — forward-only numbered SQL migrations.
 - `apps/server/migrations/0125_engine_changes.sql` — where each chat changed engine.
+- `apps/server/migrations/0152_main_agent.sql` — the work the main agent gave out, and what was sent to others from Home (RT.U5-1).
 - `apps/server/migrations/0151_memory_in_knowledge.sql` — whose folder in Memory, its versions, suggestions, what is still to be forgotten, and the agents whose old folder nobody looked at yet (RT.U2-13).
 - `apps/server/migrations/0126_hermes_copies.sql` — engine `hermes` in profiles; moves from Hermes; agents left there.
 - `apps/server/migrations/0127_fire_settled_at.sql` — when the end of a repeating job's run was stored.
@@ -2346,6 +2353,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/themes.ts` — theme schemas and types.
 - `packages/contract/src/hermes-copy.ts` — preview, request and "left in Hermes" (section 26).
 - `packages/contract/src/code-search.ts` — names and words of the files of a folder of Code (section 30).
+- `packages/contract/src/home.ts` — Home: the main agent, work passed on, words sent to others, and its event (section 31).
 - `packages/contract/src/code.ts` — Code: folders, Git, commands, asks with their cards, comments, reviews and the events (section 30).
 - `packages/contract/src/code-about.ts` — what goes along with a message written in Code: the request and the message's part (sections 5 and 30).
 - `packages/contract/src/apps.ts` — apps: versions, settings, the messages of a frame and the two events (section 29).

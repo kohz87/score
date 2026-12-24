@@ -89,13 +89,17 @@ export type TaskActionName =
   | 'archive'
   | TaskOwnAction
 
-/** `from`: the column the person saw it in; the server moves no Score task that has left it. */
+/**
+ * `from`: the column the person saw it in; the server moves no Score task that has left it. `seen`: its `updatedAt` when they read
+ * it; nor one that was changed since.
+ */
 export function taskAction(
   taskId: string,
   action: TaskActionName,
   text?: string,
   key = newId(),
   from?: TaskColumn,
+  seen?: string,
 ) {
   return apiFetch(`tasks/${encodeURIComponent(taskId)}/actions`, {
     method: 'POST',
@@ -104,6 +108,7 @@ export function taskAction(
       action,
       ...(text?.trim() ? { text: text.trim() } : {}),
       ...(from ? { from } : {}),
+      ...(seen ? { seen } : {}),
     }),
   })
 }

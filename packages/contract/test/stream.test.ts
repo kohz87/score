@@ -165,6 +165,7 @@ const eventData = {
   'watch.frame': f.watch,
   'memory.saved': f.memory,
   'look.changed': f.lookChanged,
+  'home.changed': { main: 'lead' },
   'board.changed': boardChanged,
   'board.upserted': boardUpserted,
   'app.upserted': appUpserted,
