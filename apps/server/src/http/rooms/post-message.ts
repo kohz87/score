@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ServerCode } from '../../start-server-code.ts'
 import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
-import { markStrangers } from '../../domain/connector-sign-in/strangers.ts'
+import { markStrangers, STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
 import { freezeRef } from '../../domain/exchanges/sharing.ts'
 import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
@@ -49,12 +49,20 @@ const strangersIn = (message: Message): string | undefined =>
   message.parts
     .flatMap((part) => (part.kind === 'text' && part.strangers ? [part.text] : []))
     .join('\n\n') || undefined
-/** A page that was open before it knew the mark sends both back as one text. */
+/** A page that was open before it knew the mark sends both back as one text. Changed ones would count as the person's own. */
 function ownWords(text: string, others: string | undefined): string {
-  if (!others || !text.includes(others)) return text
-  const own = text.replace(others, () => '').trim()
-  if (own) return own
-  throw new HttpError(400, 'bad_request', 'Write what should be done with it.')
+  if (!others) return text
+  const own = text.includes(others) ? text.replace(others, () => '').trim() : text
+  if (!own) throw new HttpError(400, 'bad_request', 'Write what should be done with it.')
+  // However its spaces and line breaks came back.
+  const line = (words: string) => words.replace(/\s+/g, ' ').toLowerCase()
+  if (line(own).includes(line(STRANGERS_SAID)))
+    throw new HttpError(
+      400,
+      'bad_request',
+      'What you passed on can’t be changed. Reload the page and change only your own words.',
+    )
+  return own
 }
 
 /** A message of the person: checked, stored, and given to the agents it is for. */
@@ -94,7 +102,7 @@ export async function postMessage(
   const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
   const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
   const others = from?.strangers ?? (original && strangersIn(original))
-  const text = ownWords(body.text, others)
+  const text = original ? ownWords(body.text, others) : body.text
   const route = routeMessage(text, to, room, known, atWork?.agentId)
   // On Home the person speaks to one agent. A name further on in the sentence is somebody they speak of.
   const main = db.read(mainAgent)

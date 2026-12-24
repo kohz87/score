@@ -7,6 +7,7 @@ import { CARDS, DECIDED_CARDS } from '../../src/telegram/cards.ts'
 import { FIRST_TURNS } from '../../src/telegram/chains.ts'
 import { answerCommand } from '../../src/telegram/commands.ts'
 import { botOf } from '../../src/telegram/store.ts'
+import { ELSEWHERE } from '../../src/telegram/stop.ts'
 import { WAITS } from '../../src/telegram/waiting.ts'
 import { migrationDir, open } from '../db-helpers.ts'
 import { World } from './world.ts'
@@ -81,6 +82,7 @@ test('no question of the bot reads every turn, message, approval or task', () =>
     }
     expect(scansOf(FINAL), 'answers').toEqual([])
     expect(scansOf(WORKING, ''), 'typing').toEqual([])
+    expect(scansOf(ELSEWHERE), 'where work goes on').toEqual([])
     expect(scansOf(WAITS, ''), 'what waits').toEqual([])
     expect(scansOf(CARDS), 'cards').toEqual([])
     expect(scansOf(DECIDED_CARDS), 'decided cards').toEqual([])

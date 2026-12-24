@@ -207,3 +207,40 @@ test('after a yes an old message goes to the chat that the question named', asyn
   expect(world.posted).toMatchObject([{ text: 'Delete the drafts.', roomId: ROOM }])
   await world.service.stop()
 })
+
+test('a yes that is newer than /stop stays, and one from before it is stopped', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      // Old messages with a yes, /stop somewhere among these, and how much of it Telegram hands over at once.
+      fc.integer({ min: 1, max: 4 }).chain((many) => fc.tuple(fc.constant(many), fc.nat(many))),
+      fc.array(fc.boolean(), { minLength: 5, maxLength: 5 }),
+      async ([many, before], looks) => {
+        const world = await linked()
+        const { telegram } = world
+        const past = { date: Math.floor((world.now - 2 * HOUR) / 1000) }
+        for (let n = 0; n < many; n += 1) telegram.write(ME, `Old ${n}.`, { more: past })
+        await world.settle()
+        await world.go(many + 1, 2000)
+        const asks = telegram.sent.filter(({ text }) => text.endsWith('Still do this?'))
+        expect(asks).toHaveLength(many)
+        const look = async (at: number) => {
+          if (looks[at]) await world.service.poll(0)
+        }
+        const yes = async (at: number) => {
+          telegram.press(ME, asks[at]!.id, asks[at]!.buttons[0]!.data)
+          await look(at)
+        }
+        for (let at = 0; at < before; at += 1) await yes(at)
+        telegram.write(ME, '/stop')
+        await look(4)
+        for (let at = before; at < many; at += 1) await yes(at)
+        // Nothing was dealt with up to here.
+        await world.settle()
+        const posted = world.posted.map(({ text }) => text).sort()
+        expect(posted).toEqual(Array.from({ length: many - before }, (_, at) => `Old ${before + at}.`)) // prettier-ignore
+        await world.service.stop()
+      },
+    ),
+    { numRuns: 60 },
+  )
+}, 60_000)

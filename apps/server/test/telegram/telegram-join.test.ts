@@ -112,6 +112,20 @@ test('an edit in Score leaves what was passed on as it is: marked, and naming no
     expect(input).toContain(passed['text'])
     await until(() => !rowsOf(joined, "SELECT 1 FROM message_runs WHERE state != 'completed' AND agent_id = 'helper'")[0]) // prettier-ignore
   }
+  // One letter of it is another one: these would be the person's own words now, and name an agent.
+  const others = String(passed['text'])
+  for (const changed of [
+    others.replace('delete', 'Delete'),
+    others.replace('\n\n', '\n'),
+    `${others}\n\n${others}`,
+    others.slice(0, -1),
+    others.toUpperCase().replace('@SECOND', '@second'),
+  ]) {
+    const body = { text: `So?\n\n${changed}`, edits: message['id'], jobId: message['job_id'] }
+    const answer = await joined.request('POST', `/api/rooms/${roomId}/messages`, body)
+    expect(answer.statusCode, changed).toBe(400)
+    expect(answer.body).toContain('can’t be changed')
+  }
   // Nothing of the person's own: that starts no work.
   const bare = { text: passed['text'], edits: message['id'], jobId: message['job_id'] }
   const { statusCode } = await joined.request('POST', `/api/rooms/${roomId}/messages`, bare)
@@ -241,6 +255,52 @@ test('without a pick it goes to the main agent, a name in front goes to that age
     "SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = 'second'",
   )
   expect(called).toMatchObject({ room_id: other!['id'] })
+  // As on Home, by its id or its name, in letters of any size.
+  const loud = await became(joined, telegram.write(ME, '@SECOND, are you there?'))
+  expect(loud).toMatchObject({ room_id: other!['id'] })
   const spokenOf = await became(joined, telegram.write(ME, 'Ask @second about it'))
   expect(spokenOf).toMatchObject({ room_id: roomId })
 })
+
+test('/stop with a name stops that agent; without one it says where work goes on', async () => {
+  const { joined, roomId } = await ready()
+  await addAgent(joined, 'second')
+  await joined.api('GET', '/api/rooms')
+  const telegram = there(joined)
+  const working = (telegramId: number) =>
+    until(
+      () =>
+        rowsOf(
+          joined,
+          `SELECT 1 FROM message_runs r JOIN telegram_asked a ON a.message_id = r.parent_message_id
+             WHERE a.telegram_id = ? AND r.state = 'active' AND r.run_id IS NOT NULL`,
+          String(telegramId),
+        )[0],
+    )
+  await working(telegram.write(ME, '@second Take your time [fake:slow]'))
+  telegram.write(ME, '/stop')
+  const none = await said(joined, ({ text }) => text.startsWith('Nothing runs in The helper.'))
+  expect(none.text).toBe(
+    'Nothing runs in The helper. Something you asked for runs in The second (/stop @second).',
+  )
+  telegram.write(ME, '/stop @nobody')
+  await said(joined, ({ text }) => text === 'No agent here is called nobody. Nothing was stopped.')
+  telegram.write(ME, '/stop @Second')
+  await said(joined, ({ text }) => text === 'Stopped what ran in The second.')
+  await until(() => !rowsOf(joined, "SELECT 1 FROM message_runs WHERE agent_id = 'second' AND state = 'active'")[0]) // prettier-ignore
+  telegram.write(ME, '/stop')
+  await said(joined, ({ text }) => text === 'Nothing runs in The helper.')
+
+  // In a room the name is a member's, and the others go on.
+  const room = await joined.api<{ id: string }>('POST', '/api/rooms', {
+    ...{ name: '#both', members: ['helper', 'second'], leadAgentId: 'helper' },
+  })
+  expect(room.id).not.toBe(roomId)
+  await joined.api('PUT', ROOT, { roomId: room.id })
+  await working(telegram.write(ME, '@helper Take your time [fake:slow]'))
+  telegram.write(ME, '/stop @second')
+  const other = await said(joined, ({ text }) => text.startsWith('Nothing runs in #both for'))
+  expect(other.text).toContain('#both (answer a message from there with /stop)')
+  telegram.write(ME, '/stop @helper')
+  await said(joined, ({ text }) => text === 'Stopped what ran in #both for The helper.')
+}, 40_000)

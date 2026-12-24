@@ -216,9 +216,13 @@ export const readyMessages = (
        AND n NOT IN (SELECT value FROM json_each(?)) ORDER BY n LIMIT 100`,
     ...[now, JSON.stringify(busy)],
   ) as InboxMessage[]
-/** Everything from before `n` that no answer was asked for: what /stop takes away. */
+/** Everything from before `n` that no answer was asked for: what /stop takes away. A yes counts by its own place. */
 export const messagesBefore = (sqlite: DatabaseSync, n: number): InboxMessage[] =>
-  rowsOf(sqlite, "kind = 'message' AND state != 'asks' AND n < ? ORDER BY n", n) as InboxMessage[]
+  rowsOf(
+    sqlite,
+    "kind = 'message' AND state != 'asks' AND coalesce(yes_n, n) < ? ORDER BY n",
+    n,
+  ) as InboxMessage[]
 /** When the next try of any message is due. */
 export function nextTry(sqlite: DatabaseSync, now: string): number | null {
   const row = sqlite
@@ -236,7 +240,7 @@ export function dropInbox(sqlite: DatabaseSync, ns: readonly number[]): boolean 
     .run(JSON.stringify(ns))
   return Number(changes) === ns.length
 }
-export const setInboxState = (
+const setInboxState = (
   sqlite: DatabaseSync,
   ns: readonly number[],
   state: InboxRow['state'],
@@ -245,6 +249,14 @@ export const setInboxState = (
     sqlite
       .prepare('UPDATE telegram_inbox SET state = ? WHERE n IN (SELECT value FROM json_each(?))')
       .run(state, JSON.stringify(ns)).changes,
+  ) === ns.length
+/** The press `yes` lets them go on. */
+export const allowInbox = (sqlite: DatabaseSync, ns: readonly number[], yes: number): boolean =>
+  setInboxState(sqlite, ns, 'yes') &&
+  Number(
+    sqlite
+      .prepare('UPDATE telegram_inbox SET yes_n = ? WHERE n IN (SELECT value FROM json_each(?))')
+      .run(yes, JSON.stringify(ns)).changes,
   ) === ns.length
 /** They wait for "Still do this?", which names this chat. */
 export const askInbox = (

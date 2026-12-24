@@ -28,6 +28,16 @@ export interface Context {
 /** A simple command as the shell takes it apart. */
 export interface Simple {
   words: readonly string[]
+  /** The same words, with how they were written. */
+  tokens: readonly Word[]
+  /** What `>`, `<` and the like lead to; the text of a heredoc or its end is left out. */
+  targets: readonly { op: string; word: Word }[]
+  /** It reads what another one says, or a text in the command. */
+  fed: boolean
+  /** Another one reads what it says. */
+  feeds: boolean
+  /** 0: the text itself. More: inside of `$(…)`, `sh -c`, `find -exec` and the like. */
+  level: number
   /** The place of the program, and of the wrappers before it. -1: Score sees no program. */
   program: number
   wrappers: readonly number[]
@@ -66,12 +76,17 @@ class Splitter implements Findings {
     const context: Context = { plain: '', bare: '', direct: '' }
     this.contexts.push(context)
     let wrapped = false
-    for (const command of commands) if (this.command(command, context, level)) wrapped = true
+    let piped = false
+    for (const command of commands) {
+      if (this.command(command, context, level, piped)) wrapped = true
+      // `a | (b)`: the bracket stands between them.
+      if (command.items.length > 0 || command.end !== '(') piped = /^\|&?$/.test(command.end)
+    }
     if (!wrapped) context.direct = ''
   }
 
   /** Whether something may stand between a pipe and this program. */
-  private command(command: Command, context: Context, level: number): boolean {
+  private command(command: Command, context: Context, level: number, piped: boolean): boolean {
     const { items, raw, end } = command
     if (raw) {
       this.parts.add(raw)
@@ -84,8 +99,18 @@ class Splitter implements Findings {
     // The words before `)` in a `case` are patterns.
     const wrappers: number[] = []
     const name = end === ')' ? -1 : this.nameAt(words, level, wrappers, command.compared === true)
-    if (words.length > 0)
-      this.commands.push({ words: words.map(({ value }) => value), program: name, wrappers })
+    if (words.length > 0 || targetsOf(items).length > 0)
+      this.commands.push({
+        ...{
+          words: words.map(({ value }) => value),
+          tokens: words,
+          program: name,
+          wrappers,
+          level,
+        },
+        ...{ targets: targetsOf(items), feeds: /^\|&?$/.test(end) },
+        fed: piped || items.some((item) => !isWord(item) && item.op.startsWith('<<')),
+      })
     const program = name < 0 ? null : programOf(words[name]!.value)
     const named = program?.name ?? null
     const args = name < 0 ? [] : words.slice(name + 1)
@@ -239,6 +264,13 @@ class Splitter implements Findings {
 
 const isOperatorWithTarget = (item: Command['items'][number]): boolean =>
   !isWord(item) && /[<>]/.test(item.op)
+
+const targetsOf = (items: Command['items']): Simple['targets'] =>
+  items.flatMap((item, at) => {
+    const next = items[at + 1]
+    const leads = !isWord(item) && /[<>]/.test(item.op) && !item.op.startsWith('<<')
+    return leads && next && isWord(next) ? [{ op: item.op, word: next }] : []
+  })
 
 export function split(command: string): Split {
   const splitter = new Splitter()

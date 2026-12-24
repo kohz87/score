@@ -2,86 +2,108 @@ import { checkCommand } from '../domain/engine/command-check/check.ts'
 import { normalise } from '../domain/engine/command-check/normalise.ts'
 import { TOO_COMPLEX } from '../domain/engine/command-check/score-patterns.ts'
 import { split, type Simple } from '../domain/engine/command-check/split.ts'
-import { programOf } from '../domain/engine/command-check/words.ts'
+import { programOf, type Word } from '../domain/engine/command-check/words.ts'
+import { isDevice, isStarted, runsWhatItWrote, touchesStarted } from './plain-files.ts'
+import {
+  AFTER_XARGS,
+  BUILTINS,
+  DECODES,
+  handsOn,
+  isMessage,
+  onlyReads,
+  RIGHTS,
+  startsNothing,
+  STARTS_OTHERS,
+  takesAnything,
+} from './plain-programs.ts'
 
-// Whether a command may be answered from a phone (RT.U5-2, 5): only when Score reads it to its end and knows each program that
-// it starts. Whatever isn't sure is answered in Score, so a program too many on these lists costs a walk and nothing else.
+// Whether a command may be answered from a phone (RT.U5-2, 5): only when its text says what runs. So Score has to read it to its
+// end and know each program that it starts, and nothing that decides what runs may stand in a variable, a pipe, a file, an
+// encoded text or letters that look like others. Whatever isn't sure is answered in Score: a refusal too many costs a walk.
 
-const set = (words: string): ReadonlySet<string> => new Set(words.trim().split(/\s+/))
-
-/** Programs that take other rights. Looked for in every text, also inside what another program is given. */
-const RIGHTS = set(
-  `sudo sudoedit sudo-rs doas doasedit su pkexec run0 systemd-run machinectl runuser setpriv gosu su-exec dzdo sudoreplay visudo`,
-)
-/** Words of the shell itself that give others another meaning, or run a text. */
-const BUILTINS = set(
-  'source eval trap alias unalias export declare typeset readonly local set enable hash complete function',
-)
-/** Programs that start others where nobody sees it: later, elsewhere, as somebody else, or from a text or a file. */
-const STARTS_OTHERS = set(`
-  please super calife ksu newgrp sg login capsh runcon nsenter unshare chroot pivot_root bwrap firejail fakeroot proot
-  at batch crontab anacron fcrontab incrontab systemctl service loginctl busctl dbus-send gdbus qdbus start-stop-daemon
-  daemonize daemon run-parts run-one run-this-one initctl launchctl
-  ssh scp sftp sshpass autossh mosh rsh rlogin rexec telnet pssh ansible ansible-playbook salt fab nc ncat netcat socat
-  docker podman nerdctl buildah ctr crictl kubectl oc helm lxc lxc-attach incus vagrant virsh qemu flatpak flatpak-spawn snap
-  distrobox toolbox
-  sh bash zsh ksh mksh dash ash fish csh tcsh rbash pwsh powershell
-  tmux screen dtach abduco script expect unbuffer parallel sem rush strace ltrace gdb lldb valgrind perf rr catchsegv
-  chpst softlimit setuidgid envuidgid envdir setlock s6-setuidgid cgexec prlimit numactl cpulimit setarch linux32 linux64
-  choom uclampset ld.so ld-linux.so.2 ld-linux-x86-64.so.2 ld-linux-aarch64.so.1 nsrun pipexec dbus-run-session xvfb-run
-  gnome-terminal konsole xterm xdg-open open entr watchexec nodemon inotifywait
-  awk gawk mawk nawk sed gsed ed ex vi vim nvim view emacs emacsclient nano less more most pg split csplit m4 dc bc
-  npx bunx pnpx uvx pipx dlx corepack
-`)
-/** They run a text from what is piped into them, unless a file comes first. */
-const INTERPRETER =
-  /^(?:py|pypy\d*|python[\d.]*|node|nodejs|perl[\d.]*|ruby[\d.]*|php[\d.]*|lua[\d.]*|luajit|tclsh[\d.]*|wish|bun|deno|tsx|ts-node|rscript|r|julia|ghci?|irb|osascript|guile|racket|clojure|groovy|scala|jshell|sqlite3|psql|mysql|mariadb)$/
-/** `--pager=x`, `-to-command x`: what comes after it is a program. */
-const NAMES_PROGRAM =
-  /^(?!--no-)--?[\w-]*(?:command|cmd|program|prog|exec|action|rsh|pager|editor|shell|hook|script|helper|plugin|interpreter)(?:=|$)/i
-const FIND_RUNS = set('-exec -execdir -ok -okdir')
 const PLAIN = /^(?:[a-z0-9_][\w.+-]*|\[|\[\[|:)$/
 const ASSIGNMENT = /^[A-Za-z_]\w*(?:\[[^\]]*\])?\+?=/
+/** A variable of a script. The shell and other programs have theirs in capitals, but for these. */
+const OWN_NAME =
+  /^(?!(?:path|fpath|cdpath|manpath|mailpath|module_path|prompt|\w+_proxy)$)[a-z_][a-z0-9_]*$/
+/** A program that the system has, by its name or by its whole path. */
+const SYSTEM = /^(?:[^/]*|\/(?:usr\/(?:local\/)?)?s?bin\/[^/]*)$/
+/** `$'\x73udo'`, and what printf and some echos make of `\163`. */
+const ESCAPED_WORD = /\$'(?:[^'\\]|\\[^xuU0-7cC])*\\[xuU0-7cC]/
+const ESCAPED_TEXT = /\\(?:x[0-9a-f]|[0-7]|u|c)/i
+/** `${PATH:=x}`, `$((PATH=1))`, `$[…]`, `exec {fd}>x`: a variable is set where nobody looks for it. */
+const SETS =
+  /\$\{!?\w+(?:\[[^\]]*\])?:?=|\(\([^)]*[A-Za-z_]\w*(?:\[[^\]]*\])?\s*(?:[-+*/%&|^]|<<|>>)?=(?!=)|\(\([^)]*(?:\+\+|--)|\$\[|(?:^|\s)\{\w+\}[<>]/
+
+// eslint-disable-next-line no-control-regex -- the letters of every keyboard
+const isAscii = (text: string) => /^[\x00-\x7f]*$/.test(text)
+/** Without what is in quotes, and what stands after a backslash. */
+const bare = (raw: string) => raw.replace(/'[^']*'|"(?:[^"\\]|\\[\s\S])*"|\\[\s\S]/g, '')
+/** The shell puts something else in its place. */
+const changes = ({ raw, expands, hides }: Word) =>
+  expands || hides || /[*?[{]/.test(bare(raw)) || raw.includes('{}')
 
 const isListed = (name: string) => RIGHTS.has(name) || STARTS_OTHERS.has(name)
 
-/** Options by which this program starts another one that no list would see. */
-function handsOn(name: string, args: readonly string[]): boolean {
-  if (args.some((arg) => NAMES_PROGRAM.test(arg) && !(name === 'find' && FIND_RUNS.has(arg))))
-    return true
-  switch (name) {
-    case 'git':
-      // `git -c alias.x='!…' x`.
-      return args.some((arg) => /^-c|^--(?:config-env|exec-path)/.test(arg))
-    case 'tar':
-      return args.some((arg, at) => /^-[A-Za-z]*[IF]/.test(arg) || (at === 0 && /[IF]/.test(arg)))
-    case 'rsync':
-      return args.some((arg) => /^-[A-Za-z]*e/.test(arg))
-    case 'zip':
-      return args.some((arg) => /^-[A-Za-z]*T/.test(arg))
-    case 'npm':
-    case 'pnpm':
-    case 'yarn':
-      return args.some((arg) => ['exec', 'x', 'dlx', 'create', 'init'].includes(arg))
-  }
-  return INTERPRETER.test(name) && !/^[^-]/.test(args[0] ?? '')
+/** `for f in …`, `case … in`, `fi`: no program, but maybe a variable with a name. */
+function isPlainWord({ tokens }: Simple): boolean {
+  const at = tokens.findIndex(({ raw }) => raw === 'for' || raw === 'select' || raw === 'case')
+  if (at < 0) return true
+  if (tokens[at]!.raw === 'select') return false
+  return (
+    (tokens[at]!.raw === 'case' || OWN_NAME.test(tokens[at + 1]?.raw ?? '')) &&
+    // `for a in s{udo,}`.
+    !tokens.slice(at).some(({ raw }) => /\{/.test(bare(raw)))
+  )
 }
 
-function isPlain({ words, program, wrappers }: Simple): boolean {
+function isPlain(command: Simple): boolean {
+  const { words, tokens, program, wrappers, targets, fed, feeds, level } = command
   const names = words.map((word) => programOf(word))
   // Also as a word of another one, that may start it: `anything sudo ls`.
   if (names.some(({ name }) => isListed(name))) return false
   const before = program < 0 ? words : words.slice(0, program)
   // `PAGER=x git log`: a program named by a variable.
-  if (before.some((word) => ASSIGNMENT.test(word))) return false
+  // `env PA''TH=./x ls` too.
+  if (words.slice(0, before.length + 1).some((word) => ASSIGNMENT.test(word))) return false
+  if (tokens.some(({ raw }) => ESCAPED_WORD.test(raw))) return false
+  if (targets.some(({ op, word }) => isOddTarget(op, word))) return false
+  const overXargs = wrappers.some((at) => names[at]!.name === 'xargs')
   // `xargs -I X X`: the program comes from what is read.
-  for (const at of wrappers)
-    if (names[at]!.name === 'xargs' && before.slice(at).some((word) => /^(?:-[iI]|--replace)/.test(word)))
-      return false // prettier-ignore
-  if (program < 0) return true
+  if (overXargs && before.some((word) => /^(?:-[iI]|--replace)/.test(word))) return false
+  const own = program < 0 ? [] : tokens.slice(program + 1)
+  if (!tokens.every((token, at) => isAscii(token.value) || saysOnly(names[program]?.name, token, own, at - program - 1))) return false // prettier-ignore
+  if (program < 0) return isPlainWord(command)
+
   const { name, rest } = names[program]!
-  if (BUILTINS.has(name)) return false
-  return rest === '' && PLAIN.test(name) && !handsOn(name, words.slice(program + 1))
+  if (rest !== '' || !PLAIN.test(name) || BUILTINS.has(name)) return false
+  // `./*/run`, `$DIR/run`.
+  if (name !== '[' && name !== '[[' && changes(tokens[program]!)) return false
+  const isSystem = SYSTEM.test(words[program]!)
+  if (overXargs && !(isSystem && AFTER_XARGS.has(name))) return false
+  const args = words.slice(program + 1)
+  if (handsOn(name, args)) return false
+  if (name === 'read') return args.every((arg) => /^-[a-z]+$/.test(arg) || OWN_NAME.test(arg))
+  if (/^(?:echo|printf)$/.test(name) && args.some((arg) => ESCAPED_TEXT.test(arg))) return false
+  if (DECODES.has(name) && (feeds || level > 0 || args.some((arg) => /^-[a-z]*[ro]|^-+(?:rev|out)/.test(arg)))) return false // prettier-ignore
+  if (touchesStarted(name, own)) return false
+  if (isSystem && takesAnything(name)) return onlyReads(name) || !args.some(isDevice)
+  // What it is given may say what it starts: every word is one that can be read, and nothing comes over a pipe.
+  if (args.some(isDevice)) return false
+  if (own.some((word, at) => changes(word) && !(name === 'git' && isMessage(own, at)) && !(name === 'find' && word.raw === '{}'))) return false // prettier-ignore
+  return (isSystem && startsNothing(name)) || !(fed || targets.some(({ op }) => op === '<' || op === '<>')) // prettier-ignore
+}
+
+/** Words that are only shown: in quotes after echo, or the message of a commit. */
+const saysOnly = (name: string | undefined, { raw }: Word, own: readonly Word[], at: number) =>
+  at >= 0 &&
+  (((name === 'echo' || name === 'printf') && /^["']/.test(raw)) ||
+    (name === 'git' && isMessage(own, at)))
+
+function isOddTarget(op: string, word: Word): boolean {
+  if (!isAscii(word.value) || ESCAPED_WORD.test(word.raw)) return true
+  if (!op.includes('>')) return false
+  return changes(word) || isStarted(word.value) || isDevice(word.value)
 }
 
 /**
@@ -99,6 +121,22 @@ export function isPlainCommand(command: string): boolean {
   const check = checkCommand(command)
   if (check.kind === 'blocked') return false
   if (check.kind === 'match' && (check.partial || check.keys.includes(TOO_COMPLEX))) return false
+  if (SETS.test(command) || namesRights(command)) return false
   const { commands } = split(command)
-  return commands.length > 0 && commands.every(isPlain) && !namesRights(command)
+  if (commands.length === 0 || !commands.every(isPlain)) return false
+  const all = commands.map((one) => {
+    const word = one.program < 0 ? null : one.words[one.program]!
+    return {
+      command: one,
+      name: word === null ? null : programOf(word).name,
+      isFile: word !== null && !SYSTEM.test(word),
+    }
+  })
+  const writesFile = commands.some(({ targets }) =>
+    targets.some(({ op, word }) => op.includes('>') && !/^(?:\/dev\/null|\d+|-)$/.test(word.value)),
+  )
+  // `{ base64 -d x; } > y`, `(rev x) | tee y`: the bracket may stand between them.
+  const decodes = all.some(({ name }) => name !== null && DECODES.has(name))
+  if (decodes && (writesFile || all.some(({ command: { fed }, name }) => fed && !DECODES.has(name ?? '')))) return false // prettier-ignore
+  return !runsWhatItWrote(all)
 }

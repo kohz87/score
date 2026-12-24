@@ -5,7 +5,7 @@ import type { decideApproval } from '../domain/approval-decision.ts'
 import { HttpError } from '../errors.ts'
 import { askedNow } from './cards.ts'
 import { buttonOf, putOutbox, useButtons, type StoredButton } from './outbox.ts'
-import { botOf, dropInbox, nextPress, setInboxState, setRoom, type InboxPress } from './store.ts'
+import { allowInbox, botOf, dropInbox, nextPress, setRoom, type InboxPress } from './store.ts'
 import { chatName } from './names.ts'
 import { chatsOf } from './where.ts'
 
@@ -46,7 +46,7 @@ export async function pressOnce(
       if (button.kind === 'chat') return pick(sqlite, button, press.n, at)
       useButtons(sqlite, button, at)
       const ns = JSON.parse(button.about) as number[]
-      return setInboxState(sqlite, ns, 'yes') ? 'Score does it now.' : OVER
+      return allowInbox(sqlite, ns, press.n) ? 'Score does it now.' : OVER
     }),
   )
 }

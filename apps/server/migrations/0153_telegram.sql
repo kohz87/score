@@ -41,6 +41,7 @@ CREATE TABLE telegram_inbox ( -- what the linked person sent and Score hasn't de
   album TEXT, sent_at TEXT NOT NULL, arrived_at TEXT NOT NULL,
   state TEXT NOT NULL DEFAULT 'new' CHECK (state IN ('new', 'asks', 'yes')), -- asks: "Still do this?" stands in Telegram
   room_id TEXT, job_id TEXT, -- the chat that "Still do this?" named
+  yes_n INTEGER, -- the press that said yes: a /stop from before it doesn’t mean this message
   tries INTEGER NOT NULL DEFAULT 0, next_at TEXT
 ) STRICT;
 CREATE INDEX telegram_inbox_kind ON telegram_inbox(kind, n);

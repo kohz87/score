@@ -431,6 +431,7 @@ Begin with an agent's name, `@builder …`, to write to that agent directly.
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
 files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
+`/stop @name` does it for that agent; when nothing runs in your chat, `/stop` says where work goes on.
 Score can't read voice messages, videos and stickers yet: with or without words under them, they start nothing and a line says so.
 A file with something in it that looks like a key stays in Score. Changing a message in Telegram changes nothing in
 Score. What you forward, and every file, counts as words of others: an agent works on it only together with words of your own.

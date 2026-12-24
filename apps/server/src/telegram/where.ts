@@ -44,15 +44,46 @@ export function goesTo(sqlite: DatabaseSync, bot: Pick<Bot, 'roomId'>): string |
   )
 }
 
-/** `@builder …` in front, as on Home: that agent's own chat. A name further on is somebody they speak of. */
-function calledChat(sqlite: DatabaseSync, text: string): string | null {
-  const name = /^\s*@([\w-]+)(?=[\s,:]|$)/.exec(text)?.[1]
+/** The name in front, whoever that is. */
+export const calledName = (text: string): string | null =>
+  /^\s*@([^\s,:]+)(?=[\s,:]|$)/.exec(text)?.[1] ?? null
+/** `@builder …` in front, as on Home: by its id or its name, in letters of any size. A name further on is somebody they speak of. */
+export function calledAgent(sqlite: DatabaseSync, text: string): string | null {
+  const name = calledName(text)?.toLowerCase()
   if (name === undefined) return null
+  const all = readAgentNames(sqlite)
+  const isIt = (word: string) => word.toLowerCase() === name
+  return (all.find(({ id }) => isIt(id)) ?? all.find((agent) => isIt(agent.name)))?.id ?? null
+}
+function calledChat(sqlite: DatabaseSync, text: string): string | null {
+  const name = calledAgent(sqlite, text)
+  if (name === null) return null
   const row = sqlite
     .prepare("SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = ?")
     .get(name)
   const id = row === undefined ? null : String(row['id'])
   return chatsOf(sqlite).some(({ roomId }) => roomId === id) ? id : null
+}
+
+/**
+ * What `/stop` and `/stop @builder` mean: like a message with these words. In a room the name is a member's, and only what that
+ * one does there ends. Null: no chat; `unknown`: nobody has that name.
+ */
+export function stopIn(
+  sqlite: DatabaseSync,
+  bot: Bot,
+  { replyTo, text }: { replyTo: number | null; text: string },
+): { place: Place; agentId: string | null } | { unknown: string } | null {
+  const words = text.replace(/^\s*\/\S*/, '')
+  const name = calledName(words)
+  const agentId = calledAgent(sqlite, words)
+  if (name !== null && agentId === null) return { unknown: name }
+  const place = placeFor(sqlite, bot, { replyTo, text: '' })
+  if (agentId === null) return place && { place, agentId }
+  const inRoom = chatsOf(sqlite).some(({ roomId, agent }) => roomId === place?.roomId && !agent)
+  if (place && inRoom) return { place, agentId }
+  const roomId = calledChat(sqlite, words)
+  return roomId === null ? { unknown: name! } : { place: { roomId, jobId: null }, agentId: null }
 }
 
 /** In a room a name in front means its member there; from a one-to-one it leads to the other agent's. */

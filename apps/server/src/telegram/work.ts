@@ -4,24 +4,22 @@ import type { ScoreDb } from '../db/index.ts'
 import { markStrangers, STRANGERS_SAID } from '../domain/connector-sign-in/strangers.ts'
 import type { postMessage } from '../http/rooms/post-message.ts'
 import { DOWNLOAD_MAX, TelegramError, type TextToSend } from './api.ts'
-import { bundlesOf, nextBundle, tooMany, type Bundle } from './bundle.ts'
-import { answerCommand, commandOf, PICK_FIRST, runningIn } from './commands.ts'
+import { nextBundle, tooMany, type Bundle } from './bundle.ts'
+import { answerCommand, commandOf, PICK_FIRST } from './commands.ts'
 import type { Downloads, Fetched } from './downloads.ts'
-import { chatName } from './names.ts'
 import { askAgain } from './old.ts'
 import { putOutbox, type Place } from './outbox.ts'
 import {
   botOf,
   dropInbox,
-  messagesBefore,
   nextControl,
   nextTry,
   readyMessages,
   retryInbox,
   stillThere,
-  type Bot,
   type InboxMessage,
 } from './store.ts'
+import { stopThere } from './stop.ts'
 import { placeFor } from './where.ts'
 
 // What the person wrote in Telegram becomes a message in Score (RT.U5-2, 3 and 6 to 8). A message leaves the inbox in the
@@ -91,7 +89,8 @@ export async function workOnce(
   if (!bot?.person) return false
   if (control) {
     if (isOld(control, now)) say(deps, [control], { text: TOO_LATE }, true)
-    else if (commandOf(control.what.text) === 'stop') await stopThere(deps, bot, control, downloads)
+    else if (commandOf(control.what.text) === 'stop')
+      say(deps, [control], await stopThere(deps, bot, control, downloads), true)
     else say(deps, [control], (sqlite) => answerCommand(sqlite, bot, 'status', now), true)
     return true
   }
@@ -197,48 +196,4 @@ async function toScore(
       if (botOf(sqlite)?.person)
         putOutbox(sqlite, { origin: `notices:${first!.n}`, body, place }, at)
     })
-}
-
-/** Ends what runs there, and takes away what the person wrote for that chat before and Score hasn't begun. */
-async function stopThere(
-  deps: WorkDeps,
-  bot: Bot,
-  control: InboxMessage,
-  downloads: Downloads,
-): Promise<void> {
-  const { db, stop, onError } = deps
-  const place = db.read((sqlite) =>
-    placeFor(sqlite, bot, { replyTo: control.what.replyTo, text: '' }),
-  )
-  if (!place) return say(deps, [control], { text: PICK_FIRST }, true)
-  const running = db.read((sqlite) => runningIn(sqlite, place))
-  const ends = await Promise.allSettled(
-    running.map(({ room_id: roomId, message_id: messageId }) => stop(roomId, messageId)),
-  )
-  const failed = ends.flatMap((end) => (end.status === 'rejected' ? [end.reason as unknown] : []))
-  for (const error of failed) if (!(error instanceof HttpError)) onError(error)
-  const words = (sqlite: DatabaseSync): TextToSend => {
-    const chat = chatName(sqlite, place.roomId)
-    const isThere = ({ rows: [first], text }: Bundle) => {
-      const to = first!.place ?? downloads.placeOf(first!.n) ?? placeFor(sqlite, bot, first!.what)
-      const same = to?.roomId === place.roomId && (place.jobId === null || to.jobId === place.jobId)
-      return same && commandOf(text) === null
-    }
-    const waiting = bundlesOf(messagesBefore(sqlite, control.n)).filter(isThere)
-    dropInbox(sqlite, waiting.flatMap(nsOf))
-    const begun =
-      failed.length > 0
-        ? `Not everything in ${chat} could be stopped. Look in Score.`
-        : running.length > 0
-          ? `Stopped what ran in ${chat}.`
-          : `Nothing runs in ${chat}.`
-    const notBegun =
-      waiting.length === 0
-        ? ''
-        : waiting.length === 1
-          ? ' 1 message that still waited for it wasn’t started.'
-          : ` ${waiting.length} messages that still waited for it weren’t started.`
-    return { text: begun + notBegun }
-  }
-  say(deps, [control], words, true)
 }

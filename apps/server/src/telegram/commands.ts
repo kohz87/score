@@ -11,7 +11,7 @@ import { chatsOf, goesTo } from './where.ts'
 
 export const PICK_FIRST = 'Pick a chat first: send /to.'
 const HELP =
-  'Write here and it goes to your agent in Score. /to picks the chat, /stop stops what runs there, /status says what waits.'
+  'Write here and it goes to your agent in Score. /to picks the chat, /stop stops what runs there (/stop @name: in that agent’s chat), /status says what waits.'
 const UNKNOWN = 'Score doesn’t know this command. It knows /to, /stop and /status.'
 /** Telegram takes up to 100 buttons; more than these are no list to pick from. */
 const CHATS = 40

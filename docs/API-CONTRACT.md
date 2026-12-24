@@ -4266,10 +4266,10 @@ browser, also the reading one, and there is no tool, hook, app question or MCP c
 - A message from there is stored as the person's own by the same way as `POST /api/rooms/:id/messages`, with `via: 'telegram'` on its text.
   What was forwarded, quoted or sent through another bot stands under the person's own words, starts nothing by itself and counts as text of
   strangers. It is a text part of its own with `strangers: true`. An edit in Score changes only the person's words: the server puts that part back,
-  whatever the page sends.
+  whatever the page sends. An edit that holds the heading of that part but not its exact text is `400 bad_request`.
 - An approval answered there goes through the same function as `POST /api/approvals/:id`, with `once` or `deny` only. Never offered there:
   what doesn't fit whole into one message, needs the security password, or isn't shown whole on the card for any reason (`[redacted]`, letters
   without a look, a text that was cut); and a command unless Score reads it to its end and every program in it is a plain name that takes no
-  other rights and starts no others unseen. Then a line says that something waits.
+  other rights and starts no others unseen, and its text says what runs: not a file it wrote or fetched itself, a pipe, a variable or encoded text. Then a line says that something waits.
 - Turned off (`{ on: false }`), no question leaves any more: one that waits to be sent becomes the plain line, and those that stand there are
   written over, as far as Telegram lets that happen.
