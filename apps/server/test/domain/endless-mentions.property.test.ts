@@ -1,5 +1,8 @@
 import fc from 'fast-check'
 import { afterEach, beforeEach, expect, test } from 'vitest'
+import { chooseMain } from '../../src/domain/main-agent/main.ts'
+import { setRule } from '../../src/domain/main-agent/rules.ts'
+import { storeProfile } from '../engines/engines-helpers.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
 import { AGENTS, exchangeHarness, type Harness, type Running } from './exchange-harness.ts'
 
@@ -90,5 +93,36 @@ test('NT-13: a turn limit or a cap the person set ends it exactly there, and the
       )
     }),
     { numRuns: 24 },
+  )
+})
+
+test('NEW U5-1i: a mention passes no gate, so the main agent’s rule for giving work out is asked there; the others hand over', () => {
+  fc.assert(
+    fc.property(fc.constantFrom('ask' as const, 'never' as const), picks(1, 20), (rule, run) => {
+      again()
+      const at = '2026-12-25T08:00:00.000Z'
+      storeProfile(h.db, 'lead', 'score')
+      h.db.sqlite.exec("INSERT OR IGNORE INTO agents_proj (id, detail) VALUES ('lead', '{}')")
+      h.db.tx((sqlite) => {
+        chooseMain(sqlite, 'lead', at)
+        setRule(sqlite, { agentId: 'lead', kind: 'give', rule, verified: false }, at)
+      })
+      h.ask('lead', 'Talk it over.')
+      const turn = h.start('lead')
+      h.finish(turn, words('lead', run[0]!))
+      expect(h.pending()).toEqual([])
+      expect(lastWords()).toContain('your rule for “Give work to other agents”')
+      h.ask('builder', 'Then you.')
+      for (const pick of run) {
+        const [next] = h.pending()
+        if (!next) break
+        const others = h.pending().length
+        const me = h.start(next.agent_id)
+        h.finish(me, words(me.agentId, pick))
+        if (me.agentId === 'lead') expect(h.pending().length).toBe(others - 1)
+        else expect(h.pending().length).toBeGreaterThanOrEqual(others)
+      }
+    }),
+    { numRuns: 30 },
   )
 })

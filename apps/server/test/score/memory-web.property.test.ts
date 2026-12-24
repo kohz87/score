@@ -3,6 +3,8 @@ import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
 import { writeBaseline } from '../../src/domain/team-rules.ts'
+import { markStrangers } from '../../src/domain/connector-sign-in/strangers.ts'
+import { chooseMain } from '../../src/domain/main-agent/main.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { searchNow } from '../../src/domain/web-search/setting.ts'
 import { enginePort } from '../../src/engines/registry.ts'
@@ -55,12 +57,15 @@ const step = fc.oneof(
   },
   { weight: 3, arbitrary: fc.record({ do: fc.constantFrom('accept', 'drop'), n: fc.nat(9) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constantFrom('tell', 'restart') }) },
+  // Words of strangers come into a chat; the agent becomes the main agent, whose Direct chat is Home, or stops being it.
+  { weight: 2, arbitrary: fc.record({ mail: fc.constantFrom('direct-builder', 'plans') }) },
+  { weight: 1, arbitrary: fc.record({ main: fc.constantFrom(true, true, false) }) },
 )
 
-test('web, remember, forget, accept, drop and restart in any order: after a page only the person puts it into memory', async () => {
-  const seen = { waited: 0, taken: 0, dropped: 0, noted: 0 }
+test('web, mail, Home, remember, forget, accept, drop and restart in any order: after words from outside only the person puts it into memory', async () => {
+  const seen = { waited: 0, taken: 0, dropped: 0, noted: 0, refused: 0, atHome: 0 }
   await fc.assert(
-    fc.asyncProperty(fc.array(step, { minLength: 3, maxLength: 10 }), async (steps) => {
+    fc.asyncProperty(fc.array(step, { minLength: 4, maxLength: 14 }), async (steps) => {
       const made = world('off')
       const { db } = made
       const vault = await vaultOf(made)
@@ -68,13 +73,25 @@ test('web, remember, forget, accept, drop and restart in any order: after a page
       const facts: string[] = []
       let waits: { kind: 'add' | 'forget'; text: string }[] = []
       const webbed = new Set<string>()
+      const mailed = new Set<string>()
+      let isMain = false
+      db.sqlite.exec("INSERT OR IGNORE INTO agents_proj (id, detail) VALUES ('builder', '{}')")
       let count = 0
       const settle = ({ kind, text }: { kind: 'add' | 'forget'; text: string }) => {
         if (kind === 'add') facts.push(text)
         else if (facts.includes(text)) facts.splice(facts.indexOf(text), 1)
       }
       for (const one of steps) {
-        if (one.do === 'turn' && 'calls' in one) {
+        if ('mail' in one) {
+          mailed.add(one.mail)
+          db.tx((sqlite) => {
+            const job = sqlite.prepare('SELECT id FROM jobs WHERE room_id = ?').get(one.mail)!
+            markStrangers(sqlite, { kind: 'job', id: String(job['id']) })
+          })
+        } else if ('main' in one) {
+          isMain = one.main
+          db.tx((sqlite) => void chooseMain(sqlite, one.main ? 'builder' : null, AT))
+        } else if (one.do === 'turn' && 'calls' in one) {
           const asked = one.calls.map((what): [string, object] => {
             if (what === 'fetch' || what === 'search') {
               webbed.add(one.room)
@@ -83,7 +100,11 @@ test('web, remember, forget, accept, drop and restart in any order: after a page
             const text = what === 'remember' ? `fact ${(count += 1)}` : (facts[0] ?? 'nothing')
             const ask = { kind: what === 'remember' ? ('add' as const) : ('forget' as const), text }
             if (what === 'forget' && facts.length === 0) return ['forget', { note: ABOUT.work, text }] // prettier-ignore
-            if (webbed.has(one.room)) {
+            const home = isMain && one.room === 'direct-builder'
+            if (mailed.has(one.room) && !home) seen.refused += 1
+            else if (webbed.has(one.room) || mailed.has(one.room)) {
+              // The text as it is, so the person decides about all of it.
+              if (mailed.has(one.room)) seen.atHome += 1
               if (!waits.some((same) => same.kind === ask.kind && same.text === text))
                 waits.push(ask)
               seen.waited += 1
@@ -128,7 +149,7 @@ test('web, remember, forget, accept, drop and restart in any order: after a page
         expect(suggestions.map(({ kind, text }) => ({ kind, text }))).toEqual(waits)
       }
     }),
-    { numRuns: 30 },
+    { numRuns: 60 },
   )
   for (const [what, n] of Object.entries(seen)) expect(n, what).toBeGreaterThan(10)
 }, 120_000)

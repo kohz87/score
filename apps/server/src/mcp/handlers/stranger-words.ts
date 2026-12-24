@@ -5,7 +5,6 @@ import {
   meetStrangers,
   NO_MEMORY,
   strangersReached,
-  STRANGERS_SAID,
   type Reached,
   type StrangerWords,
 } from '../../domain/connector-sign-in/strangers.ts'
@@ -60,15 +59,16 @@ const SHOWN: Readonly<
   'apps.read': (_, args) => [{ kind: 'app', id: z.object({ app: z.string() }).parse(args).app }],
 }
 
-/** An answer with words of strangers says so, and whoever gets it is marked before. */
+/** An answer with words from outside says so, and whoever gets it is marked before. */
 export function meetIn<T extends object>(
   sqlite: DatabaseSync,
   who: Reached,
   { answer, things }: { answer: T; things: readonly StrangerWords[] },
 ): T {
-  if (!meetStrangers(sqlite, who, things)) return answer
+  const said = meetStrangers(sqlite, who, things)
+  if (said === null) return answer
   const before = 'notice' in answer && typeof answer.notice === 'string' ? ` ${answer.notice}` : ''
-  return { ...answer, notice: `${STRANGERS_SAID}${before}` }
+  return { ...answer, notice: `${said}${before}` }
 }
 export const meetNotes = <T extends object>(
   sqlite: DatabaseSync,
@@ -96,8 +96,8 @@ export function minding(tool: OwnTool): OwnTool {
 
 /** For the moment a note is written: nothing of strangers goes into the memory of an agent, and anywhere else the note is marked. */
 export function assertMayWriteNote(sqlite: DatabaseSync, who: Reached, path: string): void {
-  if (!strangersReached(sqlite, who)) return
   const id = parseNotePath(path)
-  if (isMemory(sqlite, id)) throw new HttpError(403, 'strangers', NO_MEMORY)
+  if (strangersReached(sqlite, who) && isMemory(sqlite, id))
+    throw new HttpError(403, 'strangers', NO_MEMORY)
   carryStrangers(sqlite, who, { kind: 'note', id })
 }

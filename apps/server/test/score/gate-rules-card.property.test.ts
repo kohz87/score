@@ -329,7 +329,7 @@ test('the card says what runs, where, and what a session covers', () => {
     expect(card.title).toBe(title)
     expect(card.grant).toMatch(/^Every click and all typing on a\.example/)
     // Where it runs, and nothing of a network or a folder it hasn't.
-    expect(card.grant.endsWith(`(${where})`)).toBe(true)
+    expect(card.grant!.endsWith(`(${where})`)).toBe(true)
     expect(card.command).toBe('Click button “Buy” on a.example')
   }
 })

@@ -38,7 +38,7 @@ export function HomeHead({
           Your main agent<span className="bold-home-wide"> · acts only when you ask</span>
         </p>
       </div>
-      <Link className="btn ghost" to={`/b/agents/${encodeURIComponent(agent.id)}`}>
+      <Link className="btn ghost" to="/b/settings/rules">
         What it may do
       </Link>
       <span className="bold-job-menu-wrap" ref={root}>

@@ -1,4 +1,11 @@
-import type { HomeResponse, StreamEvent } from '@score/contract'
+import {
+  DEFAULT_ACTION_RULES,
+  needsPassword,
+  type ActionRules,
+  type HomeResponse,
+  type PutHomeRuleRequest,
+  type StreamEvent,
+} from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render } from '@testing-library/react'
 import { createMemoryRouter } from 'react-router'
@@ -38,6 +45,9 @@ export const task = (change: object = {}) => ({
 export type Post = { path: string; key: string | null; body: Record<string, unknown> }
 export const server = {
   home: {} as HomeResponse,
+  /** What `/api/home/rules` keeps, and the password it takes. */
+  rules: DEFAULT_ACTION_RULES as ActionRules,
+  password: 'right' as string | null,
   posts: [] as Post[],
   /** Answers the next posts with this status instead. */
   refuse: 0,
@@ -82,6 +92,10 @@ function answer(path: string, init?: RequestInit): object | null {
     agent('reviewer', '#FFB61E'),
   ]
   if (path === '/api/home') return { ...server.home, asOfSeq: seq }
+  if (path === '/api/home/rules') {
+    const agentId = server.home.main?.agentId
+    return { asOfSeq: seq, main: agentId ? { agentId, rules: server.rules } : null }
+  }
   if (path === '/api/home/main') {
     const { agentId } = JSON.parse(String(init?.body)) as { agentId: string | null }
     server.home = mainIs(agentId)
@@ -117,7 +131,7 @@ beforeEach(() => {
   window.localStorage.clear()
   window.localStorage.setItem('score.bold.first-run.done', '1')
   Object.assign(server, { home: mainIs('lead'), posts: [], refuse: 0, tasks: [], homeAfter: null })
-  Object.assign(server, { detail: null, actions: [] })
+  Object.assign(server, { detail: null, actions: [], rules: DEFAULT_ACTION_RULES })
   server.directs = ['lead', 'builder'].map(direct)
   vi.stubGlobal('matchMedia', (query: string) => ({
     ...{ matches: false, media: query, addEventListener() {}, removeEventListener() {} },
@@ -141,6 +155,22 @@ beforeEach(() => {
         return Promise.resolve(
           Response.json({ message: { ...mine, roomId: post[1] }, routedTo: [], command: null }),
         )
+      }
+      if (path === '/api/home/rules' && init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body)) as PutHomeRuleRequest
+        server.posts.push({ path, key: null, body })
+        const code =
+          server.home.main?.agentId !== body.agentId
+            ? 'conflict'
+            : needsPassword(body.kind, body.rule) && body.password !== server.password
+              ? 'wrong_password'
+              : null
+        if (code)
+          return Promise.resolve(
+            Response.json({ error: { code, message: 'Look again.' } }, { status: 403 }),
+          )
+        server.rules = { ...server.rules, [body.kind]: body.rule }
+        return Promise.resolve(Response.json(answer(path)))
       }
       if (path === '/api/tasks/t1/actions') {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>

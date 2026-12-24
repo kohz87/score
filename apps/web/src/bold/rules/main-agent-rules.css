@@ -1,0 +1,43 @@
+/* Settings › Rules: what the main agent may do (RT.U5-1), one line for each kind of action. */
+[data-ui='bold'] .bold-main-rules-lead {
+  margin: var(--s2) 0;
+}
+
+[data-ui='bold'] .bold-main-rule + .bold-main-rule {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-main-rule .seg {
+  flex-wrap: nowrap;
+}
+
+[data-ui='bold'] .bold-main-rule .seg button {
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-main-rule-secret {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding-bottom: var(--s4);
+}
+
+[data-ui='bold'] .bold-main-rule > [role='alert'] {
+  padding-bottom: var(--s3);
+}
+
+[data-ui='bold'] .bold-main-rule-secret p {
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-main-rule .setrow > .seg {
+    display: flex;
+    flex: 1 1 100%;
+  }
+
+  [data-ui='bold'] .bold-main-rule .seg button {
+    flex: 1;
+    padding-inline: var(--s2);
+  }
+}

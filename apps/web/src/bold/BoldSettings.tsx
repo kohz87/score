@@ -3,7 +3,6 @@ import { Navigate, useLocation, useNavigate, useParams } from 'react-router'
 import { useStreamQuery } from '../data/query-client.ts'
 import { AdvancedSection } from '../routes/settings/AdvancedSection.tsx'
 import { NotificationsSection } from '../routes/settings/NotificationsSection.tsx'
-import { RulesSection } from '../routes/settings/RulesSection.tsx'
 import { useWithoutHermes } from '../routes/settings/settings-queries.ts'
 import { HermesVersionBanner } from '../routes/settings/HermesVersionBanner.tsx'
 import { agentsQuery } from '../routes/team/team-queries.ts'
@@ -15,6 +14,7 @@ import { BoldLook } from './BoldLook.tsx'
 import { BoldSystem } from './BoldSystem.tsx'
 import { BoldTools } from './BoldTools.tsx'
 import { BoldWorkspaces } from './BoldWorkspaces.tsx'
+import { RulesPage } from './rules/RulesPage.tsx'
 import '../routes/settings/settings.css'
 import './bold-settings-shell.css'
 import './bold-settings-rules.css'
@@ -121,7 +121,7 @@ function Section({
     case 'look':
       return <BoldLook />
     case 'rules':
-      return <RulesSection agents={agents} heading="Rules" />
+      return <RulesPage agents={agents} />
     case 'notifications':
       return <NotificationsSection />
     case 'security':

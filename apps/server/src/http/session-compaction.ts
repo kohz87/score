@@ -11,7 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { FastifyInstance, preHandlerHookHandler, onSendHookHandler } from 'fastify'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
-import { strangersReached } from '../domain/connector-sign-in/strangers.ts'
+import { strangersReached, webReached } from '../domain/connector-sign-in/strangers.ts'
 import { assertRoomFree } from '../domain/orchestration/ownership.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from '../domain/room-rewinding.ts'
 import { HttpError } from '../errors.ts'
@@ -20,7 +20,6 @@ import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
 import { suggest } from '../knowledge/memory/suggestions.ts'
-import { webReached } from '../domain/score-agents/web-words.ts'
 import { saveMemoryNote, summaryNote } from '../knowledge/memory-notes.ts'
 import { summaryOfTurn } from '../runtimes/score/compact-run.ts'
 import { readAgentContext, scoreSessionStamp } from './agent-context.ts'
@@ -65,7 +64,7 @@ export function registerSessionCompactionRoutes(
   ): 'yes' | 'no' | 'ask' => {
     const jobId = sessionOwner(sqlite, agentId, sessionId)?.jobId ?? null
     if (jobId === null || strangersReached(sqlite, { jobId })) return 'no'
-    return webReached(sqlite, jobId) ? 'ask' : 'yes'
+    return webReached(sqlite, { jobId }) ? 'ask' : 'yes'
   }
 
   /** The summary as a memory note. `held`: it may not become one; `suggested`: the person decides. Never throws: the compaction itself already happened. */

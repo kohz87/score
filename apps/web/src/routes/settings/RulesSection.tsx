@@ -78,10 +78,13 @@ function ScoreAgentRules() {
 export function RulesSection({
   agents,
   heading = 'Rules and approvals',
+  headingId = 'settings-rules',
 }: {
   agents: AgentSummary[]
   /** The bold shell calls the section simply Rules; the classic page keeps its longer name. */
   heading?: string
+  /** An id that begins with `settings-` makes it the page's title. */
+  headingId?: string
 }) {
   const rules = useRules()
   const { preview, save, apply } = useRulesActions()
@@ -166,11 +169,11 @@ export function RulesSection({
     <section
       id="rules"
       className="settings-card rules-card"
-      aria-labelledby="settings-rules"
+      aria-labelledby={headingId}
       data-protected="block"
     >
       <div>
-        <h2 id="settings-rules">{heading}</h2>
+        <h2 id={headingId}>{heading}</h2>
         <p className="rules-lead">
           What agents may do alone, what they ask you first, and what they never do. Agents can be
           stricter on their own page, never looser.

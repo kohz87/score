@@ -56,7 +56,14 @@ export type GateDecision =
   | { do: 'run'; by: 'table' | 'off' | 'go_ahead' | 'profile' | 'grant'; grantKey?: string }
   | { do: 'block'; text: string }
   | { do: 'error'; text: string }
-  | { do: 'ask'; reason: string; keys: readonly string[]; grantKey: string }
+  | {
+      do: 'ask'
+      reason: string
+      keys: readonly string[]
+      grantKey: string
+      /** What a yes can cover. `once`: this call and no other. `this`: the very same call, in this session. */
+      covers?: 'usual' | 'this' | 'once'
+    }
 
 /** The description of an approval is cut at 2 KB; a reason near that would lose some of its warnings. */
 const REASON_MAX_BYTES = 1500
@@ -195,6 +202,10 @@ export function grantKey(
     }
   }
 }
+
+/** Of the very same call at the same place, whatever its warnings. */
+export const exactKey = (call: CheckedCall, place: Place): string =>
+  sha256(canonicalJson({ kind: 'digest', value: callDigest(call, place), ...placeFields(place) }))
 
 function askOrGrant(
   call: CheckedCall,

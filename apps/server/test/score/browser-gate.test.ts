@@ -263,7 +263,7 @@ test('the words of the cards', () => {
 
 test('NEW R6-9e: what a yes for the job covers says once whose sign-ins it uses', () => {
   for (const name of ['open', 'click', 'type'] as const) {
-    const grant = (desk: 'own' | 'shared') => cardText(callOf(name, desk), at(desk), '', []).grant
+    const grant = (desk: 'own' | 'shared') => cardText(callOf(name, desk), at(desk), '', []).grant!
     expect(grant('shared').match(/with your sign-ins/g)).toHaveLength(1)
     expect(grant('own')).not.toContain('sign-ins')
   }

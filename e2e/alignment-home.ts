@@ -69,11 +69,28 @@ async function waits(page: Page, roomId: string, jobId: string) {
       },
     }),
   )
-  return { taskId: 'waits', messageId: reply.id, held: true, at: AT }
+  return { taskId: 'waits', messageId: reply.id, held: true, byRule: false }
+}
+
+/** Settings › Rules with a main agent, and the password asked for. */
+async function rules(page: Page) {
+  const kinds = { read: 'do', draft: 'do', give: 'do', meeting: 'ask' }
+  const others = { send: 'ask', publish: 'ask', delete: 'ask', buy: 'never' }
+  await page.route('**/api/home/rules', (route) =>
+    route.fulfill({
+      json: { asOfSeq: 1, main: { agentId: 'lead', rules: { ...kinds, ...others } } },
+    }),
+  )
+  await page.goto('/b/settings/rules')
+  await expect(page.getByRole('heading', { name: 'What lead may do' })).toBeVisible()
+  const send = page.getByRole('group', { name: 'Send mail or a message' })
+  await send.getByRole('button', { name: 'Do it' }).click()
+  await expect(page.getByLabel('Security password')).toBeVisible()
 }
 
 export const homePlaces: Place[] = [
   { name: 'home', open: (page) => home(page) },
   { name: 'home-waiting', open: (page) => home(page, true) },
+  { name: 'settings-rules-main', open: rules, frame: 'settings' },
   { name: 'home-choose', open: (page) => titled(page, 'Choose your main agent'), frame: 'page' },
 ]

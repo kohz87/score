@@ -10,7 +10,7 @@ const WORDS: Record<MemorySuggestion['kind'], { asks: string; yes: string; no: s
 }
 
 /**
- * What an agent wants to change in its memory after it read the web. The words may be those of a page, so they are in no prompt
+ * What an agent wants to change in its memory after words from outside reached it: the web, mail, events. They may not be its own, so they are in no prompt
  * until the person takes them.
  */
 export function MemorySuggestions({
@@ -35,7 +35,8 @@ export function MemorySuggestions({
   return (
     <section className="kn-mem-asks" data-protected="block" aria-label={`${name} suggests`}>
       <p>
-        <b>{name} read the web before this.</b> Check that these are not the words of a page.
+        <b>{name} had words from outside before it</b>, from the web, mail or events. Check that
+        these are not theirs.
       </p>
       <ul>
         {memory.suggestions.map((item) => (

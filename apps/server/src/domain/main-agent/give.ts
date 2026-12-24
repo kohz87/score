@@ -6,20 +6,30 @@ import { checkText } from '../../mcp/handlers/limits.ts'
 import { assertNotTooMany, BODY_BYTES, TITLE_BYTES } from '../../mcp/handlers/tasks.ts'
 import type { OwnTool } from '../../mcp/handlers/types.ts'
 import { assertAgentAdmits } from '../agent-lifecycle.ts'
-import { carryStrangers } from '../connector-sign-in/strangers.ts'
+import { carryStrangers, outsideReached } from '../connector-sign-in/strangers.ts'
 import { createTask } from '../score-tasks/store.ts'
 import { homeChanged } from './main.ts'
-import { homeTurn, notePassed, outsideReached, PASSED_PER_MESSAGE, passedFor } from './passed.ts'
+import { homeTurn, notePassed, PASSED_PER_MESSAGE, passedFor, type Held } from './passed.ts'
+import { rulesFor } from './rules.ts'
 import { GIVE, openRooms } from './team-text.ts'
 
 // `tasks.give`: the main agent passes work on. It makes a task as any other, which starts by itself because the person asked for
-// it; once words of the web or of strangers are in the chat they may be what asks, so it waits for the person. The right comes with being the main agent, so no switch is needed, and nobody else has the tool, no MCP client either.
+// it. Once words of the web or of strangers are in the chat they may be what asks, so it waits for the person, whatever their rule
+// for giving work out says; and it waits when that rule is to ask. The right comes with being the main agent, so no switch is needed, and nobody else has the tool, no MCP client either.
 
 const refused = (message: string) => new HttpError(400, 'bad_request', message)
 
 const STARTS = 'It starts by itself. You get the result here in a later turn.'
 const WAITS =
   'It has NOT started. It waits for the person, because this chat holds words from the web, mail or other text of strangers. They read it on its card here and press Start. Tell them so in a sentence, and don’t say that it runs. Once they start it you get the result here in a later turn.'
+
+const WAITS_BY_RULE =
+  'It has NOT started. The person wants to be asked before you give work out. They read it on its card here and press Start. Tell them so in a sentence, and don’t say that it runs. Once they start it you get the result here in a later turn.'
+const NEVER =
+  'The person’s rule is that you never give work to other agents. Do it yourself, or say what you would have given to whom.'
+const NEXT: Readonly<Record<NonNullable<Held> | 'none', string>> = {
+  ...{ none: STARTS, outside: WAITS, rule: WAITS_BY_RULE },
+}
 
 interface Work {
   title: string
@@ -32,7 +42,7 @@ const give: OwnTool<Work> = {
   name: GIVE,
   writes: true,
   description:
-    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, but once this chat holds words from the web, mail or other text of strangers it waits until the person starts it; the answer says which. Put into `body` everything they need to know: they can’t read this chat.',
+    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, but once this chat holds words from the web, mail or other text of strangers it waits until the person starts it, and so it does when they want to be asked; the answer says which. Put into `body` everything they need to know: they can’t read this chat.',
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
     body: z.string().max(BODY_BYTES).optional(),
@@ -47,7 +57,7 @@ const give: OwnTool<Work> = {
       key: string
       agentId: string
       roomId: string | null
-      startsByItself: boolean
+      held: Held
     }[] = []
     await ingest.submit({
       source: 'task-actions',
@@ -59,6 +69,9 @@ const give: OwnTool<Work> = {
         const giver = homeTurn(sqlite, caller)
         if (!giver)
           throw new HttpError(403, 'not_main', 'Only the main agent can give work out, on Home.')
+        // The gate has asked the same; the rule may be another one since.
+        const rule = rulesFor(sqlite, caller.agentId)?.give
+        if (rule === undefined || rule === 'never') throw new HttpError(403, 'rule_never', NEVER)
         assertAgentAdmits(sqlite, caller.agentId)
         if (passedFor(sqlite, giver.chainId) >= PASSED_PER_MESSAGE)
           throw new HttpError(
@@ -82,7 +95,7 @@ const give: OwnTool<Work> = {
           throw refused('Couldn’t find that agent.')
         if (room && !room.members.includes(agentId)) throw refused(`${agentId} isn’t in that room.`)
         assertTakesTasks(sqlite, agentId)
-        const held = outsideReached(sqlite, giver)
+        const held = outsideReached(sqlite, giver) ? 'outside' : rule === 'ask' ? 'rule' : null
         const { task, drafts } = createTask(
           sqlite,
           {
@@ -92,7 +105,7 @@ const give: OwnTool<Work> = {
               assignee: agentId,
               createdBy: caller.agentId,
               origin: 'agent',
-              wanted: !held,
+              wanted: held === null,
             },
             ...(room ? { roomId: room.id } : {}),
           },
@@ -102,12 +115,13 @@ const give: OwnTool<Work> = {
         carryStrangers(sqlite, { runId: caller.runId }, { kind: 'task', id: task.id })
         made.push({
           ...{ id: task.id, key: task.key, agentId, roomId: room?.id ?? null },
-          startsByItself: !held,
+          held,
         })
         return [...drafts, homeChanged(sqlite)]
       },
     })
-    return { ...made[0], next: made[0]?.startsByItself ? STARTS : WAITS }
+    const { held, ...task } = made[0]!
+    return { ...task, startsByItself: held === null, next: NEXT[held ?? 'none'] }
   },
 }
 export const GIVE_TOOLS: readonly OwnTool[] = [give as OwnTool]

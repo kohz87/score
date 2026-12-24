@@ -18,6 +18,7 @@ import { registerBoardRoutes } from './http/boards.ts'
 import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
 import { registerConversationRoutes } from './http/conversations.ts'
+import type { SecurityPassword } from './auth/security-password.ts'
 import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
 import { registerOutsideSessionRoutes } from './http/outside-sessions.ts'
@@ -48,6 +49,8 @@ export interface CollaborationRouteDeps {
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
   work: Pick<ScoreWork, 'wake'> | undefined
+  /** It is made after these routes. */
+  getSecurityPassword: () => SecurityPassword | undefined
 }
 
 export interface CollaborationRoutes {
@@ -76,6 +79,7 @@ export function registerCollaborationRoutes({
   orchestrator,
   bridge,
   work,
+  getSecurityPassword,
 }: CollaborationRouteDeps): CollaborationRoutes | undefined {
   if (!db || !ingest) return undefined
   setRoomCompatibility(
@@ -126,7 +130,7 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
-  registerHomeRoutes(app, { db, ingest })
+  registerHomeRoutes(app, { db, ingest, security: getSecurityPassword })
   if (boards)
     registerBoardRoutes(app, {
       ...{ db, boards, agents: () => port.engines.listAgents() },

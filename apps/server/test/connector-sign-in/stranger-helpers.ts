@@ -14,7 +14,7 @@ import { ownWorld, permission } from '../score/own-tools-helpers.ts'
 
 export const AGENTS = ['builder', 'reviewer'] as const
 export const CHATS = ['direct-builder', 'direct-reviewer', 'notes', 'team'] as const
-export const wordsIn = (text: string) => text.match(/MAIL\d+x/g) ?? []
+export const wordsIn = (text: string) => text.match(/(?:MAIL|PAGE)\d+x/g) ?? []
 
 export async function wordWorld() {
   const w = await ownWorld()

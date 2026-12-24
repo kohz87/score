@@ -408,6 +408,7 @@ likely to be the entry point for a change.
 - `e2e/v2-boards-images.spec.ts` — a real paste, a real drop and an agent in two windows, cards copied to another board, and the picture inside the exported files, on the real server (RT.U2-8). `e2e/boards-windows.ts` — windows, boards and pictures for it and for `v2-boards.spec.ts`.
 - `e2e/v2-boards-bar.spec.ts`, `e2e/v2-boards-bar-look.spec.ts` — the chat bar on the real server (model, talk, Stop, a request, keys); how it lies over a board at 390/1000/1440/1920px, dark and light, in every look, and by finger, on scripted boards (RT.U3-15).
 - `e2e/v2-boards.spec.ts`, `e2e/cut-line.ts` — from an empty board to an exported SVG by keys alone, undo in one window while the other works, and two windows and an agent on one board of the real server, one window cut off in between; the proxy that cuts it. On the server of Score’s own agents.
+- `apps/web/src/bold/rules/` — Settings › Rules: `RulesPage.tsx` (the page), `MainAgentRules.tsx` with `main-agent-rules.css` (what the main agent may do, kind by kind), `rules-queries.ts`. The team's rules are `routes/settings/RulesSection.tsx`.
 - `apps/web/src/bold/connectors/` — the Connectors page.
 - `apps/web/src/bold/connectors/BoldConnectors.tsx` — the page: the grid, or one connector (`?connector=`) or one Hermes tool server (`?hermes=`).
 - `apps/web/src/bold/connectors/BoldConnectors.test.tsx` — tool servers, and what Settings › Tools and triggers keeps.
@@ -1377,6 +1378,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/providers/`, `apps/server/test/fixtures/providers/` — tests of the adapters and their made-up replies.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
 - `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Started by `start-server-score-sandboxes.ts`.
+- `apps/server/src/runtimes/score/actions/` — what the main agent's rules do at the gate (RT.U5-1): `kinds.ts` (which kinds of action a call is), by `words.ts` (names), `arguments.ts` and `commands.ts` (shell); `rules.ts` (`withRules`: the gate's answer, made stricter). Tests: `action-kinds`, `action-rules`, `gate-main-agent-rules.property`.
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
 - `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
@@ -1463,7 +1465,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/session-context.ts` — the context meter of a Score session.
 - `apps/server/src/runtimes/score/session-calls.ts` — what a person does with a whole session: rewind, Compact, the meter.
 - `apps/server/src/runtimes/score/fake-home-words.ts` — the `[fake:give …]` words, and what the made-up main agent says about a result.
-- `apps/server/src/domain/main-agent/` — the main agent: `main.ts` (who it is and which chat is its own: `mainAgent()`, the one place that says so), `passed.ts` (which work came from which message), `give.ts` (the tool `tasks.give`), `tell.ts` (results go back once), `sent.ts` (words to other agents from Home), `team-text.ts` (what it is told about agents and rooms).
+- `apps/server/src/domain/main-agent/` — the main agent: `main.ts` (who it is and which chat is its own: `mainAgent()`, the one place that says so), `passed.ts` (which work came from which message), `give.ts` (the tool `tasks.give`), `tell.ts` (results go back once), `rules.ts` (what it may do by itself, kept for each agent), `sent.ts` (words to other agents from Home), `team-text.ts` (what it is told about agents and rooms).
 - `apps/server/src/http/home.ts` — `GET /api/home` and the choice of the main agent.
 - `apps/server/test/main-agent/` — results come back once whatever happens between (property), work given out after words from outside waits for the person (property), Start starts the version that was read (property), the tool and its limits, the whole server with restarts; `helpers.ts` is their world.
 - `apps/server/src/runtimes/score/fake-task-tools.ts` — the `[fake:task …]` words.
@@ -1646,7 +1648,6 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/room-agents.ts` — `joinsRooms` (may this agent be in rooms and act there), `turnRefusal` (may it take this turn) and the sentences `DIRECT_ONLY` and `NO_HANDOFFS`.
 - `apps/server/src/domain/score-agents/` — Score's own agents: `store.ts` (the SQL on profiles and texts), `detail.ts` (as the team sees them), `lifecycle.ts` (removal).
 - `apps/server/src/domain/score-agents/memory-rows.ts` — facts on their way into an agent's folder: the only SQL on `score_memory`.
-- `apps/server/src/domain/score-agents/web-words.ts` — whether a web tool ran in a job (R3-13h).
 - `apps/server/src/http/score-agents.ts` — create, remove, profile, place (sandbox, network, folder) and text routes of Score agents.
 - `apps/server/src/http/score-agent-receipts.ts` — keeps long profile texts out of retry receipts.
 - `apps/server/src/http/agent-skills.ts` — an agent's skill routes and the Hermes hub search.

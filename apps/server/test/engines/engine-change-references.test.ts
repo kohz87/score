@@ -142,6 +142,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
     lead_turns_used: 'no agent',
     consecutive_lead_failures: 'no agent',
   },
+  main_agent_rules: { agent_id: 'moves along' }, // counts again when the agent has an engine that can be the main agent
   passed_tasks: { agent_id: 'moves along' }, // who gave the work out; the result comes back into the same chat
   producers: { profile: 'hermes only' },
   profile_operations: { target_name: 'hermes only', target_identity: 'hermes only' },
@@ -241,7 +242,7 @@ const NONE =
   mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media stranger_words task_rooms team_paused_briefs team_paused_tasks
+  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media outside_words task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state theme_swaps themes tool_results trigger_calls trigger_waits turn_messages wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)
 

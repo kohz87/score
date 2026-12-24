@@ -1,8 +1,6 @@
 import type { PassedWork } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { strangersReached } from '../connector-sign-in/strangers.ts'
-import { webReached } from '../score-agents/web-words.ts'
 import { workOrigin } from '../work/origin.ts'
 import { mainAgent } from './main.ts'
 
@@ -47,22 +45,13 @@ export const passedFor = (sqlite: DatabaseSync, chainId: string): number =>
     sqlite.prepare('SELECT count(*) AS n FROM passed_tasks WHERE chain_id = ?').get(chainId)?.['n'],
   )
 
-/**
- * Whether words of the web or of strangers have reached the giver's chat, and so may be what gives the work out. It holds for the
- * whole chat, as for memory. Asked in the transaction that makes the task: a tool is noted before it is run.
- */
-export const outsideReached = (sqlite: DatabaseSync, { jobId }: Pick<Giver, 'jobId'>): boolean =>
-  strangersReached(sqlite, { jobId }) || webReached(sqlite, jobId)
+/** Why it waits for the person; null: it starts by itself. */
+export type Held = 'outside' | 'rule' | null
 
-export function notePassed(
-  sqlite: DatabaseSync,
-  taskId: string,
-  giver: Giver,
-  held: boolean,
-): void {
+export function notePassed(sqlite: DatabaseSync, taskId: string, giver: Giver, held: Held): void {
   sqlite
     .prepare(
-      `INSERT INTO passed_tasks (task_id, agent_id, room_id, job_id, chain_id, message_id, held) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO passed_tasks (task_id, agent_id, room_id, job_id, chain_id, message_id, held, by_rule) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       taskId,
@@ -71,7 +60,8 @@ export function notePassed(
       giver.jobId,
       giver.chainId,
       giver.messageId,
-      Number(held),
+      Number(held !== null),
+      Number(held === 'rule'),
     )
 }
 
@@ -82,12 +72,13 @@ export const passedIn = (sqlite: DatabaseSync, jobId: string): PassedWork[] =>
       z.object({
         ...{ taskId: z.string(), messageId: z.string() },
         held: z.int().transform((value) => value === 1),
+        byRule: z.int().transform((value) => value === 1),
       }),
     )
     .parse(
       sqlite
         .prepare(
-          `SELECT task_id AS taskId, message_id AS messageId, held FROM passed_tasks WHERE job_id = ?
+          `SELECT task_id AS taskId, message_id AS messageId, held, by_rule AS byRule FROM passed_tasks WHERE job_id = ?
            ORDER BY rowid DESC LIMIT ${SHOWN}`,
         )
         .all(jobId),

@@ -10,8 +10,8 @@ export interface CardText {
   title: string
   command: string
   description: string
-  /** What "for this session" covers. */
-  grant: string
+  /** What "for this session" covers. Null: the person is asked each time. */
+  grant: string | null
 }
 
 export type Shown =
@@ -205,6 +205,7 @@ export function cardText(
   place: Place,
   reason: string,
   keys: readonly string[],
+  covers: 'usual' | 'this' | 'once' = 'usual',
 ): CardText {
   // What a desk may reach is not the agent's network, and it sees no folder.
   const where =
@@ -217,7 +218,12 @@ export function cardText(
     title: titleOf(call, place),
     command: escapeUnseen(callText(call)),
     description: escapeUnseen(`${reason}${limit}`),
-    grant: escapeUnseen(`${covered(call, place, reason, keys)} (${where})`),
+    grant:
+      covers === 'once'
+        ? null
+        : escapeUnseen(
+            `${covers === 'this' ? 'Exactly this command' : covered(call, place, reason, keys)} (${where})`,
+          ),
   }
 }
 

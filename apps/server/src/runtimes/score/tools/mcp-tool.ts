@@ -123,6 +123,7 @@ export function createMcpTool(parts: McpToolParts): ToolRunner {
         // Its start may have listed another tool under this name.
         const may = () => ['run', 'ask'].includes(mcpLevel(db.sqlite, allowed.agentId, call))
         if (!may()) return error(CHANGED)
+        noteStrangers(db.sqlite, { runId: allowed.runId })
         const answer = await programs.call(server.id, call, may, signal)
         return answer.kind === 'failed' ? failed(answer) : result(answer, answer.hidden)
       }
@@ -134,7 +135,8 @@ export function createMcpTool(parts: McpToolParts): ToolRunner {
         if (level === 'sign_in') return error(MCP_SAID.sign_in)
         if (level === 'off' || level === 'unknown' || now?.secretSealed !== server.secretSealed)
           return error(CHANGED)
-        if (signedIn) noteStrangers(db.sqlite, { runId: allowed.runId })
+        // With a sign-in or without: what it answers is text of others. A program on this computer reads mail and files too.
+        noteStrangers(db.sqlite, { runId: allowed.runId })
         const answer = await callMcpTool(target, call, signal, net)
         if (answer.kind !== 'failed') return result(answer, [secret])
         // It refused the token of a sign-in and did nothing.

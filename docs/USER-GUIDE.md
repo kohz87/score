@@ -25,6 +25,10 @@ from the web, mail or other people, work it gives out says **Waits for you**: re
 yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
 it. The ⋯ menu changes the main agent, or has none.
 
+**What it may do** on Home opens **Settings › Rules**. For each kind of action choose **Do it**, **Ask me** or **Never**: reading, drafts,
+giving work out, meetings, sending, publishing, deleting, buying. A rule can only make it stricter: what is refused or asks you without it
+still does. **Do it** for anything that reaches others or can't be undone takes your security password. Money and passwords stay with you.
+
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.
 Type `@` to talk to someone and `/` for a command.
@@ -349,7 +353,7 @@ history of your notes folder: Score tells you before you answer. It never change
 before still hold the text too. When an agent takes out a line that you wrote, it stays as an older version, and History shows who
 took it out.
 
-After an agent read the web, what it wants to remember or forget waits here until you say yes or no; the bell shows it as a quiet row.
+After an agent read the web, and on Home also after mail or events, what it wants to remember or forget waits here until you say yes or no; the bell shows it as a quiet row.
 If another program takes a note away, you can bring it back beside the agent's other notes for seven days. Codex and Claude Code get the notes for every chat, and what
 these programs keep for themselves stays with them. Hermes agents keep their own memory; only their chat summaries are here.
 

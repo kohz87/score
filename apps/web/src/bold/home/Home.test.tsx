@@ -142,7 +142,10 @@ test('a command for another agent, or one with no chat yet, is not sent anywhere
 })
 
 test('the card of passed work follows the task, and opens where it is done', async () => {
-  server.home = { ...mainIs('lead'), passed: [{ taskId: 't1', messageId: 'm1', held: false }] }
+  server.home = {
+    ...mainIs('lead'),
+    passed: [{ taskId: 't1', messageId: 'm1', held: false, byRule: false }],
+  }
   server.tasks = [task()]
   openApp('/b/home')
   const card = await screen.findByRole('link', { name: /Slow search/ })

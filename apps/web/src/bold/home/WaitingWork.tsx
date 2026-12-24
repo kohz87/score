@@ -15,13 +15,16 @@ import './waiting-work.css'
 export function WaitingWork({
   task,
   held,
+  byRule,
   agents,
   say,
   onStarted,
 }: {
   task: TaskSummary
-  /** Words from outside were in the chat; else the person put it back themselves. */
+  /** It waited from the start; else the person put it back themselves. */
   held: boolean
+  /** It waited because of the person's rule alone; else words from outside were in the chat. */
+  byRule: boolean
   agents: AgentSummary[]
   say: (text: string) => void
   onStarted: () => void
@@ -66,7 +69,9 @@ export function WaitingWork({
       </p>
       {held && (
         <p className="bold-home-quiet">
-          This chat holds words from the web, mail or other people, so nothing starts by itself.
+          {byRule
+            ? 'Your rules say to ask you before work is given out.'
+            : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
         </p>
       )}
       {open && (

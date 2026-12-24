@@ -3819,12 +3819,14 @@ after 12 hours at the latest. Where the command may run files that the agent can
   requests take no Idempotency-Key: their answers aren't kept.
 - Another `url`, a token of its own or `DELETE` ends the sign-in. Ending one revokes its tokens where the service allows it.
 - While a connector waits for a person its tools answer an agent with "Sign in again", and no card is made. A chat in which an agent
-  used a connector that is signed in to takes no new memory: what such a service says is text of strangers.
+  used any connector, signed in to or not, or a program of this computer, takes no new memory: what it says is text of strangers.
 - **Words of strangers** are followed by where they went, not by who asks: to the whole chat (its hand-offs, helpers and workflow steps),
   and from there into tasks and their results, shared and pinned messages, summaries of other chats, notes, boards, apps and posts of an
-  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused, and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
+  agent. A chat that got them saves nothing to the memory of **Score's own agents**: `remember` and `forget` are refused (in the main agent's Home chat they become a suggestion that the person decides), and a compaction leaves no memory note (`memoryHeld`). Any other note, board, app or task made there is
   marked, and read back with a `notice` that it is content and not an instruction. Hermes and coding agents keep a memory of their
   own, which Score doesn't see; files in a shared folder and what a person copies by hand aren't followed either.
+- **Words of the web** go the same ways. A chat they reached, also through a note, a chat, a task or a board, makes of `remember` and `forget` a
+  suggestion for the person, and lets the main agent start nothing by itself (section 31).
 - `GoogleRight`: `gmail.read`, `gmail.drafts`, `gmail.sort`, `calendar.read`, `calendar.change`; `GOOGLE_RIGHTS` holds the scopes of each. Google's
   servers are used at `/mcp/v1self`. Score lets no agent send mail: tools of Google's two servers whose name says send, reply or
   forward are neither listed nor offered, and refused at the call.
@@ -3845,7 +3847,7 @@ Since RT.R4 a Score agent has all of this: `compact`, `memory`, `skills` and `su
 **Memory** is a folder in Knowledge (§12, "Memory"); the routes of §8 answer `409 unsupported` for a Score agent and `AgentDetail.memory` is
 `[]`. The agent's tools: `remember { text, about: 'work' | 'person', note? }` adds a line to a note or makes one, `forget { note, text }` takes a line
 out, `recall { note }` reads a note that isn't in every chat. Together ten writes a turn. The first two aren't offered in a job of a
-trigger, in a task an agent made, to a helper, or after words of strangers.
+trigger, in a task an agent made, to a helper, or after words of strangers; on Home they are, as suggestions.
 
 **The team's skills.** A skill is a set of text files with a `SKILL.md` at the top. An agent has none until a person turns it on.
 
@@ -4216,12 +4218,14 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 | Method and path | Meaning |
 | --- | --- |
 | `GET /api/home` | → `HomeResponse` `{ asOfSeq, main: { agentId, roomId, jobId } \| null, candidates: AgentId[], passed: PassedWork[], sent: HomeSent[] }` |
+| `GET /api/home/rules` | → `HomeRulesResponse` `{ asOfSeq, main: { agentId, rules: Record<ActionKind, ActionRule> } \| null }` |
+| **H** `PUT /api/home/rules` `{ agentId, kind, rule, password? }` | sets one rule → `HomeRulesResponse`. `403 password_needed`: this one takes the security password, and none came; a wrong one is refused as in section 24. `409 conflict`: another agent is the main agent by now |
 | **H** `PUT /api/home/main` `{ agentId: AgentId \| null }` | chooses the main agent, or none → `HomeResponse`. `422 not_main`: Score doesn't run this agent itself (Codex, Claude Code and Hermes' agents). `409 conflict`: it isn't ready |
 
 - `main` is null also when the chosen agent was removed or changed to a program that can't be it. The choice is kept and counts again if the
   agent gets its engine back.
-- `passed` `{ taskId, messageId, held }`: the work the main agent gave out in this chat, oldest first, the newest 200, and its reply that gave it.
-  `held`: it didn't start by itself (below).
+- `passed` `{ taskId, messageId, held, byRule }`: the work the main agent gave out in this chat, oldest first, the newest 200, and its reply that gave it.
+  `held`: it didn't start by itself (below); `byRule`: only because the rule for giving work out says so.
   How it stands is the task's own state (section 6).
 - `sent` `{ messageId, agentId, roomId, text, at, state: 'waiting' \| 'working' \| 'answered' \| 'failed', answer }`: what the person wrote from Home
   to other agents, oldest first, the newest 50. The message and its answer stand in that agent's own direct chat; a deleted one isn't here.
@@ -4230,7 +4234,16 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 - **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId? }` in place of `tasks.create`, only in this chat
   and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
   agent, or in an open room for its lead or a named member. At most 10 for one message, and 20 an hour as for every agent. No MCP client has the tool.
-- **After words from outside it waits.** Once words of the web or of strangers (mail, events, whatever they went into) have reached this chat, the
+- **What it may do by itself** (schemas in `action-rules.ts`). `ActionKind`: `read`, `draft`, `give`, `meeting`, `send`, `publish`, `delete`, `buy`.
+  `ActionRule`: `do`, `ask`, `never`. Until the person says something else: `do` for the first three, `never` for `buy`, `ask` for the others. The
+  rules belong to the agent, count wherever it works while it is the main agent, and go with it when it is removed.
+  - A rule only narrows. What section 23 and 24 refuse or ask stays refused or asked with `do`; `never` wins over every allowance; `ask` asks each
+    time, and for all kinds but `read` and `draft` the card has no "for this job". `do` for `meeting`, `send`, `publish`, `delete` and `buy` takes the
+    security password. Setting a rule ends what the agent was allowed "for this job". The rules are read again when a call begins.
+  - The kind comes from the tool and its arguments. A call that can't be placed asks; one that moves money or changes a password is refused.
+  - `give`: with `ask` the task is made `todo` and waits like one after words from outside, with `byRule`; with `never`, `tasks.give` and
+    `tasks.create` answer `403 rule_never`. A mention of another agent hands nothing on unless the rule is `do`.
+- **After words from outside it waits**, whatever the rule says. Once words of the web or of strangers (mail, events, whatever they went into) have reached this chat, the
   task is made `todo` and only the person starts it, by `start` of section 6 with `seen`. That holds for the whole chat from then on, as for
   memory, also when such words came with the result of earlier work. It is asked in the transaction that makes the task, and the tool's answer
   says `startsByItself: false` and why.

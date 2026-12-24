@@ -1,12 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../../db/index.ts'
-import { webReached } from '../../../domain/score-agents/web-words.ts'
 import {
   meetStrangers,
   NO_MEMORY,
+  outsideReached,
   strangersReached,
 } from '../../../domain/connector-sign-in/strangers.ts'
+import { mainAgent } from '../../../domain/main-agent/main.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { isAgentMade } from '../../../domain/score-tasks/rows.ts'
 import { capabilitiesOf } from '../../../engines/engine-of.ts'
@@ -89,11 +90,11 @@ const JobSourceRow = z.object({
 
 const OUTSIDE = 'Memory can’t be written in this chat.'
 const TOO_MANY = `Only ${MEMORY_WRITES_A_TURN} facts can be written or forgotten in one turn.`
-/** After a web page the words may be the page's (R3-13h). The person decides. */
+/** After a web page or, on Home, a mail the words may be theirs (R3-13h). The person decides. */
 const SUGGESTED =
-  'This chat holds words from the web, so it isn’t in your memory yet. The person sees it as a suggestion and decides.'
-/** Thrown under the vault's lock when a web tool started while the write waited for it. */
-class WebCame extends Error {}
+  'This chat holds words from outside, from the web, mail or events, so it isn’t in your memory yet. The person sees it as a suggestion and decides.'
+/** Thrown under the vault's lock when words from outside came while the write waited for it. */
+class OutsideCame extends Error {}
 const KEPT =
   'Taken out of the note. The person wrote that line, so an older version stays in the history of the note for them.'
 const TOO_MANY_WAIT = 'Too many suggestions wait for the person already.'
@@ -101,10 +102,17 @@ const TOO_MANY_WAIT = 'Too many suggestions wait for the person already.'
 const RECALL_LETTERS = 40_000
 const MAX_FOUND = 40
 
+/** The main agent's own chat with the person. */
+function isHome(sqlite: DatabaseSync, { agentId, jobId }: { agentId: string; jobId: string }) {
+  const main = mainAgent(sqlite)
+  return main?.agentId === agentId && main.jobId === jobId
+}
+
 /**
  * Null: this open turn may write. In a job that a trigger started, the text of strangers could write itself into every later
  * chat. A kind of source that isn't known here counts as one. So does a task that an agent made, or that builds on one: a
- * trigger's text may have made the agent do that.
+ * trigger's text may have made the agent do that. Words of strangers end it too, but on Home, which is one ongoing chat, the
+ * main agent could then never learn again: there it becomes a suggestion, as after the web.
  */
 function refusalFor(sqlite: DatabaseSync, run: { agentId: string; runId: string }): string | null {
   const caller = ownCaller(sqlite, run)
@@ -117,7 +125,7 @@ function refusalFor(sqlite: DatabaseSync, run: { agentId: string; runId: string 
       )
       .get(caller.jobId),
   )
-  if (strangersReached(sqlite, { jobId: caller.jobId })) return NO_MEMORY
+  if (!isHome(sqlite, caller) && strangersReached(sqlite, { jobId: caller.jobId })) return NO_MEMORY
   if (job.sourced && job.kind !== 'schedule' && job.kind !== 'task') return OUTSIDE
   // A task in a Direct chat has no job of its own. The job of an earlier try still names its task.
   const task = taskOfRun(sqlite, run.runId) ?? (job.kind === 'task' ? (job.startedBy ?? '') : null)
@@ -230,20 +238,20 @@ export function createMemoryTools(deps: {
       }
       const assertStill = () => {
         const { jobId } = db.read(mayWrite)
-        if (db.read((sqlite) => webReached(sqlite, jobId))) throw new WebCame()
+        if (db.read((sqlite) => outsideReached(sqlite, { jobId }))) throw new OutsideCame()
       }
-      /** Null: nothing of the web is in this chat, so it is written at once. */
+      /** Null: only words from inside are in this chat, so it is written at once. */
       const asSuggestion = (kind: 'add' | 'forget', note: string, text: string) =>
         db.tx((sqlite) => {
           const { jobId } = mayWrite(sqlite)
-          if (!webReached(sqlite, jobId)) return null
+          if (!outsideReached(sqlite, { jobId })) return null
           const ask = { agent_id: agentId, kind, note, text, runId }
           return suggest(sqlite, ask, new Date(deps.now()).toISOString())
             ? answer('ok', SUGGESTED)
             : answer('error', TOO_MANY_WAIT)
         })
-      /** Does it, or makes it a suggestion when the web came first: then the person really gets one. */
-      const unlessWebCame = async (
+      /** Does it, or makes it a suggestion when words from outside came first: then the person really gets one. */
+      const unlessOutsideCame = async (
         kind: 'add' | 'forget',
         [note, text]: [string, string],
         write: () => Promise<ToolResult>,
@@ -253,7 +261,7 @@ export function createMemoryTools(deps: {
         try {
           return await write()
         } catch (error) {
-          if (!(error instanceof WebCame)) throw error
+          if (!(error instanceof OutsideCame)) throw error
           return asSuggestion(kind, note, text) ?? answer('error', TURN_STOPPED)
         }
       }
@@ -273,7 +281,7 @@ export function createMemoryTools(deps: {
           })
           if (!found) return answer('error', 'There is no such line in that note.')
           const { path, hash } = found
-          return await unlessWebCame('forget', [nameInFolder(path), text], async () => {
+          return await unlessOutsideCame('forget', [nameInFolder(path), text], async () => {
             const done = await vault!.agentForgets(path, hash, author, assertStill)
             return done === 'missing'
               ? answer('error', 'There is no such line in that note.')
@@ -289,7 +297,7 @@ export function createMemoryTools(deps: {
         if (Array.from(fact).length > MAX_FACT)
           return answer('error', `One fact can have at most ${MAX_FACT} characters.`)
         if (holdsKey(`${note}\n${text}`)) return answer('error', NO_KEYS)
-        return await unlessWebCame('add', [note, fact], async () => {
+        return await unlessOutsideCame('add', [note, fact], async () => {
           if (!vault) return answer('error', MEMORY_AWAY)
           const ask = { agentId, text, note, author, runId, assertStill }
           const { path, isNew } = await vault.remember(ask)

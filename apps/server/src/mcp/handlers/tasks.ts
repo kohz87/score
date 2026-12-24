@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import { carryStrangers } from '../../domain/connector-sign-in/strangers.ts'
+import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
@@ -175,7 +176,11 @@ const create: OwnTool<NewAgentTask> = {
           (assignee === undefined
             ? turn.role !== 'direct'
             : roomMembers(sqlite, turn.roomId).includes(assignee))
-        const wanted = here && turn.leads && assignee !== undefined
+        // The main agent's own rule for giving work out: also a job it leads starts nothing by itself then.
+        const rule = rulesFor(sqlite, agentId)?.give ?? 'do'
+        if (rule === 'never')
+          throw new HttpError(403, 'rule_never', 'The person’s rule is that you give out no work.')
+        const wanted = here && turn.leads && assignee !== undefined && rule === 'do'
         const from = wanted ? workOrigin(sqlite, turn) : 'person'
         const { task, drafts } = createTask(
           sqlite,

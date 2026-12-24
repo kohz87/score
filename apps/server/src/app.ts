@@ -210,6 +210,7 @@ export function buildApp({
     orchestrator,
     bridge,
     work,
+    getSecurityPassword: () => securityPassword,
   })
   if (collaboration && ingest) {
     registerTaskHoldParking(app, ingest, collaboration.holds, collaboration.ownerPaused)

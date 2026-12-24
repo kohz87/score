@@ -155,7 +155,9 @@ export function createGate(deps: GateDeps): Gate {
     if (!shown?.ok) throw new Error('A call that is not shown whole never becomes a card')
     // The path of an address can look like a key. It is hidden here as in `shown`, or the row would be refused.
     const call = checked.tool === 'mcp' ? { ...checked, address: redact(checked.address) } : checked
-    const { title, description, grant } = cardText(call, place, decision.reason, keys)
+    const { title, description, grant } = cardText(
+      ...([call, place, decision.reason, keys, decision.covers] as const),
+    )
     const approvalId = randomUUID()
     const expiresAt = clock.now() + APPROVAL_WAIT_MS
     let put = false

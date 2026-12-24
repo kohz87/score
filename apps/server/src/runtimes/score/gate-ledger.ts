@@ -1,6 +1,10 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { rulesFor } from '../../domain/main-agent/rules.ts'
+import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
+import { kindsOf } from './actions/kinds.ts'
+import { withRules } from './actions/rules.ts'
 import {
   readFacts,
   type BrowserSource,
@@ -12,6 +16,7 @@ import { callDigest, canonicalJson, placeOfCall, sha256 } from './tools/digest.t
 import { decide, type GateDecision } from './tools/gate-rules.ts'
 import { modelName } from './tools/names.ts'
 import type { AskedCall, CheckedCall, Place } from './tools/types.ts'
+import { RULES_CALL } from './tools/workspace-rules.ts'
 
 // What the database says about one call, always read at that moment, and the one write that lets a tool start.
 
@@ -76,8 +81,21 @@ export function judge(
   const facts = readFacts(sqlite, checked, wanted, sources.ownRight, desk, sources.search)
   const { approvalOf, shown, mode, never, goAhead, mcp } = facts
   const screen = facts.browser && facts.browser.unavailable
-  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search])
-  return { digest, decision: decide(checked, place, facts), approvalOf, shown, settings }
+  // What the person said the main agent may do by itself. The workspace's rules belong to its prompt, not to what it does.
+  const rules = checked === RULES_CALL ? null : rulesFor(sqlite, wanted.agentId)
+  const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search, rules])
+  const table = decide(checked, place, facts)
+  const decision = rules
+    ? withRules(table, checked, place, facts, {
+        rules,
+        kinds: kindsOf(
+          checked,
+          place,
+          checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
+        ),
+      })
+    : table
+  return { digest, decision, approvalOf, shown, settings }
 }
 
 /** Whether the person's answer lets this call run. Everything counts as "no" but the one row that says yes. */
