@@ -47,9 +47,9 @@ test('a Score agent’s page shows what it is, one line for each section it lack
   )
   const memory = document.getElementById('agent-memory-skills')!
   // RT.R4-9: it has both now, and the line that said it doesn't is gone.
-  expect(within(memory).getByRole('button', { name: 'Open memory' })).toBeDefined()
+  expect(await within(memory).findByRole('meter', { name: 'Room in every chat' })).toBeDefined()
   expect(within(memory).getByRole('button', { name: 'Manage skills' })).toBeDefined()
-  expect(within(memory).queryByText(/don’t have memory or skills/)).toBeNull()
+  expect(within(memory).queryByText(/don’t have/)).toBeNull()
   // RT.R3-16: it runs commands and has tools now, so the lines that said it can't are gone.
   expect(screen.queryByText(/nothing to ask you about|don’t have tools yet/)).toBeNull()
   expect(

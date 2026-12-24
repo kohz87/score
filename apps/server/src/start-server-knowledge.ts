@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
+import { blankNote } from './runtimes/score/blank-note.ts'
 import { KnowledgeVault } from './knowledge/vault.ts'
 import type { ServerLifecycle } from './start-server-lifecycle.ts'
 
@@ -39,6 +40,13 @@ export async function startKnowledge({
         apply: () => [{ type: 'knowledge.changed', data: change }],
       }),
     log: { warn },
+    write: (apply) =>
+      ingest.submit({
+        source: 'knowledge',
+        identity: randomUUID(),
+        apply: ({ sqlite }) => apply(sqlite),
+      }),
+    blank: blankNote,
     seed: vaultIsNew,
     stateDir: join(config.home, 'knowledge'),
   })

@@ -33,6 +33,9 @@ export function frameOf(persona: Persona): string {
   return lines.join('\n')
 }
 
+export const withMemory = (frame: string, memory: string): string =>
+  [frame, memory].filter(Boolean).join('\n\n')
+
 /** What a session was sent: '' for nothing. Stored per CLI session to find out whether it changed since. */
 export function blockHash(frame: string): string {
   return frame === '' ? '' : createHash('sha256').update(frame).digest('hex').slice(0, 32)
@@ -46,13 +49,17 @@ const SEPARATOR = '\n\n---\n\n'
  */
 export function promptWithInstructions(options: {
   frame: string
+  /** What the agent remembers for every chat. Only a new session gets it. */
+  memory?: string
   sent: string
   resumed: boolean
   message: string
 }): string {
   const hash = blockHash(options.frame)
   if (!options.resumed)
-    return options.frame ? options.frame + SEPARATOR + options.message : options.message
+    return [withMemory(options.frame, options.memory ?? ''), options.message]
+      .filter(Boolean)
+      .join(SEPARATOR)
   if (hash === options.sent) return options.message
   const update = options.frame
     ? `Your instructions were updated:\n\n${options.frame}`

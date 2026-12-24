@@ -1,5 +1,7 @@
-import type { KnowledgeNote } from '@score/contract'
+import type { AgentSummary, KnowledgeNote } from '@score/contract'
 import { noteDownloadHref } from './knowledge-export.ts'
+import { useKnowledgeTree } from './knowledge-queries.ts'
+import { isMemory } from './memory/memory-places.ts'
 import { NoteTitle } from './NoteTitle.tsx'
 import { KnowledgeMenu } from './KnowledgeMenu.tsx'
 import type { NoteMode } from './note-mode.ts'
@@ -21,6 +23,7 @@ const STATUS: Record<Status, string> = {
 export function NoteHeader({
   note,
   path,
+  agents,
   status,
   mode,
   roomForSplit,
@@ -32,6 +35,7 @@ export function NoteHeader({
 }: {
   note: KnowledgeNote
   path: string
+  agents: readonly AgentSummary[]
   status: Status
   mode: NoteMode
   roomForSplit: boolean
@@ -43,9 +47,10 @@ export function NoteHeader({
   onMove: () => void
   onDelete: () => void
 }) {
+  const tree = useKnowledgeTree().data
   return (
     <header className="kn-note-head">
-      <NoteTitle path={path} title={note.title} />
+      <NoteTitle path={path} title={note.title} agents={agents} />
       <p className="kn-status" role="status" aria-live="polite">
         {STATUS[status]}
       </p>
@@ -75,7 +80,11 @@ export function NoteHeader({
           ...(onShare ? [{ label: 'Share to a chat', onPick: onShare }] : []),
           { label: 'Download', href: noteDownloadHref(path) },
           { label: 'Rename or move…', onPick: onMove },
-          { label: 'Delete…', bad: true, onPick: onDelete },
+          {
+            label: isMemory(tree, path) ? 'Forget this note…' : 'Delete…',
+            bad: true,
+            onPick: onDelete,
+          },
         ]}
       />
     </header>

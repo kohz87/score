@@ -113,7 +113,7 @@ test(
 )
 
 test(
-  'compacting saves a memory note that the Library shows, with its monthly index',
+  'compacting saves a memory note that Knowledge shows among what the agent remembers',
   { tag: '@hermes' },
   async ({ page }) => {
     const chat = await makeChat(page, 'keeper')
@@ -129,21 +129,16 @@ test(
     const href = (await link.getAttribute('href'))!
     // The link is the old /knowledge path, which redirects into the Library.
     expect(decodeURIComponent(href)).toMatch(
-      /^\/knowledge\/Memory\/[a-z-]+\/\d{4}\/\d{2}\/\d{4}-\d{2}-\d{2} /,
+      /^\/knowledge\/Memory\/keeper\/Chat summaries\/\d{4}-\d{2}-\d{2} /,
     )
     await link.click()
     const notePath = decodeURIComponent(href).replace('/knowledge/', '')
     const editor = page.getByLabel(`Contents of ${notePath}`)
     await expect(editor).toBeVisible({ timeout: 15_000 })
     await expect(editor).toContainText('Ship the launch checklist')
-    // The month's index lists it.
-    const index = `${notePath.split('/').slice(0, -1).join('/')}/index.md`
-    await page.goto(`/b?note=${encodeURIComponent(index)}`)
-    const indexEditor = page.getByLabel(`Contents of ${index}`)
-    await expect(indexEditor).toContainText(notePath.split('/').at(-1)!.replace(/\.md$/, ''), {
-      timeout: 15_000,
-    })
-    await expect(indexEditor).toContainText('weight 3')
+    const details = page.getByRole('complementary', { name: 'Note details' })
+    await expect(details.getByText('You and keeper')).toBeVisible()
+    await expect(details.getByText(/runs on Hermes, which keeps its memory itself/)).toBeVisible()
   },
 )
 

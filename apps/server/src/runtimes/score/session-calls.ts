@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { getScoreAgent } from '../../domain/score-agents/store.ts'
 import type { ScoreEngine } from '../../engines/registry.ts'
-import { agentTexts } from './admission.ts'
+import { agentTexts, type TurnSources } from './admission.ts'
 import { compactByHand, type CompactDeps } from './compact-run.ts'
 import { rewindScoreSession } from './rewind.ts'
 import { hasOpenRun } from './run-row.ts'
@@ -26,7 +26,7 @@ export interface SessionCalls extends Required<
 }
 
 export function createSessionCalls(
-  deps: CompactDeps,
+  deps: CompactDeps & Pick<TurnSources, 'memory'>,
   /** What a turn that starts now would have, as far as that is known without one. */
   now: (agentId: string) => LastSent,
 ): SessionCalls {
@@ -80,7 +80,7 @@ export function createSessionCalls(
           .prepare('SELECT job_id AS id FROM score_sessions WHERE agent_id = ? AND session_id = ?')
           .get(key.agentId, key.sessionId) as { id: string } | undefined
         if (!agent || !job) return null
-        const system = { ...agentTexts(sqlite, key.agentId, job.id), ...workspace }
+        const system = { ...agentTexts(sqlite, key.agentId, job.id, deps.memory), ...workspace }
         return sessionContextOf(sqlite, {
           ...key,
           window: deps.windowOf(agent.model),

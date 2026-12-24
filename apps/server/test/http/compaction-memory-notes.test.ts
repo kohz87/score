@@ -1,4 +1,4 @@
-import { RoomSchema, StreamEventSchema } from '@score/contract'
+import { AgentMemorySchema, RoomSchema, StreamEventSchema } from '@score/contract'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -109,24 +109,28 @@ async function compact(roomId: string, agent = 'builder') {
   }
 }
 
+const summaries = async () =>
+  (await vault.tree()).notes.map(({ path }) => path).filter((path) => path.startsWith('Memory/'))
+
 test('compacting a room saves the summary as a dated memory note and reports its path', async () => {
   const r = await room()
   const event = await compact(r.id)
   expect(event).toMatchObject({
     status: 'compacted',
-    memoryNote: 'Memory/builder/2026/10/2026-10-16 launch.md',
+    memoryNote: 'Memory/builder/Chat summaries/2026-10-16 launch.md',
   })
   const note = parseNote(readFileSync(join(dir, 'vault', event.memoryNote!), 'utf8'))
   expect(note.frontmatter).toMatchObject({
     agent: 'builder',
     room: '#launch',
     session: `score-${r.id}-builder`,
-    weight: 3,
     source: 'compaction',
   })
   expect(note.body).toContain('## Goal')
-  const index = readFileSync(join(dir, 'vault/Memory/builder/2026/10/index.md'), 'utf8')
-  expect(index).toContain('[[Memory/builder/2026/10/2026-10-16 launch|2026-10-16 launch]]')
+  // The agent finds it by its name.
+  const look = db.read((sqlite) => vault.memoryOf(sqlite, 'builder'))!
+  expect(look.always).toBe('')
+  expect(look.list).toContain('- Chat summaries/2026-10-16 launch')
 })
 
 test('the setting turns memory notes off, and a compaction then writes nothing', async () => {
@@ -141,7 +145,7 @@ test('the setting turns memory notes off, and a compaction then writes nothing',
   expect(off.json()).toMatchObject({ memoryNotes: false, agentAccess: true })
   const r = await room()
   expect(await compact(r.id)).toMatchObject({ status: 'compacted', memoryNote: null })
-  expect(await vault.tree().then((tree) => JSON.stringify(tree))).not.toContain('Memory')
+  expect(await summaries()).toEqual([])
   expect((await send('PUT', '/api/knowledge/settings', {})).statusCode).toBe(400)
 })
 
@@ -160,14 +164,14 @@ test('a chat that words of strangers reached is compacted as ever, and leaves no
   strangersIn(mail.id)
   const event = await compact(mail.id)
   expect(event).toMatchObject({ status: 'compacted', memoryNote: null, memoryHeld: true })
-  expect(JSON.stringify(await vault.tree())).not.toContain('Memory')
+  expect(await summaries()).toEqual([])
   const other = await compact(plain.id)
-  expect(other.memoryNote).toBe('Memory/builder/2026/10/2026-10-16 plain.md')
+  expect(other.memoryNote).toBe('Memory/builder/Chat summaries/2026-10-16 plain.md')
   expect(other).not.toHaveProperty('memoryHeld')
 })
 
 /** A summary made in the middle of a turn, as the loop of a Score agent stores and tells it. */
-async function summaryInTurn(r: { id: string }) {
+async function summaryInTurn(r: { id: string }, tool?: string) {
   const [agentId, sessionId, runId] = ['builder', `score-${r.id}-builder`, 'sr_1']
   const sqlite = db.sqlite
   const at = '2026-10-16T02:00:00.000Z'
@@ -183,6 +187,12 @@ async function summaryInTurn(r: { id: string }) {
        VALUES (?, ?, 'score', ?, 'running', ?, ?, 'score')`,
     )
     .run(runId, agentId, sessionId, at, at)
+  if (tool)
+    sqlite
+      .prepare(
+        `INSERT INTO tool_calls (run_id, seq, tool, status, started_at) VALUES (?, 1, ?, 'ok', ?)`,
+      )
+      .run(runId, tool, at)
   const entry = sqlite.prepare(
     `INSERT INTO score_entries (agent_id, session_id, seq, run_id, turn_id, role, parts, covers_to, created_at)
      VALUES (?, ?, ?, ?, 't', ?, ?, ?, ?)`,
@@ -213,7 +223,7 @@ async function summaryInTurn(r: { id: string }) {
 
 test('the summary that a Score agent makes in the middle of a turn becomes one note too', async () => {
   await summaryInTurn(await room())
-  const path = 'Memory/builder/2026/10/2026-10-16 launch'
+  const path = 'Memory/builder/Chat summaries/2026-10-16 launch'
   expect(readFileSync(join(dir, 'vault', `${path}.md`), 'utf8')).toContain('## Goal of the turn')
   expect(JSON.stringify(await vault.tree())).not.toContain('launch (2)')
 })
@@ -223,5 +233,24 @@ test('nor does such a summary become one where words of strangers were read', as
   strangersIn(r.id)
   await summaryInTurn(r)
   expect(compacted()).toHaveLength(2)
-  expect(JSON.stringify(await vault.tree())).not.toContain('Memory')
+  expect(await summaries()).toEqual([])
+})
+
+test('after the web was read the summary waits for the person, and becomes a note when they take it', async () => {
+  const r = await room('web')
+  await summaryInTurn(r, 'web_fetch')
+  expect(await summaries()).toEqual([])
+  const look = async () => {
+    const response = await app.inject({ method: 'GET', url: folder, headers })
+    return AgentMemorySchema.parse(response.json())
+  }
+  const folder = '/api/agents/builder/memory-folder'
+  const { suggestions } = await look()
+  expect(suggestions).toMatchObject([{ kind: 'summary', note: 'Chat summaries/2026-10-16 web' }])
+  const url = `${folder}/suggestions/${suggestions[0]!.id}`
+  expect((await send('POST', url, { accept: true })).statusCode).toBe(200)
+  expect(await summaries()).toEqual(['Memory/builder/Chat summaries/2026-10-16 web.md'])
+  expect((await look()).suggestions).toEqual([])
+  // The button "Compact" says it too.
+  expect(await compact(r.id)).toMatchObject({ memorySuggested: true, memoryNote: null })
 })

@@ -81,8 +81,8 @@ function LibraryAccess() {
             Save compacted summaries as memory notes
           </label>
           <p className="small muted">
-            When you compact an agent’s context, Score saves the summary as a note under Memory in
-            Library, with a list for each month.
+            When you compact an agent’s context, Score saves the summary as a note in the agent’s
+            folder under Memory in Knowledge. The agent reads it when it is needed.
           </p>
           <AgentUsage />
         </>

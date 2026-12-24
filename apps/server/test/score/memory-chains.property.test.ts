@@ -53,7 +53,7 @@ test('R4-5g: a task writes memory only when no agent made it or any task it buil
           const [turn] = w.dispatch()
           expect(w.task(id).status, JSON.stringify([w.task(id), w.errors])).toBe('running')
           const agentIn = [...below[n]!].some((one) => links[one]!.maker === 'agent')
-          expect(tools(turn!)).toEqual(agentIn ? [] : ['remember', 'forget'])
+          expect(tools(turn!)).toEqual(agentIn ? ['recall'] : ['remember', 'forget', 'recall'])
           seen[!agentIn ? 'may' : maker === 'agent' ? 'own' : 'down'] += 1
           w.say(turn!, 'finish', 'Remember this.')
           w.end(turn!)
@@ -63,7 +63,7 @@ test('R4-5g: a task writes memory only when no agent made it or any task it buil
             // The same thread, the person's own words.
             w.talk(assignee)
             const [talk] = w.dispatch()
-            expect(tools(talk!)).toEqual(['remember', 'forget'])
+            expect(tools(talk!)).toEqual(['remember', 'forget', 'recall'])
             w.end(talk!)
             seen.talk += 1
           }

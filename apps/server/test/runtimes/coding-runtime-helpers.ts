@@ -101,6 +101,7 @@ export async function boot(
     ingestWrap?: (ingest: Ingest) => Pick<Ingest, 'submit'>
     /** Another locator (RT.E1: the one a real server builds). Absent: every runtime, through the fake CLI. */
     locator?: CliLocator
+    memory?: CodingRuntimeDeps['memory']
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -121,6 +122,7 @@ export async function boot(
     ...(options.onStop ? { onStop: options.onStop } : {}),
     ...(options.ownsProcessRow ? { ownsProcessRow: options.ownsProcessRow } : {}),
     ...(options.frozen ? { frozen: options.frozen } : {}),
+    ...(options.memory ? { memory: options.memory } : {}),
     // Counts launches and keeps the pids, so a test can prove nothing started or that a child is gone.
     spawn: (spawnOptions) => {
       launches++

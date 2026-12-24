@@ -53,6 +53,7 @@ export function Pane({
   onTag,
   agentAccess,
   usedIn,
+  under,
   registerFlush,
   note,
   session,
@@ -213,21 +214,22 @@ export function Pane({
   }, [])
 
   // The page asks for this before it moves the note: the draft is on disk (true) or it is not (false).
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    for (let round = 0; round < 5; round += 1) {
+      if (inFlight.current) await saving.current
+      if (draftRef.current === savedRef.current) return true
+      if (conflictRef.current) return false
+      failed.current = false
+      await saveRef.current()
+      if (failed.current || conflictRef.current) return false
+    }
+    return draftRef.current === savedRef.current
+  }, [])
   useEffect(() => {
-    registerFlush(async () => {
-      clearTimeout(timer.current)
-      for (let round = 0; round < 5; round += 1) {
-        if (inFlight.current) await saving.current
-        if (draftRef.current === savedRef.current) return true
-        if (conflictRef.current) return false
-        failed.current = false
-        await saveRef.current()
-        if (failed.current || conflictRef.current) return false
-      }
-      return draftRef.current === savedRef.current
-    })
+    registerFlush(flush)
     return () => registerFlush(null)
-  }, [registerFlush])
+  }, [registerFlush, flush])
 
   // The note on disk moved on without us (another browser, a missed event, a stream resync): say so, never replace.
   useEffect(() => {
@@ -317,6 +319,7 @@ export function Pane({
         <NoteHeader
           note={note}
           path={path}
+          agents={agents}
           status={status}
           mode={mode}
           roomForSplit={roomForSplit}
@@ -397,6 +400,7 @@ export function Pane({
             />
           }
         />
+        {under}
       </section>
 
       <NotePanels
@@ -423,6 +427,7 @@ export function Pane({
         onOpenPath={onOpenPath}
         onRestored={() => void doReload()}
         onCreate={onCreateLink}
+        onSaveFirst={flush}
       />
     </div>
   )

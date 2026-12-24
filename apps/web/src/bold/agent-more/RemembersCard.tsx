@@ -5,7 +5,6 @@ import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useMemory, useMemoryActions } from '../../routes/team/agent-tab-queries.ts'
 import { tabFailure } from '../../routes/team/tab-errors.ts'
-import { agentCan } from '../agent-page/engine-sections.ts'
 import { CloseIcon } from '../BoldIcons.tsx'
 import { focusSoon, RemoveConfirm } from '../RemoveConfirm.tsx'
 import { Fail, Loading, MoreCard, useFoldedList } from './MoreCard.tsx'
@@ -77,9 +76,6 @@ export function RemembersCard({ agent }: { agent: AgentDetail }) {
       title="Remembers"
       count={memory.isSuccess ? `${items.length}${memory.hasNextPage ? '+' : ''}` : undefined}
     >
-      {agentCan(agent, 'ownProviders') && (
-        <p className="small muted">The agent reads these in every chat. It can add notes itself.</p>
-      )}
       <input
         type="search"
         className="field"

@@ -62,7 +62,7 @@ export function teamEngine(
   const onError = (error: unknown) => void errors.push(error)
   const team = createTeamTools({
     ...{ db, clock: realClock, orchestrator: options.orchestrator, onError },
-    toolText: (bytes) => toolText(bytes, redactKeys),
+    ...{ toolText: (bytes) => toolText(bytes, redactKeys), vault: () => undefined },
   })
   const never: ToolRunner = { run: () => Promise.reject(new Error('Not in this test')) }
   const shell: ToolRunner = {

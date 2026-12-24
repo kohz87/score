@@ -4,6 +4,7 @@ import { defaultJobId } from '../../src/domain/job-sessions.ts'
 import { MessageRunSchema, reserveMessageRun } from '../../src/domain/message-runs.ts'
 import { insertRoom, storeMessage } from '../../src/domain/rooms.ts'
 import { freezeInput } from '../../src/domain/routing-admission.ts'
+import { factsOf } from '../../src/knowledge/memory/lines.ts'
 import { createMemoryTools } from '../../src/runtimes/score/tools/memory-tools.ts'
 import { upsertSession } from '../../src/runtimes/score/transcript.ts'
 import { AT } from '../score/engine-helpers.ts'
@@ -100,8 +101,15 @@ export async function wordWorld() {
     db.sqlite.prepare("UPDATE message_runs SET state = 'completed' WHERE turn_id = ?").run(turnId)
     post(chat, [{ kind: 'text', text: say(agentId, chat, 'I know') }], agentId)
   }
-  const memory = createMemoryTools({ db, now: () => clock, toolText: (bytes) => String(bytes) })
+  const memory = createMemoryTools({
+    ...{ db, now: () => clock, vault: () => vault },
+    toolText: (bytes) => String(bytes),
+  })
+  /** What an agent has in its folder, fact by fact. */
+  const facts = (agentId: string) =>
+    db.read((sqlite) => vault.memoryOf(sqlite, agentId))!.files.flatMap(({ body }) => factsOf(body))
   return {
+    ...{ facts },
     ...{ w, db, vault, handlers, ingest, now, jobOf, knownTo, inRoom, say, post, turn, board },
     /** One call of one of Score's own tools by the agent's run in that chat. What it reads, it knows. */
     async call(agentId: string, chat: string, name: string, args: Record<string, unknown>) {

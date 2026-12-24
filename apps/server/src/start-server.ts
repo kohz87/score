@@ -37,6 +37,7 @@ import { buildServerApps } from './start-server-apps.ts'
 import { startBackgroundServices, startHoldRecovery } from './start-server-background.ts'
 import { codeOf } from './start-server-code.ts'
 import { buildDesks } from './start-server-desks.ts'
+import { memoryForProgram } from './knowledge/memory/agent-memory.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
@@ -199,7 +200,10 @@ export async function startServer(
         }\n`,
       )
     }
+    // Known once the vault is open; no program starts before.
+    const codingMemory: { of?: (agentId: string) => string } = {}
     const coding = new CodingRuntime({
+      memory: (agentId) => codingMemory.of?.(agentId) ?? '',
       db: database,
       ingest,
       ...(unit ? { unit } : {}),
@@ -327,7 +331,9 @@ export async function startServer(
     lifecycle.apps = apps
     // Nothing is admitted yet, so no turn can miss them.
     const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
-    score.tools.connect(parts)
+    score.tools.connect(knowledge ? { ...parts, vault: knowledge } : parts)
+    codingMemory.of = (agentId) =>
+      database.read((sqlite) => memoryForProgram(knowledge, sqlite, agentId))
     app = buildApp({
       config,
       port: composite,
@@ -404,6 +410,7 @@ export async function startServer(
       await warmTeam
       const demo = { apps: apps.store, orchestrator: executor, vault: knowledge, vaultIsNew }
       await fake.seed({ ...{ db: database, media, port: composite }, ...demo })
+      await knowledge?.moveRows()
     }
     await outbox.start()
     startBackgroundServices({

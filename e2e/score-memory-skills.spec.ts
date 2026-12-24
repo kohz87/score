@@ -13,6 +13,7 @@ import { makeWorker, openWorker, send } from './score-worker.ts'
 // RT.R4 in fake mode: a Score agent's chat is summed up and taken back, it keeps notes, and it loads a skill it was given.
 
 const LONG = 'word '.repeat(1200)
+const WORK = (id: string) => `Memory/${id}/About its work.md`
 const REPLY = 'No model was asked.'
 
 /** Sends it and waits for the n-th plain reply of the made-up model. */
@@ -43,7 +44,7 @@ test('"Compact" sums a chat up, and a message from before it can still be edited
   await expect(streamOf(page).getByText(REPLY)).toHaveCount(2, { timeout: 20_000 })
 })
 
-test('a note told in one chat is known in the next, and is gone once the person forgets it, at 390px', async ({
+test('a note told in one chat is known in the next with what the person adds, and is gone once they forget it, at 390px', async ({
   page,
 }) => {
   test.setTimeout(120_000)
@@ -53,15 +54,15 @@ test('a note told in one chat is known in the next, and is gone once the person 
   await expect(streamOf(page)).toContainText('Done:', { timeout: 15_000 })
 
   await page.goto(`/b/agents/${id}`)
-  await page.getByRole('button', { name: 'Open memory' }).click()
   const card = page.locator('#agent-memory')
-  await expect(card.locator('.listrow')).toHaveCount(1)
-  await card.getByRole('textbox', { name: 'New memory' }).fill('Speaks plainly')
-  await card.getByRole('button', { name: 'Add' }).click()
-  await expect(card.locator('.listrow')).toHaveCount(2)
-  await card.getByRole('button', { name: 'Forget: Speaks plainly' }).click()
-  await card.getByRole('group', { name: 'Remove memory' }).getByRole('button', { name: 'Remove' }).click() // prettier-ignore
-  await expect(card.locator('.listrow')).toHaveCount(1)
+  await expect(card.getByRole('meter')).toBeVisible()
+  await card.getByRole('link', { name: 'Open its note in Knowledge' }).click()
+  await expect(page.getByLabel(`Contents of ${WORK(id)}`)).toContainText('The release is on Friday')
+  const line = page.getByRole('textbox', { name: /^Something Worker .* should remember$/ })
+  await line.fill('Speaks plainly')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect(page.getByText(/will remember that\./)).toBeVisible()
+  await expect(page.getByLabel(`Contents of ${WORK(id)}`)).toContainText('Speaks plainly')
   const wide = () =>
     page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
   expect(await wide()).toBeLessThanOrEqual(0)
@@ -71,7 +72,18 @@ test('a note told in one chat is known in the next, and is gone once the person 
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   await send(page, 'What do you know? [fake:recall]')
   await expect(streamOf(page)).toContainText('The release is on Friday', { timeout: 15_000 })
-  await expect(streamOf(page)).not.toContainText('Speaks plainly')
+  await expect(streamOf(page)).toContainText('Speaks plainly')
+
+  await page.goto(`/b/knowledge?note=${encodeURIComponent(WORK(id))}`)
+  await page.getByRole('button', { name: 'Note actions' }).click()
+  await page.getByRole('menuitem', { name: 'Forget this note…' }).click()
+  await page.getByRole('button', { name: 'Forget it' }).click()
+  await expect(page.getByText('Forgot About its work.').filter({ visible: true })).toBeVisible()
+  const last = await makeDirectChat(page, id, 'A third chat')
+  await page.goto(`/b?with=${id}&chat=${last.id}`)
+  await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
+  await send(page, 'What do you know? [fake:recall]')
+  await expect(streamOf(page)).toContainText('I have no notes.', { timeout: 15_000 })
 })
 
 test('a skill added from a folder is loaded only after it was turned on for the agent', async ({

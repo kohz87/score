@@ -1,7 +1,9 @@
-import type { KnowledgeTree as Tree } from '@score/contract'
+import type { AgentSummary, KnowledgeTree as Tree } from '@score/contract'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { KnowledgeMenu, type KnowledgeMenuItem } from '../routes/knowledge/KnowledgeMenu.tsx'
 import { folderOf } from '../routes/knowledge/knowledge-paths.ts'
+import { readerOf } from '../routes/knowledge/memory/memory-places.ts'
 import { FileIcon, NoteIcon } from './KnowledgeIcons.tsx'
 import { treeRows, type FolderRow, type TreeRow } from './knowledge-tree-model.ts'
 import type { TreeDrag } from './use-tree-drag.ts'
@@ -16,6 +18,7 @@ const openMenu = (row: HTMLElement) =>
 /** Notes and files in their folders. Arrow keys as in every tree; F2 renames or moves, the menu key opens a folder's menu. */
 export function KnowledgeTree({
   tree,
+  agents,
   folders,
   folder,
   active,
@@ -26,6 +29,8 @@ export function KnowledgeTree({
   onRename,
 }: {
   tree: Tree
+  /** What agents remember stands under their names, with their glyphs. */
+  agents: readonly AgentSummary[]
   folders: OpenFolders
   /** The chosen folder: new notes and files go there. */
   folder: string
@@ -36,7 +41,22 @@ export function KnowledgeTree({
   onOpen: (path: string) => void
   onRename: (row: TreeRow) => void
 }) {
-  const rows = useMemo(() => treeRows(tree, folders.open), [tree, folders.open])
+  const names = useMemo(
+    () =>
+      new Map(
+        tree.memory.flatMap(({ path }) => {
+          const reader = readerOf(tree, agents, path)
+          return reader ? [[path, reader.name] as const] : []
+        }),
+      ),
+    [tree, agents],
+  )
+  const rows = useMemo(() => treeRows(tree, folders.open, names), [tree, folders.open, names])
+  /** Whose folder this is; undefined for every other row. */
+  const ownerOf = (path: string) => {
+    const reader = names.has(path) ? readerOf(tree, agents, path) : null
+    return reader ? agents.find((agent) => agent.id === reader.agentId) : undefined
+  }
   const root = useRef<HTMLDivElement>(null)
   // The one row that Tab reaches; without a choice the open note, else the first.
   const [reached, setReached] = useState<string | null>(null)
@@ -120,6 +140,7 @@ export function KnowledgeTree({
       {rows.map((row, index) => {
         const isFolder = row.kind === 'folder'
         const target = isFolder ? row.path : folderOf(row.path)
+        const owner = isFolder ? ownerOf(row.path) : undefined
         return (
           <div
             key={`${row.kind}:${row.path}`}
@@ -161,6 +182,7 @@ export function KnowledgeTree({
             ) : (
               <NoteIcon />
             )}
+            {owner && <AgentGlyph agent={owner} size="xs" decorative />}
             <span className="bold-knowledge-title">{row.name}</span>
             {isFolder && (
               <>

@@ -3,7 +3,7 @@ import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf, promptWithInstructions } from './instructions.ts'
+import { blockHash, frameOf, promptWithInstructions, withMemory } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
@@ -243,6 +243,7 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
       // message. A new session (also the retry after a dead resume) is sent the block again; a resumed one only
       // when it changed since the session last received it.
       const frame = frameOf(agent)
+      const memory = this.deps.memory?.(agent.id) ?? ''
       const sentHash = resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : ''
       const delivery: { prompt: string; file: string | null; refresh: boolean } = {
         prompt: input,
@@ -250,18 +251,19 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         refresh: false,
       }
       if (driver.instructions === 'file') {
-        if (frame !== '') {
+        if (frame !== '' || memory !== '') {
           const dir = join(this.deps.home, 'coding', agent.id)
           mkdirSync(dir, { recursive: true, mode: 0o700 })
           delivery.file = join(dir, `instructions-${entry.runId}-${attempt}.md`)
           temporary.push(delivery.file)
-          writeFileSync(delivery.file, frame, { mode: 0o600, flag: 'w' })
+          writeFileSync(delivery.file, withMemory(frame, memory), { mode: 0o600, flag: 'w' })
           chmodSync(delivery.file, 0o600)
         }
         delivery.refresh = resume !== null && (frame !== '' || sentHash !== '')
       } else {
         delivery.prompt = promptWithInstructions({
           frame,
+          memory,
           sent: sentHash,
           resumed: resume !== null,
           message: input,

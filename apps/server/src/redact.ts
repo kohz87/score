@@ -22,6 +22,9 @@ function credentialKey(key: string): boolean {
 // Exact secrets Score itself holds (profile gateway keys): no pattern recognises an unlabeled random key, so every
 // redaction also replaces these verbatim. Volatile (process memory only); registered when a key is read.
 const knownSecrets = new Set<string>()
+let revision = 0
+/** Another number whenever what counts as a secret changed: for who remembers what it found. */
+export const secretsRevision = (): number => revision
 /**
  * Whether it holds a run of 16+ letters and digits with a digit in it: the random body of a key, never a hyphenated word.
  * Run by run: one pattern for both would read a long run without a digit again from each of its characters.
@@ -30,10 +33,12 @@ export const hasKeyBody = (text: string): boolean =>
   text.match(/[A-Za-z0-9]{16,}/g)?.some((run) => /\d/.test(run)) ?? false
 
 export function registerKnownSecret(secret: string): void {
+  revision += 1
   if (secret.length >= 16) knownSecrets.add(secret)
 }
 /** For a secret that is worth nothing any more; a home that runs for months would otherwise look for each one it ever had. */
 export function forgetKnownSecret(secret: string): void {
+  revision += 1
   knownSecrets.delete(secret)
 }
 /**

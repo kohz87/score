@@ -1,0 +1,242 @@
+/* What an agent remembers (RT.U2-13): the bar, its suggestions, the line under the note, and the questions before a move or
+   before something is forgotten. The bar and the suggestions stand on the agent's page too. */
+[data-ui='bold'] .kn-mem-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+[data-ui='bold'] .kn-mem-bar {
+  height: 8px;
+  overflow: hidden;
+  margin: 12px 0 6px;
+  border-radius: 4px;
+  background: var(--field);
+}
+
+[data-ui='bold'] .kn-mem-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--kn-mem-agent, var(--ink));
+}
+
+[data-ui='bold'] .kn-mem-bar[data-full] > span {
+  background: var(--you);
+}
+
+/* On the agent's page, a tile that sets its children to the left. */
+[data-ui='bold'] .bold-agent-tile > :is(.kn-mem-bar, .kn-mem-asks, .kn-mem-add, .kn-mem-out) {
+  align-self: stretch;
+}
+
+[data-ui='bold'] .bold-agent-tile > .kn-mem-add {
+  padding: 0;
+  border: 0;
+}
+
+[data-ui='bold'] .kn-mem-out {
+  margin: var(--s2) 0 0;
+  padding: 0;
+  font-size: 13px;
+  list-style: none;
+}
+
+[data-ui='bold'] .kn-mem-asks {
+  margin-top: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .kn-mem-asks p {
+  margin: 0;
+}
+
+[data-ui='bold'] .kn-mem-asks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .kn-mem-asks li {
+  margin-top: var(--s3);
+  padding: var(--s3) 0 0;
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .kn-mem-asks blockquote {
+  max-height: 220px;
+  overflow: auto;
+  margin: var(--s2) 0;
+  padding-left: var(--s3);
+  border-left: 2px solid var(--muted);
+  white-space: pre-wrap;
+}
+
+[data-ui='bold'] .kn-mem-asks .kn-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .kn-mem-asks .kn-actions button {
+  min-height: 32px;
+  padding: 0 var(--s4);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .kn-mem-asks .kn-actions .kn-primary {
+  border-color: var(--hi-bg);
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+[data-ui='bold'] .kn-mem-decide .kn-actions {
+  margin-top: var(--s4);
+}
+
+[data-ui='bold'] .kn-mem-lines {
+  max-height: 300px;
+  overflow: auto;
+  margin: var(--s3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-ui='bold'] .kn-mem-lines label {
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .kn-mem-decide > p + p {
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .kn-mem-line-forget {
+  margin: var(--s2) 0 var(--s3);
+}
+
+[data-ui='bold'] .kn-mem-lines em {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .kn-mem-says {
+  margin: 0;
+  padding: var(--s2) var(--s3);
+  border-left: 2px solid var(--you);
+  color: var(--ink);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .kn-mem-add {
+  flex: none;
+  padding: 14px var(--s4);
+  border-top: 1px solid var(--line2);
+}
+
+[data-ui='bold'] .kn-mem-add > div {
+  display: flex;
+  gap: 10px;
+}
+
+[data-ui='bold'] .kn-mem-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--field);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .kn-mem-add button {
+  min-height: 38px;
+  padding: 0 var(--s5);
+  border: 0;
+  border-radius: 999px;
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] .kn-mem-add button:disabled {
+  opacity: 0.5;
+}
+
+[data-ui='bold'] .kn-mem-add p {
+  margin: var(--s2) 0 0;
+  font-size: 13px;
+}
+
+/* A line of a menu that only says something. */
+[data-ui='bold'] .bold-knowledge-menu-said {
+  display: block;
+  max-width: 260px;
+  padding: var(--s2) var(--s3);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: normal;
+}
+
+/* An agent's glyph in the tree is as large as the icons beside the notes. */
+[data-ui='bold'] .bold-knowledge-row .agent-glyph {
+  flex: none;
+}
+
+@media (max-width: 860px), (pointer: coarse) {
+  [data-ui='bold'] :is(.kn-mem-add input, .kn-mem-add button),
+  [data-ui='bold'] .kn-mem-lines label,
+  [data-ui='bold'] .kn-mem-asks .kn-actions button {
+    min-height: 44px;
+  }
+
+  /* 16px: a phone zooms into a smaller field. */
+  [data-ui='bold'] .kn-mem-add input {
+    font-size: 16px;
+  }
+
+  [data-ui='bold'] .bold-knowledge-menu-said {
+    max-width: none;
+  }
+}
+
+/* Where the middle scrolls as one the line stays at its foot, on a phone above the bar of tabs. */
+[data-ui='bold'] .bold-library:not([data-width='wide']) .kn-mem-add {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  background: var(--bg);
+}
+
+[data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note-main:has(> .kn-mem-add) {
+  min-height: 100dvh;
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .kn-mem-add {
+    padding-inline: 0;
+  }
+
+  [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-note-main:has(> .kn-mem-add) {
+    min-height: calc(100dvh - 124px);
+  }
+}
+
+@media (max-width: 600px) {
+  html:not([data-keyboard]) [data-ui='bold'] .bold-library:not([data-width='wide']) .kn-mem-add {
+    bottom: calc(57px + env(safe-area-inset-bottom, 0px));
+  }
+}

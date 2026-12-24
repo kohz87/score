@@ -6,6 +6,7 @@ import { MAX_NOTE_BYTES, etagOf, hashContent } from './note.ts'
 import { MAX_READ_BYTES, MAX_STORE_BYTES } from './doc-types.ts'
 import { moveNoReplace, syncDir } from './move-file.ts'
 import { HttpError } from '../errors.ts'
+import { isAway, unreachable } from './memory/places.ts'
 import { READ_CHUNK_BYTES } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
 
@@ -44,6 +45,9 @@ export const fileMethods = {
 
   /** Creates missing parent folders, then checks the real parent is still inside the vault (symlink race). */
   async prepareParent(this: VaultRuntime, rel: string): Promise<string> {
+    // Every way to a new file comes through here.
+    if (isAway(this.options.db.sqlite, this.root)) throw unreachable()
+    if (this.inMemory(rel)) await this.hideFromGit([rel.split('/').slice(0, 2).join('/')])
     const abs = path.join(this.root, ...rel.split('/'))
     const parent = path.dirname(abs)
     await fs.mkdir(parent, { recursive: true })

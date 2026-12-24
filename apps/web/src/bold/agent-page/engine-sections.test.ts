@@ -6,9 +6,10 @@ import { agentCan, agentEngine, sectionGap } from './engine-sections.ts'
 // Every engine and every section: a new one of either must be decided here.
 const LINES: Record<string, Partial<Record<string, string>>> = {
   hermes: {},
-  codex: { 'agent-memory-skills': 'Codex agents don’t have memory or skills in Score.' },
+  // RT.U2-13: what they remember is in Knowledge, like that of every agent.
+  codex: { 'agent-memory-skills': 'Codex agents don’t have skills in Score.' },
   'claude-code': {
-    'agent-memory-skills': 'Claude Code agents don’t have memory or skills in Score.',
+    'agent-memory-skills': 'Claude Code agents don’t have skills in Score.',
   },
   // RT.R3-16: its place, its Never rules and its connectors are on the page; since RT.R4-9 its memory and skills too.
   score: {},
@@ -23,10 +24,10 @@ test('each section of each engine has its content or its one line', () => {
       )
 })
 
-test('the memory line and the engine’s capabilities never disagree', () => {
+test('the line about skills and the engine’s capabilities never disagree', () => {
   for (const engine of EngineSchema.options) {
     const can = ENGINE_CAPABILITIES[engine]
-    expect(sectionGap({ engine }, 'agent-memory-skills') === null).toBe(can.memory || can.skills)
+    expect(sectionGap({ engine }, 'agent-memory-skills') === null).toBe(can.skills)
   }
 })
 

@@ -1,13 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { liveActivityDraft } from '../../domain/message-runs-cards.ts'
-import { noteText } from '../../domain/score-agents/memory.ts'
+import { factOf } from '../../knowledge/memory/lines.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { stepOf } from './tool-views.ts'
 import { REMEMBER_TOOL } from './tools/names.ts'
 
-// A person deletes a note that the agent wrote: then its text may not live on in the call that wrote it, or the agent would
-// read it there and note it again. This is the only change to a transcript there is (invariant R4-5f). What the agent said about
+// A fact that the agent wrote is forgotten: then its text may not live on in the call that wrote it, or the agent would read it
+// there and note it again. This is the only change to a transcript there is (invariant R4-5f). What the agent said about
 // it in words of its own stays.
 
 const DELETED = '[deleted]'
@@ -25,10 +25,14 @@ const ArgsSchema = z.looseObject({ text: z.string() })
 const MessageSchema = z.object({ id: z.string(), room_id: z.string(), parts: z.string() })
 
 /**
- * Blanks the text in every `remember` call of this agent that holds exactly this note: in the transcript, in the step and in
- * the message that shows the step. By the text, because the same note asked for twice is one note. In the caller's transaction.
+ * Blanks the text in every `remember` call of this agent whose fact is `gone`: in the transcript, in the step and in the message
+ * that shows the step. By the text, because the same fact asked for twice is one line. In the caller's transaction.
  */
-export function blankNote(sqlite: DatabaseSync, agentId: string, note: string): DomainEventDraft[] {
+export function blankNote(
+  sqlite: DatabaseSync,
+  agentId: string,
+  gone: (fact: string) => boolean,
+): DomainEventDraft[] {
   const drafts: DomainEventDraft[] = []
   const entries = sqlite
     .prepare(
@@ -42,8 +46,7 @@ export function blankNote(sqlite: DatabaseSync, agentId: string, note: string): 
     const blanked: { call: number; preview: string }[] = []
     for (const [index, part] of parts.filter(({ kind }) => kind === 'tool_call').entries()) {
       const args = ArgsSchema.safeParse(part['args'])
-      if (part['name'] !== REMEMBER_TOOL || !args.success || noteText(args.data.text) !== note)
-        continue
+      if (part['name'] !== REMEMBER_TOOL || !args.success || !gone(factOf(args.data.text))) continue
       const left = { ...(part['args'] as object), text: DELETED }
       part['args'] = left
       blanked.push({ call: index + 1, preview: JSON.stringify(left) })

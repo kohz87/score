@@ -5,7 +5,8 @@ import { buildNoteIndex, parseWikilinks, resolveLink } from './links.ts'
 import { authorToColumn, hashContent, MAX_NOTE_BYTES, noteTitle, parseNote } from './note.ts'
 import { forIndex } from './note-images.ts'
 import { isDocumentPath } from './doc-types.ts'
-import { buildMonthIndex, memoryMonthDir } from './memory-notes.ts'
+import { isAway, isMemory, unreachable } from './memory/places.ts'
+import { markGone } from './memory/versions.ts'
 import { CarriedRights } from './rights.ts'
 import {
   isNotFound,
@@ -21,6 +22,7 @@ import type { VaultRuntime } from './vault-runtime.ts'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { HttpError } from '../errors.ts'
+import { redactKeys } from '../redact-keys.ts'
 
 /** The folder of a note or file as search finds it. */
 export const folderOf = (rel: string): string => rel.slice(0, rel.lastIndexOf('/') + 1)
@@ -45,9 +47,13 @@ export const indexMethods = {
     sqlite: DatabaseSync,
     rel: string,
     file: { mtimeMs: number; size: number; hash: string },
-    raw: string,
+    text: string,
     author: KnowledgeAuthor | null,
   ): void {
+    // A key that somebody put into a memory from outside of Score is in the file only.
+    const memory = isMemory(sqlite, rel)
+    const raw = memory ? redactKeys(text) : text
+    if (memory) this.keepMemory(sqlite, rel, file.hash, raw, author ?? 'outside')
     const parsed = parseNote(raw)
     const title = noteTitle(rel, parsed.frontmatter, parsed.body)
     const existing = this.noteRow(sqlite, rel)
@@ -139,6 +145,7 @@ export const indexMethods = {
   },
 
   remove(this: VaultRuntime, sqlite: DatabaseSync, rel: string): void {
+    markGone(sqlite, rel, new Date(this.now()).toISOString())
     const existing = this.noteRow(sqlite, rel)
     if (!existing) return
     sqlite.prepare('DELETE FROM knowledge_fts WHERE rowid = ?').run(existing.id)
@@ -165,7 +172,8 @@ export const indexMethods = {
   async indexFile(
     this: VaultRuntime,
     rel: string,
-    author: KnowledgeAuthor,
+    /** Null: as it was. */
+    author: KnowledgeAuthor | null,
   ): Promise<{ hash: string; raw: string; mtimeMs: number }> {
     const { abs, stat } = await this.lookup(rel.split('/'))
     if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
@@ -245,7 +253,8 @@ export const indexMethods = {
    * With `announce`, each change is published as made by "outside" (an edit Score did not make).
    */
   async scan(this: VaultRuntime, announce: boolean, verifyAll = false): Promise<string[]> {
-    if (this.closed) return []
+    // A disk that isn't there says nothing about the notes on it.
+    if (this.closed || isAway(this.options.db.sqlite, this.root)) return []
     // Paths the watcher reported are hashed even when (mtime, size) look unchanged: an edit can keep both.
     const dirty = this.dirty
     this.dirty = new Set()
@@ -297,13 +306,15 @@ export const indexMethods = {
       })
     }
     const changed: string[] = []
-    this.options.db.tx((sqlite) => {
-      const rights = new CarriedRights(
-        sqlite,
-        removed.flatMap((rel) => (files.has(rel) ? [] : [known.get(rel)!])),
-      )
-      for (const { rel, file } of touched) if (!known.has(rel)) rights.give(sqlite, rel, file.hash)
+    const gone = removed.flatMap((rel) => (files.has(rel) ? [] : [known.get(rel)!]))
+    const fresh = touched.flatMap(({ rel, file }) =>
+      known.has(rel) ? [] : [{ rel, hash: file.hash }],
+    )
+    const moved = this.options.db.tx((sqlite) => {
+      const rights = new CarriedRights(sqlite, gone)
+      for (const { rel, hash } of fresh) rights.give(sqlite, rel, hash)
       rights.finish(sqlite)
+      const fromGit = this.carryMemory(sqlite, gone, fresh)
       for (const rel of removed) {
         this.remove(sqlite, rel)
         changed.push(rel)
@@ -319,9 +330,10 @@ export const indexMethods = {
         changed.push(rel)
       }
       if (changed.length > 0) this.relink(sqlite)
+      return fromGit
     })
     changed.push(...(await this.docs.scan(documents, announce, verify, covered)))
-    await this.refreshMemoryIndexes(changed)
+    for (const { from, to } of moved) await this.takeFromGit(from, to)
     if (announce)
       for (const rel of changed
         .filter((item) => !isDocumentPath(item))
@@ -333,46 +345,6 @@ export const indexMethods = {
           by: 'outside',
         })
     return changed
-  },
-
-  /** Rebuilds the monthly memory indexes of the memory notes that changed (inside the vault lock). */
-  async refreshMemoryIndexes(
-    this: VaultRuntime,
-    changed: string[],
-    author: KnowledgeAuthor = 'outside',
-  ): Promise<void> {
-    const dirs = new Set(changed.flatMap((rel) => memoryMonthDir(rel) ?? []))
-    for (const dir of dirs)
-      await this.writeMemoryIndex(dir, author).catch((error: unknown) =>
-        this.options.log?.warn({ err: error }, 'Couldn’t rebuild a memory index'),
-      )
-  },
-
-  /** Writes `<dir>/index.md` from the indexed notes of that month; leaves it alone when it is already right. */
-  async writeMemoryIndex(this: VaultRuntime, dir: string, author: KnowledgeAuthor): Promise<void> {
-    const rel = `${dir}/index.md`
-    const prefix = `${dir}/`
-    const entries = this.options.db
-      .read((sqlite) => this.noteRows(sqlite))
-      .filter((row) => row.path.startsWith(prefix) && memoryMonthDir(row.path) === dir)
-      .map((row) => ({
-        path: row.path,
-        title: row.title,
-        frontmatter: z.record(z.string(), z.unknown()).parse(JSON.parse(row.frontmatter_json)),
-      }))
-    const { abs, stat } = await this.lookup(rel.split('/'))
-    if (entries.length === 0 && !stat) return
-    const content = buildMonthIndex(dir, entries)
-    const current = stat ? await this.readRaw(abs, stat) : null
-    if (current === content) return
-    await this.commitOutside()
-    const target = await this.prepareParent(rel)
-    await this.atomicWrite(target, content, {
-      hash: current === null ? null : hashContent(current),
-    })
-    await this.commit([rel], `${stat ? 'Update' : 'Create'} ${rel}`, author, rel)
-    await this.indexFile(rel, author)
-    await this.publish({ path: rel, kind: 'written', to: null, by: author })
   },
 
   /** Fills "who last changed it" for notes the index has no author for yet, from git history. */
@@ -391,6 +363,7 @@ export const indexMethods = {
   /** Drops the index and rebuilds it from the files (it is disposable). */
   rebuild(this: VaultRuntime): Promise<void> {
     return this.serial(async () => {
+      if (isAway(this.options.db.sqlite, this.root)) throw unreachable()
       this.options.db.tx((sqlite) => {
         sqlite.exec(
           'DELETE FROM knowledge_fts; DELETE FROM knowledge_tags; DELETE FROM knowledge_links; DELETE FROM knowledge_notes; DELETE FROM knowledge_doc_fts; DELETE FROM knowledge_documents;',

@@ -16,14 +16,14 @@ import { PERSONAL_WORDS } from '../providers/personal-programs.ts'
 import { hashTarget, scrollToTarget } from './agent-sections.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { changeableEngine } from './engine-change-model.ts'
+import { MemorySection } from './MemorySection.tsx'
 import { PartRow } from '../parts/PartRow.tsx'
-import { SectionGap } from './SectionGap.tsx'
 import { SubagentsRow } from './SubagentsRow.tsx'
 import { ToolsSection } from './ToolsSection.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
 /**
- * A coding agent's sections: the same menu as a Hermes agent's, with one line for the memory and skills it
+ * A coding agent's sections: the same menu as a Hermes agent's, with one line for the skills it
  * lacks, and no plugins, channels or schedules. Removing it goes through the page's one Remove flow.
  */
 export function CodingSections({
@@ -131,7 +131,7 @@ export function CodingSections({
       )}
       {turnedOff && menu}
       <ToolsSection agent={agent} coding />
-      {!turnedOff && <SectionGap agent={agent} section="agent-memory-skills" />}
+      {!turnedOff && <MemorySection agent={agent} initialOpen={initialOpen} />}
       <WorkSection
         agent={agent}
         coding

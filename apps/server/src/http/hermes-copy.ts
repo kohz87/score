@@ -28,6 +28,8 @@ export interface HermesCopyDeps
   extends Omit<AgentEngineDeps, 'endScreen'>, Pick<CopyAround, 'hasKey' | 'codexModels'> {
   /** All the copy may know of Hermes. It has no member that writes. */
   source: HermesSource
+  /** Brings the copied notes from the database into the agent's folder in Knowledge. */
+  landNotes?: () => Promise<void>
 }
 
 /** The folder the agent works in, when it is one of this computer. One that can't be read is an error, never "none". */
@@ -83,6 +85,7 @@ export function registerHermesCopyRoutes(app: FastifyInstance, deps: HermesCopyD
       agentId,
       body,
     )
+    await deps.landNotes?.()
     await readAgentAgain(deps, agentId)
     return EngineChangedSchema.parse(changed)
   })

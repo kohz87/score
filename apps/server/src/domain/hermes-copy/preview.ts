@@ -12,7 +12,7 @@ import { z, ZodError } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { redactKeys } from '../../redact-keys.ts'
 import { listProviderRows, type ModelProviderRow } from '../model-providers.ts'
-import { notesOf } from '../score-agents/memory.ts'
+import { knownFacts } from '../../knowledge/memory/known-facts.ts'
 import { profileTexts } from '../score-agents/store.ts'
 import { listSkills } from '../skills/store.ts'
 import {
@@ -246,7 +246,7 @@ export function judgeCopy(
       ...{ id: row.id, kind: row.kind, origin: row.origin, hasKey: around.hasKey(row) },
     })),
     skills: listSkills(sqlite),
-    notes: notesOf(sqlite, agentId).map(({ text }) => text),
+    notes: knownFacts(sqlite, agentId),
     standardSouls: around.standardSouls ?? STANDARD_SOULS,
     last: othersOnHermes(sqlite, agentId).length === 0,
   })

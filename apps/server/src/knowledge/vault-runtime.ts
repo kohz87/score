@@ -6,6 +6,10 @@ import { type FileMethods, fileMethods } from './vault-files.ts'
 import { type FolderMethods, folderMethods } from './vault-folders.ts'
 import { type IndexMethods, indexMethods } from './vault-index.ts'
 import { type LifecycleMethods, lifecycleMethods } from './vault-lifecycle.ts'
+import { type ForgetMethods, forgetMethods } from './memory/vault-forget.ts'
+import { type MemoryHistoryMethods, memoryHistoryMethods } from './memory/vault-history.ts'
+import { type MemoryMethods, memoryMethods } from './memory/vault-memory.ts'
+import { type RowMethods, rowMethods } from './memory/vault-rows.ts'
 import { type MovePlanMethods, movePlanMethods } from './vault-move-plan.ts'
 import { type PropertyMethods, propertyMethods } from './vault-properties.ts'
 import { type ReadMethods, readMethods } from './vault-reads.ts'
@@ -22,11 +26,16 @@ export interface VaultRuntime
     PropertyMethods,
     WriteMethods,
     MovePlanMethods,
-    FolderMethods {
+    FolderMethods,
+    MemoryMethods,
+    MemoryHistoryMethods,
+    ForgetMethods,
+    RowMethods {
   readonly git: VaultGit
   readonly docs: KnowledgeDocuments
   root: string
   readonly options: VaultOptions
+  readonly now: () => number
   queue: Promise<unknown>
   watcher: FSWatcher | undefined
   debounce: NodeJS.Timeout | undefined
@@ -38,6 +47,10 @@ export interface VaultRuntime
   /** Paths the watcher reported since the last scan. */
   dirty: Set<string>
   verifyNext: boolean
+  /** The memory note that is being saved, and the run that writes it. */
+  writing: { rel: string; runId: string | null; apart: boolean } | null
+  /** The folders of memory that Git was told to leave out. */
+  excluded: Set<string>
 }
 
 type WithoutThis<T> = T extends (this: VaultRuntime, ...args: infer Args) => infer Result
@@ -86,6 +99,12 @@ export type VaultPublicMethods = {
     | 'deleteNote'
     | 'restoreNote'
   > &
+  PublicMethods<
+    MemoryMethods,
+    'inMemory' | 'memoryOf' | 'memoryFact' | 'remember' | 'setReads' | 'memoryPath'
+  > &
+  PublicMethods<ForgetMethods, 'memoryKept' | 'forgetNote' | 'forgetFact' | 'agentForgets'> &
+  PublicMethods<RowMethods, 'moveRows'> &
   PublicMethods<MovePlanMethods, 'planFile' | 'moveIssue' | 'dismissMoveIssue'> &
   PublicMethods<
     FolderMethods,
@@ -102,6 +121,10 @@ const vaultMethods = {
   ...writeMethods,
   ...movePlanMethods,
   ...folderMethods,
+  ...memoryMethods,
+  ...memoryHistoryMethods,
+  ...forgetMethods,
+  ...rowMethods,
 }
 
 /** Installs the vault's method modules on the class prototype with class-method descriptors. */

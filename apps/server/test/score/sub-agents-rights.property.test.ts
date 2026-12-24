@@ -57,7 +57,7 @@ test('R4-7a: with the tools that each is really given, a helper has none its par
           orchestrator: () => {
             throw new Error('Nothing is led here')
           },
-          ...{ toolText: String, onError: (error) => wrong.push(error) },
+          ...{ vault: () => undefined, toolText: String, onError: (error) => wrong.push(error) },
         })
         const { ownRight } = team
         const world = gateOn(made, { ownRight })

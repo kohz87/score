@@ -1,3 +1,4 @@
+import type { AgentMemory } from '@score/contract'
 import { existsSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -92,8 +93,11 @@ test('the pages have something in them: also in a folder that was used before, a
   const tree = await notes(get)
   for (const name of ['Release 2.4', 'Reviews', 'One quiet line', 'jobs-per-week.csv'])
     expect(tree).toContain(name)
-  const memory = await get<{ items: unknown[] }>('/api/agents/tester/memory')
-  expect(memory.items).toHaveLength(2)
+  const memory = await get<AgentMemory>('/api/agents/tester/memory-folder')
+  expect(memory.notes.map(({ name, inPrompt }) => [name, inPrompt])).toEqual([
+    ['About its work', true],
+    ['About you', true],
+  ])
   expect(await get('/api/agents/tester/skills')).toEqual({
     items: [{ name: 'release-notes', enabled: true }],
   })

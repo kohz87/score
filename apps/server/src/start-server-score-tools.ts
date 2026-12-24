@@ -18,6 +18,8 @@ import { McpAccessStore } from './mcp/access.ts'
 import { ownTools } from './mcp/handlers/index.ts'
 import type { HandlerDeps } from './mcp/handlers/types.ts'
 import { HttpError } from './errors.ts'
+import { memoryForPrompt, type ReadMemory } from './knowledge/memory/agent-memory.ts'
+import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
 import { redactKeys } from './redact-keys.ts'
@@ -65,7 +67,7 @@ import {
 export type LaterParts = Pick<
   HandlerDeps,
   'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps'
->
+> & { vault?: KnowledgeVault }
 
 export interface PersonBox extends Pick<ScoreSandboxes, 'stopCommand'> {
   sandbox: Pick<ScoreSandboxes['sandbox'], 'run'>
@@ -78,6 +80,8 @@ export type MakeDeskPart = (questions: DeskQuestions) => DeskPart
 export interface ScoreTools {
   /** For the engine alone. */
   engineTools(this: void, hooks: WaitHooks): EngineTools
+  /** For every prompt. */
+  memory: ReadMemory
   /** Before the first turn. */
   connect(parts: LaterParts): void
   /** Only what a route may ask. */
@@ -160,7 +164,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const { keys } = signIns
   const text = (bytes: Buffer) => toolText(bytes, redactKeys)
   const seen = createSeenFiles()
-  const handlers: HandlerDeps = {
+  const handlers: HandlerDeps & { vault?: KnowledgeVault } = {
     db,
     ingest,
     access: new McpAccessStore(db, clock.now),
@@ -208,6 +212,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       ...{ db, clock, toolText: text, onError },
       // Leading is offered only by a turn of the orchestrator, so it is there by then.
       orchestrator: () => handlers.orchestrator!,
+      vault: () => handlers.vault,
     })
     const { ownRight } = team
     const screen = makeScreens(ownRight)
@@ -305,6 +310,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   }
   return {
     engineTools,
+    memory: (sqlite, agentId) => memoryForPrompt(handlers.vault, sqlite, agentId),
     connect: (parts) => void Object.assign(handlers, parts),
     sandboxes: {
       async status() {

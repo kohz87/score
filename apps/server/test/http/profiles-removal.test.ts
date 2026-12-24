@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { AgentOperationSchema, AgentPreviewSchema, type AgentStyle } from '@score/contract'
+import { claimFolder, folderOfAgent } from '../../src/knowledge/memory/places.ts'
 import {
   createProfile,
   input,
@@ -40,6 +41,10 @@ async function finished(id: string) {
 test('a removed agent’s name can be reused with a confirm: new incarnation, no inherited pause (2.0.8)', async () => {
   const first = await create()
   await finished(first.id)
+  // RT.U2-13: its folder of memory isn't the next one's.
+  const root = env.home
+  const folder = () => env.db.tx((sqlite) => claimFolder(sqlite, root, 'helper'))
+  expect(folder()).toBe('Memory/helper')
   const oldIncarnation = (await app.inject('/api/agents/helper')).json().lifecycle.incarnationId
   // A pause recorded before the removal (the owner paused a half-made agent on live).
   expect((await mutate('/api/agents/helper/pause', {})).statusCode).toBe(200)
@@ -57,6 +62,7 @@ test('a removed agent’s name can be reused with a confirm: new incarnation, no
       .prepare('SELECT COUNT(*) AS n FROM agent_pauses WHERE agent_id = ?')
       .get('helper'),
   ).toEqual({ n: 0 })
+  expect(folderOfAgent(env.db.sqlite, 'helper')).toBeNull()
 
   const body = {
     ...input,

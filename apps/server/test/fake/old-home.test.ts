@@ -1,4 +1,4 @@
-import type { AgentSummary } from '@score/contract'
+import type { AgentMemory, AgentSummary } from '@score/contract'
 import { expect, test } from 'vitest'
 import { oldHome, rowsIn, startFake, talk } from './helpers.ts'
 
@@ -18,7 +18,6 @@ const KEPT = {
   score_tasks: 'id, n, title, body, assignee',
   score_repeating: 'id, agent_id, title, prompt, schedule, timezone, enabled',
   score_skills: '*',
-  score_memory: 'id, agent_id, text',
   task_projections: 'id',
   tool_calls: '*',
   watch_frames: '*',
@@ -49,6 +48,8 @@ test('an old home keeps every chat, board, app and file, and its agents are Scor
     )
   const before = read()
   for (const [table, rows] of before) expect(rows.length, table).toBeGreaterThan(0)
+  const facts = rowsIn(home, 'SELECT agent_id, text FROM score_memory')
+  expect(facts.length).toBeGreaterThan(0)
   const oldRuns = rowsIn(home, 'SELECT id, status, runtime FROM runs')
 
   const first = await startFake(home)
@@ -71,6 +72,20 @@ test('an old home keeps every chat, board, app and file, and its agents are Scor
       table,
     ).toEqual([])
   }
+  // RT.U2-13: what the agents knew stands in their folders in Knowledge now, and nowhere else.
+  for (const { agent_id: agent, text } of facts) {
+    const { notes } = await first.api<AgentMemory>(
+      'GET',
+      `/api/agents/${String(agent)}/memory-folder`,
+    )
+    const texts = await Promise.all(
+      notes.map(({ path }) =>
+        first.api<{ body: string }>('GET', `/api/knowledge/notes/${encodeURI(path)}`),
+      ),
+    )
+    expect(texts.map(({ body }) => body).join('')).toContain(String(text))
+  }
+  expect(first.rows('SELECT 1 FROM score_memory')).toEqual([])
   const [ended] = first.rows(
     'SELECT streaming, parts FROM messages WHERE id = ?',
     String(begun!['id']),

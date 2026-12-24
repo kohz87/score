@@ -202,6 +202,11 @@ export const protectedClasses = [
   // Decision 186: a coding agent below its quota floor, in the composer and in Chat info
   'bold-quota-floor',
   'bold-quota-floor-note',
+  // RT.U2-13: what an agent that read the web wants to remember, and the questions before a note leaves or enters an agent's
+  // memory, or is forgotten
+  'kn-mem-asks',
+  'kn-mem-decide',
+  'kn-mem-says',
   // RT.U2-4: two wrote on one card, or it was deleted under one's hands: both texts, and whose stays
   'board-question',
   // RT.U3-15: over the bar of a board: an agent that needs you, and Stop

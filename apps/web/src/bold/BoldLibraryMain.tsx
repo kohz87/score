@@ -1,16 +1,17 @@
 import type { AgentSummary, KnowledgeChanged, KnowledgeNoteSummary } from '@score/contract'
-import type { RefObject } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { DocumentWorkspace } from '../routes/knowledge/DocumentWorkspace.tsx'
 import { FilesView } from '../routes/knowledge/FilesView.tsx'
 import { NoteWorkspace } from '../routes/knowledge/NoteWorkspace.tsx'
 import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
 import type { useExport } from '../routes/knowledge/knowledge-export.ts'
-import { folderLabel, folderOf, pathForLinkTarget } from '../routes/knowledge/knowledge-paths.ts'
+import { folderOf, pathForLinkTarget } from '../routes/knowledge/knowledge-paths.ts'
 import type {
   useKnowledgeActions,
   useKnowledgeInfo,
   useKnowledgeTree,
 } from '../routes/knowledge/knowledge-queries.ts'
+import { placeLabel } from '../routes/knowledge/memory/memory-places.ts'
 import { RailIcon } from './shell/RailIcon.tsx'
 import { KnowledgeUsedIn } from './KnowledgeUsedIn.tsx'
 import type { Dialog } from './bold-library-model.ts'
@@ -46,6 +47,7 @@ export function BoldLibraryMain({
   section,
   sideFits,
   tree,
+  under,
 }: {
   active: string | null
   actions: ReturnType<typeof useKnowledgeActions>
@@ -78,6 +80,8 @@ export function BoldLibraryMain({
   section: 'notes' | 'files'
   sideFits: boolean
   tree: ReturnType<typeof useKnowledgeTree>
+  /** Under the text of the open note. */
+  under: ReactNode
 }) {
   const all = [...notes, ...(tree.data?.documents ?? [])]
   // Agents would find nothing at the address that a chat gets.
@@ -97,7 +101,9 @@ export function BoldLibraryMain({
           <button type="button" onClick={onBack}>
             ‹ Files
           </button>
-          {section !== 'files' && active && <span>{folderLabel(folderOf(active))}</span>}
+          {section !== 'files' && active && (
+            <span>{placeLabel(tree.data, agents, folderOf(active))}</span>
+          )}
         </p>
       )}
       <KnowledgeNotice notice={notice} onDismiss={onDismissNotice} />
@@ -149,6 +155,7 @@ export function BoldLibraryMain({
             onFolder={onFolder}
             onTag={onTag}
             usedIn={<KnowledgeUsedIn path={active} notes={notes} agents={agents} />}
+            under={under}
             onOpenPath={onOpen}
             external={external?.forPath === active ? external.event : null}
             onDismissExternal={onDismissExternal}

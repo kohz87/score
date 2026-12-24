@@ -1,5 +1,6 @@
 import type { KnowledgeNoteSummary, KnowledgeTree } from '@score/contract'
 import { baseName, folderOf } from '../routes/knowledge/knowledge-paths.ts'
+import { isMemory, isMemoryRoot, MEMORY } from '../routes/knowledge/memory/memory-places.ts'
 
 // The tree of the Knowledge page as flat rows, the way a screen reader and the arrow keys walk through it.
 
@@ -19,11 +20,9 @@ export type TreeRow = FolderRow | FileRow
 const byName = (a: string, b: string) =>
   a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }) || (a < b ? -1 : 1)
 
-/** What agents remember stands last (contract §12, memory notes). */
-const isMemory = (folder: string) => folder === 'Memory' || folder.startsWith('Memory/')
-
+/** What agents remember stands last (contract §12, Memory). */
 const compareFolders = (a: string, b: string) =>
-  Number(isMemory(a)) - Number(isMemory(b)) || byName(a, b)
+  Number(isMemoryRoot(a)) - Number(isMemoryRoot(b)) || byName(a, b)
 
 /** `a/b/c` lies in `a/b` and `a`. */
 export function foldersAbove(path: string): string[] {
@@ -47,8 +46,14 @@ function grouped<T>(items: readonly T[], keyOf: (item: T) => string): Map<string
   return groups
 }
 
-/** The rows in sight: what is in a closed folder isn't among them. */
-export function treeRows(tree: KnowledgeTree, open: ReadonlySet<string>): TreeRow[] {
+const NO_NAMES: ReadonlyMap<string, string> = new Map()
+
+/** The rows in sight: what is in a closed folder isn't among them. `names`: folders that are called something else. */
+export function treeRows(
+  tree: KnowledgeTree,
+  open: ReadonlySet<string>,
+  names: ReadonlyMap<string, string> = NO_NAMES,
+): TreeRow[] {
   const files = [
     ...tree.notes.map((note) => ({ kind: 'note' as const, path: note.path, name: note.title })),
     ...tree.documents.map((file) => ({
@@ -58,7 +63,12 @@ export function treeRows(tree: KnowledgeTree, open: ReadonlySet<string>): TreeRo
     })),
   ]
   const counts = new Map<string, number>()
-  const folders = new Set(tree.folders)
+  // An agent's folder is there before it has a note.
+  const folders = new Set([
+    ...tree.folders,
+    ...tree.memory.flatMap(({ path, left }) => (left ? [] : [path])),
+  ])
+  for (const { path } of tree.memory) if (folders.has(path)) folders.add(MEMORY)
   for (const { path } of files)
     for (const folder of foldersAbove(path)) {
       counts.set(folder, (counts.get(folder) ?? 0) + 1)
@@ -84,7 +94,7 @@ export function treeRows(tree: KnowledgeTree, open: ReadonlySet<string>): TreeRo
       rows.push({
         kind: 'folder',
         path,
-        name: path.slice(path.lastIndexOf('/') + 1),
+        name: names.get(path) ?? path.slice(path.lastIndexOf('/') + 1),
         level,
         position: index + 1,
         siblings,
@@ -125,10 +135,11 @@ export const placeIn = (folder: string, path: string): string => {
   return folder === '' ? name : `${folder}/${name}`
 }
 
-/** The note that is open when nobody chose one: the newest. */
+/** The note that is open when nobody chose one: the newest, one of an agent's memory only when there is no other. */
 export function newestNote(tree: KnowledgeTree): string | null {
   let newest: KnowledgeNoteSummary | null = null
-  for (const note of tree.notes)
+  const shared = tree.notes.filter((note) => !isMemory(tree, note.path))
+  for (const note of shared.length > 0 ? shared : tree.notes)
     if (!newest || Date.parse(note.mtime) > Date.parse(newest.mtime)) newest = note
   return newest?.path ?? null
 }

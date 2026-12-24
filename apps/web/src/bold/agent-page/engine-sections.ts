@@ -31,6 +31,10 @@ export function agentCan(agent: EngineOf, capability: keyof EngineCapabilities):
 export const isCodingProgram = (agent: EngineOf): boolean =>
   agentEngine(agent) === null || agentCan(agent, 'quota')
 
+/** Hermes keeps what its agents remember; of all others it is a folder in Knowledge. */
+export const keepsOwnMemory = (agent: EngineOf): boolean =>
+  !isCodingProgram(agent) && !agentCan(agent, 'ownProviders')
+
 /** The one line a section shows when the engine has none of it; null = it has something to show. */
 export function sectionGap(agent: EngineOf, section: AgentSectionId): string | null {
   const engine = agentEngine(agent)
@@ -51,7 +55,8 @@ export function sectionGap(agent: EngineOf, section: AgentSectionId): string | n
     case 'agent-section-tools':
       return can.approvals || can.quota || can.ownProviders ? null : `${who} don’t have tools yet.`
     case 'agent-memory-skills':
-      return can.memory || can.skills ? null : `${who} don’t have memory or skills in Score.`
+      // What every agent remembers is on the page; the line is about skills.
+      return can.skills ? null : `${who} don’t have skills in Score.`
   }
   const never: never = section
   return never

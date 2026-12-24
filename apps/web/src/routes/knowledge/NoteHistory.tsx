@@ -4,11 +4,14 @@ import { MarkdownEditor } from './MarkdownEditor.tsx'
 import { AuthorLabel } from './NoteAbout.tsx'
 import { NoteFold } from './NoteFold.tsx'
 import { collapseDataUris } from './knowledge-images.ts'
+import { ForgetLineDialog } from './memory/MemoryDialogs.tsx'
+import { isMemory, readerOf } from './memory/memory-places.ts'
 import { lineDiff } from './line-diff.ts'
 import {
   knowledgeFailure,
   useHistory,
   useKnowledgeActions,
+  useKnowledgeTree,
   useVersion,
 } from './knowledge-queries.ts'
 import { timeAgo } from './knowledge-paths.ts'
@@ -19,18 +22,23 @@ export function NoteHistory({
   versioned,
   currentBody,
   agents,
+  onSaveFirst,
   onRestored,
 }: {
   path: string
   versioned: boolean
   currentBody: string
   agents: AgentSummary[]
+  /** Saves what is typed; false when that failed. */
+  onSaveFirst: () => Promise<boolean>
   onRestored: () => void
 }) {
   const [open, setOpen] = useState(false)
   // Read only when someone looks: most visits to a note never open it.
   const history = useHistory(path, open)
   const actions = useKnowledgeActions()
+  const tree = useKnowledgeTree().data
+  const [forgetting, setForgetting] = useState(false)
   const [commit, setCommit] = useState<string | null>(null)
   const [showDiff, setShowDiff] = useState(false)
   const version = useVersion(path, commit)
@@ -47,6 +55,34 @@ export function NoteHistory({
       )}
       {versioned && history.data && items.length === 0 && (
         <p className="kn-muted">No saved versions yet, or git is not available.</p>
+      )}
+      {isMemory(tree, path) && items.length > 0 && (
+        <>
+          <p className="kn-muted">
+            What you correct stays here as an older version until the note, or that line, is
+            forgotten.
+          </p>
+          <button
+            type="button"
+            className="kn-link-button kn-mem-line-forget"
+            onClick={() => setForgetting(true)}
+          >
+            Forget a line…
+          </button>
+        </>
+      )}
+      {forgetting && (
+        <ForgetLineDialog
+          path={path}
+          reader={readerOf(tree, agents, path)}
+          before={onSaveFirst}
+          onDone={() => {
+            setForgetting(false)
+            setCommit(null)
+            onRestored()
+          }}
+          onClose={() => setForgetting(false)}
+        />
       )}
       <ol className="kn-history-list">
         {items.map((item) => (

@@ -1,7 +1,11 @@
 import type { CopyItem } from '@score/contract'
 import { redactKeys } from '../../redact-keys.ts'
-import { MEMORY_LIMITS, noteText } from '../score-agents/memory.ts'
+import { noteText } from '../score-agents/memory-rows.ts'
+import { factOf } from '../../knowledge/memory/lines.ts'
 import { hashOf, idMaker, itemOf, labelOf } from './plan-items.ts'
+
+/** What a copy may bring, in characters; `total` is all facts of an agent together, those it has included. */
+export const COPY_LIMITS = { entry: 2000, entries: 60, total: 8000 } as const
 
 export interface PlannedNote {
   id: string
@@ -24,7 +28,7 @@ function lastBreak(head: string): number {
 }
 
 /** Parts of at most `max` characters. Only white space between two of them is lost. */
-export function splitNote(text: string, max: number = MEMORY_LIMITS.entry): string[] {
+export function splitNote(text: string, max: number = COPY_LIMITS.entry): string[] {
   const parts: string[] = []
   let rest = text.trim()
   while (lengthOf(rest) > max) {
@@ -52,7 +56,7 @@ function refusal(texts: readonly string[]): string | null {
   return null
 }
 
-/** `have`: the notes the agent has in Score already. All that are copied fit in together. */
+/** `have`: the facts the agent has in Score already, each as one line. All that are copied fit in together. */
 export function planNotes(
   found: readonly { about: 'work' | 'person'; text: string }[],
   have: readonly string[],
@@ -66,14 +70,15 @@ export function planNotes(
     const shown = { id: id(`note-${hashOf(`${about}\n${text}`)}`), label: labelOf(text), text }
     const clean = noteText(text)
     // Hopeless ones aren't split first.
-    if (lengthOf(clean) > MEMORY_LIMITS.total)
+    if (lengthOf(clean) > COPY_LIMITS.total)
       return itemOf(shown, 'left', ['There is no more room.'])
     const texts = splitNote(clean)
     const refused = refusal(texts)
     if (refused !== null) return itemOf(shown, 'left', [refused])
-    const added = [...new Set(texts)].filter((part) => !known.has(part))
+    // As they will stand there, so that a second look counts the same.
+    const added = [...new Set(texts.map(factOf))].filter((part) => !known.has(part))
     const size = added.reduce((sum, part) => sum + lengthOf(part), 0)
-    if (entries + added.length > MEMORY_LIMITS.entries || total + size > MEMORY_LIMITS.total)
+    if (entries + added.length > COPY_LIMITS.entries || total + size > COPY_LIMITS.total)
       return itemOf(shown, 'left', ['There is no more room.'])
     entries += added.length
     total += size
@@ -82,7 +87,7 @@ export function planNotes(
     const cleaned = clean !== text.trim()
     return itemOf(shown, cleaned || texts.length > 1 ? 'changed' : 'copied', [
       texts.length > 1
-        ? `A note has at most ${MEMORY_LIMITS.entry} characters, so this one becomes ${texts.length} notes.`
+        ? `A fact has at most ${COPY_LIMITS.entry} characters, so this one becomes ${texts.length} of them.`
         : null,
       cleaned ? 'Characters that nobody can see were taken out.' : null,
       added.length === 0 ? 'Score has this note already.' : null,

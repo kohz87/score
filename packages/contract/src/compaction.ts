@@ -46,6 +46,8 @@ export const SessionCompactedSchema = z.object({
   memoryNote: z.string().nullable().default(null),
   /** RT.R3-10: no note was saved because the conversation holds text of strangers (mail, events). */
   memoryHeld: z.boolean().optional(),
+  /** RT.U2-13: the conversation holds words of a web page, so the summary waits for the person as a suggestion. */
+  memorySuggested: z.boolean().optional(),
 })
 export type SessionCompacted = z.infer<typeof SessionCompactedSchema>
 

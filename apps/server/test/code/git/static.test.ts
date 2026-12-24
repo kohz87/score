@@ -27,7 +27,13 @@ test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothi
     // Only on Score's clean copies, never on a folder (U4-5d, `remote/static.test.ts`).
     ...['code/remote/clean-copy.ts', 'code/remote/new-commits.ts', 'code/remote/remote-git.ts'],
     // Not on a folder of Code: the vault, Score's own checkout, and today's `gitStatus`.
-    ...['domain/about.ts', 'knowledge/git.ts', 'workspace/git.ts'],
+    ...[
+      'domain/about.ts',
+      'knowledge/git.ts',
+      // The same repository of Score's own: it looks whether an older copy is there.
+      'knowledge/memory/git-look.ts',
+      'workspace/git.ts',
+    ],
   ])
   const code = texts.filter(({ name }) => /^(?:code\/|http\/code-)/.test(name))
   expect(code.length).toBeGreaterThan(9)

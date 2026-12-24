@@ -3,7 +3,7 @@ import { agentAdmits } from '../../domain/agent-lifecycle.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { sessionFor } from '../../domain/job-sessions.ts'
 import { attachRunMessage } from '../../domain/message-runs.ts'
-import { memorySection } from '../../domain/score-agents/memory.ts'
+import type { ReadMemory } from '../../knowledge/memory/agent-memory.ts'
 import { getScoreAgent, profileTexts, type ScoreAgentRow } from '../../domain/score-agents/store.ts'
 import { skillsSection } from '../../domain/skills/store.ts'
 import { subagentRule } from '../../domain/subagents.ts'
@@ -76,6 +76,12 @@ export interface ModelFacts {
   takesPictures?(this: void, target: { providerId: string; model: string }): boolean
 }
 
+/** What a turn is made of beside the database. */
+export interface TurnSources extends ModelFacts {
+  /** The notes in the agent's folder, as they are on the disk now. Left out: it remembers nothing. */
+  memory?: ReadMemory | undefined
+}
+
 /** The agent's model, or the one asked for, then its fallbacks. */
 function targetsOf(
   agent: ScoreAgentRow,
@@ -102,13 +108,14 @@ export function agentTexts(
   agentId: string,
   /** Whose limits hold for its helpers. */
   jobId: string | null,
+  memory: ReadMemory | undefined,
 ): Required<Pick<TurnSpec, 'persona' | 'instructions' | 'skills' | 'memory' | 'helpers'>> {
   const { persona, instructions } = profileTexts(sqlite, agentId)
   return {
     persona: redactKeys(persona.text),
     instructions: redactKeys(instructions.text),
     skills: redactKeys(skillsSection(sqlite, agentId)),
-    memory: memorySection(sqlite, agentId),
+    memory: memory?.(sqlite, agentId) ?? '',
     helpers: subagentRule(sqlite, agentId, jobId),
   }
 }
@@ -118,7 +125,7 @@ export function planTurn(
   sqlite: DatabaseSync,
   req: StartRequest,
   { agent, roomId, jobId }: Admissible,
-  models: ModelFacts,
+  models: TurnSources,
   run: { runId: string; signal: AbortSignal },
 ): { ref: RunRef; spec: TurnSpec } {
   const sessionId = req.sessionId ?? sessionFor(sqlite, { roomId, jobId, agentId: agent.id })
@@ -128,7 +135,7 @@ export function planTurn(
       runId: run.runId,
       turnId: req.turnId,
       input: redactKeys(req.input),
-      ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId)),
+      ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId), models.memory),
       targets: targetsOf(agent, req, models),
       effort: req.effort ?? agent.effort,
       signal: run.signal,

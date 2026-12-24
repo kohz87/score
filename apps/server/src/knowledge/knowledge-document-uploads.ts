@@ -8,6 +8,7 @@ import type {
   KnowledgeUploadResult,
 } from '@score/contract'
 import { HttpError } from '../errors.ts'
+import { assertNoMemory } from './memory/places.ts'
 import { isPlainText } from '../media/sniff.ts'
 import { redact } from '../redact.ts'
 import {
@@ -179,6 +180,7 @@ export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
   ): Promise<KnowledgeUploadResult> {
     const prepared = await this.prepare(input, bytes)
     let target = prepared.path
+    assertNoMemory(this.db.sqlite, target)
     let replace = false
     // What the person chose to replace: publishing checks the file is still this version (null: nothing there).
     let expectHash: string | null = null

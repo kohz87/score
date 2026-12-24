@@ -10,6 +10,7 @@ import { resolveAlias } from '../domain/model-aliases.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { PatchToolSchema, SetModelSchema, ToolIdSchema } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
+import type { KnowledgeVault } from '../knowledge/vault.ts'
 import { registerAgentMemoryRoutes } from './agent-memory.ts'
 import { registerAgentSkillRoutes } from './agent-skills.ts'
 import { AgentParams, agentTabSupport } from './agent-tab-support.ts'
@@ -22,6 +23,8 @@ export function registerAgentTabRoutes(
   ingest?: Ingest,
   db?: ScoreDb,
   clock = Date.now,
+  /** Where the notes of agents are; undefined while Knowledge is off. */
+  knowledge?: KnowledgeVault,
 ): void {
   const support = agentTabSupport(app, port, ingest, db, clock)
   const { mutation, announce } = support
@@ -63,7 +66,7 @@ export function registerAgentTabRoutes(
     return todos
   })
 
-  registerAgentMemoryRoutes(app, port, support)
+  registerAgentMemoryRoutes(app, port, support, knowledge)
 
   app.patch('/api/agents/:agentId/tools/:toolId', mutation, async (request) => {
     const { agentId, toolId } = AgentParams.extend({ toolId: ToolIdSchema }).parse(request.params)

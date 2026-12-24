@@ -5,7 +5,7 @@ import { writeAgentStyle } from '../../domain/agents.ts'
 import { insertProvider } from '../../domain/model-providers.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
 import { createRepeating } from '../../domain/repeating/store.ts'
-import { addNote } from '../../domain/score-agents/memory.ts'
+import { addRow } from '../../domain/score-agents/memory-rows.ts'
 import { insertScoreAgent, patchScoreAgent } from '../../domain/score-agents/store.ts'
 import { createTask, moveTask } from '../../domain/score-tasks/store.ts'
 import { parseSkill } from '../../domain/skills/parse.ts'
@@ -60,7 +60,7 @@ function seedTester(sqlite: DatabaseSync, at: string): string | null {
   insertScoreAgent(sqlite, { ...words, model, effort: null, fallbacks: [] }, at)
   writeAgentStyle(sqlite, TESTER, { color: '#2F6BFF', shape: 'square' }, at)
   const note = (about: 'work' | 'person', text: string) =>
-    addNote(sqlite, { agentId: TESTER, about, text, by: { kind: 'person' } }, at)
+    addRow(sqlite, { agentId: TESTER, about, text }, at)
   note(
     'work',
     'The export is slow for teams with more than 10,000 events. Try it with a large one.',

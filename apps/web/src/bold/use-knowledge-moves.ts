@@ -24,6 +24,7 @@ export function useKnowledgeMoves({
   onMoved,
   onLinksChanged,
   onNotice,
+  says,
 }: {
   actions: ReturnType<typeof useKnowledgeActions>
   active: string | null
@@ -33,6 +34,8 @@ export function useKnowledgeMoves({
   /** Links were rewritten, maybe also in the open note. */
   onLinksChanged: () => void
   onNotice: (notice: string) => void
+  /** After a move that changed who sees the note: that, in the place of where it is. */
+  says: (from: string, to: string) => string | null
 }) {
   /** The open note is saved first: it may be what moves, or have a link to it. */
   async function saved({ onError }: Outcome): Promise<boolean> {
@@ -52,12 +55,13 @@ export function useKnowledgeMoves({
               response.skipped.length > 0
                 ? ` Couldn’t update the links in ${response.skipped.map((item) => item.path).join(', ')}. They still link to the old name.`
                 : ''
+            const moved = says(from, response.path) ?? `Moved to ${response.path}.`
             onNotice(
               !isNotePath(from)
-                ? `Moved to ${response.path}.`
+                ? moved
                 : updateLinks
-                  ? `Moved to ${response.path}. Updated links in ${notesText(response.updatedNotes)}.${left}`
-                  : `Moved to ${response.path}. Links in other notes were left as they are.`,
+                  ? `${moved} Updated links in ${notesText(response.updatedNotes)}.${left}`
+                  : `${moved} Links in other notes were left as they are.`,
             )
             onMoved((path) => (path === from ? response.path : path))
             if (response.updatedNotes > 0 && active !== from) onLinksChanged()

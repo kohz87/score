@@ -19,7 +19,9 @@ import type { EnginePort } from '../engines/registry.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { headSeq } from '../hub/snapshot.ts'
 import type { KnowledgeVault } from '../knowledge/vault.ts'
-import { saveMemoryNote } from '../knowledge/memory-notes.ts'
+import { suggest } from '../knowledge/memory/suggestions.ts'
+import { webReached } from '../domain/score-agents/web-words.ts'
+import { saveMemoryNote, summaryNote } from '../knowledge/memory-notes.ts'
 import { summaryOfTurn } from '../runtimes/score/compact-run.ts'
 import { readAgentContext, scoreSessionStamp } from './agent-context.ts'
 import { sessionFor, sessionOwner } from '../domain/job-sessions.ts'
@@ -56,35 +58,40 @@ export function registerSessionCompactionRoutes(
   const cache = new Map<string, { at: number; stamp: string; value: SessionContext }>()
 
   /** What may stand in a memory note: nothing of a conversation that words of strangers reached, or that nobody knows. */
-  const mayRemember = (sqlite: DatabaseSync, agentId: string, sessionId: string): boolean => {
+  const mayRemember = (
+    sqlite: DatabaseSync,
+    agentId: string,
+    sessionId: string,
+  ): 'yes' | 'no' | 'ask' => {
     const jobId = sessionOwner(sqlite, agentId, sessionId)?.jobId ?? null
-    return jobId !== null && !strangersReached(sqlite, { jobId })
+    if (jobId === null || strangersReached(sqlite, { jobId })) return 'no'
+    return webReached(sqlite, jobId) ? 'ask' : 'yes'
   }
 
-  /** The summary as a memory note. `held`: it may not become one. Never throws: the compaction itself already happened. */
+  /** The summary as a memory note. `held`: it may not become one; `suggested`: the person decides. Never throws: the compaction itself already happened. */
   async function writeMemoryNote(input: {
     agentId: string
     roomId: string
     sessionId: string
     summary: string | undefined
-  }): Promise<{ path: string | null; held?: true }> {
+  }): Promise<{ path: string | null; held?: true; suggested?: true }> {
     const vault = deps.knowledge
     if (!vault || !input.summary?.trim()) return { path: null }
     try {
       if (!vault.memoryNotes()) return { path: null }
-      if (!db.read((sqlite) => mayRemember(sqlite, input.agentId, input.sessionId)))
-        return { path: null, held: true }
+      const { agentId, sessionId, summary } = input
+      const may = db.read((sqlite) => mayRemember(sqlite, agentId, sessionId))
+      if (may === 'no') return { path: null, held: true }
       const room = db.read((sqlite) =>
         sqlite.prepare('SELECT name FROM rooms WHERE id = ?').get(input.roomId),
       ) as { name: string } | undefined
-      const path = await saveMemoryNote(vault, {
-        agentId: input.agentId,
-        roomName: room?.name ?? 'Room',
-        sessionId: input.sessionId,
-        summary: input.summary,
-        now: clock(),
-      })
-      return { path }
+      const roomName = room?.name ?? 'Room'
+      const note = summaryNote({ agentId, roomName, sessionId, summary, now: clock() })
+      if (may === 'yes') return { path: await saveMemoryNote({ vault, db }, agentId, note) }
+      const ask = { ...note, agent_id: agentId, kind: 'summary', runId: null } as const
+      const at = new Date(clock()).toISOString()
+      const waits = db.tx((sqlite) => suggest(sqlite, ask, at))
+      return { path: null, ...(waits && { suggested: true }) }
     } catch (error) {
       app.log.warn({ err: error }, 'Couldn’t save a compaction summary as a memory note')
       return { path: null }
@@ -237,6 +244,7 @@ export function registerSessionCompactionRoutes(
                 after: result.after,
                 memoryNote: saved.path,
                 ...(saved.held && { memoryHeld: true }),
+                ...(saved.suggested && { memorySuggested: true }),
               }
             : result.status === 'nothing'
               ? { ...base, status: 'nothing', reason: null, before: null, after: null }

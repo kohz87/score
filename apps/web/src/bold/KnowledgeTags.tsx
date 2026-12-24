@@ -1,6 +1,6 @@
 import type { KnowledgeNoteSummary } from '@score/contract'
 import { useMemo } from 'react'
-import { folderLabel, folderOf } from '../routes/knowledge/knowledge-paths.ts'
+import { folderOf } from '../routes/knowledge/knowledge-paths.ts'
 import { NoteIcon } from './KnowledgeIcons.tsx'
 import { tagCounts, withTag } from './knowledge-tree-model.ts'
 
@@ -54,12 +54,15 @@ export function TaggedNotes({
   notes,
   tag,
   active,
+  place,
   onOpen,
   onClear,
 }: {
   notes: readonly KnowledgeNoteSummary[]
   tag: string
   active: string | null
+  /** What the person calls a folder. */
+  place: (folder: string) => string
   onOpen: (path: string) => void
   onClear: () => void
 }) {
@@ -82,7 +85,7 @@ export function TaggedNotes({
           <NoteIcon />
           <span className="bold-knowledge-title">
             {note.title}
-            <span className="bold-knowledge-in">{folderLabel(folderOf(note.path))}</span>
+            <span className="bold-knowledge-in">{place(folderOf(note.path))}</span>
           </span>
         </button>
       ))}

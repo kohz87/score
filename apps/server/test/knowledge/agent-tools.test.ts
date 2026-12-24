@@ -286,3 +286,17 @@ test('an agent tags a note, sees tags and its right, and gets nothing at all of 
   expect((await call(tok, 'list', {})).json()).toMatchObject({ notes: [] })
   expect((await call(tok, 'read', { path: 'seed.md' })).statusCode).toBe(404)
 })
+
+test('no agent makes a note under Memory, also where no agent has a folder; a note the person has there it may change (U2-13s)', async () => {
+  const tok = await token('builder')
+  for (const path of ['Memory/newcomer/a.md', 'memory/a.md', './Memory//builder/a.md']) {
+    const made = await call(tok, 'write', { path, body: 'x', expectedEtag: null })
+    expect([path, made.statusCode]).toEqual([path, 409])
+    expect((await call(tok, 'append', { path, text: 'x' })).statusCode).toBe(404)
+  }
+  expect((await h.vault.tree()).notes.map(({ path }) => path)).toEqual(['seed.md'])
+  await h.vault.writeNote('Memory/Holidays/2026.md', { body: 'Beach', etag: null })
+  const added = await call(tok, 'append', { path: 'Memory/Holidays/2026.md', text: 'Hills' })
+  expect(added.statusCode).toBe(200)
+  expect((await h.vault.readNote('Memory/Holidays/2026.md')).body).toContain('Hills')
+})

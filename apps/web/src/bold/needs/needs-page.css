@@ -33,6 +33,15 @@
   background: var(--panel);
 }
 
+/* One line that can wait: its button stays beside the words. */
+[data-ui='bold'] .bold-needs-quiet {
+  flex-wrap: nowrap;
+}
+
+[data-ui='bold'] .bold-needs-quiet > a {
+  flex: none;
+}
+
 [data-ui='bold'] .bold-needs-more {
   margin-left: auto;
   color: var(--muted);

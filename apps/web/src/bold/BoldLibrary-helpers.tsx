@@ -1,4 +1,10 @@
-import type { AgentSummary, KnowledgeNote, KnowledgeNoteSummary } from '@score/contract'
+import type {
+  AgentMemory,
+  AgentSummary,
+  KnowledgeNote,
+  KnowledgeNoteSummary,
+  MemoryFolder,
+} from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
@@ -82,7 +88,7 @@ function note(path: string): KnowledgeNote {
   }
 }
 
-const json = (body: unknown, status = 200) =>
+export const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
@@ -92,6 +98,13 @@ type LibraryState = {
   treeError: boolean
   entries: KnowledgeNoteSummary[]
   folders: string[]
+  /** Whose folder each folder of Memory is. */
+  memory: MemoryFolder[]
+  /** What the reviewer remembers. */
+  remembers: AgentMemory | null
+  /** Answers a call to a route of memory. */
+  answer: ((path: string, body: unknown) => Response | null) | null
+  history: unknown[]
   searchItems: Array<Record<string, unknown>>
   /** Answers of the chat search, by the words asked for. */
   messageHits: Record<string, unknown[]>
@@ -102,6 +115,10 @@ export const libraryState: LibraryState = {
   treeError: false,
   entries: notes,
   folders: ['Decisions'],
+  memory: [],
+  remembers: null,
+  answer: null,
+  history: [],
   searchItems: [],
   messageHits: {},
   client: null,
@@ -148,7 +165,15 @@ function respond(input: string, init: RequestInit = {}): Response {
       folders: libraryState.folders,
       notes: libraryState.entries,
       documents: [],
+      memory: libraryState.memory,
     })
+  }
+  if (path.includes('/memory')) {
+    const body = init.body ? (JSON.parse(String(init.body)) as unknown) : null
+    const answered = libraryState.answer?.(path, body)
+    if (answered) return answered
+    if (libraryState.remembers && path.endsWith('/reviewer/memory-folder'))
+      return json(libraryState.remembers)
   }
   if (path === '/api/knowledge/search') return json({ items: libraryState.searchItems })
   if (path === '/api/search/messages')
@@ -156,7 +181,7 @@ function respond(input: string, init: RequestInit = {}): Response {
   if (path.startsWith('/api/knowledge/notes/')) {
     if (method === 'DELETE') return new Response(null, { status: 204 })
     const rest = decodeURIComponent(path.slice('/api/knowledge/notes/'.length))
-    if (rest.endsWith('/history')) return json({ items: [] })
+    if (rest.endsWith('/history')) return json({ items: libraryState.history })
     const found = libraryState.entries.find((item) => item.path === rest)
     if (!found) return json({ error: { code: 'not_found', message: 'gone' } }, 404)
     return json(note(rest))
@@ -244,6 +269,10 @@ beforeEach(() => {
   libraryState.treeError = false
   libraryState.entries = notes
   libraryState.searchItems = []
+  libraryState.memory = []
+  libraryState.history = []
+  libraryState.remembers = null
+  libraryState.answer = null
   libraryState.messageHits = {}
   libraryState.folders = ['Decisions']
   sessionStorage.clear()

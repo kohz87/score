@@ -142,7 +142,9 @@ test('no way leads from the text of a signed-in connector into memory, and every
               refused += tries.length
             }
         // 2. No such word stands in memory.
-        const kept = rows(db, 'SELECT text FROM score_memory').map(({ text }) => String(text))
+        const kept = ['score_memory', 'memory_versions', 'memory_suggestions'].flatMap((table) =>
+          rows(db, `SELECT text FROM ${table}`).map(({ text }) => String(text)),
+        )
         expect(kept.flatMap(wordsIn)).toEqual([])
         const tree = await vault.tree()
         for (const { path } of tree.notes) {

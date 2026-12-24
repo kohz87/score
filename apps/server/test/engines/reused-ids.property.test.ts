@@ -15,12 +15,8 @@ import {
 } from '../../src/domain/repeating/store.ts'
 import { removedAgents } from '../../src/domain/shared-browser.ts'
 import { removeProfile } from '../../src/domain/engine-change/profile-rows.ts'
-import {
-  addNote,
-  memorySection,
-  notesOf,
-  removeAllNotes,
-} from '../../src/domain/score-agents/memory.ts'
+import { addRow, deleteRowsOf, rowsOf } from '../../src/domain/score-agents/memory-rows.ts'
+import { claimFolder, folderOfAgent, leaveFolder } from '../../src/knowledge/memory/places.ts'
 import { removeScoreAgent } from '../../src/domain/score-agents/store.ts'
 import {
   putSkill,
@@ -118,7 +114,7 @@ test('any order of create, remove and create again: one engine serves the id, th
       sqlite.exec(
         `DELETE FROM coding_agents; DELETE FROM agents_proj; DELETE FROM agent_lifecycle;
          DELETE FROM agent_profile_texts; DELETE FROM agent_profiles; DELETE FROM agent_styles;
-         DELETE FROM score_memory; DELETE FROM score_skills; DELETE FROM score_repeating;
+         DELETE FROM score_memory; DELETE FROM memory_folders; DELETE FROM score_skills; DELETE FROM score_repeating;
          DELETE FROM hermes_copies; DELETE FROM hermes_left;`,
       )
       const moves = movesOver({ db: world, ingest: createIngest(world) }, root)
@@ -141,6 +137,8 @@ test('any order of create, remove and create again: one engine serves the id, th
       let ticked = -1
       /** The last of them that had a screen: what its browser was signed in to lies in a folder of its id (R6-8). */
       let desk = -1
+      /** Each folder of memory, and which of them it was given to. */
+      const folders = new Map<string, number>()
       for (const op of ops) {
         if (op === 'rename') {
           // PATCH /api/agents/:id writes a ready row for a coding agent too: that is no sign of Hermes.
@@ -174,11 +172,9 @@ test('any order of create, remove and create again: one engine serves the id, th
           if (next === 'codex') codingRow = next
           // RT.R4-5: a Score agent keeps notes, also while Codex runs it for a time.
           if (live === 'score') {
-            addNote(
-              sqlite,
-              { agentId: ID, about: 'work', text: `Of agent ${agents}`, by: { kind: 'person' } },
-              NOW,
-            )
+            addRow(sqlite, { agentId: ID, about: 'work', text: `Of agent ${agents}` }, NOW)
+            // RT.U2-13: no agent before this one had this folder.
+            folders.set(claimFolder(sqlite, root, ID), agents)
             setSkillFor(sqlite, ID, SKILL.name, true, NOW)
             ticked = desk = agents
             const job = { title: `Of agent ${agents}`, prompt: 'x', schedule: 'every 1h' }
@@ -203,7 +199,8 @@ test('any order of create, remove and create again: one engine serves the id, th
             removeProfile(sqlite, ID, NOW)
             sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(ID)
           }
-          removeAllNotes(sqlite, ID)
+          leaveFolder(sqlite, ID, NOW)
+          deleteRowsOf(sqlite, ID)
           removeAllTicks(sqlite, ID)
           live = null
           othersRow = codingRow !== null
@@ -232,8 +229,10 @@ test('any order of create, remove and create again: one engine serves the id, th
         }
       }
       // No note of an earlier agent is left for this one.
-      expect(notesOf(sqlite, ID).every(({ text }) => text === `Of agent ${agents}`)).toBe(true)
-      if (live === null) expect(memorySection(sqlite, ID)).toBe('')
+      expect(rowsOf(sqlite, ID).every(({ text }) => text === `Of agent ${agents}`)).toBe(true)
+      const folder = folderOfAgent(sqlite, ID)
+      if (live === null) expect([folder, rowsOf(sqlite, ID)]).toEqual([null, []])
+      if (folder !== null) expect(folders.get(folder)).toBe(agents)
       // Nor a repeating job that would run: those of an earlier one are off and say why.
       for (const job of jobsOf(sqlite, ID))
         expect(job).toMatchObject(

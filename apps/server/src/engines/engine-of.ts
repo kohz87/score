@@ -93,6 +93,25 @@ export function capabilitiesOf(sqlite: DatabaseSync, agentId: string): EngineCap
   return engine === null ? null : ENGINE_CAPABILITIES[engine]
 }
 
+/** Who keeps what an agent remembers: Score, Score and its coding program each something, or Hermes. */
+export function memoryKeptBy(
+  sqlite: DatabaseSync,
+  agentId: string,
+): 'score' | 'program' | 'outside' {
+  if (isCodingId(sqlite, agentId)) return 'program'
+  return isHermesRuntime(runtimeOfAgent(sqlite, agentId)) ? 'outside' : 'score'
+}
+
+/** The agents of now that Score keeps itself, whoever runs them. */
+export const ownAgentIds = (sqlite: DatabaseSync): string[] =>
+  sqlite
+    .prepare(
+      `SELECT id FROM agent_profiles WHERE removed_at IS NULL
+       UNION SELECT id FROM coding_agents WHERE removed_at IS NULL ORDER BY id`,
+    )
+    .all()
+    .map((row) => String(row['id']))
+
 /** Whether runs of this runtime live in this process: then Score's own word that one ended is proof, a restart included. */
 export const runsInProcess = (runtime: string | null | undefined): boolean =>
   engineOfRuntime(runtime) === 'score'

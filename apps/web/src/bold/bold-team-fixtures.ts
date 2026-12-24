@@ -182,7 +182,14 @@ export const systemWithHermes = {
   degraded: [],
 }
 
+/** What an agent remembers: nothing yet. */
+const memoryOf = (agentId: string) => ({
+  ...{ agentId, kept: 'score', state: 'ready', folder: null, used: 0, room: 9200 },
+  ...{ notes: [], gone: [], suggestions: [], waiting: 0 },
+})
+
 export function emptyFor(pathname: string): Response {
+  if (pathname.endsWith('/memory-folder')) return Response.json(memoryOf(pathname.split('/')[3]!))
   if (pathname.endsWith('/memory')) return Response.json({ items: [], nextCursor: null })
   if (pathname.endsWith('/skills')) return Response.json({ items: [] })
   if (pathname.endsWith('/todos'))

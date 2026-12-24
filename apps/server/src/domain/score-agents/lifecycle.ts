@@ -10,7 +10,8 @@ import { noteRemoved } from '../hermes-copy/leave.ts'
 import { turnOffJobsOf } from '../repeating/store.ts'
 import { removeAllTicks } from '../skills/store.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
-import { removeAllNotes } from './memory.ts'
+import { leaveFolder } from '../../knowledge/memory/places.ts'
+import { deleteRowsOf } from './memory-rows.ts'
 import { getScoreAgent, removeScoreAgent } from './store.ts'
 
 export const noSuchAgent = () => new HttpError(404, 'not_found', 'Couldn’t find that agent.')
@@ -40,7 +41,8 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       const previous = readAgent(sqlite, agentId)
       noteRemoved(sqlite, agentId, now)
       removeScoreAgent(sqlite, agentId, now)
-      removeAllNotes(sqlite, agentId)
+      leaveFolder(sqlite, agentId, now)
+      deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       turnOffJobsOf(sqlite, agentId, 'This agent was removed.', now)
       // Also the row it kept from another engine, and its MCP access.

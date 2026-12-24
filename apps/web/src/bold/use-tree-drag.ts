@@ -5,18 +5,28 @@ import { canMoveTo } from './knowledge-tree-model.ts'
 /** A closed folder opens when somebody waits over it with something in hand. */
 const OPEN_AFTER_MS = 600
 
+export interface DragItem {
+  path: string
+  kind: 'folder' | 'note' | 'document'
+}
+
 /** Dragging a note, a file or a folder onto a folder of the tree; files from the computer go through the same places. */
 export function useTreeDrag({
   onMove,
   onFiles,
   onFilesOver,
+  takes,
 }: {
   onMove: (path: string, kind: 'folder' | 'note' | 'document', folder: string) => void
   onFiles: (files: File[], folder: string) => void
   /** The folder that files from the computer are over; null when they left it. */
   onFilesOver: (folder: string | null) => void
+  /** Whether that folder takes this at all; Memory takes notes only. */
+  takes: (item: DragItem, folder: string) => boolean
 }) {
-  const held = useRef<{ path: string; kind: 'folder' | 'note' | 'document' } | null>(null)
+  const goesTo = (item: DragItem, folder: string) =>
+    canMoveTo(item.path, folder) && takes(item, folder)
+  const held = useRef<DragItem | null>(null)
   const [target, setTarget] = useState<string | null>(null)
   const waiting = useRef<{ folder: string; timer: ReturnType<typeof setTimeout> } | null>(null)
   const stopWaiting = () => {
@@ -46,7 +56,7 @@ export function useTreeDrag({
         if (!files && !held.current) return
         // The innermost row decides, also when it says no.
         event.stopPropagation()
-        if (!files && !canMoveTo(held.current!.path, folder)) return setTarget(null)
+        if (!files && !goesTo(held.current!, folder)) return setTarget(null)
         event.preventDefault()
         if (files) onFilesOver(folder)
         setTarget(folder)
@@ -69,7 +79,7 @@ export function useTreeDrag({
         event.stopPropagation()
         end()
         if (files) onFiles([...event.dataTransfer.files], folder)
-        else if (canMoveTo(item!.path, folder)) onMove(item!.path, item!.kind, folder)
+        else if (goesTo(item!, folder)) onMove(item!.path, item!.kind, folder)
       },
     }),
   }

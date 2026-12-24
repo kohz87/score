@@ -104,7 +104,7 @@ test('no control for what the Score engine lacks, and its own editors are there'
 
 test('RT.R4-9: its memory, skills and helpers are on its page, as its engine has them', async () => {
   openScoreAgent()
-  await screen.findByRole('button', { name: 'Open memory' })
+  expect(await screen.findByRole('meter', { name: 'Room in every chat' })).toBeDefined()
   expect(screen.getByRole('button', { name: 'Manage skills' })).toBeDefined()
   expect(document.querySelectorAll('#agent-memory-skills')).toHaveLength(1)
   const runsOn = within(document.getElementById('agent-model')!)

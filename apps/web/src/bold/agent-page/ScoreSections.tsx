@@ -2,7 +2,7 @@ import type { AgentDetail } from '@score/contract'
 import { useState, type ReactNode } from 'react'
 import { LoadProblem } from '../../components/LoadProblem.tsx'
 import { AgentConnectorsSection } from './AgentConnectorsSection.tsx'
-import { agentCan, sectionGap } from './engine-sections.ts'
+import { agentCan } from './engine-sections.ts'
 import { MemorySection } from './MemorySection.tsx'
 import { personaWords } from './persona-model.ts'
 import { useProfile } from './profile-queries.ts'
@@ -11,7 +11,6 @@ import { ScoreProfileCard } from './ScoreProfileCard.tsx'
 import { ScreenSwitch } from './ScreenSwitch.tsx'
 import { WebSearchSwitch } from './WebSearchSwitch.tsx'
 import { ScoreSafetySection } from './ScoreSafetySection.tsx'
-import { SectionGap } from './SectionGap.tsx'
 import { SubagentsRow } from './SubagentsRow.tsx'
 import { WorkSection } from './WorkSection.tsx'
 
@@ -92,11 +91,7 @@ export function ScoreSections({
         )}
         {profile.data && <WebSearchSwitch agent={agent} profile={profile.data} />}
       </AgentConnectorsSection>
-      {sectionGap(agent, 'agent-memory-skills') === null ? (
-        <MemorySection agent={agent} initialOpen={initialOpen} />
-      ) : (
-        <SectionGap agent={agent} section="agent-memory-skills" />
-      )}
+      <MemorySection agent={agent} initialOpen={initialOpen} />
       <WorkSection
         agent={agent}
         coding

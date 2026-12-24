@@ -1,107 +1,89 @@
 import {
   AddMemorySchema,
+  AgentMemorySchema,
+  MemoryAddRequestSchema,
+  MemoryAddResponseSchema,
+  MemoryAnswerRequestSchema,
   MemoryIdSchema,
   MemoryPageSchema,
   MemoryQuerySchema,
-  type MemoryItem,
+  MemoryWaitingSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
-import { randomUUID } from 'node:crypto'
-import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
-import { noSuchAgent } from '../domain/score-agents/lifecycle.ts'
-import {
-  addNote,
-  memoryPage,
-  notesOf,
-  noteText,
-  removeNote,
-} from '../domain/score-agents/memory.ts'
-import { getScoreAgent } from '../domain/score-agents/store.ts'
-import { capabilitiesOf } from '../engines/engine-of.ts'
+import { capabilitiesOf, isRemovedAgent, memoryKeptBy } from '../engines/engine-of.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
-import { blankNote } from '../runtimes/score/blank-note.ts'
+import { PersonMemory } from '../knowledge/memory/agent-memory.ts'
+import { noSuchAgent } from '../knowledge/memory/places.ts'
+import type { KnowledgeVault } from '../knowledge/vault.ts'
 import { AgentParams, type AgentTabSupport } from './agent-tab-support.ts'
-import { textsOutsideReceipts } from './score-agent-receipts.ts'
 
-/** What an agent remembers (contract §8 and §25). Score keeps the notes of its own agents; the others' engine is asked. */
+/**
+ * What an agent remembers. Score's own agents and coding agents: a folder of notes in Knowledge (contract §12, Memory).
+ * Hermes keeps the memory of its agents itself (contract §8); its engine is asked.
+ */
 export function registerAgentMemoryRoutes(
   app: FastifyInstance,
   port: EnginePort,
-  { mutation, announce, db, ingest, clock }: AgentTabSupport,
+  { mutation, announce, db }: AgentTabSupport,
+  vault: KnowledgeVault | undefined,
 ): void {
-  /** Score's database when the agent is one of its own, a removed one included; else null. */
-  const store = (agentId: string) =>
-    db?.read((sqlite) => capabilitiesOf(sqlite, agentId)?.ownProviders) ? db : null
-  const assertThere = (sqlite: DatabaseSync, agentId: string) => {
-    if (!getScoreAgent(sqlite, agentId)) throw noSuchAgent()
+  const guard = { preHandler: humanGuard(app.pairing) }
+  const inKnowledge = (agentId: string) =>
+    db?.read((sqlite) => capabilitiesOf(sqlite, agentId)?.ownProviders) === true
+  /** Hermes' list, which Score's agents don't have. */
+  const hermesAgent = (params: unknown): string => {
+    const { agentId } = AgentParams.parse(params)
+    if (inKnowledge(agentId))
+      throw new HttpError(409, 'unsupported', 'What this agent remembers is in Knowledge.')
+    return agentId
   }
-  const now = () => new Date(clock()).toISOString()
 
-  app.get(
-    '/api/agents/:agentId/memory',
-    { preHandler: humanGuard(app.pairing) },
-    async (request) => {
-      const { agentId } = AgentParams.parse(request.params)
-      const query = MemoryQuerySchema.parse(request.query)
-      const own = store(agentId)
-      return MemoryPageSchema.parse(
-        own
-          ? own.read((sqlite) => {
-              assertThere(sqlite, agentId)
-              return memoryPage(sqlite, agentId, query)
-            })
-          : await port.listMemory(agentId, query),
-      )
-    },
-  )
-
-  const adding = {
-    ...mutation,
-    // A deleted note is gone, so the receipt of the request that made it may not keep its text.
-    onSend: textsOutsideReceipts(
-      mutation.onSend,
-      ({ text, ...rest }, request) =>
-        typeof text === 'string' && store(AgentParams.parse(request.params).agentId) ? rest : null,
-      (request, body) => ({
-        ...body,
-        text: noteText(AddMemorySchema.parse(request.body).text),
-      }),
-    ),
-  }
-  app.post('/api/agents/:agentId/memory', adding, async (request) => {
-    const { agentId } = AgentParams.parse(request.params)
+  app.get('/api/agents/:agentId/memory', guard, async (request) => {
+    const query = MemoryQuerySchema.parse(request.query)
+    return MemoryPageSchema.parse(await port.listMemory(hermesAgent(request.params), query))
+  })
+  app.post('/api/agents/:agentId/memory', mutation, async (request) => {
+    const agentId = hermesAgent(request.params)
     const { text } = AddMemorySchema.parse(request.body)
-    const own = store(agentId)
-    const item: MemoryItem = own
-      ? own.tx((sqlite) => {
-          assertThere(sqlite, agentId)
-          const note = { agentId, about: 'work', text, by: { kind: 'person' } } as const
-          return addNote(sqlite, note, now())
-        })
-      : await port.addMemory(agentId, text)
+    const item = await port.addMemory(agentId, text)
     await announce(agentId)
     return item
   })
-
   app.delete('/api/agents/:agentId/memory/:id', mutation, async (request) => {
-    const { agentId, id } = AgentParams.extend({ id: MemoryIdSchema }).parse(request.params)
-    if (store(agentId))
-      // There with the database.
-      await ingest!.submit({
-        source: 'agent-tabs',
-        identity: randomUUID(),
-        apply({ sqlite }) {
-          assertThere(sqlite, agentId)
-          const note = notesOf(sqlite, agentId).find((one) => one.id === id)
-          if (!note || !removeNote(sqlite, agentId, id, now()))
-            throw new HttpError(404, 'not_found', 'Couldn’t find that memory entry.')
-          return blankNote(sqlite, agentId, note.text)
-        },
-      })
-    else await port.deleteMemory(agentId, id)
+    const { id } = z.object({ id: MemoryIdSchema }).parse(request.params)
+    const agentId = hermesAgent(request.params)
+    await port.deleteMemory(agentId, id)
     await announce(agentId)
     return { id }
+  })
+
+  if (!db) return
+  const memory = new PersonMemory({ db, vault })
+  const folderOf = (params: unknown): string => {
+    const { agentId } = AgentParams.parse(params)
+    if (db.read((sqlite) => isRemovedAgent(sqlite, agentId))) throw noSuchAgent()
+    return agentId
+  }
+  app.get('/api/agents/:agentId/memory-folder', guard, async (request) =>
+    AgentMemorySchema.parse(memory.look(folderOf(request.params))),
+  )
+  // No answer holds a text, so no receipt does: what is forgotten later doesn't live on there.
+  app.post('/api/agents/:agentId/memory-folder/facts', mutation, async (request) => {
+    const { text, path } = MemoryAddRequestSchema.parse(request.body)
+    const agentId = folderOf(request.params)
+    if (db.read((sqlite) => memoryKeptBy(sqlite, agentId)) === 'outside')
+      throw new HttpError(409, 'unsupported', 'Hermes keeps what this agent remembers.')
+    return MemoryAddResponseSchema.parse(await memory.add(agentId, text, path))
+  })
+  app.get('/api/memory-suggestions', guard, async () => MemoryWaitingSchema.parse(memory.waiting()))
+  app.post('/api/agents/:agentId/memory-folder/suggestions/:id', mutation, async (request) => {
+    const { id } = z.object({ id: z.string().min(1).max(64) }).parse(request.params)
+    const { accept } = MemoryAnswerRequestSchema.parse(request.body)
+    const agentId = folderOf(request.params)
+    await memory.answer(agentId, id, accept)
+    return AgentMemorySchema.parse(memory.look(agentId))
   })
 }

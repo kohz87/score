@@ -2,11 +2,14 @@ import type { AgentSummary, KnowledgeNote } from '@score/contract'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { KnowledgeSide } from './KnowledgeSide.tsx'
+import { isMemory, readerOf } from './memory/memory-places.ts'
+import { MemorySide } from './memory/MemorySide.tsx'
 import { NoteChanged, type AgentUndo } from './NoteAbout.tsx'
 import { NoteFold } from './NoteFold.tsx'
 import { NoteHistory } from './NoteHistory.tsx'
 import { noteUrl } from './knowledge-paths.ts'
 import { PropertiesCard } from './PropertiesCard.tsx'
+import { useKnowledgeTree } from './knowledge-queries.ts'
 
 function LinksInNote({
   note,
@@ -57,9 +60,11 @@ function LinksInNote({
 }
 
 /** What else stands at the top of the note, for other programs; Score only shows it. */
-function OtherProperties({ frontmatter }: { frontmatter: Record<string, unknown> }) {
+function OtherProperties({ note: { frontmatter, path } }: { note: KnowledgeNote }) {
   const [open, setOpen] = useState(false)
-  const entries = Object.entries(frontmatter).filter(([key]) => key !== 'tags')
+  // Tags, and when an agent reads its note, are in Properties.
+  const shown = isMemory(useKnowledgeTree().data, path) ? ['tags', 'read'] : ['tags']
+  const entries = Object.entries(frontmatter).filter(([key]) => !shown.includes(key))
   if (entries.length === 0) return null
   return (
     <NoteFold
@@ -97,6 +102,7 @@ export function NotePanels({
   onOpenPath,
   onRestored,
   onCreate,
+  onSaveFirst,
 }: {
   note: KnowledgeNote
   currentBody: string
@@ -114,7 +120,11 @@ export function NotePanels({
   onOpenPath?: (path: string) => void
   onRestored: () => void
   onCreate: (target: string) => void
+  /** Saves what is typed; false when that failed. */
+  onSaveFirst: () => Promise<boolean>
 }) {
+  const tree = useKnowledgeTree()
+  const memory = isMemory(tree.data, note.path)
   const pathLink = (path: string, children: ReactNode) =>
     onOpenPath ? (
       <button type="button" className="kn-link-button" onClick={() => onOpenPath(path)}>
@@ -125,11 +135,21 @@ export function NotePanels({
     )
   return (
     <KnowledgeSide label="Note details" fits={fits} open={open} onClose={onClose}>
+      {memory && (
+        <MemorySide
+          reader={readerOf(tree.data, agents, note.path)}
+          agents={agents}
+          before={onSaveFirst}
+          onChanged={onRestored}
+          onOpenPath={onOpenPath}
+        />
+      )}
       <PropertiesCard
         path={note.path}
         tags={note.tags}
         access={note.access}
         agentAccess={agentAccess}
+        agents={agents}
         changed={<NoteChanged note={note} agents={agents} undo={undo} />}
         onFolder={onFolder}
         onTag={onTag}
@@ -148,17 +168,18 @@ export function NotePanels({
       </section>
       {usedIn}
       <LinksInNote key={`links:${note.path}`} note={note} pathLink={pathLink} onCreate={onCreate} />
-      <OtherProperties frontmatter={note.frontmatter} />
+      <OtherProperties note={note} />
       <NoteHistory
         key={note.path}
         path={note.path}
         versioned={note.versioned}
         currentBody={currentBody}
         agents={agents}
+        onSaveFirst={onSaveFirst}
         onRestored={onRestored}
       />
       <button type="button" className="kn-side-delete" onClick={onDelete}>
-        Delete this note
+        {memory ? 'Forget this note' : 'Delete this note'}
       </button>
     </KnowledgeSide>
   )

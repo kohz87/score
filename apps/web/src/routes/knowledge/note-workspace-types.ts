@@ -30,6 +30,8 @@ export type NoteWorkspaceProps = {
   agentAccess: boolean | undefined
   /** The card that says where the note is used. */
   usedIn?: ReactNode
+  /** Under the text: what a note of memory has there. */
+  under?: ReactNode
   /** Lets the page save the open draft before it moves the note. */
   registerFlush: (flush: (() => Promise<boolean>) | null) => void
 }

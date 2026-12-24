@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { KnowledgeNote, KnowledgeTree } from '@score/contract'
 import { buildNoteIndex, linkedNote, parseWikilinks, resolveLink } from './links.ts'
 import { withPlaceholders } from './note-images.ts'
+import { foldPath, MEMORY } from './memory/places.ts'
 import { readRights, type Rights } from './rights.ts'
 
 // What somebody who may not see every note gets to see (contract §12): agents, and whoever reads without a paired browser.
@@ -15,6 +16,8 @@ const LOOKS_HIDDEN = /^hidden note \d+$/i
 export interface HiddenNotes {
   /** Whether anything is hidden at all; without it every text stays as it is. */
   readonly any: boolean
+  /** The folder of an agent, or `Memory` itself: an empty one would still say that it is there. */
+  isMemoryFolder(rel: string): boolean
   isHidden(rel: string): boolean
   /** Whether this link, as written in the note at `from`, names a hidden note. */
   names(target: string, from: string): boolean
@@ -32,7 +35,10 @@ export function hiddenNotes(paths: readonly string[], rights: Rights): HiddenNot
   const namesHidden = (target: string, from: string): boolean => {
     const note = linkedNote(target)
     // The name decides, not where the link leads: one with an old folder, or that fits two notes, says it too.
-    if (note === '' || !(names.has(nameOf(note)) || names.has(`${nameOf(note)}.md`))) return false
+    // Also after that note was forgotten: nothing is left of it that could say it was one.
+    const inMemory = rights.memory.has(note.replace(/^\.?\/+/, ''))
+    if (note === '' || !(inMemory || names.has(nameOf(note)) || names.has(`${nameOf(note)}.md`)))
+      return false
     index ??= buildNoteIndex(paths)
     const found = resolveLink(target, from, index)
     return found === null || isHidden(found)
@@ -40,9 +46,11 @@ export function hiddenNotes(paths: readonly string[], rights: Rights): HiddenNot
   return {
     any: names.size > 0,
     isHidden,
+    isMemoryFolder: (rel) => rights.memory.has(rel) || foldPath(rel) === foldPath(MEMORY),
     names: namesHidden,
     mask(text, from) {
-      if (!text.includes('[[') || (names.size === 0 && !/hidden note \d/i.test(text))) return text
+      if (!text.includes('[[') || (names.size === 0 && !/hidden note \d|memory\//i.test(text)))
+        return text
       let out = ''
       let at = 0
       for (const [place, link] of parseWikilinks(text).entries()) {
@@ -59,19 +67,13 @@ export function hiddenNotes(paths: readonly string[], rights: Rights): HiddenNot
 const PathsSchema = z.array(z.object({ path: z.string() }))
 
 /** What agents don't see, as it is now. */
-export function readHidden(sqlite: DatabaseSync): HiddenNotes {
-  const rights = readRights(sqlite)
-  // Without a hidden note nothing needs the paths.
-  const paths =
-    rights.hidden.length === 0
-      ? []
-      : PathsSchema.parse(
-          sqlite
-            .prepare(
-              'SELECT path FROM knowledge_notes UNION ALL SELECT path FROM knowledge_documents',
-            )
-            .all(),
-        ).map((row) => row.path)
+export function readHidden(sqlite: DatabaseSync, agentId?: string): HiddenNotes {
+  const rights = readRights(sqlite, agentId)
+  const paths = PathsSchema.parse(
+    sqlite
+      .prepare('SELECT path FROM knowledge_notes UNION ALL SELECT path FROM knowledge_documents')
+      .all(),
+  ).map((row) => row.path)
   return hiddenNotes(paths, rights)
 }
 
@@ -93,7 +95,6 @@ export const agentBody = (
 
 /** The tree without what is hidden, and without the folders that hold nothing else. */
 export function visibleTree(tree: KnowledgeTree, hidden: HiddenNotes): KnowledgeTree {
-  if (!hidden.any) return tree
   const seen = (item: { path: string }) => !hidden.isHidden(item.path)
   const [used, shown] = [new Set<string>(), new Set<string>()]
   for (const item of [...tree.notes, ...tree.documents])
@@ -102,7 +103,10 @@ export function visibleTree(tree: KnowledgeTree, hidden: HiddenNotes): Knowledge
       if (seen(item)) shown.add(item.path.slice(0, at))
     }
   return {
-    folders: tree.folders.filter((folder) => !used.has(folder) || shown.has(folder)),
+    memory: [],
+    folders: tree.folders.filter((folder) =>
+      used.has(folder) || hidden.isMemoryFolder(folder) ? shown.has(folder) : true,
+    ),
     notes: tree.notes
       .filter(seen)
       .map((note) => ({ ...note, title: hidden.mask(note.title, note.path) })),
