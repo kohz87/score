@@ -35,8 +35,9 @@ export class RunSession {
     stdout: new StringDecoder('utf8'),
     stderr: new StringDecoder('utf8'),
   }
-  private stdoutPartial = ''
-  /** Budget bytes charged for `stdoutPartial` (released and recharged as it changes). */
+  /** The line that hasn’t ended yet, in the pieces it came in: a long one isn’t searched again with every piece. */
+  private stdoutPartial: string[] = []
+  /** Bytes of `stdoutPartial`, charged to the budget. */
   private partialCharge = 0
   private skippingOversize = false
   private stderrKept = 0
@@ -226,13 +227,11 @@ export class RunSession {
   }
 
   private takeStdout(text: string): void {
-    let rest = this.stdoutPartial + text
-    this.stdoutPartial = ''
-    this.chargePartial(0)
+    let rest = text
     for (;;) {
       const nl = rest.indexOf('\n')
       if (nl < 0) break
-      const line = rest.slice(0, nl)
+      const line = this.takePartial() + rest.slice(0, nl)
       rest = rest.slice(nl + 1)
       if (this.skippingOversize) {
         this.skippingOversize = false
@@ -241,21 +240,32 @@ export class RunSession {
       this.enqueue(line)
     }
     if (this.skippingOversize) return
-    if (Buffer.byteLength(rest) > this.limits.maxRecordBytes) {
+    const size = Buffer.byteLength(rest)
+    if (this.partialCharge + size > this.limits.maxRecordBytes) {
       // Over the per-line allowance: a dropped record, skipped up to its newline, and the run is stopped (design 4).
       this.dropped += 1
       this.skippingOversize = true
+      this.takePartial()
       return this.violate('record-too-large')
     }
     // The partial line is buffered text like any other: it counts against the installation-wide budget.
-    const size = Buffer.byteLength(rest)
     if (this.budget.used + size > this.budget.limit) {
       this.dropped += 1
       this.skippingOversize = true
+      this.takePartial()
       return this.violate('memory-budget')
     }
-    this.stdoutPartial = rest
-    this.chargePartial(size)
+    if (!size) return
+    this.stdoutPartial.push(rest)
+    this.chargePartial(this.partialCharge + size)
+  }
+
+  /** What came of the line so far; nothing of it stays kept or charged. */
+  private takePartial(): string {
+    const text = this.stdoutPartial.join('')
+    this.stdoutPartial = []
+    this.chargePartial(0)
+    return text
   }
 
   private chargePartial(size: number): void {
@@ -339,9 +349,7 @@ export class RunSession {
     if (lastSeq !== this.lastSeq[stream]) this.violate(`eof-seq-${stream}`)
     const tail = this.decoders[stream].end()
     if (stream === 'stdout') {
-      const rest = this.stdoutPartial + tail
-      this.stdoutPartial = ''
-      this.chargePartial(0)
+      const rest = this.takePartial() + tail
       // A partial last stdout line is a dropped record (lossy); stderr's partial line is just text.
       if (rest.length > 0 && !this.skippingOversize) this.dropped += 1
       this.skippingOversize = false
@@ -416,8 +424,7 @@ export class RunSession {
     // Closing with records still queued or being ingested means output was acknowledged or counted before it was saved.
     if (this.pumping || this.queue.length > 0) reasons.push('ingestion-incomplete')
     // Records still queued would be lost with the connection: they are not processed, so not complete.
-    this.stdoutPartial = ''
-    this.chargePartial(0)
+    this.takePartial()
     for (const line of this.queue) {
       const size = Buffer.byteLength(line) + QUEUE_ENTRY_OVERHEAD_BYTES
       this.budget.used -= size

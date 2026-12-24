@@ -559,10 +559,10 @@ Agents › Add an agent with the engine Codex runs the CLI you already have, sig
 passes credentials): `codex` (Codex CLI, tested with exactly 0.160.1). It must be on the `PATH` Score starts with. Sign it in
 from the browser (Settings › Connections › Engines, or Add an agent with the engine Codex; needs a security password and device code
 login allowed in ChatGPT's security settings), or with `codex login` in a terminal as the user Score runs as. Its turns use your ChatGPT plan quota.
-Claude Code (`claude`, the program as you installed it, found on the same `PATH`) is there as soon as it is installed, like Codex. You can turn it off in
-Settings › Connections › Engines; to turn it on again takes the security password. Sign it in by running `claude` in a terminal as the user Score runs as. Its turns use your
-Claude plan. No environment variable changes the switch. Antigravity (`agy`) has a switch of its own beside it and works the same way: sign it in
-by running `agy` in a terminal; its turns use your Google plan, and Score can't tell whether it is signed in. Its turns run only behind Score's
+Claude Code (`claude`, the program as you installed it, found on the same `PATH`) is there as soon as it is installed, like Codex. Sign it in by
+running `claude` in a terminal as the user Score runs as. Its turns use your Claude plan. Antigravity (`agy`) works the same way: sign it in
+by running `agy` in a terminal; its turns use your Google plan, and Score can't tell whether it is signed in. Of each at most three
+turns run at once, all its agents together; the others wait. Antigravity's turns run only behind Score's
 own walls, so they need the system's bubblewrap (`sudo apt install -y bubblewrap`, as in 1b2 and section 6), and `~/.gemini` must be a real folder, not a link.
 Update it by running `agy` in a terminal: it can't replace itself during a turn. Tests and the fake mode never start a
 real CLI, whatever is installed (a run that tries is red): `SCORE_CODING_FAKE_CLI` (honoured only in fake mode and under test) points at a script that prints hand-made fixtures.

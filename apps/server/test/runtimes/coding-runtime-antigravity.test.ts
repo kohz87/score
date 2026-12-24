@@ -23,8 +23,7 @@ import {
   style,
   workspace,
 } from './coding-runtime-helpers.ts'
-import { flip, switchedLocator } from './coding-switch-helpers.ts'
-import { recorder, type Recorder } from './engines-off-helpers.ts'
+import { recorder, serverLocator, type Recorder } from './engines-off-helpers.ts'
 
 setupCodingRuntime()
 
@@ -246,11 +245,10 @@ const asked = (record: Recorder) =>
 
 test('a new version whose help reads otherwise is started for nothing: no turn, no limits, no models (RT.CC-2)', async () => {
   const record = recorder(dir)
-  await rebootWith({ locator: switchedLocator(record), version: '9.9.9' })
+  await rebootWith({ locator: serverLocator(record), version: '9.9.9' })
   const other = join(dir, 'other-help.txt')
   writeFileSync(other, 'Flags:\n  -p, --print <prompt>  Run one prompt\n')
   setEnv('SCORE_CODING_FAKE_HELP', other)
-  flip({ on: true }, 'antigravity')
   await agy()
   await makeRoom()
   record.clear()
@@ -270,7 +268,7 @@ test('a new version whose help reads otherwise is started for nothing: no turn, 
   expect(runs().at(-1)).toMatchObject({ status: 'completed' })
 })
 
-test('an answer that is no reading of the limits isn’t asked for again, until the switch is used (RT.CC-2)', async () => {
+test('an answer that is no reading of the limits isn’t asked for again for ten minutes (RT.CC-2)', async () => {
   const record = recorder(dir)
   const odd = join(dir, 'odd.mjs')
   writeFileSync(
@@ -282,14 +280,13 @@ test('an answer that is no reading of the limits isn’t asked for again, until 
 } else await import(${JSON.stringify(pathToFileURL(record.script).href)})
 `,
   )
-  await rebootWith({ locator: switchedLocator({ ...record, script: odd }) })
-  flip({ on: true }, 'antigravity')
+  await rebootWith({ locator: serverLocator({ ...record, script: odd }) })
   const times = () => readFileSync(join(dir, 'odd.log'), 'utf8').length
   for (let n = 0; n < 3; n++)
     await expect(coding.usage('antigravity')).rejects.toMatchObject({ code: 'usage_unavailable' })
   expect(times()).toBe(1)
-  flip({ on: false }, 'antigravity')
-  flip({ on: true }, 'antigravity')
+  const now = Date.now() + 10 * 60_000
+  vi.spyOn(Date, 'now').mockReturnValue(now)
   await expect(coding.usage('antigravity')).rejects.toMatchObject({ code: 'usage_unavailable' })
   expect(times()).toBe(2)
 })

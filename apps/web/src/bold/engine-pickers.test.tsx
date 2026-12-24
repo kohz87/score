@@ -70,7 +70,7 @@ test('every engine: steps, planning, tasks and launches follow its capabilities'
   expect(
     EngineSchema.options.map((engine) => changeableEngine({ engine, runtime: engine })),
   ).toEqual(
-    // Hermes is left by a copy only, and an agent of a switched program keeps its engine (RT.CC-1).
+    // Hermes is left by a copy only, and an agent of a personal program keeps its engine (RT.CC-1).
     EngineSchema.options.map((engine) => {
       const { data } = ChangeableEngineSchema.exclude(['hermes']).safeParse(engine)
       return data ?? null

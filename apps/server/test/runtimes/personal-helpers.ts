@@ -1,36 +1,18 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { JobSource, SwitchedCodingRuntime } from '@score/contract'
+import type { JobSource, PersonalCodingRuntime } from '@score/contract'
 import { createJob } from '../../src/domain/exchanges/store.ts'
 import { reserveMessageRun } from '../../src/domain/message-runs.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
-import { readSwitch, writeSwitch } from '../../src/engines/switches.ts'
-import { locatorForMode } from '../../src/runtimes/coding/cli.ts'
 import { insertRow } from '../db-helpers.ts'
-import { coding, db, roomId, workspace } from './coding-runtime-helpers.ts'
+import { db, roomId, workspace } from './coding-runtime-helpers.ts'
 import type { Recorder } from './engines-off-helpers.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
 
-// RT.CC-1, RT.CC-2: Claude Code and Antigravity behind their switches, as a real server builds them.
-
-export const switchedLocator = (record: Recorder) =>
-  locatorForMode(
-    'fake',
-    { ...process.env, SCORE_CODING_FAKE_CLI: record.script },
-    (runtime) => readSwitch(db.sqlite, runtime).on,
-  )
-
-/** What the route does, without its password. */
-export function flip(
-  change: { on?: boolean; atOnce?: number },
-  runtime: SwitchedCodingRuntime = 'claude-code',
-): void {
-  db.tx((sqlite) => writeSwitch(sqlite, runtime, change))
-  coding.switched(runtime)
-}
+// RT.CC-1, RT.CC-2: Claude Code and Antigravity the programs that work only for the person.
 
 /** Starts of a turn; the questions for a version, the help, the sign-in state and the limits are none. */
-export const turnsOf = (record: Recorder, runtime: SwitchedCodingRuntime = 'claude-code') =>
+export const turnsOf = (record: Recorder, runtime: PersonalCodingRuntime = 'claude-code') =>
   record
     .started()
     .filter(([of, first, prompt]) => of === runtime && first === '-p' && prompt !== '/usage')
@@ -38,7 +20,7 @@ export const turnsOf = (record: Recorder, runtime: SwitchedCodingRuntime = 'clau
 export function addClaude(
   id: string,
   maySchedule = false,
-  runtime: SwitchedCodingRuntime = 'claude-code',
+  runtime: PersonalCodingRuntime = 'claude-code',
 ): void {
   insertCodingAgent(db.sqlite, {
     ...{ id, name: id, role: '', runtime, workspace, permission: 'read-only' },

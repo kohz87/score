@@ -81,7 +81,6 @@ export const ENGINE_CAPABILITIES: Readonly<Record<Engine, Readonly<EngineCapabil
     rewind: 'yes',
   },
   codex: CODING_WORKER,
-  // Where the person switched them on (RT.CC-1, RT.CC-2); their agents have no engine while that is off.
   'claude-code': CODING_WORKER,
   // No steps of jobs: it can leave work behind that it scheduled itself (docs/briefs/7.7b-coding-workers.md).
   antigravity: { ...CODING_WORKER, worker: false },

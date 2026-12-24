@@ -1,4 +1,4 @@
-# Checking Claude Code and Antigravity with the real programs (RT.CC-1, RT.CC-2, RT.CC-5)
+# Checking Claude Code and Antigravity with the real programs (RT.CC-1, RT.CC-2, RT.CC-5, RT.CC-6)
 
 For the lead. No test of Score starts `claude` or `agy`, so what is only true of the real programs is checked here, once before the
 release and again when Score needs an update for a new version. It uses your own sign-ins and a little of both plans: about eight short
@@ -58,13 +58,13 @@ SCORE_MODE=live SCORE_PORT=8760 SCORE_HOME="$D/home" SCORE_JOURNAL_DIR="$D/journ
 ```
 Read the line about Hermes: it **must** name `$D/hermes`. Open the pairing link it prints, and set a security password in Settings.
 
-**5. There from the start, and off means off.** Open Settings › Connections in this new home. Both switches **must** be on without having been
-touched (RT.CC-5). The row of Claude Code **must** say "Signed in". The one of Antigravity **must** say "Couldn't check" and "Sign in by running agy in a
-terminal.", and an unknown version **must** either be ready or name the option it missed. Now turn both off. In another terminal: `watch -n 0.2 "ps -eo pid,ppid,args | grep -E '[/ ](claude|agy)( |$)' | grep -v grep"`. Open
-Settings › Connections and Add an agent, and press Check again. Neither program **may** appear as a child of this Score. (Your own
-sessions of them show too: look at the parent.)
+**5. There from the start.** Open Settings › Connections in this new home. The row of Claude Code **must** say "Signed in". The one of
+Antigravity **must** say "Couldn't check" and "Sign in by running agy in a terminal.", and an unknown version **must** either be ready or name
+the option it missed. There is no switch (RT.CC-6).
 
-**6. On again.** Turn both on: each **must** ask for the security password, and its row **must** say the same as in step 5.
+**6. How often it asks.** In another terminal: `watch -n 0.2 "ps -eo pid,ppid,args | grep -E '[/ ](claude|agy)( |$)' | grep -v grep"`. Leave the page
+open for a minute: each program **may** appear for a moment once a minute at most, and again when you press Check again. (Your own sessions of
+them show too: look at the parent.)
 
 ## Part 3: each program
 Add the agents, each with its own new folder under `$D/work`. For Antigravity: `ag-read` (Read only) and `ag-write` (Workspace write); there
@@ -104,7 +104,7 @@ and say why in `docs/DECISIONS.md`. Take the rule away again in Antigravity's se
 
 **10. Resume.** "Remember the word maple." and then, as a second message, "Which word?" It **must** know it, for both programs.
 
-**11. Turns wait.** Ask two agents of one program at once: the second **must** say that it waits, and start when the first ends.
+**11. Turns wait.** Ask four agents of one program at once (add the missing ones for a moment): three work, the fourth **must** say that it waits, and start when one ends.
 
 **12. Schedules.** A coding agent has no repeating jobs of its own; another agent's job hands work to it in a group chat. So this needs one agent with
 the Score runtime and a cheap model: add an endpoint in Settings › Connections. Make a group chat with it, `ag-read` and `cc-read`, and give it a
@@ -114,10 +114,9 @@ that names the setting. Press Run now: `ag-read` **must** answer. The same with 
 **13. Signed out (Antigravity).** Only if you don't mind signing in again: sign out in `agy` and send one message. The turn **must** fail with a
 sentence, open no browser and wait for nothing. Sign in again in `agy`.
 
-**14. Privacy.** Find in Antigravity's settings where the use of your data is turned off, and check that the words beside Score's switch lead there.
+**14. Privacy.** Find in Antigravity's settings where the use of your data is turned off, and check that the words above the tick in Add an agent lead there.
 
-**15. Off again.** Turn both off while `ag-write` works: that turn may end, a new message **must** be answered with "Antigravity is turned off. You can turn
-it on in Settings › Connections.", and `ps` **must** show no new process.
+**15.** Removed: there is nothing to turn off any more (RT.CC-6).
 
 ## Afterwards
 Stop Score with Ctrl-C. `pgrep -af "$D"` must show nothing. Look at your limits once more and note what the check used. Then delete the folder:

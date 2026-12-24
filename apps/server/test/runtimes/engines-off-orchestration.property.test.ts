@@ -10,9 +10,8 @@ import { agent, definition, edge, end } from '../workflows/wf-harness.ts'
 import {
   nothingTurnedOff,
   recorder,
-  serverLocator,
+  codexOnly,
   trapByName,
-  turnBothOff,
   type Recorder,
 } from './engines-off-helpers.ts'
 
@@ -32,9 +31,8 @@ beforeEach(async () => {
   record = recorder(dir)
   path = process.env['PATH']
   process.env['PATH'] = `${trapByName(dir, record)}:${path}`
-  coding.locator = serverLocator(record)
+  coding.locator = codexOnly(record)
   h = await workerHarness({ coding })
-  turnBothOff(h.db.sqlite)
   addCodingAgent(h, 'old', 'claude-code')
   addCodingAgent(h, 'dex', 'codex')
 })
@@ -56,7 +54,7 @@ const CALLS = {
   report: (id: Agent) => h.coding.workerFacts().report(id),
   restart: async () => {
     await h.orch.idle()
-    coding.locator = serverLocator(record)
+    coding.locator = codexOnly(record)
     await h.restart()
   },
 }
@@ -72,7 +70,6 @@ test.each(NAMES.filter((name) => name !== 'restart'))(
       if (driver.runtime === 'codex') asked()
       return offers(driver)
     })
-    coding.locator!.invalidate()
     await CALLS[call]('dex')
     expect(asked).toHaveBeenCalled()
     nothingTurnedOff(record)

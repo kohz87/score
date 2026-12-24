@@ -92,8 +92,6 @@ export const protectedClasses = [
   'bold-connect-panel',
   // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
   'bold-key-panel',
-  // RT.CC-1: the switch that lets Score use the person's own Claude plan, with the security password
-  'bold-coding-switch',
   // RT.CX-1: signing Codex in: the address, the one-time code and the security password
   'bold-sign-in',
   'bold-tool-add',

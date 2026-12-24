@@ -2,6 +2,17 @@ import type { TerminalInfo } from './translate.ts'
 import type { Attempt } from './service-types.ts'
 import type { CodingEvent, ResultVerdict } from './types.ts'
 
+/** Why Score stopped a run that wrote more than it takes in, and what helps. */
+function tooMuch(reasons: readonly string[], label: string): string | null {
+  const what = reasons.includes('record-too-large')
+    ? 'one step of it was larger than 16 MB'
+    : reasons.includes('run-cap')
+      ? 'its steps came to more than 64 MB'
+      : null
+  if (!what) return null
+  return `Score stopped this run: ${what}. Ask ${label} to write long output to a file and to show only a part of it, then try again.`
+}
+
 /** How a turn ends, from what its last launch left behind. */
 export function infoOf(from: {
   outcome: Attempt
@@ -28,9 +39,11 @@ export function infoOf(from: {
     return {
       status: 'failed',
       output: text || null,
-      error: `Score couldn’t keep a complete record of this run, so its answer wasn’t used${
-        outcome.reasons.length ? ` (${outcome.reasons.slice(0, 3).join(', ')})` : ''
-      }.`,
+      error:
+        tooMuch(outcome.reasons, label) ??
+        `Score couldn’t keep a complete record of this run, so its answer wasn’t used${
+          outcome.reasons.length ? ` (${outcome.reasons.slice(0, 3).join(', ')})` : ''
+        }.`,
       costKind,
     }
   if (result && !result.ok)

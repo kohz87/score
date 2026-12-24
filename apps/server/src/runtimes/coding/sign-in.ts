@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import type {
+  CodingRuntime,
   CodingSignedIn,
   CodingSignIn as CodingSignInView,
   CodingSignInOutcome,
+  PersonalCodingRuntime,
 } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { CliLocator } from './cli.ts'
@@ -42,16 +44,16 @@ export interface CodingSignInOptions {
 }
 
 /**
- * Codex's own sign-in with ChatGPT, started and watched by Score (RT.CX-1): one at a time, in memory only. The address
- * and the code are never logged, stored or published; they leave through `view()`, which one guarded route asks for.
- * What the program prints besides is dropped here.
+ * Whether each coding program is signed in, asked at most once a minute, and Codex's own sign-in with ChatGPT, started and
+ * watched by Score (RT.CX-1): one at a time, in memory only. The address and the code are never logged, stored or published;
+ * they leave through `view()`, which one guarded route asks for. What the program prints besides is dropped here.
  */
 export class CodingSignIn {
   #live: Live | null = null
   #last: { id: string; outcome: CodingSignInOutcome; at: number } | null = null
   #opening: Promise<void> | null = null
-  #status: { at: number; value: CodingSignedIn } | null = null
-  #reading: Promise<CodingSignedIn> | null = null
+  readonly #status = new Map<CodingRuntime, { at: number; value: CodingSignedIn }>()
+  readonly #reading = new Map<CodingRuntime, Promise<CodingSignedIn>>()
   /** A process group nobody could end. Nothing new starts while it lives. */
   #held: number | null = null
   readonly #closed = new AbortController()
@@ -64,10 +66,19 @@ export class CodingSignIn {
     this.#clock = options.clock ?? Date.now
   }
 
-  /** While a sign-in runs the program isn't asked: its answer would be out of date at once. */
+  /** While Codex's sign-in runs it isn't asked: its answer would be out of date at once. */
   async view(fresh = false): Promise<CodingSignInView> {
-    const status = this.#live ? (this.#status?.value ?? 'unknown') : await this.#read(fresh)
+    const status = this.#live
+      ? (this.#status.get(this.#driver.runtime)?.value ?? 'unknown')
+      : await this.#read(fresh)
     return { status, run: this.#run() }
+  }
+
+  /** The program's own word, for one the person signs in to in a terminal. A fresh look finds one installed since, too. */
+  async statusOf(runtime: PersonalCodingRuntime, fresh = false): Promise<CodingSignInView> {
+    const driver = DRIVERS[runtime]
+    if (fresh) await this.options.locator.detect(driver, { fresh })
+    return { status: await this.#read(fresh, driver), run: null }
   }
 
   #run(): CodingSignInView['run'] {
@@ -87,19 +98,23 @@ export class CodingSignIn {
       : null
   }
 
-  #read(fresh: boolean): Promise<CodingSignedIn> {
-    if (this.#reading) return this.#reading
-    const known = this.#status
+  /** The question itself is kept while it is on its way, so two windows ask it once. */
+  #read(fresh: boolean, driver = this.#driver): Promise<CodingSignedIn> {
+    const { runtime } = driver
+    const asked = this.#reading.get(runtime)
+    if (asked) return asked
+    const known = this.#status.get(runtime)
     if (known && !fresh && this.#clock() - known.at < this.#limits.statusMs)
       return Promise.resolve(known.value)
-    this.#reading = this.options.locator
-      .signedIn(this.#driver, this.#closed.signal)
+    const reading = this.options.locator
+      .signedIn(driver, this.#closed.signal)
       .then((value) => {
-        this.#status = { at: this.#clock(), value }
+        this.#status.set(runtime, { at: this.#clock(), value })
         return value
       })
-      .finally(() => (this.#reading = null))
-    return this.#reading
+      .finally(() => this.#reading.delete(runtime))
+    this.#reading.set(runtime, reading)
+    return reading
   }
 
   /** Starts a sign-in, or finds the one that runs. */
@@ -224,7 +239,7 @@ export class CodingSignIn {
       this.#live.process?.stop('shutdown')
       await this.#live.done
     }
-    await this.#reading?.catch(() => undefined)
+    await Promise.allSettled(this.#reading.values())
   }
 }
 

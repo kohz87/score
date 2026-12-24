@@ -251,7 +251,7 @@ export const CODING_LIMITS = {
   /** SIGINT, then SIGTERM after this long, then SIGKILL after this long again. */
   stopGraceMs: 5_000,
   /** One stdout line larger than this is dropped (and counted). */
-  maxLineBytes: 1024 * 1024,
+  maxLineBytes: 16 * 1024 * 1024,
   /** All stdout of a turn. Past it the process is stopped. */
   maxOutputBytes: 32 * 1024 * 1024,
   /** Kept tail of stderr, for the failure notice. */

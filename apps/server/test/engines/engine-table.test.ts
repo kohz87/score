@@ -2,12 +2,10 @@ import {
   ChangeableEngineSchema,
   CodingRuntimeSchema,
   OfferedCodingRuntimeSchema,
-  SwitchedCodingRuntimeSchema,
 } from '@score/contract'
 import { beforeEach, expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { engineOf, isIdTaken, isRemovedAgent, runtimeOfAgent } from '../../src/engines/engine-of.ts'
-import { isSwitched, writeSwitch } from '../../src/engines/switches.ts'
 import { insertRow } from '../db-helpers.ts'
 import { migrated, NOW, storeAgent, storeProfile } from './engines-helpers.ts'
 
@@ -124,11 +122,6 @@ test('every combination of rows has the engine the table says', () => {
                 runtime === 'hermes' ||
                 runtime === 'score' ||
                 OfferedCodingRuntimeSchema.safeParse(runtime).success
-              // RT.CC-5: a switched program is an engine until its switch is off, and no other changes with it.
-              const on = offered || isSwitched(runtime)
-              expect(engineOf(sqlite, ID), at).toBe(on ? runtime : null)
-              for (const id of SwitchedCodingRuntimeSchema.options)
-                writeSwitch(sqlite, id, { on: false })
               expect(engineOf(sqlite, ID), at).toBe(offered ? runtime : null)
               expect(isIdTaken(sqlite, ID), at).toBe(
                 profile !== 'none' || coding !== 'none' || left,

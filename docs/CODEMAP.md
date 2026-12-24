@@ -698,7 +698,7 @@ likely to be the entry point for a change.
   - `EnginesCard.tsx` — what runs the agents, how each signs in and its state.
   - `EndpointsCard.tsx`, `EndpointForm.tsx` — the endpoints with their key's state, adding and removing one.
   - `KeyPanel.tsx` — a key with the security password and one tick for everyone who could read it (protected).
-  - `CodingSwitchPanel.tsx`, `switch-model.ts`, `coding-switch.css` — the switch of a program that uses the person's own plan (Claude Code, Antigravity; protected), its words and look (RT.CC-1, RT.CC-2).
+  - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code, Antigravity): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
@@ -1224,7 +1224,6 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
 - `apps/server/src/engines/hermes-engine.ts`, `coding-engine.ts`, `absent-engine.ts` — Hermes (holds the raw port), the coding programs, and an engine this server doesn't have.
 - `apps/server/src/engines/absent-port.ts` — the port where no Hermes was ever seen: empty lists, and a refusal for all else. Fake mode has it.
-- `apps/server/src/engines/switches.ts` — the switches of the coding programs that a person can turn off (Claude Code, Antigravity; on without a row): the only reads and writes of them (RT.CC-1, RT.CC-5).
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
 - `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
@@ -1310,8 +1309,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/screens.ts` — the shared browser's steps, which sites the screens reached, and “Try again”.
 - `apps/server/src/domain/provider-factory.ts` — builds a provider from its row at each call.
 - `apps/server/src/http/model-providers.ts` — provider, key, key-reader and model-list routes.
-- `apps/server/src/http/coding-switches.ts` — reading and changing those switches (guarded, `no-store`; on takes the security password).
-- `apps/server/src/http/coding-sign-in.ts` — whether Codex is signed in, and starting and ending its sign-in (guarded, `no-store`).
+- `apps/server/src/http/coding-sign-in.ts` — whether a coding program is signed in, and starting and ending the sign-in of Codex (guarded, `no-store`).
 - `apps/server/test/model-providers/` — their tests; every key is made up.
 - `apps/server/src/http/prices.ts` — price status, setting, check, and a person's prices.
 - `apps/server/test/prices/` — price tests; every list is made up.
@@ -1477,8 +1475,9 @@ likely to be the entry point for a change.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
-- `apps/server/test/runtimes/coding-switch*.test.ts`, `coding-places.property.test.ts`, `coding-switch-helpers.ts` — the switches of Claude Code and Antigravity: turns, places, random orders of switching, restarts and starts.
-- `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — turned-off engines are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
+- `apps/server/test/runtimes/personal-turns.test.ts`, `personal.property.test.ts`, `coding-places.property.test.ts`, `personal-helpers.ts` — Claude Code and Antigravity: three turns at once, whose work they take, random orders of restarts and starts, an old stored switch that changes nothing.
+- `apps/server/test/http/personal-programs.test.ts` — both are there in every home, what is shown of their sign-in and how rarely they are asked (RT.CC-6).
+- `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — engines that a version leaves out are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
 - `apps/server/test/runtimes/no-real-programs.test.ts`, `apps/server/test/helpers/no-real-programs.ts`, `no-real-programs-setup.ts` — stand-ins for the real coding programs, first on the PATH of every test run (server tests and Playwright); a run that starts one is red (RT.CC-5).
 - `apps/server/src/app-options.ts` — `buildApp` options and the Fastify instance decorator types.
 - `apps/server/src/app-route-port.ts` — the port the routes get: guarded, with the agent directory and the engines.
@@ -1913,9 +1912,9 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-types.ts` — coding runtime dependencies, run/attempt types, row schemas and shared helpers.
 - `apps/server/src/runtimes/coding/service-base.ts` — shared runtime state, backend status, accessors and shutdown assertion.
 - `apps/server/src/runtimes/coding/service-cli.ts` — CLI refusal, version/help checks and policy deny lists.
-- `apps/server/src/runtimes/coding/sign-in.ts` — Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
+- `apps/server/src/runtimes/coding/sign-in.ts` — whether each program is signed in (asked once a minute at most), and Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
 - `apps/server/src/runtimes/coding/codex-login-output.ts` — the strict patterns for what `codex login` prints.
-- `apps/server/src/runtimes/coding/places.ts` — how many turns of a switched program run at once; the others wait in order.
+- `apps/server/src/runtimes/coding/places.ts` — how many turns of a personal program run at once; the others wait in order.
 - `apps/server/src/runtimes/coding/outcome-info.ts` — what the end of an attempt says about its run.
 - `apps/server/src/runtimes/coding/service-processes.ts` — process/member records, reaping, held groups and release.
 - `apps/server/src/runtimes/coding/service-views.ts` — agent views/details, quota readings and model listings.
@@ -2179,7 +2178,6 @@ likely to be the entry point for a change.
 ### Key files
 
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
-- `packages/contract/src/coding-switches.ts` — the switches of coding programs and how many turns run at once (section 8).
 - `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
 - `packages/contract/src/repeating.ts` — Tasks › Repeating and Recipes: jobs across agents, recipe schedules, assignments (section 22).
@@ -2329,8 +2327,8 @@ likely to be the entry point for a change.
 - `scripts/tool-makers-static.test.mjs` — who may make a sandbox, a runner or an MCP client, and who under `runtimes/score/` may start a process or open a connection.
 - `scripts/process-starts-static.test.mjs` — every server file that starts a process, and every engine program name and `.executable` read, with its reason.
 - `scripts/no-real-programs-static.test.mjs` — every run that starts a Score for a test, a picture or a measurement is kept from the real `claude`, `agy` and `codex` (RT.CC-5).
-- `e2e/score-claude-code.spec.ts` — the switches of Claude Code and Antigravity, the form, a turn that waits and turning it off, on the server of Score's own agents (RT.CC-1).
-- `e2e/engines-off.spec.ts` — how an agent of a turned-off coding tool looks on a real server.
+- `e2e/score-claude-code.spec.ts` — Claude Code and Antigravity: their rows in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
+- `e2e/engines-off.spec.ts` — how an agent of a coding tool this version doesn’t start (OpenCode) looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.
 - `scripts/license-policy.mjs` — allowed license policy.

@@ -1,6 +1,8 @@
 import {
   CodingSignInSchema,
+  isPersonalRuntime,
   OfferedCodingRuntimeSchema,
+  PersonalCodingRuntimeSchema,
   StartCodingSignInRequestSchema,
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
@@ -11,13 +13,15 @@ import { HttpError } from '../errors.ts'
 import type { CodingSignIn } from '../runtimes/coding/sign-in.ts'
 import { sessionKey } from './session.ts'
 
-const Params = z.object({ runtime: OfferedCodingRuntimeSchema })
+const Params = z.object({
+  runtime: OfferedCodingRuntimeSchema.exclude(PersonalCodingRuntimeSchema.options),
+})
 const ROOT = '/api/coding-agents/runtimes/:runtime/sign-in'
 
 /**
- * Whether Codex is signed in, and its sign-in with ChatGPT (RT.CX-1). The answers can hold the one-time code, so all three
- * need a paired person, are never cached and never kept as a receipt (`Idempotency-Key` has no use: there is one sign-in
- * at a time, and starting again finds it).
+ * Whether a coding program is signed in, and Codex's sign-in with ChatGPT (RT.CX-1): Score signs in to no other. The answers
+ * can hold the one-time code, so all three need a paired person, are never cached and never kept as a receipt
+ * (`Idempotency-Key` has no use: there is one sign-in at a time, and starting again finds it).
  */
 export function registerCodingSignInRoutes(
   app: FastifyInstance,
@@ -33,9 +37,11 @@ export function registerCodingSignInRoutes(
   const answer = async (fresh = false) => CodingSignInSchema.parse(await signIn.view(fresh))
 
   app.get(ROOT, guard, async (request) => {
-    Params.parse(request.params)
+    const { runtime } = z.object({ runtime: OfferedCodingRuntimeSchema }).parse(request.params)
     const { fresh } = z.object({ fresh: z.enum(['1']).optional() }).parse(request.query)
-    return answer(fresh === '1')
+    return isPersonalRuntime(runtime)
+      ? CodingSignInSchema.parse(await signIn.statusOf(runtime, fresh === '1'))
+      : answer(fresh === '1')
   })
 
   // The security password, as for a key and for moving an agent to Codex: whoever types the code decides whose ChatGPT

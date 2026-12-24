@@ -49,7 +49,7 @@ export interface StoredCodingAgent {
   advisorModel: 'sonnet' | 'opus' | 'fable' | null
   style: AgentStyle
   quotaFloorPercent: number
-  /** "May work on schedules" (RT.CC-1); means something only for a switched program. */
+  /** "May work on schedules" (RT.CC-1); means something only for a personal program. */
   maySchedule: boolean
   createdAt: string
   removedAt: string | null

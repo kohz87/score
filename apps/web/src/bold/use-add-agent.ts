@@ -1,11 +1,12 @@
 import {
   CodingAgentSchema,
+  isPersonalRuntime,
   ScoreAgentCreateSchema,
   type AgentStyle,
   type AgentSummary,
   type CodingPermission,
   type ModelChoice,
-  type SwitchedCodingRuntime,
+  type PersonalCodingRuntime,
 } from '@score/contract'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
@@ -27,9 +28,9 @@ import {
 } from './bold-add-agent-types.ts'
 import type { FolderPick } from './FolderChoice.tsx'
 import { useModelProviders } from './providers/provider-queries.ts'
-import { useCodexState, useSwitchedState, type ProgramState } from './providers/sign-in-queries.ts'
+import { useCodexState, usePersonalState, type ProgramState } from './providers/sign-in-queries.ts'
 import { isInstalled } from './providers/sign-in-model.ts'
-import { isSwitchedRuntime, SWITCH_WORDS } from './providers/switch-model.ts'
+import { PERSONAL_WORDS } from './providers/personal-programs.ts'
 import { settingProblem } from './setting-problem.ts'
 import { useSecretForm } from './use-secret-form.ts'
 
@@ -49,10 +50,10 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const found = useQuery(codingRuntimesQuery)
   const engines = [
     ...ENGINES.filter(({ ofHermes }) => !ofHermes),
-    // Those that are turned off aren't in the answer. One that is gone since it was chosen stays, and says so.
+    // One that is gone since it was chosen stays, and says so.
     ...(found.data ?? []).flatMap(({ runtime, state }) =>
-      isSwitchedRuntime(runtime) && (isInstalled({ state }) || runtime === chosen)
-        ? [{ value: runtime, label: SWITCH_WORDS[runtime].label }]
+      isPersonalRuntime(runtime) && (isInstalled({ state }) || runtime === chosen)
+        ? [{ value: runtime, label: PERSONAL_WORDS[runtime].label }]
         : [],
     ),
     ...ENGINES.filter(({ ofHermes }) => ofHermes && !withoutHermes),
@@ -63,8 +64,8 @@ export function useAddAgent(agents: AgentSummary[], withoutHermes: boolean, onAd
   const who = { id: name, name, role: role.trim(), style }
   const score = useScoreDraft(who, onAdded)
   const codex = useProgramDraft(who, 'codex', 'Codex', useCodexState(chose('codex')), onAdded)
-  const claude = useSwitchedDraft(who, 'claude-code', chose('claude-code'), onAdded)
-  const antigravity = useSwitchedDraft(who, 'antigravity', chose('antigravity'), onAdded)
+  const claude = usePersonalDraft(who, 'claude-code', chose('claude-code'), onAdded)
+  const antigravity = usePersonalDraft(who, 'antigravity', chose('antigravity'), onAdded)
   const hermes = useHermesDraft(who)
   const programs = { codex, 'claude-code': claude, antigravity } satisfies Record<
     NewProgram,
@@ -238,18 +239,18 @@ function useProgramDraft(
   }
 }
 
-/** A program that a person can turn off (RT.CC-1). */
-const useSwitchedDraft = (
+/** A program that works only for the person (RT.CC-1). */
+const usePersonalDraft = (
   who: Who,
-  runtime: SwitchedCodingRuntime,
+  runtime: PersonalCodingRuntime,
   chosen: boolean,
   onAdded: OnAdded,
 ) =>
   useProgramDraft(
     who,
     runtime,
-    SWITCH_WORDS[runtime].label,
-    useSwitchedState(runtime, chosen),
+    PERSONAL_WORDS[runtime].label,
+    usePersonalState(runtime, chosen),
     onAdded,
   )
 

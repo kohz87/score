@@ -3,6 +3,8 @@ import { execFile } from 'node:child_process'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import {
+  isPersonalRuntime,
+  PERSONAL_TURNS_AT_ONCE,
   WAITS_FOR_PLACE,
   type AgentDetail,
   type CodingAgent,
@@ -18,7 +20,6 @@ import type { QuotaSource } from '../../domain/orchestration/quota-guard.ts'
 import { HttpError } from '../../errors.ts'
 import { redactBounded } from '../../redact.ts'
 import { checkRoot } from '../../workspace/policy.ts'
-import { isSwitched, readSwitch } from '../../engines/switches.ts'
 import { driverFor } from './drivers.ts'
 import { instructionsEtag } from './instructions.ts'
 import { aliasModels, parseAntigravityModels, readCodexModels } from './models.ts'
@@ -69,10 +70,13 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     if (!program) return null
     const checked = await checkRoot(agent.workspace, this.deps.policy)
     if (!checked.ok) return null
-    // Started signed out, a switched program opens its own sign-in, and Score starts none (RT.CC-1).
-    if (isSwitched(agent.runtime) && (await this.deps.locator.signedIn(driver)) !== 'signed_in')
+    // Started signed out, such a program opens its own sign-in, and Score starts none (RT.CC-1).
+    if (
+      isPersonalRuntime(agent.runtime) &&
+      (await this.deps.locator.signedIn(driver)) !== 'signed_in'
+    )
       return null
-    return this.deps.locator.offers(driver) ? { ...program, cwd: checked.real } : null
+    return { ...program, cwd: checked.real }
   }
 
   agents(): StoredCodingAgent[] {
@@ -122,10 +126,8 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     const waits = [...this.active.values()].some(
       (entry) => entry.agentId === agent.id && this.places.isWaiting(agent.runtime, entry.runId),
     )
-    if (!waits || !isSwitched(agent.runtime)) return null
-    const { atOnce } = readSwitch(this.deps.db.sqlite, agent.runtime)
-    const { label } = driverFor(agent.runtime)
-    return `${WAITS_FOR_PLACE}: ${atOnce === 1 ? `one ${label} turn runs` : `${atOnce} ${label} turns run`} at a time`
+    if (!waits) return null
+    return `${WAITS_FOR_PLACE}: ${PERSONAL_TURNS_AT_ONCE} ${driverFor(agent.runtime).label} turns run at a time`
   }
 
   /** Runs the turn in its place, and says in its chat that it waits for one, for as long as it does. */
@@ -134,7 +136,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     entry: Pick<ActiveRun, 'runId' | 'stopBeforeStart'>,
     turn: () => Promise<void>,
   ): Promise<void> {
-    const { db, ingest, locator } = this.deps
+    const { db, ingest } = this.deps
     const { runId } = entry
     const say = async (text: string | null): Promise<void> => {
       const room = db.sqlite
@@ -152,8 +154,7 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
         })
         .catch((error: unknown) => this.deps.onError?.(error))
     }
-    const gaveUp = () =>
-      entry.stopBeforeStart !== undefined || !locator.offers(driverFor(agent.runtime))
+    const gaveUp = () => entry.stopBeforeStart !== undefined
     let told: Promise<void> | null = null
     const held = this.places.hold(agent.runtime, runId, gaveUp, async () => {
       if (told) await told.then(() => say(null))
@@ -162,15 +163,6 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
     const note = this.places.isWaiting(agent.runtime, runId) ? this.waitingNote(agent) : null
     if (note !== null) told = say(note)
     await held
-  }
-
-  /** A person changed the switch of a program: nothing read before it counts, and who waits is looked at again. */
-  switched(runtime: RuntimeId): void {
-    this.deps.locator.invalidate()
-    this.modelsCache.delete(runtime)
-    this.usageCache.delete(runtime)
-    this.usageRefused.delete(runtime)
-    this.places.look()
   }
 
   /** Coding agents as `AgentDetail`, so Team, Now, Flow and rooms treat them like any agent. */
@@ -299,15 +291,9 @@ export class CodingRuntimeViews extends CodingRuntimeProcesses {
 
   /** A version Score wasn't tested with is asked for its limits or models only once its help reads as declared. */
   private async asDocumented(driver: CodingDriver, cli: DetectedCli): Promise<void> {
-    const problem = await this.problemOf(driver, cli)
+    if (cli.state !== 'untested_version' || cli.version === null) return
+    const problem = await this.versionProblemShown(driver, cli.version)
     if (problem) throw new HttpError(422, 'untested_cli_version', problem)
-  }
-
-  /** Why an untested version won't run, for the page of the switches; null when nothing speaks against it. */
-  async problemOf(driver: CodingDriver, cli: DetectedCli): Promise<string | null> {
-    return cli.state === 'untested_version' && cli.version !== null
-      ? this.versionProblemShown(driver, cli.version)
-      : null
   }
 
   /**

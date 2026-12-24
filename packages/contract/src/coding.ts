@@ -7,11 +7,21 @@ import { ProfileNameSchema } from './profiles.ts'
 /** Known coding runtimes: every value `coding_agents.runtime` ever allowed (RT.R1b), for reading stored rows. */
 export const CodingRuntimeSchema = z.enum(['claude-code', 'codex', 'antigravity', 'opencode'])
 export type CodingRuntime = z.infer<typeof CodingRuntimeSchema>
-/** What this version always starts. */
-export const OfferedCodingRuntimeSchema = z.enum(['codex'])
-/** What it starts once a person switched it on in Settings, and only then (RT.CC-1, RT.CC-2, `coding-switches.ts`). */
-export const SwitchedCodingRuntimeSchema = z.enum(['claude-code', 'antigravity'])
-export type SwitchedCodingRuntime = z.infer<typeof SwitchedCodingRuntimeSchema>
+/** What this version starts. */
+export const OfferedCodingRuntimeSchema = z.enum(['codex', 'claude-code', 'antigravity'])
+export type OfferedCodingRuntime = z.infer<typeof OfferedCodingRuntimeSchema>
+/**
+ * The programs that work only for the person (RT.CC-1, RT.CC-2): on their own plan, for work they began or a schedule they
+ * allowed, a few turns at once, and an agent of one keeps it. Nothing turns one off (RT.CC-6, decision 205).
+ */
+export const PersonalCodingRuntimeSchema = z.enum(['claude-code', 'antigravity'])
+export type PersonalCodingRuntime = z.infer<typeof PersonalCodingRuntimeSchema>
+export const isPersonalRuntime = (runtime: unknown): runtime is PersonalCodingRuntime =>
+  PersonalCodingRuntimeSchema.safeParse(runtime).success
+/** How many turns of such a program run at once, all its agents together. */
+export const PERSONAL_TURNS_AT_ONCE = 3
+/** How the sentence of a turn begins that waits only for a free place: on the agent's page and, as `typing`, in its chat. */
+export const WAITS_FOR_PLACE = 'Waiting for its turn'
 /**
  * What a request may name: a runtime Score has a driver for. One that isn't offered is refused with its own sentence
  * (`422 cli_not_installed`) rather than as a malformed request; `opencode` never had a driver.
@@ -57,7 +67,7 @@ export const QuotaFloorSchema = z.int().min(0).max(50)
 export const DEFAULT_QUOTA_FLOOR_PERCENT = 10
 /** The floor of a new agent. A program that counts on the person's own plan keeps more of it for the person (RT.CC-1). */
 export const defaultQuotaFloor = (runtime: CodingRuntime): number =>
-  SwitchedCodingRuntimeSchema.safeParse(runtime).success ? 20 : DEFAULT_QUOTA_FLOOR_PERCENT
+  isPersonalRuntime(runtime) ? 20 : DEFAULT_QUOTA_FLOOR_PERCENT
 
 /** Longest "Personality and instructions" text of a coding agent (PLAN 8.8, decision 94). */
 export const CODING_INSTRUCTIONS_MAX = 8000
@@ -119,7 +129,7 @@ export const CodingAgentSchema = z.object({
   quota: z.string(),
   /** Runs stop giving this agent new steps while a limit has less than this share left (0 = off; `defaultQuotaFloor`). */
   quotaFloorPercent: QuotaFloorSchema,
-  /** "May work on schedules" (RT.CC-1): only for a switched program; the others have no such setting. */
+  /** "May work on schedules" (RT.CC-1): only for a personal program; the others have no such setting. */
   maySchedule: z.boolean().default(false),
   cli: z.object({
     state: CliStateSchema,
@@ -214,7 +224,7 @@ export const CodingAgentPatchSchema = z
     advisorModel: ClaudeAdvisorModelSchema.nullable().optional(),
     workspace: z.string().min(1).max(4096).optional(),
     quotaFloorPercent: QuotaFloorSchema.optional(),
-    /** Only for a switched program (`SwitchedCodingRuntimeSchema`); else `400`. */
+    /** Only for a personal program (`isPersonalRuntime`); else `400`. */
     maySchedule: z.boolean().optional(),
     password: z.string().max(1024).optional(),
   })

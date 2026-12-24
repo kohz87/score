@@ -1,9 +1,8 @@
-import type { CodingAgent } from '@score/contract'
+import { isPersonalRuntime, type CodingAgent } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { PermissionPicker, ReadAccessWarning } from './CodingPermission.tsx'
 import { levelMeaning, permissionNames } from './coding-agent-permissions.ts'
-import { isSwitchedRuntime } from '../../bold/providers/switch-model.ts'
 import { codingRuntimesQuery, useCodingPatch } from './coding-agent-queries.ts'
 
 /** What the agent may do and when runs stop using it. Edited in place, with its own Save. */
@@ -30,7 +29,7 @@ export function CodingAccessCard({
               ? `Runs stop using it below ${coding.quotaFloorPercent}% of a limit left.`
               : 'Runs keep using it whatever its limits show.'}
           </p>
-          {isSwitchedRuntime(coding.runtime) && (
+          {isPersonalRuntime(coding.runtime) && (
             <p className="team-muted-strong">
               {coding.maySchedule
                 ? 'May work on schedules.'
@@ -123,7 +122,7 @@ function AccessEditor({
           left. Steps already running carry on. Enter 0 to turn this off.
         </p>
       </div>
-      {isSwitchedRuntime(coding.runtime) && (
+      {isPersonalRuntime(coding.runtime) && (
         <div className="team-coding-schedules">
           <label>
             <input

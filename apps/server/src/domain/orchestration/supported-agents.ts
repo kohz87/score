@@ -1,7 +1,11 @@
 import { engineOfRuntime, isCodingRuntime } from '../../engines/engine-of.ts'
 import { engineLabel } from '../../engines/labels.ts'
-import { isSwitched } from '../../engines/switches.ts'
-import { ENGINE_CAPABILITIES, type AgentSummary, type WorkerReadiness } from '@score/contract'
+import {
+  ENGINE_CAPABILITIES,
+  isPersonalRuntime,
+  type AgentSummary,
+  type WorkerReadiness,
+} from '@score/contract'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
 import { HttpError } from '../../errors.ts'
 import type { QuotaSource } from './quota-guard.ts'
@@ -47,8 +51,8 @@ export const WORKER_RUNTIMES: readonly string[] = ['claude-code', 'codex']
 /** "a Hermes or Score agent": the engines that can do this, for a sentence. The table of capabilities decides. */
 export function agentsThat(can: 'lead' | 'worker'): string {
   const names = Object.entries(ENGINE_CAPABILITIES).flatMap(([engine, able]) =>
-    // One that has to be switched on first is no advice.
-    able[can] && !isSwitched(engine) ? [engineLabel(engine)] : [],
+    // One that spends the person's own plan is no advice.
+    able[can] && !isPersonalRuntime(engine) ? [engineLabel(engine)] : [],
   )
   return `a ${names.join(', ').replace(/, ([^,]*)$/, ' or $1')} agent`
 }

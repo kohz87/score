@@ -1,13 +1,8 @@
 import {
   CodingSignInSchema,
-  CodingSwitchesResponseSchema,
-  CodingSwitchSchema,
-  signsInHere,
   type CodingRuntime,
   type CodingSignIn,
-  type CodingSwitch,
-  type CodingSwitchPatch,
-  type SwitchedCodingRuntime,
+  type PersonalCodingRuntime,
 } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -15,7 +10,8 @@ import { apiFetch } from '../../data/api.ts'
 import { codingAgentsQuery, codingRuntimesQuery } from '../../routes/team/coding-agent-queries.ts'
 import { CHECKING, isInstalled, programProblem, signInState } from './sign-in-model.ts'
 
-const PATH = 'coding-agents/runtimes/codex/sign-in'
+const pathOf = (runtime: CodingRuntime) => `coding-agents/runtimes/${runtime}/sign-in`
+const PATH = pathOf('codex')
 const KEY = ['coding', 'sign-in', 'codex']
 
 const runs = (signIn: CodingSignIn | undefined) =>
@@ -51,9 +47,9 @@ export function useCodexSignIn(enabled = true) {
  * A coding program on this computer. Why an untested version can't run is known from an agent that uses it: the server
  * checks a version only for an agent.
  */
-function useProgram(is: (runtime: CodingRuntime) => boolean, wanted: boolean) {
+function useProgram(which: CodingRuntime, wanted: boolean) {
   const programs = useQuery({ ...codingRuntimesQuery, enabled: wanted })
-  const info = programs.data?.find(({ runtime }) => is(runtime))
+  const info = programs.data?.find(({ runtime }) => runtime === which)
   const checked = useQuery({
     ...codingAgentsQuery,
     enabled: wanted && info?.state === 'untested_version',
@@ -72,7 +68,7 @@ function useProgram(is: (runtime: CodingRuntime) => boolean, wanted: boolean) {
 
 /** Codex, as Add an agent and Settings show it. */
 export function useCodexState(wanted = true) {
-  const { looking, ...program } = useProgram(signsInHere, wanted)
+  const { looking, ...program } = useProgram('codex', wanted)
   const { programs, info, installed, problem } = program
   const { query: signIn } = useCodexSignIn(wanted && installed)
   return {
@@ -86,68 +82,39 @@ export function useCodexState(wanted = true) {
   }
 }
 
-const SWITCHES = 'coding-agents/switches'
-/** Read again whenever it is shown: a person signs in to these programs in a terminal, where Score sees nothing of it. */
-const switchesQuery = {
-  queryKey: ['coding', 'switches'],
-  queryFn: async ({ signal }: { signal: AbortSignal }) =>
-    CodingSwitchesResponseSchema.parse(await apiFetch(SWITCHES, { signal })).items,
-  staleTime: 0,
-}
-
-/** The coding programs that a person can turn off (RT.CC-1). To read this asks each whether it is signed in. */
-export function useCodingSwitches(wanted = true) {
+/**
+ * A program the person signs in to in a terminal, in the same shape as Codex. Score sees nothing of that, so the program is
+ * asked whenever this is shown.
+ */
+export function usePersonalState(runtime: PersonalCodingRuntime, wanted = true) {
+  const { looking, ...program } = useProgram(runtime, wanted)
+  const { programs, info, installed, problem } = program
   const client = useQueryClient()
-  const query = useQuery({ ...switchesQuery, enabled: wanted })
-  const put = async (work: () => Promise<CodingSwitch[]>) => {
-    const items = await work()
-    await client.cancelQueries({ queryKey: switchesQuery.queryKey })
-    client.setQueryData(switchesQuery.queryKey, items)
-  }
-  return {
-    query,
-    /** No mutation, for the same reason as above: it takes a password. */
-    change: async (runtime: SwitchedCodingRuntime, patch: CodingSwitchPatch) => {
-      await put(async () => {
-        const next = CodingSwitchSchema.parse(
-          await apiFetch(`${SWITCHES}/${runtime}`, {
-            method: 'PATCH',
-            body: JSON.stringify(patch),
-          }),
-        )
-        return (client.getQueryData<CodingSwitch[]>(switchesQuery.queryKey) ?? []).map((one) =>
-          one.runtime === runtime ? next : one,
-        )
-      })
-      // What it runs, who can work and what an agent may be made with all follow the switch.
-      for (const queryKey of [['coding', 'runtimes'], ['coding', 'agents'], ['team'], ['chat']])
-        void client.invalidateQueries({ queryKey })
-    },
-    checkAgain: () =>
-      put(
-        async () => CodingSwitchesResponseSchema.parse(await apiFetch(`${SWITCHES}?fresh=1`)).items,
-      ),
-  }
-}
-
-/** A program with a switch, in the same shape as Codex. */
-export function useSwitchedState(runtime: SwitchedCodingRuntime, wanted = true) {
-  const { looking, ...program } = useProgram((one) => one === runtime, wanted)
-  const { query, checkAgain } = useCodingSwitches(wanted)
+  const queryKey = ['coding', 'sign-in', runtime]
+  const ask = async (query = '', signal?: AbortSignal) =>
+    CodingSignInSchema.parse(
+      await apiFetch(`${pathOf(runtime)}${query}`, signal === undefined ? {} : { signal }),
+    )
+  const signIn = useQuery({
+    ...{ queryKey, staleTime: 0, enabled: wanted && installed },
+    queryFn: ({ signal }) => ask('', signal),
+  })
   const [asking, setAsking] = useState(false)
-  const status = query.data?.find((one) => one.runtime === runtime)?.program?.signedIn ?? 'unknown'
-  const { programs, info, problem } = program
   return {
     ...program,
-    signedIn: status === 'signed_in',
+    signedIn: signIn.data?.status === 'signed_in',
     state: programs.isPending
       ? CHECKING
-      : signInState(info, { status, run: null }, query.isPending || looking, problem),
+      : signInState(info, signIn.data, signIn.isPending || looking, problem),
     checking: program.checking || asking,
     checkAgain: () => {
       setAsking(true)
       // An answer that doesn't come leaves what was known; the button can be pressed again.
-      void checkAgain()
+      void ask('?fresh=1')
+        .then(async (answer) => {
+          await client.cancelQueries({ queryKey })
+          client.setQueryData(queryKey, answer)
+        })
         .catch(() => undefined)
         .finally(() => {
           setAsking(false)
@@ -156,4 +123,4 @@ export function useSwitchedState(runtime: SwitchedCodingRuntime, wanted = true) 
     },
   }
 }
-export type ProgramState = ReturnType<typeof useSwitchedState>
+export type ProgramState = ReturnType<typeof usePersonalState>

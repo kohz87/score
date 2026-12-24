@@ -1,21 +1,22 @@
-import type { CodingRuntimeInfo, SwitchedCodingRuntime } from '@score/contract'
+import {
+  PersonalCodingRuntimeSchema,
+  type CodingRuntimeInfo,
+  type PersonalCodingRuntime,
+} from '@score/contract'
 import type { ReactNode } from 'react'
 import { useSystemStatus } from '../../routes/settings/settings-queries.ts'
 import { CodexSignIn } from './CodexSignIn.tsx'
-import { CodingSwitchPanel } from './CodingSwitchPanel.tsx'
+import { PERSONAL_WORDS } from './personal-programs.ts'
 import { useModelProviders } from './provider-queries.ts'
 import { scoreEngineState, type EngineState } from './providers-model.ts'
 import { CHECKING } from './sign-in-model.ts'
-import { useCodexState, useCodingSwitches, useSwitchedState } from './sign-in-queries.ts'
-import { SWITCH_WORDS } from './switch-model.ts'
+import { useCodexState, usePersonalState } from './sign-in-queries.ts'
 
 /** Settings › Connections, "Engines" (prototype setup.js): what runs the agents, and how each signs in. */
 export function EnginesCard() {
   const providers = useModelProviders()
   const system = useSystemStatus()
   const codex = useCodexState()
-  const { query } = useCodingSwitches()
-  const switches = query.data ?? []
   const hermes: EngineState = system.data?.hermes.reachable
     ? { text: 'Connected', tone: 'ok' }
     : { text: system.isError ? 'Couldn’t check' : 'Not reachable', tone: 'warn' }
@@ -45,7 +46,9 @@ export function EnginesCard() {
               state={codex.state}
             />
           )}
-          {switches.map(({ runtime, on }) => on && <SwitchedRow key={runtime} runtime={runtime} />)}
+          {PersonalCodingRuntimeSchema.options.map((runtime) => (
+            <PersonalRow key={runtime} runtime={runtime} />
+          ))}
           {hermesShown && (
             <EngineRow
               name="Hermes"
@@ -60,10 +63,6 @@ export function EnginesCard() {
       <p className="small muted">
         Your ChatGPT plan is used only through Codex. Score never reads its login.
       </p>
-      {switches.map((one) => (
-        <CodingSwitchPanel key={one.runtime} program={one} />
-      ))}
-      {query.isError && <p role="alert">Couldn’t load the switches of other programs.</p>}
     </section>
   )
 }
@@ -100,14 +99,15 @@ function EngineRow({
 }
 
 /** Why it isn't there, and where it comes from. */
-const notThere = (info: CodingRuntimeInfo | undefined, get: string) =>
-  info?.state === 'not_installed' ? [info.message, get].filter(Boolean).join(' ') : info?.message
+const notThere = (info: CodingRuntimeInfo, get: string) =>
+  info.state === 'not_installed' ? [info.message, get].filter(Boolean).join(' ') : info.message
 
 /** Score never signs in to it: it says how the person does. */
-function SwitchedRow({ runtime }: { runtime: SwitchedCodingRuntime }) {
+function PersonalRow({ runtime }: { runtime: PersonalCodingRuntime }) {
   const { info, installed, problem, signedIn, state, checking, checkAgain } =
-    useSwitchedState(runtime)
-  const { label, how, get, signIn } = SWITCH_WORDS[runtime]
+    usePersonalState(runtime)
+  const { label, how, get, signIn } = PERSONAL_WORDS[runtime]
+  if (!info) return null
   const note =
     problem ??
     (state === CHECKING ? null : installed ? (signedIn ? null : signIn) : notThere(info, get))

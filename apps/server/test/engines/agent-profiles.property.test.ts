@@ -112,7 +112,7 @@ test('one engine an agent: a live profile, else a live coding row, else who hold
       agents.forEach((stored, at) => {
         const id = IDS[at]!
         const runtime = expectedRuntime(stored)
-        const engine = engineOfRuntime(runtime, db.sqlite)
+        const engine = engineOfRuntime(runtime)
         expect(runtimeOfAgent(db.sqlite, id)).toBe(runtime)
         expect(engineOf(db.sqlite, id)).toBe(engine)
         expect(capabilitiesOf(db.sqlite, id)).toBe(engine && ENGINE_CAPABILITIES[engine])

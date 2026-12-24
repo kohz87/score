@@ -147,11 +147,12 @@ test('fake mode never starts a real CLI, whatever the environment says (review: 
   const { locatorForMode } = await import('../../src/runtimes/coding/cli.ts')
   const { codexDriver: codex } = await import('../../src/runtimes/coding/codex.ts')
   const fakeMode = locatorForMode('fake', { PATH: process.env.PATH ?? '' })
-  // A real server offers Codex only (RT.E1), and in fake mode even that is never started.
-  expect((await fakeMode.info()).map((item) => item.state)).toEqual(['not_installed'])
+  expect((await fakeMode.info()).map((item) => item.state)).toEqual([
+    ...['not_installed', 'not_installed', 'not_installed'],
+  ])
   expect(() => fakeMode.command(codex)).toThrow(/fake mode/)
-  expect(() => fakeMode.command(claudeDriver)).toThrow(/turned off/)
-  expect(() => fakeMode.command(antigravityDriver)).toThrow(/turned off/)
+  expect(() => fakeMode.command(claudeDriver)).toThrow(/fake mode/)
+  expect(() => fakeMode.command(antigravityDriver)).toThrow(/fake mode/)
   // The fake-mode refusal itself holds for every runtime, offered or not.
   const all = new CliLocator({
     disabled: 'Coding agents need a real CLI, which fake mode never starts.',

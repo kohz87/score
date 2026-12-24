@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { beforeEach, expect, test } from 'vitest'
-import { locatorForMode } from '../../src/runtimes/coding/cli.ts'
+import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import {
   coding,
   db,
@@ -26,7 +26,7 @@ import {
   preflightWithUnits,
   recorder,
   seedAgents,
-  serverLocator,
+  codexOnly,
   type Recorder,
 } from './engines-off-helpers.ts'
 
@@ -37,7 +37,7 @@ setupCodingRuntime()
 let record: Recorder
 beforeEach(async () => {
   record = recorder(dir)
-  await rebootWith({ locator: serverLocator(record) })
+  await rebootWith({ locator: codexOnly(record) })
   await seedAgents()
   record.clear()
 })
@@ -142,8 +142,8 @@ test('a crashed run with a process record is recovered without starting the CLI'
   expect(record.started()).toEqual([])
 })
 
-// The real configuration of a live server: no fake CLI, the CLIs found by name. Each stand-in records that it ran.
-test('a live-mode locator starts neither claude nor agy, though both are on PATH', async () => {
+// As in live mode: no fake CLI, the CLIs found by name. Each stand-in records that it ran.
+test('a locator that finds programs by name starts neither claude nor agy, though both are on PATH', async () => {
   const bin = join(dir, 'bin')
   mkdirSync(bin)
   const byName = recorder(dir)
@@ -163,7 +163,7 @@ import(${JSON.stringify(pathToFileURL(byName.script).href)})
     chmodSync(join(bin, name!), 0o755)
   }
   setEnv('PATH', bin)
-  await rebootWith({ locator: locatorForMode('live', { NODE_ENV: 'production' }) })
+  await rebootWith({ locator: new CliLocator({ offered: ['codex'] }) })
   await coding.details()
   await coding.locator.info()
   for (const runtime of TURNED_OFF) {

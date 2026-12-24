@@ -9,7 +9,7 @@ import { waitingLabel, waitingText } from './workflow-run-model.ts'
 
 afterEach(cleanup)
 
-const SENTENCE = 'Claude Code is turned off. You can turn it on in Settings › Connections.'
+const SENTENCE = 'OpenCode is turned off in this version of Score.'
 
 test('a step refused for good reads as the server’s sentence', () => {
   expect(dispositionText(`engine_off: ${SENTENCE}`)).toBe(SENTENCE)

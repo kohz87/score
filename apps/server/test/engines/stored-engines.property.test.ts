@@ -1,9 +1,8 @@
-import { CodingRuntimeSchema } from '@score/contract'
+import { CodingRuntimeSchema, isPersonalRuntime } from '@score/contract'
 import fc from 'fast-check'
 import { beforeEach, expect, test, vi } from 'vitest'
 import { engineOfRuntime } from '../../src/engines/engine-of.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import { isSwitched, writeSwitch } from '../../src/engines/switches.ts'
 import { readAgent, reconcileAgents } from '../../src/domain/agents.ts'
 import { returnToHermes } from '../../src/domain/hermes-copy/back.ts'
 import { copiedWork } from '../../src/domain/hermes-copy/copied-work.ts'
@@ -55,20 +54,13 @@ const LABEL: Record<string, string> = {
   antigravity: 'Antigravity',
   opencode: 'OpenCode',
 }
-/** One that a person can turn on (RT.CC-1) says where. */
-const sentenceOf = (runtime: string) =>
-  isSwitched(runtime)
-    ? `${LABEL[runtime]} is turned off. You can turn it on in Settings › Connections.`
-    : `${LABEL[runtime]} is turned off in this version of Score.`
+const sentenceOf = (runtime: string) => `${LABEL[runtime]} is turned off in this version of Score.`
 const NOT_RUN = STORED.filter((runtime) => engineOfRuntime(runtime) === null)
 
 let record: Recorder
 beforeEach(async () => {
   record = recorder(dir)
   await rebootWith({ locator: serverLocator(record) })
-  // On until a person turns them off (RT.CC-5), as here.
-  for (const runtime of STORED)
-    if (isSwitched(runtime)) writeSwitch(db.sqlite, runtime, { on: false })
 })
 
 const publish = async () => reconcileAgents(ingest, await coding.details())
@@ -85,7 +77,7 @@ interface Shown {
 
 test('the migrations allow exactly the runtimes the code knows', () => {
   expect(STORED).toEqual([...CodingRuntimeSchema.options].sort())
-  expect(NOT_RUN).toEqual(Object.keys(LABEL).sort())
+  expect(NOT_RUN).toEqual(['opencode'])
 })
 
 test.each(STORED)(
@@ -244,7 +236,7 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
           expect(() => changeNow(db, id, 'score')).toThrow(
             row.runtime === 'codex'
               ? 'Couldn’t find that agent.'
-              : isSwitched(row.runtime)
+              : isPersonalRuntime(row.runtime)
                 ? `An agent on ${LABEL[row.runtime]} keeps its engine.`
                 : `${LABEL[row.runtime]} is turned off`,
           )

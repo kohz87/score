@@ -9,7 +9,7 @@ export const codingCases = [
   ['ChangeableEngineSchema', 'codex', 'claude-code'],
   ['CostKindSchema', 'estimated', 'free'],
   ['CodingRuntimeSchema', 'opencode', 'score'],
-  ['OfferedCodingRuntimeSchema', 'codex', 'claude-code'],
+  ['OfferedCodingRuntimeSchema', 'claude-code', 'opencode'],
   // RT.CX-1
   ['CodingSignedInSchema', 'signed_out', 'no'],
   [
@@ -27,33 +27,7 @@ export const codingCases = [
   ],
   ['StartCodingSignInRequestSchema', { password: 'example' }, {}],
   // RT.CC-1
-  ['SwitchedCodingRuntimeSchema', 'claude-code', 'codex'],
-  ['CodingAtOnceSchema', 3, 4],
-  [
-    'CodingSwitchSchema',
-    {
-      ...{ runtime: 'claude-code', label: 'Claude Code', on: true, atOnce: 1 },
-      program: { state: 'ready', version: '2.1.302', message: null, signedIn: 'signed_in' },
-    },
-    // Whatever else the program says of the account has no place here.
-    {
-      ...{ runtime: 'claude-code', label: 'Claude Code', on: true, atOnce: 1 },
-      program: {
-        ...{ state: 'ready', version: '2.1.302', message: null, signedIn: 'signed_in' },
-        email: 'someone',
-      },
-    },
-  ],
-  [
-    'CodingSwitchesResponseSchema',
-    {
-      items: [
-        { runtime: 'claude-code', label: 'Claude Code', on: false, atOnce: 1, program: null },
-      ],
-    },
-    { items: [{ runtime: 'claude-code' }] },
-  ],
-  ['CodingSwitchPatchSchema', { on: false }, { password: 'only this' }],
+  ['PersonalCodingRuntimeSchema', 'claude-code', 'codex'],
   ['RequestedCodingRuntimeSchema', 'claude-code', 'opencode'],
   ['CodingPermissionSchema', 'workspace-write', 'root'],
   ['CliStateSchema', 'untested_version', 'broken'],
