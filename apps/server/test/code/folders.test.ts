@@ -146,6 +146,8 @@ test('U4-2: every route of Code wants a paired browser, before anything is read 
     ['POST', `${code(AGENT)}/entries`, { path: 'b', kind: 'dir' }],
     ['POST', `${code(AGENT)}/move`, { from: 'a.txt', to: 'b.txt' }],
     ['DELETE', `${code(AGENT)}/entries?path=a.txt`],
+    ['GET', `${code(AGENT)}/files`],
+    ['GET', `${code(AGENT)}/search?text=a`],
     ['GET', `${code('project:nothing')}/tree`],
   ]
   for (const [method, url, body] of routes)

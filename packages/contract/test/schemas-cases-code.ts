@@ -24,6 +24,7 @@ const git = {
   atRemote: true,
   ...{ changes: [change], notShown: 0, hooks: false, programs: false, log: [logged] },
 } satisfies Contract.GitState
+const hit = { line: 1, column: 5, before: 'let ', match: 'a', after: ' = 1' }
 const seen = { head: commit, files: [{ path: 'src/feed.ts', entry: 'e1' }] }
 const author = { name: 'Example Person', email: 'person@example.com' }
 const command = {
@@ -152,6 +153,14 @@ export const codeCases = [
     'CodePresenceSchema',
     { agents: [{ agentId: 'builder', path: 'a', line: null, at }] },
     { agents: [{ agentId: 'builder', path: 'a', line: 0, at }] },
+  ],
+  ['CodeFileNamesSchema', { files: ['src/a.ts'], cut: null }, { files: [''], cut: null }],
+  ['CodeSearchQuerySchema', { text: 'a b', case: '1' }, { text: 'a\nb' }],
+  ['CodeSearchHitSchema', hit, { ...hit, column: 0 }],
+  [
+    'CodeSearchSchema',
+    { files: [{ path: 'src/a.ts', hits: [hit] }], cut: 'Too many.' },
+    { files: [{ path: 'src/a.ts', hits: [] }], cut: null },
   ],
   ['CodeRunChangesSchema', runChanges, { ...runChanges, state: 'gone' }],
   [

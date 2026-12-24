@@ -19,6 +19,9 @@ import {
   type WriteOptions,
 } from './workspace-types.ts'
 
+const UTF8_MARK = Buffer.from([0xef, 0xbb, 0xbf])
+const startsWithMark = (bytes: Buffer) => bytes.subarray(0, 3).equals(UTF8_MARK)
+
 export class WorkspaceMutations {
   constructor(
     private readonly access: WorkspaceAccess,
@@ -35,12 +38,13 @@ export class WorkspaceMutations {
     etag: string | null,
     options: WriteOptions = {},
   ): Promise<{ etag: string; size: number }> {
-    const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content
+    const isText = typeof content === 'string'
+    const bytes = isText ? Buffer.from(content, 'utf8') : content
     if (bytes.length > MAX_TEXT_BYTES)
       throw new WorkspaceError(413, 'payload_too_large', 'The file is too large to edit here.')
-    if (typeof content === 'string' && bytes.includes(0))
+    if (isText && bytes.includes(0))
       throw new WorkspaceError(400, 'bad_content', 'Text files can’t contain null characters.')
-    return this.commit(this.targetSegments(input), bytes, etag, 'write', options)
+    return this.commit(this.targetSegments(input), bytes, etag, 'write', options, isText)
   }
 
   async upload(input: string, bytes: Buffer): Promise<{ etag: string; size: number }> {
@@ -59,10 +63,11 @@ export class WorkspaceMutations {
 
   private commit(
     segments: string[],
-    bytes: Buffer,
+    sent: Buffer,
     etag: string | null,
     op: 'write' | 'upload',
     { folders = false, executable = false, mode }: WriteOptions = {},
+    keepsMark = false,
   ): Promise<{ etag: string; size: number }> {
     const name = segments[segments.length - 1]!
     return withKeyedLock(`ws:${path.join(this.access.root, ...segments)}`, async () => {
@@ -75,6 +80,7 @@ export class WorkspaceMutations {
       const target = `${dir.base}/${name}`
       const temp = `${dir.base}/.score-tmp-${randomBytes(8).toString('hex')}`
       let tempMade = false
+      let bytes = sent
       try {
         const existing = await fs.lstat(target).catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return null
@@ -93,7 +99,11 @@ export class WorkspaceMutations {
               'payload_too_large',
               'The file is too large to edit here.',
             )
-          const current = etagOf(await readBytes(target, MAX_TEXT_BYTES))
+          const before = await readBytes(target, MAX_TEXT_BYTES)
+          const current = etagOf(before)
+          // A browser never shows this mark at the start of a file, so a text sent without it doesn't mean to take it away.
+          if (keepsMark && startsWithMark(before) && !startsWithMark(sent))
+            bytes = Buffer.concat([UTF8_MARK, sent])
           if (current !== etag)
             throw new WorkspaceError(412, 'precondition_failed', 'The file changed on disk.', {
               etag: current,

@@ -48,6 +48,10 @@ export class TestFolder {
   /** Files that are no text, and how large they are. */
   readonly other = new Map<string, { size: number; reason: 'binary' | 'too_large' }>()
   readonly folders = new Set<string>()
+  /** Files that can only be read, and why. */
+  readonly fixed = new Map<string, 'link' | 'rights'>()
+  /** Why the list of files and a search aren't whole. */
+  cut: string | null = null
   presence: CodePresence['agents'] = []
   comments: CodeComment[] = []
   commands: CodeCommand[] = []
@@ -182,6 +186,9 @@ export class TestCode {
       const entries = folder.list(path)
       return entries ? { status: 200, json: { entries } } : NOT_THERE
     }
+    if (area === 'files')
+      return { status: 200, json: { files: [...folder.files.keys(), ...folder.other.keys()], cut: folder.cut } } // prettier-ignore
+    if (area === 'search') return search(folder, url.searchParams)
     if (area === 'file') return method === 'PUT' ? write(folder, path, body!) : read(folder, path)
     if (area === 'entries' && method === 'POST') {
       const made = body as { path: string; kind: 'file' | 'dir' }
@@ -210,8 +217,27 @@ function read(folder: TestFolder, path: string): Answer {
   if (other) return { status: 200, json: { binary: true, ...other } }
   const text = folder.files.get(path)
   if (text === undefined) return NOT_THERE
-  const headers = { etag: `"${etagOf(text)}"`, 'content-type': 'text/plain; charset=utf-8' }
+  const fixed = folder.fixed.get(path)
+  const headers = {
+    ...{ etag: `"${etagOf(text)}"`, 'content-type': 'text/plain; charset=utf-8' },
+    ...(fixed && { 'x-score-read-only': fixed }),
+  }
   return { status: 200, text, headers }
+}
+/** The real one has tests of its own (`apps/server/test/code/search.property.test.ts`). */
+function search(folder: TestFolder, asked: URLSearchParams): Answer {
+  const words = asked.get('text') ?? ''
+  const small = (text: string) => (asked.has('case') ? text : text.toLowerCase())
+  const files = [...folder.files].flatMap(([path, text]) => {
+    const hits = text.split('\n').flatMap((line, at) => {
+      const from = small(line).indexOf(small(words))
+      const end = from + words.length
+      const around = { before: line.slice(0, from), match: line.slice(from, end), after: line.slice(end) } // prettier-ignore
+      return from < 0 ? [] : [{ line: at + 1, column: from + 1, ...around }]
+    })
+    return hits.length > 0 ? [{ path, hits }] : []
+  })
+  return { status: 200, json: { files, cut: folder.cut } }
 }
 function write(folder: TestFolder, path: string, body: Record<string, unknown>): Answer {
   const now = folder.files.get(path)

@@ -1566,7 +1566,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   agent's text are ordinary files of its folder. A name may be relative, the real path, or of a Score agent `/workspace/…`; `path`
   is always relative. What is missing, a folder, blocked, or outside is left out, without a reason. It changes nothing.
 - **H** `GET …/workspace/file?path=[&download=1][&view=page[&scripts=1]]`
-  - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`;
+  - text (UTF-8, no NUL, ≤ 1 MiB): `200 text/plain; charset=utf-8`, header `ETag` (quoted), `X-Content-Type-Options: nosniff`, and
+    when it can’t be saved here `X-Score-Read-Only`: `link` (it lies behind a link) or `rights` (Score can’t write in its folder) (RT.U4-13);
   - png/jpeg/gif/webp (extension + magic bytes, ≤ 25 MiB): the raw bytes, `Content-Disposition: inline`, nosniff, CSP `default-src 'none'; sandbox`;
   - pdf (same checks): as the download case below (`application/octet-stream`, `attachment`, CSP), never inline;
   - `view=page` with a `.html`/`.htm` text file: `text/html` under the sandbox policy of `GET /api/media/:mediaId?view=page`, `scripts=1` included;
@@ -1577,6 +1578,7 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   fsync, rename). `etag: null` creates and refuses an existing file (`409 exists`); a stale etag → `412 precondition_failed`
   with `details: { etag }` (current etag, or null when the file was removed). Content ≤ 1 MiB, no NUL. With `etag: null` the folders
   of the path that are missing are made (RT.U1-24); one of them that is a link or no folder → `400 bad_path`, with a sentence to show.
+  A file that begins with the UTF-8 mark (BOM) keeps it when `content` comes without (RT.U4-13).
 - **H** `POST …/workspace/entries` `{ path; kind: 'file'|'dir' }` → `201 {}` (`409 exists`) · `POST …/workspace/move` `{ from; to }` → `{}`
   (never overwrites: `409 exists`) · `DELETE …/workspace/entries?path=[&recursive=1]` → `{}` (a non-empty folder without
   `recursive` → `409 not_empty`; a folder holding protected files or `.git` → `409 protected_inside`, never deleted from
@@ -3865,6 +3867,8 @@ Under `/api/code/folders`:
 | --- | --- |
 | **H** `GET /api/code/folders` | → `CodeFolderList` `{ folders: { ref, name, root, git, box, writable }[] }` |
 | **H** `GET …/:ref/tree`, `GET`, `PUT …/:ref/file`, `POST`, `DELETE …/:ref/entries`, `POST …/:ref/move` | as `/api/agents/:agentId/workspace/…` in section 8: the same limits, secret names, `etag` and `412` with the current one |
+| **H** `GET …/:ref/files` | → `CodeFileNames` `{ files, cut }`: the paths of all files, for “Go to a file” |
+| **H** `GET …/:ref/search?text=[&case=1][&word=1]` | → `CodeSearch` `{ files: { path, hits: { line, column, before, match, after }[] }[], cut }` |
 | **H** `POST …/:ref/commands` `{ line }` | → `201` `CodeCommand`: `running`, `asking` (its ask is `askId`) or `refused` with a `note` |
 | **H** `GET …/:ref/commands` | → `CodeCommandList`, the last 50, the oldest first |
 | **H** `GET …/:ref/commands/:id?after=` | → `CodeCommandRest`: the state, and the output after that many characters |
@@ -3933,5 +3937,10 @@ And beside them:
   line now) or `gone`. `sent` `{ agentId, roomId, messageId }` is null for a note.
 - The stream isn't kept from a browser on this computer that isn't paired (section 2). So **the four events of Code hold an id and the
   folder's ref and nothing else**: no output, text, path, state or card. The page asks for the rest over these routes, which need a paired browser.
+- **Search** (RT.U4-13). `text` is plain text on one line, at most 200 characters, never an expression; `case`: large and small letters
+  differ; `word`: no letter, digit or `_` beside it. Read are the text files of up to 1 MiB that the file route would open. Neither route names what lies
+  outside, secret names, links, `.git`, `node_modules` and what the `.gitignore` files of the folder leave out, also when Git
+  tracks it; the ignore rules of the person’s own Git aren’t read. `line` and `column` count from 1, the column in UTF-16. Limits: 60,000 entries, 32 folders deep, 20,000 names in 3 s,
+  1,000 hits in 5 s; `cut` is then a sentence, else null. The work ends when the browser goes away or asks something else.
 - `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
   browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.

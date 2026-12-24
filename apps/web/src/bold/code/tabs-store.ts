@@ -77,7 +77,7 @@ function fileFrom(value: unknown): OpenFile[] {
       ...{ path: value.path, text, note, eol: value.eol === '\r\n' ? '\r\n' : '\n' },
       // A text without what it was typed on: any version on the disk is another one.
       base: text === null ? null : (base ?? { text: null, etag: null }),
-      ...{ disk: null, saving: null, sent: null, problem: null, other: null, turn: 0 },
+      ...{ disk: null, saving: null, sent: null, problem: null, other: null, fixed: null, turn: 0 },
     },
   ]
 }

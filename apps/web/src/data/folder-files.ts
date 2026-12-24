@@ -14,8 +14,10 @@ const IMAGE = /\.(png|jpe?g|gif|webp)$/i
 export const isImagePath = (path: string) => IMAGE.test(path)
 export const isPdfPath = (path: string) => /\.pdf$/i.test(path)
 
+/** Why a save would be refused: the file is reached through a link, or its folder can't be written in. */
+export type Fixed = 'link' | 'rights'
 export type LoadedFile =
-  | { kind: 'text'; content: string; etag: string }
+  | { kind: 'text'; content: string; etag: string; fixed: Fixed | null }
   | { kind: 'binary'; size: number; reason: 'binary' | 'too_large' }
 
 /** Text comes back as text/plain with an ETag header; everything else previewable is shown by URL. */
@@ -39,7 +41,9 @@ export async function fetchFileAt(url: string, signal?: AbortSignal): Promise<Lo
     return { kind: 'binary', size: binary.size, reason: binary.reason }
   }
   const etag = (response.headers.get('etag') ?? '').replace(/^"|"$/g, '')
-  return { kind: 'text', content: await response.text(), etag }
+  const why = response.headers.get('x-score-read-only')
+  const fixed = why === 'link' || why === 'rights' ? why : null
+  return { kind: 'text', content: await response.text(), etag, fixed }
 }
 
 export function conflictOf(error: unknown): { etag: string | null } | null {

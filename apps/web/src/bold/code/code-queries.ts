@@ -12,7 +12,16 @@ import {
   readDiscarded,
   readReviews,
 } from './code-git-api.ts'
-import { readComments, readFolders, readGit, readPresence, tabsApi } from './code-api.ts'
+import {
+  readComments,
+  readFolders,
+  readGit,
+  readNames,
+  readPresence,
+  searchFiles,
+  tabsApi,
+  type SearchWords,
+} from './code-api.ts'
 import { partsOfKey, type FolderKey } from './tabs-model.ts'
 import { createTabsSession, type TabsSession } from './tabs-session.ts'
 import { tabStorage } from './tabs-store.ts'
@@ -52,6 +61,29 @@ export const usePresence = (ref: string, on: boolean) =>
       retry: false,
     },
   })
+
+/** Under the tree, so that it is read anew with it. */
+export const useNames = (key: FolderKey) => {
+  const { ref, root } = partsOfKey(key)
+  return useQuery({
+    queryKey: inFolder(ref, 'tree', root, '', 'names'),
+    queryFn: ({ signal }) => readNames(key, signal),
+    ...{ retry: false },
+  })
+}
+/**
+ * Words in all files. Another question, or leaving, ends the one before it on the server too. It isn't asked again by itself:
+ * an agent at work would have the list move under the reader.
+ */
+export const useSearch = (key: FolderKey, words: SearchWords) => {
+  const { ref, root } = partsOfKey(key)
+  const { text, matchCase, wholeWord } = words
+  return useQuery({
+    queryKey: inFolder(ref, 'search', root, `${matchCase} ${wholeWord}`, text),
+    queryFn: ({ signal }) => searchFiles(key, words, signal),
+    ...{ enabled: text !== '', retry: false, refetchOnWindowFocus: false, gcTime: 60_000 },
+  })
+}
 
 export const useComments = (ref: string, path: string, on: boolean) =>
   useQuery({
