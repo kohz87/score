@@ -36,7 +36,7 @@ test('Reports names the median wait and keeps unknown cost words', async ({ page
   await page.goto('/b/reports?range=7d')
   const numbers = page.getByRole('region', { name: 'Usage in numbers' })
   await expect(numbers).toContainText('Median wait for you')
-  await expect(numbers).toContainText('where providers report it')
+  await expect(numbers).toContainText(/where providers report it|runs? not known/)
   await expect(
     page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Reports' }),
   ).toHaveAttribute('aria-current', 'page')

@@ -130,7 +130,7 @@ test('the editor offers coding agents for a step, refuses Antigravity with the r
   await expect(page.getByRole('button', { name: /^Save as version \d+$/ })).toBeDisabled()
   await shot(page, 'validate-coding-issue')
   // A Hermes agent clears it.
-  await picker.selectOption({ label: 'builder' })
+  await picker.selectOption({ label: 'builder · Score' })
   await expect(page.locator('[data-node="step1"]')).not.toHaveAttribute('aria-label', /1 problem/, {
     timeout: 20_000,
   })

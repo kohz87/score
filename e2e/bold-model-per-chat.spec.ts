@@ -13,18 +13,18 @@ const headers = () => ({ ...web, 'Idempotency-Key': crypto.randomUUID() })
 
 type Alias = { name: string; model: string; provider?: string | null; editable?: boolean }
 
-// builder's model and repeating jobs are shared state: the 'roster' lock keeps the specs that read the team from seeing
-// this one's change, and builder's aliases are put back to what they were.
+// keeper's model and repeating jobs are shared state: the 'roster' lock keeps the specs that read the team from seeing
+// this one's change, and keeper's aliases are put back to what they were.
 let release: (() => void) | undefined
 let originalAliases: Alias[] = []
 
 test.beforeEach(async ({ page }) => {
   release = await acquireLock('roster')
   await pair(page)
-  const read = await page.request.get('/api/agents/builder/model-settings')
+  const read = await page.request.get('/api/agents/keeper/model-settings')
   expect(read.ok()).toBe(true)
   originalAliases = ((await read.json()) as { aliases: Alias[] }).aliases
-  const saved = await page.request.put('/api/agents/builder/model-settings', {
+  const saved = await page.request.put('/api/agents/keeper/model-settings', {
     headers: headers(),
     data: { aliases: [{ name: 'e2edeep', model: 'local-gpt-mini' }] },
   })
@@ -33,7 +33,7 @@ test.beforeEach(async ({ page }) => {
 
 test.afterEach(async ({ page }) => {
   try {
-    const restored = await page.request.put('/api/agents/builder/model-settings', {
+    const restored = await page.request.put('/api/agents/keeper/model-settings', {
       headers: headers(),
       data: {
         aliases: originalAliases
@@ -54,25 +54,25 @@ async function send(page: import('@playwright/test').Page, text: string) {
   await page.getByRole('button', { name: 'Send', exact: true }).click()
 }
 
-test('@builder /model in a group sets this chat’s model: the palette, the tag, the reply label, Back to its own', async ({
+test('@keeper /model in a group sets this chat’s model: the palette, the tag, the reply label, Back to its own', async ({
   page,
 }) => {
   test.slow()
   await page.setViewportSize({ width: 1440, height: 900 })
-  const room = await makeRoom(page, 'model', ['lead', 'builder'])
+  const room = await makeRoom(page, 'model', ['lead', 'keeper'])
   await page.goto(`/b?room=${room.id}`)
 
   const composer = composerOf(page)
-  await composer.fill('@builder /model e2e')
+  await composer.fill('@keeper /model e2e')
   const list = page.getByRole('listbox', { name: 'Commands' })
-  await expect(list.getByText('Model for builder in this chat')).toBeVisible()
+  await expect(list.getByText('Model for keeper in this chat')).toBeVisible()
   await expect(list.getByText('/model e2edeep')).toBeVisible()
   await expect(list.getByText('/model default')).toBeVisible()
   await list.getByText('/model e2edeep').click()
-  await expect(composer).toHaveValue('@builder /model e2edeep ')
+  await expect(composer).toHaveValue('@keeper /model e2edeep ')
   await page.getByRole('button', { name: 'Send', exact: true }).click()
   await expect(
-    page.getByText('You set builder’s model to e2edeep (local-gpt-mini) for this chat'),
+    page.getByText('You set keeper’s model to e2edeep (local-gpt-mini) for this chat'),
   ).toBeVisible()
   await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible()
 
@@ -81,12 +81,12 @@ test('@builder /model in a group sets this chat’s model: the palette, the tag,
   await showInfo(page)
   await openAllInfoSections(panel)
   const tag = panel.getByRole('button', {
-    name: /builder in this chat: model e2edeep, effort its own\. Change/,
+    name: /keeper in this chat: model e2edeep, effort its own\. Change/,
   })
   await expect(tag).toHaveText('e2edeep · its own')
 
-  // A reply from builder says which model it ran on.
-  await send(page, '@builder what model are you on?')
+  // A reply from keeper says which model it ran on.
+  await send(page, '@keeper what model are you on?')
   await expect(
     page.locator('.bold-reply-model', { hasText: 'local-gpt-mini' }).first(),
   ).toBeVisible({
@@ -94,8 +94,8 @@ test('@builder /model in a group sets this chat’s model: the palette, the tag,
   })
 
   // Back to its own: the tag goes, and the note says so.
-  await send(page, '@builder /model default')
-  await expect(page.getByText(/builder is back on its own model in this chat/)).toBeVisible()
+  await send(page, '@keeper /model default')
+  await expect(page.getByText(/keeper is back on its own model in this chat/)).toBeVisible()
   await expect(tag).toHaveCount(0)
 })
 
@@ -104,11 +104,11 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
 }) => {
   test.slow()
   await page.setViewportSize({ width: 1440, height: 900 })
-  const before = (await (await page.request.get('/api/agents/builder')).json()) as {
+  const before = (await (await page.request.get('/api/agents/keeper')).json()) as {
     model: { id: string } | null
   }
   const original = before.model?.id ?? 'fake-model'
-  const routine = await page.request.post('/api/agents/builder/routines', {
+  const routine = await page.request.post('/api/agents/keeper/routines', {
     headers: headers(),
     data: {
       title: 'Model warning job',
@@ -120,7 +120,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
   // Read now: the response is gone by the time the cleanup runs.
   const made = (await routine.json()) as { id: string }
   try {
-    await page.goto('/b/agents/builder')
+    await page.goto('/b/agents/keeper')
     const model = page.getByRole('region', { name: 'Runs on' })
     await expect(model.getByText(/unless it sets its own with \/model/)).toBeVisible()
     await model.getByRole('button', { name: 'Change the model' }).click()
@@ -134,7 +134,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
     await expect(warning).toHaveAttribute('role', 'alert')
     await expect(warning).toHaveAttribute('data-protected', 'block')
     await expect(
-      warning.getByRole('heading', { name: /repeating jobs? follows? builder’s model/ }),
+      warning.getByRole('heading', { name: /repeating jobs? follows? keeper’s model/ }),
     ).toBeVisible()
     await expect(warning.getByText(/Model warning job/)).toBeVisible()
 
@@ -148,7 +148,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
       page.getByRole('listitem', { name: /Model warning job/ }).getByText(/· pinned/),
     ).toBeVisible()
     // Only this test's own job is expected to be pinned: it is checked through the API, by its id.
-    const jobs = (await (await page.request.get('/api/agents/builder/routines')).json()) as {
+    const jobs = (await (await page.request.get('/api/agents/keeper/routines')).json()) as {
       items: { id: string; model?: string | null }[]
     }
     expect(jobs.items.find((job) => job.id === made.id)?.model).toBeTruthy()
@@ -157,7 +157,7 @@ test('changing the agent’s model asks about its repeating jobs; Keep the jobs 
     await page.request.delete(`/api/routines/${encodeURIComponent(made.id)}`, {
       headers: headers(),
     })
-    await page.request.put('/api/agents/builder/model', {
+    await page.request.put('/api/agents/keeper/model', {
       headers: headers(),
       data: { model: original },
     })

@@ -16,18 +16,11 @@ import { GlobalFenceStore } from './domain/orchestration/fence.ts'
 import { ExecutionJournal, journalScope } from './domain/orchestration/journal.ts'
 import { listenDual } from './dual-listener.ts'
 import {
-  attachFakeLead,
-  createCodeSample,
   createHermesCopySource,
-  createHermesPort,
   createScreenshotImporter,
-  FakePort,
   hermesPlaces,
-  jobsOfPort,
   loadBridgeBootstrap,
   RewindBroker,
-  seedDemo,
-  seedFake,
 } from './hermes/index.ts'
 import { buildGuideApp } from './http/https-guide.ts'
 import { loadWebAssets, type WebAssets } from './http/web-assets.ts'
@@ -48,7 +41,8 @@ import { buildDesks } from './start-server-desks.ts'
 import { startKnowledge } from './start-server-knowledge.ts'
 import { ServerLifecycle } from './start-server-lifecycle.ts'
 import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-options.ts'
-import { buildScoreParts } from './start-server-score.ts'
+import { createServerPort, fakeJobs, fakeModeOf, joinFakeHermes } from './start-server-fake.ts'
+import { buildScoreParts, realClock } from './start-server-score.ts'
 import { startTeam } from './start-server-team.ts'
 import { buildScoreWork } from './start-server-work.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
@@ -113,7 +107,7 @@ export async function startServer(
     const rewindBroker = new RewindBroker()
     // The fence store exists a few lines further down; the port only asks once it is started.
     let holding: () => string | null = () => null
-    const port = createHermesPort(config, {
+    const port = createServerPort(config, {
       frozen: () => holding(),
       db: database,
       rewindBroker,
@@ -249,13 +243,17 @@ export async function startServer(
     }
     const desks = buildDesks({ ...common, madeUp: madeUp?.programs !== undefined })
     lifecycle.desks = desks
+    const fake = fakeModeOf(config, madeUp?.clock ?? realClock)
+    lifecycle.fakeMode = fake
     const score = buildScoreParts({
+      madeUpReplies: fake?.replies,
       ...{ ...common, media, ingest, environment, desks: desks.make },
       frozen: () => fenceStore.frozenNotice(),
       ...madeUp,
     })
     lifecycle.score = score.engine
     lifecycle.priceJob = score.priceJob
+    fake?.makeTeam(database, score.keys)
     await score.engine.recover()
     // The guarded port and the engine registry (RT.R1b) are built once: from here on only they hold the raw port, and every
     // consumer below gets `composite`. A step for a coding agent must reach the coding runtime, never Hermes.
@@ -265,7 +263,7 @@ export async function startServer(
     const copySource =
       (config.mode === 'fake' ? hermesCopy : undefined) ?? createHermesCopySource(config, port)
     const work = buildScoreWork({
-      source: config.mode === 'fake' ? jobsOfPort(port) : copySource,
+      source: fake ? fakeJobs(port) : copySource,
       ...{ db: database, ingest, guarded, provider: score.provider },
       onError: (error) => app?.log.error({ err: error }, 'Tasks and repeating jobs failed'),
     })
@@ -287,8 +285,7 @@ export async function startServer(
     })
     orchestrator = executor
     lifecycle.orchestrator = executor
-    // The fake adapter has no models: a scripted lead stands in (it calls the same tools in-process).
-    if (config.mode === 'fake' && port instanceof FakePort) attachFakeLead(port, executor)
+    joinFakeHermes(port, executor)
     const outbox = new ApprovalOutbox({
       db: database,
       ingest,
@@ -325,13 +322,12 @@ export async function startServer(
     // Nothing is admitted yet, so no turn can miss them.
     const parts = { port: composite, orchestrator: executor, boards, apps: apps.tools, ...notes }
     score.tools.connect(parts)
-    const codeSample = config.demoSamples ? createCodeSample(score.asks.clock) : undefined
     app = buildApp({
       config,
       port: composite,
       coding,
       ...{ score, desks, work, boards, apps },
-      code: codeSample?.options ?? codeOf(config, score),
+      code: fake?.code ?? codeOf(config, score),
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),
       outbox,
@@ -396,23 +392,12 @@ export async function startServer(
       ...{ db: database, ingest },
       list: () => composite.engines.listAgents(),
       withoutHermes: hermes.neverSeen === true,
-    })
-      // The fake adapter's seeded team room (PLAN 11.2c), once the room exists, and its boards.
-      .then(() => (config.mode === 'fake' ? seedFake(database) : undefined))
-      .catch(() => undefined)
-    // Fake mode's boards load straight after start, so wait for the seed; live warming stays off the startup path.
-    if (config.mode === 'fake') await warmTeam
-    if (config.demoSamples && port instanceof FakePort) {
-      const vault = { vault: knowledge, vaultIsNew }
-      await seedDemo({
-        db: database,
-        media,
-        port,
-        apps: apps.store,
-        orchestrator: executor,
-        ...vault,
-      })
-      await codeSample?.seed({ db: database, ingest, port })
+    }).catch(() => undefined)
+    // Fake mode's examples are for the team room, so they wait for it; live warming stays off the startup path.
+    if (fake) {
+      await warmTeam
+      const demo = { apps: apps.store, orchestrator: executor, vault: knowledge, vaultIsNew }
+      await fake.seed({ ...{ db: database, media, port: composite }, ...demo })
     }
     await outbox.start()
     startBackgroundServices({
@@ -426,6 +411,10 @@ export async function startServer(
     })
     work.start(app)
     apps.start()
+    fake?.tell({
+      ...{ db: database, port: composite },
+      onError: (error) => app?.log.error({ err: error }, 'The story of fake mode failed'),
+    })
     return {
       app,
       bridgeApp,

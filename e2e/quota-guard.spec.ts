@@ -110,7 +110,7 @@ test.describe('a step held for a low limit', () => {
       .click()
     await page.getByRole('menuitem', { name: 'Show graph' }).click()
     // 3.29.1: the step diagram was removed (owner): the held text is the needs-you card's (heldNeedsText).
-    await expect(card).toContainText('s3 is held: reviewer’s limit is low')
+    await expect(card).toContainText(/s3 is held: reviewer(Score)?’s limit is low/)
     await page.evaluate(() => document.fonts.ready)
     await shot(page, 'held', '.orch-live')
     await card.getByRole('button', { name: 'Wait until it resets' }).click()

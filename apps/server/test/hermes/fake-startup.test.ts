@@ -2,13 +2,13 @@ import { StreamHelloSchema, SystemStatusSchema } from '@score/contract'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import type { FastifyInstance } from 'fastify'
 import { expect, test, vi } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
-import { createScenario } from '../../src/hermes/fake/scenario.ts'
 import { startServer } from '../../src/start-server.ts'
 import { readStream } from '../hub/sse-helpers.ts'
 
-test('fake startup streams the scenario and exposes the same adapter status in system and hello', async () => {
+test('fake startup streams the story of the team, and system and hello say the same: no Hermes', async () => {
   const home = mkdtempSync(join(tmpdir(), 'score-fake-startup-'))
   const abort = new AbortController()
   const replayAbort = new AbortController()
@@ -18,12 +18,11 @@ test('fake startup streams the scenario and exposes the same adapter status in s
     SCORE_FAKE_SPEED: '100',
     SCORE_FAKE_LOOP: 'false',
   })
-  const server = await startServer(config, {
+  const options = {
     logger: false,
-    listen: async (app) => {
-      await app.ready()
-    },
-  })
+    listen: async (app: FastifyInstance) => void (await app.ready()),
+  }
+  const server = await startServer(config, options)
   try {
     const stream = await readStream(server.app, '/api/stream', abort.signal)
     const hello = StreamHelloSchema.parse(stream.frames[0]?.data)
@@ -33,7 +32,7 @@ test('fake startup streams the scenario and exposes the same adapter status in s
     expect(hello.data.system).toEqual(system)
     expect(system).toMatchObject({
       mode: 'fake',
-      hermes: { reachable: true, servedProfiles: ['lead', 'builder', 'reviewer', 'designer'] },
+      hermes: { reachable: false, neverSeen: true, servedProfiles: [] },
       bridge: { producers: 0 },
     })
     const replay = await readStream(
@@ -41,85 +40,32 @@ test('fake startup streams the scenario and exposes the same adapter status in s
       `/api/stream?since=0&epoch=${hello.data.epoch}`,
       replayAbort.signal,
     )
-    // The script's own brief step, plus derived brief.upserted events whenever its status changes.
-    const briefStatuses = () =>
-      replay.frames.flatMap((frame) =>
-        frame.type === 'brief.upserted'
-          ? [(frame.data as { data: { status: string } }).data.status]
-          : [],
+    type Task = { title: string; column: string; assignee: string | null }
+    const tasks = (from: typeof replay) =>
+      from.frames.flatMap(({ type, data }) =>
+        type === 'task.upserted' ? [(data as { data: Task }).data] : [],
       )
-    await vi.waitFor(() => expect(briefStatuses().at(-1)).toBe('done'), { timeout: 5000 })
-    const derived = briefStatuses().length - 1
-    // Room updates that follow an approval or a finished reply in the same observation (who is busy changed with it).
-    // The team room (PLAN 11.1b) is created once the agents are listed, and as every agent's room it also follows
-    // who is busy: its updates are counted on their own.
-    const isTeamRoom = (frame: (typeof replay.frames)[number]) =>
-      frame.type === 'room.upserted' &&
-      (frame.data as { data: { role?: string } }).data.role === 'team'
-    await vi.waitFor(() => expect(replay.frames.some(isTeamRoom)).toBe(true), { timeout: 5000 })
-    let afterApproval = false
-    let derivedRooms = 0
-    for (const frame of replay.frames) {
-      if (isTeamRoom(frame)) continue
-      if (frame.type?.startsWith('approval.') || frame.type === 'message.completed')
-        afterApproval = true
-      else if (frame.type === 'room.upserted') derivedRooms += afterApproval ? 1 : 0
-      else afterApproval = false
-    }
-    // The scenario's room routes with exchanges (11.11), so its messages bring job.upserted for its one job.
-    const jobFrames = replay.frames.filter((frame) => frame.type === 'job.upserted')
-    expect(
-      jobFrames.every(
-        (frame) =>
-          (frame.data as { data: { roomId: string } }).data.roomId === 'room-activity-feed',
-      ),
-    ).toBe(true)
-    // Code looks at the folder of an agent again when its step ended (RT.U4-2), at most once a second: how many that makes
-    // depends on the machine, so they are counted on their own.
-    const isFolder = (frame: (typeof replay.frames)[number]) => frame.type === 'code.folder.changed'
-    const base = createScenario(0).length + 4 + derived + derivedRooms + jobFrames.length
-    const totalNow = () =>
-      base + replay.frames.filter((frame) => isTeamRoom(frame) || isFolder(frame)).length
-    await vi.waitFor(() => expect(replay.seqs).toHaveLength(totalNow()), { timeout: 5000 })
-    const total = totalNow()
-    expect(replay.seqs).toEqual(Array.from({ length: total }, (_, index) => index + 1))
-    expect(
-      replay.frames
-        .filter(
-          (frame) =>
-            frame.id !== undefined &&
-            frame.type !== 'room.upserted' &&
-            frame.type !== 'job.upserted' &&
-            frame.type !== 'brief.upserted' &&
-            !isFolder(frame),
-        )
-        .map((frame) => frame.type),
-    ).toEqual(
-      createScenario(0)
-        .map((step) => step.kind)
-        .filter((kind) => kind !== 'room.upserted' && kind !== 'brief.upserted'),
+    // The three tasks end as they are told: one waits for the person's look, one for that one, and one asks.
+    const last = (title: string) => tasks(replay).findLast((task) => task.title === title)
+    await vi.waitFor(
+      () => {
+        expect(last('Add pagination to the activity feed')?.column).toBe('in_review')
+        expect(last('Review the pagination')?.column).toBe('planned')
+        expect(last('Publish the pagination notes')?.column).toBe('needs_you')
+      },
+      { timeout: 10_000 },
     )
-    const folders = replay.frames.filter(isFolder)
-    expect(folders.length).toBeGreaterThan(0)
-    const agentIds = ['lead', 'builder', 'reviewer', 'designer']
-    for (const { data } of folders)
-      expect(agentIds).toContain(
-        (data as { data: { folder: string } }).data.folder.split(':').at(-1),
-      )
-    expect(briefStatuses()[0]).toBe('running')
-    expect(stream.frames.some((frame) => frame.type === 'task.upserted')).toBe(true)
+    // Every event once and in order, from the first.
+    expect(replay.seqs).toEqual(replay.seqs.map((_, index) => index + 1))
+    expect(replay.frames.some(({ type }) => type === 'watch.frame')).toBe(true)
+    expect(tasks(stream).length).toBeGreaterThan(0)
     expect(replay.failure).toBeUndefined()
     expect(stream.failure).toBeUndefined()
     abort.abort()
     replayAbort.abort()
     await Promise.all([stream.done, replay.done])
     await Promise.all([server.close(), server.close()])
-    const restarted = await startServer(config, {
-      logger: false,
-      listen: async (app) => {
-        await app.ready()
-      },
-    })
+    const restarted = await startServer(config, options)
     await restarted.close()
   } finally {
     abort.abort()

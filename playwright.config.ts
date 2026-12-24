@@ -14,6 +14,11 @@ const baseURL = `http://127.0.0.1:${webPort}`
 const attemptsPort = String(Number(webPort) + 1)
 const attemptsURL = `http://127.0.0.1:${attemptsPort}`
 const attemptsSpec = /attempts\.spec\.ts$/
+// It also has the one agent that fake mode can still have on the made-up Hermes, `keeper`: the specs of pages that only such
+// an agent has run there, and single tests with the tag `@hermes` (RT.R7-8, until RT.R7-12).
+const hermesTag = /@hermes/
+const hermesSpec =
+  /e2e\/(?:advanced-config|agent-(?:channels-history|files|tabs)|bold-(?:add-agent|bot-screen|connections-(?:look-journey|remove)|hermes-updates|local-keys|model-per-chat|screens?|take-over|team|workspaces)|look-plugins|model-(?:picker|settings)|profile-import|profiles|routines|settings|sign-in|team|upload-progress|v2-move-from-hermes)\.spec\.ts$/
 // The spec of Score's own agents makes a provider and an agent, so it has a server of its own too: no count, list or
 // screenshot of another spec changes.
 const scoreAgentPort = String(Number(webPort) + 2)
@@ -48,6 +53,12 @@ const fakeCodingCli = resolve('apps/server/test/fixtures/coding/fake-cli.mjs')
 process.env.SCORE_E2E_HOME = runDir
 process.env.TMPDIR = scratch
 
+const oldHermes = {
+  ...devices['Desktop Chrome'],
+  baseURL: attemptsURL,
+  storageState: join(runDir, 'attempts-paired-state.json'),
+}
+
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/global-setup.ts',
@@ -69,6 +80,9 @@ export default defineConfig({
             testMatch: attemptsSpec,
             use: { ...devices['Desktop Chrome'], baseURL: attemptsURL },
           },
+          { name: 'old-hermes', testMatch: hermesSpec, use: oldHermes },
+          // The single tests of other specs, by their tag.
+          { name: 'old-hermes-tagged', grep: hermesTag, use: oldHermes },
           {
             name: 'score-agent',
             testMatch: scoreAgentSpec,
@@ -89,7 +103,15 @@ export default defineConfig({
     // `pnpm screenshots`) is excluded here.
     {
       name: 'chromium',
-      testIgnore: [attemptsSpec, scoreAgentSpec, providersSpec, samplesSpec, /e2e\/readme\//],
+      grepInvert: hermesTag,
+      testIgnore: [
+        attemptsSpec,
+        hermesSpec,
+        scoreAgentSpec,
+        providersSpec,
+        samplesSpec,
+        /e2e\/readme\//,
+      ],
       // Paired, as a person's browser is: an unpaired one gets no live events (RT.U1-30; e2e/global-setup.ts).
       use: { ...devices['Desktop Chrome'], storageState: join(runDir, 'paired-state.json') },
     },
@@ -142,13 +164,18 @@ export default defineConfig({
         },
         {
           // Build once (the first server builds); this one only serves.
-          command: `rm -rf ${attemptsHome}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'attempts.log')}`,
+          command: `rm -rf ${attemptsHome} ${join(runDir, 'attempts-paired.lock')} ${join(runDir, 'attempts-paired-session.json')} ${join(runDir, 'attempts-codex-home')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'attempts.log')}`,
           env: {
             SCORE_HOME: attemptsHome,
             TMPDIR: scratch,
             SCORE_MODE: 'fake',
             SCORE_KANBAN_ATTEMPTS: '1',
             SCORE_E2E_SEED_ATTEMPTS: '1',
+            SCORE_FAKE_HERMES: '1',
+            SCORE_CODING_FAKE_CLI: fakeCodingCli,
+            CODEX_HOME: join(runDir, 'attempts-codex-home'),
+            // This agent can't be rewound (PLAN 5.33: "Hide in Score only").
+            SCORE_FAKE_REWIND_SKIP: 'keeper:compressed',
             SCORE_SERVE_WEB: '1',
             SCORE_PORT: attemptsPort,
             SCORE_WEB_ORIGIN: attemptsURL,
@@ -179,6 +206,8 @@ export default defineConfig({
           command: `rm -rf ${providersHome} ${join(runDir, 'v2-providers-codex-home')}; node scripts/start.mjs 2>&1 | tee ${join(runDir, 'v2-providers.log')}`,
           env: {
             SCORE_HOME: providersHome,
+            // One agent on Hermes, which could read a key; Score's own work in a box and can't.
+            SCORE_FAKE_HERMES: '1',
             TMPDIR: scratch,
             SCORE_MODE: 'fake',
             SCORE_CODING_FAKE_CLI: fakeCodingCli,

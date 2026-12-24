@@ -36,7 +36,6 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
     'Notifications',
     'Look',
     'Remote access and security',
-    'Advanced',
     'System',
   ])
     await expect(nav.getByRole('button', { name: new RegExp(`^${label}`) })).toBeVisible()
@@ -55,14 +54,14 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
   await expect(jobs.locator('.usage-jobs-label')).toHaveText(
     Array.from({ length: 7 }, () => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/),
   )
-  await expect(page.locator('.usage-spend-name')).toHaveText([
+  const spend = page.getByRole('region', { name: 'Spend by agent' })
+  await expect(spend.locator('.usage-spend-name')).toHaveText([
     'builder',
     'designer',
     'reviewer',
     'lead',
   ])
   // 3.7.13 (owner): a long amount beside the longest bar stays inside the card ("$0.49 estimated" overflowed).
-  const spend = page.getByRole('region', { name: 'Spend by agent' })
   await spend
     .locator('.usage-spend-value')
     .first()

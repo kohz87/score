@@ -18,7 +18,7 @@ const within = (path, dir) => path === dir || path.startsWith(dir + sep)
 // Every extension TypeScript or Node can load as code: .ts, .tsx, .mts, .cts, .js, .jsx, .mjs, .cjs.
 const SOURCE = /\.[cm]?[jt]sx?$/
 
-function sources(dir, files = []) {
+export function sources(dir, files = []) {
   if (!existsSync(dir)) return files
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const child = join(dir, entry.name)
@@ -42,7 +42,7 @@ function namesOf(clause) {
  * Every module a file refers to (static imports, re-exports, import() and import types), and every way it loads
  * one that this check cannot read. `typeOnly` means the whole reference is erased: `import { type T }` is not.
  */
-function references(path) {
+export function references(path) {
   const file = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.ESNext, true)
   const found = []
   const unreadable = new Set()

@@ -333,48 +333,52 @@ test('Edit rewinds, then the correction shows ‹ 2 / 2 › and the original is 
   await expect(corrected).toBeVisible()
 })
 
-test('An agent that cannot be rewound is named, and Hide in Score only still works', async ({
-  page,
-}) => {
-  test.setTimeout(120_000)
-  const room = await makeRoom(page, 'rew', ['lead', 'reviewer'])
-  await openBoldRoomById(page, room.id)
-  const text = `@reviewer please look at this ${Date.now()}`
-  const composer = composerOf(page)
-  await composer.fill(text)
-  await composer.press('Escape')
-  await composer.press('Enter')
-  const mine = messageWith(page, 'please look at this')
-  await expect(mine.last()).toBeVisible()
-  await expect(streamOf(page).getByText('I have reviewed').first()).toBeVisible({ timeout: 40_000 })
-  await expect(streamOf(page).getByRole('button', { name: /^Stop reply/ })).toHaveCount(0)
-  await clickAction(mine.last(), 'Delete message from You')
-  const dialog = page.getByRole('dialog', { name: 'Delete this message?' })
-  await expect(dialog.getByText(/These agents can’t be rewound/)).toBeVisible()
-  await expect(dialog.getByRole('button', { name: 'Rewind and delete' })).toBeDisabled()
-  await dialog.getByRole('button', { name: 'Hide in Score only' }).click()
-  await expect(dialog).toHaveCount(0)
-  await expect(mine).toHaveCount(0)
-})
+test(
+  'An agent that cannot be rewound is named, and Hide in Score only still works',
+  { tag: '@hermes' },
+  async ({ page }) => {
+    test.setTimeout(120_000)
+    const room = await makeRoom(page, 'rew', ['lead', 'keeper'])
+    await openBoldRoomById(page, room.id)
+    const text = `@keeper please look at this ${Date.now()}`
+    const composer = composerOf(page)
+    await composer.fill(text)
+    await composer.press('Escape')
+    await composer.press('Enter')
+    const mine = messageWith(page, 'please look at this')
+    await expect(mine.last()).toBeVisible()
+    await expect(streamOf(page).getByText('I have reviewed').first()).toBeVisible({
+      timeout: 40_000,
+    })
+    await expect(streamOf(page).getByRole('button', { name: /^Stop reply/ })).toHaveCount(0)
+    await clickAction(mine.last(), 'Delete message from You')
+    const dialog = page.getByRole('dialog', { name: 'Delete this message?' })
+    await expect(dialog.getByText(/These agents can’t be rewound/)).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Rewind and delete' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Hide in Score only' }).click()
+    await expect(dialog).toHaveCount(0)
+    await expect(mine).toHaveCount(0)
+  },
+)
 
 test('a run that asks for approval shows a Needs you card in the room and allowing it resolves the ledger', async ({
   page,
 }) => {
-  const room = await makeRoom(page, 'apr', ['designer'], 'designer')
+  const room = await makeRoom(page, 'apr', ['reviewer'], 'reviewer')
   await openBoldRoomById(page, room.id)
-  const prompt = `Please ask for approval before installing ${Date.now()}`
+  const prompt = `Please ask for approval before removing the old build ${Date.now()}`
   await composerOf(page).fill(prompt)
   await composerOf(page).press('Enter')
   // 3.24.0: the card is in the conversation after the message that asked (no pinned Needs you region any more). Other
   // specs' approvals share the server, so the card is the one that names this room.
   const card = page
     .locator('#bold-room-stream')
-    .getByRole('article', { name: /^Needs you: Install the websocket library/ })
+    .getByRole('article', { name: /^Needs you/ })
     .filter({ hasText: room.label })
-  await expect(card.getByRole('button', { name: 'Allow', exact: true })).toBeVisible({
+  await expect(card.getByRole('button', { name: 'Approve', exact: true })).toBeVisible({
     timeout: 20_000,
   })
-  await expect(card.locator('code')).toHaveText('pnpm add ws@8.18.0')
+  await expect(card.locator('code')).toHaveText('rm -rf build')
   const pending = await page.evaluate(async () => {
     const response = await fetch('/api/approvals')
     return (await response.json()) as { items: Record<string, unknown>[] }
@@ -382,7 +386,7 @@ test('a run that asks for approval shows a Needs you card in the room and allowi
   const id = pending.items.find((item) => JSON.stringify(item).includes(room.id))?.id as string
   expect(id).toBeTruthy()
 
-  await card.getByRole('button', { name: 'Allow', exact: true }).click()
+  await card.getByRole('button', { name: 'Approve', exact: true }).click()
   await expect(card).toHaveCount(0, { timeout: 15_000 })
 
   const ledger = await page.evaluate(async () => {

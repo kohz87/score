@@ -10,7 +10,12 @@ import {
   type TaskSummary,
 } from '@score/contract'
 import { z } from 'zod'
-import type { RewindSkipReason, CompactFailureReason, SessionSize } from '@score/contract'
+import type {
+  AgentSummary,
+  RewindSkipReason,
+  CompactFailureReason,
+  SessionSize,
+} from '@score/contract'
 import type { RewindBroker } from './bridge/rewind-broker.ts'
 import type { ScoreDb } from '../db/index.ts'
 import type { ServerPort } from '../engines/port.ts'
@@ -148,6 +153,8 @@ export interface HermesPortDeps {
    * nothing and delivers no Stop: whose runs those handles name can't be told. Evaluated at every recovery.
    */
   frozen?: () => string | null
+  /** The made-up port only: these agents instead of the example team, and no script. */
+  fakeAgents?: readonly AgentSummary[]
 }
 
 export type BotTakeResult =

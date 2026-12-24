@@ -9,8 +9,10 @@ test.use({ reducedMotion: 'reduce' })
 const heights = (rows: Locator) =>
   rows.evaluateAll((tiles) => tiles.map((tile) => Math.round(tile.getBoundingClientRect().height)))
 
+// The page of an agent on Hermes: it has the tiles these faults were on.
+const onHermes = { tag: '@hermes' }
 async function openAgent(page: Page) {
-  await page.goto('/b/agents/builder')
+  await page.goto('/b/agents/keeper')
   await expect(page.getByRole('button', { name: 'Change where it works' })).toBeVisible()
   await expect(page.getByText(/^(Loading|Reading)/)).toHaveCount(0, { timeout: 15_000 })
 }
@@ -19,9 +21,9 @@ for (const scheme of ['dark', 'light'] as const)
   test.describe(scheme, () => {
     test.use({ colorScheme: scheme })
 
-    test('the agent page: every control on a tile has a surface of its own, on the edge of the words above it', async ({
-      page,
-    }) => {
+    const surfaces =
+      'the agent page: every control on a tile has a surface of its own, on the edge of the words above it'
+    test(surfaces, onHermes, async ({ page }) => {
       await pair(page)
       await page.setViewportSize({ width: 1440, height: 1000 })
       await openAgent(page)
@@ -49,9 +51,9 @@ for (const scheme of ['dark', 'light'] as const)
     })
   })
 
-test('the agent page: the tiles of a row are equally high, and the two Tools columns end together', async ({
-  page,
-}) => {
+const rows =
+  'the agent page: the tiles of a row are equally high, and the two Tools columns end together'
+test(rows, onHermes, async ({ page }) => {
   await pair(page)
   await page.setViewportSize({ width: 1440, height: 1000 })
   await openAgent(page)
@@ -126,9 +128,9 @@ test.describe('phone', () => {
     expect(slider.width).toBeGreaterThanOrEqual(100)
   })
 
-  test('the agent page’s head: look and name on one line, the state over the width that is left', async ({
-    page,
-  }) => {
+  const head =
+    'the agent page’s head: look and name on one line, the state over the width that is left'
+  test(head, onHermes, async ({ page }) => {
     await pair(page)
     await openAgent(page)
     const head = page.locator('.bold-agent-head')

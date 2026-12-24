@@ -229,9 +229,9 @@ const barLines = (page: Page) =>
 
 // Only at 1440 is the panel beside the chat; at the others the column and a panel wide enough for its tabs don't both fit.
 for (const width of [1000, 1040, 1200, 1440]) {
-  test(`${width}px: the line under the message box is one line, with long names and a high context`, async ({
-    page,
-  }) => {
+  const oneLine = `${width}px: the line under the message box is one line, with long names and a high context`
+  // Only an agent on Hermes, or of a coding program, has an effort to set in a chat.
+  test(oneLine, { tag: '@hermes' }, async ({ page }) => {
     await page.route('**/api/agents/*/sessions/*/context', (route) =>
       route.fulfill({
         json: {
@@ -249,7 +249,7 @@ for (const width of [1000, 1040, 1200, 1440]) {
     )
     await pair(page)
     // A job gives the line its subagents choice; `/effort` its tag.
-    const room = await makeTeam(page, `OneLine${width}`)
+    const room = await makeTeam(page, `OneLine${width}`, ['keeper', 'builder', 'reviewer'])
     const started = await page.request.post(`/api/rooms/${room.id}/jobs`, {
       headers: { 'x-score-client': 'web', 'Idempotency-Key': `one-line-${room.id}` },
       data: { title: 'A job with a rather long title for the line' },

@@ -1,5 +1,6 @@
 import type { RepeatingJob, TaskSummary } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { SCENES } from '../../src/fake/story-replies.ts'
 import { newChat, newHome, rowsOf, start, stop, until, type Joined } from './join-helpers.ts'
 import { addWorker, decide, waitingCard } from './tools-join-helpers.ts'
 
@@ -13,7 +14,7 @@ const taskList = async ({ api }: Joined) =>
     (await api<{ columns: Record<string, TaskSummary[]> }>('GET', '/api/tasks')).columns,
   )
     .flat()
-    .filter(({ by }) => by === 'score')
+    .filter(({ by, title }) => by === 'score' && !SCENES.some((scene) => scene.title === title))
 const stateOf = (joined: Joined, id: string) =>
   rowsOf(joined, 'SELECT status, note, run_id FROM score_tasks WHERE id = ?', id)[0]!
 const begin = ({ api }: Joined, id: string) =>
@@ -35,7 +36,9 @@ test('the made-up work: a missed job is shown and not run, the next task follows
     { title: 'Weekly link check', agentId: 'tester', lastFire: null },
     { title: 'Morning summary', agentId: 'writer', lastFire: { outcome: 'missed', jobId: null } },
   ])
-  expect(rowsOf(joined, "SELECT 1 FROM runs WHERE runtime = 'score'")).toEqual([])
+  expect(
+    rowsOf(joined, "SELECT 1 FROM runs WHERE runtime = 'score' AND id NOT LIKE 'seed_%'"),
+  ).toEqual([])
 
   const [draft, check] = [named('Draft the release notes').id, named('Check the release notes').id]
   await begin(joined, check)

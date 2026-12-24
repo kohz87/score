@@ -21,7 +21,7 @@ test('settings shows providers and connections and the command to run for a sign
     models.locator('[data-provider-status="needs_signin"]').getByText('Session expired'),
   ).toBeVisible()
   // The bold card names the agents on the demo provider in words (never by colour alone).
-  await expect(models.getByText('lead, builder, reviewer, designer')).toBeVisible()
+  await expect(models.getByText('keeper')).toBeVisible()
 
   // Connecting needs a paired browser, so the request is stubbed; the UI contract is what is checked.
   await page.route('**/api/settings/providers/anthropic/connect', (route) =>

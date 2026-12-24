@@ -27,6 +27,7 @@ export abstract class FakePortState {
   readonly mode = 'fake'
   protected readonly db: HermesPortDeps['db']
   protected readonly frozen: HermesPortDeps['frozen']
+  private readonly only: HermesPortDeps['fakeAgents']
   protected readonly scheduler: Scheduler
   protected readonly onError: (error: unknown) => void
   protected readonly timers = new Set<unknown>()
@@ -84,6 +85,7 @@ export abstract class FakePortState {
       throw new Error('Fake speed must be positive and finite')
     this.db = deps.db
     this.frozen = deps.frozen
+    this.only = deps.fakeAgents
     this.scheduler = deps.scheduler ?? realScheduler
     this.onError = deps.onError ?? ((error) => console.error('Fake observation failed', error))
     this.resetState()
@@ -96,7 +98,7 @@ export abstract class FakePortState {
 
   protected resetState(): void {
     this.workspaces.dispose()
-    this.agents = new Map(exampleAgents().map((agent) => [agent.id, agent]))
+    this.agents = new Map((this.only ?? exampleAgents()).map((agent) => [agent.id, agent]))
     this.files.clear()
     for (const agent of this.agents.values()) {
       this.files.set(`${agent.id}/SOUL.md`, `# ${agent.id}\n\nI am ${agent.id}. ${agent.role}.\n`)
@@ -179,7 +181,7 @@ export abstract class FakePortState {
     this.sessionId = randomUUID()
     this.sink = sink
     this.loop = 0
-    this.scheduleScenario()
+    if (!this.only) this.scheduleScenario()
   }
 
   protected scheduleScenario(): void {
@@ -227,7 +229,7 @@ export abstract class FakePortState {
   }
 
   status(): ReturnType<HermesPort['status']> {
-    return fakeStatus()
+    return fakeStatus([...this.agents.keys()])
   }
 
   protected agentOrThrow(agentId: string): AgentSummary {

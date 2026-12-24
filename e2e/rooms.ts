@@ -20,10 +20,10 @@ export async function makeRoom(
   return { ...room, label: `#${name}` }
 }
 
-export async function say(page: Page, roomId: string, text: string) {
+export async function say(page: Page, roomId: string, text: string, to = 'lead') {
   const response = await page.request.post(`/api/rooms/${roomId}/messages`, {
     headers: web,
-    data: { text, to: ['lead'] },
+    data: { text, to: [to] },
   })
   expect(response.ok()).toBe(true)
 }

@@ -4,7 +4,7 @@ import type { HermesPort } from '../port.ts'
 import { clean, cleanItem, cleanSkill } from '../live/copy-safe.ts'
 
 // Three made-up agents to copy from Hermes (RT.R7-2), for fake mode and the tests of the move: `lead` has something of everything,
-// `builder` signs in with ChatGPT, `designer` was never changed. Their texts go through the same cleaning as real ones.
+// `builder` signs in with ChatGPT, `designer` was never changed. `keeper`, the one that fake mode has on Hermes, is as `lead`. Their texts go through the same cleaning as real ones.
 
 type Found = { [K in keyof HermesSource]: Awaited<ReturnType<HermesSource[K]>> }
 
@@ -160,7 +160,11 @@ const designer: Found = {
     gateway: 'unknown',
   },
 }
-const agents = new Map<string, Found>(Object.entries({ lead, builder, designer }))
+const keeper: Found = {
+  ...lead,
+  tasks: lead.tasks.map((one) => (one.assignee === 'lead' ? { ...one, assignee: 'keeper' } : one)),
+}
+const agents = new Map<string, Found>(Object.entries({ lead, builder, designer, keeper }))
 
 /** The jobs of the fake port as the copy reads them, for moving one by hand in fake mode. */
 export const jobsOfPort = (port: Pick<HermesPort, 'listRoutines'>): Pick<HermesSource, 'jobs'> => ({

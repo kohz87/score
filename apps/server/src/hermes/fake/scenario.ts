@@ -5,7 +5,8 @@ import { createMainScenarioSteps } from './scenario-main-steps.ts'
 import { createReviewScenarioSteps } from './scenario-review-steps.ts'
 import type { ScenarioStep } from './scenario-types.ts'
 
-export { exampleAgents, exampleRun, fakeStatus, scenarioDuration } from './scenario-fixtures.ts'
+export { exampleAgents } from '../../fake/example-agents.ts'
+export { exampleRun, fakeStatus, scenarioDuration } from './scenario-fixtures.ts'
 export type { ScenarioStep } from './scenario-types.ts'
 
 export function createScenario(startedAt: number, loop = 0): ScenarioStep[] {

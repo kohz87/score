@@ -9,12 +9,17 @@ import { test } from '@playwright/test'
 //  - 'roster': the team. model-picker.spec.ts adds an agent for a moment; reports.spec.ts and team.spec.ts count agents.
 //  - 'builder-questions': builder's pending questions show in every one of its chats, so two question tests at once
 //    see each other's cards (bold-agent-questions.spec.ts).
+//  - 'keeper-chat': the one private room of keeper, the agent on the made-up Hermes. A question of one test there took the
+//    context details of another away while it compacted (bold-room-admin.spec.ts, bold-agent-questions.spec.ts).
+//  - 'keeper-place': where keeper works. While bold-workspace.spec.ts or bold-team.spec.ts has it in Docker, it takes no
+//    folder (bold-workspaces.spec.ts).
 //  - 'score-password': the one security password of the server of Score's own agents. Two tests that set it for the first
 //    time at once are refused, as two people would be (score-worker.ts).
 // A directory is the lock (mkdir is atomic across processes); one left by a crashed worker is taken over after a
 // minute. Always take 'roster' before 'model-lists'.
 const STALE_MS = 60_000
-export type LockName = 'model-lists' | 'roster' | 'builder-questions' | 'score-password'
+export type LockName =
+  'model-lists' | 'roster' | 'builder-questions' | 'keeper-chat' | 'keeper-place' | 'score-password'
 
 /** Waits for the lock and returns the function that releases it. */
 export async function acquireLock(name: LockName): Promise<() => void> {
@@ -59,14 +64,18 @@ export async function withLock<T>(name: LockName, work: () => Promise<T>): Promi
   }
 }
 
-/** For a whole spec file that only reads the team: each test runs while no spec is adding an agent. */
-export function holdLockPerTest(name: LockName): void {
+/**
+ * For a whole spec file that only reads the team: each test runs while no spec is adding an agent. With a tag, only for the
+ * tests that have it.
+ */
+export function holdLockPerTest(name: LockName, tag?: string): void {
   let release: (() => void) | undefined
   // Waiting for the lock is not the test's own time: without this, one test that hung with the lock held made the next
   // ones run out before they began, and a wait cut short that way could still take the lock and never give it back.
   // `acquireLock` ends its own wait after two minutes.
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, info) => {
+    if (tag && !info.tags.includes(tag)) return
     const own = info.timeout
     const from = Date.now()
     info.setTimeout(own + 130_000)

@@ -1,10 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
+import { keeperWorks } from './left-agents.ts'
 import { pair } from './pair.ts'
 import { chooseMore } from './shell.ts'
 
 /** The step list shows the five newest; older steps are behind "Full history" in the ⋯ menu. */
 async function fullHistory(page: Page) {
-  const steps = page.getByRole('region', { name: 'What builder did' })
+  const steps = page.getByRole('region', { name: 'What keeper did' })
   await steps.getByRole('listitem').first().waitFor()
   await chooseMore(page, 'Full history')
 }
@@ -29,33 +30,35 @@ for (const size of sizes) {
     test(`the old Watch address opens the screen page and keeps its query (${size.name})`, async ({
       page,
     }) => {
-      await page.goto('/b/watch/builder?x=1')
-      await expect(page).toHaveURL(/\/b\/screen\/builder\?x=1$/)
-      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
-      await page.goto('/watch/builder')
-      await expect(page).toHaveURL(/\/b\/screen\/builder$/)
+      await page.goto('/b/watch/keeper?x=1')
+      await expect(page).toHaveURL(/\/b\/screen\/keeper\?x=1$/)
+      await expect(page.getByRole('heading', { name: 'keeper’s desktop' })).toBeVisible()
+      await page.goto('/watch/keeper')
+      await expect(page).toHaveURL(/\/b\/screen\/keeper$/)
     })
 
     test(`scrub, jump to a step, swap a small frame in, then go live (${size.name})`, async ({
       page,
     }) => {
-      await page.goto('/b/screen/builder')
-      await expect(page.getByRole('heading', { name: 'builder’s desktop' })).toBeVisible()
+      await keeperWorks(page, 'Tidy the activity feed')
+      await page.goto('/b/screen/keeper')
+      await expect(page.getByRole('heading', { name: 'keeper’s desktop' })).toBeVisible()
       // Never a remote desktop: nothing on the page types into the agent.
       await expect(page.locator('input:not([type="range"]), textarea')).toHaveCount(0)
       await expect(page.getByText('Watching · read-only')).toBeVisible()
       await expect(page.getByRole('button', { name: 'Back to live', pressed: true })).toBeVisible()
       // One desktop: the live picture, and no recorded window beside it.
-      await expect(page.getByAltText('builder’s screen, live')).toBeVisible()
+      await expect(page.getByAltText('keeper’s screen, live')).toBeVisible()
       await expect(page.getByRole('group', { name: 'Terminal' })).toHaveCount(0)
 
       await fullHistory(page)
       await page
-        .getByRole('region', { name: 'What builder did' })
-        .getByRole('button', { name: /Opened the activity feed/ })
+        .getByRole('region', { name: 'What keeper did' })
+        .getByRole('button', { name: /Edited src/ })
+        .last()
         .click()
       await expect(page.getByText(/^replay · step \d+ of \d+$/)).toBeVisible()
-      await expect(page.getByAltText('builder’s screen, live')).toHaveCount(0)
+      await expect(page.getByAltText('keeper’s screen, live')).toHaveCount(0)
       // The group has no box of its own: its windows stand on the desktop.
       await expect(
         page.getByRole('group', { name: 'Other windows' }).getByRole('button').first(),
@@ -67,10 +70,11 @@ for (const size of sizes) {
       await slider.press('Home')
       await expect(page.getByText(/^replay · step 1 of \d+$/)).toBeVisible()
       await slider.press('End')
-      await expect(page.getByAltText('builder’s screen, live')).toBeVisible()
+      await expect(page.getByAltText('keeper’s screen, live')).toBeVisible()
       await page
-        .getByRole('region', { name: 'What builder did' })
-        .getByRole('button', { name: /Opened the activity feed/ })
+        .getByRole('region', { name: 'What keeper did' })
+        .getByRole('button', { name: /Edited src/ })
+        .last()
         .click()
 
       const small = page.getByRole('group', { name: 'Other windows' }).getByRole('button').first()
@@ -90,22 +94,22 @@ for (const size of sizes) {
     test(`pause, copy the resume command and open another screen (${size.name})`, async ({
       page,
     }) => {
-      await page.goto('/b/screen/builder')
-      await chooseMore(page, 'Pause builder')
-      await chooseMore(page, 'Resume builder')
+      await page.goto('/b/screen/keeper')
+      await chooseMore(page, 'Pause keeper')
+      await chooseMore(page, 'Resume keeper')
       await page.getByRole('button', { name: 'More actions' }).click()
-      await expect(page.getByRole('menuitem', { name: 'Pause builder' })).toBeVisible()
+      await expect(page.getByRole('menuitem', { name: 'Pause keeper' })).toBeVisible()
       await page.keyboard.press('Escape')
 
       await chooseMore(page, /Copy the command to continue/)
-      await expect(page.getByRole('status').filter({ hasText: 'hermes -p builder' })).toBeVisible()
+      await expect(page.getByRole('status').filter({ hasText: 'hermes -p keeper' })).toBeVisible()
 
       await page.getByRole('button', { name: 'More actions' }).click()
       await page
         .getByRole('menuitem', { name: /’s desktop$/ })
         .first()
         .click()
-      await expect(page).toHaveURL(/\/b\/screen\/(?!builder$)[^/]+$/)
+      await expect(page).toHaveURL(/\/b\/screen\/(?!keeper$)[^/]+$/)
     })
   })
 }

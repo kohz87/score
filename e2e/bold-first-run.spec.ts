@@ -77,7 +77,7 @@ async function firstRunFlow(page: Page, origin: string, pairingToken: string) {
   await expect(
     page.getByRole('heading', { name: 'Run a team of agents from one room.' }),
   ).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Hermes found' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Where agents get their models' })).toBeVisible()
 
   const members = page.getByRole('list', { name: 'Team members' })
   await expect(members.getByRole('listitem')).toHaveCount(4)
@@ -199,7 +199,9 @@ for (const [index, size] of [
       const recipes = page.getByRole('heading', { name: 'Workflows', level: 2 })
       await expect(recipes).toBeVisible()
       // First run is the room's page: it does not sit over or inside Recipes.
-      await expect(page.getByRole('heading', { name: 'Hermes found' })).toHaveCount(0)
+      await expect(
+        page.getByRole('heading', { name: 'Where agents get their models' }),
+      ).toHaveCount(0)
       await expect(page.getByRole('heading', { name: 'Who’s on the team?' })).toHaveCount(0)
       await page.screenshot({ path: `test-results/recipes-${size.name}.png` })
       await page.goto(`${origin}/b`)
@@ -207,7 +209,9 @@ for (const [index, size] of [
       await expect(
         page.getByRole('heading', { name: 'Run a team of agents from one room.' }),
       ).toBeVisible()
-      await expect(page.getByRole('heading', { name: 'Hermes found' })).toBeVisible()
+      await expect(
+        page.getByRole('heading', { name: 'Where agents get their models' }),
+      ).toBeVisible()
     })
   })
 }

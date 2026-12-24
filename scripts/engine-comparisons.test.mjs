@@ -98,7 +98,8 @@ const LOOKUPS = {
 const PORT = /\b(?:HermesPort|createHermesPort|FakePort|LivePort)\b/
 const PORTS = {
   'app.ts': 'makes the raw port when a caller hands in none, and guards it at once',
-  'start-server.ts': 'makes the raw port, hands it to the guard and to the lifecycle',
+  'start-server-fake.ts':
+    'makes the raw port of live mode, or the one of fake mode; start-server.ts guards it',
   'app-options.ts': 'the port a caller hands to buildApp, which guards it',
   'app-route-port.ts': 'the directory layer, over the guarded port',
   'domain/approval-outbox.ts': 'takes a port and guards it at once',

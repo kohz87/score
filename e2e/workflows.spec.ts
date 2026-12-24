@@ -81,7 +81,7 @@ test('build a workflow with a gate and a branch in the editor, save it, run it, 
   await node(page, 'step1').click()
   const inspector = page.getByRole('complementary', { name: 'Selected step' })
   await inspector.getByLabel('Title').fill('Draft')
-  await inspector.getByLabel('Agent').selectOption({ label: 'builder' })
+  await inspector.getByLabel('Agent').selectOption({ label: 'builder · Score' })
   const instruction = inspector.getByRole('combobox', { name: 'Instruction' })
   await instruction.fill('Write the release notes about {{')
   const options = page.getByRole('listbox', { name: /Values for Instruction/ })
@@ -237,9 +237,10 @@ test('a failing step is routed to a repair step, and the run still reaches its e
   await expect(page.locator('.orch-edge-label', { hasText: 'if it fails' })).toBeVisible()
 })
 
-test('an attempt that is not confirmed ended is abandoned, the step is retried, and the run says both what it did and what the graph did', async ({
-  page,
-}) => {
+const abandoned =
+  'an attempt that is not confirmed ended is abandoned, the step is retried, and the run says both what it did and what the graph did'
+// Only a run of Hermes can end without Score knowing it; one of Score's own has ended for sure.
+test(abandoned, { tag: '@hermes' }, async ({ page }) => {
   test.setTimeout(150_000)
   await pair(page)
   const name = uniqueRecipeName('Flaky step')
@@ -251,7 +252,7 @@ test('an attempt that is not confirmed ended is abandoned, the step is retried, 
         id: 'flaky',
         kind: 'agent',
         label: 'Flaky step',
-        agentId: 'builder',
+        agentId: 'keeper',
         instruction: '[fake:lose:1] Do the thing',
         retries: 1,
         onFailure: 'fail_run',

@@ -254,7 +254,8 @@ test('third gate 3: a background in the agent’s own colour doesn’t erase a b
   )
   // The list orders chats by activity: the lead's row may sit below the fold.
   await glyph.scrollIntoViewIfNeeded()
-  const result = await painted(page, glyph, { middle: 0.6 })
+  // A face that waits for the person has large eyes: closer in there is hardly more than their white.
+  const result = await painted(page, glyph, { middle: 0.7 })
   expect(result.ratio).toBeGreaterThanOrEqual(3)
   // The white eyes alone could pass the ratio: the body must sit on Score's plate, not on the theme's colour.
   const transparent = 'rgba(0, 0, 0, 0)'

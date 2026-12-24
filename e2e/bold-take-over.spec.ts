@@ -1,9 +1,9 @@
 import { expect, test, type Browser, type Page } from '@playwright/test'
 import { E2E_SECURITY_PASSWORD, pair } from './pair.ts'
 
-// 3.17.0: taking over builder's screen against the fake adapter (one takeover per desktop, so the sizes run in turn).
+// 3.17.0: taking over keeper's screen against the fake adapter (one takeover per desktop, so the sizes run in turn).
 // Control belongs to a paired browser session, and every spec shares one session cookie (pair.ts): another spec's page on
-// builder's screen then sees this control as its own and hands it back when that page closes. So each test takes control
+// keeper's screen then sees this control as its own and hands it back when that page closes. So each test takes control
 // in a browser session of its own, paired through a link the shared session mints.
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce' })
@@ -35,23 +35,23 @@ async function ownSession(shared: Page, browser: Browser, baseURL: string | unde
 async function takeOver(page: Page) {
   // Setting the password unlocked this session; lock it so the card asks for the password.
   await page.request.post('/api/session/security/lock', { headers: web })
-  await page.goto('/b/screen/builder')
+  await page.goto('/b/screen/keeper')
   await expect(page.getByText('Watching · read-only')).toBeVisible()
   await page.getByRole('button', { name: 'Take over' }).click()
-  const confirm = page.getByRole('form', { name: 'Take over builder’s desktop?' })
+  const confirm = page.getByRole('form', { name: 'Take over keeper’s desktop?' })
   await expect(confirm).toHaveAttribute('data-protected', 'block')
   await confirm.getByLabel('Security password').fill('not it')
   await confirm.getByRole('button', { name: 'Take over' }).click()
   await expect(confirm.getByRole('alert')).toHaveText('That is not the security password.')
   await confirm.getByLabel('Security password').fill(E2E_SECURITY_PASSWORD)
   await confirm.getByRole('button', { name: 'Take over' }).click()
-  const screen = page.getByRole('application', { name: 'builder’s desktop: you have control' })
+  const screen = page.getByRole('application', { name: 'keeper’s desktop: you have control' })
   await expect(screen).toBeVisible()
   await expect(page.locator('.bold-to-pill')).toHaveText('You have control')
   return screen
 }
 
-/** A failed test must not leave builder's screen held: the next test would be told it is busy. */
+/** A failed test must not leave keeper's screen held: the next test would be told it is busy. */
 async function handBackIfHeld(page: Page) {
   await page
     .getByRole('button', { name: 'Give back control' })
@@ -80,7 +80,7 @@ for (const viewport of [
       await page.keyboard.type('hello')
       await accepted
       await expect(screen).toBeVisible()
-      await expect(page.getByText(/builder waits until you give it back/)).toBeVisible()
+      await expect(page.getByText(/keeper waits until you give it back/)).toBeVisible()
 
       if (viewport.width < 600) {
         const overflow = await page.evaluate(
@@ -111,7 +111,7 @@ test('a second browser sees "Someone else took over" while the first holds it', 
   try {
     await page.setViewportSize({ width: 1440, height: 900 })
     await takeOver(page)
-    await other.page.goto('/b/screen/builder')
+    await other.page.goto('/b/screen/keeper')
     await expect(other.page.getByText('Someone else took over in the Hermes app')).toBeVisible()
     await expect(other.page.getByRole('application')).toHaveCount(0)
     await page.getByRole('button', { name: 'Give back control' }).click()

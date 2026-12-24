@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { mkdtempSync, existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
 // 3.20.0: Settings › Workspaces (shared folders, agents assigned), the room menu's workspace, and the agent page's
@@ -16,6 +17,8 @@ async function open(page: Page, url: string) {
   await page.goto(url)
   await expect(page.locator('[data-ui="bold"]').first()).toBeVisible({ timeout: 20_000 })
 }
+
+holdLockPerTest('keeper-place')
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -46,18 +49,18 @@ for (const viewport of [
 
     // Tick an agent; a Hermes agent can then take the workspace as its folder.
     await card.getByRole('button', { name: `Change ${name}` }).click()
-    const lead = card.getByRole('button', { name: 'lead', exact: true })
+    const lead = card.getByRole('button', { name: 'keeper', exact: true })
     await lead.click()
     await expect(lead).toHaveAttribute('aria-pressed', 'true')
-    await card.getByRole('button', { name: /Use as lead.s folder/ }).click()
-    await expect(card.getByText('lead’s folder')).toBeVisible()
+    await card.getByRole('button', { name: /Use as keeper.s folder/ }).click()
+    await expect(card.getByText('keeper’s folder')).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       viewport.width,
     )
 
     // The agent page no longer shows or changes the folder (the chat shows it; decision 180).
-    await open(page, '/b/agents/lead')
-    await expect(page.getByRole('heading', { name: 'lead', level: 1 })).toBeVisible()
+    await open(page, '/b/agents/keeper')
+    await expect(page.getByRole('heading', { name: 'keeper', level: 1 })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Set folder' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Workspace', level: 3 })).toHaveCount(0)
 

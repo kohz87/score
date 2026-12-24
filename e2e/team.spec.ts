@@ -9,12 +9,12 @@ test('team list opens an agent profile with its cards and a style popover', asyn
   await pair(page)
   await page.goto('/b/agents')
   await expect(page.getByRole('heading', { name: 'Agents', level: 1 })).toBeVisible()
-  await expect(page.locator('.bold-agentcard')).toHaveCount(4)
-  await expect(page.getByRole('link', { name: 'builder', exact: true })).toBeVisible()
+  await expect(page.locator('.bold-agentcard')).toHaveCount(5)
+  await expect(page.getByRole('link', { name: 'keeper', exact: true })).toBeVisible()
 
-  await page.getByRole('link', { name: 'builder', exact: true }).first().click()
-  await expect(page).toHaveURL('/b/agents/builder')
-  await expect(page.getByRole('heading', { name: 'builder', level: 1 })).toBeVisible()
+  await page.getByRole('link', { name: 'keeper', exact: true }).first().click()
+  await expect(page).toHaveURL('/b/agents/keeper')
+  await expect(page.getByRole('heading', { name: 'keeper', level: 1 })).toBeVisible()
   // The personality file and the skills sit on the page (Skills open from Memory and skills).
   await expect(page.getByRole('heading', { name: 'Profile', level: 2 })).toBeVisible()
   await expect(page.getByRole('textbox', { name: 'SOUL.md contents' })).toBeVisible()
@@ -25,11 +25,11 @@ test('team list opens an agent profile with its cards and a style popover', asyn
 
   // Saving needs a paired browser, so the request is stubbed; the UI contract is what is checked.
   let body: unknown
-  await page.route('**/api/agents/builder/style', async (route) => {
+  await page.route('**/api/agents/keeper/style', async (route) => {
     body = route.request().postDataJSON()
     const agents = await (await page.request.get('/api/agents')).json()
-    const builder = agents.items.find((item: { id: string }) => item.id === 'builder')
-    await route.fulfill({ json: { ...builder, style: body } })
+    const keeper = agents.items.find((item: { id: string }) => item.id === 'keeper')
+    await route.fulfill({ json: { ...keeper, style: body } })
   })
   await page.getByRole('button', { name: 'More actions' }).click()
   await page.getByRole('menuitem', { name: 'Change name, role and look' }).click()

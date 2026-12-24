@@ -75,3 +75,25 @@ export function scrollToTarget(id: string): void {
   const target = HASH_TARGETS[id]
   if (target) scrollToId(target.section)
 }
+
+const SETTLES_MS = 5000
+const TAKES_OVER = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+
+/**
+ * Scrolls to where a link points, and again when what stands above it loads later and grows: the page may still be too
+ * short to scroll at all. It leaves the page alone as soon as the person does something, and after a few seconds.
+ */
+export function goToTarget(id: string): () => void {
+  const timers = [window.setTimeout(() => scrollToTarget(id), 0)]
+  if (typeof ResizeObserver === 'undefined') return () => window.clearTimeout(timers[0])
+  const observer = new ResizeObserver(() => scrollToTarget(id))
+  const stop = () => {
+    observer.disconnect()
+    timers.forEach((timer) => window.clearTimeout(timer))
+    for (const name of TAKES_OVER) window.removeEventListener(name, stop, true)
+  }
+  observer.observe(document.body)
+  for (const name of TAKES_OVER) window.addEventListener(name, stop, true)
+  timers.push(window.setTimeout(stop, SETTLES_MS))
+  return stop
+}

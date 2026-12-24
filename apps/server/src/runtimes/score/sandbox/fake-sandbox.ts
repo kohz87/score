@@ -108,11 +108,20 @@ function written(answer: FileAnswer, word: string): Buffer {
   return Buffer.concat([Buffer.from(line), content])
 }
 
+/** What the example team runs in its project. */
+const PROJECT: Readonly<Record<string, string>> = {
+  'pnpm test': '3 checks passed',
+  'pnpm lint': '3 checks passed',
+  'git status': 'On branch main\nnothing to commit, working tree clean',
+}
+
 const top = (files: Files) => [...new Set([...files.keys()].map((path) => path.split('/')[0]!))]
 
 function runCommand(files: Files, command: string): { code: number; text: string } {
   const [name, ...words] = command.trim().split(/\s+/)
   const target = words.at(-1) ?? ''
+  const answer = PROJECT[command.trim()]
+  if (answer !== undefined) return { code: 0, text: `${answer}\n` }
   if (command === 'ls') return { code: 0, text: `${top(files).sort().join('\n')}\n` }
   if (name === 'echo') return { code: 0, text: `${words.join(' ')}\n` }
   if (name === 'cat') {

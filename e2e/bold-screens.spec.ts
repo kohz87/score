@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { pair } from './pair.ts'
 import { goTo } from './shell.ts'
 
-// 3.18.0: the Screens page against the fake adapter (builder's Bot Desktop runs there).
+// 3.18.0: the Screens page against the fake adapter (keeper's Bot Desktop runs there).
 test.use({ reducedMotion: 'reduce' })
 
 const sizes = [
@@ -25,10 +25,10 @@ for (const size of sizes) {
     expect(overflow).toBe(false)
 
     // The whole card opens the screen; taking over is asked for there.
-    await page.getByRole('link', { name: /^builder, live\. Open screen$/ }).click()
-    await expect(page).toHaveURL(/\/b\/screen\/builder$/)
+    await page.getByRole('link', { name: /^keeper, live\. Open screen$/ }).click()
+    await expect(page).toHaveURL(/\/b\/screen\/keeper$/)
     if (size.width < 600) return
     await page.getByRole('button', { name: 'Take over' }).click()
-    await expect(page.getByRole('form', { name: 'Take over builder’s desktop?' })).toBeVisible()
+    await expect(page.getByRole('form', { name: 'Take over keeper’s desktop?' })).toBeVisible()
   })
 }

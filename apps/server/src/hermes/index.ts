@@ -1,9 +1,7 @@
 export { seedFakeAttempts } from './fake/attempts-seed.ts'
-export { seedFake } from './fake/team-seed.ts'
-export { seedDemo } from './fake/samples/seed-work-samples.ts'
-export { createCodeSample, fakeCode } from './fake/samples/code/seed.ts'
 import { ProfileNameSchema } from '@score/contract'
 import type { Config } from '../config.ts'
+import { extraFakeAgents } from './fake/extra-agent.ts'
 import { FakePort } from './fake/fake-port.ts'
 import { LivePort } from './live/live-port.ts'
 import type { HermesSource } from '../domain/hermes-copy/types.ts'
@@ -13,7 +11,7 @@ import { GATEWAY_URL } from './live/gateway-client.ts'
 import { resolveHermesHome } from './live/paths.ts'
 import type { HermesPort, HermesPortDeps } from './port.ts'
 
-export type { HermesPort, ObservationSink, Scheduler } from './port.ts'
+export type { HermesPort, HermesPortDeps, ObservationSink, Scheduler } from './port.ts'
 // The shapes in the members of engines/port.ts.
 export type {
   BotTakeResult,
@@ -64,13 +62,16 @@ export function createHermesPort(
     | 'hermesUrl'
     | 'bridgeInstallUrl'
     | 'bridgeInstallRef'
-  >,
+  > &
+    Partial<Pick<Config, 'fakeHermes'>>,
   deps: HermesPortDeps = {},
 ): HermesPort {
   // Dev/test only: aim the Settings provider routes at one profile (the live sign-in check uses a test profile).
   const settingsProfile = ProfileNameSchema.safeParse(process.env.SCORE_SETTINGS_PROFILE)
   return config.mode === 'fake'
-    ? new FakePort(config.fakeSpeed, deps, config.fakeLoop, undefined, true)
+    ? config.fakeHermes
+      ? new FakePort(config.fakeSpeed, { ...deps, fakeAgents: extraFakeAgents() })
+      : new FakePort(config.fakeSpeed, deps, config.fakeLoop, undefined, true)
     : new LivePort({
         ...deps,
         scoreHome: config.home,
@@ -100,6 +101,7 @@ export const hermesPlaces = (config: Pick<Config, 'hermesHome' | 'hermesUrl'>): 
 
 // The fake adapter and its scripted orchestration lead (PLAN 7.5a): fake mode and tests only.
 export { FakePort } from './fake/fake-port.ts'
+export { extraFakeAgents } from './fake/extra-agent.ts'
 export { jobsOfPort } from './fake/copy-source.ts'
 export { attachFakeLead } from './fake/fake-lead.ts'
 export {

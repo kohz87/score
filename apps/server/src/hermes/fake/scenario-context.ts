@@ -1,5 +1,6 @@
 import type { Approval } from '@score/contract'
-import { exampleAgents, exampleRun } from './scenario-fixtures.ts'
+import { exampleAgents } from '../../fake/example-agents.ts'
+import { exampleRun } from './scenario-fixtures.ts'
 
 export function createScenarioContext(startedAt: number, loop = 0) {
   const id = (base: string) => `${base}-${loop}`

@@ -20,7 +20,11 @@ export function createMainScenarioSteps(context: ScenarioContext): ScenarioStep[
   } = context
 
   return [
-    { at: 0, kind: 'system.status', data: { mode: 'fake', ...fakeStatus() } },
+    {
+      at: 0,
+      kind: 'system.status',
+      data: { mode: 'fake', ...fakeStatus(agents.map(({ id }) => id)) },
+    },
     ...agents.map((agent, index): ScenarioStep => ({
       at: 100 + index * 100,
       kind: 'agent.updated',

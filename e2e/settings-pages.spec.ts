@@ -14,7 +14,7 @@ const sections = [
   { id: 'security', label: 'Remote access and security', heading: 'Remote access and security' },
   // RT.R3-16 added it.
   { id: 'computer', label: 'Computer', heading: 'Computer' },
-  { id: 'advanced', label: 'Advanced', heading: 'Advanced' },
+  // Advanced is there only while an agent is on Hermes (advanced-config.spec.ts).
   { id: 'system', label: 'System', heading: 'System' },
 ] as const
 

@@ -1,5 +1,4 @@
 import { expect, test, type Page } from '@playwright/test'
-import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 // Runs against its own fake-adapter server with SCORE_KANBAN_ATTEMPTS=1 and seeded attempts (playwright.config.ts;
@@ -14,15 +13,10 @@ test.beforeAll(async ({ browser, baseURL }) => {
     viewport: { width: 1440, height: 1100 },
     timezoneId: 'UTC',
     locale: 'en-GB',
+    // The pairing link works once, and global-setup.ts used it.
+    storageState: join(process.env.SCORE_E2E_HOME!, 'attempts-paired-state.json'),
   })
   page = await context.newPage()
-  const log = join(process.env.SCORE_E2E_HOME!, 'attempts.log')
-  await expect
-    .poll(() => /\/pair#([\w-]+)/.exec(readFileSync(log, 'utf8'))?.[1], { timeout: 30_000 })
-    .toBeTruthy()
-  const token = /\/pair#([\w-]+)/.exec(readFileSync(log, 'utf8'))![1]
-  await page.goto(`/pair#${token}`)
-  await expect(page.getByText('This browser is paired')).toBeVisible({ timeout: 15_000 })
 })
 test.afterAll(async () => {
   await page.context().close()

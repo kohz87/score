@@ -62,7 +62,7 @@ for (const [runtime, label, sentence] of [
         await page.goto('/b/agents?add=agent')
         const dialog = page.getByRole('dialog', { name: 'Add an agent' })
         await expect(dialog.getByLabel('Engine').getByRole('option')).toHaveText([
-          ...['Score runtime', 'Codex', 'Hermes'],
+          ...['Score runtime', 'Codex'],
         ])
       } finally {
         await removeCodingAgent(page, id)

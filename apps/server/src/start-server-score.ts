@@ -15,7 +15,7 @@ import type { ScoreEngine } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { MediaStore } from './media/store.ts'
 import { createScoreEngine } from './runtimes/score/engine.ts'
-import { fakeModeProviders } from './runtimes/score/fake-provider.ts'
+import { fakeModeProviders, type TeamReplies } from './runtimes/score/fake-provider.ts'
 import { createProvider } from './runtimes/score/providers/create.ts'
 import { createHelpers } from './runtimes/score/sub-agents/helpers.ts'
 import type { AskerDeps } from './apps/ask.ts'
@@ -36,7 +36,7 @@ export interface ScoreParts {
   priceJob: PriceJob | undefined
 }
 
-const realClock: Clock = {
+export const realClock: Clock = {
   now: Date.now,
   sleep: (ms, signal) => wait(ms, undefined, { signal }),
 }
@@ -56,6 +56,8 @@ export interface ScorePartsDeps {
   providers?: typeof createProvider
   programs?: SandboxPrograms
   clock?: Clock
+  /** Fake mode only: what its example team says, and how fast. */
+  madeUpReplies?: TeamReplies | undefined
   /** Where pictures of pages are kept, and read for a model that takes them. */
   media?: Pick<MediaStore, 'read' | 'store'>
   /** The agents' screens (RT.R6-8). Left out: no agent is offered a browser. */
@@ -79,7 +81,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     db,
     keys,
     readPicture: (id) => media?.read(id) ?? null,
-    create: fake ? fakeModeProviders() : (deps.providers ?? createProvider),
+    create: fake ? fakeModeProviders(deps.madeUpReplies) : (deps.providers ?? createProvider),
   })
   const priceCall = createPriceCall(db)
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
