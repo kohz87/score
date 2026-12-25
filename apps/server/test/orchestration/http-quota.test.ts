@@ -1,6 +1,6 @@
 import { OrchestrationCreatedSchema } from '@score/contract'
 import { expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { boot, createBody, detail, h, post } from './http-helpers.ts'
 
 test('8.6: the run’s quota floor is set at creation and in the limits; the quota answer is validated and guarded', async () => {

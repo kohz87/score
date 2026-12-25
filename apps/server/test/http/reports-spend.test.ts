@@ -5,21 +5,22 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import { storeProfile } from '../engines/engines-helpers.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // RT.R2-7: the spend of other engines than Hermes, through the route (row R2.5).
 
 let env: ReturnType<typeof setup>
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 const now = Date.parse('2026-03-10T10:00:00Z')
 
 beforeEach(async () => {
   env = setup()
-  port = new FakePort(1, { db: env.db }, false)
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
   await port.start(env.ingest)
-  await reconcileAgents(env.ingest, await port.listAgentDetails())
+  await reconcileAgents(env.ingest, await port.engines.listAgentDetails())
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -124,19 +125,6 @@ test('a removed coding agent leaves the rows, the totals and what is said about 
   expect(totals).toEqual(before)
 })
 
-test('a Hermes agent the adapter says nothing about is unknown, not $0', async () => {
-  const facts = port.reportFacts.bind(port)
-  port.reportFacts = async (req) => {
-    const given = await facts(req)
-    delete given.spendUsd['builder']
-    return given
-  }
-  const { byAgent, totals } = await report()
-  const row = byAgent.find((item) => item.agentId === 'builder')
-  expect(row).toMatchObject({ spendUsd: null, spendUnknownRuns: 1 })
-  expect(totals.spendUnknownRuns).toBe(1)
-})
-
 test('a run still open without an amount is said, alone and beside a known amount, and is not unknown', async () => {
   const before = (await report()).totals
   expect(before).not.toHaveProperty('spendOpenRuns')
@@ -180,21 +168,6 @@ test('a coding agent on the id of a deleted Hermes agent: the Hermes runs in the
     spendUnknownRuns: 2,
     runtime: 'codex',
   })
-})
-
-test('a Hermes agent on the id of a removed coding agent keeps its engine, its runs and its spend, and no others', async () => {
-  const before = await rowOf('builder')
-  addCodexAgent('builder', '2026-03-10T07:45:00.000Z')
-  addRun('builder', 'codex', 0.75, '07:00')
-  addRun('builder', 'codex', null, '07:10')
-  addRun('builder', 'hermes', null, '08:00')
-  env.db.sqlite.exec(
-    "UPDATE runs SET first_output_at = '2026-03-10T08:00:30.000Z', output_tokens = 90",
-  )
-  const { byAgent, speedByAgent, trend } = await report()
-  expect(byAgent.find((row) => row.agentId === 'builder')).toEqual({ ...before, runs: 1 })
-  expect(speedByAgent?.find((row) => row.agentId === 'builder')?.runs).toBe(1)
-  expect(trend.at(-1)!.runs).toBe(1)
 })
 
 test('a stored run of a runtime this version does not know is an unknown run and never fails the report', async () => {
@@ -255,7 +228,7 @@ const callOf = (runId: string, k: number, model: string, cost: number | null) =>
 
 test('spend by model: the calls of Score agents and the questions of apps, and the rest is said (U1-32)', async () => {
   const before = await report()
-  // Only Hermes sessions: Score knows no model.
+  // Nobody asked a model yet.
   expect(before.byModel).toBeUndefined()
   addRun('scout', 'score', 0.75, '08:00')
   const run = `run-${n - 1}`
@@ -273,6 +246,8 @@ test('spend by model: the calls of Score agents and the questions of apps, and t
   // A run whose cost isn't in the spend: its calls aren't either.
   addRun('scout', 'score', null, '08:10')
   callOf(`run-${n - 1}`, 1, 'example-large', 9)
+  // Spent, and nothing says on which model.
+  addRun('scout', 'score', 0.3, '08:15')
   // Of a coding agent, which names no model.
   addCodexAgent('coder')
   addRun('coder', 'codex', 0.1)

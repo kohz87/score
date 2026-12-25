@@ -21,9 +21,11 @@ import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { defaultJobId } from '../../src/domain/job-sessions.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
 import { ensureTeamRoom, teamRoomId } from '../../src/domain/team-room.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { madeUpSessions } from '../helpers/made-up-sessions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // PLAN 11.1b HTTP boundary: a jobId names one thread; the room's other job stays untouched.
 const PASSWORD = 'correct horse battery'
@@ -32,7 +34,8 @@ const SECOND_JOB = 'job_second'
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: HermesPort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -44,10 +47,8 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  ;({ port, engine } = scoreTeam({ db, ingest, scheduler }))
+  madeUpSessions(engine)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -70,7 +71,7 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'job-scope-run' })
+  vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'job-scope-run' })
 })
 afterEach(async () => {
   vi.restoreAllMocks()

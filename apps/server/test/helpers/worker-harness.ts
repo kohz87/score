@@ -12,8 +12,7 @@ import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
 import { Orchestrator, type OrchestratorOptions } from '../../src/domain/orchestration/executor.ts'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal } from '../../src/domain/orchestration/journal.ts'
-import { attachFakeLead, type FakeLeadOptions } from '../../src/hermes/fake/fake-lead.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { fakePort } from '../../src/fake/port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
@@ -29,22 +28,24 @@ import {
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { FAKE_CLI } from '../runtimes/coding-fixtures.ts'
 import { FakeSystemd } from './fake-systemd.ts'
+import { scoreTeam } from './score-team.ts'
+import { leadPlayer, type LeadOptions } from './scripted-lead.ts'
 
 // 7.7b: the real Orchestrator on the composite port, the real CodingRuntime and UnitBackend (real supervisor, Score
-// socket and journal), a scripted Hermes lead and a harmless fake CLI. Only systemd is faked (test/helpers/fake-systemd).
+// socket and journal), a scripted lead on Score's own engine and a harmless fake CLI. Only systemd is faked (test/helpers/fake-systemd).
 // Nothing here starts a real unit, a real CLI or a model.
 
 export const INSTALLATION = 'abcdef0123456789'
 
 export interface WorkerHarnessOptions {
-  lead?: FakeLeadOptions
+  lead?: LeadOptions
   orchestrator?: Partial<OrchestratorOptions>
   unit?: Partial<UnitBackendDeps>
   coding?: Partial<CodingRuntimeDeps>
   maxTurnMs?: number
   graceMs?: number
-  /** Score's own engine beside them (RT.R3-11); the orchestrator is there once it is asked. */
-  score?(parts: { db: ScoreDb; ingest: Ingest; raw: FakePort; orch(): Orchestrator }): ScoreEngine
+  /** Another engine than the example team's (RT.R3-11); the orchestrator is there once it is asked. */
+  score?(parts: { db: ScoreDb; ingest: Ingest; orch(): Orchestrator }): ScoreEngine
 }
 
 export interface WorkerHarness {
@@ -58,14 +59,13 @@ export interface WorkerHarness {
   namespace: string
   db: ScoreDb
   ingest: Ingest
-  raw: FakePort
   port: EnginePort
   fake: FakeSystemd
   journal: ExecutionJournal
   fence: GlobalFenceStore
   orch: Orchestrator
   coding: CodingRuntime
-  score: ScoreEngine | undefined
+  score: ScoreEngine
   backend: UnitBackend
   errors: unknown[]
   /** Starts every layer again on the same database, journal and fake systemd (a Score restart). */
@@ -117,8 +117,6 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       ...deriveAgentStatusEvents(sqlite, drafts, context),
     ],
   })
-  const raw = new FakePort(100, { db }, false)
-  await raw.start(ingest)
   const errors: unknown[] = []
   const fence = new GlobalFenceStore(db, journal)
   fence.startupCheck()
@@ -133,7 +131,6 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
     cliEnv,
     db,
     ingest,
-    raw,
     fake,
     journal,
     fence,
@@ -196,9 +193,13 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       ...options.coding,
     })
     await coding.recover()
-    const score = options.score?.({ db, ingest, raw, orch: () => self.orch })
-    await score?.recover()
-    const composite = enginePort({ port: raw, db, coding, score })
+    const theOrch = () => self.orch
+    const play = leadPlayer(theOrch, options.lead)
+    const { port, engine: score } = options.score
+      ? { port: fakePort(db, () => null), engine: options.score({ db, ingest, orch: theOrch }) }
+      : scoreTeam({ db, ingest, play, reply: () => 'The step is done.' })
+    await score.recover()
+    const composite = enginePort({ port, db, coding, score })
     const orch = new Orchestrator({
       db,
       ingest,
@@ -210,13 +211,13 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       onError: (error) => errors.push(error),
       ...options.orchestrator,
     })
-    attachFakeLead(raw, orch, options.lead)
     Object.assign(self, { backend, coding, score, orch, port: composite })
     await orch.start()
   }
 
   async function stop(): Promise<void> {
     await self.orch?.close()
+    await self.port?.stop()
     await self.score?.close()
     await self.coding?.close()
   }
@@ -301,7 +302,6 @@ export async function workerHarness(options: WorkerHarnessOptions = {}): Promise
       for (const unit of fake.units.values()) unit.forcePopulated = false
       await stop().catch(() => undefined)
       await fake.cleanup()
-      await raw.stop()
       await ingest.close()
       db.close()
       if (previousFake === undefined) delete process.env['SCORE_CODING_FAKE_LOG']

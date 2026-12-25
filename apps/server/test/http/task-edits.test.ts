@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { createHermesPort } from '../../src/hermes/index.ts'
+import { absentPort } from '../../src/engines/absent-port.ts'
 
 // 3.27.0: the Tasks page creates and edits Hermes tasks again (POST, PATCH); archive is the actions route.
-const port = createHermesPort(loadConfig({ SCORE_MODE: 'fake' }))
+const port = absentPort({ mode: 'fake' })
 let app: ReturnType<typeof buildApp>
 let cookie: string
 const detail = (over: Record<string, unknown> = {}) =>
@@ -47,6 +47,7 @@ test('POST /api/tasks creates a task with the request’s idempotency key, 201',
   expect(create).toHaveBeenCalledExactlyOnceWith(
     { title: 'Write the changelog', body: 'For 2.4', assignee: 'builder' },
     'k-create',
+    {}, // typed by the person (decision 231)
   )
 })
 
@@ -92,10 +93,11 @@ test('PATCH /api/tasks/:taskId changes the title, description or agent; an empty
   })
   expect(response.statusCode).toBe(200)
   expect(response.json().title).toBe('New title')
-  expect(patch).toHaveBeenCalledExactlyOnceWith('t_new', {
-    title: 'New title',
-    assignee: 'reviewer',
-  })
+  expect(patch).toHaveBeenCalledExactlyOnceWith(
+    't_new',
+    { title: 'New title', assignee: 'reviewer' },
+    {},
+  )
   const empty = await app.inject({
     method: 'PATCH',
     url: '/api/tasks/t_new',

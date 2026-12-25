@@ -19,6 +19,7 @@ const BotSchema = z
     send: TelegramSendSchema,
     send_since: z.string(),
     may_decide: z.literal([0, 1]),
+    agents_write: z.literal([0, 1]),
     code_hash: z.string().nullable(),
     code_until: z.string().nullable(),
     asked_id: z.number().nullable(),
@@ -35,6 +36,7 @@ const BotSchema = z
     ...{ nextUpdate: row.next_update, lastUpdateAt: row.last_update_at, trouble: row.trouble },
     ...{ quietUntil: row.quiet_until, roomId: row.room_id, send: row.send },
     ...{ sendSince: row.send_since, approvals: row.may_decide === 1 },
+    agentsWrite: row.agents_write === 1,
     code: row.code_hash === null ? null : { hash: row.code_hash, until: row.code_until! },
     asked:
       row.asked_id === null
@@ -299,6 +301,9 @@ export function tidyTelegram(sqlite: DatabaseSync, now: number): void {
   sqlite.prepare('DELETE FROM telegram_asked WHERE at < ?').run(before(KEEP.asked))
   sqlite
     .prepare("DELETE FROM telegram_outbox WHERE state != 'waiting' AND created_at < ?")
+    .run(before(KEEP.sent))
+  sqlite
+    .prepare("DELETE FROM telegram_tells WHERE state != 'waits' AND shown = state AND at < ?")
     .run(before(KEEP.sent))
   sqlite.prepare('DELETE FROM telegram_buttons WHERE ends_at < ?').run(before(KEEP.sent))
   sqlite

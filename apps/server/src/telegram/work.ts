@@ -2,13 +2,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../errors.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { markStrangers, STRANGERS_SAID } from '../domain/connector-sign-in/strangers.ts'
+import { chatName } from '../domain/plain-names.ts'
 import type { postMessage } from '../http/rooms/post-message.ts'
 import { DOWNLOAD_MAX, TelegramError, type TextToSend } from './api.ts'
 import { nextBundle, tooMany, type Bundle } from './bundle.ts'
 import { answerCommand, commandOf, PICK_FIRST } from './commands.ts'
 import type { Downloads, Fetched } from './downloads.ts'
 import { askAgain } from './old.ts'
-import { putOutbox, type Place } from './outbox.ts'
+import { forgot, putOutbox, type Place } from './outbox.ts'
 import {
   botOf,
   dropInbox,
@@ -20,7 +21,8 @@ import {
   type InboxMessage,
 } from './store.ts'
 import { stopThere } from './stop.ts'
-import { placeFor } from './where.ts'
+import { tellerOf } from './tells.ts'
+import { calledName, placeFor } from './where.ts'
 
 // What the person wrote in Telegram becomes a message in Score (RT.U5-2, 3 and 6 to 8). A message leaves the inbox in the
 // transaction that stores what comes of it: after a crash it is either still there or was dealt with.
@@ -167,16 +169,27 @@ async function toScore(
   attachments: Fetched['files'],
 ): Promise<void> {
   const [first] = bundle.rows
+  // An answer to what an agent wrote goes to that agent, unless they call another one.
+  const teller =
+    calledName(bundle.text) === null && db.read((sqlite) => tellerOf(sqlite, first!.what.replyTo))
+  const { replyTo } = first!.what
+  // Too old to know where it belongs: it went to the usual chat, and both ends say so.
+  const lost =
+    replyTo !== null &&
+    first!.place === null &&
+    calledName(bundle.text) === null &&
+    db.read((sqlite) => forgot(sqlite, replyTo))
   const strangers = bundle.strangers && `${STRANGERS_SAID}\n\n${bundle.strangers}`
-  const { notices } = await post(
+  const { notices = [] } = await post(
     place.roomId,
     {
       text: bundle.text.slice(0, MESSAGE_MAX).toWellFormed(),
       ...(attachments.length > 0 ? { attachments } : {}),
       ...(place.jobId === null ? {} : { jobId: place.jobId }),
+      ...(teller ? { to: [teller] } : {}),
     },
     {
-      via: 'telegram',
+      ...{ via: 'telegram', typed: {}, lostReply: lost },
       ...(strangers ? { strangers } : {}),
       also(sqlite: DatabaseSync, { id, roomId, jobId }, now) {
         if (!dropInbox(sqlite, nsOf(bundle))) throw new Gone('It isn’t waiting any more')
@@ -189,9 +202,14 @@ async function toScore(
       },
     },
   )
-  if (notices?.length)
+  if (notices.length > 0 || lost)
     db.tx((sqlite) => {
-      const body = { kind: 'text', text: notices.join('\n').slice(0, 2000) } as const
+      const where = lost
+        ? [
+            `Score no longer knows the message you answered, so your words went to ${chatName(sqlite, place.roomId)}.`,
+          ]
+        : []
+      const body = { kind: 'text', text: [...where, ...notices].join('\n').slice(0, 2000) } as const
       const at = new Date(clock()).toISOString()
       if (botOf(sqlite)?.person)
         putOutbox(sqlite, { origin: `notices:${first!.n}`, body, place }, at)

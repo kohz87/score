@@ -6,15 +6,16 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createJob } from '../../src/domain/exchanges/store.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { JOB_PAGES, LOOKED_AT, READ } from '../../src/domain/exchanges/typed-pages.ts'
 import { sendPage } from '../../src/http/page-view.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // RT.U1-21: a page that stands in a message, by its number, with the walls of a file's page.
 let dir: string
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 let env: ReturnType<typeof setup>
 let job: string
 
@@ -22,7 +23,7 @@ const at = '2026-12-23T08:00:00.000Z'
 beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'score-typed-')))
   env = setup()
-  port = new FakePort(1, { db: env.db }, false)
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
   const config = loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') })
   app = buildApp({ config, logger: false, port, db: env.db, ingest: env.ingest })
   app.get('/walls', (request, reply) =>
@@ -38,7 +39,6 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await app.close()
-  port.workspaceDispose()
   await env.ingest.close()
   env.db.close()
   fs.rmSync(env.home, { recursive: true, force: true })

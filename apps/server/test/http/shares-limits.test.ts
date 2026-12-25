@@ -41,7 +41,7 @@ test('the public page is rate limited per IP', async () => {
   // Unknown tokens count too, so guessing is bounded; another address is unaffected.
   expect((await page('C'.repeat(43), '10.0.0.1')).statusCode).toBe(429)
   expect((await page(token, '10.0.0.2')).statusCode).toBe(200)
-  scheduler.advance(61_000)
+  await scheduler.advance(61_000)
   expect((await page(token, '10.0.0.1')).statusCode).toBe(200)
 })
 
@@ -60,7 +60,7 @@ test('share images have their own, larger rate budget than the page', async () =
       200,
     )
   // Page hits do not eat the image budget either, and the image budget is finite.
-  scheduler.advance(61_000)
+  await scheduler.advance(61_000)
   for (let i = 0; i < 600; i++) await app.inject({ url: `/s/${token}/media/0`, remoteAddress: ip })
   expect((await app.inject({ url: `/s/${token}/media/0`, remoteAddress: ip })).statusCode).toBe(429)
   expect((await page(token, ip)).statusCode).toBe(200)

@@ -6,11 +6,12 @@ import { deriveTaskEvents } from '../../src/domain/tasks.ts'
 import { Orchestrator, type OrchestratorOptions } from '../../src/domain/orchestration/executor.ts'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal } from '../../src/domain/orchestration/journal.ts'
-import { attachFakeLead, type FakeLeadOptions } from '../../src/hermes/fake/fake-lead.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { McpAccessStore } from '../../src/mcp/access.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import { leadPlayer, type LeadOptions } from '../helpers/scripted-lead.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 import { openMigrated, tempDir } from './harness-db.ts'
 import type { ScoreDb } from '../../src/db/index.ts'
 
@@ -18,7 +19,11 @@ export interface Harness {
   dir: string
   db: ScoreDb
   ingest: Ingest
-  port: FakePort
+  port: EnginePort
+  /** Where the attempts go. */
+  engine: ScoreEngine
+  /** What the made-up models do from here on; `by` is the executor whose tools a lead calls. */
+  leadWith(options: LeadOptions, by?: Orchestrator): void
   scheduler: FakeScheduler
   orch: Orchestrator
   fence: GlobalFenceStore
@@ -53,12 +58,17 @@ export const create = (overrides: Partial<OrchestrationCreate> = {}): Orchestrat
 
 export async function harness(
   options: {
-    lead?: FakeLeadOptions
+    lead?: LeadOptions
     orchestrator?: Partial<OrchestratorOptions>
     journalDir?: string
-    reply?: (req: { agentId: string; input: string }) => { text: string; tools: string[] }
+    reply?: (req: { agentId: string; input: string }) => string
     dir?: string
     scope?: string
+    /** Another team than Score's own. */
+    team?: (parts: { db: ScoreDb; ingest: Ingest; scheduler: FakeScheduler }) => {
+      port: EnginePort
+      engine: ScoreEngine
+    }
   } = {},
 ): Promise<Harness> {
   const tmp = options.dir ? { dir: options.dir, cleanup: () => undefined } : tempDir('orc-')
@@ -74,12 +84,14 @@ export async function harness(
       ...deriveAgentStatusEvents(sqlite, drafts, context),
     ],
   })
-  const port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: options.reply?.(req).text ?? 'The step is done.',
-    tools: options.reply?.(req).tools ?? [],
-  }))
+  let play = leadPlayer(() => orch, options.lead)
+  const parts = { db, ingest, scheduler }
+  const { port, engine } = (options.team ?? scoreTeam)({
+    ...parts,
+    reply: options.reply ?? (() => 'The step is done.'),
+    play: (turn) => play(turn),
+  })
   await port.start(ingest)
-  scheduler.clearTimeout(0)
   const journalDir = options.journalDir ?? join(dir, 'journal')
   const journal = new ExecutionJournal(journalDir, options.scope ?? 'test-home', clock)
   const fence = new GlobalFenceStore(db, journal, clock)
@@ -97,13 +109,14 @@ export async function harness(
     onError: (error) => errors.push(error),
     ...options.orchestrator,
   })
-  attachFakeLead(port, orch, options.lead)
   await orch.start()
   const self: Harness = {
     dir,
     db,
     ingest,
     port,
+    engine,
+    leadWith: (lead, by = orch) => void (play = leadPlayer(() => by, lead)),
     scheduler,
     orch,
     fence,
@@ -113,11 +126,13 @@ export async function harness(
     errors,
     async settle(ms = 300) {
       await scheduler.advance(ms)
+      // Time for a lead to make the few calls of its turn.
+      for (let i = 0; i < 6; i++) await new Promise((resolve) => setImmediate(resolve))
       await ingest.flushListeners()
       await ingest.drain()
       // Stands in for the executor's periodic sweep (a real timer in production).
       orch.kick()
-      // A held Hermes call keeps the executor busy on purpose; do not wait for it forever.
+      // A held start keeps the executor busy on purpose; do not wait for it forever.
       await Promise.race([orch.idle(), new Promise<void>((resolve) => setTimeout(resolve, 30))])
     },
     async until(done, maxMs = 120_000) {
@@ -149,7 +164,36 @@ import { completeRunMessage } from '../../src/domain/message-runs.ts'
 import { runDraft } from '../../src/domain/engine/run-records.ts'
 import { recordRunResult } from '../../src/domain/workflows/verdict.ts'
 
-/** Simulates Hermes ending a run with the given terminal status (the fake adapter only completes or cancels). */
+/**
+ * From here on a Stop is taken, but nothing proves that the work has ended, as with a program that may go on alone: the
+ * run says `cancelled` and `unconfirmed`. Score's own Stop does prove it, so a test of the rules for the other kind asks here.
+ */
+export function stopWithoutProof(h: Harness): void {
+  const stop = h.engine.stopRun.bind(h.engine)
+  const { sqlite } = h.db
+  h.engine.stopRun = async (req) => {
+    const id = `unproven-${req.runId}`
+    // While it stops a command of it counts as open, so nobody reads a proof in between.
+    sqlite
+      .prepare(
+        `INSERT INTO score_sandboxes (id, run_id, agent_id, kind, created_at)
+         VALUES (?, ?, ?, 'local', ?) ON CONFLICT (id) DO NOTHING`,
+      )
+      .run(id, req.runId, req.agentId, new Date(h.scheduler.now()).toISOString())
+    await stop(req)
+    h.db.tx(() => {
+      sqlite
+        .prepare(
+          "UPDATE runs SET terminal_source = 'unconfirmed' WHERE id = ? AND status = 'cancelled'",
+        )
+        .run(req.runId)
+      sqlite.prepare('DELETE FROM score_sandboxes WHERE id = ?').run(id)
+    })
+    return 'stopped'
+  }
+}
+
+/** Ends a run with the given terminal status behind the engine's back. A cut one ends without proof that its work has. */
 export async function endRun(
   h: Harness,
   runId: string,
@@ -162,9 +206,13 @@ export async function endRun(
     apply: ({ sqlite, now }) => {
       sqlite
         .prepare(
-          'UPDATE runs SET status = ?, ended_at = ?, output = ?, error = ?, cost_usd = COALESCE(cost_usd, 0.01), updated_at = ? WHERE id = ?',
+          'UPDATE runs SET status = ?, ended_at = ?, output = ?, error = ?, cost_usd = COALESCE(cost_usd, 0.01), updated_at = ?, terminal_source = ? WHERE id = ?',
         )
-        .run(status, now, output, status === 'failed' ? 'boom' : null, now, runId)
+        .run(
+          ...[status, now, output, status === 'failed' ? 'boom' : null, now],
+          status === 'cancelled' || status === 'interrupted' ? 'unconfirmed' : null,
+          runId,
+        )
       if (status === 'completed' || status === 'failed') recordRunResult(sqlite, runId, output, now)
       return [
         runDraft(sqlite, runId),

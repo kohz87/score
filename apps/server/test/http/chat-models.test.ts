@@ -8,14 +8,17 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { TEAM_PROVIDER } from '../../src/fake/example-agents.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -28,10 +31,13 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'Done.', tools: [] }))
+  ;({ port, engine } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: () => 'Done.',
+  }))
   await port.start(ingest)
-  // The script's first timer is the only one armed; dropping it keeps the demo scenario out of these tests.
-  scheduler.clearTimeout(0)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -109,7 +115,7 @@ test('a chat sets an agent’s model, lists it, answers with what it replaced, a
       roomId,
       agentId: 'builder',
       model: 'local-gpt-mini',
-      provider: 'local',
+      provider: null,
       label: 'local-gpt-mini',
     },
     replaced: null,
@@ -131,25 +137,7 @@ test('a chat sets an agent’s model, lists it, answers with what it replaced, a
   expect(await roomModels()).toEqual([])
 })
 
-test('an alias is resolved to its model, and the chat keeps the alias as its label', async () => {
-  await port.updateModelSettings('builder', {
-    aliases: [{ name: 'deep', model: 'fake-model', provider: 'local' }],
-  })
-  const set = await put('builder', 'deep')
-  expect(set.statusCode).toBe(200)
-  expect(set.json().current).toEqual({
-    roomId,
-    agentId: 'builder',
-    model: 'fake-model',
-    provider: 'local',
-    label: 'deep',
-  })
-})
-
-test('a model Hermes doesn’t list, an agent not in the chat, or no chat is refused', async () => {
-  const unknown = await put('builder', 'no-such-model')
-  expect(unknown.statusCode).toBe(400)
-  expect(unknown.json().error.message).toContain('isn’t available')
+test('a malformed model name, an agent not in the chat, or no chat is refused', async () => {
   expect((await put('builder', 'bad model')).statusCode).toBe(400)
   expect((await put('nobody', 'fake-model')).statusCode).toBe(400)
   const nowhere = await app.inject({
@@ -175,11 +163,11 @@ test('changing a chat’s model needs a paired browser', async () => {
 test('a turn in the chat runs on its model; the agent’s own model and other chats are untouched', async () => {
   const before = (await app.inject({ method: 'GET', url: '/api/agents/builder', headers })).json()
   await put('builder', 'local-gpt-mini')
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await post(`/api/rooms/${roomId}/messages`, { text: '@builder please look' })
   await advance(100)
   expect(run.mock.calls.map(([req]) => [req.agentId, req.model, req.provider])).toEqual([
-    ['builder', 'local-gpt-mini', 'local'],
+    ['builder', 'local-gpt-mini', undefined],
   ])
   const after = (await app.inject({ method: 'GET', url: '/api/agents/builder', headers })).json()
   expect(after.model).toEqual(before.model)
@@ -214,35 +202,12 @@ test('Undo puts back the exact model and provider with the label it was chosen b
     method: 'PUT',
     url: `/api/rooms/${roomId}/models/builder`,
     headers: { ...headers, 'idempotency-key': 'undo-1' },
-    payload: { model: 'fake-model', provider: 'local', label: 'deep' },
+    payload: { model: 'fake-model', provider: TEAM_PROVIDER, label: 'deep' },
   })
   expect(back.statusCode).toBe(200)
   expect(back.json().current).toMatchObject({
     model: 'fake-model',
-    provider: 'local',
+    provider: TEAM_PROVIDER,
     label: 'deep',
   })
-})
-
-test('a model two providers offer needs the provider: a pick from the list sends it', async () => {
-  const option = {
-    providerLabel: 'P',
-    model: 'shared-model',
-    available: true,
-    reason: null,
-    free: true,
-    price: null,
-  }
-  vi.spyOn(port, 'listModels').mockResolvedValue([
-    { ...option, provider: 'one' },
-    { ...option, provider: 'two' },
-  ])
-  const vague = await put('builder', 'shared-model')
-  expect(vague.statusCode).toBe(400)
-  expect(vague.json().error.message).toBe(
-    'Several providers offer shared-model: pick it from the list.',
-  )
-  const exact = await put('builder', 'shared-model', 'two')
-  expect(exact.statusCode).toBe(200)
-  expect(exact.json().current).toMatchObject({ model: 'shared-model', provider: 'two' })
 })

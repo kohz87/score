@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { codingProjection } from '../../src/domain/orchestration/coding-checkpoint.ts'
 import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { unitNameFor } from '../../src/runtimes/coding/units.ts'
 import { INSTALLATION, workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
@@ -275,7 +275,9 @@ describe('restart matrix (design §10)', () => {
     await h.restart()
     await h.until(() => attempt()['state'] === 'terminated', 40_000)
     expect(
-      h.rows<{ status: string }>("SELECT status FROM runs WHERE runtime != 'hermes'")[0]!.status,
+      h.rows<{ status: string }>(
+        "SELECT status FROM runs WHERE runtime NOT IN ('hermes', 'score')",
+      )[0]!.status,
     ).toBe('interrupted')
     expect(attempt()).toMatchObject({ evidence: 'failed', result_text: null })
     expect(step()['status']).toBe('failed')

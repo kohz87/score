@@ -1,5 +1,6 @@
 import { TOLD_HEAD } from '../../domain/main-agent/tell.ts'
 import { GIVE } from '../../domain/main-agent/team-text.ts'
+import { TELL } from '../../mcp/handlers/tell.ts'
 import { resultsOf, type FakeToolReply } from './fake-tools.ts'
 import { modelName } from './tools/names.ts'
 import type { ModelRequest } from './types.ts'
@@ -36,4 +37,22 @@ export function homeReply(input: string, request: ModelRequest): FakeToolReply |
     ...(word ? { body: /^"(.*)"$/.exec(word)?.[1] ?? `[fake:${word}]` } : {}),
   }
   return { call: [{ name, args }] }
+}
+
+/** `[fake:telegram The page is ready | page.html other.md]` writes that to the person's phone, with those files (decision 231). */
+export function tellReply(input: string, request: ModelRequest): FakeToolReply | null {
+  const last = [...input.matchAll(/\[fake:([a-z-]+)(?: ([^\]]*))?\]/g)].at(-1)
+  if (last?.[1] !== 'telegram') return null
+  const result = resultsOf(request).at(-1)
+  if (result) {
+    const how = /"state":"(\w+)"/.exec(result.text)?.[1]
+    return {
+      say: result.ok ? `On its way to your phone: ${how}.` : `It did not go: ${result.text}`,
+    }
+  }
+  const name = modelName(TELL)
+  if (!request.tools.some((tool) => tool.name === name))
+    return { say: 'I can’t write to your phone here.' }
+  const [text = '', files] = (last[2] ?? '').split(' | ')
+  return { call: [{ name, args: { text, ...(files ? { files: files.split(' ') } : {}) } }] }
 }

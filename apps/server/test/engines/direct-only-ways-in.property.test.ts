@@ -22,6 +22,7 @@ import {
   wfHarness,
   type Harness,
 } from '../workflows/wf-harness.ts'
+import { hermesTeam } from './hermes-beside.ts'
 import { scoreStub } from './score-stub.ts'
 import { scoreCanNothing } from './score-can.ts'
 
@@ -41,7 +42,7 @@ const HERMES = ['lead', 'builder', 'reviewer', 'designer']
 const SCORE = ['score-a', 'score-b']
 
 beforeEach(async () => {
-  h = await wfHarness()
+  h = await wfHarness({ team: hermesTeam })
   stub = await scoreStub(h, SCORE)
   port = enginePort({ port: h.port, db: h.db, score: stub.score })
   app = awaitTurns(

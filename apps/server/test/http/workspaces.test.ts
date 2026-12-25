@@ -5,14 +5,15 @@ import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { openDatabase, migrate, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'score-workspaces-')))
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }))
 
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 let db: ScoreDb
 let ingest: Ingest
 let cookie = ''
@@ -26,7 +27,7 @@ beforeEach(async () => {
   db = openDatabase(path.join(dir, 'score.db'))
   migrate(db, new URL('../../migrations/', import.meta.url).pathname)
   ingest = createIngest(db)
-  port = new FakePort(1, { db }, false)
+  port = scoreTeam({ db, ingest }).port
   await port.start(ingest)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') }),
@@ -48,7 +49,6 @@ afterEach(async () => {
   await port.stop()
   await ingest.close()
   db.close()
-  port.workspaceDispose()
 })
 
 const human = () => ({ 'x-score-client': 'web', cookie })
@@ -167,26 +167,5 @@ describe('workspaces', () => {
     expect((await call('GET', `/api/rooms/${room.id}`)).json().room.workspaceId).toBeNull()
     expect(db.sqlite.prepare('SELECT * FROM workspace_agents').all()).toEqual([])
     expect((await call('DELETE', `/api/workspaces/${one.id}`)).statusCode).toBe(404)
-  })
-
-  test('use-as-folder: only an assigned Hermes agent, only a local one', async () => {
-    const one = await make('feed')
-    const other = await make('notes')
-    await call('PATCH', `/api/workspaces/${one.id}`, { agentIds: ['builder'] })
-    const unassigned = await call('POST', `/api/workspaces/${one.id}/use-as-folder`, {
-      agentId: 'lead',
-    })
-    expect(unassigned.statusCode).toBe(409)
-    expect(
-      (await call('POST', `/api/workspaces/${other.id}/use-as-folder`, { agentId: 'builder' }))
-        .statusCode,
-    ).toBe(409)
-    const ok = await call('POST', `/api/workspaces/${one.id}/use-as-folder`, { agentId: 'builder' })
-    expect(ok.statusCode, ok.body).toBe(200)
-    expect(await port.readWorkspaceConfig('builder')).toMatchObject({ cwd: one.path })
-    expect(
-      (await call('POST', '/api/workspaces/missing/use-as-folder', { agentId: 'builder' }))
-        .statusCode,
-    ).toBe(404)
   })
 })

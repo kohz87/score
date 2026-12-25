@@ -10,15 +10,17 @@ import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { readRoom, storeMessage } from '../../src/domain/rooms.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 export type RoomsTestState = {
   dir: string
   db: ScoreDb
   ingest: Ingest
-  port: HermesPort
+  port: EnginePort
+  engine: ScoreEngine
   scheduler: FakeScheduler
   app: ReturnType<typeof buildApp>
   headers: { 'x-score-client': string; cookie: string }
@@ -49,7 +51,13 @@ export const PostSchema = z.object({
   command: z.null(),
 })
 
-export function setupRoomsTest(state: RoomsTestState) {
+export function setupRoomsTest(
+  state: RoomsTestState,
+  team: (parts: Pick<RoomsTestState, 'db' | 'ingest' | 'scheduler'>) => {
+    port: EnginePort
+    engine: ScoreEngine
+  } = scoreTeam,
+) {
   beforeEach(async () => {
     state.dir = mkdtempSync(join(tmpdir(), 'score-rooms-'))
     state.db = openDatabase(join(state.dir, 'score.db'))
@@ -57,10 +65,11 @@ export function setupRoomsTest(state: RoomsTestState) {
     state.scheduler = new FakeScheduler()
     const clock = () => state.scheduler.now()
     state.ingest = createIngest(state.db, { clock })
-    state.port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
+    ;({ port: state.port, engine: state.engine } = team({
       db: state.db,
+      ingest: state.ingest,
       scheduler: state.scheduler,
-    })
+    }))
     state.app = awaitTurns(
       buildApp({
         config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -83,7 +92,7 @@ export function setupRoomsTest(state: RoomsTestState) {
       cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
     }
     state.counter = 0
-    vi.spyOn(state.port, 'startRun').mockResolvedValue({ runId: 'room-test-run' })
+    vi.spyOn(state.engine, 'startRun').mockResolvedValue({ runId: 'room-test-run' })
   })
   afterEach(async () => {
     vi.restoreAllMocks()

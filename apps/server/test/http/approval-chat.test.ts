@@ -15,24 +15,31 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
 import { approvalMessage } from '../../src/domain/message-runs.ts'
 import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
 import { requestRunApproval } from '../../src/domain/approvals.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import type { Begun, Played } from '../helpers/scripted-lead.ts'
+import { scoreTeam, setFolder } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let outbox: ApprovalOutbox
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
 let roomId: string
-let replies: Record<string, string>
+
+/** A message that asks for approval: the agent wants to run a command that the gate asks the person about. */
+const asking = async ({ input }: Begun): Promise<Played | undefined> =>
+  input.includes('ask for approval')
+    ? { calls: [['shell', { command: 'rm -rf build' }]], say: () => 'The streamed reply is ready.' }
+    : undefined
 
 beforeEach(async () => {
   dir = mkdtempSync(join(tmpdir(), 'score-approval-chat-'))
@@ -41,11 +48,14 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  replies = {}
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'terminal', 'terminal', 'edit_file', 'edit_file'],
-  }))
+  port = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    play: asking,
+  }).port
+  // Without a folder it has no command to run.
+  setFolder(db, 'lead', dir)
   await port.start(ingest)
   outbox = new ApprovalOutbox({ db, ingest, port, clock })
   app = awaitTurns(
@@ -70,7 +80,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'routing', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'routing',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
 })
 afterEach(async () => {
@@ -107,13 +121,11 @@ async function advance(ms: number) {
 }
 
 const approvalMessages = () =>
-  messages().filter((message) =>
-    message.parts.some((part) => part.kind === 'approval' && part.approvalId.startsWith('fake-')),
-  )
+  messages().filter((message) => message.parts.some((part) => part.kind === 'approval'))
 const ledger = async () =>
   ApprovalsPageSchema.parse(
     (await app.inject({ url: '/api/approvals?status=all', headers })).json(),
-  ).items.filter((item) => item.id.startsWith('fake-approval:'))
+  ).items
 
 test('a Score run that raises an approval adds one approval card message to its room', async () => {
   const sent = await send({ text: 'Please ask for approval before installing' })
@@ -122,7 +134,7 @@ test('a Score run that raises an approval adds one approval card message to its 
   const cards = approvalMessages()
   expect(cards).toHaveLength(1)
   const [approval] = await ledger()
-  expect(approval).toMatchObject({ origin: 'score-run', agentId: 'lead', actionable: true })
+  expect(approval).toMatchObject({ origin: 'score-agent', agentId: 'lead', actionable: true })
   expect(cards[0]).toMatchObject({
     roomId,
     author: { kind: 'agent', agentId: 'lead' },
@@ -136,9 +148,7 @@ test('a Score run that raises an approval adds one approval card message to its 
     events().filter(
       (event) =>
         event.type === 'message.created' &&
-        event.data.parts.some(
-          (part) => part.kind === 'approval' && part.approvalId.startsWith('fake-'),
-        ),
+        event.data.parts.some((part) => part.kind === 'approval'),
     ),
   ).toHaveLength(1)
 })

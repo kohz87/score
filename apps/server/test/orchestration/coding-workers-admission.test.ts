@@ -1,5 +1,5 @@
 import { afterEach, vi, describe, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-2 #0 (design §6): `beginSend` and the release decision ask ONE admission function. Each rule is exercised at

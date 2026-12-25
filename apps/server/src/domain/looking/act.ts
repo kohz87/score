@@ -139,6 +139,8 @@ export function createPresses({ db, ingest, post, vault, clock }: PressDeps) {
       action.roomId,
       { text: action.text },
       {
+        // The main agent's words: the person only pressed.
+        typed: null,
         also(sqlite, message, now) {
           const { outside } = need(sqlite, id, seen, now)
           if (outside && message.jobId) mark(sqlite, true, { kind: 'job', id: message.jobId })

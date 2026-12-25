@@ -6,7 +6,7 @@ import { useEditRoomParams } from './use-edit-room-params.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
 import { Composer } from '../../routes/chat/Composer.tsx'
-import { saveDraft } from '../../routes/chat/composer-model.ts'
+import { saveDraft, saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { useShowDeleted } from '../../routes/chat/deleted-toggle.ts'
 import { ShareDialog } from '../../routes/chat/ShareDialog.tsx'
 import { RoomCapsules } from './RoomCapsules.tsx'
@@ -262,7 +262,7 @@ export function LoadedTeamRoom({
 
   const runEffort = useEffortChat(room.id, 'group', agents, sayLine)
   function startWith(text: string) {
-    saveDraft(room.id, text)
+    saveGivenDraft(room.id, text)
     setComposerKey((value) => value + 1)
     focusComposer()
   }

@@ -5,17 +5,22 @@ import { fileURLToPath } from 'node:url'
 import { expect, test } from 'vitest'
 import type { AgentDetail } from '@score/contract'
 import { migrate, openDatabase } from '../../src/db/index.ts'
+import { createIngest } from '../../src/hub/ingest.ts'
 import { deriveAgentStatusEvents } from '../../src/domain/agent-status.ts'
 import { readAgent, storeAgent } from '../../src/domain/agents.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
-// The derivation only needs a projected agent and runs rows; take the agent from the fake adapter.
+// The derivation only needs a projected agent and runs rows; take one of the example team.
 test('agent status follows its runs and is announced once per change', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'score-agent-status-'))
   const db = openDatabase(join(dir, 'score.db'))
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
+  const ingest = createIngest(db)
   try {
-    const [first] = (await new FakePort(1).listAgentDetails()) as AgentDetail[]
+    const [first] = (await scoreTeam({
+      db,
+      ingest,
+    }).port.engines.listAgentDetails()) as AgentDetail[]
     const agent: AgentDetail = { ...first!, id: 'builder', status: 'idle', activity: null }
     storeAgent(db.sqlite, agent)
     const run = (status: string) =>
@@ -37,6 +42,7 @@ test('agent status follows its runs and is announced once per change', async () 
     expect(derive()).toHaveLength(1)
     expect(readAgent(db.sqlite, 'builder')).toMatchObject({ status: 'idle', activity: null })
   } finally {
+    await ingest.close()
     db.close()
     rmSync(dir, { recursive: true, force: true })
   }

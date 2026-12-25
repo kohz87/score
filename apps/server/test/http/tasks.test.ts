@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, expect, test, vi, type MockInstance } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { createHermesPort } from '../../src/hermes/index.ts'
+import { absentPort } from '../../src/engines/absent-port.ts'
 
-const port = createHermesPort(loadConfig({ SCORE_MODE: 'fake' }))
+const port = absentPort({ mode: 'fake' })
 let app: ReturnType<typeof buildApp>
 let cookie: string
 let action: MockInstance<typeof port.taskAction>
@@ -44,15 +44,15 @@ test.each([
   const response = await send({ action: choice, text: 'human note' })
   expect(response.statusCode).toBe(200)
   expect(response.json()).toEqual({ taskId: 't_test', action: choice, hermesStatus: 'blocked' })
-  expect(action).toHaveBeenCalledExactlyOnceWith({
-    taskId: 't_test',
-    action: choice,
-    text: 'human note',
-  })
+  // The last argument: the person typed it here (decision 231).
+  expect(action).toHaveBeenCalledExactlyOnceWith(
+    { taskId: 't_test', action: choice, text: 'human note' },
+    {},
+  )
 })
 test('unblock note is optional', async () => {
   expect((await send({ action: 'unblock' })).statusCode).toBe(200)
-  expect(action).toHaveBeenCalledWith({ taskId: 't_test', action: 'unblock' })
+  expect(action).toHaveBeenCalledWith({ taskId: 't_test', action: 'unblock' }, {})
 })
 test.each(['grant', 'unknown'])('unimplemented action %s is 501', async (choice) => {
   const response = await send({ action: choice })

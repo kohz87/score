@@ -4,8 +4,9 @@ import { providerKeys, takeEnvironmentKeys } from '../../src/auth/provider-keys.
 import { sealer } from '../../src/auth/sealing.ts'
 import { loadConfig } from '../../src/config.ts'
 import { providerRow } from '../../src/domain/model-providers.ts'
+import { absentPort } from '../../src/engines/absent-port.ts'
+import { enginePort } from '../../src/engines/registry.ts'
 import { createIngest } from '../../src/hub/ingest.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import type { ScoreParts } from '../../src/start-server-score.ts'
 import { database } from '../prices/prices-helpers.ts'
 import { newHome } from '../score/join-helpers.ts'
@@ -17,9 +18,11 @@ test('in live mode the readers of a key are those Hermes names now, not those Sc
   const home = newHome()
   const db = database()
   const ingest = createIngest(db)
-  const port = new FakePort()
   const team = [agent('lead')]
-  port.listAgents = async () => [...team]
+  const port = enginePort({
+    port: { ...absentPort({ mode: 'live' }), listAgents: async () => [...team] },
+    db,
+  })
   const keys = providerKeys({
     sealer: () => sealer(Buffer.alloc(32, 7)),
     environment: takeEnvironmentKeys({}),

@@ -323,6 +323,10 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     via: z.enum(['mcp', 'telegram']).optional(),
     // Words of others that the person passed on. They name no agent, and an edit of the message keeps them as they are.
     strangers: z.literal(true).optional(),
+    // Written in Telegram as an answer to a message that Score no longer knows, so it came to the usual chat.
+    lostReply: z.literal(true).optional(),
+    // An agent's words that also go to the person's Telegram (decision 231), and how that went. Only the server sets it.
+    toTelegram: z.enum(['waits', 'sent', 'ended', 'unknown']).optional(),
   }),
   z.object({
     kind: z.literal('plan'),

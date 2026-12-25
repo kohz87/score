@@ -24,6 +24,14 @@ function holdsKey(bytes: Buffer): boolean {
   return redact(text) !== text || text.split('\n').some((line) => redact(line) !== line)
 }
 
+/** Where the agent's own files are, as they were written down and as they really are; empty when Score can't tell. */
+export async function foldersOf(workspaces: AgentWorkspaces, agentId: string): Promise<string[]> {
+  const info = await workspaces.info(agentId)
+  if (!info.available) return []
+  const folders = [info.root, info.cwd, workspaces.alias(agentId)]
+  return folders.filter((one): one is string => one?.startsWith('/') === true)
+}
+
 export function fileReader({
   media,
   workspaces,
@@ -33,11 +41,8 @@ export function fileReader({
 }): ReadFile {
   const bytesOf = async ({ from }: FileBody): Promise<Buffer | null> => {
     if ('mediaId' in from) return media.read(from.mediaId)?.bytes ?? null
-    const info = await workspaces.info(from.agentId)
-    if (!info.available) return null
-    const alias = workspaces.alias(from.agentId)
-    const folders = [info.root, info.cwd, alias].filter((one) => one?.startsWith('/'))
-    const own = ownPath(from.path, folders as string[])
+    const folders = await foldersOf(workspaces, from.agentId)
+    const own = ownPath(from.path, folders)
     if (typeof own === 'string') return null
     const read = await (await workspaces.open(from.agentId)).read(own.path, { download: true })
     return read.kind === 'download' ? read.bytes : null

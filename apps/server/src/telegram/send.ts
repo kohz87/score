@@ -1,4 +1,5 @@
 import type { ScoreDb } from '../db/index.ts'
+import { redact } from '../redact.ts'
 import { TelegramError, type Telegram } from './api.ts'
 import { waitsFor } from './approval-text.ts'
 import type { ReadFile } from './files.ts'
@@ -15,10 +16,11 @@ import {
   type OutRow,
 } from './outbox.ts'
 import { botOf, setQuiet } from './store.ts'
+import { beginTell, lateLine, leaveTell, unbeginTell } from './tells.ts'
 
 // What goes to the chat (RT.U5-2 c, f): words in the order they were written down, and files beside them, so that a slow one
 // holds up no answer. Both keep one second between any two. A message is marked once Telegram has taken it: a crash in between
-// sends it twice, and never not at all.
+// sends it twice, and never not at all. What an agent writes to the person goes the other way round (decision 231): at most once.
 
 /** Telegram's own advice for one chat. */
 export const PACE_MS = 1000
@@ -59,6 +61,19 @@ export async function sendOnce(
     return null
   })
   if (quiet !== null) return quiet
+  if (row.tellId !== null) {
+    const { tellId } = row
+    // The process ended while Telegram was asked.
+    if (row.begun) return leave(db, { ...row, tellId }, now)
+    try {
+      // Finds out whether Telegram can be reached at all, with something that may be done twice.
+      await telegram.typing(person.id, signal)
+    } catch (error) {
+      if (signal.aborted || !(error instanceof TelegramError)) throw error
+      return failed(db, row, error, clock())
+    }
+    if (!db.tx((sqlite) => beginTell(sqlite, row.n, iso(clock())))) return true
+  }
   try {
     const telegramId = await deliver({ db, clock, readFile }, telegram, person.id, row, signal)
     const at = clock()
@@ -75,15 +90,33 @@ export async function sendOnce(
     return true
   } catch (error) {
     if (signal.aborted || !(error instanceof TelegramError)) throw error
+    if (row.tellId !== null) {
+      // Only an answer that says no means that it isn't there.
+      const { status } = error
+      if (status === null || status >= 500 || status < 400)
+        return leave(db, { ...row, tellId: row.tellId }, clock())
+      db.tx((sqlite) => unbeginTell(sqlite, row.n))
+    }
     return failed(db, row, error, clock())
   }
+}
+
+/** It isn't sent again. Of a file a line says so; of the words, their message in Score. */
+function leave(db: ScoreDb, row: OutRow & { tellId: string }, now: number): true {
+  db.tx((sqlite) => {
+    leaveTell(sqlite, row)
+    if (row.body.kind !== 'file') return
+    const text = `The file “${redact(row.body.name).slice(0, 200)}” may not have arrived. It is in Score.`
+    putOutbox(sqlite, { origin: `${row.origin}:left`, body: { kind: 'text', text } }, iso(now))
+  })
+  return true
 }
 
 async function deliver(
   { db, clock, readFile }: SendDeps,
   telegram: Telegram,
   chat: number,
-  { body }: OutRow,
+  { body, tellId, createdAt }: OutRow,
   signal: AbortSignal,
 ): Promise<number | null> {
   switch (body.kind) {
@@ -93,7 +126,8 @@ async function deliver(
       return telegram.send(chat, { text, entities, buttons }, signal)
     }
     case 'text': {
-      const { text, entities, buttons, replyTo } = body
+      const { entities, buttons, replyTo } = body
+      const text = body.text + (tellId === null ? '' : lateLine(createdAt, clock()))
       return telegram.send(chat, { text, entities, buttons, replyTo }, signal)
     }
     case 'edit': {
@@ -128,6 +162,10 @@ function failed(
         dropOut(sqlite, row.n)
         const said = { kind: 'text', text: body.text } as const
         putOutbox(sqlite, { origin: `${row.origin}:new`, body: said }, iso(now))
+      } else if (row.tellId !== null) {
+        dropOut(sqlite, row.n)
+        const said = { kind: 'text', text: NOT_SENT } as const
+        putOutbox(sqlite, { origin: `${row.origin}:odd`, body: said }, iso(now))
       } else changeOut(sqlite, row.n, { kind: 'text', text: NOT_SENT })
     })
     return now + PACE_MS

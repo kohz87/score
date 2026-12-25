@@ -46,7 +46,7 @@
   user-select: all;
 }
 
-[data-ui='bold'] .bold-telegram-approvals {
+[data-ui='bold'] :is(.bold-telegram-approvals, .bold-telegram-writers) {
   display: flex;
   flex-direction: column;
   gap: var(--s2);
@@ -55,6 +55,20 @@
 }
 
 /* What belongs to a switch stands under its name: the box is 20px, the gap 12px. */
-[data-ui='bold'] .bold-telegram-approvals > p {
+[data-ui='bold'] :is(.bold-telegram-approvals, .bold-telegram-writers) > :is(p, fieldset) {
   margin-left: 32px;
+}
+
+[data-ui='bold'] .bold-telegram-writers fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s5);
+  min-width: 0;
+  margin-block: 0;
+  padding: 0;
+  border: 0;
+}
+
+[data-ui='bold'] .bold-telegram-writers legend {
+  padding: 0 0 var(--s2);
 }

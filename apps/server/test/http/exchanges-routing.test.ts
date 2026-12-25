@@ -1,5 +1,4 @@
 import { JobSchema, RoomSchema } from '@score/contract'
-import { createHash } from 'node:crypto'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -9,9 +8,10 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // PLAN 11.1b through the HTTP routes and the dispatcher, on the fake adapter: posting into an exchanges room, the
 // per-turn capability on the wire, jobs.
@@ -19,7 +19,7 @@ import { FakeScheduler } from '../hermes/fake-scheduler.ts'
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -35,10 +35,15 @@ beforeEach(async () => {
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
   wire = []
-  port = new FakePort(1, { db, scheduler }, false, (req) => {
-    wire.push({ agentId: req.agentId, input: req.input })
-    return { text: 'Working on it.', tools: [] }
-  })
+  port = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => {
+      wire.push({ agentId: req.agentId, input: req.input })
+      return 'Working on it.'
+    },
+  }).port
   await port.start(ingest)
   app = awaitTurns(
     buildApp({
@@ -61,7 +66,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'team-like', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'team-like',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
   db.sqlite.prepare("UPDATE rooms SET routing = 'exchanges' WHERE id = ?").run(roomId)
 })
@@ -79,33 +88,6 @@ async function advance(ms: number) {
   await ingest.flushListeners()
   await ingest.drain()
 }
-
-test("a Hermes agent's turn gets a capability on the wire only; the database keeps the placeholder and a hash", async () => {
-  expect((await send({ text: '@builder Build the feed' })).statusCode).toBe(200)
-  await advance(10)
-  const sent = wire.find((item) => item.agentId === 'builder')!.input
-  const capability = /xtc_[A-Za-z0-9_-]{43}/.exec(sent)![0]
-  expect(sent).toContain('score_review')
-  const row = db.sqlite
-    .prepare("SELECT admission_input, xtc_hash, state FROM message_runs WHERE agent_id = 'builder'")
-    .get() as { admission_input: string; xtc_hash: string | null; state: string }
-  expect(row.admission_input).toContain('{{SCORE_EXCHANGE_CAPABILITY}}')
-  expect(row.admission_input).not.toContain(capability)
-  if (row.state === 'active')
-    expect(row.xtc_hash).toBe(createHash('sha256').update(capability).digest('hex'))
-  await advance(60_000)
-  expect(
-    db.sqlite.prepare("SELECT xtc_hash, state FROM message_runs WHERE agent_id = 'builder'").get(),
-  ).toEqual({ xtc_hash: null, state: 'completed' })
-  // Nothing anywhere in Score's database holds the plaintext.
-  const dump = JSON.stringify(
-    db.sqlite
-      .prepare("SELECT name FROM sqlite_schema WHERE type = 'table'")
-      .all()
-      .flatMap(({ name }) => db.sqlite.prepare(`SELECT * FROM "${String(name)}"`).all()),
-  )
-  expect(dump).not.toContain(capability)
-})
 
 test('the addressed agent becomes the holder; an unaddressed message during a live exchange is the lead’s turn and leaves the work where it is', async () => {
   await send({ text: '@builder Build the feed' })

@@ -63,7 +63,7 @@ async function restarted(work: (dispatcher: RoutingDispatcher) => Promise<void>)
 test.each(['trigger', 'schedule', 'task'] as const)(
   '%s: the turn is sent by the next start, once',
   async (kind) => {
-    const run = vi.spyOn(state.port, 'startRun')
+    const run = vi.spyOn(state.engine, 'startRun')
     const { messageId } = begin(kind)
     expect(turn(messageId)).toEqual([{ state: 'pending', run_id: null }])
     await restarted((dispatcher) => dispatcher.dispatch())
@@ -74,7 +74,7 @@ test.each(['trigger', 'schedule', 'task'] as const)(
 )
 
 test('a held installation sends nothing, whatever was stored before', async () => {
-  const run = vi.spyOn(state.port, 'startRun')
+  const run = vi.spyOn(state.engine, 'startRun')
   Object.assign(state.port, { executionHold: () => 'This is a copy of another home.' })
   const { messageId } = begin('schedule')
   await restarted((dispatcher) => dispatcher.dispatch())
