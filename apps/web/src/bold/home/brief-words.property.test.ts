@@ -1,7 +1,7 @@
 import { SUGGESTION_DAYS, type Brief, type SuggestedAction } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { blockOf, countWords, sinceWords, wholeOf } from './brief-words.ts'
+import { blockOf, countWords, greeting, sinceWords, wholeOf } from './brief-words.ts'
 import { brief, suggestion } from './looking-test-helpers.ts'
 
 // U5-1ai: what Home shows of the brief and the suggestions, at any time of day in any place (RT.U5-1, step C).
@@ -109,4 +109,16 @@ test.each<[Partial<Brief>, string]>([
   [{ since: '2026-12-02T08:00:00.000Z' }, '2 December'],
 ])('U5-1ai: done since when: %o', (change, words) => {
   expect(sinceWords(brief({ day: '2026-12-25', timezone: 'UTC', ...change }))).toBe(words)
+})
+
+test('S5-4: the greeting goes by the hour of the zone, at any time of any day', () => {
+  fc.assert(
+    fc.property(zone, fc.integer({ min: 0, max: 366 * 24 * 60 }), (timezone, minutes) => {
+      const now = START + minutes * 60_000
+      const clock = new Date(now).toLocaleTimeString('en-GB', { timeZone: timezone })
+      const part = clock < '12:00:00' ? 'morning' : clock < '18:00:00' ? 'afternoon' : 'evening'
+      expect(greeting(now, timezone)).toBe(`Good ${part}`)
+    }),
+    { numRuns: 400 },
+  )
 })

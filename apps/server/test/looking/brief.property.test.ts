@@ -103,10 +103,11 @@ test('it says what waits, what is done, what failed and what is missing, and a l
   move(stuck, ['block', { text: 'Which one?' }])
   w.time = Date.parse('2026-12-23T08:00:00.000Z')
   await w.tick()
-  const line = { over: false, agentId: 'builder', link: '/b/tasks' }
+  // Each opens the task itself.
+  const line = (id: string) => ({ over: false, agentId: 'builder', link: `/b/tasks/${id}` })
   expect(seen(w)).toMatchObject({
-    waits: [{ ...line, link: '/b/home?needs=1', text: '“Ask Mei” is blocked and waits for you.' }],
-    done: [{ ...line, text: 'Write the notes' }],
+    waits: [{ ...line(stuck), text: '“Ask Mei” is blocked and waits for you.' }],
+    done: [{ ...line(done), text: 'Write the notes' }],
     ...{ failed: [], today: [], opening: null },
     missing: ['No calendar is connected, so meetings aren’t here.'],
   })

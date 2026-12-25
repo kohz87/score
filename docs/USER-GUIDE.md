@@ -41,8 +41,8 @@ from the web, mail or other people are in it, you see the text first. **Not now*
 When the source changes, the suggestion goes by itself. On a phone the other two buttons are behind **…**.
 
 **Morning brief** puts one message on Home each day, at the time you set before 12:00: what needs you, what went wrong, what is due today with your
-meetings when a calendar is connected, and what is done. Each part shows three rows, **12 more** opens the rest. If the computer was asleep it comes later, until 12:00. It needs no model. **Fold** makes
-it one line. With Telegram linked, **Send the brief to Telegram too** sends it there as text; you answer in Score.
+meetings when a calendar is connected, and what is done. Each part shows three rows, **12 more** opens the rest. If the computer was asleep it comes later, until 12:00. It needs no model. It greets you by
+the time you read it, and **Open** on a task opens that task. **Fold** makes it one line. With Telegram linked, **Send the brief to Telegram too** sends it there as text; you answer in Score.
 
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.
@@ -236,6 +236,9 @@ used; `/compress` compacts it and `/usage` shows tokens and cost.
 **Tasks** shows every job the team has in four columns. Pick a card up anywhere on it and drop it on another column; on a touch
 screen hold it for a moment first. While you hold it, each column says what happens there or why it doesn't take the card. Escape
 puts it back. The card's own menu and **Move it** in its details offer the same moves.
+
+An open task has an address of its own, so Back closes it, a reload keeps it open, and you can keep its link. If the task was
+archived or deleted since, the page says so and shows the board.
 
 | Column | What dropping a card there does |
 |---|---|

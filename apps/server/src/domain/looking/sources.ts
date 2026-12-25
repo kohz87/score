@@ -5,7 +5,7 @@ import type { LookRead } from '../../runtimes/score/looking/run.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
 import { mcpServerRow } from '../mcp-servers/store.ts'
 import { chatName } from '../plain-names.ts'
-import { givenLink, mailLink } from './links.ts'
+import { givenLink, mailLink, taskLink } from './links.ts'
 import { changed, names, pieceOf, type Pieces } from './pieces.ts'
 
 // Where a suggestion comes from. The model only names it: that it was read in this very turn, what it is called, where it opens
@@ -30,7 +30,7 @@ export interface FoundSource extends SuggestionSource {
 
 type Row = Record<string, unknown> | undefined
 const NOW: Readonly<Record<'task' | 'note' | 'room' | 'board' | 'app', string>> = {
-  task: `SELECT title AS label, revision AS version, room_id AS room FROM score_tasks WHERE id = ? AND status != 'archived'`,
+  task: `SELECT title AS label, revision AS version FROM score_tasks WHERE id = ? AND status != 'archived'`,
   note: 'SELECT path AS label, hash AS version FROM knowledge_notes WHERE path = ?',
   room: `SELECT id AS room, (SELECT id FROM messages m WHERE m.room_id = rooms.id AND m.deleted_at IS NULL
            ORDER BY created_at DESC, rowid DESC LIMIT 1) AS version FROM rooms WHERE id = ? AND archived = 0`,
@@ -43,10 +43,10 @@ const inScore = (sqlite: DatabaseSync, kind: keyof typeof NOW, id: string): Row 
 const piecesOf = (row: NonNullable<Row>): Pieces => ({ now: sha256(String(row['version'])) })
 
 const opened = (path: string, id: string) => `/b/${path}${encodeURIComponent(id)}`
-function linkOf(kind: keyof typeof NOW, id: string, row: NonNullable<Row>): string {
+function linkOf(kind: keyof typeof NOW, id: string): string {
   switch (kind) {
     case 'task':
-      return row['room'] ? opened('?room=', String(row['room'])).replace('/b/', '/b') : '/b/tasks'
+      return taskLink(id)
     case 'room':
       return opened('?room=', id).replace('/b/', '/b')
     case 'note':
@@ -126,7 +126,7 @@ export function findSource(
   // It changed under the reader's eyes: what is suggested may not hold any more.
   if (!row || (kind === 'task' && (given.get(id) ?? String(row['version'])) !== String(row['version']))) return null // prettier-ignore
   return {
-    ...{ kind, id, key: `${kind}:${id}`, link: linkOf(kind, id, row) },
+    ...{ kind, id, key: `${kind}:${id}`, link: linkOf(kind, id) },
     label: kind === 'room' ? chatName(sqlite, id) : String(row['label']),
     pieces: piecesOf(row),
   }

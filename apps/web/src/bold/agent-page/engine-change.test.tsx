@@ -74,7 +74,7 @@ test('blockers are listed with their links, and nothing can be changed while the
     ['Site room', '/b?room=r1'],
     ['Its own chat', boldOneToOneLink('coder')],
     ['Fix the build', boldRunLink('x1')],
-    ['Write the news', '/b/tasks'],
+    ['Write the news', '/b/tasks/t1'],
   ])
   // No page shows it, so it is named without a link that would lead nowhere.
   expect(within(list).getByText(/An old job/)).toBeDefined()

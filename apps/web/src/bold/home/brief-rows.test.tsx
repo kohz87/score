@@ -13,7 +13,7 @@ afterEach(() => vi.unstubAllGlobals())
 const line = (id: string, count = 1) => ({
   ...{ id, text: `Line ${id}`, link: '/b/tasks', agentId: null, over: false, count },
 })
-const card = () => screen.findByRole('region', { name: 'Good morning' })
+const card = () => screen.findByRole('region', { name: /^Good / })
 const PARTS = [['waits', 'Needs you'], ['failed', 'Went wrong'], ['done', 'Done']] as const // prettier-ignore
 
 test('U5-1av: every part shows three rows and says how many more there are; pressed, all stand there', async () => {

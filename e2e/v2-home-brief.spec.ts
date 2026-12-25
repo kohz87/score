@@ -75,7 +75,15 @@ test('with the mouse: switched on after what it will do is said; the brief stand
 
   await page.goto('/b/home')
   await expect(page.getByText('looked around just now')).toBeVisible()
-  await expect(brief(page).getByRole('heading', { name: 'Good morning' })).toBeInViewport()
+  await expect(
+    brief(page).getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+  ).toBeInViewport()
+  await all(page)
+  // S5-3: "From …" opens the task itself, and Back leads here again.
+  await row(page, 'Queue page').getByRole('link', { name: 'Queue page' }).click()
+  await expect(page).toHaveURL(/\/b\/tasks\/[^/]+$/)
+  await expect(page.getByRole('dialog', { name: 'Task details' })).toContainText('Queue page')
+  await page.goBack()
   await all(page)
   // The newest first: the first is given away, the second becomes a task, the third a note.
   await row(page, 'Release list').getByRole('button', { name: 'Give to' }).click()
@@ -206,7 +214,9 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
     // prettier-ignore
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
     await page.goto('/b/home')
-    await expect(brief(page).getByRole('heading', { name: 'Good morning' })).toBeInViewport()
+    await expect(
+      brief(page).getByRole('heading', { name: /^Good (morning|afternoon|evening)$/ }),
+    ).toBeInViewport()
     await expect.poll(gap, `opened at ${width}`).toBe(room)
     if (width === 1440)
       await expect(row(page, 'thing 0').getByRole('button', { name: 'Give to' })).toBeInViewport({

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
+import { boldTaskLink } from '../bold-links.ts'
 import { taskChat } from '../bold-tasks-model.ts'
 import { startsByPerson, workLook, type WorkLook } from './home-model.ts'
 import { WaitingWork } from './WaitingWork.tsx'
@@ -49,9 +50,14 @@ export function WorkCard({
   const { mark, word } = workLook(task)
   const agent = agents.find(({ id }) => id === task.assignee)
   const chat = taskChat(task, agents)
-  const open = chat === null ? 'Open Tasks' : task.roomId ? 'Open room' : 'Open chat'
+  const open = chat === null ? 'Open task' : task.roomId ? 'Open room' : 'Open chat'
   return (
-    <Link ref={link} className="bold-home-work" to={chat ?? '/b/tasks'} data-task={task.id}>
+    <Link
+      ref={link}
+      className="bold-home-work"
+      to={chat ?? boldTaskLink(task.id)}
+      data-task={task.id}
+    >
       <Mark mark={mark} />
       {agent && <AgentGlyph agent={agent} size="xs" bare decorative />}
       <span className="bold-home-work-title" title={task.title}>

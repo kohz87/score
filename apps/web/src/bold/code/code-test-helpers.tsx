@@ -2,6 +2,7 @@ import type { Room } from '@score/contract'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { EditorView } from '@codemirror/view'
 import { act, fireEvent, render, screen } from '@testing-library/react'
+import { useLayoutEffect } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { vi } from 'vitest'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
@@ -33,6 +34,11 @@ function directWith(chats: TestChats, agentId: string): Room {
   return room
 }
 
+function OtherPage({ onShown }: { onShown: (() => void) | undefined }) {
+  useLayoutEffect(() => onShown?.(), [onShown])
+  return <p>Another page</p>
+}
+
 class Source extends EventTarget {
   close() {}
 }
@@ -44,7 +50,13 @@ export function openCode(
     chats = new TestChats(),
     /** What was shown last in the side; null: as this device remembers it. */
     part = 'git',
-  }: { chats?: TestChats; part?: 'agent' | 'git' | 'review' | null } = {},
+    onLeft,
+  }: {
+    chats?: TestChats
+    part?: 'agent' | 'git' | 'review' | null
+    /** In the very step in which another page is there: before React ends the ordinary effects of the one that was left. */
+    onLeft?: () => void
+  } = {},
 ) {
   measureNothing()
   if (part) remember('part', part)
@@ -107,7 +119,7 @@ export function openCode(
     [
       { path: '/b/code', Component: CodePage },
       { path: '/b/code/:ref', Component: CodePage },
-      { path: '*', element: <p>Another page</p> },
+      { path: '*', element: <OtherPage onShown={onLeft} /> },
     ],
     { initialEntries: [path] },
   )

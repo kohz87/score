@@ -4,7 +4,7 @@ import type {
   EngineChanged,
   EngineChangePreview,
 } from '@score/contract'
-import { boldOneToOneLink, boldRunLink } from '../bold-links.ts'
+import { boldOneToOneLink, boldRunLink, boldTaskLink } from '../bold-links.ts'
 import type { ChangeableEngine } from './engine-change-queries.ts'
 import { agentEngine } from './engine-sections.ts'
 
@@ -48,7 +48,7 @@ export function blockerLink({ id, target }: Blocker, agentId: string): string | 
     case 'schedule':
       return '/b/workflows/scheduled'
     case 'task':
-      return '/b/tasks'
+      return boldTaskLink(id)
     case null:
       return null
   }

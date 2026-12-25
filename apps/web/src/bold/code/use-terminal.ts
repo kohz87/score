@@ -1,6 +1,6 @@
 import type { CodeCommand } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
 import { ASKS } from './asks-queries.ts'
@@ -49,7 +49,8 @@ export function useTerminal(ref: string, on: boolean) {
       client.setQueryData<CodeCommand[]>(inFolder(ref, 'commands'), (now) => now && edit(now)),
     [client, ref],
   )
-  useEffect(() => {
+  // Gone with the page itself (useCodeEvents).
+  useLayoutEffect(() => {
     if (!on) return
     /** Commands asked about now; true: told of once more meanwhile. */
     const asking = new Map<string, boolean>()

@@ -1,10 +1,13 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
-import { expect, test } from 'vitest'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, expect, test, vi } from 'vitest'
+import { hereZone } from '../rules/looking-words.ts'
 import { emit, openApp } from './home-test-helpers.tsx'
+import { greeting } from './brief-words.ts'
 import { brief, looking, lookOn, lookServer, suggestion } from './looking-test-helpers.ts'
 
 // U5-1ai, U5-1ah: the morning brief and the suggestions on Home (RT.U5-1, step C).
 
+const GREETING = /^Good (morning|afternoon|evening)$/
 const line = (id: string, text: string, link: string | null = '/b/tasks') => ({
   ...{ id, text, link, agentId: 'builder', over: false, count: 1 },
 })
@@ -29,10 +32,10 @@ const names = (root: HTMLElement) =>
 test('U5-1ai: one message with its parts in order, a line for what is missing, and links where they lead', async () => {
   lookServer.main = looking({ today: full(), suggestions: [suggestion('s1')] })
   openApp('/b/home')
-  const block = await screen.findByRole('region', { name: 'Good morning' })
+  const block = await screen.findByRole('region', { name: GREETING })
   expect(block.getAttribute('data-protected')).toBe('block')
   expect(names(block)).toEqual([
-    ...['Good morning', 'Needs you', 'Suggestions', 'Went wrong', 'Today'],
+    ...[greeting(Date.now(), hereZone()), 'Needs you', 'Suggestions', 'Went wrong', 'Today'],
     'Done since yesterday',
   ])
   expect(block.textContent).toContain('Have a look at the notes.')
@@ -52,6 +55,25 @@ test('U5-1ai: one message with its parts in order, a line for what is missing, a
   expect(block.textContent).toContain('All day')
 })
 
+afterEach(() => vi.useRealTimers())
+test('S5-4: a brief of 08:00 greets by the time it is read, in the person’s zone, also in a window left open', async () => {
+  // Only the date is set; the page's timers go on by themselves.
+  vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] })
+  vi.setSystemTime('2026-12-25T10:30:00.000Z')
+  const timezone = 'Asia/Singapore'
+  const at = '2026-12-25T00:00:00.000Z'
+  lookServer.main = looking({ today: brief({ day: '2026-12-25', at, since: at, timezone }) })
+  openApp('/b/home')
+  const block = await screen.findByRole('region', { name: 'Good evening' })
+  expect(block.textContent).toMatch(/Friday,? 25 December · from .+ at 08:00/)
+  cleanup()
+  vi.setSystemTime('2026-12-25T03:59:30.000Z')
+  openApp('/b/home')
+  await screen.findByRole('region', { name: 'Good morning' })
+  act(() => void vi.advanceTimersByTime(61_000))
+  expect(screen.getByRole('region', { name: 'Good afternoon' })).toBeTruthy()
+})
+
 test('U5-1ai: it folds to a line, and stays folded for this day', async () => {
   lookServer.main = looking({ today: full(), suggestions: [suggestion('s1')] })
   openApp('/b/home')
@@ -68,8 +90,8 @@ test('U5-1ai: it folds to a line, and stays folded for this day', async () => {
 test('U5-1ai: nothing to say is one line, without empty headings; yesterday’s is gone', async () => {
   lookServer.main = looking({ today: brief() })
   openApp('/b/home')
-  const block = await screen.findByRole('region', { name: 'Good morning' })
-  expect(names(block)).toEqual(['Good morning'])
+  const block = await screen.findByRole('region', { name: GREETING })
+  expect(names(block)).toEqual([greeting(Date.now(), hereZone())])
   expect(block.textContent).toContain(
     'Nothing waits for you, nothing went wrong, nothing new is done, and nothing is due today.',
   )
@@ -77,7 +99,7 @@ test('U5-1ai: nothing to say is one line, without empty headings; yesterday’s 
   lookServer.main = looking({ today: brief({ day: '2020-01-01' }) })
   openApp('/b/home')
   expect(await screen.findByText('I gave it to builder.')).toBeTruthy()
-  expect(screen.queryByText('Good morning')).toBeNull()
+  expect(screen.queryByText(GREETING)).toBeNull()
 })
 
 test('U5-1ai: the head says when it looked around, and why it doesn’t in one line without a card', async () => {

@@ -11,6 +11,7 @@ import type { KnowledgeVault } from '../../knowledge/vault.ts'
 import { markStrangers, type StrangerWords } from '../connector-sign-in/strangers.ts'
 import { homeChanged, mainAgent } from '../main-agent/main.ts'
 import { createTask } from '../score-tasks/store.ts'
+import { taskLink } from './links.ts'
 import { beginNote, endSuggestion, needAction, needOpen } from './suggestions.ts'
 
 // What a press on a suggestion does (RT.U5-1, step C): what the button says, with the text that was stored, once. It is the
@@ -53,6 +54,7 @@ export function createPresses({ db, ingest, post, vault, clock }: PressDeps) {
     })
 
   const task = async (id: string, seen: string | undefined): Promise<string> => {
+    let link = ''
     await write((sqlite, now) => {
       const { action, outside } = need(sqlite, id, seen, now)
       if (action.do !== 'give' && action.do !== 'task')
@@ -68,10 +70,11 @@ export function createPresses({ db, ingest, post, vault, clock }: PressDeps) {
         now,
       )
       mark(sqlite, outside, { kind: 'task', id: made.id })
-      endSuggestion(sqlite, id, 'done', '/b/tasks', now)
+      link = taskLink(made.id)
+      endSuggestion(sqlite, id, 'done', link, now)
       return [...drafts, homeChanged(sqlite)]
     })
-    return '/b/tasks'
+    return link
   }
 
   const note = async (id: string, seen: string | undefined): Promise<string> => {
