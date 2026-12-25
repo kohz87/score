@@ -143,7 +143,9 @@ test('everything is as it was after a restart', async () => {
   // A press through the route, and what it says is there.
   const one = mine(after).find(({ action }) => action?.do === 'task')!
   const { link: at } = await again.api<{ link: string }>('POST', `/api/home/suggestions/${one.id}`, { do: 'go', seen: one.digest }) // prettier-ignore
-  expect(at).toBe('/b/tasks')
+  // The address of the task that was made, which is there.
+  const made = at.replace(/^\/b\/tasks\//, '')
+  expect(await again.api<{ id: string }>('GET', `/api/tasks/${made}`)).toMatchObject({ id: made })
   expect(await code(again.request('POST', `/api/home/suggestions/${one.id}`, { do: 'go' }))).toBe('gone') // prettier-ignore
 })
 

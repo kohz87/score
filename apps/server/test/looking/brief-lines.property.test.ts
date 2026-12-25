@@ -51,3 +51,38 @@ test('U5-1af: equal asks are one line; the lines and "more" together count every
     { numRuns: 15 },
   )
 }, 120_000)
+
+test('S5-3: every line about one task opens it, also in a chat; several with one name open the board until one is left', async () => {
+  await fc.assert(
+    fc.asyncProperty(
+      fc.array(fc.record({ title: fc.nat(3), room: fc.boolean(), ends: fc.boolean() }), {
+        ...{ minLength: 1, maxLength: 8 },
+      }),
+      async (asks) => {
+        const w = await lookingWorld(undefined, { at: '2026-12-23T07:00:00.000Z' })
+        w.set({ brief: {} })
+        const roomId = w.home().roomId
+        const move = (id: string, how: 'block' | 'unblock') =>
+          w.db.tx((tx) => moveTask(tx, id, how, w.now(), { text: 'Which?' } as never))
+        const all = asks.map(({ title, room, ends }) => {
+          const id = w.task(`Ask ${title}`, { assignee: 'builder', ...(room ? { roomId } : {}) })
+          move(id, 'block')
+          return { id, title, ends }
+        })
+        w.time += HOUR
+        await w.tick()
+        const seen = () => briefToday(w.sqlite, lookingOfMain(w.sqlite)!, w.now())!.waits
+        const right = (left: typeof all) => {
+          for (const { text, link, over } of seen()) {
+            const same = left.filter(({ title }) => text.startsWith(`“Ask ${title}”`))
+            if (!over) expect(link).toBe(same.length === 1 ? `/b/tasks/${same[0]!.id}` : '/b/tasks')
+          }
+        }
+        right(all)
+        for (const { id, ends } of all) if (ends) move(id, 'unblock')
+        right(all.filter(({ ends }) => !ends))
+      },
+    ),
+    { numRuns: 25 },
+  )
+}, 120_000)

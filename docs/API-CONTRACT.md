@@ -4281,7 +4281,7 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
     of `timezone`; a clock set back gives no new day. At the limit it stops for the day: `limitReached`, and `problem` says so.
   - It isn't made while everyone is paused, outside `from` to `to`, or while five suggestions are open. A missed one isn't made up for.
 - **A suggestion** `{ id, title, why, source: { kind, label, link }, at, action, outside, digest }` names a source that was read in that turn. `action` is
-  null or one of `give`, `task`, `note`, `answer`, with the whole text it would use. `source.link` is Score's own page, or a whole `https` field of the
+  null or one of `give`, `task`, `note`, `answer`, with the whole text it would use. `source.link` is Score's own page (a task's is `/b/tasks/:taskId`), or a whole `https` field of the
   very thing that was read, on the service's own host; words in a mail are never a link. At most 5 are open. One source is suggested once, and again only
   when it has changed, also after `not_now`. It ends after 3 days, and at once when its source
   changes, goes or is switched off. A press does this one thing once, as the person's own act, by the rules above
@@ -4290,8 +4290,8 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 - **The brief** (`BriefSettings` `{ on, at, days: 'every' | 'weekdays', timezone, telegram }`, `at` before 12:00) is made once a day from facts of Score, without a
   model: `waits`, `failed`, `done` (since the last brief), `today` (due, and the meetings of a connected calendar); `missing` has one sentence for each
   source that is missing or failed, and `unread` the lists that couldn't be read whole: "nothing" is said of the others only (`nothingWords`).
-  `waits` holds also a workflow at its gate and one that Score paused. Each list has at most 50 rows, `more` says how many are left out. After a restart or sleep it is made until 12:00, then left out. Equal waits are one line with a `count`, and
-  so are the failures of one repeating job; one that waits no longer is `over`. `opening`: at most two sentences of the model, only while looking around
+  `waits` holds also a workflow at its gate and one that Score paused. Each list has at most 50 rows, `more` says how many are left out. After a restart or sleep it is made until 12:00, then left out. A line about one task has that task's
+  `link`, `/b/tasks/:taskId`; one about several has `/b/tasks`. Equal waits are one line with a `count`, and so are the failures of one repeating job; one that waits no longer is `over`. `opening`: at most two sentences of the model, only while looking around
   is on, within its limit; with a number, in digits or words, or a word that there is nothing, there is none. Numbers come from Score only. With `telegram` the text goes there too (section 32), without buttons.
 - Another main agent begins with both off. Removing the agent takes settings, briefs and suggestions along.
 

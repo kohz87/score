@@ -122,7 +122,7 @@ test('whatever a model answers, only what fits the form and was read comes out',
         expect(open.length).toBeLessThanOrEqual(1)
         for (const row of open) {
           kept += 1
-          expect(row.source).toEqual({ kind: 'task', label: 'Answer Mei', link: '/b/tasks' })
+          expect(row.source).toEqual({ kind: 'task', label: 'Answer Mei', link: `/b/tasks/${id}` })
           expect(row.title.length).toBeGreaterThan(0)
           expect(row.title).not.toMatch(/[\n\p{Cc}]/u)
           const does = row.action

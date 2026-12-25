@@ -10,6 +10,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import {
   clockIn,
   countWords,
+  greeting,
   isEmpty,
   sinceWords,
   weekday,
@@ -26,6 +27,7 @@ import './morning-brief.css'
 /** The morning brief and the suggestions, as one message on Home that folds to a line. */
 export function MorningBrief({
   block: { brief, suggestions },
+  now,
   settled,
   name,
   agents,
@@ -35,6 +37,7 @@ export function MorningBrief({
   onSettled,
 }: {
   block: BriefBlock
+  now: number
   settled: Settled[]
   /** Of the main agent. */
   name: string
@@ -99,7 +102,7 @@ export function MorningBrief({
     >
       <header className="bold-brief-head">
         <div>
-          <h2 id={`${ids}-title`}>{brief ? 'Good morning' : 'Suggestions'}</h2>
+          <h2 id={`${ids}-title`}>{brief ? greeting(now, brief.timezone) : 'Suggestions'}</h2>
           <p className="bold-home-quiet">
             {brief
               ? `${wholeDay(brief.day)} · from ${name} at ${clockIn(brief.at, brief.timezone)}`

@@ -246,6 +246,11 @@
     max(22px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px));
 }
 
+/* A task's address opens the sheet with no click before it; the browser would then draw a ring around the whole sheet. */
+[data-ui='bold'] .bold-tb-sheet:focus {
+  outline: none;
+}
+
 [data-ui='bold'] .bold-tb-sheet-grip {
   display: block;
   width: 40px;

@@ -523,6 +523,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
 - `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
+- `apps/web/src/bold/use-open-task.ts` — which task is open: the address (`/b/tasks/:taskId`) says it; opening, closing and Back.
+- `apps/web/src/bold/BoldTaskGone.tsx` — the sheet's words when the address names a task that is archived, deleted or can't be read.
+- `apps/web/src/bold/BoldTasks-address.test.tsx` and `e2e/v2-task-address.spec.ts` — a task's address: card, Back, reload, a link, a task that is gone.
 - `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column, which says whether it takes the held card.
 - `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.

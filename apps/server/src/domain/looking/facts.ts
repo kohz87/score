@@ -6,6 +6,7 @@ import { nameOf } from '../plain-names.ts'
 import { lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
 import { nextTime } from '../repeating/due.ts'
 import { recipeSchedules } from '../recipe-schedules.ts'
+import { taskLink } from './links.ts'
 import { addDays, dayKey, startOfDay } from '../reports-time.ts'
 
 // What Score knows by itself: what waits for the person, what is done, what failed and what is due today (RT.U5-1, step C). No
@@ -17,6 +18,8 @@ const roomLink = (roomId: string | null, jobId: string | null = null): string | 
     : `/b?${new URLSearchParams({ room: roomId, ...(jobId ? { job: jobId } : {}) }).toString()}`
 
 const HeldSchema = z.object({ id: z.string(), title: z.string(), agentId: z.string().nullable() })
+
+const TASKS = '/b/tasks'
 
 /** On a phone it has no title; here it stands beside the task itself. */
 const blockedLine = (sqlite: DatabaseSync, id: string): string => {
@@ -31,14 +34,16 @@ const textOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
   return lineOf(sqlite, row)
 }
 
-/** A line of what waits is one ask, or all that read the same and open at the same place: their ids stand in its own. */
+/** A line of what waits is one ask, or all that read the same and stand in the same place: their ids stand in its own. */
 export const idsOf = ({ id }: Pick<BriefLine, 'id'>): string[] => id.split(' ')
 function together(lines: readonly BriefLine[]): BriefLine[] {
   const all = new Map<string, BriefLine>()
   for (const line of lines) {
-    const key = JSON.stringify([line.text, line.link])
+    // Each task has its own address, and all of them stand on the board: several with one name open there.
+    const place = line.link?.startsWith(`${TASKS}/`) ? TASKS : line.link
+    const key = JSON.stringify([line.text, place])
     const same = all.get(key)
-    all.set(key, same ? { ...same, id: `${same.id} ${line.id}`, count: same.count + line.count } : line) // prettier-ignore
+    all.set(key, same ? { ...same, id: `${same.id} ${line.id}`, link: place, count: same.count + line.count } : line) // prettier-ignore
   }
   return [...all.values()]
 }
@@ -51,7 +56,11 @@ export function waits(sqlite: DatabaseSync): BriefLine[] {
       ...{ id: `${row.what}:${row.id}`, agentId: row.agent_id, over: false, count: 1 },
       text: textOf(sqlite, row),
       link:
-        row.what === 'code' ? '/b/code' : (roomLink(row.room_id, row.job_id) ?? '/b/home?needs=1'),
+        row.what === 'code'
+          ? '/b/code'
+          : row.what === 'blocked'
+            ? taskLink(row.id)
+            : (roomLink(row.room_id, row.job_id) ?? '/b/home?needs=1'),
     }))
   // Work the main agent gave out that only the person starts.
   const held = z.array(HeldSchema).parse(
@@ -65,7 +74,7 @@ export function waits(sqlite: DatabaseSync): BriefLine[] {
   return [
     ...asks,
     ...held.map(({ id, title, agentId }) => ({
-      ...{ id: `start:${id}`, agentId, over: false, count: 1, link: '/b/home' },
+      ...{ id: `start:${id}`, agentId, over: false, count: 1, link: taskLink(id) },
       text: redact(`“${title}” for ${nameOf(sqlite, agentId)} waits for your Start.`),
     })),
   ]
@@ -79,7 +88,12 @@ const EndedSchema = z.object({
   jobId: z.string().nullable(),
   count: z.number().default(1),
 })
-const linesOf = (rows: unknown[], said: (row: z.infer<typeof EndedSchema>) => string) =>
+type Ended = z.infer<typeof EndedSchema>
+const linesOf = (
+  rows: unknown[],
+  said: (row: Ended) => string,
+  link = (row: Ended) => roomLink(row.roomId, row.jobId) ?? TASKS,
+) =>
   z
     .array(EndedSchema)
     .parse(rows)
@@ -91,7 +105,7 @@ const linesOf = (rows: unknown[], said: (row: z.infer<typeof EndedSchema>) => st
         over: false,
         count: row.count,
       },
-      link: roomLink(row.roomId, row.jobId) ?? '/b/tasks',
+      link: link(row),
     }))
 
 /** Finished after `since`, and still so. */
@@ -104,6 +118,7 @@ export const done = (sqlite: DatabaseSync, since: string): BriefLine[] =>
       )
       .all(since),
     ({ title }) => title,
+    ({ id }) => taskLink(id),
   )
 
 /** Went wrong after `since` and wasn't put right: a task whose last word is a failure, a repeating job, a recipe. */
@@ -119,6 +134,7 @@ export const failed = (sqlite: DatabaseSync, since: string): BriefLine[] => [
       )
       .all(since),
     ({ title }) => `${title}: it went wrong`,
+    ({ id }) => taskLink(id),
   ),
   ...linesOf(
     sqlite

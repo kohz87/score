@@ -1,6 +1,6 @@
 import { CodeAskListSchema, CodeAskSchema, type CodeAsk, type CodeAskAnswer } from '@score/contract'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStream } from '../../data/query-client.ts'
@@ -44,7 +44,8 @@ const watch = (client: QueryClient, stream: StreamSource) =>
 export function useAsks() {
   const client = useQueryClient()
   const stream = useStream()
-  useEffect(() => watch(client, stream), [client, stream])
+  // Gone with the page itself (useCodeEvents).
+  useLayoutEffect(() => watch(client, stream), [client, stream])
   return useQuery({
     queryKey: ASKS,
     queryFn: ({ signal }) => readAsks(signal, client.getQueryData<Read>(ASKS)),

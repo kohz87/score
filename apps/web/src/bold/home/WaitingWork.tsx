@@ -6,6 +6,7 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { boldTaskLink } from '../bold-links.ts'
 import { unseen } from '../code/code-words.ts'
 import { readTask, taskDetailKey } from '../room/task-queries.ts'
 import { useStartWork } from './use-start-work.ts'
@@ -116,8 +117,8 @@ export function WaitingWork({
         >
           {open ? 'Hide the text' : 'Show the text'}
         </button>
-        <Link className="bold-home-open" to="/b/tasks">
-          Open Tasks
+        <Link className="bold-home-open" to={boldTaskLink(task.id)}>
+          Open task
         </Link>
       </div>
     </section>

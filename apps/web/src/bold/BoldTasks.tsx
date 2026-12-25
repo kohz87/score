@@ -4,19 +4,21 @@ import { useMediaQuery } from '../data/use-media.ts'
 import { agentsQuery, roomsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
 import { BOARD_PLACES, filterTasks, groupTasks, roomChoices } from './bold-tasks-model.ts'
-import { allTasksQuery } from './room/task-queries.ts'
+import { allTasksQuery, useTaskDetail } from './room/task-queries.ts'
 import { NewTaskDialog } from './BoldTaskEdit.tsx'
 import { Column } from './BoldTasksCards.tsx'
+import { TaskGone } from './BoldTaskGone.tsx'
 import { StopTaskDialog } from './BoldTaskStop.tsx'
 import { TaskPanel } from './BoldTasksPanel.tsx'
 import { Sheet } from './BoldTasksSheet.tsx'
 import { roomName, type Lookup } from './bold-tasks-page-model.ts'
 import { useBoardDrag } from './use-board-drag.ts'
+import { useOpenTask } from './use-open-task.ts'
 import { useTaskMover } from './use-task-mover.ts'
 import './bold-tasks.css'
 
 // The Tasks board as in the v2 prototype (RT.U1-10): four equal columns, a card's place changed by dragging it or by its
-// menu, the details in a sheet over the page. New task, Edit, Archive and the finer moves: BoldTaskEdit.tsx.
+// menu, the details of the task in the address (`/b/tasks/:taskId`) in a sheet over the page. New task, Edit, Archive and the finer moves: BoldTaskEdit.tsx.
 
 const PHONE = '(max-width: 600px)'
 // Below this the four columns don't fit side by side, and Needs you can stand outside the window.
@@ -44,11 +46,11 @@ export function BoldTasksPage() {
   )
   const [agentFilter, setAgentFilter] = useState<string | null>(null)
   const [roomFilter, setRoomFilter] = useState<string | null>(null)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
   const [wordsFor, setWordsFor] = useState<string | null>(null)
-  const pick = (id: string | null, words = false) => {
-    setSelectedId(id)
+  const { openId, open, close } = useOpenTask()
+  const pick = (id: string, words = false) => {
     setWordsFor(words ? id : null)
+    open(id)
   }
   const mover = useTaskMover(all, (task) => pick(task.id, true))
   const board = useRef<HTMLElement>(null)
@@ -63,7 +65,12 @@ export function BoldTasksPage() {
   )
   const grouped = groupTasks(visible, mover.placeOf)
   const waiting = grouped.needs_you.length
-  const selected = selectedId ? (all.find((task) => task.id === selectedId) ?? null) : null
+  const listed = all.find((task) => task.id === openId)
+  const archived = tasksState.data?.tasks.find((task) => task.id === openId && task !== listed)
+  // The list doesn't have it: it was just made, it is gone, or it never was.
+  const asked = useTaskDetail(tasksState.data && !listed && !archived ? openId : null)
+  const left = archived ?? (asked.data?.hermesStatus === 'archived' ? asked.data : undefined)
+  const selected = listed ?? (left ? undefined : asked.data)
   const loading = tasksState.status === 'pending' && !tasksState.data
   const failed = tasksState.status === 'error' && !tasksState.data
 
@@ -174,21 +181,31 @@ export function BoldTasksPage() {
           ))}
         </div>
       )}
-      {selected && (
-        <Sheet side={!phone} onClose={() => pick(null)}>
-          <TaskPanel
-            key={selected.id}
-            task={selected}
-            tasks={all}
-            lookup={lookup}
-            mover={mover}
-            words={wordsFor === selected.id}
-            onClose={() => pick(null)}
-            onArchived={() => {
-              setArchivedIds((ids) => [...ids, selected.id])
-              pick(null)
-            }}
-          />
+      {tasksState.data && openId !== null && (
+        <Sheet side={!phone} onClose={close}>
+          {selected ? (
+            <TaskPanel
+              key={selected.id}
+              task={selected}
+              tasks={all}
+              lookup={lookup}
+              mover={mover}
+              words={wordsFor === selected.id}
+              onClose={close}
+              onArchived={() => {
+                setArchivedIds((ids) => [...ids, selected.id])
+                close()
+              }}
+            />
+          ) : (
+            <TaskGone
+              archived={left !== undefined}
+              title={left?.title}
+              error={asked.error}
+              onRetry={() => void asked.refetch()}
+              onClose={close}
+            />
+          )}
         </Sheet>
       )}
       {mover.asking && <StopTaskDialog {...mover.asking} onAnswer={mover.answer} />}

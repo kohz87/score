@@ -80,7 +80,7 @@ test('each kind of assignment is a link to where it is set, with its schedule in
   expect(step.textContent).toBe('Release notes (Draft) · workflow step · 0 16 * * 5')
   expect(step.getAttribute('href')).toBe('/b/workflows/wf-1')
   const working = screen.getByRole('link', { name: 'Fix the feed cursor · task · in progress' })
-  expect(working.getAttribute('href')).toBe('/b/tasks')
+  expect(working.getAttribute('href')).toBe('/b/tasks/t1')
   expect(screen.getByRole('link', { name: 'Paginate the feed · task · to do' })).toBeDefined()
   expect(screen.getByRole('link', { name: 'All in Tasks' }).getAttribute('href')).toBe('/b/tasks')
   expect(screen.getByRole('link', { name: 'All in Workflows' }).getAttribute('href')).toBe(

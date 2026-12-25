@@ -134,6 +134,7 @@ export const appRoutes: RouteObject[] = [
           },
           { path: 'screen/:agentId', Component: BoldScreenPage },
           { path: 'tasks', Component: BoldTasksPage },
+          { path: 'tasks/:taskId', Component: BoldTasksPage },
           // Decision 190: Workflows is its own page (Designer, Scheduled, Runs).
           { path: 'workflows', Component: BoldRecipesPage },
           { path: 'workflows/scheduled', Component: BoldRepeatingPage },

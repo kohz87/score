@@ -31,7 +31,7 @@ test('+ New task opens the dialog; Create task posts once with an Idempotency-Ke
     start: 'later',
   })
   expect(new Headers(sent[0]!.init!.headers).get('Idempotency-Key')).toBeTruthy()
-  const panel = screen.getByRole('dialog', { name: 'Task details' })
+  const panel = await screen.findByRole('dialog', { name: 'Task details' })
   expect(await within(panel).findByRole('heading', { name: 'Brand new' })).toBeTruthy()
 })
 

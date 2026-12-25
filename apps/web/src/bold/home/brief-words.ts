@@ -24,6 +24,14 @@ export const clockIn = (at: string, timeZone: string): string =>
     Date.parse(at),
   )
 
+/** Said when it is read, not when it was made. */
+export function greeting(now: number, timeZone: string): string {
+  const hour = Number(
+    new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', hourCycle: 'h23' }).format(now),
+  )
+  return `Good ${hour < 12 ? 'morning' : hour < 18 ? 'afternoon' : 'evening'}`
+}
+
 export function sinceWords({ since, day, timezone }: Brief): string {
   const from = dayIn(Date.parse(since), timezone)
   const days = Math.round((Date.parse(day) - Date.parse(from)) / DAY_MS)
