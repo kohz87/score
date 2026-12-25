@@ -31,7 +31,8 @@ import { registerWorkRoutes } from './app-routes-work.ts'
 import { registerSystemAndSessionRoutes } from './app-routes-system.ts'
 import { keyDoorOf } from './app-key-door.ts'
 import { registerLooking } from './app-looking.ts'
-import { briefPhone, registerTelegram } from './app-telegram.ts'
+import { briefPhone, registerTelegram, shownElsewhere } from './app-telegram.ts'
+import { registerPhones } from './app-phone.ts'
 
 export { routePort }
 export { buildBridgeApp } from './app-bridge.ts'
@@ -141,7 +142,9 @@ export function buildApp({
       ...bridge,
       ...(approvalsOutbox ? { outbox: approvalsOutbox } : {}),
     })
-  if (db && ingest)
+  const answerQuestion =
+    db &&
+    ingest &&
     registerQuestionRoutes(app, {
       db,
       ingest,
@@ -278,14 +281,22 @@ export function buildApp({
       ...{ db, ingest, score, rooms: collaboration.rooms, vault: knowledge, phone: briefPhone },
       ...{ hold: () => port.executionHold?.() ?? null, fake: config.mode === 'fake' },
     })
-  // It keeps a key and reads files of its home, so only a server that owns its home has it.
-  if (collaboration && approvalsOutbox && score && db && ingest && mediaStore && ownsHome)
-    registerTelegram(app, {
-      ...{ db, ingest, media: mediaStore, workspaces, score, clock: clock ?? Date.now },
-      ...{ rooms: collaboration.rooms, outbox: approvalsOutbox },
-      ...{ keyDoor: keyDoorOf(score, freshPort, securityPassword), fake: config.mode === 'fake' },
+  // They keep a key and read files of its home, so only a server that owns its home has them.
+  if (collaboration && approvalsOutbox && score && db && ingest && mediaStore && ownsHome) {
+    const shared = {
+      ...{ db, ingest, media: mediaStore, workspaces, clock: clock ?? Date.now },
+      ...{ rooms: collaboration.rooms, outbox: approvalsOutbox, fake: config.mode === 'fake' },
       disabled: () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
+    }
+    registerTelegram(app, {
+      ...{ ...shared, score, keyDoor: keyDoorOf(score, freshPort, securityPassword) },
       madeUp: madeUpTelegram,
     })
+    if (answerQuestion && securityPassword && getEpoch)
+      registerPhones(app, {
+        ...{ ...shared, config, port, answerQuestion, securityPassword, getEpoch },
+        shown: shownElsewhere({ media: mediaStore, workspaces }),
+      })
+  }
   return app
 }

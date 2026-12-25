@@ -63,6 +63,8 @@ export function startBackgroundServices({
   lifecycle.priceJob?.start()
   lifecycle.signIns?.start()
   app?.telegram?.start()
+  // Opens only what a person has opened, and nothing here waits for it.
+  void app?.phoneDoor?.start()
   lifecycle.deliverySweep = setInterval(() => {
     if (lifecycle.stopping) return
     if (config.mode === 'live' && !lifecycle.denialSweep) {

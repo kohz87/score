@@ -146,7 +146,7 @@ const settings = [
   'look',
   'security',
 ]
-  .concat(['computer', 'advanced', 'system'])
+  .concat(['devices', 'computer', 'advanced', 'system'])
   .map((section): Place => ({
     name: `settings-${section}`,
     open: go(`/b/settings/${section}`, (page) =>

@@ -306,9 +306,10 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (!task) throw noTask()
       return task
     },
-    async createTask({ reviewer, ...req }, key) {
+    async createTask({ reviewer, ...req }, key, also) {
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
+        also?.(sqlite)
         if (req.assignee !== undefined) assertTakesTasks(sqlite, req.assignee)
         // Pressing Start plan starts its steps; any other new task waits for its own Start.
         const plan = isPlanStep(sqlite, key)
@@ -342,12 +343,15 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
         return { value: task, drafts }
       })
     },
-    async taskAction(req) {
+    async taskAction(req, also) {
       const { taskId, action, from } = req
+      // Hermes' tasks and Stop don't look at it, so whoever brings it can't have them.
+      if (also && (!isScoreTask(taskId) || action === 'stop')) throw noTask()
       if (!isScoreTask(taskId))
         return guarded.taskAction({ ...req, action: hermesTaskAction(action) })
       if (action === 'stop') return stop(taskId, from)
       return write((sqlite, now) => {
+        also?.(sqlite)
         const { answer, drafts } = taskAction(sqlite, { ...req, action }, now)
         return { value: { hermesStatus: answer.hermesStatus }, drafts }
       })

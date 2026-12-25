@@ -8,7 +8,7 @@ import type { ServerResponse } from 'node:http'
 import { setImmediate } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
-import { eventFrame, OVERSIZED_RESET_FRAME, type Fanout } from './fanout.ts'
+import { eventFrame, type Fanout, type FrameOf } from './fanout.ts'
 import { retainEvents } from './retention.ts'
 import { snapshot } from './snapshot.ts'
 
@@ -20,21 +20,54 @@ const EventRowSchema = z.object({
   data: z.string(),
 })
 
-export interface StreamOptions {
+/** The words of a stream for somebody else than Score's own pages. */
+export interface StreamWords {
+  hello(this: void, at: { epoch: string; head: number }): string
+  event: FrameOf
+  /** `from`: where the listener goes on. */
+  reset(this: void, reason: 'epoch' | 'future_cursor' | 'pruned', from: number): string
+  /** `seq`: up to where it has everything. */
+  heartbeat(this: void, seq: number): string
+}
+
+interface AnyStreamOptions {
   db: ScoreDb
   fanout: Fanout
   getEpoch(): string
-  getSystemStatus(): SystemStatus
   heartbeatMs?: number
   logError(error: unknown): void
 }
+/** The stream of Score's own pages. */
+export interface PageStreamOptions extends AnyStreamOptions {
+  getSystemStatus(): SystemStatus
+}
+export type StreamOptions = PageStreamOptions | (AnyStreamOptions & { words: StreamWords })
+
+const pageWords = ({ getSystemStatus }: PageStreamOptions): StreamWords => ({
+  hello({ epoch, head }) {
+    const system = getSystemStatus()
+    const hello = StreamHelloSchema.parse({
+      type: 'stream.hello',
+      data: { epoch, headSeq: head, mode: system.mode, system },
+    })
+    return `event: stream.hello\ndata: ${JSON.stringify(hello)}\n\n`
+  },
+  event: eventFrame,
+  reset(reason) {
+    const reset = StreamResetSchema.parse({ type: 'stream.reset', data: { reason } })
+    return `event: stream.reset\ndata: ${JSON.stringify(reset)}\n\n`
+  },
+  heartbeat: () => ': hb\n\n',
+})
 
 export async function serveStream(
   raw: ServerResponse,
   { cursor, epoch }: { cursor?: number; epoch?: string },
-  { db, fanout, getEpoch, getSystemStatus, heartbeatMs = 15_000, logError }: StreamOptions,
+  options: StreamOptions,
 ): Promise<void> {
-  const subscriber = fanout.subscribe(raw)
+  const { db, fanout, getEpoch, heartbeatMs = 15_000, logError } = options
+  const words = 'words' in options ? options.words : pageWords(options)
+  const subscriber = fanout.subscribe(raw, words.event)
   const retention = retainEvents(db)
   let heartbeat: NodeJS.Timeout | undefined
   const cleanup = () => {
@@ -49,14 +82,9 @@ export async function serveStream(
     }))
     const head = fence.asOfSeq
     const floor = fence.data.floor ?? head + 1
-    const system = getSystemStatus()
-    const hello = StreamHelloSchema.parse({
-      type: 'stream.hello',
-      data: { epoch: fence.data.epoch, headSeq: head, mode: system.mode, system },
-    })
-    subscriber.write(`event: stream.hello\ndata: ${JSON.stringify(hello)}\n\n`)
+    subscriber.write(words.hello({ epoch: fence.data.epoch, head }))
     if (!subscriber.closed) {
-      heartbeat = setInterval(() => subscriber.write(': hb\n\n'), heartbeatMs)
+      heartbeat = setInterval(() => subscriber.write(words.heartbeat(subscriber.seq)), heartbeatMs)
       heartbeat.unref()
     }
     const reason =
@@ -70,8 +98,7 @@ export async function serveStream(
               ? 'pruned'
               : undefined
     if (reason) {
-      const reset = StreamResetSchema.parse({ type: 'stream.reset', data: { reason } })
-      subscriber.write(`event: stream.reset\ndata: ${JSON.stringify(reset)}\n\n`)
+      subscriber.write(words.reset(reason, head))
     } else if (cursor !== undefined) {
       let after = cursor
       retention.advance(after)
@@ -86,12 +113,13 @@ export async function serveStream(
           const stored = EventRowSchema.parse(row)
           if (Buffer.byteLength(stored.data) + 256 > fanout.maxFrameBytes) {
             // Too big to ever send: make the client resync instead of retrying the same event forever.
-            subscriber.write(OVERSIZED_RESET_FRAME)
+            subscriber.write(words.reset('pruned', stored.seq))
             after = stored.seq
             continue
           }
           const event = StreamEventSchema.parse({ ...stored, data: JSON.parse(stored.data) })
-          subscriber.write(eventFrame(event))
+          const frame = words.event(event)
+          if (frame !== null) subscriber.write(frame)
           after = event.seq
           await subscriber.writable()
         }

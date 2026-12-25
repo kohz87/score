@@ -1,0 +1,144 @@
+# The API of the Score app (`/app/v1`)
+
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`; their names stand below.
+`apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
+`apps/server/test/fixtures/phone/proofs.json` has worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
+
+Shapes here are a promise to installed apps: fields are added, never taken away and never given another meaning. An app
+ignores fields and event names it doesn't know. An item of `GET /waiting` with an unknown `kind` is shown as "Open Score for this".
+
+## The connection
+
+- TCP to the door (default port 8797), IPv4, **TLS 1.3 only**, ALPN `http/1.1`. Then plain HTTP/1.1; no upgrade, no HTTP/2.
+- Both sides bring a certificate. Nobody checks names, dates or an authority: **the key is what counts.** Score's certificate says
+  `CN=local`.
+- The phone pins Score's key: base64url (no padding) of SHA-256 over the certificate's SubjectPublicKeyInfo (DER). It equals `key` of
+  the QR code, or the phone hangs up before it sends anything. In Android: an `X509TrustManager` that makes this comparison
+  and nothing else, and a `HostnameVerifier` that accepts, because the key was compared already.
+- The phone's own key is EC P-256, made in the Android Keystore, with a certificate the phone signs itself. Score keeps the public key.
+- **Send that one certificate and nothing else.** Two are refused, so no attestation chain. Score takes one of up to 1 KB for certain; the Keystore's own for
+  P-256 has 300 to 500 bytes. The first message of the handshake may have 4,096 bytes, and everything from there to its end 2,048. Whoever sends more is cut off.
+  The first request doesn't count: it may follow at once, also in one packet with the end of the handshake.
+- A phone Score doesn't know, or one that was removed, is cut off after the handshake without a byte of HTTP. With TLS 1.3 the
+  phone's side of the handshake may look finished; the connection then closes before any answer. **Closed at once, without an answer, at both
+  addresses means: not linked any more, or the door is shut.** Don't delete anything because of it; say so and offer to link again.
+- At most 12 connections a phone; the oldest goes. A handshake has 10 seconds. An address may begin about 10 handshakes at once
+  and 20 a minute until a linked phone has come from it. Wait 1, 2, 4 … up to 60 seconds between tries.
+- Try the home addresses first, then the one outside. Use one connection for requests and one for the stream.
+
+Every request carries `x-score-app: <build number>`. Every answer is JSON, but files and the stream. Errors are
+`{ "error": { "code", "message" } }`; `message` is a sentence for the person. Go by `code`, and by the status for one you don't know:
+
+| Status, code | Means |
+|---|---|
+| 400 `bad_request` | Score couldn't read it. The same again will fail again |
+| 401 `not_linked` | the person removed this phone a moment ago |
+| 403 `only_in_score`, `not_signed` | an approval or a command that can't be given here; the signature is wrong |
+| 404 `not_found` | it isn't there (any more) |
+| 409 `changed`, `conflict`, `key_used`, `only_in_score` | read again, then ask the person again |
+| 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
+| 426 `app_too_old` | show the message; every route but `/hello` answers this |
+| 429 `busy` | three files are on their way; try again in a moment |
+| 500 `internal` | try again later |
+
+## Linking
+
+The QR code is JSON, `LinkCodeSchema`: `{ v: 1, key, secret, link: ["192.168.1.20:40123"], home: ["192.168.1.20:8797"], outside: "home.example.org:41000" | null }`.
+`secret` is 32 random bytes in base64url. It is good for 5 minutes and one phone. Never write it to a log or to storage.
+
+`link` is a second, tiny listener. It exists while the code is on the screen, answers only addresses of the home network, and
+knows one path, `/app/v1/link`. It takes a phone with any key.
+
+1. The phone makes its two keys: one for TLS, one for approvals (see below). It connects to `link` and pins `key`.
+2. `POST /app/v1/link`, `AppLinkRequestSchema`: `{ name, approval: { key, signature } | null, proof }`.
+   - `S` is Score's SPKI (from the TLS handshake), `P` the phone's own, `A` that of the approval key (empty when there is none): 91 bytes each, DER.
+     An SPKI uses the uncompressed point, as Android gives it.
+   - `proof` = HMAC-SHA256(secret, canonical(`score link phone v1`, S, P, name, A)).
+   - `approval.signature` = ECDSA(approval key, canonical(`score link approval key v1`, S, P, name, A)).
+3. The answer, `AppLinkAnswerSchema`, is `{ nonce, proof }`. The phone checks `proof` = HMAC-SHA256(secret, canonical(`score link score v1`, S, P, name, A, nonce)).
+   When it is wrong the phone stops and says that this isn't the person's Score.
+4. Both show the number: the first 8 bytes of HMAC-SHA256(secret, canonical(`score link number v1`, S, P, name, A, nonce)) as an unsigned
+   big-endian number, modulo 1,000,000, six digits, shown as `247 937`.
+5. The phone asks `GET /app/v1/link` every second: `{ state: "asks" | "linked" | "refused" }`. After "linked" it forgets the secret and uses the door.
+   The listener goes away about 10 seconds after the end.
+
+A closed connection without an answer is a refusal; Score never says why. Five wrong proofs end the code.
+
+**canonical(purpose, fields…)**: for the purpose and then each field, its length in bytes as 4 bytes big-endian, then the bytes. Text is UTF-8.
+All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, as DER, in base64url (`SHA256withECDSA` in Android).
+
+## Routes
+
+| Route | Body or query | Answer |
+|---|---|---|
+| `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `seq` and `epoch` for the stream |
+| `GET /home` | | `AppHomeSchema`: the chat of the main agent, and how much waits and works |
+| `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now |
+| `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms |
+| `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
+| `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
+| `POST /chats/:chatId/messages/:messageId/stop` | | 204: what this message started, or this reply, is stopped |
+| `POST /chats/:chatId/read` | `{ messageId }`: the newest one on the screen | 204 |
+| `GET /chats/:chatId/messages/:messageId/files/:n` | | the bytes of the file part with this `n` |
+| `GET /waiting` | | `AppWaitingSchema`: approvals, questions, and lines for what only Score can answer |
+| `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
+| `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
+| `GET /tasks` | | `AppTasksSchema`: the board, in four columns |
+| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, start, after? }` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
+| `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result |
+| `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
+| `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
+| `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
+| `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
+| `DELETE /device` | | 204, then every connection closes: the phone unlinks itself |
+| `GET /stream` | `since`, `epoch`, `notices=1` | see below |
+
+All paths stand under `/app/v1`. There is nothing else at the door.
+
+**Chats.** Only a chat that `GET /chats` lists is there. Any other id is a 404 on every route, and the stream doesn't name it: the chats of boards, and those of
+agents who left. `chatId` of a task or of something that waits is null then.
+
+**Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
+`/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
+
+**Sending once.** The phone makes a `key` for each thing it sends (16 to 64 letters, digits, `-` or `_`; a UUID is fine), keeps it with the text, and sends
+the same again until it has an answer. `again: true` means that it had arrived before. A key with another body is 409 `key_used`. Score
+remembers a key for 180 days. A change of a task has no key: `seen` does the same.
+
+## Approving
+
+An approval is a card, `AppApprovalSchema`. The phone shows **all** of it: agent, title, the whole command, every line. When `onlyInScore` is a
+sentence, show that instead of Approve. "Refuse" is always possible and needs no fingerprint: `{ "choice": "refuse" }`.
+
+To approve:
+
+1. Make the digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score approval card v1`, id, agentId,
+   agentName, title, command, at, until or "", chatId or "", each of `lines`).
+2. Sign canonical(`score approve v1`, the phone's id, the approval's id, digest) with the approval key. This key is made with
+   `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, so each signature needs the finger.
+3. `POST { "choice": "approve", "digest", "signature" }`.
+
+409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. A phone always approves **once**; "always" is only on the web.
+
+## The stream
+
+`GET /stream` is `text/event-stream`. The first event is `hello` `{ epoch, seq }`. Then:
+
+| Event | Data | |
+|---|---|---|
+| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home` |
+| `text` | `{ chatId, messageId, append }` | a piece of a reply that is being written |
+| `notice` | `AppNoticeSchema` | a notification, by the settings of this phone. The same thing has the same `id`: show it once |
+| `reset` | `{ seq }` | too much has happened: read everything again |
+
+- `id:` is the number to go on from. Keep the last one, together with `epoch`, and come back with `?since=<id>&epoch=<epoch>`. An `id:` may stand without
+  data; it counts all the same. An event without `id:` belongs to the one after it.
+- Nothing is missing and nothing comes twice when the phone does that, however it was cut off.
+- `notices=1` sends notices only, for a phone in the pocket. What was answered meanwhile isn't told any more.
+- A sign of life comes every 25 seconds. After 60 seconds of silence, connect again.
+- `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title names no chat then ("Builder wrote something").
+
+## Versions
+
+`/v1` stays as long as an app uses it. Something that can't be added without breaking an app becomes `/v2` beside it. Raising `OLDEST_APP` locks older apps
+out with a plain sentence, so it is for security only.

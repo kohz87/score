@@ -1,0 +1,142 @@
+import type * as contract from '../src/index.ts'
+
+// RT decision 232: Settings › Devices (contract section 33) and the API of the app (docs/APP-API.md). All of it is made up.
+const uuid = '5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77'
+const at = '2026-12-25T10:00:00.000Z'
+const key = 'a-key-made-by-the-phone'
+const mac = 'A'.repeat(43)
+const publicKey = 'A'.repeat(122)
+const signature = 'A'.repeat(96)
+const digest = 'ab'.repeat(32)
+
+const quiet = { on: true, from: '22:00', to: '07:00', timezone: 'Asia/Singapore' }
+const settings = { waits: true, done: true, messages: false, hideDetails: true, quiet }
+const phone = {
+  ...{ id: uuid, name: 'My phone', linkedAt: at, lastSeenAt: null, lastPlace: 'home' },
+  ...{ here: true, approves: true },
+}
+const link = { id: uuid, until: at, asks: { name: 'My phone', number: '247 937' } }
+const door = {
+  ...{
+    on: true,
+    open: true,
+    port: 8797,
+    trouble: null,
+    home: ['192.168.1.20'],
+    strangers: null,
+    putBack: false,
+  },
+  outside: { host: 'home.example.org', port: 8797 },
+}
+const chat = {
+  ...{ id: 'garden', kind: 'room', name: 'Garden', agentId: null, members: ['builder'] },
+  ...{ unread: 2, working: [], archived: false },
+}
+const message = {
+  ...{ id: 'm1', chatId: 'garden', topicId: null, agentId: 'builder', at, writing: false },
+  parts: [
+    { kind: 'text', text: 'Done.', fromOthers: false },
+    { kind: 'steps', count: 2, names: ['Run a command'] },
+    { kind: 'file', n: 2, name: 'plan.md', image: false, size: 12 },
+    { kind: 'approval', id: 'a1' },
+    { kind: 'other', text: 'A page: open it in Score.' },
+  ],
+}
+const approval = {
+  ...{ kind: 'approval', id: 'a1', at, until: null, chatId: 'garden', agentId: 'builder' },
+  ...{ agentName: 'Builder', title: 'Run a command', command: 'git push', lines: [] },
+  ...{ digest, onlyInScore: null },
+}
+const question = {
+  ...{ kind: 'question', id: uuid, at, until: at, chatId: 'garden', agentId: 'builder' },
+  ...{ question: 'Which one?', options: ['A', 'B'], many: false },
+}
+const other = { kind: 'other', id: 'task:1', chatId: null, taskId: 't1', text: 'Plan is stuck.' }
+const task = {
+  ...{ id: 't1', key: 'T-1', title: 'Plan', column: 'todo', agentId: 'builder', chatId: null },
+  ...{ note: 'Starts after T-3', changedAt: at },
+}
+const password = 'made-up'
+
+export const phoneCases = [
+  ['OutsideHostSchema', 'home.example.org', 'https://home.example.org'],
+  ['PhoneSettingsSchema', settings, { ...settings, quiet: { ...quiet, from: '24:00' } }],
+  ['LinkedPhoneSchema', phone, { ...phone, lastPlace: 'Singapore' }],
+  ['PhoneLinkSchema', link, { ...link, asks: { name: 'My phone', number: '12' } }],
+  ['DevicesSchema', { door, phones: [phone], link }, { door, phones: [phone] }],
+  ['PutDoorRequestSchema', { on: true, password }, { on: true }],
+  ['PutDoorAddressRequestSchema', { port: 8797, outside: null, password }, { port: 80, outside: null, password }], // prettier-ignore
+  ['DevicesPasswordRequestSchema', { password }, { password, more: 1 }],
+  ['PhoneLinkCodeSchema', { id: uuid, code: '{}', until: at }, { id: uuid, code: '', until: at }],
+  ['ConfirmPhoneRequestSchema', { id: uuid, number: '247 937' }, { id: uuid }],
+  ['SendKeySchema', key, 'short'],
+  [
+    'AppHelloSchema',
+    {
+      ...{ api: 1, oldestApp: 1, update: null, score: '4.0.0', seq: 7, epoch: 'e' },
+      phone: { id: uuid, name: 'My phone', approves: false },
+    },
+    { api: 2 },
+  ],
+  [
+    'AppAgentSchema',
+    {
+      ...{ id: 'builder', name: 'Builder', role: 'Builds', color: '#19C39A', shape: 'hexagon' },
+      ...{ state: 'idle', doing: null },
+    },
+    { id: 'builder' },
+  ],
+  ['AppAgentsSchema', { items: [] }, {}],
+  ['AppHomeSchema', { asOfSeq: 1, main: null, waiting: 0, working: 0 }, { asOfSeq: 1, main: {} }],
+  ['AppChatSchema', chat, { ...chat, kind: 'desk' }],
+  ['AppChatsSchema', { asOfSeq: 1, items: [chat] }, { items: [chat] }],
+  ['AppPartSchema', message.parts[0], { kind: 'tool', args: {} }],
+  ['AppMessageSchema', message, { ...message, writing: undefined }],
+  ['AppMessagesSchema', { asOfSeq: 1, items: [message], before: null }, { items: [message] }],
+  ['AppMessagesQuerySchema', { limit: '20' }, { limit: '51' }],
+  ['AppSendRequestSchema', { key, text: 'Hello' }, { key, text: 'é'.repeat(9000) }],
+  ['AppSentSchema', { id: 'm1', again: true }, { id: 'm1' }],
+  ['AppReadRequestSchema', { messageId: 'm1' }, {}],
+  ['AppApprovalSchema', approval, { ...approval, digest: 'short' }],
+  ['AppQuestionSchema', question, { ...question, options: null }],
+  ['AppOtherWaitingSchema', other, { ...other, text: null }],
+  ['AppWaitingSchema', { asOfSeq: 1, items: [approval, question, other] }, { asOfSeq: 1, items: [{ kind: 'new' }] }], // prettier-ignore
+  ['AppDecideRequestSchema', { choice: 'approve', digest, signature }, { choice: 'always', digest, signature }], // prettier-ignore
+  ['AppDecidedSchema', { state: 'sent' }, { state: 'always' }],
+  ['AppAnswerRequestSchema', { answer: 'A' }, { answer: '' }],
+  ['AppTaskSchema', task, { ...task, column: 'review' }],
+  ['AppTasksSchema', { asOfSeq: 1, items: [task] }, { items: [task] }],
+  [
+    'AppTaskDetailSchema',
+    { ...task, text: '', history: [], doneAt: null, result: null, canChange: false },
+    task,
+  ],
+  ['AppNewTaskRequestSchema', { key, title: 'Plan', start: 'now' }, { key, title: ' ', start: 'now' }], // prettier-ignore
+  ['AppChangeRequestSchema', { text: 'Shorter', seen: at }, { text: 'Shorter' }],
+  ['AppUploadSchema', { id: uuid, name: 'a.txt', size: 1, type: 'text/plain' }, { id: uuid, name: 'a.txt', size: 0, type: 'text/plain' }], // prettier-ignore
+  ['AppDeviceSchema', { id: uuid, name: 'My phone', linkedAt: at, approves: true, settings }, { id: uuid }], // prettier-ignore
+  ['AppChangedSchema', { what: 'chat', id: 'garden' }, { what: 'settings', id: null }],
+  ['AppTextSchema', { chatId: 'garden', messageId: 'm1', append: 'a' }, { chatId: 'garden' }],
+  [
+    'AppNoticeSchema',
+    {
+      ...{ id: 'approval:a1', kind: 'waits', title: 'Builder needs your approval', text: null },
+      ...{ about: { what: 'approval', id: 'a1' }, quiet: false, at },
+    },
+    { id: 'approval:a1', kind: 'sale' },
+  ],
+  ['AppStreamQuerySchema', { since: '12', epoch: 'e', notices: '1' }, { since: '-1' }],
+  ['PhoneNameSchema', 'My phone', 'My\u202Ephone'],
+  [
+    'AppLinkRequestSchema',
+    { name: 'My phone', approval: { key: publicKey, signature }, proof: mac },
+    { name: 'My phone', proof: mac },
+  ],
+  ['AppLinkAnswerSchema', { nonce: mac, proof: mac }, { nonce: mac }],
+  ['AppLinkStateSchema', { state: 'asks' }, { state: 'open' }],
+  [
+    'LinkCodeSchema',
+    { v: 1, key: mac, secret: mac, link: ['192.168.1.20:40000'], home: [], outside: null },
+    { v: 2, key: mac, secret: mac, link: [], home: [], outside: null },
+  ],
+] as const satisfies ReadonlyArray<readonly [keyof typeof contract, unknown, unknown]>

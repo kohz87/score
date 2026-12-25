@@ -134,11 +134,9 @@ export function changesAsked(sqlite: DatabaseSync, id: string): string | null {
          AND kind IN ('begin', 'request_changes', 'reopen', 'restart') ORDER BY n DESC LIMIT 1`,
     )
     .get(id)
-  return row?.['kind'] === 'request_changes' &&
-    row['author'] === 'you' &&
-    row['text'] !== SAYS.request_changes
-    ? String(row['text'])
-    : null
+  const kind = row?.['kind']
+  if (kind !== 'request_changes' && kind !== 'restart') return null
+  return row!['author'] === 'you' && row!['text'] !== SAYS[kind] ? String(row!['text']) : null
 }
 
 /** How long the last try took, or has taken so far; the wait for a person afterwards isn't work. */

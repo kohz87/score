@@ -15,12 +15,17 @@ export const MAX_FRAME_BYTES = 8 * 1024 * 1024
 // its snapshots and carries on from the head, which skips the oversized event.
 export const OVERSIZED_RESET_FRAME = `event: stream.reset\ndata: ${JSON.stringify({ type: 'stream.reset', data: { reason: 'pruned' } })}\n\n`
 
+/** What a listener gets of an event. Null: nothing, and its place moves on all the same. */
+export type FrameOf = (event: DeepReadonly<StreamEvent>) => string | null
+
 export function eventFrame(event: DeepReadonly<StreamEvent>): string {
   return `id: ${event.seq}\nevent: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`
 }
 
 export interface Subscriber {
   readonly closed: boolean
+  /** The last event it has been given, or passed over; 0 before `release`. */
+  readonly seq: number
   write(frame: string): void
   writable(): Promise<void>
   release(head: number): void
@@ -43,7 +48,7 @@ export function createFanout(
     }
   })
 
-  function connect(raw: ServerResponse) {
+  function connect(raw: ServerResponse, frameOf: FrameOf) {
     let stopped = false
     let buffering = true
     let lastSeq = 0
@@ -125,6 +130,9 @@ export function createFanout(
       get closed() {
         return stopped
       },
+      get seq() {
+        return lastSeq
+      },
       write(frame: string): void {
         if (stopped || !withinBudget(Buffer.byteLength(frame))) return
         queued.push(frame)
@@ -137,7 +145,11 @@ export function createFanout(
       },
       deliver(event: DeepReadonly<StreamEvent>): void {
         if (stopped || (!buffering && event.seq <= lastSeq)) return
-        let frame = eventFrame(event)
+        let frame = frameOf(event)
+        if (frame === null) {
+          if (!buffering) lastSeq = event.seq
+          return
+        }
         if (Buffer.byteLength(frame) > maxFrameBytes) frame = OVERSIZED_RESET_FRAME
         if (buffering) {
           const bytes = Buffer.byteLength(frame)
@@ -181,8 +193,8 @@ export function createFanout(
 
   return {
     maxFrameBytes,
-    subscribe(raw: ServerResponse): Subscriber {
-      return connect(raw)
+    subscribe(raw: ServerResponse, frameOf: FrameOf = eventFrame): Subscriber {
+      return connect(raw, frameOf)
     },
     close(): void {
       if (closed) return

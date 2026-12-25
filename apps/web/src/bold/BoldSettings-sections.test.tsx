@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import { FakeNotification, calls, open, settingsState } from './BoldSettings-helpers.tsx'
 
-test('the ten Settings sections open their bold views, including Connections, Tools and Look', async () => {
+test('the eleven Settings sections open their bold views, including Connections, Tools and Look', async () => {
   open('/b/settings/connections')
   expect(await screen.findByRole('heading', { name: 'Connections' })).toBeDefined()
   expect(await screen.findByRole('heading', { name: 'Hermes' })).toBeDefined()
@@ -29,6 +29,8 @@ test('the ten Settings sections open their bold views, including Connections, To
   expect(await screen.findByRole('heading', { name: 'Notifications' })).toBeDefined()
   fireEvent.click(within(nav).getByRole('button', { name: /^Remote access and security/ }))
   expect(await screen.findByRole('heading', { name: 'Remote access and security' })).toBeDefined()
+  fireEvent.click(within(nav).getByRole('button', { name: /^Devices/ }))
+  expect(await screen.findByRole('heading', { name: 'Devices' })).toBeDefined()
   fireEvent.click(within(nav).getByRole('button', { name: /^Computer/ }))
   expect(await screen.findByRole('heading', { name: 'Computer' })).toBeDefined()
   fireEvent.click(within(nav).getByRole('button', { name: /^Advanced/ }))

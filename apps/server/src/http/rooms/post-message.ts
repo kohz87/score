@@ -27,11 +27,15 @@ import { resolveAttachments } from '../message-attachments.ts'
 import type { RoomRouteDeps } from './context.ts'
 import type { MessageBody } from './route-schemas.ts'
 
-/** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1). */
+/** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1), a phone. */
 export interface WrittenElsewhere {
+  /** Whoever sends it can send it again after a lost answer: its message has the same id then (decision 232). */
+  id?: string | undefined
   via?: 'telegram' | undefined
   /** What others said and the person passed on. It stands under their own words and is never read for names or commands. */
   strangers?: string | undefined
+  /** Whether they may still write, for what is done before the message is stored: files go into an agent's folder. */
+  still?: ((sqlite: DatabaseSync) => void) | undefined
   /** What has to be stored with the message, or neither is. */
   also: (sqlite: DatabaseSync, message: Message, now: string) => void
 }
@@ -139,7 +143,7 @@ export async function postMessage(
   // A rewind may have started while agents and attachments were being prepared (awaits above): checked again before
   // any external side effect and, below, inside the transaction.
   assertNotRewinding(roomId)
-  const id = randomUUID()
+  const id = from?.id ?? randomUUID()
   if (route.parsed.command?.kind === 'assign') {
     const assigned = route.parsed.command
     const task = await port.createTask(
@@ -189,6 +193,7 @@ export async function postMessage(
   const day = new Date(clock()).toISOString().slice(0, 10)
   if (attached.documents.length || attached.references.length)
     for (const agentId of recipients) {
+      if (from?.still) db.read(from.still)
       const made = await attachmentNote({
         agentId,
         documents: attached.documents,

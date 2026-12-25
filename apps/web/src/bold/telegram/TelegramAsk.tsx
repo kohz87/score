@@ -2,13 +2,14 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 
-/** One decision about the bot, with the security password where it is needed. A protected surface. */
+/** One decision about the bot or a linked phone, with the security password where it is needed. A protected surface. */
 export function TelegramAsk({
   label,
   children,
   password = true,
   yes,
   no = 'Cancel',
+  blocked = false,
   send,
   onDone,
   onNo,
@@ -18,6 +19,8 @@ export function TelegramAsk({
   password?: boolean
   yes: string
   no?: string
+  /** What is typed above can't be sent yet. */
+  blocked?: boolean
   send: (password: string) => Promise<unknown>
   onDone?: () => void
   onNo: () => void
@@ -26,7 +29,7 @@ export function TelegramAsk({
   const group = useRef<HTMLFormElement>(null)
   // Where the person pressed is gone or out of sight: the question is read next.
   useEffect(() => group.current?.focus(), [])
-  const ready = !form.busy && (!password || form.password !== '')
+  const ready = !form.busy && !blocked && (!password || form.password !== '')
   function submit(event: FormEvent) {
     event.preventDefault()
     if (ready)

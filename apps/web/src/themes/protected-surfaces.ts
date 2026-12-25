@@ -100,6 +100,8 @@ export const protectedClasses = [
   // RT.U5-2: the bot in Telegram: the code, whose account it is, unlinking, disconnecting, and answering approvals there
   'bold-telegram-ask',
   'bold-telegram-approvals',
+  // Decision 232: the door for the app on the internet; its questions and the code are `bold-telegram-ask`
+  'bold-devices-switch',
   // RT.CX-1: signing Codex in: the address, the one-time code and the security password
   'bold-sign-in',
   'bold-tool-add',

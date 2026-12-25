@@ -45,12 +45,11 @@ export interface Asked {
   digest: string
 }
 
-/** Null: it can only be answered in Score. `chat`: where the agent asks. */
-export function approvalMessage(
-  approval: Approval,
-  agentName: string,
-  chat: string | null,
-): Asked | null {
+/**
+ * What stands under the command, when this may be answered from a phone, by Telegram or by Score's app: once or not at all, and only
+ * when all of it can be shown and says what will happen. Null: it can only be answered in Score.
+ */
+export function answeredOnPhone(approval: Approval): string[] | null {
   const { command, program, choices, title } = approval
   if (approval.origin !== 'score-agent' || !canApprove(approval)) return null
   if (!choices.includes('once') || !choices.includes('deny')) return null
@@ -60,6 +59,25 @@ export function approvalMessage(
   const kept = [approval.description, ...(program ? [] : [command])]
   if (kept.some((words) => Buffer.byteLength(words) >= ROW_MAX_BYTES)) return null
   if (isCommand(approval) ? !isPlainCommand(command) : namesRights(command)) return null
+  const reasons = approvalReasons(approval)
+  return [
+    ...programFacts(approval),
+    ...(reasons.length > 1 ? reasons.map((reason) => `• ${reason}`) : reasons),
+    placeLine(approval)!,
+  ]
+}
+/** Every sign has a look of its own, and nothing was taken out. */
+export const showsAll = (text: string) => !unseen(text) && !hasHidden(text) && redact(text) === text
+
+/** Null: it can only be answered in Score. `chat`: where the agent asks. */
+export function approvalMessage(
+  approval: Approval,
+  agentName: string,
+  chat: string | null,
+): Asked | null {
+  const { command } = approval
+  const below = answeredOnPhone(approval)
+  if (!below) return null
   const entities: Entity[] = []
   let text = ''
   /** What others may have worded is set off as code is: Telegram makes no link of it. */
@@ -71,15 +89,8 @@ export function approvalMessage(
   line(`${agentName} needs you${chat === null ? '' : ` in ${chat}`} · ${approvalKind(approval)}`, '\n\n') // prettier-ignore
   entities.push({ type: 'pre', offset: text.length, length: command.length })
   text += `${command}\n\n`
-  const reasons = approvalReasons(approval)
-  const below = [
-    ...programFacts(approval),
-    ...(reasons.length > 1 ? reasons.map((reason) => `• ${reason}`) : reasons),
-    placeLine(approval)!,
-  ]
   below.forEach((words, at) => line(words, at === below.length - 1 ? '' : '\n'))
-  if (text.length > TEXT_MAX - WAITS_MAX || unseen(text)) return null
-  if (hasHidden(text) || redact(text) !== text) return null
+  if (text.length > TEXT_MAX - WAITS_MAX || !showsAll(text)) return null
   return {
     ...{ text, entities },
     digest: createHash('sha256')

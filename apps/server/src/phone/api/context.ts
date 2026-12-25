@@ -1,0 +1,124 @@
+import type {
+  AgentSummary,
+  Approval,
+  ApprovalChoice,
+  MessagePart,
+  TaskCreateRequestSchema,
+} from '@score/contract'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import type { ScoreDb } from '../../db/index.ts'
+import { HttpError } from '../../errors.ts'
+import type { AnswerQuestion } from '../../http/questions.ts'
+import type { postMessage, WrittenElsewhere } from '../../http/rooms/post-message.ts'
+import type { MessageBody } from '../../http/rooms/route-schemas.ts'
+import type { newTask } from '../../http/tasks.ts'
+import type { Ingest } from '../../hub/ingest.ts'
+import type { MediaStore } from '../../media/store.ts'
+import type { Guest } from '../listener.ts'
+import { phoneOf, type Phone } from '../store.ts'
+import { assertChatShown } from './shown-chats.ts'
+
+/** A file of a message: an upload, or one in the folder of an agent. */
+export interface FileShown {
+  kind: 'file'
+  name: string
+  from: { mediaId: string } | { agentId: string; path: string }
+}
+/** How a message and a question look outside Score's pages: one set of rules for Telegram and for the app. */
+export interface ShownElsewhere {
+  /** What stands under the command. Null: it is answered in Score. */
+  answeredOnPhone(this: void, approval: Approval): string[] | null
+  showsAll(this: void, text: string): boolean
+  filesIn(
+    this: void,
+    parts: readonly MessagePart[],
+    agentId: string,
+  ): { files: FileShown[]; inScore: number }
+}
+
+/**
+ * What the app's API needs of Score: the very functions that Score's pages use, so the same rules count (decision 232). Approvals,
+ * new tasks and what is asked of a task go through this seam only; what they learn next is joined here.
+ */
+export interface AppApiDeps extends ShownElsewhere {
+  db: ScoreDb
+  ingest: Ingest
+  clock: () => number
+  getEpoch(this: void): string
+  media: MediaStore
+  guestOf(this: void, socket: unknown): Guest | null
+  /** Takes the phone off the list, when `still` holds in that transaction. */
+  unlink(this: void, id: string, still: Still): void
+  /** Ends every connection of this phone, also the one that asks. */
+  drop(this: void, id: string): void
+  /** The agents that are ready. */
+  agents(this: void): Promise<AgentSummary[]>
+  post(
+    this: void,
+    roomId: string,
+    body: MessageBody,
+    from: WrittenElsewhere,
+  ): ReturnType<typeof postMessage>
+  stop(this: void, roomId: string, messageId: string, still: Still): Promise<void>
+  decide(
+    this: void,
+    asked: { approvalId: string; choice: ApprovalChoice },
+    also: (sqlite: DatabaseSync, current: Approval) => void,
+  ): Promise<Approval>
+  /** Features of approvals that are switched off now. */
+  disabled(this: void): readonly string[]
+  answer: AnswerQuestion
+  newTask(
+    this: void,
+    req: z.infer<typeof TaskCreateRequestSchema>,
+    key: string,
+    still: Still,
+  ): ReturnType<typeof newTask>
+  changeTask(
+    this: void,
+    asked: { taskId: string; action: 'request_changes' | 'restart'; text: string; seen: string },
+    still: Still,
+  ): Promise<unknown>
+  /** Its bytes, or one line that says why it stays in Score. */
+  readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>
+  onError(this: void, error: unknown): void
+}
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    /** Whose request it is, in the app's API only: set before anything else is done. */
+    phone?: Phone
+  }
+}
+export type Part = (app: FastifyInstance, deps: AppApiDeps) => void
+
+export const phoneIn = (request: FastifyRequest): Phone => {
+  if (!request.phone) throw new HttpError(401, 'not_linked', 'This phone isn’t linked.')
+  return request.phone
+}
+/** Throws when the phone was removed, or when the chat of the request isn't one that it sees. */
+export type Still = (sqlite: DatabaseSync) => Phone
+const ChatOfSchema = z.object({ chatId: z.string().optional() }).catch({})
+/**
+ * Whether this phone may still do what it asked. Every route that changes something calls it in each transaction that writes (a test
+ * walks over the list of routes): nothing can come between this look and the act.
+ */
+export function stillAllowed(request: FastifyRequest): Still {
+  const { id } = phoneIn(request)
+  const { chatId } = asked(ChatOfSchema, request.params)
+  return (sqlite) => {
+    const phone = phoneOf(sqlite, id)
+    if (!phone) throw new HttpError(401, 'not_linked', 'This phone isn’t linked.')
+    if (chatId !== undefined) assertChatShown(sqlite, chatId)
+    return phone
+  }
+}
+
+/** What the phone sent, checked. Any other error of a schema is Score's own fault, and is told and logged as that. */
+export function asked<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
+  const read = schema.safeParse(value)
+  if (!read.success) throw new HttpError(400, 'bad_request', 'Score couldn’t read that.')
+  return read.data
+}

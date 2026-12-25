@@ -15,6 +15,7 @@ import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
 import type { LookingRunner } from './domain/looking/runner.ts'
 import type { TelegramService } from './telegram/service.ts'
+import type { Door } from './phone/door.ts'
 import type { TerminalOptions } from './http/terminal.ts'
 import type { TerminalManager } from './terminal/manager.ts'
 import type { WebAssets } from './http/web-assets.ts'
@@ -48,6 +49,8 @@ declare module 'fastify' {
     code?: ServerCode
     /** Present when the server owns its home (RT.U5-2). It works from `start` on; the app ends it. */
     telegram?: TelegramService
+    /** Present when the server owns its home (decision 232): the door for linked phones. The app shuts it. */
+    phoneDoor?: Door
     /** Present with Score's own agents (RT.U5-1): asked by the timer of what repeats; the app ends it. */
     looking?: LookingRunner
     // Present only when the web terminal is on (SCORE_TERMINAL=1) and its native module loaded.

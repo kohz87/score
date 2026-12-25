@@ -61,6 +61,29 @@ test('U1-40c: what the person wants changed is told to the agent, once', async (
   await w.close()
 })
 
+test('words that come with “Run again” reach the agent too, and the board’s own words don’t', async () => {
+  const w = taskWorld()
+  const id = await finished(w, { roomId: 'team' })
+  const opened = () =>
+    String(
+      w.db.sqlite
+        .prepare("SELECT parts FROM messages WHERE author_kind = 'you' ORDER BY rowid DESC LIMIT 1")
+        .get()!['parts'],
+    )
+  w.act(id, 'complete')
+  w.act(id, 'restart', 'Only of last month.')
+  await w.wake()
+  expect(opened()).toContain('Only of last month.')
+  const [turn] = w.dispatch()
+  w.end(turn!, 'failed', 'It broke.')
+  await w.wake()
+  w.act(id, 'complete')
+  w.act(id, 'restart')
+  await w.wake()
+  expect(opened()).not.toContain('What should change')
+  await w.close()
+})
+
 test('Stop in a group chat and in a Direct chat: talk beside the task goes on, the task ends when its run has', async () => {
   for (const roomId of ['team', undefined]) {
     const w = taskWorld()

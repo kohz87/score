@@ -1,0 +1,82 @@
+import type { FastifyInstance } from 'fastify'
+import type { ApprovalOutbox } from './domain/approval-outbox.ts'
+import { decideApproval } from './domain/approval-decision.ts'
+import { homeSealer } from './auth/sealing.ts'
+import type { SecurityPassword } from './auth/security-password.ts'
+import { resolveJournalDir, type Config } from './config.ts'
+import { legacyJournalScope } from './installation-identity.ts'
+import { realHome } from './start-server-state.ts'
+import type { ScoreDb } from './db/index.ts'
+import type { EnginePort } from './engines/registry.ts'
+import type { Ingest } from './hub/ingest.ts'
+import { registerDeviceRoutes } from './http/devices.ts'
+import type { AnswerQuestion } from './http/questions.ts'
+import type { RoomRouteDeps } from './http/rooms/context.ts'
+import { postMessage } from './http/rooms/post-message.ts'
+import { stopMessage } from './http/rooms/stop-message.ts'
+import { newTask } from './http/tasks.ts'
+import type { MediaStore } from './media/store.ts'
+import { buildAppApi } from './phone/api/app.ts'
+import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
+import { createDoor } from './phone/door.ts'
+
+/** Ports that a router must never send to this computer, whatever Score has them for now. */
+const NEVER = [8740, 8741, 8750, 8795]
+
+/**
+ * Joins the door for linked phones with the rest (decision 232). It posts, stops and answers through the very functions that the
+ * routes of the page use, so the same rules count there. The API is made when a person opens the door for the first time.
+ */
+export function registerPhones(
+  app: FastifyInstance,
+  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled'> & {
+    db: ScoreDb
+    ingest: Ingest
+    media: MediaStore
+    shown: ShownElsewhere & Pick<AppApiDeps, 'readFile'>
+    rooms: RoomRouteDeps
+    outbox: ApprovalOutbox
+    port: EnginePort
+    answerQuestion: AnswerQuestion
+    securityPassword: SecurityPassword
+    config: Config
+    fake: boolean
+  },
+): void {
+  const { db, ingest, media, clock, rooms, outbox, disabled, port, config } = deps
+  const onError = (error: unknown) => app.log.error({ err: error }, 'The door for phones failed')
+  const apiDeps: AppApiDeps = {
+    ...{ db, ingest, media, clock, disabled, onError, getEpoch: deps.getEpoch, ...deps.shown },
+    guestOf: (socket) => door.guestOf(socket),
+    unlink: (id, still) => door.unlink(id, still),
+    drop: (id) => door.drop(id),
+    agents: rooms.agents,
+    post: (roomId, body, from) =>
+      postMessage({ ...rooms, screen: () => app.code?.screen, log: app.log }, roomId, body, from),
+    stop: (roomId, messageId, still) => stopMessage(rooms, roomId, messageId, still),
+    async decide(asked, also) {
+      const answered = await decideApproval({ db, ingest, outbox, disabled, clock }, asked, also)
+      return (await outbox.settled(asked.approvalId)) ?? answered
+    },
+    answer: deps.answerQuestion,
+    newTask: (req, key, still) => newTask(port, db, req, key, still),
+    changeTask: (asked, still) => port.taskAction(asked, still),
+  }
+  let api: Promise<FastifyInstance> | undefined
+  const door = createDoor({
+    ...{ db, clock, onError, sealer: homeSealer(config.home) },
+    host: deps.fake ? '127.0.0.1' : '0.0.0.0',
+    taken: [config.port, ...(config.remote ? [config.remote.bridgePort] : []), ...NEVER],
+    api: async () => (await (api ??= buildAppApi(apiDeps))).server,
+    outside: { dir: resolveJournalDir(config), scope: legacyJournalScope(realHome(config.home)) },
+    // One line for an hour, and nothing in it that a stranger chose.
+    onStrangers: (count, port) =>
+      app.log.warn({ count, port }, 'Many connections without a known key at the door for phones'), // prettier-ignore
+  })
+  app.decorate('phoneDoor', door)
+  app.addHook('preClose', async () => {
+    await door.stop()
+    await (await api?.catch(() => undefined))?.close()
+  })
+  registerDeviceRoutes(app, { db, clock, door, security: deps.securityPassword })
+}

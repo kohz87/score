@@ -13,6 +13,7 @@ import { BoldConnections } from './BoldConnections.tsx'
 import { BoldLook } from './BoldLook.tsx'
 import { BoldSystem } from './BoldSystem.tsx'
 import { BoldTools } from './BoldTools.tsx'
+import { DevicesPage } from './devices/DevicesPage.tsx'
 import { BoldWorkspaces } from './BoldWorkspaces.tsx'
 import { RulesPage } from './rules/RulesPage.tsx'
 import '../routes/settings/settings.css'
@@ -45,6 +46,7 @@ type SettingsSection =
   | 'notifications'
   | 'look'
   | 'security'
+  | 'devices'
   | 'computer'
   | 'advanced'
   | 'system'
@@ -89,6 +91,7 @@ export const SETTINGS_SECTIONS: readonly SettingsItem[] = [
     description: 'Paired devices, password, terminal',
     phase: '11.9b',
   },
+  { id: 'devices', title: 'Devices', description: 'Phones with the Score app' },
   { id: 'computer', title: 'Computer', description: 'Where commands run' },
   { id: 'advanced', title: 'Advanced', description: 'Every Hermes setting', phase: '11.9b' },
   { id: 'system', title: 'System', description: 'Service, backups, logs', phase: '11.9b' },
@@ -126,6 +129,8 @@ function Section({
       return <NotificationsSection />
     case 'security':
       return <BoldSecurity />
+    case 'devices':
+      return <DevicesPage />
     case 'computer':
       return <BoldComputer />
     case 'advanced':

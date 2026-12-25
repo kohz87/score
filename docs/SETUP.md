@@ -368,6 +368,9 @@ next start fences admission and marks execution history untrusted. A restore don
 hand, a filesystem rollback) on the same host and boot **cannot be detected**: Hermes runs Score started after the backup
 was made are then unknown to Score and may still be running. This is the wording Settings › Backup repeats.
 
+**After `SCORE_HOME` was moved to another path, phones have to be linked again** (Settings › Devices), as after a restore: Score can't tell a moved folder from a copy, so it shuts the
+door for phones and removes them all at the next start.
+
 ### Score 4 and a folder of Score 3 (RT.R2-1)
 
 Score 4 (branch `v2`) needs a `SCORE_HOME` of its own. It refuses a folder that Score 3 used, before it writes anything there:
@@ -589,6 +592,7 @@ Tests with the real programs, for the lead: `SCORE_TEST_DESK=1`, see `docs/brief
 - 2026-12-23: Code: what it needs, what it keeps in `$SCORE_HOME/code/`, and its check with the real Docker (RT.U4-9).
 - 2026-12-23: Google Chrome and Xvnc for the screens of Score's own agents (RT.R6-8).
 - 2026-12-23: Docker's image and bubblewrap for the commands of Score's own agents (RT.R3-15).
+- 2026-12-26: after `SCORE_HOME` was moved, phones have to be linked again (A0).
 - 2026-12-24: a coding program that left Score needs nothing any more; bubblewrap is for Score's own agents only (RT.CC-10).
 - 2026-12-23: `SCORE_KEY_<ID>` with `_ORIGIN`, what the service leaves out, and what a copy of the folder opens (RT.R2-12).
 - 2026-12-22: Score 4 refuses a folder of Score 3; `SCORE_V2_ACCEPT_HOME` (RT.R2-1).

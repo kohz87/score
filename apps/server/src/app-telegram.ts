@@ -13,6 +13,8 @@ import { registerTelegramRoutes } from './http/telegram.ts'
 import type { MediaStore } from './media/store.ts'
 import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import { filesIn } from './telegram/answers.ts'
+import { answeredOnPhone, showsAll } from './telegram/approval-text.ts'
 import { fileReader } from './telegram/files.ts'
 import { putOutbox } from './telegram/outbox.ts'
 import { asWritten, pieces } from './telegram/split.ts'
@@ -30,6 +32,11 @@ export const briefPhone: BriefPhone = {
     }
   },
 }
+
+/** All that the app for phones gets of it (decision 232): the same rules for what may be read and answered away from Score. */
+export const shownElsewhere = (deps: { media: MediaStore; workspaces: AgentWorkspaces }) => ({
+  ...{ answeredOnPhone, showsAll, filesIn, readFile: fileReader(deps) },
+})
 
 const never = () => Promise.reject(new PinnedError('network'))
 /** For fake mode without a made-up Telegram: the real address isn't even looked up. */

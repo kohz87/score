@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { closeKanbanDenialIds, openKanbanDenialIds } from '../domain/kanban-denials.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { FastifyInstance } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
   TaskColumnSchema,
@@ -40,6 +41,40 @@ const BodySchema = z.object({
   from: TaskColumnSchema.optional(),
   seen: z.iso.datetime().optional(),
 })
+/** A task of the person's, from the page or from a phone. The same key gives the task that exists. */
+export async function newTask(
+  port: EnginePort,
+  db: ScoreDb | undefined,
+  req: z.infer<typeof TaskCreateRequestSchema>,
+  key: string,
+  /** Whether they may still do it, asked in each transaction that writes. */
+  still?: (sqlite: DatabaseSync) => void,
+) {
+  if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
+  if (db && req.roomId) {
+    const room = db.read((sqlite) =>
+      sqlite.prepare('SELECT id FROM rooms WHERE id = ?').get(req.roomId!),
+    )
+    if (!room)
+      throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
+  }
+  const { start, ...fields } = req
+  let created = await port.createTask(fields, key, still)
+  // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
+  // retry never makes a second task. A retry may find that it was started, or done, since the first time.
+  let startFailed = false
+  if (start === 'now' && created.column === 'planned') {
+    try {
+      const start = TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' })
+      await port.taskAction(start, still)
+      created = await port.getTask(created.id)
+    } catch {
+      startFailed = true
+    }
+  }
+  return { created, startFailed }
+}
+
 export function registerTaskRoutes(
   app: FastifyInstance,
   port: EnginePort,
@@ -124,33 +159,11 @@ export function registerTaskRoutes(
   // Creating a task: the idempotency key is stored with it, so a retried create never makes a second task.
   app.post('/api/tasks', creates, async (request, reply) => {
     const req = TaskCreateRequestSchema.parse(request.body)
-    if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
-    if (db && req.roomId) {
-      const room = db.read((sqlite) =>
-        sqlite.prepare('SELECT id FROM rooms WHERE id = ?').get(req.roomId!),
-      )
-      if (!room)
-        throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
-    }
     const key = z
       .string()
       .regex(/^[\x21-\x7e]{1,256}$/)
       .parse(request.headers['idempotency-key'] ?? randomUUID())
-    const { start, ...fields } = req
-    let created = await port.createTask(fields, key)
-    // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
-    // retry never makes a second task. A retry may find that it was started, or done, since the first time.
-    let startFailed = false
-    if (start === 'now' && created.column === 'planned') {
-      try {
-        await port.taskAction(
-          TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' }),
-        )
-        created = await port.getTask(created.id)
-      } catch {
-        startFailed = true
-      }
-    }
+    const { created, startFailed } = await newTask(port, db, req, key)
     const body = db ? db.read((sqlite) => withRunLinks(sqlite, created)) : created
     return reply.code(201).send(startFailed ? { ...body, startFailed: true } : body)
   })

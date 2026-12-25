@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type {
   AgentChannelsResponse,
   AgentDetail,
@@ -82,7 +83,12 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   listAgents(): Promise<AgentSummary[]>
   listTasks(filter?: TaskFilter): Promise<TaskSummary[]>
   getTask(id: string): Promise<TaskDetail>
-  createTask(req: z.infer<typeof CreateTaskSchema>, idempotencyKey: string): Promise<TaskDetail>
+  /** `also`, here and below: seen in the transaction that writes one of Score's own; when it throws, nothing is written. */
+  createTask(
+    req: z.infer<typeof CreateTaskSchema>,
+    idempotencyKey: string,
+    also?: (sqlite: DatabaseSync) => void,
+  ): Promise<TaskDetail>
   patchTask(id: string, req: z.infer<typeof PatchTaskSchema>): Promise<TaskDetail>
   /** Report inputs only Hermes has: reviewer send-backs and per-agent spend in [from, to] (epoch ms). */
   reportFacts(req: { from: number; to: number; agentIds: string[] }): Promise<ReportFacts>
@@ -312,7 +318,10 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
     agentId: string
     sessionId: string
   }): Promise<SessionContextReading | null>
-  taskAction(req: z.infer<typeof TaskActionRequestSchema>): Promise<{ hermesStatus: string }>
+  taskAction(
+    req: z.infer<typeof TaskActionRequestSchema>,
+    also?: (sqlite: DatabaseSync) => void,
+  ): Promise<{ hermesStatus: string }>
   deliverDecision(
     req: z.infer<typeof DecisionDeliveryRequestSchema>,
   ): Promise<'applied' | 'not_pending' | 'failed'>
