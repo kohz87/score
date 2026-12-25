@@ -60,7 +60,9 @@ knows one path, `/app/v1/link`. It takes a phone with any key.
 4. Both show the number: the first 8 bytes of HMAC-SHA256(secret, canonical(`score link number v1`, S, P, name, A, nonce)) as an unsigned
    big-endian number, modulo 1,000,000, six digits, shown as `247 937`.
 5. The phone asks `GET /app/v1/link` every second: `{ state: "asks" | "linked" | "refused" }`. After "linked" it forgets the secret and uses the door.
-   The listener goes away about 10 seconds after the end.
+   The listener goes away about 10 seconds after the end; until then the phone that asked may connect again and hear how it was.
+6. When the phone stops, it says `DELETE /app/v1/link` and gets the same shape. "refused": it was in time, and the code is worthless. "linked": the yes was
+   faster, so it has to unlink itself with `DELETE /app/v1/device` at the door. Without a connection for 3 seconds, or silent for 10, it counts as stopped too.
 
 A closed connection without an answer is a refusal; Score never says why. Five wrong proofs end the code.
 

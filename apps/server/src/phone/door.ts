@@ -233,6 +233,6 @@ export function createDoor(options: DoorOptions) {
         change((sqlite) => addPhone(sqlite, phone, new Date(clock()).toISOString())),
       )
     },
-    endLink: async (owner: string) => mine(owner)?.close(),
+    endLink: (owner: string) => mine(owner)?.end(),
   }
 }

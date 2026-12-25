@@ -48,7 +48,7 @@ function show(first: Devices, changes: Record<string, Partial<Devices>> = {}) {
     ),
     'POST settings/devices/link': () => {
       const until = new Date(Date.now() + 300_000).toISOString()
-      now = { ...now, link: { id: LINK, until, asks: null } }
+      now = { ...now, link: { id: LINK, until, asks: null, stopped: false } }
       return Response.json({ id: LINK, code: JSON.stringify({ secret: SECRET }), until })
     },
   })
@@ -145,7 +145,7 @@ test('a phone is linked with the code and the person’s yes to its number', asy
   expect(server.last()?.body).toEqual({ password: 'made-up' })
   // It is in the picture only, not as words.
   expect(document.body.innerHTML).not.toContain(SECRET)
-  server.then({ link: { id: LINK, until: new Date().toISOString(), asks: { name: 'My phone', number: '247 937' } } }) // prettier-ignore
+  server.then({ link: { id: LINK, until: new Date().toISOString(), asks: { name: 'My phone', number: '247 937' }, stopped: false } }) // prettier-ignore
   const ask = await screen.findByRole('form', { name: 'Is this your phone?' }, { timeout: 4000 })
   expect(ask.textContent).toContain('247 937')
   expect(ask.textContent).toContain('“My phone” read the code.')
@@ -165,12 +165,28 @@ test('“No” ends the code, and a code that ran out says so', async () => {
     await screen.findByRole('img', { name: 'Code for linking a phone' })
   }
   await begin()
-  server.then({ link: { id: LINK, until: new Date().toISOString(), asks: { name: 'Other', number: '111 222' } } }) // prettier-ignore
+  server.then({ link: { id: LINK, until: new Date().toISOString(), asks: { name: 'Other', number: '111 222' }, stopped: false } }) // prettier-ignore
   fireEvent.click(await screen.findByRole('button', { name: 'No' }, { timeout: 4000 }))
   await waitFor(() => expect(server.last()).toMatchObject({ method: 'DELETE', path: 'settings/devices/link' })) // prettier-ignore
   await begin()
   server.then({ link: null })
   expect(await screen.findByText(/no longer valid/, undefined, { timeout: 4000 })).toBeDefined()
+}, 15_000)
+
+test('a phone that stopped can’t be said yes to: the page says so and offers a new code', async () => {
+  const server = show(open)
+  fireEvent.click(await screen.findByRole('button', { name: 'Link a phone' }))
+  type('Security password', 'made-up')
+  fireEvent.click(button('Show the code'))
+  await screen.findByRole('img', { name: 'Code for linking a phone' })
+  const asks = { name: 'My phone', number: '247 937' }
+  server.then({ link: { id: LINK, until: new Date().toISOString(), asks, stopped: false } })
+  await screen.findByRole('form', { name: 'Is this your phone?' }, { timeout: 4000 })
+  server.then({ link: { id: LINK, until: new Date().toISOString(), asks, stopped: true } })
+  expect(await screen.findByText('The phone stopped. Nothing was linked. To try again, make a new code.', undefined, { timeout: 4000 })).toBeDefined() // prettier-ignore
+  expect(screen.queryByRole('button', { name: 'Yes, that is my phone' })).toBeNull()
+  expect(text()).not.toContain('247 937')
+  expect(button('Link a phone').disabled).toBe(false)
 }, 15_000)
 
 test('the phones: when, from where, and Remove asks once', async () => {

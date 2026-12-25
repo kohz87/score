@@ -48,6 +48,8 @@ SOFTWARE.
 - Bricolage Grotesque: Copyright 2022 The Bricolage Grotesque Project Authors
 - Hanken Grotesk: Copyright 2021 The Hanken Grotesk Project Authors
 - JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors
+- Inter: Copyright 2016 The Inter Project Authors. The Android app has it as TrueType (`apps/android/app/src/main/res/font/inter_*.ttf`), the same
+  tables unpacked from @fontsource's `woff` by `apps/android/scripts/make-fonts.mjs`; licence text in `apps/android/app/OFL.txt`.
 
 Some of these fonts' `woff2` files are also copied, unmodified, into the built-in themes of PLAN 9.5 (taken from the
 installed @fontsource packages), so a theme served by Score can load them itself:

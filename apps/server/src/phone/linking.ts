@@ -37,6 +37,9 @@ export const TRIES = 5
 const LOOKED_AT_MS = 20_000
 /** For the phone to hear how it ended. */
 const FAREWELL_MS = 10_000
+/** The phone asks every second how it stands. One without a connection for so long has gone, and so has one that is silent for longer. */
+const AWAY_MS = 3_000
+const SILENT_MS = 10_000
 const BODY_MAX = 2048
 
 const LIMITS: GateLimits = {
@@ -66,6 +69,8 @@ export interface LinkSession {
   look(this: void): PhoneLink | null
   /** `store` keeps the phone; when it throws, nothing is linked. */
   confirm(this: void, number: string, store: (phone: NewPhone) => void): void
+  /** No was pressed. The phone that waits hears it, which `close` leaves no time for. */
+  end(this: void): void
   close(this: void): Promise<void>
 }
 
@@ -88,11 +93,14 @@ export async function openLinking(options: {
   let wrong = 0
   let over = false
   let asking: Asking | null = null
+  /** The phone that asked has gone: nobody is left to say yes to. The page hears it until it makes a new code. */
+  let stopped = false
+  let heardAt = 0
   /** The keys of the phones that are connected, by their hash. */
   const keys = new Map<string, Buffer>()
 
   const http = createServer(
-    { maxHeaderSize: 4096, headersTimeout: 5000, requestTimeout: 5000, keepAliveTimeout: 2000 },
+    { maxHeaderSize: 4096, headersTimeout: 5000, requestTimeout: 5000, keepAliveTimeout: 5000 },
     (request, response) => {
       // Taken now: when its peer is gone, the request has none any more.
       const { socket } = request
@@ -106,10 +114,10 @@ export async function openLinking(options: {
     gate: new Gate(LIMITS, clock),
     ...{ handshakeMs: 5000, most: 16, mostEach: 3, placeOf: options.placeOf },
     admit(spki, place) {
-      if (over || place !== 'home') return null
+      if (place !== 'home') return null
       const hash = keyHash(spki)
-      // Another phone has the code already.
-      if (asking && asking.key !== hash) return null
+      // Another phone has the code already. The one that asked may come back after the end: it has to hear how that was.
+      if (asking ? asking.key !== hash : over) return null
       if (keys.size >= 32) keys.clear()
       keys.set(hash, spki)
       return hash
@@ -119,8 +127,20 @@ export async function openLinking(options: {
   const timer = setInterval(() => {
     const now = clock()
     if (now >= until || (asking?.state !== 'linked' && now - lookedAt >= LOOKED_AT_MS)) end()
+    else if (hasGone()) stop()
   }, 1000)
   timer.unref()
+
+  const isHere = () => asking !== null && listener.has(asking.key)
+  function hasGone(): boolean {
+    if (asking?.state !== 'asks') return false
+    return clock() - heardAt >= (isHere() ? SILENT_MS : AWAY_MS)
+  }
+  function stop(): void {
+    if (asking?.state !== 'asks') return
+    asking.state = 'refused'
+    stopped = true
+  }
 
   /** Nobody is taken from now on; one that waits hears how it ended. */
   function end(): void {
@@ -142,14 +162,17 @@ export async function openLinking(options: {
     const guest = listener.guestOf(socket)
     const key = guest && keys.get(guest.id)
     if (!key || request.url !== LINK_PATH) return void socket.destroy()
-    if (request.method === 'GET') {
+    if (request.method === 'GET' || request.method === 'DELETE') {
       if (asking?.key !== guest.id) return void socket.destroy()
+      heardAt = clock()
+      // The phone stops. When the person's yes was faster it hears "linked", and unlinks itself at the door.
+      if (request.method === 'DELETE') stop()
       return reply(response, { state: asking.state })
     }
-    if (request.method !== 'POST' || over) return void socket.destroy()
+    if (request.method !== 'POST' || over || stopped) return void socket.destroy()
     const body = AppLinkRequestSchema.safeParse(await bodyOf(request))
     // Nothing waited between here and the end: two phones can't both be the first.
-    if (over || !body.success) return void socket.destroy()
+    if (over || stopped || !body.success) return void socket.destroy()
     const { name, approval, proof } = body.data
     const linking: Linking = {
       ...{ score: scoreKey, phone: key, name },
@@ -166,6 +189,7 @@ export async function openLinking(options: {
       if (!isOther || !approvalKeyProved(linking, approval.signature)) return void socket.destroy()
     }
     // Asked again after its connection broke: the same answer, so that both screens go on showing one number.
+    heardAt = clock()
     if (asking) {
       const same = asking.key === guest.id && asking.name === name && sameBytes(asking.approval, linking.approval) // prettier-ignore
       return same ? reply(response, asking.answer) : void socket.destroy()
@@ -184,6 +208,7 @@ export async function openLinking(options: {
   const shown = (): PhoneLink => ({
     ...{ id, until: new Date(until).toISOString() },
     asks: asking && { name: asking.name, number: asking.number },
+    stopped,
   })
   return {
     ...{ id, owner: options.owner },
@@ -198,19 +223,27 @@ export async function openLinking(options: {
       if (!over && clock() >= until) end()
       if (over) return null
       lookedAt = clock()
+      if (hasGone()) stop()
       return shown()
     },
     confirm(number, store) {
       if (!over && clock() >= until) end()
+      if (hasGone()) stop()
+      if (!over && stopped)
+        throw new HttpError(409, 'conflict', 'The phone stopped, so nothing was linked. Make a new code.') // prettier-ignore
       if (over || asking?.state !== 'asks')
         throw new HttpError(409, 'conflict', 'This code is no longer valid. Make a new one.')
       if (asking.number !== number)
         throw new HttpError(409, 'conflict', 'That isn’t the phone that waits now. Look again.')
+      // It may be back in a moment, or be gone for good: a phone that doesn't hear the yes would be linked without its keys.
+      if (!isHere())
+        throw new HttpError(409, 'conflict', 'The phone isn’t connected just now. Look at it, then press again.') // prettier-ignore
       const { name, phone, approval } = asking
       store({ id: randomUUID(), name, key: phone, approvalKey: approval.length ? approval : null })
       asking.state = 'linked'
       end()
     },
+    end,
     async close() {
       end()
       await listener.close()

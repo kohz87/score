@@ -34,6 +34,9 @@ export default tseslint.config(
       'playwright-report/**',
       'test-results/**',
       'docs/design/**',
+      // What Gradle writes; the Android app has a build of its own.
+      'apps/android/**/build/**',
+      'apps/android/**/.gradle/**',
     ],
   },
   js.configs.recommended,

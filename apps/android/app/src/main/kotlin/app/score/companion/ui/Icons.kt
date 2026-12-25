@@ -1,0 +1,61 @@
+package app.score.companion.ui
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** The line icons of the mock-up: a box of 24, lines of 1.9. */
+enum class Sign(path: String) {
+    HOME("M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6h-6v6H5a1 1 0 0 1-1-1z"),
+    CHAT("M4 5h16v11H10l-5 4v-4H4z"),
+    TASKS("M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v6h-4z"),
+    YOU("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20c.8-4 3.7-5.5 7.5-5.5s6.7 1.5 7.5 5.5"),
+    BELL("M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"),
+    CHECK("M5 12.5l4.5 4.5L19 7.5"),
+    RIGHT("M9 5l7 7-7 7"),
+    CLOCK("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"),
+    FINGER("M6 11a6 6 0 0 1 12 0c0 3-.3 5.5-1 8M9 20c1-2.5 1.2-5.5 1.2-8.5a1.8 1.8 0 0 1 3.6 0c0 3.5-.4 6.5-1.6 9.5M6.3 16.5c.4-1.6.5-3.2.5-5"),
+    CLOSE("M6 6l12 12M18 6L6 18"),
+    FILE("M7 3h7l4 4v14H7zM14 3v4h4");
+
+    val image: ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
+        addPathNodes(path),
+        stroke = SolidColor(Color.Black),
+        strokeLineWidth = 1.9f,
+        strokeLineCap = StrokeCap.Round,
+        strokeLineJoin = StrokeJoin.Round,
+    ).build()
+}
+
+/** `says` is what TalkBack reads; null when the words beside it say it already. */
+@Composable
+fun SignIcon(sign: Sign, says: String?, size: Dp = 22.dp, tint: Color = colors.ink) =
+    Icon(sign.image, says, Modifier.size(size), tint)
+
+/** The mark of Score: two violet lines around three of the text's colour. */
+@Composable
+fun Logo(size: Dp) {
+    val ink = colors.ink
+    Canvas(Modifier.size(size)) {
+        val unit = this.size.width / 48f
+        fun line(color: Color, from: Float, to: Float, y: Float) = drawLine(
+            color, Offset((from - 8) * unit, (y - 8) * unit), Offset((to - 8) * unit, (y - 8) * unit), 6.4f * unit, StrokeCap.Round,
+        )
+        line(Color(0xFF8F80FF), 23f, 48f, 13f)
+        line(Color(0xFF8F80FF), 16f, 41f, 51f)
+        line(ink, 15f, 27f, 22.5f)
+        line(ink, 21f, 43f, 32f)
+        line(ink, 37f, 49f, 41.5f)
+    }
+}

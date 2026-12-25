@@ -4345,12 +4345,13 @@ question or MCP call has any of them, and no linked phone.
 | `POST /api/settings/devices/renew` | paired browser, Idempotency-Key, security password | `{ password }` | `Devices`: Score's key and every linked phone are gone, the door is off |
 | `DELETE /api/settings/devices/phones/:phoneId` | paired browser, Idempotency-Key | | `Devices`; its open connections have ended |
 | `POST /api/settings/devices/link` | paired browser, security password; no Idempotency-Key, whose receipt would keep the secret | `{ password }` | `PhoneLinkCode` `{ id, code, until }`, the only time the code is told; the one before ends. `409 conflict` while the door is shut, `409 no_network` without a home network |
-| `POST /api/settings/devices/link/confirm` | the browser that began it, Idempotency-Key | `{ id, number }` | `Devices`; `409 conflict` when that number isn't the one that waits, the code is over, or ten phones are linked |
+| `POST /api/settings/devices/link/confirm` | the browser that began it, Idempotency-Key | `{ id, number }` | `Devices`; `409 conflict` when that number isn't the one that waits, the code is over, ten phones are linked, the phone stopped, or it isn't connected at that moment (then the same press may work a second later) |
 | `DELETE /api/settings/devices/link` | the browser that began it, Idempotency-Key | | `Devices`: the code is worthless |
 
 - `Devices` `{ door: { on, open, port, trouble, outside, home, strangers, putBack }, phones, link }`. `on` is the person's wish, `open` what is so. `trouble`: `port_taken`
   and `failed` are tried again every 30 seconds, `key_lost` needs `renew`. `strangers`: connections without a known key in the last 24 hours, null below
-  50. `link` is there only for the browser that began it; `link.asks` is the phone that waits for the yes, with its name and number.
+  50. `link` is there only for the browser that began it; `link.asks` is the phone that waits for the yes, with its name and number. `link.stopped`: that phone
+  said that it stops, or has gone; nobody can say yes to it any more, and the person makes a new code.
 - `putBack`: Score's folder was put back from a backup, copied or moved, so at the start the door was shut and every phone removed. True until the door is opened.
 - The page has to go on reading while the code is shown: 20 seconds without a `GET` end it.
 - `LinkedPhone` `{ id, name, linkedAt, lastSeenAt, lastPlace, here, approves }`. `lastPlace` is `home` or `outside`; no address is kept.

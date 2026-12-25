@@ -78,7 +78,7 @@ export function registerDeviceRoutes(
     return devices(request)
   })
   app.delete(`${ROOT}/link`, mutation, async (request) => {
-    await door.endLink(pageOf(request))
+    door.endLink(pageOf(request))
     return devices(request)
   })
 }

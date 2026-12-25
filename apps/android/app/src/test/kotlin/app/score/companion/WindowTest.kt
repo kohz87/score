@@ -1,0 +1,96 @@
+package app.score.companion
+
+import android.Manifest.permission.HIDE_OVERLAY_WINDOWS
+import android.app.Activity
+import android.os.Build
+import android.view.WindowManager.LayoutParams
+import app.score.companion.core.keep.AppLock
+import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.net.PhoneIdentity
+import app.score.companion.model.AppModel
+import app.score.companion.model.Phone
+import java.time.Instant
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Robolectric
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+import org.robolectric.shadows.ShadowActivity
+import org.robolectric.util.ReflectionHelpers
+
+/** What the app's one window asks of Android before anything is on it. */
+@RunWith(RobolectricTestRunner::class)
+@Config(shadows = [WindowTest.Recents::class])
+class WindowTest {
+    /** Robolectric doesn't know this call yet. */
+    @Implements(Activity::class)
+    class Recents : ShadowActivity() {
+        @Implementation
+        fun setRecentsScreenshotEnabled(isEnabled: Boolean) { said += isEnabled }
+    }
+
+    /** Android gives this right to every app that names it. */
+    @Before
+    fun right() = shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(HIDE_OVERLAY_WINDOWS)
+
+    private val real = Build.VERSION.SDK_INT
+
+    @After
+    fun back() {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", real)
+        said.clear()
+    }
+
+    private fun window() = Robolectric.buildActivity(MainActivity::class.java).create().get().window
+
+    @Test
+    fun `nothing of Score is in the list of recent apps from the first moment`() {
+        window()
+        assertTrue("$said", said.isNotEmpty() && said.none { it })
+    }
+
+    @Test
+    fun `before Android 13 screenshots are off instead`() {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 32)
+        assertEquals(LayoutParams.FLAG_SECURE, window().attributes.flags and LayoutParams.FLAG_SECURE)
+    }
+
+    @Test
+    fun `no other app lies over it, and a covered button isn't pressed`() {
+        val window = window()
+        // SYSTEM_FLAG_HIDE_NON_SYSTEM_OVERLAY_WINDOWS, which setHideOverlayWindows(true) sets.
+        val flags = ReflectionHelpers.getField<Int>(window.attributes, "privateFlags")
+        assertEquals(1 shl 19, flags and (1 shl 19))
+        assertTrue(window.decorView.filterTouchesWhenObscured)
+    }
+
+    @Test
+    fun `before the store is read, details count as hidden`() {
+        val slow = object : Phone {
+            override val name = ""
+            override val timezone = "UTC"
+            override val hasScreenLock = true
+            override val lock = AppLock { 0 }
+            override fun now(): Instant = Instant.EPOCH
+            override fun link(): LinkRecord? = null
+            override fun keep(record: LinkRecord) = Unit
+            override fun identity(): PhoneIdentity? = null
+            override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = error("Not here")
+            override fun forget() = Unit
+        }
+        assertTrue(AppModel(slow).hidesDetails.value)
+    }
+
+    private companion object {
+        val said = mutableListOf<Boolean>()
+    }
+}

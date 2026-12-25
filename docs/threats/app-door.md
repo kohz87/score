@@ -44,6 +44,7 @@ for everybody: keep Node up to date. The handshakes run in Score's own process; 
 | Somebody in the middle in the home network | The phone speaks only with the key of the QR code. Both proofs are MACs over both keys with a secret of 256 bits that is in the picture only: other keys, another MAC | `linking.test.ts` "somebody in the middle", "a proof that somebody saw"; `proofs.property.test.ts` |
 | Guessing the secret | 256 bits, compared in constant time, five tries | `linking.test.ts` "who doesn't know the secret" |
 | Somebody photographs the screen and is faster | One phone only, and nothing is linked without the press: the name and a six-digit number stand on both screens. The number is made after the phone has said everything, so nobody can choose it | `linking.test.ts` "without the person's yes", "one code links one phone", "two at the very same moment" |
+| The person says yes to a phone that has gone | The phone says when it stops. Without a connection for 3 seconds, or silent for 10, it counts as gone; a yes while it isn’t connected is refused. Only the phone that asked can stop it, or come back to hear the end | `linking-stopped.test.ts` |
 | Another page or a script says yes | The browser that began it, the number that is shown, and the pairing of that browser. Beginning takes the security password | `linking.test.ts` "from the page that shows it" |
 | Reading the secret later | It is in one answer that no cache keeps, in no receipt, no log and no database, and zeroed at the end | `door.test.ts` "neither the key, nor" |
 

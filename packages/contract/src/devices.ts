@@ -64,6 +64,8 @@ export const PhoneLinkSchema = z.object({
   until: z.iso.datetime(),
   /** The phone that proved that it read the code, and waits for the person's yes. */
   asks: z.object({ name: z.string(), number: z.string().regex(/^\d{3} \d{3}$/) }).nullable(),
+  /** That phone said that it stops, or its connection ended. A yes is refused from then on. */
+  stopped: z.boolean(),
 })
 export type PhoneLink = z.infer<typeof PhoneLinkSchema>
 

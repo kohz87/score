@@ -29,6 +29,7 @@ likely to be the entry point for a change.
 - A database migration → `apps/server/migrations/`
 - Repo checks and tooling → `scripts/`
 - Browser end-to-end coverage → `e2e/`
+- The Android app → `apps/android/`, `docs/ANDROID.md`
 
 ## apps/web/src
 
@@ -2644,3 +2645,22 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldComputer.tsx` — Settings › Computer: whether Docker and the local sandbox are ready; its screens are `shared-browser/ComputerScreens.tsx`.
 - `apps/web/src/bold/bold-settings-computer.css` — that section.
 - `apps/web/src/bold/move-from-hermes/` — moving an agent from Hermes: `MoveDialog.tsx` (four steps; `MoveWhere`, `MoveParts`, `MoveFirst`, `MoveLast`), `BackToHermes.tsx`, `HermesLeft.tsx` (Settings card), `LeaveInHermes.tsx`, `move-model.ts` (ticks, changes, request), `move-queries.ts` (requests, keys).
+
+## apps/android
+
+- `apps/android/` — a Gradle build of its own, not part of pnpm: versions in `gradle/libs.versions.toml`, checksums in `gradle/verification-metadata.xml`, name and version in `gradle.properties`. Commands in its `README.md`.
+- `apps/android/core/src/main/kotlin/app/score/companion/core/` — plain Kotlin, no Android: `AppBuild.kt`, `Bytes.kt` (base64url).
+- `apps/android/core/src/main/kotlin/app/score/companion/core/link/` — linking: the QR code and its picture, the proofs, the five steps (`Linker.kt`), the phone's name.
+- `apps/android/core/src/main/kotlin/app/score/companion/core/net/` — the way to Score: `PinnedTls.kt` (the only maker of connections), `Attempt.kt` (one request), `Door.kt` (which address, what an answer means), `Failure.kt` (why it failed, and the short code).
+- `apps/android/core/src/main/kotlin/app/score/companion/core/api/` — the API's routes (`ScoreApi.kt`) and shapes, and how odd values are read.
+- `apps/android/core/src/main/kotlin/app/score/companion/core/keep/` — what is stored: the record, the sealed file, the lock's clock.
+- `apps/android/core/src/test/kotlin/app/score/companion/core/` — tests of `core`; `contract/` links with Score's real door.
+- `apps/android/door/` — the Node side of the tests: `open-door.session.mjs` opens the real door under the server's test guards, `make-vectors.mjs` writes worked examples.
+- `apps/android/scripts/` — `make-fonts.mjs`: the web's Inter as TrueType.
+- `apps/android/app/src/main/kotlin/app/score/companion/` — the app: `MainActivity.kt` (the one screen), `CompanionApp.kt` (joins the phone's parts to `core`).
+- `apps/android/app/src/main/kotlin/app/score/companion/keys/` — the Keystore's two keys and the sealer, the system's question for a finger.
+- `apps/android/app/src/main/kotlin/app/score/companion/scan/` — the camera's picture and the search for a code in it.
+- `apps/android/app/src/main/kotlin/app/score/companion/model/` — what is shown and when (`AppModel.kt`), what was read (`Reading.kt`), the states, what is said when something fails (`Sentences.kt`).
+- `apps/android/app/src/main/kotlin/app/score/companion/ui/` — the look (`Look.kt`), its parts, and a file for each place; `Rights.kt`: the camera, and the way to the phone's settings.
+- `apps/android/app/src/main/res/` — fonts, icon, the network and backup rules.
+- `apps/android/app/src/test/kotlin/app/score/companion/` — tests of the app on the JVM: pictures of all screens, presses, the model, what overlaps (`SwitchesTest.kt`), what is asked of the Keystore and the window, and `PromisesTest.kt` for the finished manifest.

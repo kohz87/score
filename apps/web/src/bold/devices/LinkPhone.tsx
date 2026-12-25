@@ -54,7 +54,8 @@ export function LinkPhone({
       </Ask>
     )
   const live = code !== null && link?.id === code.id
-  if (live && link.asks)
+  const stopped = live && link.stopped
+  if (live && link.asks && !stopped)
     return (
       <Ask
         label="Is this your phone?"
@@ -73,7 +74,7 @@ export function LinkPhone({
         </p>
       </Ask>
     )
-  if (live)
+  if (live && !stopped)
     return (
       <div
         className="bold-telegram-ask"
@@ -98,7 +99,10 @@ export function LinkPhone({
   return (
     <>
       {added && <p role="status">{added.name} is linked.</p>}
-      {code && !added && (
+      {stopped && !added && (
+        <p role="status">The phone stopped. Nothing was linked. To try again, make a new code.</p>
+      )}
+      {code && !added && !stopped && (
         <p role="status">The code is no longer valid, and no phone was linked with it.</p>
       )}
       <div className="row wrap">

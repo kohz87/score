@@ -45,7 +45,7 @@ test('without the person’s yes there is no link, whatever the phone does', asy
   await expect(phone.ask('GET', '/hello')).rejects.toThrow()
   expect(await phonesOf(score)).toEqual([])
   await score.api('DELETE', `${ROOT}/link`)
-  await expect(linking.state()).rejects.toThrow()
+  expect(await linking.state()).toBe('refused')
   expect(await phonesOf(score)).toEqual([])
   expect(rowsOf(score, 'SELECT * FROM phones')).toEqual([])
 })
