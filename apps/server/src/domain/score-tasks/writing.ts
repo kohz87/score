@@ -132,11 +132,30 @@ export function settle(w: Write, id: string): void {
 }
 
 /**
+ * What a task leaves stands in what the ones after it are told. Whoever has read that and is about to press Start has to read it
+ * again (`assertAsRead`).
+ */
+function readAnew(w: Write, before: TaskRow, after: TaskRow): void {
+  const words = ({ title, note, completed_at }: TaskRow) =>
+    JSON.stringify([title, note, completed_at === null])
+  if (words(before) === words(after)) return
+  const changed = w.sqlite
+    .prepare(
+      `UPDATE score_tasks SET updated_at = max(?, strftime('%Y-%m-%dT%H:%M:%fZ', updated_at, '+0.001 seconds'))
+       WHERE id IN (SELECT task_id FROM score_task_links WHERE depends_on = ?)
+         AND (late_at IS NOT NULL OR (asks_start IS NOT NULL AND wanted = 0)) RETURNING id`,
+    )
+    .all(w.now, before.id)
+  for (const { id } of changed) w.redrawn.add(String(id))
+}
+
+/**
  * After a task changed: those that haven't begun and wait for it start, wait again, or say how it stands now. One that has
  * begun or ended had its result and stays as it is.
  */
 export function tellChildren(w: Write, before: TaskRow): void {
   const after = needTask(w.sqlite, before.id)
+  readAnew(w, before, after)
   const done = (before.completed_at === null) !== (after.completed_at === null)
   const ended = (before.ended_at === null) !== (after.ended_at === null)
   if (!done && !ended && standing(before) === standing(after)) return

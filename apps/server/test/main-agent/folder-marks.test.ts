@@ -171,7 +171,7 @@ test('“This folder is fine”: what stands there counts as theirs, not what co
   expect(await reads()).toBe(false)
   // The words are in the chat all the same: it goes on asking, and only the folder isn't named any more.
   await w.wake()
-  expect(need()).toEqual({ kind: 'start', why: expect.any(String) as string, choices: [] })
+  expect(need()).toEqual({ kind: 'start', asks: 'outside', newChatWith: 'lead', why: expect.any(String) as string, choices: [] }) // prettier-ignore
   expect(w.status(id)).toBe('todo')
 })
 

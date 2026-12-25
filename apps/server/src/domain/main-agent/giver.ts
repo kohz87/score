@@ -5,6 +5,7 @@ import { outsideReached, type Reached } from '../connector-sign-in/strangers.ts'
 import { NEWS_KINDS } from '../score-tasks/given-work.ts'
 import { wasRemoved } from '../score-tasks/ending.ts'
 import { readTaskRow } from '../score-tasks/rows.ts'
+import { isThere } from './room-results.ts'
 
 // A question of work that was given out (RT.U5-6): it goes to the agent that gave it when that one can answer from what it knows,
 // else to the person, never to both.
@@ -43,6 +44,7 @@ export function giverMayAnswer(sqlite: DatabaseSync, taskId: string): boolean {
   // Only an agent that Score runs has the tool to answer with.
   if (!giver || !task || wasRemoved(sqlite, giver.agentId) || !actsInProcess(sqlite, giver.agentId))
     return false
+  if (!isThere(sqlite, giver.roomId, giver.agentId)) return false
   // Two agents that ask and answer without end aren't getting anywhere.
   if (task.tries >= TRIES) return false
   const own = taskOfJob(sqlite, giver.jobId)

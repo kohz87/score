@@ -6,6 +6,7 @@ import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { agentNameColor } from '../bold-agents.ts'
+import { byGift, giftKey, GiftTasks, giftTitle } from '../GiftTasks.tsx'
 import { TaskNeed } from '../TaskNeed.tsx'
 import { PinCard } from './PinCards.tsx'
 import { asksBeside } from './room-model.ts'
@@ -141,6 +142,25 @@ export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: A
   )
 }
 
+/** The tasks that need the person, one card each; what one turn gave out and waits for their Start is one card together. */
+export function TaskRequests({ tasks, agents }: { tasks: TaskSummary[]; agents: AgentSummary[] }) {
+  return byGift(tasks).map((group) =>
+    group.length > 1 ? (
+      <PinCard
+        key={giftKey(group)}
+        pinKey={`task:${group[0]!.id}`}
+        since={group[0]!.updatedAt}
+        label={giftTitle(group.length)}
+        count={group.length}
+      >
+        <GiftTasks tasks={group} agents={agents} />
+      </PinCard>
+    ) : (
+      <BlockedTaskCard key={group[0]!.id} task={group[0]!} agents={agents} />
+    ),
+  )
+}
+
 export function RoomTaskRequests({
   roomId,
   agents,
@@ -155,13 +175,7 @@ export function RoomTaskRequests({
   const approvals = useApprovals().data ?? []
   const blocked = tasks.filter(asksBeside(approvals))
   if (blocked.length === 0) return null
-  return (
-    <>
-      {blocked.map((task) => (
-        <BlockedTaskCard key={task.id} task={task} agents={agents} />
-      ))}
-    </>
-  )
+  return <TaskRequests tasks={blocked} agents={agents} />
 }
 
 function TaskSteps({ taskId }: { taskId: string }) {

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { WorkKind } from '../work/kinds.ts'
+import { asksAfterOutside } from '../main-agent/may-start.ts'
 import { workPaused } from '../work/paused.ts'
 import { jobToGoOnIn } from './belongs.ts'
 import { readTaskRow } from './rows.ts'
@@ -38,6 +39,7 @@ export const taskWork: WorkKind = {
       return { dropped: 'This task isn’t ready any more.' }
     if (isPaused(sqlite, startedBy, task.assignee)) return { dropped: 'Paused from Score.' }
     if (isWorking(sqlite, task.assignee)) return { dropped: 'This agent works on another task.' }
+    if (asksAfterOutside(sqlite, task)) return { dropped: 'It waits for your Start.' }
     return { agentId: task.assignee, spendCapUsd: null, goesOnIn: jobToGoOnIn(sqlite, task) }
   },
   started: (sqlite, { startedBy }, work, now) =>

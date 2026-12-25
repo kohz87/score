@@ -204,12 +204,31 @@ function elapsedOf(sqlite: DatabaseSync, row: TaskRow, now: string): number | nu
   return Math.max(0, Math.floor((Date.parse(end) - Date.parse(row.started_at)) / 1000))
 }
 
-/** The chat where an agent made a task that waits for the person's Start; Home shows its own under the reply that gave it. */
-function askedIn(sqlite: DatabaseSync, id: string): { askedIn?: string } {
-  const room = sqlite
-    .prepare('SELECT room_id AS room FROM passed_tasks WHERE task_id = ? AND job_id IS NOT ?')
-    .get(id, mainAgent(sqlite)?.jobId ?? null)?.['room']
-  return typeof room === 'string' ? { askedIn: room } : {}
+/**
+ * The chat where an agent made a task that waits for the person's Start (Home shows its own under the reply that gave it), and
+ * what else that turn gave out. In a room it gave to a member nothing is kept but the message that it all goes back to.
+ */
+function askedIn(sqlite: DatabaseSync, row: TaskRow): { askedIn?: string; gift?: string } {
+  const from = sqlite
+    .prepare(
+      'SELECT room_id AS room, message_id AS gift, job_id IS ? AS home FROM passed_tasks WHERE task_id = ?',
+    )
+    .get(mainAgent(sqlite)?.jobId ?? null, row.id)
+  if (from === undefined)
+    return row.root?.startsWith('message:') ? { gift: `${row.created_by} ${row.root}` } : {}
+  return { gift: String(from['gift']), ...(from['home'] ? {} : { askedIn: String(from['room']) }) }
+}
+
+/** Whose one-to-one holds the words from outside that made it ask. Not a task's own work: there is no chat to begin anew. */
+function markedChat(sqlite: DatabaseSync, id: string): string | undefined {
+  const agent = sqlite
+    .prepare(
+      `SELECT p.agent_id AS id FROM passed_tasks p JOIN rooms r ON r.id = p.room_id AND r.role = 'direct' AND r.lead_agent_id = p.agent_id
+         JOIN jobs j ON j.id = p.job_id AND coalesce(json_extract(j.source, '$.kind'), '') != 'task'
+       WHERE p.task_id = ? AND EXISTS (SELECT 1 FROM outside_words WHERE kind = 'job' AND id = p.job_id)`,
+    )
+    .get(id)?.['id']
+  return typeof agent === 'string' ? agent : undefined
 }
 
 /** The folders with such files that whoever gave it had read in, as long as any of them has some. */
@@ -259,8 +278,8 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
     by: 'score',
     jobId: row.job_id,
     outcome: row.outcome,
-    need: needOf(row, row.asks_start === 'outside' ? foldersOf(sqlite, row.id) : []),
-    ...(row.asks_start === null ? {} : askedIn(sqlite, row.id)),
+    need: needOf(row, row.asks_start === 'outside' ? { folders: foldersOf(sqlite, row.id), newChatWith: markedChat(sqlite, row.id) } : {}), // prettier-ignore
+    ...(row.asks_start === null ? {} : askedIn(sqlite, row)),
     resultNew: row.result_new,
     check: row.check_result,
     ...(row.waits ? { gaveOut: gaveOut(sqlite, row) } : {}),

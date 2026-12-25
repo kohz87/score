@@ -1,0 +1,47 @@
+/* RT.U5-6: all that an agent is told at its Start. It takes the colours of the card it stands in. */
+[data-ui='bold'] .bold-opening {
+  box-sizing: border-box;
+  width: 100%;
+  max-height: min(480px, 60dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s3);
+  border: 1px solid currentColor;
+  border-radius: var(--r-in);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Folded it still scrolls: nothing of it is out of reach. */
+[data-ui='bold'] .bold-opening.is-folded {
+  max-height: 168px;
+}
+
+[data-ui='bold'] .bold-opening > * + * {
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .bold-opening-outside {
+  padding-left: var(--s3);
+  border-left: 3px solid currentColor;
+}
+
+[data-ui='bold'] .bold-opening-mark {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-opening-more {
+  align-self: flex-start;
+  max-width: 100%;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .bold-opening-more {
+    min-height: 44px;
+  }
+}

@@ -18,6 +18,7 @@ import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import { allTasksQuery } from '../room/task-queries.ts'
 import type { SystemLine } from '../room/topic-divider.tsx'
+import { byGift, giftKey, GiftTasks, inSeveralGifts } from '../GiftTasks.tsx'
 import { SeveralTasks } from '../SeveralTasks.tsx'
 import { HomeHead } from './HomeHead.tsx'
 import { reaches, reachFrom, workByReply } from './home-model.ts'
@@ -125,15 +126,23 @@ export function HomeChat({
                   ? {
                       below: (
                         <>
-                          {given.map((task) => (
-                            <WorkCard
-                              key={task.id}
-                              {...{ task, agents, say }}
-                              held={held.has(task.id)}
-                              byRule={held.get(task.id) === true}
-                            />
-                          ))}
-                          <SeveralTasks kind="start" tasks={given} agents={agents} />
+                          {byGift(given).map((group) =>
+                            group.length > 1 ? (
+                              <GiftTasks key={giftKey(group)} tasks={group} agents={agents} />
+                            ) : (
+                              group.map((task) => (
+                                <WorkCard
+                                  key={task.id}
+                                  {...{ task, agents, say }}
+                                  held={held.has(task.id)}
+                                  byRule={held.get(task.id) === true}
+                                />
+                              ))
+                            ),
+                          )}
+                          {inSeveralGifts(given) && (
+                            <SeveralTasks kind="start" tasks={given} agents={agents} />
+                          )}
                         </>
                       ),
                     }

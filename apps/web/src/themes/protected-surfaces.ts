@@ -253,6 +253,10 @@ export const protectedClasses = [
   'bold-home-outside',
   'bold-need',
   'bold-several',
+  // RT.U5-6: all that an agent is told at its Start, and which of it may hold words from outside
+  'bold-opening',
+  'bold-opening-outside',
+  'bold-opening-mark',
   // RT.U5-1: what the main agent may do by itself
   'bold-main-rules',
   // RT.U5-1: the brief with its suggestions, and the switches of looking around and of the brief

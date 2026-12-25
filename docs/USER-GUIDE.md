@@ -25,10 +25,18 @@ from the web, mail or other people, a line above it says since when, and work it
 text with **Start**, here, in the bell and on the board. With a time still to come it offers that time and **Start now**. **Start several** lists them
 with their whole text and a tick each. When files in a folder brought such words, the card names the folder: **Look at the files** shows what is known
 of each, and **This folder is fine** says that they count as yours from now on. It starts nothing. **Settings › Workspaces** lists all such folders;
-one whose files are gone is clean by itself. **New chat** begins a clean one,
-in which work starts by itself again. To reach another agent
+one whose files are gone is clean by itself. The card shows exactly what the agent will be told; what may hold words from outside is marked, and a long text is
+folded. All that one answer gave out is one card, with a tick for each task. To reach another agent
 yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
 it. The ⋯ menu changes the main agent, or has none.
+
+**Keep a chat clean** and its work starts without asking. Words from the web, mail or other people stay in the chat they came into, so:
+
+- Begin a **New chat** (in the line above the chat, beside **Start** on the card, or in the ⋯ menu) when you go on to something else. In it work starts by itself again.
+  What waits in the old chat goes on waiting.
+- Let another agent read the web or mail, in a chat of its own, and keep the chat that hands out work free of it. A result that comes back brings the mark along.
+- Write down yourself what you need from a page or a mail instead of having the chat read it: your own words never count as from outside.
+- For agents you trust with it, tick them under **After reading mail or the web** in **Settings › Rules**.
 
 **What it may do** on Home opens **Settings › Rules**. For each kind of action choose **Do it**, **Ask me** or **Never**: reading, drafts,
 giving work out, meetings, sending, publishing, deleting, buying. A rule can only make it stricter: what is refused or asks you without it
@@ -266,7 +274,11 @@ in its details, with files and links. You don't have to press anything. It comes
 - *A question:* pick an answer or write one. When another agent gave the task, that agent is asked first if it can know.
 - *Partly done, couldn't do it, broke off, can't go on:* **Try again**, **Give to another agent** or **Leave it**.
 - *Unclear end:* its agent never said whether it is done. Score doesn't guess: **Looks good** or **Ask for a change**.
-- *Waits for you:* another agent made the task and Score wants your **Start** first; the card says why.
+- *Waits for you:* another agent made the task and Score wants your **Start** first; the card says why and shows all that the agent will be told.
+
+A task that gave work out stands in Doing until that work is over, also while that work needs you; its card says which task it waits for. When you
+archive or stop that work, it is told so. A result goes back to whoever gave the work: into the same room, once. In a closed job it goes on in the room's
+own thread; when the agent has left the room, the room gets a line with the result and nobody a turn. One message gives out at most 10 tasks; the agent is told when that is reached, and results always come back.
 
 **Ask for a change** on a done task lets its agent go on where it stopped. A comment alone starts nothing. **I want to check the result**, in New
 task and under **Edit**, makes a done task wait in Needs you for **Looks good**; the default is in **Settings › Rules**. Finished tasks from

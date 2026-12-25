@@ -55,7 +55,7 @@ export function assertNotFull(sqlite: DatabaseSync, chainId: string): void {
     throw new HttpError(
       429,
       'rate_limited',
-      `You gave out ${PASSED_PER_MESSAGE} tasks for this message, and that is the limit. Tell the person what is left, and ask whether to go on.`,
+      `${PASSED_PER_MESSAGE} tasks were given out for this message, and that is the limit, so this one was not made. Tell the person what is left, and ask whether to go on.`,
     )
 }
 

@@ -92,7 +92,7 @@ export function mayStart(sqlite: DatabaseSync, giving: Giving): Decided {
   return { asksStart: asks(), began: origin === 'person' ? undefined : origin, ...chain }
 }
 
-const holdsOutside = (sqlite: DatabaseSync, tasks: readonly string[]): boolean =>
+export const holdsOutside = (sqlite: DatabaseSync, tasks: readonly string[]): boolean =>
   sqlite
     .prepare(
       "SELECT 1 FROM outside_words WHERE kind = 'task' AND id IN (SELECT value FROM json_each(?)) LIMIT 1",
@@ -100,8 +100,9 @@ const holdsOutside = (sqlite: DatabaseSync, tasks: readonly string[]): boolean =
     .get(JSON.stringify(tasks)) !== undefined
 
 /**
- * An agent planned this task and no person has started it, and what it waited for left words from outside: as with a result that
- * comes back to the giver, what follows from it waits for the person. The same agents are left out as when it was made.
+ * An agent planned this task and no person has started it, and there are words from outside in what it waited for, or in what was
+ * written on it since: as with a result that comes back to the giver, what follows waits for the person. The same agents are left
+ * out as when it was made.
  */
 export function asksAfterOutside(
   sqlite: DatabaseSync,
@@ -110,8 +111,8 @@ export function asksAfterOutside(
   const { id, assignee, created_by: from, room_id: room } = task
   if (task.depth === 0 || !task.wanted || task.status === 'blocked' || assignee === null)
     return false
-  const after = parentsOf(sqlite, id).map((parent) => parent.id)
-  if (!holdsOutside(sqlite, after)) return false
+  const read = [id, ...parentsOf(sqlite, id).map((parent) => parent.id)]
+  if (!holdsOutside(sqlite, read)) return false
   if (rulesFor(sqlite, from) !== null) return !startsAnyway(sqlite, from, assignee)
   const leads = sqlite.prepare('SELECT 1 FROM rooms WHERE id = ? AND lead_agent_id = ?')
   return isCodingId(sqlite, assignee) || leads.get(room, from) === undefined

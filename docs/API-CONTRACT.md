@@ -770,7 +770,8 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
   for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
   it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
-'action_not_sent' | 'no_lead' | 'not_in_room'; text; add?; outside? }` (a line from Score, never agent text).
+'action_not_sent' | 'no_lead' | 'not_in_room' | 'work_back'; text; add?; outside? }` (a line from Score, never agent text). `work_back`: the result of given work whose
+  giver isn't there any more, or whose job is closed, written by the agent that did it; nobody gets a turn from the first.
   - **Only who is in the room gets a turn** (decision 233). An agent a message names (`to` or `@name`) that isn't among the
     room's members and lead is left out of `routedTo`; the message is stored with one `notice` part `not_in_room` for each, and a
     message for outsiders alone starts nobody. Under a person's message in a group the part has `add: { agentId; state: 'open' |
@@ -1274,7 +1275,12 @@ Hermes' until they are copied. One without an agent is Score's.
   `check` (done, and the person wanted to look), `problem` or `late` (its time passed, §"When a task starts"). Each has a reason and the buttons of `NEED_BUTTONS`; all but `check` stand in the column
   `needs_you`. `outcome: 'done' | 'partly' | 'couldnt' | null` is what its agent said of the last try, `resultNew` a result nobody opened yet,
   `check` whether the person looks first, `jobId` where its work is done, `askedIn` the chat of the agent that made a waiting one.
-  `need.folders` (only with `start`): the folders whose files brought words from outside to its giver. `gaveOut: { id; key; at; after; asks; paused }[]`: the work
+  Only with `start`: `need.folders`, the folders whose files brought words from outside to its giver; `need.asks` `'outside' | 'rule' | 'chain' | 'origin'`,
+  what makes it ask; `need.newChatWith`, the agent in whose one-to-one the words from outside stand, so a new chat there gives work out without asking;
+  `gift`: which gift it is part of. What one turn gave out has the same one, and is one card on Home, in a room and under the bell.
+  `TaskDetail.opening: { text; outside }[]`, only until the task begins: exactly what its agent is told at the person's Start, piece by piece (joined by an empty line);
+  `outside`: written by an agent while words from outside had reached that work. Whatever changes these words, a task before it too, changes `updatedAt`, so a Start with
+  the older `seen` is `409`. `gaveOut: { id; key; at; after; asks; paused }[]`: the work
   a `waits_for_work` task waits for, and what holds each. **One rule says what waits for the person**: `taskNeedsPerson` (`need`; for one of Hermes' its column or badge),
   and the same as SQL (`needs.ts`); the board, the bell, Home, the brief, Reports and Telegram count by it.
   Badges: `stopped`, `waits_for_work` (work it gave out isn't back) and `asks_giver` (its question is with the agent that gave it).

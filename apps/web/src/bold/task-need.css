@@ -21,19 +21,6 @@
   overflow-wrap: anywhere;
 }
 
-[data-ui='bold'] .bold-need-text {
-  max-height: min(320px, 40dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--s3);
-  border: 1px solid currentColor;
-  border-radius: var(--r-in);
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 [data-ui='bold'] .bold-need-label {
   font-size: 13px;
   font-weight: 600;
@@ -110,10 +97,34 @@
 }
 
 /* Below the tick and the title, over the whole width. */
-[data-ui='bold'] .bold-several li .bold-need-text {
+[data-ui='bold'] .bold-several li :is(.bold-opening, .bold-ticks-then) {
   flex: 1 0 100%;
+}
+
+/* All that one turn gave out, on Home in line with the cards beside it. */
+[data-ui='bold'] .bold-gift p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+[data-ui='bold'] .bold-gift .bold-gift-title {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-gift fieldset {
+  display: contents;
+}
+
+[data-ui='bold'] .bold-home .stream .bold-gift {
+  --in: calc(22px + var(--s3));
   box-sizing: border-box;
-  max-height: min(180px, 25dvh);
+  width: min(560px, 100% - var(--in));
+  margin: 10px 0 0 var(--in);
+  padding: var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--panel);
+  color: var(--ink);
 }
 
 [data-ui='bold'] .bold-several label {

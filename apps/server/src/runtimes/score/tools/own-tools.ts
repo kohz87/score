@@ -5,10 +5,12 @@ import { mainAgent } from '../../../domain/main-agent/main.ts'
 import { homeTurn } from '../../../domain/main-agent/passed.ts'
 import { GIVEN_TOOLS, isAsked } from '../../../domain/main-agent/given-tools.ts'
 import { ANSWER, ASK_START, GIVE } from '../../../domain/main-agent/team-text.ts'
+import { FINISH } from '../../../domain/score-tasks/opening.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
 import { mayTell } from '../../../domain/telling/turn.ts'
+import { actsInProcess } from '../../../engines/engine-of.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
 import { APP_TOOLS } from '../../../mcp/handlers/apps.ts'
@@ -95,6 +97,10 @@ const FAILED = 'The tool failed.'
 const NOT_WHOLE =
   'You can’t see all of this note: it is too long, or a key was taken out of it. So you can’t replace it. Write a new note instead.'
 const SAME_CHAT = 'Your reply already goes to this chat.'
+
+/** The agent ends a task with Score's own tools. One of Hermes' may have them over MCP, under a name only its client knows. */
+export const hasTaskTools = (sqlite: DatabaseSync, agentId: string): boolean =>
+  actsInProcess(sqlite, agentId) && ownRight(sqlite, agentId, FINISH) === 'allowed'
 
 /**
  * The agent's right to one of Score's own tools, for the gate's facts; null when a Score agent has no such tool. Asking the

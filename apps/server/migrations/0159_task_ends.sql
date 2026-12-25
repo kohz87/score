@@ -24,9 +24,12 @@ DROP INDEX score_tasks_told;
 CREATE INDEX score_tasks_standing ON score_tasks(status, updated_at);
 CREATE INDEX score_tasks_to_start ON score_tasks(updated_at) WHERE asks_start IS NOT NULL;
 
--- What waited for a Start until now asks for it from now on.
+-- What waited for a Start until now asks for it from now on, paused or not. What a person started, or put away, since it was given
+-- out doesn't ask again, also when it was stopped then: every such press has its line. What has no line that says so asks.
 UPDATE score_tasks SET asks_start = (SELECT CASE by_rule WHEN 1 THEN 'rule' ELSE 'outside' END FROM passed_tasks WHERE task_id = score_tasks.id)
-  WHERE status = 'todo' AND wanted = 0 AND id IN (SELECT task_id FROM passed_tasks WHERE held = 1);
+  WHERE status IN ('todo', 'scheduled') AND wanted = 0 AND tries = 0 AND id IN (SELECT task_id FROM passed_tasks WHERE held = 1)
+    AND NOT EXISTS (SELECT 1 FROM score_task_activity a WHERE a.task_id = score_tasks.id AND (a.kind = 'begin'
+      OR (a.author = 'you' AND a.kind IN ('start', 'when', 'skipped', 'unblock', 'reopen', 'restart', 'request_changes'))));
 
 -- Every opening of a task, so that a turn of an earlier try is never taken for something the person wrote.
 CREATE TABLE task_openings (

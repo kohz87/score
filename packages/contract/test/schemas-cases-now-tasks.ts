@@ -264,6 +264,11 @@ export const nowTaskCases = [
     { kind: 'question', choices: ['Blue'] },
   ],
   [
+    'TaskOpeningSchema',
+    [{ text: '> T-3, Read the page:', outside: true }],
+    [{ text: '> T-3, Read the page:' }],
+  ],
+  [
     'TaskGaveOutSchema',
     { id: 'st_2', key: 'T-2', at: null, after: ['T-3'], asks: false, paused: false },
     { id: 'st_2', key: 'T-2', at: 'tomorrow', after: [], asks: false, paused: false },

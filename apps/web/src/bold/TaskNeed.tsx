@@ -7,15 +7,14 @@ import {
   type TaskNeedKind,
   type TaskSummary,
 } from '@score/contract'
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useId, useRef, useState } from 'react'
 import { agentDisplayName } from './bold-agents.ts'
 import { workers } from './bold-task-edit-model.ts'
-import { unseen } from './code/code-words.ts'
+import { CleanChat } from './CleanChat.tsx'
 import { taskNote, taskRefusal } from './direct-only.ts'
+import { OpeningText, useOpening } from './OpeningText.tsx'
 import { NeedFolders } from './OutsideFolders.tsx'
 import { useStartWork } from './home/use-start-work.ts'
-import { readTask, taskDetailKey } from './room/task-queries.ts'
 import { lateWords, startButtons, waitSentence } from './task-start/start-words.ts'
 import { useMinute } from './task-start/use-minute.ts'
 import { useTaskNeed } from './use-task-need.ts'
@@ -65,25 +64,15 @@ function Said({ sent, error }: { sent: string | null; error: string | null }) {
 }
 
 /** All that the agent gets, read before anything is started. */
-const useWholeText = (task: TaskSummary, enabled = true) =>
-  useQuery({
-    queryKey: [...taskDetailKey(task.id), task.updatedAt],
-    queryFn: ({ signal }) => readTask(task.id, signal),
-    enabled,
-    retry: false,
-  })
-
-function WholeText({ task, agents, detail }: Props & { detail: ReturnType<typeof useWholeText> }) {
+function WholeText({ task, agents, detail }: Props & { detail: ReturnType<typeof useOpening> }) {
   const agent = agents.find(({ id }) => id === task.assignee)
   const who = agent ? agentDisplayName(agent) : 'its agent'
   return (
-    <div className="bold-need-text" role="region" aria-label={`All that ${who} gets`} tabIndex={0}>
-      {detail.data
-        ? unseen(detail.data.body.trim() || 'Only the title. There is no more text.')
-        : detail.isError
-          ? 'Couldn’t load the text. Close this and open it again.'
-          : 'Loading the text…'}
-    </div>
+    <OpeningText
+      detail={detail}
+      label={`All that ${who} gets`}
+      failed="Couldn’t load the text. Close this and open it again."
+    />
   )
 }
 
@@ -93,7 +82,7 @@ function AsksStart({ task, agents }: Props) {
   const now = useMinute()
   const then = task.start ? waitSentence(task.start, now) : null
   const [said, setSaid] = useState<string | null>(null)
-  const detail = useWholeText(task)
+  const detail = useOpening(task)
   const start = useStartWork(task, setSaid, () => void detail.refetch())
   const still = start.busy || need.busy !== null || need.sent !== null
   return (
@@ -122,6 +111,7 @@ function AsksStart({ task, agents }: Props) {
         >
           {TASK_BUTTONS.leave}
         </button>
+        {task.need!.newChatWith && <CleanChat agentId={task.need!.newChatWith} disabled={still} />}
       </span>
       <Said sent={said ?? (need.sent && SENT[need.sent]!)} error={start.error ?? need.error} />
     </div>
@@ -148,7 +138,7 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
   const said = late ? undefined : task.note?.trim()
   // Its button is a Start: the text stands above it, as with work that asks for one.
   const starts = kind === 'late'
-  const detail = useWholeText(task, starts)
+  const detail = useOpening(task, starts)
   const others = workers(agents).filter((agent) => agent.id !== task.assignee)
   return (
     <div className="bold-need" data-protected="flex">

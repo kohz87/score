@@ -1,5 +1,4 @@
 import type { AgentSummary, TaskSummary } from '@score/contract'
-import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
@@ -7,9 +6,10 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldTaskLink } from '../bold-links.ts'
+import { CleanChat } from '../CleanChat.tsx'
 import { unseen } from '../code/code-words.ts'
+import { OpeningText, useOpening } from '../OpeningText.tsx'
 import { NeedFolders } from '../OutsideFolders.tsx'
-import { readTask, taskDetailKey } from '../room/task-queries.ts'
 import { startButtons, waitSentence } from '../task-start/start-words.ts'
 import { useMinute } from '../task-start/use-minute.ts'
 import { useStartWork } from './use-start-work.ts'
@@ -40,12 +40,7 @@ export function WaitingWork({
   // The version whose text the person last had before them.
   const [read, setRead] = useState<string | null>(null)
   const { start, busy, error } = useStartWork(task, say, () => setOpen(true))
-  const detail = useQuery({
-    queryKey: [...taskDetailKey(task.id), task.updatedAt],
-    queryFn: ({ signal }) => readTask(task.id, signal),
-    enabled: open,
-    retry: false,
-  })
+  const detail = useOpening(task, open)
   const whole = open ? detail.data : undefined
   if (whole && whole.updatedAt !== read) setRead(whole.updatedAt)
   const rooms = useStreamQuery(roomsQuery).data?.rooms
@@ -91,19 +86,12 @@ export function WaitingWork({
         </p>
       )}
       {open && (
-        <div
-          className="bold-home-ask-words"
+        <OpeningText
+          detail={detail}
           id={`${ids}-words`}
-          role="region"
-          aria-label={`All that ${name} gets`}
-          tabIndex={0}
-        >
-          {whole
-            ? unseen(whole.body.trim() || 'Only the title. There is no more text.')
-            : detail.isError
-              ? 'Couldn’t load the text. Fold it and open it again.'
-              : 'Loading the text…'}
-        </div>
+          label={`All that ${name} gets`}
+          failed="Couldn’t load the text. Hide it and show it again."
+        />
       )}
       {error && (
         <p className="bold-home-ask-error" role="alert">
@@ -128,6 +116,7 @@ export function WaitingWork({
             {busy && index === 0 ? 'Starting…' : label}
           </button>
         ))}
+        {task.need?.newChatWith && <CleanChat agentId={task.need.newChatWith} disabled={busy} />}
         <button
           type="button"
           className="btn ghost"

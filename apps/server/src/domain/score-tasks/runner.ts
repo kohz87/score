@@ -15,7 +15,7 @@ import { jobToGoOnIn, openingRun, workOpen } from './belongs.ts'
 import { REMOVED, settleTask, wasRemoved } from './ending.ts'
 import { needTask, nextReady, oldPictures, project, readTaskRow, runningIds, type TaskRow } from './rows.ts' // prettier-ignore
 import { lateTasks, takeLate } from './late.ts'
-import { comeDue, dueTasks } from './start.ts'
+import { askIfOutside, comeDue, dueTasks } from './start.ts'
 import { markTask, moveTask } from './store.ts'
 import { callOf, isPaused, isWorking } from './task-work.ts'
 import { openingOf, refreshWaiting, titleOf, waitsIn } from './waiting.ts'
@@ -87,6 +87,8 @@ function startTask(
 ): DomainEventDraft[] {
   const step = stepFor(sqlite, id, facts)
   if (step === null) return []
+  const asks = askIfOutside(sqlite, id, now)
+  if (asks) return asks.drafts
   const { task, agentId, problem, waits } = step
   const block = (text: string) =>
     moveTask(sqlite, id, 'block', now, { text, need: 'problem' }).drafts
@@ -206,9 +208,9 @@ export function taskRunner(deps: TaskRunnerDeps): TaskRunner {
       },
     )
     const before = db.read(newestTurn)
-    // What came of work that the main agent gave out, before anything new starts.
-    await each(db.read(chainsWithNews), async ({ chainId, jobId }) => {
-      await submit((sqlite, at) => tellGiver(sqlite, { chainId, jobId }, at))
+    // What came of work that agents gave out, before anything new starts.
+    await each(db.read(chainsWithNews), async (chain) => {
+      await submit((sqlite, at) => tellGiver(sqlite, chain, at))
     })
     // A question its giver didn't answer goes to the person.
     await each(db.read(unanswered), async (id) => {

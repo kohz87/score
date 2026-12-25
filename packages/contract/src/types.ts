@@ -1,7 +1,7 @@
 import { CostKindSchema, RuntimeSchema, storedEngine } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
-import { TASK_BADGES, TASK_NEED_FIELDS } from './task-needs.ts'
+import { TASK_BADGES, TASK_NEED_FIELDS, TaskOpeningSchema } from './task-needs.ts'
 import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
@@ -201,7 +201,7 @@ export const TaskActivitySchema = z.object({
 export type TaskActivity = z.infer<typeof TaskActivitySchema>
 
 export const TaskDetailSchema = TaskSummarySchema.extend({
-  body: z.string(),
+  ...{ body: z.string(), opening: TaskOpeningSchema.optional() }, // `opening`: only before it has begun
   createdBy: z.string(),
   steps: z.array(TaskStepSchema),
   activity: z.array(TaskActivitySchema),

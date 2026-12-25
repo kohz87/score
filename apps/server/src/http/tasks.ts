@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { closeKanbanDenialIds, openKanbanDenialIds } from '../domain/kanban-denials.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { FastifyInstance } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import {
   TaskColumnSchema,
@@ -11,6 +12,7 @@ import {
   TaskPatchRequestSchema,
   TaskSettingsSchema,
   type TaskColumn,
+  type TaskOpening,
   type TaskSummary,
 } from '@score/contract'
 import {
@@ -20,6 +22,10 @@ import {
   taskSummary,
 } from '../domain/tasks.ts'
 import { checksByDefault, setChecksByDefault } from '../domain/score-tasks/check-default.ts'
+import { readTaskRow } from '../domain/score-tasks/rows.ts'
+import { hasBegun } from '../domain/score-tasks/start.ts'
+import { openingToRead } from '../domain/score-tasks/waiting.ts'
+import { hasTaskTools } from '../runtimes/score/tools/own-tools.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { withRunLinks } from '../domain/legacy-links.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -42,6 +48,14 @@ const BodySchema = z.object({
   from: TaskColumnSchema.optional(),
   seen: z.iso.datetime().optional(),
 })
+/** What its agent will be told, for whoever is about to start it. */
+function openingFor(sqlite: DatabaseSync, taskId: string): { opening?: TaskOpening } {
+  const row = readTaskRow(sqlite, taskId)
+  if (!row || hasBegun(row)) return {}
+  const tools = row.assignee !== null && hasTaskTools(sqlite, row.assignee)
+  return { opening: openingToRead(sqlite, row, tools) }
+}
+
 export function registerTaskRoutes(
   app: FastifyInstance,
   port: EnginePort,
@@ -128,7 +142,11 @@ export function registerTaskRoutes(
             )
             .get(taskId) as { brief_id: string } | undefined
           const linked = withRunLinks(sqlite, detail)
-          return brief ? { ...linked, briefId: brief.brief_id } : linked
+          return {
+            ...linked,
+            ...(brief ? { briefId: brief.brief_id } : {}),
+            ...openingFor(sqlite, taskId),
+          }
         })
       : task
   })

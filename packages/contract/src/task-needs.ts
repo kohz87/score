@@ -43,8 +43,21 @@ export const TaskNeedSchema = z.object({
   choices: z.array(z.string().min(1)),
   /** With `start`: the folders whose files brought words from outside to whoever gave it out (`outside-files.ts`). */
   folders: z.array(z.string().min(1)).optional(),
+  /** With `start`: what makes it ask. */
+  asks: z.enum(['outside', 'rule', 'chain', 'origin']).optional(),
+  /** With `outside`: words from outside stand in a one-to-one with this agent. In a new chat there it gives work out without asking. */
+  newChatWith: z.string().min(1).optional(),
 })
 export type TaskNeed = z.infer<typeof TaskNeedSchema>
+
+/**
+ * What the agent is told when the task starts, piece by piece; the text is these with an empty line between each two. `outside`:
+ * somebody other than the person or Score wrote it, and words from the web, mail or other people had reached that work.
+ */
+export const TaskOpeningSchema = z.array(z.object({ text: z.string(), outside: z.boolean() }))
+export type TaskOpening = z.infer<typeof TaskOpeningSchema>
+export const openingWords = (opening: TaskOpening): string =>
+  opening.map(({ text }) => text).join('\n\n')
 
 /** `give`: to another agent, which then starts. The others are actions of `POST /api/tasks/:taskId/actions`. */
 export const TASK_BUTTONS = {
@@ -104,6 +117,8 @@ export const TASK_NEED_FIELDS = {
   need: TaskNeedSchema.nullable().optional(),
   /** With `need` “start”: the chat of the agent that made it, where its card stands too. Absent for the main agent's: Home has it. */
   askedIn: z.string().min(1).optional(),
+  /** With `need` “start”: which gift it is part of. All that one turn gave out is one card. */
+  gift: z.string().min(1).optional(),
   /** Done, and nobody has opened its result yet. */
   resultNew: z.boolean().optional(),
   /** The person wants to look at the result before it counts as done. */

@@ -11,7 +11,7 @@ export type AsksStart = (typeof ASKS_START)[number]
 
 const WHY_START: Readonly<Record<AsksStart, string>> = {
   outside:
-    'It was given out after words from the web, mail or other people had been read. Read it before you start it.',
+    'Words from the web, mail or other people were read before this was given out, so you are asked first.',
   rule: 'You want to be asked before work is given out.',
   chain: 'Agents have passed this work on many times by now. Look whether it should go on.',
   origin: 'No person began the work that this was made in.',
@@ -46,12 +46,20 @@ export const NEEDS_PERSON = `(${Object.values(PARTS)
 /** Each part alone, for a look that must go by an index. */
 export const NEEDS_PARTS = Object.entries(PARTS)
 
-/** Null: nothing. A row from before 0159 has no kind of its own. `folders`: whose files brought words from outside to its giver. */
-export function needOf(row: Facts, folders: readonly string[] = []): TaskNeed | null {
+/** Null: nothing. A row from before 0159 has no kind of its own. `from`: where the words from outside came to its giver. */
+export function needOf(
+  row: Facts,
+  from: { folders?: readonly string[]; newChatWith?: string | undefined } = {},
+): TaskNeed | null {
   if (waitsForStart(row))
     return {
-      ...{ kind: 'start', why: WHY_START[row.asks_start], choices: [] },
-      ...(row.asks_start === 'outside' && folders.length ? { folders: [...folders] } : {}),
+      ...{ kind: 'start', why: WHY_START[row.asks_start], choices: [], asks: row.asks_start },
+      ...(row.asks_start === 'outside' && from.folders?.length
+        ? { folders: [...from.folders] }
+        : {}),
+      ...(row.asks_start === 'outside' && from.newChatWith
+        ? { newChatWith: from.newChatWith }
+        : {}),
     }
   if ((row.status !== 'blocked' && row.status !== 'review') || row.asks_giver) return null
   const kind =

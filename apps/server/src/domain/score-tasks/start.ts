@@ -2,7 +2,7 @@ import { LATE_HOURS, MOST_DAYS_AHEAD, type TaskWaitRule, type TaskWhen } from '@
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { hostZone } from '../repeating/words.ts'
-import { carryStart } from './chain.ts'
+import { asksForStart, carryStart } from './chain.ts'
 import { needTask, parentsOf, readTaskRow, type TaskRow } from './rows.ts'
 import { refusal } from './states.ts'
 import { bad, checkCircle, checkParents, conflict, link, say, settle, tellChildren, unlink, writing, type TaskWrite, type Write } from './writing.ts' // prettier-ignore
@@ -144,6 +144,13 @@ export function startNow(sqlite: DatabaseSync, id: string, now: string): TaskWri
     }
     changeStart(w, plan)
   })
+}
+
+/** It is ready, but words from outside are in it by now and no person started it: it asks for that instead. Null: it may go. */
+export function askIfOutside(sqlite: DatabaseSync, id: string, now: string): TaskWrite | null {
+  const row = needTask(sqlite, id)
+  if (row.status !== 'ready' || !asksForStart(sqlite, id, now)) return null
+  return writing(sqlite, now, id, (w) => tellChildren(w, row))
 }
 
 /** The tasks whose time came; ids only, so that a row nobody can read stops no other. */

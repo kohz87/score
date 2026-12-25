@@ -20,6 +20,11 @@ export function carryStart(sqlite: DatabaseSync, id: string, now: string): boole
          ORDER BY t.began = 'outside' DESC LIMIT 1) WHERE id = ?1`,
     )
     .run(id, now)
+  return asksForStart(sqlite, id, now)
+}
+
+/** Only the last part of it, for a task that is ready already: a comment may have brought such words since. */
+export function asksForStart(sqlite: DatabaseSync, id: string, now: string): boolean {
   if (!asksAfterOutside(sqlite, needTask(sqlite, id))) return false
   sqlite
     .prepare(

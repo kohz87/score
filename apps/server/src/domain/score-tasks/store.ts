@@ -10,8 +10,8 @@ import { checksByDefault } from './check-default.ts'
 import type { AsksStart } from './needs.ts'
 import { getTask, needTask, parentsOf } from './rows.ts'
 import { nextState, refusal } from './states.ts'
-import { changeStart, planStart, startTime, type Wait } from './start.ts'
-import { bad, checkCircle, checkParents, conflict, link, say, settle, stored, unlink, writing, type TaskWrite } from './writing.ts' // prettier-ignore
+import { askIfOutside, changeStart, planStart, startTime, type Wait } from './start.ts'
+import { bad, checkCircle, checkParents, conflict, link, say, settle, stored, tellChildren, unlink, writing, type TaskWrite } from './writing.ts' // prettier-ignore
 
 export { markTask, moveTask, noteWork, unwantTask, type MoveFacts } from './moves.ts'
 export type { TaskWrite } from './writing.ts'
@@ -212,6 +212,7 @@ export function patchTask(
         'UPDATE score_tasks SET title = ?, body = ?, assignee = ?, check_result = ?, updated_at = ? WHERE id = ?',
       )
       .run(title, body, assignee, Number(req.check ?? row.check_result), now, id)
+    if (title !== row.title) tellChildren(w, row)
     if (assignee !== row.assignee) say(w, id, 'assigned', `Given to ${assignee}`, 'you')
     if (added.length || removed.length) {
       unlink(w, id, removed)
@@ -231,8 +232,10 @@ export function commentTask(
 ): TaskWrite {
   needTask(sqlite, id)
   if (!text.trim()) throw bad('Write something to comment.')
-  return writing(sqlite, now, id, (w) => {
+  const said = writing(sqlite, now, id, (w) => {
     sqlite.prepare('UPDATE score_tasks SET updated_at = ? WHERE id = ?').run(now, id)
     say(w, id, 'comment', text, author)
   })
+  const asks = askIfOutside(sqlite, id, now)
+  return asks ? { task: asks.task, drafts: [...said.drafts, ...asks.drafts] } : said
 }

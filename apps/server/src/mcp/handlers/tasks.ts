@@ -201,9 +201,9 @@ const create: OwnTool<NewAgentTask> = {
         if (rule === 'never')
           throw new HttpError(403, 'rule_never', 'The person’s rule is that you give out no work.')
         const leads = here && turn.leads
-        // What comes back goes to a turn that can hear it: a Direct chat, or the work on a task. A lead sees its own chat.
+        // What is done in the same room everybody there sees. All else comes back to the turn that gave it.
         const onTask = turn?.jobId != null && taskOfJob(sqlite, turn.jobId)?.open === true
-        const back = turn !== null && (onTask || turn.role === 'direct') ? turn : null
+        const back = onTask || turn?.role === 'direct' || !here ? turn : null
         const giver =
           back?.jobId != null && assignee !== undefined
             ? { ...back, jobId: back.jobId, agentId }
