@@ -58,6 +58,11 @@ export function boldNoteLink(path: string): string {
   return boldQuery({ note: path })
 }
 
+/** The Tasks page, or one task: its details open over the board. */
+export function boldTaskLink(taskId?: string): string {
+  return taskId ? `/b/tasks/${encodeURIComponent(taskId)}` : '/b/tasks'
+}
+
 /** RT.U2 Boards: the page with the board that was open last, or one of them. */
 export function boldBoardLink(boardId?: string): string {
   return boardId ? `/b/boards/${encodeURIComponent(boardId)}` : '/b/boards'

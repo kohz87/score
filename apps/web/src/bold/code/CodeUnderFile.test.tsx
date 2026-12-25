@@ -15,9 +15,13 @@ afterEach(() => {
 })
 const button = (name: string | RegExp) => screen.findByRole('button', { name })
 const press = async (name: string | RegExp) => fireEvent.click(await button(name))
-async function open() {
+async function open(onLeft?: () => void) {
   const sample = sampleCode()
-  const page = openCode(sample.code, `/b/code/project%3Ascore?path=${FEED_PATH}`)
+  const page = openCode(
+    sample.code,
+    `/b/code/project%3Ascore?path=${FEED_PATH}`,
+    onLeft && { onLeft },
+  )
   await screen.findByLabelText(`Text of ${FEED_PATH}`, {}, { timeout: 10_000 })
   return { ...sample, ...page }
 }
@@ -167,4 +171,25 @@ test('nothing of the page listens any more once it is left (e2e-2)', async () =>
   window.dispatchEvent(new Event('focus'))
   await new Promise((resolve) => setTimeout(resolve, 0))
   expect(asked).not.toHaveBeenCalled()
+}, 30_000)
+
+test('nothing of the page listens in the moment another page is there (S5-2)', async () => {
+  let asked = ['never left']
+  const page = await open(() => {
+    const answer = vi.spyOn(page.code, 'answer')
+    asked = []
+    answer.mockImplementation((method, url) => {
+      asked.push(`${method} ${url.pathname}`)
+      return { status: 404, json: {} }
+    })
+    page.tell('code.folder.changed', { folder: 'project:score' })
+    page.tell('line-comment.upserted', { folder: 'project:score', id: 'comment-1' })
+    page.tell('code.command.updated', { folder: 'project:score', id: 'command-9' })
+    page.tell('code.ask.updated', { folder: 'project:score', id: 'ask-1' })
+    window.dispatchEvent(new Event('focus'))
+  })
+  await page.router.navigate('/b')
+  await screen.findByText('Another page')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(asked).toEqual([])
 }, 30_000)

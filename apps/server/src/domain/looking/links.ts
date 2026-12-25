@@ -4,6 +4,9 @@ import { jsonIn, objectOf } from './pieces.ts'
 // The link behind "From Gmail" (RT.U5-1, step C). What a service answers holds the words of strangers, and anybody can write an
 // address into a mail. So only a whole field of the very thing counts, and only when it leads to that service. Pure.
 
+/** A task's own page in Score, as the web makes it (`boldTaskLink`). */
+export const taskLink = (id: string): string => `/b/tasks/${encodeURIComponent(id)}`
+
 const hostOf = (url: string): string => (URL.canParse(url) ? new URL(url).host : '')
 const [MAIL, CALENDAR] = [GOOGLE_CONNECTORS.gmail, GOOGLE_CONNECTORS.calendar].map(({ url }) => hostOf(url)) as [string, string] // prettier-ignore
 

@@ -185,6 +185,29 @@ test('/to lists the chats, a press picks one, a reply goes to the chat it answer
   expect((await setting(joined)).goesTo).toBe(goesTo)
 })
 
+test('a reply to a message Score no longer knows goes to the usual chat, and both ends say so', async () => {
+  const { joined, roomId } = await ready()
+  const telegram = there(joined)
+  const lost = 'Score no longer knows the message you answered'
+  const replyTo = (id: number) => ({ more: { reply_to_message: { message_id: id } } })
+  telegram.write(ME, 'Hello')
+  const answer = await said(joined, ({ text }) => text.includes(REPLY))
+  const known = await became(joined, telegram.write(ME, 'And more?', replyTo(answer.id)))
+  expect(partsOf(known)).toEqual([{ kind: 'text', text: 'And more?', via: 'telegram' }])
+  expect(telegram.sent.some(({ text }) => text.includes(lost))).toBe(false)
+  // What the clean-up does after thirty days.
+  joined.server.db.sqlite
+    .prepare('DELETE FROM telegram_outbox WHERE telegram_id = ?')
+    .run(answer.id)
+  const old = await became(joined, telegram.write(ME, 'And that?', replyTo(answer.id)))
+  expect(old).toMatchObject({ room_id: roomId })
+  expect(partsOf(old)).toEqual([
+    { kind: 'text', text: 'And that?', via: 'telegram', lostReply: true },
+  ])
+  const line = await said(joined, ({ text }) => text.includes(lost))
+  expect(line.text).toContain('so your words went to The helper.')
+})
+
 test('/stop ends what runs there, /status says what goes on, any other command gets one line', async () => {
   const { joined, roomId } = await ready()
   const telegram = there(joined)

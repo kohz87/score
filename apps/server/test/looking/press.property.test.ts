@@ -115,7 +115,9 @@ test('given work starts by itself, a made task waits, and a second note gets a n
   w.set({ look: {} })
   const { press, posted } = presses(w)
   const go = async (what: What) => press((await suggested(w, what, false)).id, { do: 'go' })
-  expect(await go('give')).toMatchObject({ link: '/b/tasks' })
+  const given = await go('give')
+  const [made] = allRows(w, "SELECT id FROM score_tasks WHERE title = 'Go on'")
+  expect(given).toMatchObject({ link: `/b/tasks/${String((made as { id: string }).id)}` })
   await go('task')
   expect(
     allRows(

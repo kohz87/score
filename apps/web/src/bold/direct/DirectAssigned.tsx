@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { boldTaskLink } from '../bold-links.ts'
 import { InfoSection } from '../chats/InfoSection.tsx'
 import { assignedTasks, nextInText, taskStateWords } from '../assigned/assigned-model.ts'
 import { useAgentAssigned } from '../assigned/assigned-queries.ts'
@@ -70,7 +71,7 @@ export function DirectAssigned({
           ))}
           {tasks.map((task) => (
             <li key={`task-${task.id}`}>
-              <Link to="/b/tasks" onClick={onNavigate}>
+              <Link to={boldTaskLink(task.id)} onClick={onNavigate}>
                 {`${task.title} · task · ${taskStateWords(task)}`}
               </Link>
             </li>

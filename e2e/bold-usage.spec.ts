@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { holdLockPerTest } from './locks.ts'
 import { pair } from './pair.ts'
 
@@ -20,6 +20,41 @@ async function openMenu(page: Page) {
   if (!(await page.getByRole('menu').isVisible()))
     await page.getByRole('button', { name: 'More actions' }).click()
 }
+
+const TEAM = ['builder', 'designer', 'lead', 'reviewer']
+/**
+ * Everyone who stands in "By agent", by name, once the highest cost is first and nobody without one is above an amount. Who
+ * that is moves with the date: the fake month is made from the day, and a week of it may have no work of someone.
+ */
+async function byCost(spend: Locator): Promise<string[] | string> {
+  const costs = (await spend.locator('.usage-spend-value').allTextContents()).map((text) =>
+    Number(/^\$([\d.]+)/.exec(text)?.[1] ?? -1),
+  )
+  if (costs.some((cost, at) => at > 0 && cost > costs[at - 1]!)) return `not by cost: ${costs}`
+  if (!(costs[0]! > 0)) return `nobody has a cost: ${costs}`
+  return (await spend.locator('.usage-spend-name').allTextContents()).sort()
+}
+
+// S5-1: the costs of 24 and 25 December 2026, and of a week in which `lead` had no work.
+for (const [day, order] of [
+  ['24 December', { builder: 11.4, designer: 5.8, reviewer: 5.7, lead: 2.6 }],
+  ['25 December', { builder: 9.5, reviewer: 5.7, designer: 4.6, lead: 3.25 }],
+  ['a week without work of lead', { designer: 6.9, reviewer: 4.9, builder: 1.95, lead: null }],
+] as const)
+  test(`By agent has the highest cost first with the costs of ${day}`, async ({ page }) => {
+    await page.route('**/api/reports?*', async (route) => {
+      const response = await route.fetch()
+      const report = (await response.json()) as { byAgent: { agentId: keyof typeof order }[] }
+      for (const row of report.byAgent) Object.assign(row, { spendUsd: order[row.agentId] })
+      await route.fulfill({ response, json: report })
+    })
+    await openUsage(page)
+    const spend = page.getByRole('region', { name: 'By agent', exact: true })
+    await expect(spend.locator('.usage-spend-name')).toHaveText(Object.keys(order))
+    await expect.poll(() => byCost(spend)).toEqual(TEAM)
+    // The page may be reading it again when the test ends.
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+  })
 
 test('Reports fits 1440×900 and 390×844 with the phone nav above the content', async ({
   page,
@@ -55,12 +90,7 @@ test('Reports fits 1440×900 and 390×844 with the phone nav above the content',
     Array.from({ length: 7 }, () => /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/),
   )
   const spend = page.getByRole('region', { name: 'By agent', exact: true })
-  await expect(spend.locator('.usage-spend-name')).toHaveText([
-    'builder',
-    'designer',
-    'reviewer',
-    'lead',
-  ])
+  await expect.poll(() => byCost(spend)).toEqual(TEAM)
   // 3.7.13 (owner): a long amount beside the longest bar stays inside the card ("$0.49 estimated" overflowed).
   await spend
     .locator('.usage-spend-value')

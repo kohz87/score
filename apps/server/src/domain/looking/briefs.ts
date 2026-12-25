@@ -86,12 +86,14 @@ export function briefToday(
     .get(dayKey(Date.parse(now), brief.timezone), agentId) // prettier-ignore
   if (row === undefined) return null
   const { facts, ...rest } = RowSchema.parse(row)
-  const still = new Set(waits(sqlite).map(({ id }) => id))
+  const still = new Map(waits(sqlite).map(({ id, link }) => [id, link]))
   return {
     ...{ ...rest, ...facts },
     waits: facts.waits.map((line) => {
-      const left = idsOf(line).filter((id) => still.has(id)).length
-      return { ...line, over: left === 0, count: left || line.count }
+      const left = idsOf(line).filter((id) => still.has(id))
+      // Of several with one name the last opens itself.
+      const link = left.length === 1 ? still.get(left[0]!)! : line.link
+      return { ...line, link, over: left.length === 0, count: left.length || line.count }
     }),
   }
 }

@@ -17,6 +17,8 @@ const OWN: ReadonlyMap<string, readonly Kind[]> = new Map([
   ...own([], 'score_approve score_send_back score_reply score_extend score_stop_exchange'),
   ...own([], 'orch.note orch.finish orch.receipt orch.check orch.vote orch.requestApproval'),
   ...own([], 'orch.ask orch.cancel'),
+  // To nobody but the person, who asked for it.
+  ...own([], 'person.tell'),
   ...own(['read'], 'rooms.list tasks.list knowledge.search knowledge.read'),
   ...own(['read'], 'boards.list boards.read apps.list apps.read'),
   ...own(['draft'], 'remember forget knowledge.write knowledge.tag tasks.comment'),

@@ -48,6 +48,7 @@ export function useBrief(
       node: (
         <MorningBrief
           block={block}
+          now={now}
           settled={settled}
           name={agentDisplayName(main)}
           agents={agents}
@@ -65,5 +66,5 @@ export function useBrief(
         />
       ),
     }
-  }, [agents, folded, found, main, place, settled])
+  }, [agents, folded, found, main, now, place, settled])
 }

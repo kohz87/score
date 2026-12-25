@@ -6,7 +6,7 @@ import {
   type Message,
 } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useLayoutEffect } from 'react'
 import { apiFetch } from '../../data/api.ts'
 import { useStream } from '../../data/query-client.ts'
 import { STEP_CAP, stepVerb } from '../../routes/chat/step-model.ts'
@@ -38,7 +38,8 @@ export function useChanges(messageId: string) {
     ...{ retry: false, refetchOnWindowFocus: true },
   })
   const folder = query.data?.folder
-  useEffect(() => {
+  // Gone with the message itself (useCodeEvents).
+  useLayoutEffect(() => {
     const anew = () => void client.invalidateQueries({ queryKey: keyOf(messageId) })
     const ends = [
       stream.subscribe((event) => {

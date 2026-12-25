@@ -523,6 +523,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/repeating/schedule-words.test.ts` — schedule words, round trip, next text and preview.
 - `apps/web/src/bold/use-task-dialog-focus.ts` — modal task dialog focus and Escape lifecycle.
 - `apps/web/src/bold/BoldTasks.tsx` — the Tasks page: title with its one or two small filters, four columns, the details in a sheet.
+- `apps/web/src/bold/use-open-task.ts` — which task is open: the address (`/b/tasks/:taskId`) says it; opening, closing and Back.
+- `apps/web/src/bold/BoldTaskGone.tsx` — the sheet's words when the address names a task that is archived, deleted or can't be read.
+- `apps/web/src/bold/BoldTasks-address.test.tsx` and `e2e/v2-task-address.spec.ts` — a task's address: card, Back, reload, a link, a task that is gone.
 - `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column, which says whether it takes the held card.
 - `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
@@ -740,7 +743,7 @@ likely to be the entry point for a change.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
   - `providers-test-utils.tsx` and the `*.test.ts(x)` files — a made-up server; every state, the panel in any order, the cards.
-- `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
+- `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramWriters.tsx` (which agents may write to the person), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
 - `apps/web/src/bold/BoldConnections.tsx` — Settings › Connections composition.
 - `apps/web/src/bold/connections/HermesCard.tsx` — Hermes reachability, version, gateway and agent-count card.
 - `apps/web/src/bold/connections/ModelProvidersCard.tsx` — "Hermes providers": the providers in Hermes, their list, connection panels, removal and local-model form.
@@ -1260,6 +1263,7 @@ likely to be the entry point for a change.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/telegram/` — Telegram (RT.U5-2). `api.ts` is the only file with the address and the token; `service.ts` runs the four loops (fetch, deal, send words, send files). In: `poll.ts`, `updates.ts` (reads one update), `take.ts` (stores it once, with the offset), `bundle.ts` (what is one message), `work.ts` (gives it to the chat; /stop and /status first), `stop.ts` (/stop), `downloads.ts` (files, beside the loop), `old.ts` ("Still do this?" and what ends without a yes), `commands.ts`, `press.ts` (buttons), `link.ts` (the code and the yes), `where.ts` (which chat; the one place for the main agent), `files.ts`. Out: `answers.ts`, `waiting.ts` (which of what waits is told, and the approvals switch; the list itself is `domain/what-waits.ts`), `cards.ts` (questions with buttons, from the first to the last), `chains.ts` (what a message led to), `approval-text.ts`, `plain-command.ts` (which commands get buttons), `plain-programs.ts` (the programs it knows), `plain-files.ts` (what a command writes, and where), `plain-places.ts` (where it goes and copies to), `plain-numbers.ts` (what the shell calculates), `split.ts`, `outbox.ts`, `send.ts`, `bell.ts`. `store.ts` is the bot's row.
+- `apps/server/src/telegram/tells.ts` — what agents write to the person: the switch and the list, the limits, the text, how it went; `apps/server/src/domain/telling/` — `turn.ts` (did the person ask for it or refuse it), `typed.ts` (the note of what they typed, made where the row is stored), `words.ts` (a yes or a no in a text), `phone.ts` (what the tool sees of Telegram); `apps/server/src/mcp/handlers/tell.ts` — the tool `person.tell` (decision 231).
 - `apps/server/src/app-telegram.ts` — puts Telegram together: the service, its routes, and the made-up one in fake mode; `app-key-door.ts` is the key door with everything it needs.
 - `apps/server/src/http/telegram.ts` — the routes of the card (section 32).
 - `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
@@ -2176,6 +2180,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `apps/server/test/telling/` — agents write to the person: `who`, `limits` and `once` (properties, over `helpers.ts`), `tell` (the tool), `helper-agents` (what a helper and a made-up field get), `telling-join` (the whole server), `words` (yes and no, properties), `typed-join` (every way a message, task or job is stored: whose words).
 - `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
 - `apps/server/test/hermes/` — everything that needs Hermes' code (goes with it, RT.R7-10): fake and live adapter tests, split by feature, with shared helpers. No test outside it takes Hermes' code except those that `scripts/test-boundary.mjs` lists.
 - `apps/server/test/hermes/http/` — routes over the fake Hermes port: profiles, rules, routines, settings, updates, Hermes' screen and boards; its own `routing-helpers.ts`, `rules-helpers.ts`, `profiles-helpers.ts`.

@@ -20,6 +20,7 @@ import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
 import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
+import { noteTyped, typedNote, type Typed } from '../../domain/telling/typed.ts'
 import { giveMessage } from '../../domain/turn-messages.ts'
 import { editableMessage, markEdited } from '../../domain/versions.ts'
 import { HttpError } from '../../errors.ts'
@@ -30,6 +31,10 @@ import type { MessageBody } from './route-schemas.ts'
 /** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1). */
 export interface WrittenElsewhere {
   via?: 'telegram' | undefined
+  /** Whether the person typed these words (decision 231). Null: they pressed a button on what an agent wrote. */
+  typed: Typed | null
+  /** In Telegram it answers a message that Score no longer knows, so it came to the usual chat. */
+  lostReply?: boolean | undefined
   /** What others said and the person passed on. It stands under their own words and is never read for names or commands. */
   strangers?: string | undefined
   /** What has to be stored with the message, or neither is. */
@@ -63,6 +68,20 @@ function ownWords(text: string, others: string | undefined): string {
       'What you passed on can’t be changed. Reload the page and change only your own words.',
     )
   return own
+}
+
+/** Of an edit only what it changes is new; what was the person's own in the message before it still is. */
+function typedIn(
+  sqlite: DatabaseSync,
+  { given = '' }: MessageBody,
+  original: Message | undefined,
+  from: WrittenElsewhere | undefined,
+): Typed | undefined {
+  if (from) return from.typed ?? undefined
+  if (!original) return { given }
+  const before = original.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : []))
+  const own = typedNote(sqlite, 'message', original.id)?.text
+  return { given: [...before, given].join('\n\n'), own }
 }
 
 /** A message of the person: checked, stored, and given to the agents it is for. */
@@ -103,6 +122,7 @@ export async function postMessage(
   const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
   const others = from?.strangers ?? (original && strangersIn(original))
   const text = original ? ownWords(body.text, others) : body.text
+  const typed = db.read((sqlite) => typedIn(sqlite, body, original, from))
   const route = routeMessage(text, to, room, known, atWork?.agentId)
   // On Home the person speaks to one agent. A name further on in the sentence is somebody they speak of.
   const main = db.read(mainAgent)
@@ -150,6 +170,7 @@ export async function postMessage(
         ...(assigned.body === null ? {} : { body: assigned.body }),
       },
       `assign:${id}`,
+      typed,
     )
     command = { kind: 'assign', taskId: task.id, taskKey: task.key }
   }
@@ -165,6 +186,7 @@ export async function postMessage(
         prompt: routine.prompt,
       },
       `routine:${id}`,
+      typed,
     )
     command = { kind: 'routine', routineId: created.id }
   }
@@ -220,7 +242,7 @@ export async function postMessage(
         author: { kind: 'you' },
         to,
         parts: [
-          { kind: 'text', text, ...(from?.via ? { via: from.via } : {}) },
+          { kind: 'text', text, ...(from?.via ? { via: from.via } : {}), ...(from?.lostReply ? { lostReply: true as const } : {}) }, // prettier-ignore
           ...(others ? [{ kind: 'text' as const, text: others, strangers: true as const }] : []),
           ...(seen ? [seen.part] : []),
           ...attached.parts,
@@ -239,6 +261,7 @@ export async function postMessage(
       const drafts = storeMessage(sqlite, message, now)
       message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
       from?.also(sqlite, message, now)
+      if (typed) noteTyped(sqlite, { kind: 'message', id }, text, typed, now)
       if (others && message.jobId) markStrangers(sqlite, { kind: 'job', id: message.jobId })
       // In an exchanges room the agent the person addresses has the work (PLAN 11.1b). Without a name whoever has it keeps it.
       if (room.routing === 'exchanges' && message.jobId && holder) {

@@ -47,6 +47,7 @@ test('POST /api/tasks creates a task with the request’s idempotency key, 201',
   expect(create).toHaveBeenCalledExactlyOnceWith(
     { title: 'Write the changelog', body: 'For 2.4', assignee: 'builder' },
     'k-create',
+    {}, // typed by the person (decision 231)
   )
 })
 
@@ -92,10 +93,11 @@ test('PATCH /api/tasks/:taskId changes the title, description or agent; an empty
   })
   expect(response.statusCode).toBe(200)
   expect(response.json().title).toBe('New title')
-  expect(patch).toHaveBeenCalledExactlyOnceWith('t_new', {
-    title: 'New title',
-    assignee: 'reviewer',
-  })
+  expect(patch).toHaveBeenCalledExactlyOnceWith(
+    't_new',
+    { title: 'New title', assignee: 'reviewer' },
+    {},
+  )
   const empty = await app.inject({
     method: 'PATCH',
     url: '/api/tasks/t_new',

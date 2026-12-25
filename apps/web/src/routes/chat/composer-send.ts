@@ -5,6 +5,7 @@ import { newId } from '../../data/ids.ts'
 import { attachmentKey, toPart, toRequest, type Attachment } from './attachments.ts'
 import {
   loadDraft,
+  loadGiven,
   parseSendResult,
   saveDraft,
   withMessage,
@@ -211,8 +212,10 @@ export function useComposerSend({
         return
       }
     }
+    const given = words ?? loadGiven(draftScope ?? roomId)
     const payload = {
       text: body,
+      ...(given ? { given } : {}),
       ...(sent.length ? { attachments: sent.map(toRequest) } : {}),
       ...(to.length ? { to } : {}),
       ...(planFirst ? { planFirst: true } : {}),

@@ -14,6 +14,7 @@ import {
   boldRunLink,
   boldSettingsSectionLink,
   boldStartJobLink,
+  boldTaskLink,
   workbenchHref,
 } from './bold-links.ts'
 
@@ -35,6 +36,8 @@ test('every bold-shell destination keeps its query parameters in one place', () 
   expect(boldRunLink('brief 1')).toBe('/b?run=brief+1')
   expect(boldRecipesLink()).toBe('/b/workflows')
   expect(boldRecipesLink('wf 1')).toBe('/b/workflows/wf%201')
+  expect(boldTaskLink()).toBe('/b/tasks')
+  expect(boldTaskLink('st 1/2')).toBe('/b/tasks/st%201%2F2')
   expect(boldFirstRunLink()).toBe('/b?first=run')
   expect(boldCommandLink('assign')).toBe('/b?command=assign')
   expect(boldAddAgentLink()).toBe('/b/agents?add=agent')

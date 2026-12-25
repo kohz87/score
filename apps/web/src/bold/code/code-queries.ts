@@ -1,6 +1,6 @@
 import type { StreamEvent } from '@score/contract'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useEffect, useSyncExternalStore } from 'react'
+import { useLayoutEffect, useSyncExternalStore } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { workspaceFailure } from '../../data/folder-files.ts'
 import { newId } from '../../data/ids.ts'
@@ -177,7 +177,8 @@ export function useCodeEvents(key: FolderKey | null) {
   const stream = useStream()
   const client = useQueryClient()
   const session = sessionOf(client)
-  useEffect(() => {
+  // Gone with the page itself: an ordinary effect ends a moment after the next page is there, and then this one still reads.
+  useLayoutEffect(() => {
     if (key === null) return
     const { ref } = partsOfKey(key)
     const anew = (...what: readonly string[]) =>

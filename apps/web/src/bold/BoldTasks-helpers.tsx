@@ -191,7 +191,7 @@ export const approval = (choice?: string) => ({
   refs: [],
 })
 
-export function mount() {
+export function mount(...entries: string[]) {
   const queryClient = createQueryClient()
   const client = createStreamClient({ EventSourceImpl: Source })
   const queries = createStreamQueryRegistry(queryClient, client)
@@ -203,17 +203,19 @@ export function mount() {
   const router = createMemoryRouter(
     [
       { path: '/b/tasks', Component: BoldTasksPage },
+      { path: '/b/tasks/:taskId', Component: BoldTasksPage },
       { path: '*', element: <p>elsewhere</p> },
     ],
-    { initialEntries: ['/b/tasks'] },
+    { initialEntries: entries.length > 0 ? entries : ['/b/tasks'] },
   )
-  return render(
+  const view = render(
     <QueryClientProvider client={queryClient}>
       <StreamContext value={{ client, queries }}>
         <RouterProvider router={router} />
       </StreamContext>
     </QueryClientProvider>,
   )
+  return { ...view, router }
 }
 
 /** The card whose title is this task's. */
