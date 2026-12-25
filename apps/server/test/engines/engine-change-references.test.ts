@@ -142,6 +142,11 @@ const REFERENCES: Record<string, Record<string, What>> = {
     lead_turns_used: 'no agent',
     consecutive_lead_failures: 'no agent',
   },
+  // Both only of the main agent, as its rules.
+  home_briefs: { agent_id: 'history only' },
+  home_looking: { agent_id: 'moves along' },
+  home_looks: { agent_id: 'history only' },
+  home_suggestions: { agent_id: 'moves along' },
   main_agent_rules: { agent_id: 'moves along' }, // counts again when the agent has an engine that can be the main agent
   passed_tasks: { agent_id: 'moves along' }, // who gave the work out; the result comes back into the same chat
   producers: { profile: 'hermes only' },

@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { Bundle } from './bundle.ts'
-import { chatName } from './names.ts'
+import { chatName } from '../domain/plain-names.ts'
 import { makeButton, putOutbox, type Place } from './outbox.ts'
 import { askInbox, dropInbox, type Bot } from './store.ts'
 

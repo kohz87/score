@@ -24,12 +24,13 @@ test('calls of an older database are kept, and what a service’s row may say is
     sqlite
       .prepare("SELECT type, name FROM sqlite_schema WHERE tbl_name = 'model_calls' ORDER BY name")
       .all()
-  const parts = names()
+  // 0155 counts the calls of a day's limit, with an index of its own.
+  const parts = [...names(), { type: 'index', name: 'model_calls_limit_day' }]
 
   migrate(db, migrationDir)
 
   expect(sqlite.prepare('SELECT * FROM model_calls ORDER BY n').all()).toEqual(
-    before.map((row) => ({ ...row, service: null })),
+    before.map((row) => ({ ...row, service: null, most_usd: null, limit_day: null })),
   )
   expect(names()).toEqual(parts)
   expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([])

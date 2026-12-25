@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify'
 import type { BuildAppOptions } from './app-options.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { decideApproval } from './domain/approval-decision.ts'
+import type { BriefPhone } from './domain/looking/phone.ts'
 import type { ScoreDb } from './db/index.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { KeyDoorDeps } from './http/key-door.ts'
@@ -13,8 +14,22 @@ import type { MediaStore } from './media/store.ts'
 import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import { fileReader } from './telegram/files.ts'
+import { putOutbox } from './telegram/outbox.ts'
+import { asWritten, pieces } from './telegram/split.ts'
 import { createTelegramService } from './telegram/service.ts'
+import { botOf } from './telegram/store.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
+
+/** All that the brief of the morning gets of the bot (RT.U5-1): plain text into the outbox, for a person who is linked. */
+export const briefPhone: BriefPhone = {
+  linked: (sqlite) => Boolean(botOf(sqlite)?.person),
+  send(sqlite, origin, text, now) {
+    for (const [n, piece] of pieces(text).entries()) {
+      const body = { kind: 'text', text: piece, entities: asWritten(piece) } as const
+      putOutbox(sqlite, { origin: n === 0 ? origin : `${origin}:${n + 1}`, body }, now)
+    }
+  },
+}
 
 const never = () => Promise.reject(new PinnedError('network'))
 /** For fake mode without a made-up Telegram: the real address isn't even looked up. */

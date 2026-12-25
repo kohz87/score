@@ -4,6 +4,7 @@ import { actsInProcess } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
+import { switchOffLooking } from '../looking/settings.ts'
 import { defaultJobId } from '../job-sessions.ts'
 import { wasRemoved } from '../score-tasks/ending.ts'
 import { directChat } from '../work/direct-chat.ts'
@@ -46,6 +47,8 @@ export function chooseMain(
   now: string,
 ): DomainEventDraft[] {
   const drafts: DomainEventDraft[] = []
+  // Whoever comes next begins with looking around and the brief off.
+  if (mainAgent(sqlite)?.agentId !== agentId) switchOffLooking(sqlite, now)
   if (agentId === null) sqlite.prepare('DELETE FROM meta WHERE key = ?').run(KEY)
   else {
     if (!canBeMain(sqlite, agentId))

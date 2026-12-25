@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { DOWNLOAD_MAX } from '../../src/telegram/api.ts'
 import { EDITED } from '../../src/telegram/take.ts'
 import { OWN_WORDS, UNREAD } from '../../src/telegram/work.ts'
-import { chatName } from '../../src/telegram/names.ts'
+import { chatName } from '../../src/domain/plain-names.ts'
 import { addAgent, REPLY, rowsOf, start, stop, until } from '../score/join-helpers.ts'
 import { ME, OTHER, ready, ROOT, said, setting, there } from './telegram-helpers.ts'
 

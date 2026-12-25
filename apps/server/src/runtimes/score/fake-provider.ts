@@ -4,6 +4,7 @@ import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
 import { homeReply } from './fake-home-words.ts'
+import { lookReply } from './fake-look-words.ts'
 import { taskReply } from './fake-task-tools.ts'
 import { madeUpSearch } from './fake-search.ts'
 import { LAST_HANDOFF, toolReply, toolWord } from './fake-tools.ts'
@@ -163,6 +164,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   if (/\[fake:full\][^[]*$/.test(input) && n === 1) return [{ fail: 'context_full' }]
   const word = toolWord(input, request)
   const reply =
+    lookReply(input, request) ??
     appReply(input, request) ??
     homeReply(input, request) ??
     taskReply(input, request) ??

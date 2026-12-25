@@ -7,7 +7,7 @@ import { decidedText } from './approval-text.ts'
 import { askedNow, readApproval } from './cards.ts'
 import { buttonOf, putOutbox, useButtons, type StoredButton } from './outbox.ts'
 import { allowInbox, botOf, dropInbox, nextPress, setRoom, type InboxPress } from './store.ts'
-import { chatName } from './names.ts'
+import { chatName } from '../domain/plain-names.ts'
 import { chatsOf } from './where.ts'
 
 // A press on a button of ours (RT.U5-2, 5). The button brings only an id; what it means, whose it is and until when is read

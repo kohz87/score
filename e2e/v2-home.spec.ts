@@ -1,5 +1,5 @@
-import { expect, test, type Browser, type Page } from '@playwright/test'
-import { pair } from './pair.ts'
+import { expect, test, type Page } from '@playwright/test'
+import { box, nav, open, search } from './home-samples.ts'
 import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 // RT.U5-1: Home in the server as it runs. Mouse, keyboard and finger each choose or reach somebody; work is passed on and its
@@ -7,24 +7,6 @@ import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
 test.describe.configure({ mode: 'serial' })
 
-async function open(browser: Browser, address: string, phone = false) {
-  const context = await browser.newContext({
-    baseURL: test.info().project.use.baseURL!,
-    viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    hasTouch: phone,
-    reducedMotion: 'reduce',
-  })
-  await context.addInitScript(() => localStorage.setItem('score.bold.first-run.done', '1'))
-  const first = await context.newPage()
-  await pair(first, 'samples')
-  await first.close()
-  // A window of its own: the same address again in the first one would be a reload, which stays where it was.
-  const page = await context.newPage()
-  await page.goto(address)
-  return page
-}
-const nav = (page: Page) => page.getByRole('navigation', { name: 'Main' })
-const box = (page: Page) => page.getByRole('combobox', { name: 'Message lead' })
 const to = (page: Page) => page.getByRole('button', { name: /^To / })
 const card = (page: Page) => page.locator('.bold-home-work', { hasText: 'Queue examples' })
 const back = (page: Page) => page.getByText(/^It came back: Queue examples/)
@@ -166,35 +148,6 @@ test('Rules with a finger: every choice is big enough, and the page stays in the
   )
   await page.context().close()
 })
-
-/** The chat reads the web once: from then on nothing that the main agent gives out starts by itself. */
-async function search(page: Page) {
-  await setScorePassword(page)
-  const ask = async (method: 'post' | 'put', url: string, data: object) => {
-    const headers = { 'x-score-client': 'web' }
-    const response = await page.request[method](`/api/model-providers${url}`, { headers, data })
-    expect(response.ok(), await response.text()).toBe(true)
-  }
-  await ask('post', '', {
-    ...{ id: 'searches', kind: 'anthropic', label: 'Anthropic', local: false, pricing: 'person' },
-    baseUrl: 'https://api.anthropic.com/v1',
-  })
-  const readers = await page.request.get('/api/model-providers/key-readers')
-  const { items } = (await readers.json()) as { items: { agentId: string }[] }
-  const acceptReaders = items.map(({ agentId }) => agentId)
-  await ask('put', '/searches/key', {
-    ...{ key: 'made-up-key-of-nobody', password: SCORE_PASSWORD, acceptReaders },
-  })
-  await ask('put', '/searches/prices', {
-    ...{ model: 'fake-small', inputUsd: 1, outputUsd: 5, cacheReadUsd: null, cacheWriteUsd: null },
-  })
-  await box(page).fill('When is high tide? [fake:search tide tables]')
-  await page.getByRole('button', { name: /^Send/ }).click()
-  await page.getByRole('button', { name: 'Approve', exact: true }).click({ timeout: 15_000 })
-  await expect(page.locator('.roomcol .stream')).toContainText('made-up answer about', {
-    timeout: 30_000,
-  })
-}
 
 test('after a search, work waits for the person: read and started with the keyboard, on a second window too', async ({
   browser,

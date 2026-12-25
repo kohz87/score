@@ -30,6 +30,8 @@ export interface McpTool extends McpToolName, OwnTool {
 export interface ToolFacts {
   hasWorkspace: boolean
   sandboxReady: boolean
+  /** Of the tools for files, only those that read (`looking/only-reads.ts`). */
+  onlyReads?: boolean
   /** The team's switch for `web_fetch`. */
   webFetch: boolean
   /** A connection for it is chosen, and the agent's switch is on. */
@@ -72,6 +74,8 @@ const DESCRIPTIONS: readonly (readonly [BuiltIn, string])[] = [
   ],
 ]
 
+const READS: ReadonlySet<BuiltIn> = new Set(['read_file', 'search_files'])
+
 const BROWSER: readonly (readonly [BrowserTool, string])[] = [
   [
     'browser_open',
@@ -108,7 +112,7 @@ export function toolSpecs(facts: ToolFacts): {
   const inSandbox = facts.hasWorkspace && facts.sandboxReady
   const tools: { name: ToolName; description: string; parameters: JSONSchema7 }[] = []
   for (const [name, description] of DESCRIPTIONS)
-    if (name === 'web_fetch' ? facts.webFetch : inSandbox)
+    if (name === 'web_fetch' ? facts.webFetch : inSandbox && !(facts.onlyReads && !READS.has(name)))
       tools.push({ name, description, parameters: SCHEMAS[name] })
   if (facts.webSearch)
     tools.push({ name: 'web_search', description: WEB_SEARCH, parameters: SEARCH_SCHEMA })

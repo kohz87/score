@@ -332,7 +332,15 @@
   }
 }
 
+[data-ui='bold'] .bold-home-narrow {
+  display: none;
+}
+
 @media (max-width: 600px) {
+  [data-ui='bold'] .bold-home-narrow {
+    display: inline;
+  }
+
   [data-ui='bold'] .bold-home-wide,
   [data-ui='bold'] .bold-home-hint {
     display: none;

@@ -27,9 +27,9 @@ import { resolveAttachments } from '../message-attachments.ts'
 import type { RoomRouteDeps } from './context.ts'
 import type { MessageBody } from './route-schemas.ts'
 
-/** The person wrote it somewhere else than on a page of Score (RT.U5-2). */
+/** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1). */
 export interface WrittenElsewhere {
-  via: 'telegram'
+  via?: 'telegram' | undefined
   /** What others said and the person passed on. It stands under their own words and is never read for names or commands. */
   strangers?: string | undefined
   /** What has to be stored with the message, or neither is. */
@@ -220,7 +220,7 @@ export async function postMessage(
         author: { kind: 'you' },
         to,
         parts: [
-          { kind: 'text', text, ...(from ? { via: from.via } : {}) },
+          { kind: 'text', text, ...(from?.via ? { via: from.via } : {}) },
           ...(others ? [{ kind: 'text' as const, text: others, strangers: true as const }] : []),
           ...(seen ? [seen.part] : []),
           ...attached.parts,

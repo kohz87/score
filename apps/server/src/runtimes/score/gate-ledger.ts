@@ -5,6 +5,7 @@ import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { RULE_NEVER, SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
 import { bringsWords, sortCall } from './actions/kinds.ts'
+import { whileLooking } from './looking/only-reads.ts'
 import { withRules } from './actions/rules.ts'
 import {
   readFacts,
@@ -86,15 +87,15 @@ export function judge(
   const rules = checked === RULES_CALL ? null : rulesFor(sqlite, wanted.agentId)
   const settings = JSON.stringify([mode, never, [...goAhead], mcp, screen, facts.search, rules])
   const table = decide(checked, place, facts)
-  const decision = rules
-    ? withRules(table, checked, place, facts, {
-        rules,
-        ...sortCall(checked, place, {
-          saysReadOnly: checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
-          outside: outsideReached(sqlite, { jobId: wanted.jobId }),
-        }),
-      })
-    : table
+  const sorted = () =>
+    sortCall(checked, place, {
+      saysReadOnly: checked.tool === 'mcp' ? saysReadOnly(sqlite, checked) : null,
+      outside: outsideReached(sqlite, { jobId: wanted.jobId }),
+    })
+  const ruled = rules ? withRules(table, checked, place, facts, { rules, ...sorted() }) : table
+  // Last, so that nothing before it can let a turn that nobody watches do more than read.
+  const kinds = () => (checked === RULES_CALL ? [] : sorted().kinds)
+  const decision = whileLooking(sqlite, wanted.runId, ruled, checked, kinds) ?? ruled
   return { digest, decision, approvalOf, shown, settings }
 }
 
