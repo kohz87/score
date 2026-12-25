@@ -1,3 +1,4 @@
+import { mailReply } from './fake-mail-words.ts'
 import { setTimeout as wait } from 'node:timers/promises'
 import { appReply } from './fake-app-words.ts'
 import { boardReply } from './fake-board-words.ts'
@@ -165,6 +166,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
   const word = toolWord(input, request)
   const reply =
     lookReply(input, request) ??
+    mailReply(input, request) ??
     appReply(input, request) ??
     homeReply(input, request) ??
     taskReply(input, request) ??

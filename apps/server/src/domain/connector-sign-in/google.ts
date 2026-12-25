@@ -1,7 +1,7 @@
 import { GOOGLE_RIGHTS, type GoogleRight, type GoogleService } from '@score/contract'
 
-// Google's own servers for mail and calendar (RT.R3-10). The addresses end in `v1self`: what it has works without MCP's own
-// questions, which Score doesn't answer yet. Google doesn't promise that nothing there sends mail, so Score sees to it itself.
+// Google's own servers for mail and calendar (RT.R3-10). The addresses end in `v1self`. Its tools that
+// trash always ask the person themselves, and Score shows that question (RT.R3-31). Google doesn't promise that nothing there sends mail, so Score sees to it itself.
 
 export const GOOGLE_ISSUER = 'https://accounts.google.com'
 /** Without these a sign-in ends after an hour. */

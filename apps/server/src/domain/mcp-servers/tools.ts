@@ -8,6 +8,7 @@ import { endGrants } from '../../runtimes/score/grants.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
 import type { McpToolName } from '../../runtimes/score/tools/names.ts'
 import type { CheckedCall } from '../../runtimes/score/tools/types.ts'
+import { serversThatAsk } from './ways.ts'
 import { isHeldBack } from '../connector-sign-in/google.ts'
 import { signInStateOf } from '../connector-sign-in/store.ts'
 import { holdsMcpSecret, isProgram, mcpAddress } from './store.ts'
@@ -211,13 +212,16 @@ export const waitsForApproval = (sqlite: DatabaseSync, at: { id: string; url: st
 export interface McpToolForModel extends McpToolName {
   description: string
   inputSchema: Record<string, unknown>
+  /** The person is asked before it runs: by Score, or by the server, which did so before. */
+  asks: boolean
 }
 
 /** The tools an agent may be shown: of servers that are there and ticked for it, listed and not switched off. */
-export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForModel[] =>
-  sqlite
+export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForModel[] => {
+  const asking = serversThatAsk(sqlite)
+  return sqlite
     .prepare(
-      `SELECT s.id, s.url, t.name, t.digest, t.description, t.input_schema
+      `SELECT s.id, s.url, t.name, t.digest, t.description, t.input_schema, t.level
        FROM mcp_server_agents a JOIN mcp_servers s ON s.id = a.server_id JOIN mcp_server_tools t ON t.server_id = s.id
        WHERE a.agent_id = ? AND s.removed_at IS NULL AND t.gone_at IS NULL AND t.level <> 'off'
        ORDER BY s.id, t.name`,
@@ -233,14 +237,19 @@ export const mcpToolsFor = (sqlite: DatabaseSync, agentId: string): McpToolForMo
         toolDigest: tool.digest,
         description: tool.description,
         inputSchema: tool.input_schema,
+        asks:
+          tool.level === 'ask' ||
+          (asking.has(tool.id) && !saysReadOnly(sqlite, { serverId: tool.id, name: tool.name })),
       }
     })
+}
 const ForModel = z.object({
   id: z.string(),
   url: z.string(),
   name: z.string(),
   digest: z.string(),
   description: z.string(),
+  level: z.string(),
   input_schema: z
     .string()
     .transform((text): unknown => JSON.parse(text))

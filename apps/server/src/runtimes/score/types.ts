@@ -203,6 +203,8 @@ export interface TurnSpec {
   /** Where the tools work, and its AGENTS.md: for the system text. */
   workspace?: { network: boolean } | null
   rules?: { text: string | null; problem: string | null } | null
+  /** It has connectors' tools that ask the person. */
+  asksAtOnce?: boolean
   /** The sections of that name in the system text (`home`: "Main agent"); empty or missing: no section. */
   home?: string
   skills?: string

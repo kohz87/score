@@ -14,6 +14,23 @@ export const protectedClasses = [
   'score-approval-until',
   'score-approval-answers',
   'score-approval-grant',
+  // RT.R3-31: the calls on one card, their ticks, what a connector's server asks, and its small form
+  'score-approval-list',
+  'score-list-tick',
+  'score-list-words',
+  'score-list-thing',
+  'score-list-what',
+  'score-list-who',
+  'score-list-when',
+  'score-list-argument',
+  'score-list-call',
+  'score-list-said',
+  'score-list-whole',
+  'score-list-form',
+  'score-list-field',
+  // What counts for good: the tick on the card, and what was answered, on the connector's page
+  'score-list-good',
+  'bold-connector-answered',
   // RT.R3-16: where an agent works, a tool server's password and tools, and changing an agent's engine
   'bold-place-form',
   'bold-place-warning',

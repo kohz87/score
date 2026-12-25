@@ -1,0 +1,56 @@
+/* The questions of a connector's server that Allow in Score answers (decision 228). */
+[data-ui='bold'] .bold-connector-left {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-connector-answered > ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-connector-answered li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding-block: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-connector-answered li:first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-connector-answered blockquote {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-connector-answered blockquote p {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-connector-answered mark {
+  padding: 0 var(--s2);
+  border: 1px dashed currentcolor;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+}
+
+[data-ui='bold'] .bold-connector-answered .row {
+  justify-content: space-between;
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-connector-answered .btn {
+    min-height: 44px;
+  }
+}

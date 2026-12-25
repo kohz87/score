@@ -56,7 +56,7 @@ const MAKERS = {
   pinnedRequest: [
     'net/pinned-client.ts',
     {
-      'net/mcp-client.ts': 'talks to MCP servers',
+      'net/mcp-conversation.ts': 'talks to MCP servers, for net/mcp-client.ts',
       'net/oauth-fetch.ts': 'services that sign a person in to a connector',
       'net/pinned-fetch.ts': 'model servers a person marked as local, and search services',
       'runtimes/score/tools/web-fetch.ts': 'the runner of web_fetch',

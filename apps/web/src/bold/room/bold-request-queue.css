@@ -235,6 +235,13 @@
     min-height: 44px;
   }
 
+  /* A list of calls (RT.R3-31) is as long as it is and scrolls with the chat. Its answers stand under the last line, so
+     nobody comes to them without passing every line. */
+  [data-ui='bold'] .bold-approval-body.bold-approval-body--score:has(> .score-approval-list) {
+    max-height: none;
+    overflow: visible;
+  }
+
   [data-ui='bold'] .bold-queue-row {
     flex-wrap: nowrap;
     gap: var(--s2);

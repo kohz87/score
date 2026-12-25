@@ -300,7 +300,7 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
   }
 
   return {
-    async call(id, tool, may, signal) {
+    async call(id, tool, may, signal, ask) {
       let on: Running
       try {
         on = await running(id, signal)
@@ -311,7 +311,7 @@ export function createKeeper(deps: KeeperDeps): ProgramKeeper {
       if (!may()) throw new ProgramError(TOOL_CHANGED)
       on.busy += 1
       try {
-        return { ...(await on.line.call(tool, signal)), hidden: on.hidden }
+        return { ...(await on.line.call(tool, signal, ask)), hidden: on.hidden }
       } finally {
         on.busy -= 1
         on.lastUsed = clock.now()

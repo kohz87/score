@@ -155,7 +155,13 @@ function titleOf(call: CheckedCall, place: Place): string {
 
 const SERVICE = { tavily: 'Tavily', searxng: 'SearXNG', chatgpt: 'Codex' } as const
 
-function covered(call: CheckedCall, place: Place, reason: string, keys: readonly string[]): string {
+/** What “for this job” covers. A connector's tool has a list, and its own words for that (`listGrant`). */
+function covered(
+  call: Exclude<CheckedCall, { tool: 'mcp' }>,
+  place: Place,
+  reason: string,
+  keys: readonly string[],
+): string {
   switch (call.tool) {
     case 'shell':
       return place.sandbox === 'docker' && !coversOneCommand(keys)
@@ -167,8 +173,6 @@ function covered(call: CheckedCall, place: Place, reason: string, keys: readonly
       return call.service
         ? `Every web search through ${SERVICE[call.service]} at ${call.origin}, in this job`
         : `Every web search through the connection “${call.providerId}”, in this job`
-    case 'mcp':
-      return `The tool ${call.name} of the server ${call.serverId} at ${call.address}, with any arguments, until the tool changes`
     case 'read_file':
     case 'search_files':
     case 'write_file':
@@ -226,7 +230,7 @@ export function cardText(
     command: escapeUnseen(callText(call)),
     description: escapeUnseen(`${reason}${limit}`),
     grant:
-      covers === 'once'
+      covers === 'once' || call.tool === 'mcp'
         ? null
         : escapeUnseen(`${coveredBy(covers, () => covered(call, place, reason, keys))} (${where})`),
   }

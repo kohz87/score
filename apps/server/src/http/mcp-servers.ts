@@ -22,6 +22,7 @@ import type { ConnectorPrograms } from '../connector-programs/programs.ts'
 import { typedKeys } from '../domain/connector-sign-in/keys.ts'
 import type { SignIns } from '../domain/connector-sign-in/sign-ins.ts'
 import { signInStateOf } from '../domain/connector-sign-in/store.ts'
+import { forgetAnswered } from '../domain/mcp-servers/answered.ts'
 import { listWithKey } from '../domain/mcp-servers/listing.ts'
 import {
   insertMcpServer,
@@ -316,6 +317,22 @@ export function registerMcpServerRoutes(
       if (agentIds.some((agentId) => !agents.has(agentId)))
         throw badRequest(422, 'Only Score’s own agents can use this server.')
       setMcpAgents(sqlite, id, agentIds, now())
+      return view(sqlite, row)
+    })
+  })
+
+  // Takes something back, so it needs no password.
+  app.delete(`${ROOT}/:id/answered/:question`, mutation, async (request) => {
+    const id = idOf(request)
+    const { question } = z.object({ question: z.string().min(1).max(64) }).parse(request.params)
+    return db.tx((sqlite) => {
+      const row = rowOf(sqlite, id)
+      if (!forgetAnswered(sqlite, id, question))
+        throw new HttpError(
+          404,
+          'not_found',
+          'Couldn’t find that question. It may be removed already.',
+        )
       return view(sqlite, row)
     })
   })

@@ -32,8 +32,12 @@ const WAITS_MAX = 80
  */
 const OTHER =
   /^(?:(?:Read|Write|Change) a file|Search the (?:files|web)|Open a web page|Use a tool of an outside server|Use one of Score's tools)$/
-const isCommand = ({ title, sandbox }: Approval) =>
-  !OTHER.test(title) && sandbox?.kind !== 'desk' && sandbox?.kind !== 'shared-desk'
+const isCommand = ({ title, sandbox, list }: Approval) =>
+  !OTHER.test(title) &&
+  // A connector's tool, whatever its card calls it.
+  list === undefined &&
+  sandbox?.kind !== 'desk' &&
+  sandbox?.kind !== 'shared-desk'
 
 /** What Telegram would make a link of: addresses, @names, /words, #words, numbers of telephones. */
 const LINKISH = /[/@#$]|\S[.:]\S|\d[\d\s()-]{5,}\d/
@@ -54,6 +58,9 @@ export function approvalMessage(
   const { command, program, choices, title } = approval
   if (approval.origin !== 'score-agent' || !canApprove(approval)) return null
   if (!choices.includes('once') || !choices.includes('deny')) return null
+  // Several calls are ticked one by one, and a server's question has choices of its own (RT.R3-31).
+  if (approval.list && (approval.list.asks === 'server' || approval.list.calls.length > 1))
+    return null
   if (program?.hides || title.length >= TITLE_MAX) return null
   if ((program?.words?.length ?? 0) >= WORDS_MAX) return null
   // The text of a coding program is kept whole elsewhere.

@@ -1,6 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
-import { byRequest } from '../../domain/approval-signals.ts'
 import type { StopOutcome } from '../../domain/engine/stop-outcome.ts'
 import type { ScoreEngine } from '../../engines/registry.ts'
 import { redactKeys } from '../../redact-keys.ts'
@@ -59,10 +58,16 @@ export type WaitHooks = Pick<GateDeps, 'paused' | 'resume'>
 const answerTo =
   (sqlite: DatabaseSync, { agentId, runId }: ToolRun) =>
   (requestId: string): 'yes' | 'no' | null => {
-    const row = byRequest(sqlite, agentId, runId, requestId)
-    if (row?.origin !== 'score-agent' || row.decision_by !== 'you' || !row.decision_choice)
-      return null
-    return row.decision_choice === 'deny' ? 'no' : 'yes'
+    // The last card counts: a connector's server may have asked after Score did.
+    const row = sqlite
+      .prepare(
+        `SELECT decision_choice AS choice FROM approvals
+         WHERE profile = ?1 AND session_key = ?2 AND origin = 'score-agent' AND decision_by = 'you' AND decision_choice IS NOT NULL
+           AND (request_id = ?3 OR id IN (SELECT approval_id FROM approval_list_calls WHERE request_id = ?3 AND listed = 1))
+         ORDER BY decided_at DESC, rowid DESC LIMIT 1`,
+      )
+      .get(agentId, runId, requestId)
+    return row ? (row['choice'] === 'deny' ? 'no' : 'yes') : null
   }
 
 /** A tool's own error for the server's log: it may repeat what the tool was given. */
@@ -104,7 +109,7 @@ export function turnTools(
           const { runId, turnId, ...where } = run
           const kept = callsWithoutKeys(calls)
           const started = new Set<string>()
-          const results: Entry[] = []
+          const results: { call: number; entry: Entry }[] = []
           // The gate gets the arguments themselves, also those that couldn't be read: a copy of them would be plain data.
           const asked = calls.map(({ callId, name, args }, index) => {
             const requestId = `${runId}:${n}:${index + 1}`
@@ -135,7 +140,14 @@ export function turnTools(
                       text: redactKeys(result.text),
                       ...(result.picture && { picture: result.picture.mediaId }),
                     }
-                    results.push({ seq: 0, turnId, role: 'tool', text: '', results: [stored] })
+                    const entry: Entry = {
+                      seq: 0,
+                      turnId,
+                      role: 'tool',
+                      text: '',
+                      results: [stored],
+                    }
+                    results.push({ call: call.call, entry })
                   },
                 },
               },
@@ -151,7 +163,9 @@ export function turnTools(
                 started: started.has(asked[index]!.requestId),
               })),
             }
-            return { end, entries: [reply, ...results] }
+            // Calls of one connector's tool may end in another order than they were made in.
+            results.sort((a, b) => a.call - b.call)
+            return { end, entries: [reply, ...results.map(({ entry }) => entry)] }
           } finally {
             onWaiting(null)
           }
@@ -167,7 +181,7 @@ export async function workspaceTexts(
   run: ToolRun,
   signal: AbortSignal,
   onError: (error: unknown) => void,
-): Promise<Pick<TurnSpec, 'workspace' | 'rules'>> {
+): Promise<Pick<TurnSpec, 'workspace' | 'rules' | 'asksAtOnce'>> {
   const trying = async <T>(work: Promise<T> | undefined): Promise<T | undefined> => {
     try {
       return await work
@@ -177,11 +191,13 @@ export async function workspaceTexts(
     }
   }
   await trying(parts.prepare?.(run, signal))
-  const { hasWorkspace, sandboxReady } = parts.facts(run)
-  if (!hasWorkspace || !sandboxReady || signal.aborted) return {}
+  const { hasWorkspace, sandboxReady, mcp } = parts.facts(run)
+  const asks = mcp.some((tool) => tool.asks) ? { asksAtOnce: true } : {}
+  if (!hasWorkspace || !sandboxReady || signal.aborted) return asks
   const rules = parts.readRules && (await trying(parts.readRules(run, signal)))
   const unread = { text: null, problem: "The workspace rules couldn't be read." }
   return {
+    ...asks,
     workspace: { network: run.place.network },
     rules: rules ?? (parts.readRules ? unread : null),
   }

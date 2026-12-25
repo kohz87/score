@@ -117,6 +117,7 @@ type Approval = {
   sandbox?: { kind: 'docker' | 'local' | null; network: boolean; folder: string | null } /* score-agent: where it would run; kind null: not known */
   grant?: string | null /* score-agent: what 'session' would cover, in words; without it 'session' isn't offered */
   program?: { name: string; words: string | null; hides: boolean } /* score-agent: the coding program that asks (§24) */
+  list?: ApprovalList /* score-agent: a connector's tool: its calls, or its server's own question (§24, "A connector asks") */
   createdAt: string
   expiresAt: string | null
   decision: {
@@ -1196,7 +1197,8 @@ title; startedAt; messageCount; busy; roomId }`, newest first, at most 200 per a
 - **S** `GET /api/approvals?status=pending|all&agent=&cursor=` → `{ asOfSeq; items: Approval[]; nextCursor }`
 - **S** `GET /api/approvals/:approvalId` → `Approval` (`404 not_found`). Same view as a list item, for approvals beyond
   the first page; the card reads it by id and then follows `approval.updated`.
-- **H** `POST /api/approvals/:approvalId/decision` `{ choice: ApprovalChoice; note?: string }` → `202 Approval`
+- **H** `POST /api/approvals/:approvalId/decision` `{ choice: ApprovalChoice; note?: string; ticked?: number[]; next?: boolean; answer?: ServerAnswer }` → `202 Approval`
+  (the last three only for a card with a `list`, §24; a list of more than one without `ticked` is `400 validation_error`)
   with `delivery: 'intent'|'delivering'`; the outcome arrives as `approval.updated`.
   `409 conflict` (current `Approval` in `details`) if already decided or `actionable: false`.
   `403 feature_disabled` when the compatibility gate disables that origin.
@@ -3669,7 +3671,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
 completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
-(Score was), `settings_changed`, `rule_never` (the main agent’s rule for it is Never by now, §31: a yes on its way then counts for nothing,
+(Score was), `settings_changed`, `call_ended` (the connector's call it was about ended first), `rule_never` (the main agent’s rule for it is Never by now, §31: a yes on its way then counts for nothing,
 and `delivery` is `not_pending`), `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
 absent while the approval waits, once it was answered, and for every other origin. `sandbox.folder` is null for an agent without a folder.
 
@@ -3678,6 +3680,29 @@ the agent described it; not Score's words) and `hides` (something that looks lik
 runs). It runs on this computer as the person, outside any sandbox; `sandbox` is `{ kind: 'local', network: true, folder }`. Changing the agent's
 level or folder closes it (`settings_changed`) and ends its grants. A grant also ends with its job, when messages of its chat are undone, and
 after 12 hours at the latest. Where the command may run files that the agent can change, `choices` has no `session` and `grant` is null.
+
+**A connector asks** (RT.R3-31, decision 228; `packages/contract/src/approval-lists.ts`). The approval of a connector's tool has `list`:
+`{ asks; server; tool; calls; fields; next; serverAsksToo; remember }`. `asks: 'score'`: Score's own question about the calls that the agent made
+together; `asks: 'server'`: the question of the connector's server, about calls it already got. Each of `calls` has its number `n`,
+`names` (`{ what; who; when }[]`: what a person recognises each thing by, in words of the server that this run read before, untrusted; draw each
+part in a place of its own), `args` (`{ name; value }[]`: every argument that `names` doesn't stand for), `shown` (the whole call), `said` (the server's question, plain text, untrusted; null: none yet), `listed` (false: it came under "the next ones"),
+`ticked`, `state` (`waiting`, `running`, `done`, `refused` by the server, `failed`, `unknown`, `left_out`) and `note` (why not). It goes on
+changing after the decision, with `approval.updated`.
+- A yes needs `ticked`, the `n` of what may be done (a list of one may leave it out); the others are `left_out` and never sent. A no is for all.
+  Only calls that still wait can be ticked. `session` needs every tick (`400 validation_error`).
+- `next: true` with `once` only where `list.next` is a number: up to that many more calls of the same tool in this run that differ only in the one
+  thing they are about.
+- `asks: 'server'`: `choices` are `once` and `deny`, `grant` is null, and a yes needs `answer`, which must fit `fields` exactly (`choice`,
+  `yes_no`, `text`, `number`; an option with `always` covers what comes later and is kept at the server). `once` here means "send this answer".
+- `list.remember` is `{ open }` where this question can be answered for good, and else null; `open` names the places that may differ next time
+  (`what`, `who`, `when`, with a number from the second thing on, and `argument <name>`). A yes with `remember: true` and `password` (the security
+  password) keeps it: only with the one-time answer (`ALLOW_ONCE`), else `400`; `403 forbidden` from a phone. From then on a `once` or `session` on Score's own card
+  answers the same question, letter for letter, for the calls ticked there.
+- `McpServer.answered` lists them: `{ id; tool; words; answer; at }[]`, `words` as lines of text and `{ open }` places, untrusted.
+  `DELETE /api/mcp-servers/:id/answered/:question` (paired browser) removes one and answers with the `McpServer`; `404` when it is gone. They also end
+  with a changed tool, address, token or sign-in, and are in no export.
+- When the calls end before an answer, the card is closed with `call_ended`, and the run goes on.
+- What can't be shown as at most five such fields, asks for a password, key, token or code, or wants a page opened is declined without a card.
 
 **Where tools run**
 

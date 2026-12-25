@@ -25,6 +25,8 @@ export interface OwnTool {
 export interface McpTool extends McpToolName, OwnTool {
   /** What a person calls the server. */
   label: string
+  /** The person is asked before it runs, by Score or by the server itself. */
+  asks?: boolean
 }
 
 export interface ToolFacts {
@@ -164,11 +166,15 @@ const byServerAndName = (a: McpTool, b: McpTool) =>
   order(a.serverId, b.serverId) || order(a.name, b.name)
 
 /** Somebody else's words: on one line, marked as theirs, and not long. */
-function foreignText({ label, description }: McpTool): string {
-  const text = `From the server ${plain(label).slice(0, LABEL_MAX)}: ${plain(description)}`
+function foreignText({ label, description, asks }: McpTool): string {
+  // Before the server's words: a long description would cut it off.
+  const own = asks ? `${ASKS} ` : ''
+  const text = `${own}From the server ${plain(label).slice(0, LABEL_MAX)}: ${plain(description)}`
   // A cut can leave half a character behind.
   return text.slice(0, MCP_DESCRIPTION_MAX).toWellFormed().trim()
 }
+const ASKS =
+  'The person is asked first. Needed more than once? Make all calls together in one answer: they are asked once.'
 
 const SCHEMAS = Object.fromEntries(
   Object.entries(BUILT_IN_ARGUMENTS).map(([name, schema]) => [name, toJsonSchema(schema)]),
