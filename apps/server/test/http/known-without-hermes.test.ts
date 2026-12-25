@@ -9,6 +9,7 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { chatEffortsOfRoom, effortForTurn } from '../../src/domain/chat-efforts.ts'
+import { reserveMessageRun } from '../../src/domain/message-runs-turns.ts'
 import { insertProvider } from '../../src/domain/model-providers.ts'
 import { keepProviderWindows } from '../../src/domain/prices/provider-windows.ts'
 import { createPriceStore } from '../../src/domain/prices/store.ts'
@@ -160,6 +161,43 @@ test('a chat with a model of its own offers the levels of that model, and drops 
     ...{ effort: null, drafts: [{ data: { reason: 'model' } }] },
   })
   expect(chatEffortsOfRoom(db.sqlite, 'room-1')).toEqual([])
+})
+
+test('a level kept from another model is not said, because it isn’t sent', async () => {
+  runs('anthropic', 'claude-opus-4-6', 'max')
+  expect((await efforts('builder')).own).toBe('max')
+  runs('anthropic', 'claude-haiku-4-5', 'max')
+  expect(await efforts('builder')).toEqual({ own: null, levels: [] })
+  program('claude-code', 'claude-haiku-4-5', 'high')
+  expect(await efforts('coder')).toEqual({ own: null, levels: [] })
+})
+
+test('a message that asks for another model runs without a level that one doesn’t take, and the chat keeps it', () => {
+  runs('anthropic', 'claude-opus-4-6')
+  db.sqlite.prepare("INSERT INTO chat_efforts VALUES ('room-1', 'builder', 'max', ?)").run(NOW)
+  const at = (model: string) =>
+    db.tx((sqlite) => {
+      const parentMessageId = `m-${model}`
+      sqlite
+        .prepare(
+          `INSERT INTO messages (id, room_id, author_kind, "to", parts, refs, streaming, created_at, updated_at)
+           VALUES (?, 'room-1', 'you', '[]', '[]', '[]', 0, ?, ?)`,
+        )
+        .run(parentMessageId, NOW, NOW)
+      const reply = reserveMessageRun(
+        sqlite,
+        {
+          ...{ parentMessageId, chainId: parentMessageId, roomId: 'room-1', agentId: 'builder' },
+          ...{ hop: 0, input: 'Look', agents: ['builder'], model },
+        },
+        NOW,
+      )
+      const turnId = reply.slice('reply:'.length)
+      return effortForTurn(sqlite, { roomId: 'room-1', agentId: 'builder', turnId })
+    })
+  expect(at('claude-haiku-4-5')).toEqual({ effort: null, drafts: [] })
+  expect(at('claude-opus-4-6')).toEqual({ effort: 'max', drafts: [] })
+  expect(chatEffortsOfRoom(db.sqlite, 'room-1')).toHaveLength(1)
 })
 
 /** A run of the agent that used tokens, made by a call of `providerId`. */

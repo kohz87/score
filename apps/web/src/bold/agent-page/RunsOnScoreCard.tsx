@@ -8,7 +8,7 @@ import {
 } from '@score/contract'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
-import { hasEffort } from '../efforts/effort-model.ts'
+import { hasEffort, keptEffortNote, sentEffort } from '../efforts/effort-model.ts'
 import { useAgentEfforts } from '../efforts/effort-queries.ts'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { EngineChange } from './EngineChange.tsx'
@@ -44,10 +44,8 @@ export function RunsOnScoreCard({
   const [notice, setNotice] = useState('')
   const items = providers.data ?? []
   const efforts = useAgentEfforts(profile.id).data
-  // One that is set stays in the list, though the model it has now doesn't take it.
-  const levels = [
-    ...new Set([...(efforts?.levels ?? []), ...(profile.effort ? [profile.effort] : [])]),
-  ]
+  const effort = sentEffort(efforts, profile.effort)
+  const levels = efforts?.levels ?? (effort ? [effort] : [])
   const provider = items.find((item) => item.id === profile.model.providerId)
   const toggle = (row: Row) => {
     patch.reset()
@@ -98,11 +96,20 @@ export function RunsOnScoreCard({
           />
           {problem}
         </ModelRow>
-        {hasEffort(efforts, profile.effort) && (
+        {hasEffort(efforts) && (
           <ModelRow
             id="agent-model-effort"
             label="Effort"
-            summary={profile.effort ?? 'The model’s default'}
+            summary={
+              <>
+                {effort ?? 'The model’s default'}
+                {profile.effort && !effort && (
+                  <span className="small muted bold-row-note">
+                    {keptEffortNote(profile.effort)}
+                  </span>
+                )}
+              </>
+            }
             action="Change"
             actionLabel="Change the effort"
             open={open === 'effort'}
@@ -112,7 +119,7 @@ export function RunsOnScoreCard({
               <span className="lab">Effort</span>
               <select
                 className="field"
-                value={profile.effort ?? ''}
+                value={effort ?? ''}
                 disabled={patch.isPending}
                 onChange={(event) => save({ effort: event.target.value || null })}
               >

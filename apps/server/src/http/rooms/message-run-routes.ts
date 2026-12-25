@@ -25,22 +25,19 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
     const body = parsed.data
     const nonce = randomUUID()
     let replyId = ''
+    let away: string | undefined
     await ingest.submit({
       source: 'rooms',
       identity: randomUUID(),
       apply: ({ sqlite, now }) => {
-        const drafts = lineForRetry(sqlite, roomId, messageId, now)
-        if (drafts) return drafts
+        const line = lineForRetry(sqlite, roomId, messageId, now)
+        away = line?.why
+        if (line) return line.drafts
         replyId = retryReply(sqlite, roomId, messageId, nonce, now, body)
         return []
       },
     })
-    if (!replyId)
-      throw new HttpError(
-        409,
-        'not_in_room',
-        'This agent isn’t in this room any more. You can add it under your message.',
-      )
+    if (away) throw new HttpError(409, 'not_in_room', away)
     routing.kick()
     return reply.code(202).send({ messageId: replyId })
   })

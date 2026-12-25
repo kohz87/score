@@ -218,6 +218,7 @@ test('S6-3: a context length is typed beside the price, shown, and sent only whe
   const open = () => fireEvent.click(button('Change the price of large-1'))
   open()
   expect(field('Context length, in tokens').value).toBe('32000')
+  expect(screen.getByText(/summarise a long chat in time and to limit how long/)).toBeDefined()
   fireEvent.click(button('Save price'))
   await screen.findByText('Saved the price of large-1.')
   open()

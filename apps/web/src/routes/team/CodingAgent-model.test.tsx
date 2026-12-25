@@ -178,3 +178,37 @@ test('3.14.1: a Claude Code agent picks its own advisor: only stronger models, o
     expect(screen.getByRole('region', { name: 'Runs on' }).textContent).toContain('Advisor: Opus'),
   )
 })
+
+test('a level the saved model doesn’t take is shown as not sent, and is not offered', async () => {
+  const { CodingOverview } = await import('./CodingAgent.tsx')
+  const agent = personaAgent({ runtime: 'claude-code', model: 'some-model', effort: 'max' })
+  vi.stubGlobal('fetch', async (path: string) => {
+    if (path.endsWith('/efforts'))
+      return json({ agentId: agent.id, own: null, levels: ['low', 'high'], chats: [] })
+    if (path.endsWith('/quota')) return json({ quota: null })
+    if (path.includes('/models')) return json({ models: [], source: 'none' })
+    if (path.endsWith('/backend'))
+      return json({ kind: 'unit', note: 'x', checks: [], checkedAt: '2026-10-17T00:00:00.000Z' })
+    if (path.endsWith('/runtimes')) return json({ items: runtimes })
+    return json({ items: [agent] })
+  })
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <MemoryRouter>
+        <CodingOverview agent={{ id: 'builder' } as never} />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+  const model = await screen.findByRole('region', { name: 'Runs on' })
+  await waitFor(() =>
+    expect(model.textContent).toContain('Effort: Default. “max” is kept, but not sent'),
+  )
+  fireEvent.click(within(model).getByRole('button', { name: 'Change model' }))
+  const select = within(model).getByRole('combobox', { name: 'Effort' }) as HTMLSelectElement
+  expect([select.value, [...select.options].map(({ value }) => value)]).toEqual([
+    '',
+    ['', 'low', 'high'],
+  ])
+})

@@ -139,6 +139,7 @@ const says =
     expect(message.parts.at(-1)).toEqual({
       ...{ kind: 'notice', code: 'not_in_room' },
       text: `${id} isn’t in this room. ${DIRECT(id)}`,
+      outside: [id],
     })
     expect(stub.refused).toEqual([])
   }

@@ -12,7 +12,6 @@ const KIND_EFFORTS: Readonly<Record<ProviderKind, readonly string[]>> = {
 }
 
 interface Reasoning {
-  support?: unknown
   efforts?: readonly string[]
 }
 
@@ -40,7 +39,6 @@ const undated = (model: string) => model.replace(/-(?:\d{8}|\d{4}-\d{2}-\d{2})$/
 export function effortsOf(kind: ProviderKind, model: string): readonly string[] {
   const known = listed(kind, model) ?? listed(kind, undated(model))
   if (!known) return KIND_EFFORTS[kind]
-  if (known.support === false) return []
   const { efforts } = known
   return efforts ? KIND_EFFORTS[kind].filter((level) => efforts.includes(level)) : []
 }

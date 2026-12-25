@@ -47,9 +47,9 @@ test('a Hermes agent takes Score’s levels; a coding agent its CLI’s', () => 
     sqlite
       .prepare(
         `INSERT INTO coding_agents (id, name, runtime, workspace, permission, color, shape, created_at)
-         VALUES ('coder', 'coder', 'codex', '/tmp', 'read-only', '#4FD1A5', 'circle', 'now')`,
+         VALUES ('coder', 'coder', 'codex', '/tmp', 'read-only', '#4FD1A5', 'hexagon', ?)`,
       )
-      .run(),
+      .run(NOW),
   )
   expect(effortLevelsOf(db.sqlite, 'coder')).toEqual(['minimal', 'low', 'medium', 'high', 'xhigh'])
 })

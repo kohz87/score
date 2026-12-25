@@ -18,7 +18,7 @@ import {
 import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { programOf } from '../engines/program.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
 
@@ -76,13 +76,15 @@ export function registerChatEffortRoutes(
     const { agentId } = AgentParams.parse(request.params)
     const { roomId } = AgentQuery.parse(request.query)
     const kept = db.read((sqlite) => ({
-      agent: getCodingAgent(sqlite, agentId) ?? getScoreAgent(sqlite, agentId),
+      agent: programOf(sqlite, agentId) ?? getScoreAgent(sqlite, agentId),
       levels: effortLevelsOf(sqlite, agentId, roomId),
       chats: chatEffortsOfAgent(sqlite, agentId),
     }))
+    // A level that was set for another model is kept, but not sent, so it isn't said either.
+    const sent = kept.levels.find((level) => level === kept.agent?.effort) ?? null
     return AgentEffortsSchema.parse({
       agentId,
-      own: kept.agent ? kept.agent.effort : await hermesEffort(agentId),
+      own: kept.agent ? sent : await hermesEffort(agentId),
       levels: kept.levels,
       chats: kept.chats,
     })

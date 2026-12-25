@@ -40,6 +40,7 @@ const press = (id: string, agentId = 'reviewer', where = room) =>
   talk.request('POST', `/api/rooms/${where}/messages/${id}/add`, { agentId })
 const open = (agentId: string, more: object = {}) => ({
   ...{ kind: 'notice', code: 'not_in_room', text: `${agentId} isn’t in this room.` },
+  outside: [agentId],
   add: { agentId, state: 'open', ...more },
 })
 
@@ -70,6 +71,7 @@ test('one press adds the agent and passes the message on; a second one changes n
     {
       ...{ kind: 'notice', code: 'not_in_room' },
       text: 'reviewer was added and has this message.',
+      outside: ['reviewer'],
       add: { agentId: 'reviewer', state: 'added' },
     },
   ])
@@ -105,7 +107,7 @@ test('only a line of the message can be pressed, and not one of a message that w
 
 test('the model and “plan first” go with the message', async () => {
   const id = await talk.say(room, '/model other-model @reviewer look', { planFirst: true })
-  expect(lines(id)).toEqual([open('reviewer', { model: 'other-model', planFirst: true })])
+  expect(lines(id)).toEqual([open('reviewer', { model: 'other-model', planner: 'reviewer' })])
   expect((await press(id)).statusCode).toBe(200)
   const turn = talk.db.sqlite.prepare('SELECT * FROM message_runs WHERE room_id = ?').get(room)
   expect(turn).toMatchObject({ agent_id: 'reviewer', model: 'other-model', plan_first: 1 })
@@ -120,7 +122,10 @@ test('in a one-to-one its own agent answers, and nobody can be added', async () 
   const id = await talk.say(where, 'What did @reviewer say?')
   expect(turns(where)).toEqual(['lead'])
   expect(lines(id)).toEqual([
-    { kind: 'notice', code: 'not_in_room', text: 'reviewer isn’t in this chat.' },
+    {
+      ...{ kind: 'notice', code: 'not_in_room', text: 'reviewer isn’t in this chat.' },
+      outside: ['reviewer'],
+    },
   ])
   expect((await press(id, 'reviewer', where)).statusCode).toBe(404)
 })
@@ -172,6 +177,7 @@ test.each(['exchanges', 'mentions'] as const)(
       {
         ...{ kind: 'notice', code: 'not_in_room' },
         text: 'reviewer isn’t in this room, so the mention reached nobody.',
+        outside: ['reviewer'],
       },
     ])
     await talk.say(room, '@builder go on')

@@ -23,7 +23,7 @@ import { withoutJobTexts } from './job-texts.ts'
 import { agentPausedAt, assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { readAgentNames } from '../domain/agents.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { programOf } from '../engines/program.ts'
 import { jobsOf } from '../domain/repeating/store.ts'
 import { teamPausedAt } from '../domain/team-pause.ts'
 import { HttpError } from '../errors.ts'
@@ -188,7 +188,7 @@ export function registerRoutineRoutes(
     if (!db) return null
     const own = getScoreAgent(db.sqlite, agentId)
     if (own) return { model: own.model.model, provider: own.model.providerId }
-    const program = getCodingAgent(db.sqlite, agentId)
+    const program = programOf(db.sqlite, agentId)
     if (program && !program.model) throw noModel()
     return program?.model ? { model: program.model, provider: null } : null
   }

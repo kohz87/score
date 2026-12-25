@@ -236,10 +236,12 @@ export async function postMessage(
         if (part?.kind === 'document') part.saved = [...(part.saved ?? []), { agentId, path }]
       }
     }
+  // Nobody here can plan it: then the first one outside was asked to.
+  const asksToPlan = body.planFirst && (planner ?? route.outside[0])
   const lines = db.read((sqlite) =>
     outsiderLines(sqlite, roomId, route.outside, {
       ...(typedModel ? { model: typedModel } : {}),
-      ...(body.planFirst ? { planFirst: true } : {}),
+      ...(asksToPlan ? { planner: asksToPlan } : {}),
     }),
   )
   // The page draws the lines itself; Telegram has no button for them.
@@ -289,9 +291,9 @@ export async function postMessage(
       }
       if (original) drafts.push(...markEdited(sqlite, roomId, original, id, now))
       // Plan first admits only the planner; the others are named in its prompt and start from the plan.
-      const team = route.routedTo.filter((agentId) => agentId !== planner)
-      const teamNote = team.length
-        ? `\n\nThe request was addressed to the team: ${route.routedTo.map((id) => `@${id}`).join(', ')}.`
+      const team = [...route.routedTo, ...lines.flatMap(({ add }) => (add ? [add.agentId] : []))]
+      const teamNote = team.some((agentId) => agentId !== planner)
+        ? `\n\nThe request was addressed to the team: ${team.map((id) => `@${id}`).join(', ')}.`
         : ''
       let starts = false
       for (const agentId of recipients)

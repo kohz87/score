@@ -2,7 +2,7 @@ import { CODING_EFFORTS, advisorChoicesFor, type CodingAgent } from '@score/cont
 import { useId, useState } from 'react'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { EffortSelect } from '../../components/model-settings/EffortSelect.tsx'
-import { hasEffort } from '../../bold/efforts/effort-model.ts'
+import { hasEffort, keptEffortNote, sentEffort } from '../../bold/efforts/effort-model.ts'
 import { useAgentEfforts } from '../../bold/efforts/effort-queries.ts'
 import { PartRow } from '../../bold/parts/PartRow.tsx'
 import { ModelPicker, useCodingModels } from './ModelPicker.tsx'
@@ -18,6 +18,7 @@ export function CodingModelCard({
 }) {
   const [editing, setEditing] = useState(false)
   const efforts = useAgentEfforts(coding.id).data
+  const sent = sentEffort(efforts, coding.effort)
   return (
     <section className="team-card" aria-labelledby="coding-model" data-protected="block">
       <h2 id="coding-model">Runs on</h2>
@@ -40,8 +41,11 @@ export function CodingModelCard({
                 ? `Set for this agent. ${runtimeLabel(coding.runtime) ?? coding.runtime} uses it for every turn.`
                 : 'The CLI picks its own model.'}
             </p>
-            {CODING_EFFORTS[coding.runtime] && hasEffort(efforts, coding.effort) && (
-              <p className="small muted bold-row-note">Effort: {coding.effort ?? 'Default'}</p>
+            {CODING_EFFORTS[coding.runtime] && hasEffort(efforts) && (
+              <p className="small muted bold-row-note">
+                Effort: {sent ?? 'Default'}
+                {coding.effort && !sent && `. ${keptEffortNote(coding.effort)}`}
+              </p>
             )}
             {coding.runtime === 'claude-code' && (
               <p className="small muted bold-row-note">
@@ -68,7 +72,9 @@ function ModelEditor({
   onClose: () => void
 }) {
   const [model, setModel] = useState(coding.model ?? '')
-  const [effort, setEffort] = useState(coding.effort ?? '')
+  const efforts = useAgentEfforts(coding.id).data
+  const [chosen, setEffort] = useState<string | null>(null)
+  const effort = chosen ?? sentEffort(efforts, coding.effort) ?? ''
   const [advisor, setAdvisor] = useState<string>(coding.advisorModel ?? '')
   const [advisorDropped, setAdvisorDropped] = useState(false)
   const save = useCodingPatch(coding, onChanged, onClose)
@@ -76,13 +82,14 @@ function ModelEditor({
   const runtimeLevels = CODING_EFFORTS[coding.runtime]
   // Codex lists the levels per model; when the chosen model lists some, offer those the server accepts.
   const levelsFor = (modelId: string) => {
+    // Of the model that is saved Score says what is sent.
+    if (efforts && modelId.trim() === (coding.model ?? '')) return efforts.levels
     const own = models.data?.models.find((item) => item.id === modelId.trim())?.efforts
     return coding.runtime === 'codex' && own?.length
       ? (runtimeLevels ?? []).filter((level) => own.includes(level))
       : (runtimeLevels ?? [])
   }
   const levels = levelsFor(model)
-  const efforts = useAgentEfforts(coding.id).data
   // What Score knows is of the saved model; another one typed here gets the program's own levels.
   const takesEffort = model.trim() !== (coding.model ?? '') || hasEffort(efforts, effort)
   // A model that doesn't list the current level puts the choice back on Default: that level is never sent for it.
@@ -104,7 +111,9 @@ function ModelEditor({
         event.preventDefault()
         save.mutate({
           model: model.trim() || null,
-          ...(runtimeLevels && effort !== (coding.effort ?? '') ? { effort: effort || null } : {}),
+          ...(runtimeLevels && takesEffort && effort !== (coding.effort ?? '')
+            ? { effort: effort || null }
+            : {}),
           ...(coding.runtime === 'claude-code' && advisor !== (coding.advisorModel ?? '')
             ? { advisorModel: (advisor || null) as CodingAgent['advisorModel'] }
             : {}),

@@ -140,6 +140,7 @@ export const scoreAgentCases = [
     { usd: 1.5, rows: [codingRow], noPrice: [{ model: null, runs: 1 }] },
     { usd: 1.5, rows: [{ ...codingRow, runtime: 'score' }] },
   ],
+  ['ContextTokensSchema', 128_000, 999],
   ['PersonPriceRequestSchema', price, { ...price, outputUsd: 100_001 }],
   ['PutPersonPriceRequestSchema', { ...price, pictures: true }, { ...price, pictures: 'yes' }],
   [

@@ -405,6 +405,8 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     text: z.string().min(1).max(500),
     /** Only `not_in_room` under the person's own message, in a room that takes members. */
     add: NotInRoomSchema.optional(),
+    /** Only `not_in_room`: whom the line is about. */
+    outside: z.array(AgentIdSchema).optional(),
   }),
   z.object({
     kind: z.literal('review'),

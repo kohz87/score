@@ -18,12 +18,13 @@ import './efforts.css'
  */
 export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; roomId: string }) {
   const current = chatEffortOf(useRoomEfforts(roomId).items, agent.id)
-  // Undefined until the read answers, and when it fails: its own then reads "unknown", never the model's default.
-  const own = useAgentEfforts(agent.id).data?.own
   const runEffort = useRunEffort(roomId, 'direct')
   const runModel = useRunModel(roomId, 'direct')
   const chatModel = chatModelOf(useRoomModels(roomId).items, agent.id)
-  const effortShown = hasEffort(useAgentEfforts(agent.id, chatModel).data, current)
+  // Undefined until the read answers, and when it fails: its own then reads "unknown", never the model's default.
+  const efforts = useAgentEfforts(agent.id, chatModel).data
+  const own = efforts?.own
+  const effortShown = hasEffort(efforts, current)
   const model = useAgentModel(agent.id)
   const name = agentDisplayName(agent)
   const ceiling = useAgentSubagents(agent.id).data

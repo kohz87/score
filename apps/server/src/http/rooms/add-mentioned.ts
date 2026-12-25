@@ -69,6 +69,9 @@ export function registerAddMentionedRoute(app: FastifyInstance, deps: RoomRouteD
       if (first.message.jobId) assertJobOpen(sqlite, first.message.jobId)
     }
     db.read(check)
+    const { planner } = first.line
+    /** Somebody else plans, as when all are in the room: until the plan is started nobody else works on it. */
+    const waits = planner !== undefined && planner !== agentId
     // Turned off: it would join and then not answer.
     const off = port.engines.offReason(agentId)
     if (off) throw new HttpError(422, 'unsupported', off)
@@ -108,7 +111,7 @@ export function registerAddMentionedRoute(app: FastifyInstance, deps: RoomRouteD
     const attached = attachedOf(first.message.parts, media)
     const files = attached.documents.length + attached.references.length > 0
     const made =
-      command?.kind === 'assign' || !files
+      command?.kind === 'assign' || waits || !files
         ? null
         : await attachmentNote({
             ...{ agentId, ...attached, day: new Date(clock()).toISOString().slice(0, 10) },
@@ -132,7 +135,9 @@ export function registerAddMentionedRoute(app: FastifyInstance, deps: RoomRouteD
           if (part.kind === 'notice' && part.add?.agentId === agentId)
             return {
               ...part,
-              text: `${nameOf(sqlite, agentId)} was added and has this message.`,
+              text: waits
+                ? `${nameOf(sqlite, agentId)} was added. ${nameOf(sqlite, planner)} was asked to plan first.`
+                : `${nameOf(sqlite, agentId)} was added and has this message.`,
               add: { ...part.add, state: 'added' },
             }
           const saved =
@@ -153,6 +158,7 @@ export function registerAddMentionedRoute(app: FastifyInstance, deps: RoomRouteD
               now,
             ),
           ]
+        if (waits) return drafts
         drafts.push(...takesWork(sqlite, message, agentId, now))
         // It answered this message once, before it was taken out of the room.
         const again = sqlite
@@ -169,9 +175,9 @@ export function registerAddMentionedRoute(app: FastifyInstance, deps: RoomRouteD
               (others ? `\n\n${others}` : '') +
               (made?.note ?? '') +
               // Whoever plans, nobody works before the person started a plan.
-              (line.planFirst ? PLAN_FIRST_ADDENDUM : ''),
+              (planner ? PLAN_FIRST_ADDENDUM : ''),
             agents: known,
-            ...(line.planFirst ? { planFirst: true } : {}),
+            ...(planner ? { planFirst: true } : {}),
             ...model,
             ...(again.n > 0 ? { retryNonce: `added:${again.n}` } : {}),
           },

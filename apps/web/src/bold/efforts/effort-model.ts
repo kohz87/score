@@ -25,6 +25,19 @@ export const unlistedLevelsNote = (name: string) =>
   `Can’t list the levels ${name}’s model takes right now. Back to its own still works.`
 
 /**
+ * What is really sent of the effort an agent has. One that was set for another model is kept for that one, and isn't sent to
+ * a model that doesn't take it. While the levels aren't known: what is set.
+ */
+export const sentEffort = (
+  efforts: { levels: readonly string[] } | undefined,
+  kept: string | null,
+): string | null => (kept && efforts && !efforts.levels.includes(kept) ? null : kept)
+
+/** Beside an effort that isn't sent. */
+export const keptEffortNote = (kept: string) =>
+  `“${kept}” is kept, but not sent: this model doesn’t take it.`
+
+/**
  * Whether the choice of an effort has a place: not where the model is known to have none. One that is set already stays in
  * sight, so it can be taken away; so does a read that failed, whose menu says so.
  */

@@ -184,6 +184,11 @@ function PriceForm({
         />
       </label>
       <div className="bold-price-end">
+        <p className="small muted">
+          Score also goes by the context length to summarise a long chat in time and to limit how
+          long an answer may be. It counts only while neither the price list nor the endpoint says
+          one.
+        </p>
         <label className="check small">
           <input
             type="checkbox"

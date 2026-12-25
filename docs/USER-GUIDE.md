@@ -172,9 +172,12 @@ seconds, and **Show deleted messages** (under the job filters, or in a chat's â‹
 
 **Naming somebody who isn't here.** Only an agent that is in the room answers there. When your message names another one, a
 quiet line under it says "reviewer isn't in this room" with **Add reviewer**: one press adds the agent and passes the message
-on to it. When an agent names one from outside, nobody is started and that agent is told so.
+on to it. After **plan first** only the agent you asked to plan does so; another one you add joins and starts from the plan. In a
+chat with one agent nobody can be added: write to the other one in its own chat. When an agent names one from outside, nobody
+is started and that agent is told so.
 
 **Effort** (how long an agent thinks) can be chosen where its model has levels of it. A model without them shows no choice.
+A level you set for another model is kept for that one and isn't sent; where this model has other levels, the page says so.
 **Context** says how full an agent's memory of the chat is. For a model whose length nobody has told Score it says "not
 known"; you can type it yourself, see **Model providers** in [Settings](#settings).
 
@@ -437,7 +440,8 @@ The gear opens Settings. Its sections, as listed on the left:
   an optional key that goes to Hermes and is never kept in Score), messaging channels, **Your phone** and **Other apps**.
   Each connection can be removed after a confirm.
   For an endpoint whose prices you type yourself, **Add a price** also takes the model's **context length** in tokens
-  (`128000` or `128k`). It is used only while neither the price list nor the endpoint itself says one.
+  (`128000` or `128k`). It is used only while neither the price list nor the endpoint itself says one. Score then also goes by it to summarise a
+  long chat before it is full, and to limit how long an answer may be (about a quarter of it at most).
   **Web search** lets Score's own agents search the web, whatever model they run on. There are four ways:
   - *Your connection to Anthropic or OpenAI*, with your key for it: about 1 cent for each search, plus the model, which is
     the cheapest of that connection unless you choose another. One question may take up to three searches. With one such

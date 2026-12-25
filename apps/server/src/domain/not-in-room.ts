@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Message, MessagePart, NotInRoom } from '@score/contract'
+import { assertAgentAdmits } from './agent-lifecycle.ts'
 import { readAgentNames } from './agents.ts'
 import { roomMembers } from './exchanges/actions.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
@@ -11,7 +12,7 @@ import { messageFromRow } from './rooms-messages.ts'
 
 type Notice = Extract<MessagePart, { kind: 'notice' }>
 /** What goes with the message when it is passed on, beside its own words. */
-export type PassOn = Pick<NotInRoom, 'model' | 'planFirst'>
+export type PassOn = Pick<NotInRoom, 'model' | 'planner'>
 
 export function nameOf(sqlite: DatabaseSync, agentId: string): string {
   return readAgentNames(sqlite).find(({ id }) => id === agentId)?.name ?? agentId
@@ -42,6 +43,7 @@ export function outsiderLines(
     return {
       ...{ kind: 'notice', code: 'not_in_room' },
       text: `${name} isn’t in this ${where}.${adds && !joins ? ` ${DIRECT_ONLY([name])}` : ''}`,
+      outside: [agentId],
       ...(adds && joins ? { add: { agentId, state: 'open', ...passOn } } : {}),
     }
   })
@@ -56,17 +58,21 @@ export function mentionedOutsiders(
   const here = roomMembers(sqlite, roomId)
   const outside = [...new Set(mentions)].filter((id) => !here.includes(id))
   if (!outside.length) return []
+  const text = `${notHere(sqlite, outside)}, so the mention reached nobody.`
+  return [{ kind: 'notice', code: 'not_in_room', text: text.slice(0, 500), outside }]
+}
+
+function notHere(sqlite: DatabaseSync, outside: readonly string[]): string {
   const names = outside.map((id) => nameOf(sqlite, id))
   const who =
     names.length === 1 ? names[0]! : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
-  const text = `${who} ${names.length === 1 ? 'isn’t' : 'aren’t'} in this room, so the mention reached nobody.`
-  return [{ kind: 'notice', code: 'not_in_room', text: text.slice(0, 500) }]
+  return `${who} ${names.length === 1 ? 'isn’t' : 'aren’t'} in this room`
 }
 
 /** Said to the agent itself, in its next turn of this work: agents don't see the lines Score writes under a message. */
 export function toldOfOutsiders(
   sqlite: DatabaseSync,
-  turn: { turn_id: string; agent_id: string; job_id?: string | null | undefined },
+  turn: { turn_id: string; room_id: string; agent_id: string; job_id?: string | null | undefined },
 ): string | null {
   if (!turn.job_id) return null
   const row = sqlite
@@ -78,8 +84,11 @@ export function toldOfOutsiders(
     .get(turn.job_id, turn.agent_id, turn.turn_id)
   if (row === undefined) return null
   const line = lineIn(messageFromRow(row).parts, (part) => part.add === undefined)
-  return line
-    ? `[Score] About your last message: ${line.text} Only the person can add an agent to this room; ask them, or somebody who is here.`
+  // Somebody who was added since is here: "isn't in this room" would send the agent the wrong way.
+  const here = roomMembers(sqlite, turn.room_id)
+  const outside = line?.outside?.filter((id) => !here.includes(id)) ?? []
+  return outside.length
+    ? `[Score] About your last message: ${notHere(sqlite, outside)}, so your mention reached nobody. Only the person can add an agent to this room; ask them, or somebody who is here.`
     : null
 }
 
@@ -106,14 +115,15 @@ export function storeParts(
 
 /**
  * "Run again" for an agent that was taken out of the room since: no turn, and the line under the message it answered, there
- * already or not. Null: the agent is in the room, or there is no such reply, and the usual checks decide.
+ * already or not, with what the person is told. Null: the agent is in the room, or there is no such reply, and the usual
+ * checks decide.
  */
 export function lineForRetry(
   sqlite: DatabaseSync,
   roomId: string,
   replyId: string,
   now: string,
-): DomainEventDraft[] | null {
+): { drafts: DomainEventDraft[]; why: string } | null {
   const turn = sqlite
     .prepare(
       `SELECT t.agent_id, t.model AS turn_model, t.plan_first, p.* FROM message_runs t JOIN messages p ON p.id = t.parent_message_id
@@ -123,13 +133,19 @@ export function lineForRetry(
     .get(replyId, roomId) as
     { agent_id: string; turn_model: string | null; plan_first: number } | undefined
   if (!turn || roomMembers(sqlite, roomId).includes(turn.agent_id)) return null
+  assertAgentAdmits(sqlite, turn.agent_id)
   const message = messageFromRow(turn)
-  const parts = message.parts.filter(
-    (part) => part.kind !== 'notice' || part.add?.agentId !== turn.agent_id,
-  )
-  const lines = outsiderLines(sqlite, roomId, [turn.agent_id], {
+  const before = lineIn(message.parts, (part) => part.outside?.includes(turn.agent_id) === true)
+  const [line] = outsiderLines(sqlite, roomId, [turn.agent_id], {
     ...(turn.turn_model ? { model: turn.turn_model } : {}),
-    ...(turn.plan_first ? { planFirst: true } : {}),
+    ...(turn.plan_first ? { planner: turn.agent_id } : {}),
   })
-  return storeParts(sqlite, message, [...parts, ...lines], now)
+  const others = message.parts.filter((part) => part !== before)
+  return {
+    drafts: storeParts(sqlite, message, [...others, line!], now),
+    // Only what works from here: nobody is added to a one-to-one, or where the agent's engine has no rooms.
+    why: line!.add
+      ? 'This agent isn’t in this room any more. You can add it under your message.'
+      : `${line!.text} Write to it in its own chat instead.`,
+  }
 }

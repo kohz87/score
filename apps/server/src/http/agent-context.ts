@@ -9,7 +9,7 @@ import { getScoreAgent, type ScoreAgentRow } from '../domain/score-agents/store.
 import { isCodingRuntime } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { programOf } from '../engines/program.ts'
 
 const ParamsSchema = z.object({ agentId: z.string().min(1).max(256) })
 const RowSchema = z.object({
@@ -41,7 +41,7 @@ export async function readAgentContext(
   const { port, db } = deps
   // Of an agent Score keeps itself nothing is asked of Hermes: it may be gone, and it knows nothing of the agent.
   const kept = getScoreAgent(db.sqlite, agentId)
-  const program = kept ? null : getCodingAgent(db.sqlite, agentId)
+  const program = kept ? null : programOf(db.sqlite, agentId)
   const agentModel = kept
     ? kept.model.model
     : program

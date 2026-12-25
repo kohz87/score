@@ -1,5 +1,7 @@
+import { CODING_EFFORTS } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
+import { programEfforts } from '../../../src/engines/program.ts'
 import { effortsOf } from '../../../src/runtimes/score/providers/efforts.ts'
 import { fixture, KINDS, read, serve } from './shared.ts'
 
@@ -46,4 +48,35 @@ test('property: a level is sent if and only if the model takes it', async () => 
     }),
     { numRuns: 300 },
   )
+})
+
+test('a model that doesn’t reason has no levels, whatever its kind could send', () => {
+  for (const model of ['gpt-4o', 'gpt-4.1', 'gpt-4.1-mini', 'gpt-5-chat-latest'])
+    expect([model, effortsOf('openai', model)]).toEqual([model, []])
+})
+
+test('property: a coding program is given only levels of its own that the model takes', () => {
+  const vendors = { 'claude-code': 'anthropic', codex: 'openai' } as const
+  const runs = fc
+    .constantFrom('claude-code' as const, 'codex' as const)
+    .chain((runtime) =>
+      fc.tuple(
+        fc.constant(runtime),
+        fc.oneof(
+          fc.constant(null),
+          fc.constantFrom<string>(...MODELS[vendors[runtime]]),
+          fc.stringMatching(/^[a-z]{1,8}$/),
+        ),
+      ),
+    )
+  fc.assert(
+    fc.property(runs, ([runtime, model]) => {
+      const own = CODING_EFFORTS[runtime]!
+      const taken = model === null ? own : effortsOf(vendors[runtime], model)
+      expect(programEfforts(runtime, model)).toEqual(own.filter((level) => taken.includes(level)))
+    }),
+  )
+  expect(programEfforts('claude-code', 'claude-haiku-4-5')).toEqual([])
+  expect(programEfforts('codex', 'gpt-4o')).toEqual([])
+  expect(programEfforts('claude-code', 'opus')).toHaveLength(5)
 })
