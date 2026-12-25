@@ -6,7 +6,7 @@ import { openDatabase } from '../../src/db/index.ts'
 import { createHermesPort } from '../../src/hermes/index.ts'
 import { createScenario, scenarioDuration } from '../../src/hermes/fake/scenario.ts'
 import { createIngest } from '../../src/hub/ingest.ts'
-import { FakeScheduler, schedulerStart } from './fake-scheduler.ts'
+import { FakeScheduler, schedulerStart } from '../helpers/fake-scheduler.ts'
 import {
   eventsFor,
   installFakeHooks,

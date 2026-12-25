@@ -13,7 +13,8 @@ import {
   db,
   events,
   extraTurn,
-  fake,
+  engine,
+  made,
   get,
   rewind,
   setupRewindTest,
@@ -31,7 +32,7 @@ test("a rewind counts each agent's turns from the message on (hand-offs, retries
   const reviewerReply = await answer(room.id, second.id, 'reviewer')
   const retry = await extraTurn(room.id, second.id, 'builder')
   const handoff = await extraTurn(room.id, second.id, 'lead', 2)
-  const rewinds = vi.spyOn(fake(), 'rewindSession')
+  const rewinds = vi.spyOn(engine, 'rewindSession')
 
   const plan = RewindPlanSchema.parse(
     (await get(`/api/rooms/${room.id}/messages/${second.id}/rewind-plan`)).json(),
@@ -114,7 +115,7 @@ test('nothing is hidden unless every rewind worked; Hide in Score only skips Her
   const message = await ask(room.id, 'go', ['builder', 'reviewer'])
   await answer(room.id, message.id, 'builder')
   await answer(room.id, message.id, 'reviewer')
-  fake().rewindSkips.set('reviewer', 'compressed')
+  made.rewindSkips.set('reviewer', 'compressed')
   const plan = RewindPlanSchema.parse(
     (await get(`/api/rooms/${room.id}/messages/${message.id}/rewind-plan`)).json(),
   )
@@ -131,7 +132,7 @@ test('nothing is hidden unless every rewind worked; Hide in Score only skips Her
     },
   })
   expect(await visible(room.id)).toHaveLength(3)
-  expect(fake().rewinds).toEqual([])
+  expect(made.rewinds).toEqual([])
 
   const scoreOnly = await rewind(room.id, message.id, { mode: 'delete', scoreOnly: true })
   expect(scoreOnly.statusCode).toBe(200)
@@ -142,7 +143,7 @@ test('nothing is hidden unless every rewind worked; Hide in Score only skips Her
       { agentId: 'reviewer', reason: 'score_only' },
     ],
   })
-  expect(fake().rewinds).toEqual([])
+  expect(made.rewinds).toEqual([])
   expect(await visible(room.id)).toHaveLength(0)
 })
 
@@ -151,8 +152,8 @@ test('a failure after the first agent keeps it rewound and counted once on retry
   const message = await ask(room.id, 'go', ['builder', 'reviewer'])
   await answer(room.id, message.id, 'builder')
   await answer(room.id, message.id, 'reviewer')
-  const real = fake().rewindSession.bind(fake())
-  vi.spyOn(fake(), 'rewindSession').mockImplementation(async (req) =>
+  const real = engine.rewindSession.bind(engine)
+  vi.spyOn(engine, 'rewindSession').mockImplementation(async (req) =>
     req.agentId === 'reviewer' && !req.dryRun
       ? { status: 'skipped', reason: 'no_answer' }
       : real(req),
@@ -169,8 +170,8 @@ test('a failure after the first agent keeps it rewound and counted once on retry
     },
   })
   expect(await visible(room.id)).toHaveLength(3)
-  vi.mocked(fake().rewindSession).mockImplementation(real)
-  fake().rewinds.length = 0
+  vi.mocked(engine.rewindSession).mockImplementation(real)
+  made.rewinds.length = 0
   // The unanswered command is still held against the room until it has expired.
   expect((await rewind(room.id, message.id)).statusCode).toBe(409)
   restoreRoomHolds(db.sqlite, Date.now() + 10 * 60_000)
@@ -178,5 +179,5 @@ test('a failure after the first agent keeps it rewound and counted once on retry
   const retried = await rewind(room.id, message.id)
   expect(retried.statusCode).toBe(200)
   // Builder was rewound before and has nothing left to undo.
-  expect(fake().rewinds.map((item) => item.agentId)).toEqual(['reviewer'])
+  expect(made.rewinds.map((item) => item.agentId)).toEqual(['reviewer'])
 })

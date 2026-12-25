@@ -1,7 +1,7 @@
 import { afterEach, vi, expect, test } from 'vitest'
 import { budgetView } from '../../src/domain/orchestration/budget.ts'
 import { readOrch } from '../../src/domain/orchestration/store.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-1: the executor ↔ coding runtime core, through the real Orchestrator, CodingRuntime, UnitBackend, journal and
@@ -95,7 +95,7 @@ test('a hold at release closes generation 1 (send_closed, cause paused); generat
   expect(second).toMatchObject({ may_have_executed: 1, revoked: 0, owner_generation: 2 })
   // Two runs, one per generation; the attempt's handle is generation 2's and generation 1's stays as evidence only.
   const runs = h.rows<{ id: string; score_turn_id: string; status: string }>(
-    "SELECT id, score_turn_id, status FROM runs WHERE runtime != 'hermes' ORDER BY started_at, rowid",
+    "SELECT id, score_turn_id, status FROM runs WHERE runtime NOT IN ('hermes', 'score') ORDER BY started_at, rowid",
   )
   expect(runs.map((r) => r.score_turn_id)).toEqual(gens.map((g) => g['turn_id']))
   expect(attempts()[0]!['run_id']).toBe(runs[1]!.id)
@@ -150,7 +150,9 @@ test('result_text is the complete eligible reply: no 8 KiB display cut, no annot
   expect(attempt!['result_text']).toBe(reply)
   expect(attempt!['result_truncated']).toBe(0)
   // The run record keeps its 8 KiB display cut; the worker's result does not.
-  const run = h.rows<{ output: string }>("SELECT output FROM runs WHERE runtime != 'hermes'")[0]!
+  const run = h.rows<{ output: string }>(
+    "SELECT output FROM runs WHERE runtime NOT IN ('hermes', 'score')",
+  )[0]!
   expect(Buffer.byteLength(run.output)).toBeLessThanOrEqual(8192)
   const step = h.rows<{ result: string }>('SELECT result FROM orc_steps')[0]!
   expect(step.result).toBe(reply)

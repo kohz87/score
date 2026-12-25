@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { addCodingAgent, startWorkflow, wfRunOf } from '../helpers/wf-coding.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 import { agent, definition, edge, end } from '../workflows/wf-harness.ts'

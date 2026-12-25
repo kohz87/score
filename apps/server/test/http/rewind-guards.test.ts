@@ -5,7 +5,7 @@ import {
   ask,
   createRoom,
   db,
-  fake,
+  engine,
   get,
   port,
   post,
@@ -40,7 +40,7 @@ test('a message or retry posted while the room is being rewound is refused', asy
   const first = await ask(room.id, 'first', ['builder'])
   const reply = await answer(room.id, first.id, 'builder')
   let release!: () => void
-  vi.spyOn(fake(), 'rewindSession').mockImplementation(async (req) => {
+  vi.spyOn(engine, 'rewindSession').mockImplementation(async (req) => {
     if (req.dryRun) return { status: 'ready' }
     await new Promise<void>((resolve) => (release = resolve))
     return { status: 'rewound', turnsUndone: 1, rewoundCount: 2 }
@@ -63,7 +63,7 @@ test('an unanswered rewind command keeps the room held until it has expired, als
   const room = await createRoom()
   const message = await ask(room.id, 'go', ['builder'])
   await answer(room.id, message.id, 'builder')
-  vi.spyOn(fake(), 'rewindSession').mockImplementation(async (req) =>
+  vi.spyOn(engine, 'rewindSession').mockImplementation(async (req) =>
     req.dryRun ? { status: 'ready' } : { status: 'skipped', reason: 'no_answer' },
   )
   const failed = await rewind(room.id, message.id)
@@ -88,15 +88,15 @@ test('a message request that was already preparing when a rewind started does no
   await answer(room.id, first.id, 'builder')
   let openGate!: () => void
   const gate = new Promise<void>((resolve) => (openGate = resolve))
-  const real = port.listAgents.bind(port)
-  vi.spyOn(port, 'listAgents').mockImplementationOnce(async () => {
+  const real = port.engines.listAgents.bind(port)
+  vi.spyOn(port.engines, 'listAgents').mockImplementationOnce(async () => {
     await gate
     return real()
   })
   const sending = post(`/api/rooms/${room.id}/messages`, { text: 'slow', to: ['builder'] })
-  await vi.waitFor(() => expect(port.listAgents).toHaveBeenCalled())
+  await vi.waitFor(() => expect(port.engines.listAgents).toHaveBeenCalled())
   let release!: () => void
-  vi.spyOn(fake(), 'rewindSession').mockImplementation(async (req) => {
+  vi.spyOn(engine, 'rewindSession').mockImplementation(async (req) => {
     if (req.dryRun) return { status: 'ready' }
     await new Promise<void>((resolve) => (release = resolve))
     return { status: 'rewound', turnsUndone: 1, rewoundCount: 2 }

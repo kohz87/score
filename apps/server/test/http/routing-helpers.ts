@@ -8,26 +8,38 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import type { OwnWork } from '../../src/engines/own-work.ts'
+import { take } from '../../src/runtimes/score/tools/allowed.ts'
+import type { Played } from '../helpers/scripted-lead.ts'
+import { scoreTeam, type TeamOptions } from '../helpers/score-team.ts'
 
 export type RoutingTestState = {
   dir: string
   db: ScoreDb
   ingest: Ingest
-  port: FakePort
+  port: EnginePort
+  engine: ScoreEngine
+  /** Its tasks and jobs: the port answers with these. */
+  own: OwnWork
   scheduler: FakeScheduler
   app: ReturnType<typeof buildApp>
   headers: { 'x-score-client': string; cookie: string }
   roomId: string
   replies: Record<string, string>
+  /** How the turns of an agent go, for one that does more than say its reply. */
+  plays: Record<string, Played>
 }
 
 /** `awaited: false`: the app as it is, where nobody waits for a turn to start. */
-export async function startRoutingTest({ awaited = true } = {}): Promise<RoutingTestState> {
+export async function startRoutingTest({
+  awaited = true,
+  play,
+}: { awaited?: boolean } & Pick<TeamOptions, 'play'> = {}): Promise<RoutingTestState> {
   const dir = mkdtempSync(join(tmpdir(), 'score-routing-'))
   const db = openDatabase(join(dir, 'score.db'))
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
@@ -35,10 +47,15 @@ export async function startRoutingTest({ awaited = true } = {}): Promise<Routing
   const clock = () => scheduler.now()
   const ingest = createIngest(db, { clock })
   const replies: Record<string, string> = {}
-  const port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'terminal', 'terminal', 'edit_file', 'edit_file'],
-  }))
+  const plays: Record<string, Played> = {}
+  const { port, engine, work } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => replies[req.agentId] ?? 'The streamed reply is ready.',
+    shell: (allowed) => (take(allowed), Promise.resolve({ state: 'ok', text: '3 checks passed' })),
+    play: play ?? (async ({ agentId }) => plays[agentId]),
+  })
   await port.start(ingest)
   const app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -63,11 +80,28 @@ export async function startRoutingTest({ awaited = true } = {}): Promise<Routing
     method: 'POST',
     url: '/api/rooms',
     headers,
-    payload: { name: 'routing', leadAgentId: 'lead' },
+    payload: {
+      name: 'routing',
+      leadAgentId: 'lead',
+      members: ['lead', 'builder', 'reviewer', 'designer'],
+    },
   })
   const roomId = RoomSchema.parse(created.json()).id
   onMentions(db, roomId)
-  return { dir, db, ingest, port, scheduler, app, headers, roomId, replies }
+  return {
+    dir,
+    db,
+    ingest,
+    port,
+    engine,
+    own: work.own,
+    scheduler,
+    app,
+    headers,
+    roomId,
+    replies,
+    plays,
+  }
 }
 
 export async function stopRoutingTest(state: RoutingTestState) {

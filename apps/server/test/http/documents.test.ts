@@ -8,15 +8,17 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { multipart, pdf } from '../media-fixtures.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam, setFolder } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -31,13 +33,18 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'Done.', tools: [] }))
+  ;({ port, engine } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: () => 'Done.',
+  }))
   await port.start(ingest)
   // Outside Score's own home, which a workspace may not be inside.
   other = mkdtempSync(join(tmpdir(), 'score-docs-ws-'))
   root = join(other, 'project')
   mkdirSync(root, { recursive: true })
-  await port.setWorkspaceCwd('builder', root)
+  setFolder(db, 'builder', root)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),
@@ -75,7 +82,6 @@ afterEach(async () => {
   await app.close()
   await ingest.close()
   db.close()
-  port.workspaceDispose()
   rmSync(dir, { recursive: true, force: true })
   rmSync(other, { recursive: true, force: true })
   vi.restoreAllMocks()
@@ -97,7 +103,7 @@ const send = (payload: object) =>
 const day = () => new Date(scheduler.now()).toISOString().slice(0, 10)
 
 test('text is inlined, a PDF is saved into the agent workspace, and the parts name them', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   const csv = await upload(Buffer.from('a,b\n1,2\n'), 'data.csv')
   const doc = await upload(pdf('one'), '../../evil name.pdf')
   const sent = await send({
@@ -141,7 +147,7 @@ test('text is inlined, a PDF is saved into the agent workspace, and the parts na
 })
 
 test('an agent without a usable workspace gets the name only and the person is told', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   const doc = await upload(pdf('two'), 'report.pdf')
   const sent = await send({
     text: '@designer here',
@@ -158,7 +164,7 @@ test('an agent without a usable workspace gets the name only and the person is t
 })
 
 test('workspace files are referenced by path, with the Workspace path rules', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   mkdirSync(join(root, 'src'))
   writeFileSync(join(root, 'src', 'main.ts'), 'x')
   writeFileSync(join(root, '.env'), 'SECRET=1')

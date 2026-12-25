@@ -5,6 +5,7 @@ import { extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkEngineBoundary } from './engine-boundary.mjs'
 import { checkFakeBoundary } from './fake-boundary.mjs'
+import { checkTestBoundary } from './test-boundary.mjs'
 import { checkLedgers } from './ledger-check.mjs'
 import { checkServerInvariants } from './server-invariants-static.mjs'
 
@@ -188,6 +189,7 @@ export function checkStructure(root = process.cwd()) {
   errors.push(...checkServerInvariants(root))
   errors.push(...checkEngineBoundary(root))
   errors.push(...checkFakeBoundary(root))
+  errors.push(...checkTestBoundary(root))
 
   return { errors, exceptionCount: exceptions.length, folderCount: folders.length }
 }

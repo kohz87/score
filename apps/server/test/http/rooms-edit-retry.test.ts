@@ -12,6 +12,7 @@ let dir: RoomsTestState['dir']
 let db: RoomsTestState['db']
 let ingest: RoomsTestState['ingest']
 let port: RoomsTestState['port']
+let engine: RoomsTestState['engine']
 let scheduler: RoomsTestState['scheduler']
 let app: RoomsTestState['app']
 let headers: RoomsTestState['headers']
@@ -39,6 +40,12 @@ const testState: RoomsTestState = {
   },
   set port(value) {
     port = value
+  },
+  get engine() {
+    return engine
+  },
+  set engine(value) {
+    engine = value
   },
   get scheduler() {
     return scheduler
@@ -176,7 +183,7 @@ test('retry queues a fresh turn for the same agent and input, keeps the old repl
       .get(original.id)?.n,
   ).toBe(2)
   // The dispatcher admitted it through the normal path.
-  expect(port.startRun).toHaveBeenCalledTimes(2)
+  expect(engine.startRun).toHaveBeenCalledTimes(2)
   // Another retry while that one is still being answered is refused.
   expect((await post(url, {}, 'retry-key-2')).statusCode).toBe(409)
   // The old reply is untouched.

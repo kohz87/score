@@ -38,7 +38,7 @@ behaviours are "not testable: code removed" (below the table).
 | 10 | Task drawer approval, add-coding-agent permission controls and password fields were not protected | 08510759 | `apps/web/src/styles/protected.test.ts` |
 | 11 | Needs-you dot vanished when a theme left Now out of its menu | 81beb1ac | not testable: the code (`needsYouPath`, classic shell menu) was removed in 2aa55aa2 |
 | 12 | Nav slot overflow of Now; boot-cache look dropped while the theme list loaded | 81beb1ac | not testable: visual / e2e layout |
-| 13 | Compaction removed a dispatch witness, so a restart froze with journal_truncated | 967bbb19 | `apps/server/test/orchestration/admission.test.ts:331` |
+| 13 | Compaction removed a dispatch witness, so a restart froze with journal_truncated | 967bbb19 | `apps/server/test/orchestration/admission.test.ts:219` |
 | 14 | Claude Code / Codex activity after the terminal record did not take authority away | 932c9950 | `apps/server/test/runtimes/coding-drivers-loss.test.ts`; new `coding-drivers.fixed-bugs-3.test.ts` (2 tests) |
 | 15 | `mcp_posts` was never pruned | 13c344e9 | `apps/server/test/hub/retention-aux.test.ts`; new `retention-aux.fixed-bugs-3.test.ts` |
 | 16 | MCP errors dropped their HttpError details (etag, retryAfterSeconds) | 42a68044 | `apps/server/test/mcp/mcp-tools.test.ts` |

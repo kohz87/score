@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-2 #0c (design §9): decision 74 extends to executor-owned runs, and a deadline that comes while a coding step runs
@@ -22,7 +22,8 @@ const slowStep = byTurn({
 })
 const attempt = () =>
   h.rows<Record<string, unknown>>("SELECT * FROM orc_attempts WHERE kind = 'step' ORDER BY n")[0]!
-const runs = () => h.rows<Record<string, unknown>>("SELECT * FROM runs WHERE runtime != 'hermes'")
+const runs = () =>
+  h.rows<Record<string, unknown>>("SELECT * FROM runs WHERE runtime NOT IN ('hermes', 'score')")
 
 describe('frozen home: a Stop for a run this process launched and is connected to is delivered', () => {
   test("the person's Stop of a running coding step ends it while Score is frozen", async () => {

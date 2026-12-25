@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { RoutingDispatcher } from '../../src/domain/routing-dispatch.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import { createIngest } from '../../src/hub/ingest.ts'
 import { exchangeHarness, type Harness } from '../domain/exchange-harness.ts'
 
@@ -19,7 +19,7 @@ test('NT-5c: a turn queued at any moment around the end of a pass is started wit
     h.close()
     h = exchangeHarness()
     const ingest = createIngest(h.db)
-    const port = enginePort({ port: {} as HermesPort, db: h.db })
+    const port = enginePort({ port: {} as ServerPort, db: h.db })
     const engineFor = port.engines.engineFor
     const startRun = (req: { agentId: string; turnId: string }) =>
       Promise.resolve({ runId: h.start(req.agentId, req.turnId).runId })

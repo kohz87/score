@@ -173,6 +173,8 @@ test('a step that finds no place is not tried again and again: it keeps its one 
   expect(workerRuns(world)).toEqual([])
   expect(world.status(id)).toBe('running')
   free = true
+  // A place is free because a turn ended, and that end is what wakes the job.
+  h.orch.kick()
   await world.until(() => world!.status(id) === 'succeeded')
   expect(attempts()).toHaveLength(1)
   expect(h.rows('SELECT 1 FROM runs WHERE profile = ?', LEAD).length).toBeGreaterThan(0)

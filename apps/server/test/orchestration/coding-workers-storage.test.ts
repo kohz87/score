@@ -4,7 +4,7 @@ import {
   codingUnsentBytes,
   reserveFor,
 } from '../../src/domain/orchestration/ops.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-3 #2 (design §11): the reserve of a coding item, policy snapshots and observations charged to the run, unlaunched

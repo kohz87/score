@@ -5,7 +5,7 @@ import { loadConfig } from '../../src/config.ts'
 import { codingProjection } from '../../src/domain/orchestration/coding-checkpoint.ts'
 import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
 import { removeCodingAgent } from '../../src/runtimes/coding/store.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-1 #7: controls route by the run's own runtime, a Stop with no run row resolves launch evidence, and an agent
@@ -98,7 +98,7 @@ test('removing an agent with unresolved work answers 409 agent_busy; once everyt
     logger: false,
     db: h.db,
     ingest: h.ingest,
-    port: h.raw,
+    port: h.port,
     coding: h.coding,
   })
   const paired = await app.inject({

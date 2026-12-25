@@ -4,26 +4,23 @@ import path from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { absentPort } from '../../src/engines/absent-port.ts'
 
 // PLAN 11.6a: the Workbench is a read. Nothing under it types, clicks or takes over.
 
 let app: ReturnType<typeof buildApp>
-let port: FakePort
 let dir = ''
 beforeEach(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'score-workbench-'))
-  port = new FakePort(1, {}, false)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') }),
     logger: false,
-    port,
+    port: absentPort({ mode: 'fake' }),
   })
   await app.ready()
 })
 afterEach(async () => {
   await app.close()
-  port.workspaceDispose()
   fs.rmSync(dir, { recursive: true, force: true })
 })
 

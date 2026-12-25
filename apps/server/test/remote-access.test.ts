@@ -1,16 +1,17 @@
 import { expect, test, vi } from 'vitest'
 import { buildApp } from '../src/app.ts'
 import { loadConfig } from '../src/config.ts'
-import { createHermesPort } from '../src/hermes/index.ts'
 import { cleanup, env, headers, makeApp, origin, pair } from './remote-helpers.ts'
+import { absentPort } from '../src/engines/absent-port.ts'
+import { enginePort } from '../src/engines/registry.ts'
 
 test('authentication runs before status reads or adapter previews', async () => {
   const config = loadConfig(env)
-  const port = createHermesPort(config)
+  const port = enginePort({ port: absentPort({ mode: 'live' }) })
   const status = vi.fn(() => {
     throw new Error('Must not read status')
   })
-  const agents = vi.spyOn(port, 'listAgents')
+  const agents = vi.spyOn(port.engines, 'listAgents')
   const configPreview = vi.spyOn(port, 'previewConfig')
   const filePreview = vi.spyOn(port, 'readAgentFile')
   const app = buildApp({ config, port, getSystemStatus: status, logger: false })

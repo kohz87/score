@@ -6,7 +6,7 @@ import {
   ask,
   createRoom,
   events,
-  fake,
+  made,
   get,
   post,
   rewind,
@@ -31,7 +31,7 @@ test('an edit rewinds first, then the correction links to the version; editing a
   const edit = PostSchema.parse(corrected.json()).message
   expect(edit.edits).toBe(original.id)
   expect(await visible(room.id)).toEqual([edit.id])
-  expect(fake().rewinds).toHaveLength(1)
+  expect(made.rewinds).toHaveLength(1)
   const versions = RoomVersionsSchema.parse((await get(`/api/rooms/${room.id}/versions`)).json())
   expect(versions.items[0]).toMatchObject({
     anchorId: original.id,
@@ -74,7 +74,7 @@ test('an edit without a rewind hides the original and what follows in Score only
     ).json(),
   ).message
   expect(await visible(room.id)).toEqual([edit.id])
-  expect(fake().rewinds).toEqual([])
+  expect(made.rewinds).toEqual([])
   const detail = RoomVersionDetailSchema.parse(
     (await get(`/api/rooms/${room.id}/versions/${original.id}`)).json(),
   )

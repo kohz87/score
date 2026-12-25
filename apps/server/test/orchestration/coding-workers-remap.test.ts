@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import type { LeadScript } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-2 §12a: "Use the new settings" (a policy-only remap of the same agent), gates bound to the policy id, one suspended

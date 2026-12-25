@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { createHermesPort } from '../../src/hermes/index.ts'
+import { absentPort } from '../../src/engines/absent-port.ts'
 
 // 3.27.0: the Tasks page creates and edits Hermes tasks again (POST, PATCH); archive is the actions route.
-const port = createHermesPort(loadConfig({ SCORE_MODE: 'fake' }))
+const port = absentPort({ mode: 'fake' })
 let app: ReturnType<typeof buildApp>
 let cookie: string
 const detail = (over: Record<string, unknown> = {}) =>

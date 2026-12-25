@@ -10,10 +10,11 @@ import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
-import type { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { madeUpSessions, type MadeUpSessions } from '../helpers/made-up-sessions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 const PageSchema = z.object({
   asOfSeq: z.int().nonnegative(),
@@ -25,7 +26,8 @@ export const PostSchema = z.object({ message: MessageSchema })
 let dir: string
 export let db: ScoreDb
 let ingest: Ingest
-export let port: HermesPort
+export let port: EnginePort
+export let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -38,10 +40,7 @@ export function setupRewindTest() {
     scheduler = new FakeScheduler()
     const clock = () => scheduler.now()
     ingest = createIngest(db, { clock })
-    port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-      db,
-      scheduler,
-    })
+    ;({ port, engine } = scoreTeam({ db, ingest, scheduler }))
     app = awaitTurns(
       buildApp({
         config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -63,7 +62,8 @@ export function setupRewindTest() {
       'x-score-client': 'web',
       cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
     }
-    vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'rewind-test-run' })
+    made = madeUpSessions(engine)
+    vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'rewind-test-run' })
   })
   afterEach(async () => {
     vi.restoreAllMocks()
@@ -75,7 +75,8 @@ export function setupRewindTest() {
   })
 }
 
-export const fake = () => port as unknown as FakePort
+/** What the engine was asked about its sessions, and what it answers. */
+export let made: MadeUpSessions
 export const get = (url: string) => app.inject({ method: 'GET', url })
 export const post = (url: string, payload: object, key?: string) =>
   app.inject({

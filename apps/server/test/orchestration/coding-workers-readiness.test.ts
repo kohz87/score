@@ -1,7 +1,7 @@
 import { chmodSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import type { WorkerPolicy } from '../../src/runtimes/coding/policy.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 

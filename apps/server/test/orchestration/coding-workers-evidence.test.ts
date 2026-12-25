@@ -4,7 +4,7 @@ import { budgetView } from '../../src/domain/orchestration/budget.ts'
 import { applyJournalEvidence, verifyJournal } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal, journalDispatches } from '../../src/domain/orchestration/journal.ts'
 import { readOrch } from '../../src/domain/orchestration/store.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { tempDir } from './harness-db.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 

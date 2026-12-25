@@ -10,17 +10,19 @@ import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { markStrangers } from '../../src/domain/connector-sign-in/strangers.ts'
 import { defaultJobId } from '../../src/domain/job-sessions.ts'
 import { compactingSessions } from '../../src/domain/room-rewinding.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { parseNote } from '../../src/knowledge/note.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { madeUpSessions } from '../helpers/made-up-sessions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // PLAN 8.2: a compaction's summary becomes a memory note in a real (temporary) vault.
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: HermesPort
+let port: EnginePort
 let vault: KnowledgeVault
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -32,10 +34,9 @@ beforeEach(async () => {
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   const clock = () => Date.UTC(2026, 9, 16, 2, 0, 0)
   ingest = createIngest(db, { clock })
-  port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  const team = scoreTeam({ db, ingest, scheduler })
+  port = team.port
+  madeUpSessions(team.engine)
   vault = new KnowledgeVault({
     vault: join(dir, 'vault'),
     db,
@@ -109,8 +110,11 @@ async function compact(roomId: string, agent = 'builder') {
   }
 }
 
+/** Without the two notes that every member of the team begins with. */
 const summaries = async () =>
-  (await vault.tree()).notes.map(({ path }) => path).filter((path) => path.startsWith('Memory/'))
+  (await vault.tree()).notes
+    .map(({ path }) => path)
+    .filter((path) => path.startsWith('Memory/') && !/\/About (you|its work)\.md$/.test(path))
 
 test('compacting a room saves the summary as a dated memory note and reports its path', async () => {
   const r = await room()
@@ -129,7 +133,8 @@ test('compacting a room saves the summary as a dated memory note and reports its
   expect(note.body).toContain('## Goal')
   // The agent finds it by its name.
   const look = db.read((sqlite) => vault.memoryOf(sqlite, 'builder'))!
-  expect(look.always).toBe('')
+  // Not among the notes that every prompt has.
+  expect(look.always).not.toContain('## Goal')
   expect(look.list).toContain('- Chat summaries/2026-10-16 launch')
 })
 

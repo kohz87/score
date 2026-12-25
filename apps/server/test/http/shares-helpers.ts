@@ -9,9 +9,10 @@ import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 export const PASSWORD = 'correct horse battery'
 export const DAY = 24 * 60 * 60 * 1000
@@ -20,7 +21,8 @@ export type SharesTestState = {
   dir: string
   db: ScoreDb
   ingest: Ingest
-  port: HermesPort
+  port: EnginePort
+  engine: ScoreEngine
   scheduler: FakeScheduler
   app: ReturnType<typeof buildApp>
   headers: { 'x-score-client': string; cookie: string }
@@ -34,10 +36,7 @@ export async function startSharesTest(): Promise<SharesTestState> {
   const scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   const ingest = createIngest(db, { clock })
-  const port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  const { port, engine } = scoreTeam({ db, ingest, scheduler })
   const app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -57,8 +56,8 @@ export async function startSharesTest(): Promise<SharesTestState> {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'share-run' })
-  return { dir, db, ingest, port, scheduler, app, headers, counter: 0 }
+  vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'share-run' })
+  return { dir, db, ingest, port, engine, scheduler, app, headers, counter: 0 }
 }
 
 export async function stopSharesTest(state: SharesTestState) {

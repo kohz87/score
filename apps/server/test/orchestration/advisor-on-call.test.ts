@@ -4,7 +4,7 @@ import { afterEach, expect, test } from 'vitest'
 import { agentAdvisorModel, workerAdvisorAsks } from '../../src/domain/orchestration/advisor.ts'
 import { renderStepInput } from '../../src/domain/orchestration/render.ts'
 import { insertCodingAgent } from '../../src/runtimes/coding/store.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 let h: Harness

@@ -8,10 +8,14 @@ import { FakeProvider, type FakeStep } from '../../src/runtimes/score/fake-provi
 import { createGate } from '../../src/runtimes/score/gate.ts'
 import { runTurn } from '../../src/runtimes/score/loop.ts'
 import { createTeamTools } from '../../src/runtimes/score/team-tools.ts'
+import { McpAccessStore } from '../../src/mcp/access.ts'
+import { createAskPerson } from '../../src/runtimes/score/tools/ask-person.ts'
+import { createOwnTools } from '../../src/runtimes/score/tools/own-tools.ts'
 import { take } from '../../src/runtimes/score/tools/allowed.ts'
 import { toolText } from '../../src/runtimes/score/tools/tool-text.ts'
 import type { ToolRunner } from '../../src/runtimes/score/tools/types.ts'
-import type { ModelRequest, ProviderFor } from '../../src/runtimes/score/types.ts'
+import type { ScoreEngineDeps } from '../../src/runtimes/score/engine.ts'
+import type { Clock, ModelRequest, ProviderFor } from '../../src/runtimes/score/types.ts'
 import { engineOn, realClock, USAGE } from './engine-helpers.ts'
 import { placeOf } from '../../src/start-server-score-tools.ts'
 
@@ -49,19 +53,23 @@ export interface TeamEngineOptions {
   script?: Script
   provider?: ProviderFor
   shell?: ToolRunner['run']
+  clock?: Clock
+  /** What else the engine is made with. */
+  engine?: Partial<ScoreEngineDeps>
 }
 
 export function teamEngine(
   { db, ingest }: { db: ScoreDb; ingest: Ingest },
   options: TeamEngineOptions & { orchestrator(this: void): Pick<Orchestrator, 'handleTool'> },
 ) {
+  const { clock = realClock } = options
   const requests: ModelRequest[] = []
   const errors: unknown[] = []
   /** Every capability a turn began with. */
   const capabilities: { runId: string; capability: string }[] = []
   const onError = (error: unknown) => void errors.push(error)
   const team = createTeamTools({
-    ...{ db, clock: realClock, orchestrator: options.orchestrator, onError },
+    ...{ db, clock, orchestrator: options.orchestrator, onError },
     ...{ toolText: (bytes) => toolText(bytes, redactKeys), vault: () => undefined },
   })
   const never: ToolRunner = { run: () => Promise.reject(new Error('Not in this test')) }
@@ -79,19 +87,26 @@ export function teamEngine(
   const { engine } = engineOn(
     { db, ingest },
     {
-      ...{ runTurn, onError, provider: options.provider ?? (() => provider) },
+      ...{ runTurn, onError, clock, provider: options.provider ?? (() => provider) },
       agents: async (): Promise<AgentDetail[]> =>
         db.read((sqlite) => scoreAgentDetails(sqlite, () => 'Example')),
       tools(hooks) {
-        const gate = createGate({
-          ...{ db, ingest, clock: realClock, placeOf, ownRight: team.ownRight },
-          ...{ onError, ...hooks },
+        const common = { db, ingest, clock, onError, ...hooks }
+        const gate = createGate({ ...common, placeOf, ownRight: team.ownRight })
+        const askPerson = createAskPerson(common)
+        // Enough for a question to the person; no knowledge, boards or apps.
+        const own = createOwnTools({
+          handlers: {
+            ...{ db, ingest, clock: clock.now, access: new McpAccessStore(db, clock.now) },
+            port: { taskAction: () => Promise.reject(new Error('Not in this test')) },
+          },
+          ...{ askPerson, onError, toolText: (bytes) => toolText(bytes, redactKeys) },
         })
         return {
           gate,
           runners: {
             ...{ shell, read_file: never, search_files: never, write_file: never },
-            ...{ edit_file: never, web_fetch: never, mcp: never, own: never, browser: never },
+            ...{ edit_file: never, web_fetch: never, mcp: never, own, browser: never },
           },
           ownRunners: team.ownRunners,
           leadBegan(turn) {
@@ -105,10 +120,12 @@ export function teamEngine(
             ...{ sandboxReady: true, webFetch: false, mcp: [] },
             own: team.ownSpecs(db.sqlite, run),
           }),
+          answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
           stopSandboxes: () => Promise.resolve('stopped' as const),
           cleanUp: () => Promise.resolve(),
         }
       },
+      ...options.engine,
     },
   )
   return { engine, team, requests, errors, capabilities }

@@ -43,7 +43,7 @@ test('Add agent lists the CLIs and creates a coding agent that shows up as a tea
   const coder = team.find((item) => item.id === 'coder')!
   expect(coder.runtime).toBe('claude-code')
   expect(coder.runtimeNote).toMatch(/Claude Code · Uses your Claude plan quota/)
-  expect(team.find((item) => item.id === 'lead')!.runtime).toBeUndefined()
+  expect(team.find((item) => item.id === 'lead')!.runtime).toBe('score')
 })
 
 test('PLAN 10.2: a coding agent has any of the 20 shapes, set at creation and by the style route', async () => {
@@ -70,7 +70,7 @@ test('PLAN 10.2: a coding agent has any of the 20 shapes, set at creation and by
   expect(db.sqlite.prepare('SELECT color, shape FROM coding_agents').all()).toEqual([
     { color: '#102030', shape: 'gem' },
   ])
-  expect(db.sqlite.prepare('SELECT * FROM agent_styles').all()).toEqual([])
+  expect(db.sqlite.prepare("SELECT * FROM agent_styles WHERE agent_id = 'coder'").all()).toEqual([])
   const events = db.sqlite
     .prepare("SELECT data FROM events WHERE type = 'agent.updated' ORDER BY seq")
     .all()

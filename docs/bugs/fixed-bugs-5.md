@@ -86,7 +86,7 @@ come from the review-fix and fix-round commits. Test paths are relative to the r
 | 25 | A provider "key" for a bare override of a hosted provider was written down the local path | f3c37285, c0c404aa | NEW apps/server/test/hermes/live/local-providers.fixed-bugs-5.test.ts (only entries with an address are local); apps/server/test/hermes/live/remove-connections.test.ts |
 | 26 | An unreadable providers read looked like "not local" and a key save went down the hosted path | cdbf8d3b | NEW local-providers.fixed-bugs-5.test.ts (null vs empty set); remove-connections.test.ts |
 | 27 | `key_env` / `api_key_env` / `key_cmd` did not count as a key set | f3c37285, cdbf8d3b | NEW local-providers.fixed-bugs-5.test.ts (localProviderKeyed) |
-| 28 | A key for a provider no profile defines was written anyway (should be 404) | cdbf8d3b | apps/server/test/http/settings.test.ts / remove-connections.test.ts (not re-verified here) |
+| 28 | A key for a provider no profile defines was written anyway (should be 404) | cdbf8d3b | apps/server/test/hermes/http/settings.test.ts / remove-connections.test.ts (not re-verified here) |
 | 29 | Elsewhere rows / Library layout, truncated titles, dialogs trapped by a CSS container | 3f88dd22, 60fcd869 | not testable: visual |
 | 30 | Retry shown on replies not to the person; Delete chat on non-chats; Clear chat did N room updates; Edit on phone | cae51a2f, 66ea27a0 | apps/server/test/http/ (clear route), e2e/bold-message-actions.spec.ts, e2e/bold-thread.spec.ts (server clear checks not re-derived here) |
 | 31 | An edit with a live share link rewound without the dialog; Cancel during a rewind; a lost answer repeated wrongly | 26771844, 57948f1c | e2e (not testable here); apps/web/src/data/shares.ts has no unit test |
@@ -96,7 +96,7 @@ come from the review-fix and fix-round commits. Test paths are relative to the r
 | 35 | Ctrl/Cmd+` fired on held keys and IME composition, and not from inside the terminal | f5fd20d8 | apps/web/src/bold/terminal-shortcut.test.ts; NEW apps/web/src/bold/terminal-shortcut.fixed-bugs-5.test.ts |
 | 36 | Folded finished jobs hid a job that needed the person / failed / was being sought (since removed in 3.22.0) | c9f6ae39, 24ccf75c | not testable: code removed (apps/web/src/bold/room/job-fold.ts no longer exists) |
 | 37 | The composer clipped instead of growing; hint not described to screen readers | c9f6ae39 | not testable: visual |
-| 38 | Score's own tool server could be removed from Settings | 739b4c87, 2abd63c9 | apps/server/test/http/settings.test.ts; apps/web/src/bold/BoldTools.test.tsx |
+| 38 | Score's own tool server could be removed from Settings | 739b4c87, 2abd63c9 | apps/server/test/hermes/http/settings.test.ts; apps/web/src/bold/BoldTools.test.tsx |
 
 ### Counts
 
@@ -169,7 +169,7 @@ default approval expiry when neither field is sent, and a seeded room name; both
 | 5 | A late answer response undid a newer question.updated | 28bbad85 | not testable cheaply: hook with query cache (RoomRequests.test.tsx touched, no direct pin) |
 | 6 | New question put at the front instead of newest-first, list not capped at 200 | 28bbad85 | NEW apps/web/src/data/question-queries.fixed-bugs-5.test.ts |
 | 7 | Deleted-session sweep: one odd id or a sweep over 500 hid the rest; ids counted twice | cc12ba8d | covered (odd id): apps/server/test/hermes/bridge/translate.test.ts; NEW (700 ids, odd types, duplicates) apps/server/test/hermes/bridge/translate.fixed-bugs-5.test.ts |
-| 8 | Automatic retry after a deleted session threw in a paused room, undoing successor and notice | 2d99610d | covered: apps/server/test/http/questions.test.ts |
+| 8 | Automatic retry after a deleted session threw in a paused room, undoing successor and notice | 2d99610d | covered: apps/server/test/hermes/http/questions.test.ts |
 | 9 | A new reply version's room context included the group's other versions; recovery retry was grouped | 2e22bb03 | covered: apps/server/test/http/try-another.test.ts |
 | 10 | Failed reply only detected when it had a single text part; Couldn't-start notice missed | ef39868e | covered (examples): apps/web/src/bold/room/ReplyGroup.test.tsx; NEW property apps/web/src/bold/room/reply-versions.fixed-bugs-5.test.ts |
 | 11 | /runs link lost its #hash and threw on a malformed % escape | 75921d08 | covered (examples): apps/web/src/shell/framed-paths.test.tsx; NEW property apps/web/src/shell/framed-paths.fixed-bugs-5.test.tsx |
@@ -218,15 +218,15 @@ None: all new tests pass.
 | 1 | Removing an agent whose setup stopped retired it before abandoning the stopped setup | c661a01a | apps/server/test/http/profiles.test.ts (added in that commit) |
 | 2 | A late Retry/Confirm save on an abandoned setup went through; a setup whose last step Score lost track of was abandoned instead of confirmed | 36c39b37 | apps/server/test/http/profiles.test.ts |
 | 3 | The failure path's save threw an unhandled rejection on an already completed operation | 4f800e9f | not testable: no test in the commit; needs a profile-operation race (open) |
-| 4 | Bot Screen polls arriving during the first connect got a 0x0 frame (did not wait for the first frame) | b705fa75 | apps/server/test/desks/view/bot-screen.test.ts |
-| 5 | A symlinked or foreign-owned bot-desktop folder was followed | b705fa75 | apps/server/test/desks/view/bot-screen.test.ts (symlink case) |
+| 4 | Bot Screen polls arriving during the first connect got a 0x0 frame (did not wait for the first frame) | b705fa75 | apps/server/test/hermes/bot-screen.test.ts |
+| 5 | A symlinked or foreign-owned bot-desktop folder was followed | b705fa75 | apps/server/test/hermes/bot-screen.test.ts (symlink case) |
 | 6 | RFB reader buffered unparsed input without bound | b705fa75 | NEW apps/server/test/desks/view/bot-screen-buffer.fixed-bugs-5.test.ts |
 | 7 | A frame asked for after its session was swept threw instead of answering off | 8aab6e2d | not testable: race between status read and sweep, needs an injection point |
 | 8 | Bot-screen routes checked the Hermes roster instead of Score's projection | 69ed3913, 0ac78910 | apps/server/test (route test fixed in 0ac78910) |
 | 9 | hold() dropped an earlier held turn when a second hold came; a hold without a turn erased the held one | 86bdd2a2, 8942a97d | apps/server/test/domain/exchange-budgets-regressions.test.ts; NEW apps/server/test/domain/exchange-hold.fixed-bugs-5.test.ts (random hold sequences) |
 | 10 | Report-back warning: substring/soft-verb/sending/allowlist mistakes (create_comment, update_status, dataset_*, post_pull_request, send_funds, ...) | 86bdd2a2, 8942a97d, 25b4db8a, 37bb0625, 5abd88a8, 23f81a24, 956e205b | apps/server/test/triggers/webhooks-report-back.test.ts (examples); NEW apps/server/test/triggers/report-back-warning.fixed-bugs-5.test.ts (8 properties) |
 | 11 | Trigger create was not idempotent | 86bdd2a2 | apps/server/test/triggers/webhooks.test.ts |
-| 12 | Elsewhere preview created a room | 86bdd2a2 | apps/server/test/http/outside-sessions.test.ts, apps/web/src/bold/room/BoldElsewhere.test.tsx |
+| 12 | Elsewhere preview created a room | 86bdd2a2 | apps/server/test/hermes/http/outside-sessions.test.ts, apps/web/src/bold/room/BoldElsewhere.test.tsx |
 | 13 | Only joining members must be ready (existing members no longer blocked); no-lead message pointed to Settings | 85d76f51 | apps/server/test/http/team-rooms.test.ts |
 | 14 | Removed agents stayed in the dock, side panel and Search Message actions; not-ready agents were offered a one-to-one | 093374f1, fa76ba72 | apps/web/src/bold/BoldShell.test.tsx, bold-search-model.test.ts; NEW apps/web/src/routes/chat/queries.fixed-bugs-5.test.ts (onTeam, canTalkTo) |
 | 15 | Message.retryable: hand-off replies showed Retry / Try another | 5f11561c | apps/server/test/http/try-another.test.ts, BoldMessage.test.tsx |
@@ -348,7 +348,7 @@ Test paths are relative to the repo root; `new` = added by this worker (EG.5).
 | 7 | A vote no voter could answer held the step forever (paused voters) | 36e09b82 | new: apps/server/test/orchestration/auto-votes.fixed-bugs-5.test.ts |
 | 8 | Results: editor frames were used only when no file part existed (files lost / double counted) | 36e09b82 | new: apps/server/test/domain/job-results.fixed-bugs-5.test.ts (also diffCounts property) |
 | 9 | Both "no" answers of a step vote did not count together; a stopped step's vote stayed open; held steps were voted; person's stop waived while another stopped step still ran | 36e09b82 | not covered: needs the orchestration harness with several steps and a stop sequence (heavy); partly exercised by auto-helpers.test.ts |
-| 10 | The tool check passed a pre-3.13 tool list lacking orch.check / orch.vote | 0627dbbc | apps/server/test/orchestration/admission.test.ts ("stale" list case) |
+| 10 | The tool check passed a pre-3.13 tool list lacking orch.check / orch.vote | 0627dbbc | apps/server/test/hermes/orchestration/lead.test.ts ("stale" list case) |
 | 11 | Start a job cut a long prompt silently at 4,000 characters; limit counted in code points, not UTF-16 units | 0627dbbc / 19b6ad25 | apps/web/src/bold/BoldStartJob.test.tsx (3.13.2 cases cover the box); not testable cheaply: UTF-16 counting is inline in the component |
 | 12 | Full-access coding agents' preflight refusal showed "could not be read" instead of the reason | 0627dbbc | apps/web/src/bold/BoldStartJob.test.tsx (added in that commit) |
 | 13 | Usage chart highlighted two busiest days on a tie | 930280d7 | new: apps/web/src/bold/BoldUsageTaskFigure.fixed-bugs-5.test.tsx |
@@ -357,7 +357,7 @@ Test paths are relative to the repo root; `new` = added by this worker (EG.5).
 | 16 | A consult cut off with its run stayed "live"; hidden nodes got map lines; labels unreadable (3.14.1 review) | 2f79a8e3 / 0a605819 / 7f390f38 | existing: apps/server/test/orchestration/advisor-on-call.test.ts (server side); map drawing not testable: visual |
 | 17 | An unlock by an unpaired caller was accepted | 2d2605a8 | new: apps/server/test/pairing-unlock.fixed-bugs-5.test.ts (service level; the route check is `unlock()===undefined`) |
 | 18 | Unlock countdown used the browser's clock, fired twice, focus moved wrongly (3.14.2 review) | 9995e67c / dc7c3a83 | not testable here: web timing and focus; existing security-section tests |
-| 19 | The accept route stored a plain sha256 of a body that may carry the security password | e75f33a8 | new: apps/server/test/http/settings-receipts.fixed-bugs-5.test.ts |
+| 19 | The accept route stored a plain sha256 of a body that may carry the security password | e75f33a8 | new: apps/server/test/hermes/http/settings-receipts.fixed-bugs-5.test.ts |
 | 20 | Hidden files and links inside a folder were silently ignored by folder move/delete (now reported, never followed) | 2f0304da | delete + link: apps/server/test/http/knowledge-files.test.ts; new: apps/server/test/http/knowledge-folders.fixed-bugs-5.test.ts (move, hidden file on delete) |
 | 21 | Update job: two quick starts both ran; a run from before a restart was forgotten; a check that did not run read as "nothing newer"; a throwing check during restart not retried | b214b83b / b073314b | apps/server/test/hermes/live/updates.test.ts (one test each) |
 | 22 | Update outcome put a backup name containing shell characters into a copyable command | e15866ad | not testable: inline in BoldHermesUpdates.tsx (a regex in a template string); needs the whole update flow rendered |
@@ -388,7 +388,7 @@ wording / focus items; those are grouped in rows 9, 18, 23 and 26.
 | apps/web/src/bold/BoldUsageTaskFigure.fixed-bugs-5.test.tsx | BoldUsageTaskFigure.tsx: `const busiest = max > 0 && total === max` |
 | packages/contract/test/coding-advisor.fixed-bugs-5.test.ts | coding.ts `advisorChoicesFor`: use `>=` instead of `>` |
 | apps/server/test/pairing-unlock.fixed-bugs-5.test.ts | pairing.ts `unlock`: use `this.sessionHash(cookie)` instead of `pairedSession` (unpaired cookie accepted) |
-| apps/server/test/http/settings-receipts.fixed-bugs-5.test.ts | idempotency.ts: always `createHash('sha256')` (ignore `secretBody`), or remove `keyReceipts` from the accept route in http/settings.ts |
+| apps/server/test/hermes/http/settings-receipts.fixed-bugs-5.test.ts | idempotency.ts: always `createHash('sha256')` (ignore `secretBody`), or remove `keyReceipts` from the accept route in http/settings.ts |
 | apps/server/test/http/knowledge-folders.fixed-bugs-5.test.ts | vault-folders.ts `folderContents`: `continue` on names starting with "." (skip, do not report) |
 
 ### Bugs possibly still present

@@ -5,9 +5,10 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { createIngest } from '../../src/hub/ingest.ts'
 import { KnowledgeAgentApi } from '../../src/knowledge/agent-api.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let app: ReturnType<typeof buildApp>
@@ -29,7 +30,7 @@ beforeEach(async () => {
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') }),
     logger: false,
-    port: new FakePort(1, {}, false),
+    port: scoreTeam({ db, ingest: createIngest(db) }).port,
     db,
     knowledge: vault,
   })

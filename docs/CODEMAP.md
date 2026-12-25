@@ -1511,6 +1511,7 @@ likely to be the entry point for a change.
 - `apps/server/test/orchestration/` — orchestrator, journal, HTTP and coding-worker integration suites, split by feature; shared setup in `harness.ts`, `fix-h-helpers.ts` and `http-helpers.ts`.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
+- `apps/server/test/helpers/score-team.ts` — a team of Score's own agents on the real engine with a scripted provider, for tests that need agents that answer; `scripted-lead.ts` plays the turns (words, tool calls, waits, failures), `made-up-sessions.ts` and `recovered-text.ts` write what a cut-off run leaves, `test-db.ts` opens a migrated database, `fake-scheduler.ts` turns the clock.
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime and its tools (permissions, tool names, host keys).
 - `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, two gaps that were closed later (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime, driver, supervisor, socket, unit and systemd test suites, split by feature; shared setup in feature-specific helper modules and recorded CLI lines in `coding-fixtures.ts`.
@@ -2176,7 +2177,11 @@ likely to be the entry point for a change.
 ### Folders
 
 - `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
-- `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/hermes/` — everything that needs Hermes' code (goes with it, RT.R7-10): fake and live adapter tests, split by feature, with shared helpers. No test outside it takes Hermes' code except those that `scripts/test-boundary.mjs` lists.
+- `apps/server/test/hermes/http/` — routes over the fake Hermes port: profiles, rules, routines, settings, updates, Hermes' screen and boards; its own `routing-helpers.ts`, `rules-helpers.ts`, `profiles-helpers.ts`.
+- `apps/server/test/hermes/approvals/`, `apps/server/test/hermes/bridge/`, `apps/server/test/hermes/knowledge/` — what comes in over the plugin's bridge: approvals, strangers' words, knowledge tools.
+- `apps/server/test/hermes/copy/` — the copy from Hermes, the parts that read Hermes.
+- `apps/server/test/hermes/domain/`, `apps/server/test/hermes/orchestration/` — denials on Kanban, and a lead on Hermes.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`, `refresh.test.ts`, `tell-refreshes.test.ts` (open pages hear how a refresh went), `ask.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes. For the browser specs: `apps-stage.ts`, the real routes over a store of their own; `reach-server.ts`, the same beside Score's built page, for the ways out; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker; comments, presence and reviews with `comment-helpers.ts`, a scripted agent and a made-up Git.
 - `apps/server/test/code/server.test.ts` — Code in a server that really starts, in fake mode: without a box, with the sample, and after a restart. `code-guard.test.ts`: every route of Code, and that it is made in one place; `person-box.test.ts`: what Code gets of the sandboxes.
@@ -2271,11 +2276,11 @@ likely to be the entry point for a change.
 - `apps/server/test/http/` — Fastify `inject()` route tests, split by feature (rooms, tasks, profiles, settings, passkeys, rewind, routing, rules, shares), with their shared fixtures.
 - `apps/server/test/mcp/mcp-helpers.ts` — shared app, database, vault, access and MCP client harness for the MCP suites.
 - `apps/server/test/http/rooms-helpers.ts` — rooms test setup, contract schemas, writable fixture bindings and shared factories.
-- `apps/server/test/http/kanban-attempts-consumers-helpers.ts` — Kanban attempt consumer test setup, seeded world, request helper and consumer URLs.
+- `apps/server/test/hermes/http/kanban-attempts-consumers-helpers.ts` — Kanban attempt consumer test setup, seeded world, request helper and consumer URLs.
 - `apps/server/test/http/passkeys-helpers.ts` — passkeys test app setup, pairing, registration, sign-in and cleanup helpers.
 - `apps/server/test/http/rewind-helpers.ts` — rewind test setup, room and turn factories, event reads and request helpers.
 - `apps/server/test/http/routing-helpers.ts` — shared routing test setup, room/message fixtures, event readers and clock advance.
-- `apps/server/test/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
+- `apps/server/test/hermes/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
 - `apps/server/test/http/shares-helpers.ts` — shared shares test setup, security password, room/message factories and public page helpers.
 - `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
@@ -2297,7 +2302,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/fake-helpers.ts` — shared fake-port test setup, scheduler state, event readers and scenario play helpers.
 - `apps/server/test/hermes/live-port-helpers.ts` — shared live-port test setup, teardown and port factory.
 - `apps/server/test/hermes/live/gateway/recovery-helpers.ts` — shared environment lifecycle, run context and follow setup for the split recovery suites.
-- `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
+- `apps/server/test/hermes/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
@@ -2310,7 +2315,7 @@ likely to be the entry point for a change.
 - `apps/server/test/prices/pictures.test.ts` — whether a model takes pictures.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
-- `apps/server/test/hermes-copy/` — tests of the copy.
+- `apps/server/test/hermes-copy/` — tests of the copy that need no Hermes; the others are in `apps/server/test/hermes/copy/`.
 - `apps/server/test/fake/` — tests of fake mode: the counts of an empty home, a home from before RT.R7-8 (`test/fixtures/fake/`), nothing opened outside, and records of Hermes runs without its code.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
@@ -2482,6 +2487,7 @@ likely to be the entry point for a change.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
 - `scripts/engine-boundary.mjs` — `runtimes/` takes nothing from `hermes/` (its allowlist is empty), `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/test-boundary.mjs` — no server test outside `apps/server/test/hermes/` takes Hermes' code; the few with both engines side by side are listed there with their reason, and the list only shrinks; run by `structure-check.mjs`. Its test is `scripts/test-boundary.test.mjs`.
 - `scripts/fake-boundary.mjs` — `apps/server/src/fake/` takes nothing from `hermes/`, opens nothing and has no runner, gate or table of its own; run by `structure-check.mjs`.
 - `scripts/engine-comparisons.test.mjs` — every place that names an engine, looks up a coding agent or holds the Hermes port type, with its reason; the lists only shrink.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
