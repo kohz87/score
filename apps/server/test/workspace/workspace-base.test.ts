@@ -16,7 +16,6 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
@@ -24,6 +23,7 @@ import { makeAgentWorkspace, setWorkspaceBase, workspaceBase } from '../../src/w
 import { rootPolicyFor } from '../../src/workspace/root-policy.ts'
 import '../helpers/fast-check-seed.ts'
 import { FAKE_CLI } from '../runtimes/coding-fixtures.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // RT-runtime.md 10: where new agents' workspaces are made. HOME is a temporary folder here, never the person's.
 
@@ -63,7 +63,7 @@ const folder = (...parts: string[]) => {
 
 async function server(env: Record<string, string> = {}) {
   const config = configOf(env)
-  const port = new FakePort(1, { db }, false)
+  const port = scoreTeam({ db, ingest }).port
   await port.start(ingest)
   const coding = new CodingRuntime({
     db,

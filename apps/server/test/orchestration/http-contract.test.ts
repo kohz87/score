@@ -6,7 +6,7 @@ import {
   PreflightSchema,
 } from '@score/contract'
 import { expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { boot, createBody, detail, get, h, post, status } from './http-helpers.ts'
 
 test('preflight, create, list and snapshot follow the contract', async () => {
@@ -23,7 +23,7 @@ test('preflight, create, list and snapshot follow the contract', async () => {
     ).json(),
   )
   expect(preflight.ok).toBe(true)
-  expect(preflight.checks.map((c) => c.id)).toContain('tool_readiness')
+  expect(preflight.checks.map((c) => c.id)).toContain('lead_ready')
   const bad = PreflightSchema.parse(
     (await get('/api/orchestrations/preflight?leadAgentId=lead&allowedAgents=lead')).json(),
   )

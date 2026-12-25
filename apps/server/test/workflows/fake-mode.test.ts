@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
-import { attachFakeLead } from '../../src/hermes/fake/fake-lead.ts'
+import { notDispatched } from '../../src/domain/engine/dispatch-marks.ts'
+import { HttpError } from '../../src/errors.ts'
 import {
   agent,
   branch,
@@ -24,16 +25,10 @@ const done =
   (): boolean =>
     run(h!, id).status === status
 
-// The scripted fake adapter runs workflows exactly like the live executor, with markers in the step text.
-// (The production wiring is `attachFakeLead(port, executor)` in fake mode, as in start-server.ts.)
-async function fakeMode() {
-  const harness = await wfHarness()
-  attachFakeLead(harness.port, harness.orch)
-  return harness
-}
+// The scripted team runs workflows exactly like the live one, with markers in the step text.
 
-test('fake mode: a review loop branches on the scripted verdict and a failure routes to a repair', async () => {
-  h = await fakeMode()
+test('scripted team: a review loop branches on the scripted verdict and a failure routes to a repair', async () => {
+  h = await wfHarness()
   const id = await start(
     h,
     definition(
@@ -69,11 +64,17 @@ test('fake mode: a review loop branches on the scripted verdict and a failure ro
   expect(h.errors).toEqual([])
 })
 
-test('fake mode: a scripted outage is waited out without a new attempt', async () => {
-  h = await fakeMode()
+test('scripted team: a scripted outage is waited out without a new attempt', async () => {
+  h = await wfHarness()
+  const send = h.engine.startRun.bind(h.engine)
+  let refusals = 2
+  h.engine.startRun = async (req) => {
+    if (refusals-- > 0) throw notDispatched(new HttpError(503, 'hermes_unavailable', 'Not now'))
+    return send(req)
+  }
   const id = await start(
     h,
-    definition([agent('a', { instruction: '[fake:refuse:2] go' }), end()], [edge('a', 'done')]),
+    definition([agent('a', { instruction: 'go' }), end()], [edge('a', 'done')]),
   )
   await h.until(done(id), 240_000)
   expect(run(h, id).attempts).toHaveLength(1)

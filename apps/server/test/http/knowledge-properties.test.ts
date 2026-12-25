@@ -7,9 +7,9 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let app: ReturnType<typeof buildApp>
@@ -39,7 +39,7 @@ beforeEach(async () => {
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') }),
     logger: false,
-    port: new FakePort(1, {}, false),
+    port: scoreTeam({ db, ingest }).port,
     knowledge: vault,
     db,
     ingest,
@@ -113,7 +113,7 @@ test('a tag is added to the note as it is now: text saved meanwhile stays, and a
 })
 
 test('U212-d: Reports names a note agents may not see to a paired browser only', async () => {
-  await reconcileAgents(ingest, await new FakePort(1, {}, false).listAgentDetails())
+  await reconcileAgents(ingest, await scoreTeam({ db, ingest }).port.engines.listAgentDetails())
   const secret = await vault.writeNote('secret-plan.md', { body: 'x\n', etag: null })
   await vault.writeNote('open.md', { body: '# See [[secret-plan]]\n', etag: null })
   expect(secret.path).toBe('secret-plan.md')

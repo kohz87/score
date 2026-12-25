@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, test } from 'vitest'
-import type { LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import type { LeadScript } from '../helpers/scripted-lead.ts'
 import { budgetView } from '../../src/domain/orchestration/budget.ts'
 import { readOrch } from '../../src/domain/orchestration/store.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'

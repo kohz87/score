@@ -154,7 +154,7 @@ test('unknown, malformed, expired and revoked links are indistinguishable', asyn
   expect(
     (await app.inject({ method: 'DELETE', url: `/api/shares/${revoked.id}`, headers })).statusCode,
   ).toBe(204)
-  scheduler.advance(DAY + 1000)
+  await scheduler.advance(DAY + 1000)
   const unknown = await page('A'.repeat(43))
   const responses = [
     unknown,

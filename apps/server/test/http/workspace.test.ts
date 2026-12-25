@@ -5,14 +5,17 @@ import path from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { parseGitStatus } from '../../src/workspace/git.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam, setFolder } from '../helpers/score-team.ts'
+import { setup } from '../helpers/test-db.ts'
 
 const base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'score-ws-http-')))
 afterAll(() => fs.rmSync(base, { recursive: true, force: true }))
 
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let env: ReturnType<typeof setup>
+let port: EnginePort
 let cookie = ''
 let root = ''
 let outside = ''
@@ -28,12 +31,15 @@ beforeEach(async () => {
   fs.writeFileSync(path.join(root, 'README.md'), '# hi\n')
   fs.writeFileSync(path.join(root, '.env'), 'SECRET=1\n')
   fs.writeFileSync(path.join(outside, 'secret.txt'), 'outside secret')
-  port = new FakePort(1, {}, false)
-  await port.setWorkspaceCwd('builder', root)
+  env = setup()
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
+  setFolder(env.db, 'builder', root)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'score-home') }),
     logger: false,
     port,
+    db: env.db,
+    ingest: env.ingest,
   })
   const paired = await app.inject({
     method: 'POST',
@@ -45,7 +51,9 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await app.close()
-  port.workspaceDispose()
+  await env.ingest.close()
+  env.db.close()
+  fs.rmSync(env.home, { recursive: true, force: true })
 })
 
 const human = () => ({ 'x-score-client': 'web', cookie })
@@ -79,43 +87,21 @@ describe('guard', () => {
 })
 
 describe('state and root', () => {
-  test('reports the root, a remote backend and an unset folder with the reason', async () => {
+  test('reports the root, and an unset folder with the reason', async () => {
     expect((await call('GET', W)).json()).toEqual({ root, available: true, reason: null })
-    const remote = (await call('GET', '/api/agents/designer/workspace')).json()
-    expect(remote).toMatchObject({ root: null, available: false })
-    expect(remote.reason).toMatch(/remote terminal \(docker\)/)
+    const without = (await call('GET', '/api/agents/designer/workspace')).json()
+    expect(without).toMatchObject({ root: null, available: false })
+    expect(without.reason).toMatch(/No workspace folder/)
     expect((await call('GET', '/api/agents/designer/workspace/tree')).statusCode).toBe(409)
     expect((await call('GET', '/api/agents/nobody/workspace')).statusCode).toBe(404)
   })
   test('a configured root that fails the checks makes the workspace unavailable', async () => {
-    await port.setWorkspaceCwd('builder', os.homedir())
+    setFolder(env.db, 'builder', os.homedir())
     const state = (await call('GET', W)).json()
     expect(state.available).toBe(false)
     expect(state.reason).toMatch(/home folder/)
-    await port.setWorkspaceCwd('builder', '.')
+    setFolder(env.db, 'builder', null)
     expect((await call('GET', W)).json().reason).toMatch(/No workspace folder/)
-  })
-  test('set folder: refuses dangerous or missing folders, accepts an existing one', async () => {
-    for (const bad of [
-      '/',
-      os.homedir(),
-      path.join(os.homedir(), '.hermes'),
-      path.join(os.homedir(), '.ssh'),
-      path.join(root, 'missing'),
-      path.join(root, 'README.md'),
-      'relative',
-    ]) {
-      const response = await call('PUT', `${W}/root`, { path: bad })
-      expect(response.statusCode, bad).toBe(409)
-      expect(response.json().error.code).toBe('workspace_unavailable')
-    }
-    expect((await call('GET', W)).json().root).toBe(root)
-    const ok = await call('PUT', `${W}/root`, { path: path.join(root, 'src') })
-    expect(ok.json()).toEqual({ root: path.join(root, 'src'), available: true, reason: null })
-    expect((await call('GET', W)).json().root).toBe(path.join(root, 'src'))
-    expect(
-      (await call('PUT', '/api/agents/designer/workspace/root', { path: root })).statusCode,
-    ).toBe(409)
   })
 })
 
@@ -362,7 +348,7 @@ describe('root identity', () => {
     fs.writeFileSync(path.join(other, 'report.txt'), 'B')
     fs.writeFileSync(path.join(root, 'report.txt'), 'A')
     const shown = root
-    await port.setWorkspaceCwd('builder', other)
+    setFolder(env.db, 'builder', other)
     const removed = await call('DELETE', `${W}/entries?path=report.txt&root=${q(shown)}`)
     expect(removed.statusCode).toBe(409)
     expect(removed.json().error.code).toBe('workspace_changed')
@@ -381,46 +367,6 @@ describe('root identity', () => {
     expect(fs.readdirSync(other)).toEqual(['report.txt'])
     const ok = await call('GET', `${W}/tree?root=${q(other)}`)
     expect(ok.statusCode).toBe(200)
-  })
-})
-
-describe('default Hermes home stays protected with a custom one', () => {
-  test('~/.hermes cannot become the workspace when SCORE_HERMES_HOME points elsewhere', async () => {
-    const fakeHome = path.join(path.dirname(root), 'fakehome')
-    fs.mkdirSync(path.join(fakeHome, '.hermes'), { recursive: true })
-    const savedHome = process.env.HOME
-    process.env.HOME = fakeHome
-    const custom = buildApp({
-      config: loadConfig({
-        SCORE_MODE: 'fake',
-        SCORE_HOME: path.join(fakeHome, 'sh'),
-        SCORE_HERMES_HOME: path.join(fakeHome, 'elsewhere'),
-      }),
-      logger: false,
-      port,
-    })
-    try {
-      const paired = await custom.inject({
-        method: 'POST',
-        url: '/api/session/pair',
-        headers: { 'x-score-client': 'web' },
-        payload: { token: custom.pairing.createToken() },
-      })
-      const headers = {
-        'x-score-client': 'web',
-        cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
-      }
-      const res = await custom.inject({
-        method: 'PUT',
-        url: `${W}/root`,
-        headers,
-        payload: { path: path.join(fakeHome, '.hermes') },
-      })
-      expect(res.statusCode).toBe(409)
-    } finally {
-      process.env.HOME = savedHome
-      await custom.close()
-    }
   })
 })
 

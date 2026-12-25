@@ -9,16 +9,17 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ensureTeamRoom, syncTeamRoomMembers, teamRoomId } from '../../src/domain/team-room.ts'
 import { retireAgentFromRooms } from '../../src/domain/rooms.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // 3.4.0 (decision 136): team rooms of chosen agents next to the everyone team room.
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -31,9 +32,8 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false)
+  port = scoreTeam({ db, ingest, scheduler }).port
   await port.start(ingest)
-  scheduler.clearTimeout(0)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,

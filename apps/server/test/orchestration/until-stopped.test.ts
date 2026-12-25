@@ -1,6 +1,6 @@
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn, type LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn, type LeadScript } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 // 3.27.0 (DECISIONS 162): a lead-decides run may go on until the person stops it, with a spend cap.

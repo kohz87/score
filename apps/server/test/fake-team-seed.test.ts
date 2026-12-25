@@ -8,10 +8,11 @@ import { buildApp } from '../src/app.ts'
 import { loadConfig } from '../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../src/db/index.ts'
 import { ensureTeamRoom } from '../src/domain/team-room.ts'
-import { FakePort } from '../src/hermes/fake/fake-port.ts'
 import { seedFakeTeam } from '../src/fake/team-seed.ts'
 import { createIngest, type Ingest } from '../src/hub/ingest.ts'
-import { FakeScheduler } from './hermes/fake-scheduler.ts'
+import { FakeScheduler } from './helpers/fake-scheduler.ts'
+import type { EnginePort } from '../src/engines/registry.ts'
+import { scoreTeam } from './helpers/score-team.ts'
 
 // PLAN 11.2c: the fake adapter's seeded team room holds every board state the bold-shell UI tasks build against.
 
@@ -19,7 +20,7 @@ const AGENTS = ['lead', 'builder', 'reviewer', 'designer']
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -35,7 +36,12 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'Working on it.', tools: [] }))
+  port = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: () => 'Working on it.',
+  }).port
   await port.start(ingest)
   nowMs = Date.now()
   db.tx((sqlite) => ensureTeamRoom(sqlite, AGENTS, new Date(nowMs).toISOString()))

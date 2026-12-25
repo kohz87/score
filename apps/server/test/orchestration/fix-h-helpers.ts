@@ -1,6 +1,6 @@
 import { afterEach } from 'vitest'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { attemptOf, harness, type Harness } from './harness.ts'
 
 export let h: Harness

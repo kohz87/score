@@ -1,6 +1,6 @@
 import { OrchestrationEventsSchema } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 let h: Harness

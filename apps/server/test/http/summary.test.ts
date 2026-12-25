@@ -10,14 +10,16 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { attachRunMessage, completeRunMessage } from '../../src/domain/message-runs.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: HermesPort
+let port: EnginePort
+let engine: ScoreEngine
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
 
@@ -28,10 +30,7 @@ beforeEach(async () => {
   const scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  ;({ port, engine } = scoreTeam({ db, ingest, scheduler }))
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -53,7 +52,7 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'summary-test-run' })
+  vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'summary-test-run' })
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -120,7 +119,7 @@ test('regenerate, edit and delete the summary', async () => {
     statusCode: 409,
   })
   // The run is admitted through the lead like any reply, and writes the summary part when it completes.
-  expect(vi.mocked(port.startRun).mock.calls[0]?.[0]).toMatchObject({ agentId: 'lead' })
+  expect(vi.mocked(engine.startRun).mock.calls[0]?.[0]).toMatchObject({ agentId: 'lead' })
   const turn = db.sqlite
     .prepare("SELECT turn_id FROM message_runs WHERE purpose = 'summary'")
     .get() as { turn_id: string }

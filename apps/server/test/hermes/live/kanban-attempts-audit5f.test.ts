@@ -11,7 +11,7 @@ import { projectTask, readProjectedTask } from '../../../src/domain/tasks.ts'
 import { LiveTasks } from '../../../src/hermes/live/tasks.ts'
 import { createBriefControl } from '../../../src/http/brief-control.ts'
 import { createTaskHolds } from '../../../src/http/task-holds.ts'
-import { createHarness, type Harness } from '../../fixtures/kanban/harness.ts'
+import { createHarness, type Harness } from './kanban-harness.ts'
 import { seedAttempt, seedHistory, withFlag } from '../../helpers/kanban-attempts-seed.ts'
 
 // Audit wave 5, fix batch F.

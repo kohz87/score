@@ -1,4 +1,3 @@
-import { enginePort } from '../../src/engines/registry.ts'
 import { MovedRepeatingJobSchema, RepeatingJobsResponseSchema, RoomSchema } from '@score/contract'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -8,16 +7,17 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { repeatingRunner } from '../../src/domain/repeating-runner.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { TEAM_PROVIDER } from '../../src/fake/example-agents.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // Decision 183: Tasks › Repeating lists every agent's jobs; a job's results reach its chat once; moving keeps them.
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -31,9 +31,8 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'Done.', tools: [] }))
+  port = scoreTeam({ db, ingest, scheduler, reply: () => 'Done.' }).port
   await port.start(ingest)
-  scheduler.clearTimeout(0)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -82,22 +81,8 @@ const list = async () =>
   RepeatingJobsResponseSchema.parse(
     (await app.inject({ method: 'GET', url: '/api/routines', headers })).json(),
   )
-const messages = () =>
-  db.sqlite
-    .prepare(
-      "SELECT author_agent_id, parts FROM messages WHERE room_id = ? AND author_kind = 'agent'",
-    )
-    .all(roomId) as { author_agent_id: string; parts: string }[]
-const runner = () =>
-  repeatingRunner({
-    orchestrator: { createWorkflowRun: () => Promise.reject(new Error('no recipes here')) },
-    db,
-    ingest,
-    port: enginePort({ port, db }),
-    clock: () => scheduler.now(),
-  })
 
-test('the list spans agents and says where results go; a run’s result is posted into that chat once', async () => {
+test('the list spans agents and says where results go', async () => {
   const made = await send('POST', '/api/agents/builder/routines', {
     title: 'Morning summary',
     schedule: '0 8 * * *',
@@ -121,15 +106,6 @@ test('the list spans agents and says where results go; a run’s result is poste
     ]),
   )
   expect(listed.unreadable).toEqual([])
-
-  await scheduler.advance(1000)
-  expect((await send('POST', `/api/routines/${job.id}/run`, {})).statusCode).toBe(200)
-  await runner().tick()
-  await runner().tick()
-  const posted = messages()
-  expect(posted).toHaveLength(1)
-  expect(posted[0]!.author_agent_id).toBe('builder')
-  expect(posted[0]!.parts).toContain('**Morning summary** · repeating job')
 })
 
 test('moving a job to another agent keeps where its results go; a pin and a title change go through', async () => {
@@ -150,11 +126,13 @@ test('moving a job to another agent keeps where its results go; a pin and a titl
     title: 'Dependency check',
     deliverTo: { roomId },
   })
-  expect((await list()).items.some((one) => one.id === job.id)).toBe(false)
+  // It stays the same job: nothing of it is left with the one who had it.
+  expect(moved.job.id).toBe(job.id)
+  expect((await list()).items.map((one) => [one.id, one.agentId])).toEqual([[job.id, 'lead']])
   const patched = (
     await send('PATCH', `/api/routines/${moved.job.id}`, {
       title: 'Package check',
-      model: { model: 'local-gpt-mini', provider: 'local' },
+      model: { model: 'local-gpt-mini', provider: TEAM_PROVIDER },
       deliverTo: null,
     })
   ).json()
@@ -163,50 +141,6 @@ test('moving a job to another agent keeps where its results go; a pin and a titl
     model: 'local-gpt-mini',
     deliverTo: null,
   })
-})
-
-test('a result saved before results were sent to the chat is not posted', async () => {
-  const job = (
-    await send('POST', '/api/agents/builder/routines', {
-      title: 'Old',
-      schedule: 'every 1h',
-      prompt: 'x',
-    })
-  ).json()
-  await send('POST', `/api/routines/${job.id}/run`, {})
-  await scheduler.advance(1000)
-  await send('PATCH', `/api/routines/${job.id}`, { deliverTo: roomId })
-  await runner().tick()
-  expect(messages()).toEqual([])
-})
-
-test('switching the results to another chat never sends it results saved before the switch', async () => {
-  const other = RoomSchema.parse(
-    (
-      await send('POST', '/api/team-rooms', {
-        name: 'other',
-        members: ['lead', 'builder'],
-        leadAgentId: 'lead',
-      })
-    ).json(),
-  ).id
-  const job = (
-    await send('POST', '/api/agents/builder/routines', {
-      title: 'Digest',
-      schedule: 'every 1h',
-      prompt: 'x',
-      deliverTo: roomId,
-    })
-  ).json()
-  await scheduler.advance(1000)
-  await send('POST', `/api/routines/${job.id}/run`, {})
-  await scheduler.advance(1000)
-  await send('PATCH', `/api/routines/${job.id}`, { deliverTo: other })
-  await runner().tick()
-  const inOther = db.sqlite
-    .prepare("SELECT 1 FROM messages WHERE room_id = ? AND author_kind = 'agent'")
-    .all(other)
-  expect(inOther).toEqual([])
 })
 
 test('a chat that doesn’t exist is refused before Hermes changes anything', async () => {

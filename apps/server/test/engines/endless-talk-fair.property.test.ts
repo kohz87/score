@@ -4,7 +4,7 @@ import { reserveMessageRun } from '../../src/domain/message-runs.ts'
 import { insertRoom, storeMessage } from '../../src/domain/rooms.ts'
 import { RoutingDispatcher } from '../../src/domain/routing-dispatch.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import { createIngest } from '../../src/hub/ingest.ts'
 import { AGENTS, exchangeHarness, type Harness } from '../domain/exchange-harness.ts'
 
@@ -112,7 +112,7 @@ test('NT-5: beside agents that never stop talking, a turn of another room starts
           return Promise.resolve({ runId: turn.runId })
         }
         const ingest = createIngest(h.db, { clock: () => Date.now() })
-        const port = enginePort({ port: {} as HermesPort, db: h.db })
+        const port = enginePort({ port: {} as ServerPort, db: h.db })
         const engineFor = port.engines.engineFor
         port.engines.engineFor = (id) => ({ ...engineFor(id), startRun }) as never
         const dispatcher = new RoutingDispatcher(h.db, ingest, port, (error) => errors.push(error))

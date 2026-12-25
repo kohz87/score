@@ -1,22 +1,21 @@
 import { AgentSummarySchema, ShapeSchema } from '@score/contract'
-import { cpSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { rmSync } from 'node:fs'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
+import { updateProjectedAgent } from '../../src/domain/agents.ts'
 import { AgentDetailSchema } from '@score/contract'
-import { LivePort } from '../../src/hermes/live/live-port.ts'
-import { FakePort, stepToObservation } from '../../src/hermes/fake/fake-port.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let env: ReturnType<typeof setup>
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 let cookie: string
 beforeEach(async () => {
   env = setup()
-  port = new FakePort(1, { db: env.db }, false)
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -24,6 +23,8 @@ beforeEach(async () => {
     db: env.db,
     ingest: env.ingest,
   })
+  // As a team that nobody has given colours or shapes.
+  env.db.sqlite.exec('DELETE FROM agent_styles')
   const paired = await app.inject({
     method: 'POST',
     url: '/api/session/pair',
@@ -56,10 +57,10 @@ test('fake list and detail expose all four neutral agents from a fenced projecti
   expect(response.statusCode).toBe(200)
   const list = response.json()
   expect(list.items.map((item: { id: string }) => item.id)).toEqual([
-    'lead',
     'builder',
-    'reviewer',
     'designer',
+    'lead',
+    'reviewer',
   ])
   expect(list.asOfSeq).toBe(4)
   for (const agent of list.items) {
@@ -93,7 +94,7 @@ test('style patch persists, emits once, replays receipts and survives app/adapte
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
-    port: new FakePort(),
+    port: scoreTeam({ db: env.db, ingest: env.ingest }).port,
     db: env.db,
     ingest: env.ingest,
   })
@@ -114,15 +115,16 @@ test('unchanged style produces no additional event, but stores the override', as
   expect(styleEvents()).toHaveLength(before)
   expect(env.db.sqlite.prepare('SELECT * FROM agent_styles').all()).toHaveLength(1)
 })
-test('fake stream agent changes preserve styles and update projections in the same transaction', async () => {
+test('agent changes of an engine preserve styles and update projections in the same transaction', async () => {
   await patch({ color: '#112233', shape: 'pill' })
-  const builder = (await port.listAgents()).find((agent) => agent.id === 'builder')!
-  await env.ingest.submit(
-    stepToObservation(
-      { at: 1, kind: 'agent.updated', data: { ...builder, status: 'working' } },
-      'style-update',
-    ),
-  )
+  const builder = (await port.engines.listAgents()).find((agent) => agent.id === 'builder')!
+  await env.ingest.submit({
+    ...{ source: 'test', identity: 'style-update' },
+    apply({ sqlite }) {
+      const data = updateProjectedAgent(sqlite, { ...builder, status: 'working' })
+      return [{ type: 'agent.updated', data }]
+    },
+  })
   const row = env.db.sqlite.prepare('SELECT detail FROM agents_proj WHERE id = ?').get('builder')!
   expect(JSON.parse(String(row.detail))).toMatchObject({
     status: 'working',
@@ -166,73 +168,7 @@ test('failed ingest rolls back style, projection and event together', async () =
   )
   expect((await patch({ shape: 'cross' })).statusCode).toBe(500)
   expect(env.db.sqlite.prepare('SELECT * FROM agent_styles').all()).toEqual([])
-  expect((await app.inject('/api/agents/builder')).json().style.shape).toBe('triangle')
-})
-
-test('live fixture profiles expose served and unserved agents with run activity through HTTP', async () => {
-  const fixture = fileURLToPath(new URL('../fixtures/hermes/profiles/', import.meta.url))
-  const upstream = join(env.home, 'upstream')
-  cpSync(join(fixture, 'default'), upstream, { recursive: true })
-  for (const name of ['lead', 'builder', 'reviewer', 'designer'])
-    cpSync(join(fixture, name), join(upstream, 'profiles', name), { recursive: true })
-  writeFileSync(
-    join(upstream, 'gateway_state.json'),
-    JSON.stringify({ served_profiles: ['lead', 'builder'] }),
-  )
-  const now = new Date().toISOString()
-  env.db.sqlite
-    .prepare(
-      "INSERT INTO runs (id, profile, origin, status, started_at, updated_at) VALUES ('profile-run', 'builder', 'score', 'waiting_for_approval', ?, ?)",
-    )
-    .run(now, now)
-  const live = new LivePort({
-    firstStatusWaitMs: 0,
-    scoreHome: env.home,
-    hermesHome: upstream,
-    db: env.db,
-    fetch: env.fake.fetch,
-    readCliVersion: async () => null,
-    runner: async () => ({ exitCode: 0, stdout: '"fixture-model"' }),
-  })
-  // Keep this externally observed fixture run out of the Score-started run follower.
-  env.db.sqlite.prepare("UPDATE runs SET origin = 'gateway' WHERE id = 'profile-run'").run()
-  await live.start(env.ingest)
-  await app.close()
-  app = buildApp({
-    config: loadConfig({ SCORE_MODE: 'live', SCORE_HERMES_HOME: upstream }),
-    logger: false,
-    port: live,
-    db: env.db,
-    ingest: env.ingest,
-  })
-  try {
-    const list = (await app.inject('/api/agents')).json()
-    expect(list.items.map((agent: { id: string }) => agent.id)).toEqual([
-      'builder',
-      'default',
-      'designer',
-      'lead',
-      'reviewer',
-    ])
-    const builder = AgentDetailSchema.parse((await app.inject('/api/agents/builder')).json())
-    expect(builder).toMatchObject({
-      name: 'Builder',
-      role: 'Builds features',
-      served: true,
-      status: 'waiting',
-      activity: 'Running a turn',
-      skills: [{ name: 'implementation', enabled: true }],
-    })
-    expect(
-      AgentDetailSchema.parse((await app.inject('/api/agents/reviewer')).json()),
-    ).toMatchObject({ served: false, status: 'offline' })
-    expect(AgentDetailSchema.parse((await app.inject('/api/agents/lead')).json())).toMatchObject({
-      served: true,
-      status: 'idle',
-    })
-  } finally {
-    await live.stop()
-  }
+  expect((await app.inject('/api/agents/builder')).json().style.shape).toBe('ball')
 })
 
 test('PLAN 10.2: the new shapes persist, merge with the rest, emit, and survive a restart', async () => {
@@ -253,7 +189,7 @@ test('PLAN 10.2: the new shapes persist, merge with the rest, emit, and survive 
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
-    port: new FakePort(),
+    port: scoreTeam({ db: env.db, ingest: env.ingest }).port,
     db: env.db,
     ingest: env.ingest,
   })

@@ -7,15 +7,16 @@ import { StreamEventSchema, ThemeDetailSchema, type StreamEvent } from '@score/c
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { multipart } from '../media-fixtures.ts'
 import { PNG, WOFF2, manifestJson, zipOf } from './helpers.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 export let dir: string
 export let db: ScoreDb
 export let ingest: Ingest
-export let port: FakePort
+export let port: EnginePort
 export let app: ReturnType<typeof buildApp>
 export let headers: { 'x-score-client': string; cookie: string }
 export let events: StreamEvent[]
@@ -26,7 +27,7 @@ export function setupThemeRoutes() {
     db = openDatabase(join(dir, 'score.db'))
     migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
     ingest = createIngest(db)
-    port = new FakePort(1, { db }, false)
+    port = scoreTeam({ db, ingest }).port
     await port.start(ingest)
     events = []
     ingest.onCommitted((batch) => {

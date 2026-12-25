@@ -5,19 +5,20 @@ import { reconcileAgents } from '../../src/domain/agents.ts'
 import { computeJourney } from '../../src/domain/journey.ts'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
 
 let env: ReturnType<typeof setup>
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 const now = Date.parse('2026-03-10T10:00:00Z')
 
 beforeEach(async () => {
   env = setup()
-  port = new FakePort(1, { db: env.db }, false, undefined, true)
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
   await port.start(env.ingest)
-  await reconcileAgents(env.ingest, await port.listAgentDetails())
+  await reconcileAgents(env.ingest, await port.engines.listAgentDetails())
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,

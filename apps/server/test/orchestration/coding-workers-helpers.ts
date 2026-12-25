@@ -1,5 +1,5 @@
 import { afterEach, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import type { WorkerHarness } from '../helpers/worker-harness.ts'
 
 export const oneStep = (instruction = '[fixture:basic] write hello') =>

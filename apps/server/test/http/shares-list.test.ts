@@ -41,7 +41,7 @@ test('lists shares with room, dates and views; the room list shows active ones o
     roomChanged: false,
   })
   expect(list.find((item: { id: string }) => item.id === b.id)).toMatchObject({ views: 0 })
-  scheduler.advance(2 * DAY)
+  await scheduler.advance(2 * DAY)
   const after = (await app.inject({ url: '/api/shares', headers })).json().items
   expect(after.find((item: { id: string }) => item.id === a.id).status).toBe('expired')
   const forRoom = (await app.inject({ url: `/api/rooms/${r.id}/shares`, headers })).json().items
@@ -59,7 +59,7 @@ test('a share is marked when a message of its room was deleted after the snapsho
   const flag = async () =>
     (await app.inject({ url: '/api/shares', headers })).json().items[0].roomChanged
   expect(await flag()).toBe(false)
-  scheduler.advance(1000)
+  await scheduler.advance(1000)
   expect(
     (
       await app.inject({

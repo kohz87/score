@@ -6,7 +6,7 @@ import { plannedQueries, readCapture } from '../../../src/hermes/live/kanban-att
 import { applyCapture } from '../../../src/hermes/live/kanban-attempts/writer.ts'
 import { closeReadOnly, openReadOnly } from '../../../src/hermes/live/sqlite.ts'
 import type { Capture } from '../../../src/hermes/live/kanban-attempts/types.ts'
-import { createHarness, type Harness } from '../../fixtures/kanban/harness.ts'
+import { createHarness, type Harness } from './kanban-harness.ts'
 
 let h: Harness
 beforeEach(() => {

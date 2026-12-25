@@ -14,15 +14,18 @@ import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { compactingSessions, rewindingRooms } from '../../src/domain/room-rewinding.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
-import type { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { madeUpSessions, type MadeUpSessions } from '../helpers/made-up-sessions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: HermesPort
+let port: EnginePort
+let engine: ScoreEngine
+let made: MadeUpSessions
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -34,10 +37,7 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  ;({ port, engine } = scoreTeam({ db, ingest, scheduler }))
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -59,7 +59,8 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'room-delete-run' })
+  made = madeUpSessions(engine)
+  vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'room-delete-run' })
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -71,7 +72,6 @@ afterEach(async () => {
   db.close()
   rmSync(dir, { recursive: true, force: true })
 })
-const fake = () => port as unknown as FakePort
 const send = (method: 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object, key?: string) =>
   app.inject({
     method,
@@ -205,7 +205,7 @@ test('delete removes briefs started in the room and releases attachment media on
 test('compact: 202 now, session.compacted later with Hermes sizes; turns wait meanwhile', async () => {
   const room = await createRoom()
   const sessionId = `score-${room.id}-builder`
-  fake().compactDelayMs = 20
+  made.compactDelayMs = 20
   const accepted = await send('POST', `/api/agents/builder/sessions/${sessionId}/compact`, {
     keepRecent: 3,
   })
@@ -230,7 +230,7 @@ test('compact: 202 now, session.compacted later with Hermes sizes; turns wait me
     after: { messages: 14, tokens: 9000 },
     memoryNote: null,
   })
-  expect(fake().compactions).toEqual([{ agentId: 'builder', sessionId, keepRecent: 3 }])
+  expect(made.compactions).toEqual([{ agentId: 'builder', sessionId, keepRecent: 3 }])
   expect(compactingSessions.size).toBe(0)
 })
 
@@ -255,7 +255,7 @@ test('a failed compaction reports its reason; a second compaction finds nothing 
   const room = await createRoom()
   const sessionId = `score-${room.id}-builder`
   const url = `/api/agents/builder/sessions/${sessionId}/compact`
-  fake().compactFailures.set('builder', 'bridge_unavailable')
+  made.compactFailures.set('builder', 'bridge_unavailable')
   expect((await send('POST', url, {})).statusCode).toBe(202)
   await vi.waitFor(() => expect(events('session.compacted')).toHaveLength(1))
   expect(events('session.compacted')[0]!.data).toMatchObject({
@@ -263,7 +263,7 @@ test('a failed compaction reports its reason; a second compaction finds nothing 
     reason: 'bridge_unavailable',
     before: null,
   })
-  fake().compactFailures.clear()
+  made.compactFailures.clear()
   expect((await send('POST', url, {})).statusCode).toBe(202)
   await vi.waitFor(() => expect(events('session.compacted')).toHaveLength(2))
   expect((await send('POST', url, {})).statusCode).toBe(202)
@@ -286,26 +286,20 @@ test('session context: Hermes breakdown when the bridge answers, the totals othe
   const full = await read()
   expect(full.parts?.map((part) => part.kind)).toContain('conversation')
   expect(full).toMatchObject({ window: 128000, used: 54000, autoCompactAt: 64000, compactions: 0 })
-  fake().compactDelayMs = 0
+  made.compactDelayMs = 0
   await send('POST', `/api/agents/builder/sessions/${sessionId}/compact`, {})
   await vi.waitFor(() => expect(events('session.compacted')).toHaveLength(1))
   const after = await read()
   expect(after.used).toBe(9000)
   expect(after.compactions).toBe(1)
-  const process_ = process.env.SCORE_FAKE_NO_BREAKDOWN
-  process.env.SCORE_FAKE_NO_BREAKDOWN = '1'
-  try {
-    await send('PATCH', `/api/rooms/${room.id}`, { pinned: true })
-    // The cache is keyed to the turns and compactions seen: drop it through a finished turn.
-    await ask(room.id)
-    finishRuns()
-    const fallback = await read()
-    expect(fallback.parts).toBeNull()
-    expect(fallback.source).toBeNull()
-  } finally {
-    if (process_ === undefined) delete process.env.SCORE_FAKE_NO_BREAKDOWN
-    else process.env.SCORE_FAKE_NO_BREAKDOWN = process_
-  }
+  made.noBreakdown = true
+  await send('PATCH', `/api/rooms/${room.id}`, { pinned: true })
+  // The cache is keyed to the turns and compactions seen: drop it through a finished turn.
+  await ask(room.id)
+  finishRuns()
+  const fallback = await read()
+  expect(fallback.parts).toBeNull()
+  expect(fallback.source).toBeNull()
   expect(
     (await app.inject({ method: 'GET', url: '/api/agents/builder/sessions/zzz/context' }))
       .statusCode,
@@ -322,7 +316,7 @@ test('an imported room that continues a Hermes session compacts that session', a
   const url = (session: string) => `/api/agents/builder/sessions/${session}/compact`
   expect((await send('POST', url(`score-${room.id}-builder`), {})).statusCode).toBe(202)
   await vi.waitFor(() => expect(events('session.compacted')).toHaveLength(1))
-  expect(fake().compactions).toEqual([{ agentId: 'builder', sessionId: 'hermes-original' }])
+  expect(made.compactions).toEqual([{ agentId: 'builder', sessionId: 'hermes-original' }])
   // The event names the id the client asked about.
   expect(events('session.compacted')[0]!.data).toMatchObject({
     sessionId: `score-${room.id}-builder`,

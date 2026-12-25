@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { z } from 'zod'
 import { migrate, openDatabase } from '../../../src/db/index.ts'
 import { LiveTasks } from '../../../src/hermes/live/tasks.ts'
-import { createHarness, MIGRATIONS, type Harness } from '../../fixtures/kanban/harness.ts'
+import { createHarness, MIGRATIONS, type Harness } from './kanban-harness.ts'
 import { createFixtureHome } from '../../fixtures/hermes/sqlite-fixture.ts'
 
 let h: Harness

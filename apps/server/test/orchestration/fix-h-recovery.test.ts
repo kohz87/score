@@ -4,9 +4,9 @@ import { expect, test } from 'vitest'
 import { migrate, openDatabase } from '../../src/db/index.ts'
 import { readOrch } from '../../src/domain/orchestration/store.ts'
 import { summaryOf } from '../../src/domain/orchestration/views.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { runDraft } from '../../src/domain/engine/run-records.ts'
-import { runRecoveredObservation } from '../../src/hermes/live/translate.ts'
+import { recoverText } from '../helpers/recovered-text.ts'
 import { detail, startHarness, status } from './fix-h-helpers.ts'
 import { attemptOf } from './harness.ts'
 import { migrationsDir, tempDir } from './harness-db.ts'
@@ -26,12 +26,7 @@ test('fix-h 1: a run recovered from session text (404 + matching reply) shows it
   await h.until(() => attemptOf(h, id, 'step', 's1').some((a) => a.state === 'running'))
   const attempt = attemptOf(h, id, 'step', 's1')[0]!
   // Hermes forgot the run; the live follower found a matching assistant reply in the session history.
-  await h.ingest.submit(
-    runRecoveredObservation(
-      { profile: 'builder', runId: attempt.runId!, credentialGeneration: 1 },
-      'Recovered answer text',
-    ),
-  )
+  await recoverText(h.ingest, attempt.runId!, 'Recovered answer text')
   expect(
     h.rows<{ status: string; terminal_source: string }>(
       'SELECT status, terminal_source FROM runs WHERE id = ?',

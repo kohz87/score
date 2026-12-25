@@ -6,6 +6,7 @@ import { loadConfig } from '../../src/config.ts'
 import { enginePort } from '../../src/engines/registry.ts'
 import { wfHarness, type Harness } from '../workflows/wf-harness.ts'
 import { NOW } from './engines-helpers.ts'
+import { hermesTeam } from './hermes-beside.ts'
 import { scoreStub } from './score-stub.ts'
 import { scoreCanNothing } from './score-can.ts'
 
@@ -20,7 +21,7 @@ let stub: Awaited<ReturnType<typeof scoreStub>>
 let roomId: string
 
 beforeEach(async () => {
-  h = await wfHarness()
+  h = await wfHarness({ team: hermesTeam })
   stub = await scoreStub(h, ['score-a'])
   app = awaitTurns(
     buildApp({
