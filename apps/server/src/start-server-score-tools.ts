@@ -66,7 +66,7 @@ import {
 /** What the server makes after the engine: the tools of rooms, tasks, notes, boards and apps use them. */
 export type LaterParts = Pick<
   HandlerDeps,
-  'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps'
+  'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps' | 'phone'
 > & { vault?: KnowledgeVault }
 
 export interface PersonBox extends Pick<ScoreSandboxes, 'stopCommand'> {
@@ -82,8 +82,8 @@ export interface ScoreTools {
   engineTools(this: void, hooks: WaitHooks): EngineTools
   /** For every prompt. */
   memory: ReadMemory
-  /** Before the first turn. */
-  connect(parts: LaterParts): void
+  /** Before the first turn. In more than one go, as the parts are made. */
+  connect(this: void, parts: Partial<LaterParts>): void
   /** Only what a route may ask. */
   sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
   /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */

@@ -16,6 +16,14 @@ import { nameIn } from './hand-off-words.ts'
 import { StepRunView } from './StepRun.tsx'
 import { stepRuns } from './step-model.ts'
 
+/** What an agent also wrote to the person's phone (decision 231). Nothing leaves without this beside it. */
+const TO_TELEGRAM = {
+  waits: 'Waits for Telegram',
+  sent: 'Sent to Telegram',
+  ended: 'Not sent to Telegram',
+  unknown: 'May not have reached Telegram',
+} as const
+
 /** The runs of a reply by the part each begins with. PLAN 8.7: a sub-agent's calls are drawn inside its Agent card. */
 function workOf(message: Message) {
   const { parts } = message
@@ -95,6 +103,9 @@ export function MessageItem({
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   // Quiet figures under a finished agent reply; nothing while it is still being written.
   const speed = !you && !message.streaming ? speedLine(message.speed) : null
+  const toTelegram = message.parts.flatMap(
+    (part) => (part.kind === 'text' && part.toTelegram) || [],
+  )[0]
   const drawPart = (index: number) => {
     const part = message.parts[index]!
     return (
@@ -136,8 +147,15 @@ export function MessageItem({
           {/* The server sets it on what came from there, and an agent's own text never has it. */}
           {author.kind === 'you' &&
             message.parts.some((part) => part.kind === 'text' && part.via === 'telegram') && (
-              <span className="chat-from-telegram">Telegram</span>
+              <span className="chat-from-telegram">
+                {message.parts.some((part) => part.kind === 'text' && part.lostReply)
+                  ? 'Telegram · answers a message Score no longer knows, so it came here'
+                  : 'Telegram'}
+              </span>
             )}
+          {author.kind === 'agent' && toTelegram && (
+            <span className="chat-to-telegram">{TO_TELEGRAM[toTelegram]}</span>
+          )}
           {speed && (
             <span className="chat-speed" title={speed}>
               {speed}

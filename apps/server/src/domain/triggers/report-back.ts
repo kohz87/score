@@ -204,7 +204,9 @@ export function startReportBack(sqlite: DatabaseSync, jobId: string, now: string
   const summary = (
     sqlite
       .prepare(
-        "SELECT parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0 ORDER BY created_at DESC, id DESC LIMIT 1",
+        // What it wrote to the person's phone on the way (decision 231) is not its result.
+        `SELECT parts FROM messages WHERE job_id = ? AND author_kind = 'agent' AND deleted_at IS NULL AND streaming = 0
+           AND instr(parts, '"toTelegram"') = 0 ORDER BY created_at DESC, id DESC LIMIT 1`,
       )
       .get(jobId) as { parts: string } | undefined
   )?.parts

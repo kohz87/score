@@ -460,11 +460,27 @@ You need a bot of your own:
 Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
-files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`
+files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
+After 30 days (14 for a message of your own) Score no longer knows where it came from: your reply then goes to your usual chat, which says so, and
+a line in Telegram names that chat. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
 `/stop @name` does it for that agent; when nothing runs in your chat, `/stop` says where work goes on.
+
+An agent can also write to you there when you ask for it in Score: *“Tell me on Telegram when it is done.”* Use the word
+Telegram; it also works in a task or in something that repeats. Your main agent may do it from the start, also when you didn't use the word. For another agent,
+tick its name under **Agents may write to me** on the card; the switch there ends it for all. The message says which agent and
+chat it is from, and also stands in that chat, marked **Sent to Telegram**. Reply to it in Telegram and your words go to that agent.
+Up to 10 come in an hour and 30 in a day. Deleting the message or its chat in Score also ends it when it still waits.
+
+Only words you typed yourself count as asking. A suggestion you only pressed, text a page put in the box for you, quoted lines, and words
+of agents, apps and files don't. For a task or repeating job from before this version, or one copied from Hermes, type the wish once more.
+
+To say no, write it in a sentence with the word Telegram: *“Don't use Telegram for this.”* It holds for every agent in that work, your main
+agent too, until you ask again there. What you wrote last counts. Score understands this in English only, and when unsure it takes it as a no:
+in *“Tell me on Telegram, but don't hurry”* it sees a refusal. In another language, untick the agent or turn the switch off.
+
 Score can't read voice messages, videos and stickers yet: with or without words under them, they start nothing and a line says so.
-A file with something in it that looks like a key stays in Score. Changing a message in Telegram changes nothing in
+A file with something in it, or in its name, that looks like a key stays in Score. Changing a message in Telegram changes nothing in
 Score. What you forward, and every file, counts as words of others: an agent works on it only together with words of your own.
 
 Nobody but you gets an answer from the bot, and groups are not read. Telegram only says that something waits for you, unless

@@ -38,9 +38,14 @@ const RowSchema = z
     origin: z.string(),
     body: z.string(),
     tries: z.number(),
+    tell_id: z.string().nullable(),
+    begun_at: z.string().nullable(),
+    created_at: z.string(),
   })
   .transform((row) => ({
-    ...{ n: row.n, origin: row.origin, tries: row.tries },
+    ...{ n: row.n, origin: row.origin, tries: row.tries, createdAt: row.created_at },
+    /** An agent wrote it to the person: it goes at most once (`tells.ts`). `begun`: Telegram was asked already. */
+    ...{ tellId: row.tell_id, begun: row.begun_at !== null },
     body: BodySchema.parse(JSON.parse(row.body)),
   }))
 export type OutRow = z.infer<typeof RowSchema>
@@ -59,6 +64,7 @@ export function putOutbox(
     place,
     urgent = false,
     after = null,
+    tellId = null,
   }: {
     origin: string
     body: OutBody
@@ -67,17 +73,18 @@ export function putOutbox(
     urgent?: boolean
     /** Of a file: the message it goes after. */
     after?: number | null
+    tellId?: string | null
   },
   now: string,
 ): number | null {
   const row = sqlite
     .prepare(
-      `INSERT INTO telegram_outbox (origin, kind, body, room_id, job_id, urgent, after, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (origin) DO NOTHING RETURNING n`,
+      `INSERT INTO telegram_outbox (origin, kind, body, room_id, job_id, urgent, after, tell_id, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (origin) DO NOTHING RETURNING n`,
     )
     .get(
       ...[origin, body.kind, JSON.stringify(body), place?.roomId ?? null, place?.jobId ?? null],
-      ...[urgent ? 1 : 0, after, now],
+      ...[urgent ? 1 : 0, after, tellId, now],
     )
   return row === undefined ? null : z.object({ n: z.number() }).parse(row).n
 }
@@ -149,6 +156,13 @@ export function placeOfReply(sqlite: DatabaseSync, telegramId: number): Place | 
     .parse(row)
   return place ? { roomId: place.room_id, jobId: place.job_id } : null
 }
+/** Whether a message there is one that Score no longer remembers; one that belongs to no chat is still known. */
+export const forgot = (sqlite: DatabaseSync, telegramId: number): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM telegram_outbox WHERE telegram_id = ?1 UNION ALL SELECT 1 FROM telegram_asked WHERE telegram_id = ?1 LIMIT 1`,
+    )
+    .get(telegramId) === undefined
 
 const ButtonSchema = z
   .object({

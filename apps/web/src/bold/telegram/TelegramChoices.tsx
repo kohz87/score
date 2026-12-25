@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { settingProblem } from '../setting-problem.ts'
 import { TelegramAsk } from './TelegramAsk.tsx'
+import { TelegramWriters } from './TelegramWriters.tsx'
 import { putApprovals, useTelegramActions } from './telegram-queries.ts'
 
 const SENDS: Record<TelegramSend, string> = {
@@ -76,6 +77,7 @@ export function TelegramChoices({ setting }: { setting: TelegramSetting }) {
       {choose.isError && (
         <p role="alert">{settingProblem(choose.error, 'This chat is gone.').text}</p>
       )}
+      <TelegramWriters setting={setting} />
       <ApprovalsSwitch on={setting.approvals} />
     </>
   )

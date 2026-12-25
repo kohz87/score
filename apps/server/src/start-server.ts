@@ -368,7 +368,7 @@ export async function startServer(
           db: database,
           access: new McpAccessStore(database),
           ingest,
-          ...parts,
+          ...{ ...parts, ...(app.tellPhone ? { phone: app.tellPhone } : {}) },
         },
       )
       lifecycle.bridgeApp = bridgeApp

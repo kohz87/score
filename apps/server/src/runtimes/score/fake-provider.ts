@@ -3,7 +3,7 @@ import { appReply } from './fake-app-words.ts'
 import { boardReply } from './fake-board-words.ts'
 import { browserReply } from './fake-browser-words.ts'
 import { FAKE_CODE, FAKE_PAGE } from './fake-page.ts'
-import { homeReply } from './fake-home-words.ts'
+import { homeReply, tellReply } from './fake-home-words.ts'
 import { lookReply } from './fake-look-words.ts'
 import { taskReply } from './fake-task-tools.ts'
 import { madeUpSearch } from './fake-search.ts'
@@ -167,6 +167,7 @@ function replyTo(request: ModelRequest, n: number): FakeStep[] {
     lookReply(input, request) ??
     appReply(input, request) ??
     homeReply(input, request) ??
+    tellReply(input, request) ??
     taskReply(input, request) ??
     browserReply(input, request) ??
     boardReply(input, request) ??

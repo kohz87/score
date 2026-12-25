@@ -65,6 +65,14 @@ test('report-back is a constrained lead turn, reported back only on a matching t
        FROM jobs WHERE id = ?`,
     )
     .run(new Date(now + 1000).toISOString(), new Date(now + 1000).toISOString(), answer.jobId)
+  // What it wrote to the person's phone after that (decision 231) isn't the result.
+  db.sqlite
+    .prepare(
+      `INSERT INTO messages (id, room_id, job_id, author_kind, author_agent_id, "to", parts, refs, streaming, created_at, updated_at)
+       SELECT 'lead-told', room_id, id, 'agent', 'lead', '[]', '[{"kind":"text","text":"Look at it","toTelegram":"sent"}]', '[]', 0, ?1, ?1
+       FROM jobs WHERE id = ?2`,
+    )
+    .run(new Date(now + 1500).toISOString(), answer.jobId)
   now += 2000
   expect(
     (await app.inject({ method: 'POST', url: `/api/jobs/${answer.jobId}/report-back`, headers }))
