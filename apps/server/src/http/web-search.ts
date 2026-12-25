@@ -5,16 +5,20 @@ import {
   SearxngTestSchema,
   WebSearchChoiceSchema,
   WebSearchSettingSchema,
+  type ChatgptSearchState,
   type SearxngTest,
   type WebSearchChoice,
+  type WebSearchServiceId,
   type WebSearchSetting,
 } from '@score/contract'
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
+import { setTimeout as wait } from 'node:timers/promises'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { listProviderRows } from '../domain/model-providers.ts'
 import { serviceFeeWords } from '../domain/prices/search-fee.ts'
+import type { ProgramSearch } from '../domain/web-search/program.ts'
 import type { SearchModels } from '../domain/web-search/models.ts'
 import {
   forgetService,
@@ -45,6 +49,16 @@ const LIST_TIMEOUT_MS = 5_000
 /** A search as harmless as any: the person's SearXNG asks other search engines for it. */
 const TEST_WORD = 'weather'
 const ROOT = '/api/settings/web-search'
+/** How long the page waits to hear whether Codex can search. */
+const STATE_TIMEOUT_MS = 5_000
+const MISSING: Readonly<Record<Exclude<ChatgptSearchState, 'ready'>, string>> = {
+  not_installed: 'Codex isn’t installed on this computer.',
+  too_old: 'This version of Codex is too old to search for Score. Update it first.',
+  cant_limit: 'This version of Codex can’t be limited to searching.',
+  signed_out: 'Sign in to Codex with ChatGPT first.',
+  other_sign_in: 'Codex is signed in, but not with ChatGPT. Sign in with ChatGPT first.',
+  unknown: 'Codex didn’t say whether it is signed in. Try again.',
+}
 
 /** The setting "Web search": what searches for Score's own agents, a connection or a service, and what the services need. */
 export function registerWebSearchRoutes(
@@ -54,10 +68,11 @@ export function registerWebSearchRoutes(
     hasKey: HasKey
     models: SearchModels
     serviceFor: SearchServiceFor
+    program: ProgramSearch
     clock?: (() => number) | undefined
   },
 ): void {
-  const { db, keys, hasKey, models, serviceFor, clock = Date.now } = deps
+  const { db, keys, hasKey, models, serviceFor, program, clock = Date.now } = deps
   const door = keyDoor(deps)
   const now = () => new Date(clock()).toISOString()
   const onRequest = async (_: FastifyRequest, reply: FastifyReply) => {
@@ -71,8 +86,8 @@ export function registerWebSearchRoutes(
     onSend: receipts.onSend,
   }
 
-  const services = (sqlite: DatabaseSync): WebSearchSetting['services'] => {
-    const known = (service: 'tavily' | 'searxng') => ({
+  const services = (sqlite: DatabaseSync): Omit<WebSearchSetting['services'], 'chatgpt'> => {
+    const known = (service: WebSearchServiceId) => ({
       ...{ label: SERVICE_LABELS[service], cost: serviceFeeWords(service) },
     })
     const tavily = serviceRow(sqlite, 'tavily')?.key
@@ -86,7 +101,11 @@ export function registerWebSearchRoutes(
       },
     }
   }
+  /** The page isn't held up by a program that doesn't answer. */
+  const programState = (fresh = false): Promise<ChatgptSearchState> =>
+    Promise.race([program.state(fresh), wait(STATE_TIMEOUT_MS, 'unknown' as const, { ref: false })])
   const setting = async (): Promise<WebSearchSetting> => {
+    const state = await programState()
     const { choice, now, rows, has } = db.read((sqlite) => ({
       choice: readChoice(sqlite),
       now: searchNow(sqlite, hasKey),
@@ -94,7 +113,7 @@ export function registerWebSearchRoutes(
       has: services(sqlite),
     }))
     const model = async () => {
-      if (!now.on || now.by === 'service') return null
+      if (!now.on || now.by !== 'model') return null
       if (now.model !== null) return now.model
       try {
         return (await models.inOrder(now.row, AbortSignal.timeout(LIST_TIMEOUT_MS)))[0] ?? null
@@ -104,10 +123,13 @@ export function registerWebSearchRoutes(
     }
     return WebSearchSettingSchema.parse({
       choice,
-      now: now.on ? whoSearches(now) : null,
+      now: now.on && (now.by !== 'program' || state === 'ready') ? whoSearches(now) : null,
       model: await model(),
       connections: rows.map(connectionOf),
-      services: has,
+      services: {
+        ...has,
+        chatgpt: { label: SERVICE_LABELS.chatgpt, cost: serviceFeeWords('chatgpt'), state },
+      },
     })
   }
 
@@ -121,7 +143,11 @@ export function registerWebSearchRoutes(
         'provider_missing',
         'Choose a connection to Anthropic or OpenAI that has a key.',
       )
-    if (choice.use === 'service' && !usableService(sqlite, hasKey, choice.service))
+    if (
+      choice.use === 'service' &&
+      choice.service !== 'chatgpt' &&
+      !usableService(sqlite, hasKey, choice.service)
+    )
       throw new HttpError(
         422,
         'service_missing',
@@ -134,6 +160,10 @@ export function registerWebSearchRoutes(
   app.get(ROOT, { onRequest }, setting)
   app.put(ROOT, mutation, async (request) => {
     const choice = WebSearchChoiceSchema.parse(request.body)
+    if (choice.use === 'service' && choice.service === 'chatgpt') {
+      const state = await programState(true)
+      if (state !== 'ready') throw new HttpError(422, 'service_missing', MISSING[state])
+    }
     db.tx((sqlite) => {
       assertUsable(sqlite, choice)
       writeChoice(sqlite, choice)

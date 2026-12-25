@@ -5,10 +5,12 @@ import type { ProviderKeyRow } from '../../auth/provider-keys.ts'
 import { TAVILY_ADDRESS } from '../../runtimes/score/search-services/tavily.ts'
 
 // The search services of the person's own (RT.R3-14), and the only SQL on `search_services`. A row is there only while the
-// person gave what the service needs: Tavily a key, SearXNG an address.
+// person gave what the service needs: Tavily a key, SearXNG an address. Codex (RT.R3-30) has none: it keeps its own sign-in.
 
+/** The services that Score asks over the network itself. */
+export type SearchServiceId = Exclude<WebSearchServiceId, 'chatgpt'>
 export interface SearchServiceRow {
-  service: WebSearchServiceId
+  service: SearchServiceId
   label: string
   /** Without a slash at the end. */
   baseUrl: string
@@ -21,7 +23,14 @@ export interface SearchServiceRow {
 export const SERVICE_LABELS: Readonly<Record<WebSearchServiceId, string>> = {
   tavily: 'Tavily',
   searxng: 'SearXNG on your own server',
+  chatgpt: 'Codex (your ChatGPT plan)',
 }
+/** Where the words go when Codex searches. A yes for a session covers this and nothing else. */
+export const CHATGPT_ROW = {
+  service: 'chatgpt',
+  label: SERVICE_LABELS.chatgpt,
+  origin: 'https://chatgpt.com',
+} as const
 const TAVILY_ORIGIN = new URL(TAVILY_ADDRESS).origin
 /** What its key is sealed for. No connection can have this id: a colon isn't allowed in one. */
 export const TAVILY_KEY_AT = { id: 'web-search:tavily', origin: TAVILY_ORIGIN } as const
@@ -34,7 +43,7 @@ const Row = z.discriminatedUnion('id', [
 /** The service as it can be asked now, or null while the person hasn't given what it needs. */
 export function serviceRow(
   sqlite: DatabaseSync,
-  service: WebSearchServiceId,
+  service: SearchServiceId,
 ): SearchServiceRow | null {
   const found = sqlite.prepare('SELECT * FROM search_services WHERE id = ?').get(service)
   if (found === undefined) return null
@@ -66,6 +75,6 @@ export function saveSearxng(
 ): void {
   sqlite.prepare(PUT).run('searxng', null, address, Number(local), now)
 }
-export function forgetService(sqlite: DatabaseSync, service: WebSearchServiceId): void {
+export function forgetService(sqlite: DatabaseSync, service: SearchServiceId): void {
   sqlite.prepare('DELETE FROM search_services WHERE id = ?').run(service)
 }

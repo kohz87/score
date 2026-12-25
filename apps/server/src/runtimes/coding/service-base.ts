@@ -7,6 +7,7 @@ import { HttpError } from '../../errors.ts'
 import type { RootPolicy } from '../../workspace/policy.ts'
 import type { CliLocator } from './cli.ts'
 import { CodingPlaces } from './places.ts'
+import { CodexSearch } from './search/search.ts'
 import { CodingSignIn } from './sign-in.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { BackendStatus } from './unit-backend.ts'
@@ -29,6 +30,9 @@ export class CodingRuntimeBase {
   /** Whether each program is signed in, and Codex's sign-in with ChatGPT (RT.CX-1). */
   readonly signIn: CodingSignIn
 
+  /** Codex as a web search for Score's own agents (RT.R3-30). */
+  readonly search: CodexSearch
+
   constructor(protected readonly deps: CodingRuntimeDeps) {
     this.places = new CodingPlaces((runtime) =>
       isPersonalRuntime(runtime) ? PERSONAL_TURNS_AT_ONCE : null,
@@ -37,6 +41,8 @@ export class CodingRuntimeBase {
       locator: deps.locator,
       ...(deps.graceMs === undefined ? {} : { graceMs: deps.graceMs }),
     })
+    const { locator, home, frozen, graceMs } = deps
+    this.search = new CodexSearch({ locator, home, frozen, graceMs })
   }
 
   /** How coding runs are launched right now, with the capability check behind it (docs/API-CONTRACT.md §8). */

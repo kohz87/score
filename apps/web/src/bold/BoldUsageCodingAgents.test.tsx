@@ -106,6 +106,17 @@ test('by agent: what was billed and what was used stand apart, and no price is n
   ])
 })
 
+test('an agent that was billed and used a program without a price has one row (RT.R3-30)', () => {
+  const report = { ...codingReport(), codingAgents: { usd: null, rows: [{ ...row, usd: null }] } }
+  render(<SpendFigure report={report} agents={reportAgents} money={money} />)
+  const list = screen.getByRole('region', { name: 'By agent' })
+  const values = [...list.querySelectorAll('.usage-spend-value')].map((value) => value.textContent)
+  expect(values.filter((value) => value === '$2.00')).toHaveLength(1)
+  expect(values).not.toContain('no price')
+  render(<ByAgentTable report={report} agents={reportAgents} money={money} />)
+  expect(screen.getByRole('table', { name: 'Work by agent' }).textContent).not.toContain('no price')
+})
+
 test('by model: the same model billed and used has two rows', () => {
   render(
     <ModelSpendFigure

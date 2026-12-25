@@ -56,13 +56,19 @@ const through = () => screen.findByLabelText<HTMLSelectElement>('Search through'
 const pick = async (value: string) => fireEvent.change(await through(), { target: { value } })
 const type = (name: string, value: string) => fireEvent.change(field(name), { target: { value } })
 
-test('the list has the connections, the two services and Off, and says what works with what', async () => {
+test('the list has the connections, the services and Off, and says what works with what', async () => {
   open()
   expect([...(await through()).options].map(({ text }) => text)).toEqual([
-    ...['My anthropic', 'Tavily', 'SearXNG on your own server', 'Off'],
+    ...[
+      'My anthropic',
+      'Codex (your ChatGPT plan), not ready yet',
+      'Tavily',
+      'SearXNG on your own server',
+      'Off',
+    ],
   ])
   expect(
-    screen.getByText(/only with an API key: a ChatGPT or Claude plan isn’t enough/),
+    screen.getByText(/A ChatGPT plan searches through Codex; a Claude plan can’t/),
   ).toBeDefined()
   expect(screen.getByText(/agent on a local model can search/)).toBeDefined()
 })

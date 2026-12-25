@@ -1,4 +1,9 @@
-import type { KeyReader, ModelProvider, WebSearchServices } from '@score/contract'
+import type {
+  ChatgptSearchState,
+  KeyReader,
+  ModelProvider,
+  WebSearchServices,
+} from '@score/contract'
 import { screen } from '@testing-library/react'
 import { vi } from 'vitest'
 
@@ -25,12 +30,14 @@ export const reader = (agentId: string, over: Partial<KeyReader> = {}): KeyReade
 export const services = (
   tavily: Partial<WebSearchServices['tavily']> = {},
   searxng: Partial<WebSearchServices['searxng']> = {},
+  state: ChatgptSearchState = 'signed_out',
 ): WebSearchServices => ({
   tavily: { label: 'Tavily', cost: 'About 0.8 cents.', last4: null, keyLost: false, ...tavily },
   searxng: {
     ...{ label: 'SearXNG on your own server', cost: 'It is free.', address: null, local: false },
     ...searxng,
   },
+  chatgpt: { label: 'Codex (your ChatGPT plan)', cost: 'Uses your ChatGPT plan.', state },
 })
 export const refusal = (code: string, status = 409, details?: unknown, message = `(${code})`) =>
   Response.json({ error: { code, message, details } }, { status })

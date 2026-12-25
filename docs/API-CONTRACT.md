@@ -1765,6 +1765,8 @@ WorkspaceInfo.root the browser is showing>`; when present and not the agent's cu
   hold only above some length of a call can't be told from a run's total, so the plain price counts. `atMost`: the cached share or its
   price isn't known, and all of the input counts at the highest price it can have. Everything here is a gauge. It is in none of the
   `spend` fields, and no spending limit reads it: those go on counting `costUsd` of a run (the run's share of what Claude Code says its session cost).
+  A Score agent that searched the web through Codex (§24) has a row there too, with `runtime: 'codex'` and the runs in which it searched;
+  Codex doesn't say which model it was, so those tokens are in `noPrice`.
 
   **Apps (RT.U3).** What an app asked of a model belongs to no agent, so it has a row in `byApp`, never in `byAgent`, and isn't one of `totals.runs`.
   Its amounts and its questions without one are in `totals` (`spendUsd`, `spendUnknownRuns`, `spendOpenRuns`) and in the day of
@@ -3724,7 +3726,7 @@ after 12 hours at the latest. Where the command may run files that the agent can
 | Endpoint | Needs | Body | Answer |
 | --- | --- | --- | --- |
 | `GET /api/settings/web-search` | | | `WebSearchSetting` |
-| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key, `422 service_missing` for a service without its key or address |
+| `PUT /api/settings/web-search` | paired browser, Idempotency-Key | `WebSearchChoice` | `WebSearchSetting`; `422 provider_missing` for a connection that can't search or has no key, `422 service_missing` for a service without its key or address, or for `chatgpt` while its `state` isn't `ready` |
 | `PUT /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23) | `WebSearchSetting`; refusals as for a provider's key (§23) |
 | `DELETE /api/settings/web-search/tavily/key` | paired browser, Idempotency-Key, security password | `{ password }` | `WebSearchSetting` |
 | `PUT /api/settings/web-search/searxng` | paired browser, Idempotency-Key | `PutSearxngRequest` `{ address, local }` | `WebSearchSetting`; `422 bad_address` by the rules of a provider's `baseUrl`: http, and the person's own network, only with `local` |
@@ -3734,7 +3736,14 @@ after 12 hours at the latest. Where the command may run files that the agent can
 - **Search services** (RT.R3-14): `tavily` (a key of the person's own) and `searxng` (their own server, free). `{ use: 'service', service }`
   chooses one; `auto` never does, and a key or an address alone turns nothing on. No model is asked: `model` is null, and
   the agent gets the pages with a short piece of each. Only `query` is sent, so the card and the step don't show `need`.
-- `WebSearchSetting.services` `{ tavily: { label, cost, last4, keyLost }, searxng: { label, cost, address, local } }`. No answer holds
+- **Codex** (RT.R3-30): the service `chatgpt` is the Codex on this computer, signed in with ChatGPT, for agents on any model.
+  Score starts it for one search, tells it `query` alone (Codex adds its empty folder, the date and
+  the time zone) and switches off the shell and all else that can be. The agent gets its summary, with the numbers
+  of the pages it names, and the pages. `services.chatgpt` is `{ label, cost, state }`; `state` is `ready`, `not_installed`, `too_old`
+  (before 0.170.0), `cant_limit` (this version doesn't know all that Score limits it with), `signed_out`, `other_sign_in` (with a key,
+  which would cost money) or `unknown`. While it is chosen and not `ready`, `now` is null and a search ends with a sentence that says
+  what to do; no other service takes over. At most two such searches run at once in the whole of Score, each for 90 seconds at most.
+- `WebSearchSetting.services` `{ tavily: { label, cost, last4, keyLost }, searxng: { label, cost, address, local }, chatgpt }`. No answer holds
   the key. `keyLost`: it can't be opened any more. While `now` is a service, its `id` is the service's name.
 - `SearxngTest.result`: `works`, `no_answer`, `json_off` (its settings don't allow JSON), `not_searxng`, `moved` (a redirect, which isn't
   followed), `sign_in`, `busy` (it limits searches) or `trouble` (an error of its own).
@@ -3749,6 +3758,7 @@ after 12 hours at the latest. Where the command may run files that the agent can
 - A search is a call of the run: its cost (tokens and the provider's fee) counts in the run, in Reports and against the
   spending limit, which is asked before each request. A fee that isn't known makes the cost `unknown`. A search of Tavily counts the
   credits it names at their price; one of SearXNG costs 0, also when it fails. In Reports' `byModel` a service has its own name.
+  One through Codex is no call of the run and never money: its tokens are in Reports' `codingAgents`, under the agent that searched.
 - `WebSource` `{ url, title, age }`: `url` is http or https and never holds a name, a password or a key; at most 12 on a `tool` part.
   Clients show them as links; the providers' terms ask for it.
 

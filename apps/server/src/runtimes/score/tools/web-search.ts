@@ -1,5 +1,6 @@
 import type { ScoreDb } from '../../../db/index.ts'
 import type { SearchModels } from '../../../domain/web-search/models.ts'
+import type { ProgramSearch } from '../../../domain/web-search/program.ts'
 import type { SearchNow } from '../../../domain/web-search/setting.ts'
 import { redactKeys } from '../../../redact-keys.ts'
 import { goesThere } from '../gate-facts.ts'
@@ -19,10 +20,11 @@ import {
 } from '../types.ts'
 import { take } from './allowed.ts'
 import { SEARCH_CALLS_A_TURN, SEARCHES_A_CALL, WEB_SEARCH_TIMEOUT_MS } from './limits.ts'
+import { searchThroughProgram } from './program-search.ts'
 import { searchService } from './service-search.ts'
 import type { ToolResult, ToolRunner } from './types.ts'
 
-// `web_search` (RT.R3-13): a question to a provider that searches, or words to a search service (`service-search.ts`), asked by
+// `web_search` (RT.R3-13): a question to a provider that searches, words to a search service (`service-search.ts`) or to Codex (`program-search.ts`), asked by
 // Score itself and never within the agent's own conversation, so an agent on any model can use it. Each request is a paid call of the run: its row is stored before it is
 // sent, under the same spending limits, and settled when it ends.
 
@@ -69,6 +71,7 @@ export interface WebSearchParts {
   provider: ProviderFor
   models: SearchModels
   serviceFor: SearchServiceFor
+  program: ProgramSearch
   /** What a search goes through at this moment. */
   now(this: void): SearchNow
   /** `toolText` with the keys to remove. */
@@ -188,6 +191,15 @@ export function createWebSearch(parts: WebSearchParts): (paid: PaidSearches) => 
       )
       const halt = AbortSignal.any([signal, late.signal])
       try {
+        if (now.by === 'program') {
+          const { program } = parts
+          return await searchThroughProgram(
+            { db, program, toolText },
+            allowed.runId,
+            call.query,
+            halt,
+          )
+        }
         if (now.by === 'service') {
           // First: without a key nothing is booked, and no other call waits for this one.
           const service = parts.serviceFor(now.row)

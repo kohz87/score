@@ -12,6 +12,7 @@ import { mcpSecrets } from './domain/mcp-servers/store.ts'
 import { createPriceStore } from './domain/prices/store.ts'
 import { createProviderFor } from './domain/provider-factory.ts'
 import { createSearchModels, type SearchModels } from './domain/web-search/models.ts'
+import type { ProgramSearch } from './domain/web-search/program.ts'
 import { serviceRow } from './domain/web-search/services.ts'
 import { searchNow, type HasKey } from './domain/web-search/setting.ts'
 import { scoreAgentDetails } from './domain/score-agents/detail.ts'
@@ -42,7 +43,12 @@ export interface ScoreParts {
   /** For the questions of apps (RT.U3-6). */
   asks: Pick<AskerDeps, 'clock' | 'provider' | 'priceCall' | 'windowOf'>
   /** For its setting (RT.R3-13). */
-  webSearch: { hasKey: HasKey; models: SearchModels; serviceFor: SearchServiceFor }
+  webSearch: {
+    hasKey: HasKey
+    models: SearchModels
+    serviceFor: SearchServiceFor
+    program: ProgramSearch
+  }
   /** Undefined in fake mode, which asks nobody for prices. */
   priceJob: PriceJob | undefined
 }
@@ -52,11 +58,18 @@ export const realClock: Clock = {
   sleep: (ms, signal) => wait(ms, undefined, { signal }),
 }
 
+const NO_PROGRAM: ProgramSearch = {
+  state: () => Promise.resolve('not_installed'),
+  search: () => Promise.resolve({ problem: 'not_installed', tokens: null }),
+}
+
 export interface ScorePartsDeps {
   config: Config
   db: ScoreDb
   ingest: Ingest
   environment: EnvironmentKeys
+  /** Codex, which can search the web on the person's plan (RT.R3-30). Left out: there is none. */
+  coding?: { search: ProgramSearch } | undefined
   /** Why Score holds all agent work, or null. */
   frozen(this: void): string | null
   onError(this: void, error: unknown): void
@@ -104,6 +117,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   const serviceFor: SearchServiceFor = fake
     ? madeUpSearchService
     : (row) => createSearchService(row, { keys, net: deps.net })
+  const program = deps.coding?.search ?? NO_PROGRAM
   const helpers = createHelpers({ db, ingest, clock, priceCall, onError })
   const { engineTools, ...tools } = buildScoreTools({
     helpers,
@@ -120,6 +134,7 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
     onNote: deps.onNote ?? (() => undefined),
     search: {
       ...{ now: (sqlite) => searchNow(sqlite, hasKey), provider, models: searchModels, serviceFor },
+      program,
     },
   })
   const prices = createPriceStore(db)
@@ -143,6 +158,6 @@ export function buildScoreParts(deps: ScorePartsDeps): ScoreParts {
   })
   const priceJob = fake || deps.providers ? undefined : createPriceJob({ db, onError })
   const asks = { clock, provider, priceCall, windowOf }
-  const webSearch = { hasKey, models: searchModels, serviceFor }
+  const webSearch = { hasKey, models: searchModels, serviceFor, program }
   return { engine, keys, provider, tools, asks, webSearch, priceJob }
 }

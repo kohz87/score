@@ -81,7 +81,8 @@ export function CodingAgentsCard({
         </tbody>
       </table>
       <p className="small muted usage-note">
-        Their tokens times the API price of the model. You pay your plan, not this amount.
+        Their tokens times the API price of the model. You pay your plan, not this amount. Web
+        searches through Codex count here too.
       </p>
       {coding.atMost && (
         <p className="small muted usage-note">

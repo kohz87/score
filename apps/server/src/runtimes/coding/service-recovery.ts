@@ -8,6 +8,7 @@ import { newTranslation } from './translate.ts'
 export class CodingRuntime extends CodingRuntimeStops {
   async recover(): Promise<number> {
     const { db } = this.deps
+    this.search.recover()
     await this.commitPendingTerminals()
     // Children can outlive a crashed Score: stop what is left of each recorded group before admitting anything. A
     // record goes only when the group is proven gone; otherwise it stays (the agent takes no new turn), the run says
@@ -93,11 +94,11 @@ export class CodingRuntime extends CodingRuntimeStops {
     const entries = [...this.active.values()]
     for (const entry of entries) this.requestStop(entry, 'shutdown')
     this.closeAsks()
-    const signIn = this.signIn.close()
+    const others = [this.signIn.close(), this.search.close()]
     await Promise.allSettled([...this.queues.values()])
     for (const wake of [...this.wakers]) wake()
     await this.deps.unit?.close()
-    await signIn
+    await Promise.all(others)
     await Promise.allSettled([...this.reapers.values(), ...this.deliveries.values()])
   }
   get isClosed(): boolean {

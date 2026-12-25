@@ -17,6 +17,8 @@ const SHAPES = {
   url_citation: `${PROVIDERS}/search-openai.ts`,
   max_tool_calls: `${PROVIDERS}/search-openai.ts`,
   'api.tavily.com': `${SERVICES}/tavily.ts`,
+  // How Codex is started to search the web (RT.R3-30).
+  'web_search="live"': 'apps/server/src/runtimes/coding/search/launch.ts',
   search_depth: `${SERVICES}/tavily.ts`,
   published_date: `${SERVICES}/tavily.ts`,
   include_usage: `${SERVICES}/tavily.ts`,

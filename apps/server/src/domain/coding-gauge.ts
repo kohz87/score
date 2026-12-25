@@ -13,7 +13,7 @@ export interface CodingGauge {
   byModel: { model: string; price: ApiPrice }[]
   /** Of the agents whose every run says its cached share. */
   cache: Map<string, CacheTokens>
-  /** The program of each agent's row. */
+  /** The program of each coding agent's row. One of Score that only searched through Codex is not in it. */
   runtimes: Map<string, Runtime>
 }
 
@@ -66,8 +66,10 @@ export function codingGauge(
   return {
     report: { ...total, rows, ...(noPrice.length ? { noPrice } : {}) },
     byModel,
-    cache: cacheOf(use),
-    runtimes: new Map(runs.map(({ agentId, runtime }) => [agentId, runtime])),
+    cache: cacheOf(use.filter(({ searches }) => !searches)),
+    runtimes: new Map(
+      runs.flatMap(({ agentId, runtime, searches }) => (searches ? [] : [[agentId, runtime]])),
+    ),
   }
 }
 

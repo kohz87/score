@@ -1,3 +1,5 @@
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 import { streamOf } from './bold-chat-helpers.ts'
 import { withLock } from './locks.ts'
@@ -247,4 +249,80 @@ for (const width of [1440, 390])
       const step = streamOf(page).locator('details.chat-step').first()
       await step.locator('summary').click({ timeout: 20_000 })
       await expect(step.getByRole('link', { name: 'The made-up guide' })).toBeVisible()
+    })
+
+for (const width of [1440, 390])
+  for (const colorScheme of ['dark', 'light'] as const)
+    test(`Codex in the setting: signed out, then a search on the ChatGPT plan, at ${width}px, ${colorScheme}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width, height: 900 })
+      await page.emulateMedia({ colorScheme })
+      // Whether the made-up Codex of this server is signed in.
+      const codexHome = join(process.env.SCORE_E2E_HOME!, 'score-agent-codex-home')
+      const mark = join(codexHome, 'score-fake-signed-in')
+      rmSync(mark, { force: true })
+      await openWorker(page)
+      const chat = page.url()
+      await connect(page)
+
+      // What is kept of an earlier "ready" goes with a choice that is refused.
+      await page.request.put('/api/settings/web-search', {
+        ...{ headers: web, data: { use: 'service', service: 'chatgpt' } },
+      })
+      await page.goto('/b/settings/connections')
+      const setting = page.getByRole('region', { name: 'Web search' })
+      const shot = async (name: string) => {
+        await noSideways(page)
+        await setting.evaluate((card) => card.scrollIntoView({ block: 'center' }))
+        if (shots) await page.screenshot({ path: `${shots}/${name}-${width}-${colorScheme}.png` })
+      }
+      const through = setting.getByLabel('Search through')
+      await through.selectOption('service:chatgpt')
+      await expect(setting).toContainText('Codex isn’t signed in.')
+      await expect(setting).toContainText('until it can search, Anthropic does')
+      await shot('codex-signed-out')
+
+      mkdirSync(codexHome, { recursive: true })
+      writeFileSync(mark, '')
+      await setting.getByRole('button', { name: 'Check again' }).click()
+      await expect(setting).toContainText(
+        'Uses your ChatGPT plan. No key and no charge per search, but slower: about 20 seconds.',
+      )
+      await expect(setting).toContainText('never as money')
+      await expect(setting.getByLabel('Model that searches')).toHaveCount(0)
+      await shot('codex')
+
+      await page.goto(chat)
+      await send(page, 'What is new? [fake:search latest release]')
+      const card = page
+        .locator('[data-protected]')
+        .filter({ hasText: 'Search the web' })
+        .filter({ has: page.getByRole('button', { name: 'Approve', exact: true }) })
+        .first()
+      await expect(card).toContainText('Codex (your ChatGPT plan)', { timeout: 15_000 })
+      await expect(card).toContainText('latest release')
+      await card.scrollIntoViewIfNeeded()
+      await noSideways(page)
+      if (shots) await page.screenshot({ path: `${shots}/codex-card-${width}-${colorScheme}.png` })
+      await card.getByRole('button', { name: 'Approve', exact: true }).click()
+      await openRun(page, 0)
+      const step = streamOf(page).locator('details.chat-step').first()
+      await step.locator('summary').click({ timeout: 20_000 })
+      const link = step.getByRole('link', { name: 'Example releases' })
+      await expect(link).toHaveAttribute('href', 'https://example.com/releases/')
+      const sources = step.getByRole('list', { name: 'Sources' })
+      await sources.evaluate((list) => list.scrollIntoView({ block: 'center' }))
+      await noSideways(page)
+      if (shots) await page.screenshot({ path: `${shots}/codex-step-${width}-${colorScheme}.png` })
+      await expect(step).not.toContainText('elsewhere.example.net')
+
+      if (width === 1440 && colorScheme === 'dark') {
+        await page.goto('/b/reports?range=today')
+        const used = page.getByRole('region', { name: 'Coding agents' })
+        await expect(used).toContainText('Web searches through Codex count here too.')
+        await used.scrollIntoViewIfNeeded()
+        if (shots) await page.screenshot({ path: `${shots}/codex-reports-1440-dark.png` })
+      }
     })

@@ -34,7 +34,9 @@ export async function fakeCodexLogin(args) {
     const fixed = env.SCORE_CODING_FAKE_LOGIN_STATUS
     if (fixed === 'odd') fail('Something new: secret-looking-words')
     if (fixed ? fixed === 'out' : !existsSync(mark)) fail('Not logged in')
-    process.stderr.write('Logged in using ChatGPT\n')
+    process.stderr.write(
+      fixed === 'key' ? 'Logged in using an API key - sk-*****abc\n' : 'Logged in using ChatGPT\n',
+    )
     process.exit(0)
   }
   if (args[0] !== '--device-auth') fail('unexpected argument')

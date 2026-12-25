@@ -84,6 +84,10 @@ const NAMED = {
   'domain/orchestration/supported-agents.ts': [1, 'the codex runtime id: who may take steps'],
   'domain/workflows/views-summary.ts': [1, 'the codex runtime id, in types and a comparison'],
   'engines/coding-engine.ts': [1, 'the codex engine’s name'],
+  'engines/engine-of.ts': [
+    1,
+    'the codex runtime id: whose tokens a web search through it counts as',
+  ],
   'engines/price-names.ts': [1, 'the codex runtime id: whose price list its models are in'],
   'engines/registry.ts': [1, 'the codex engine’s name'],
   'runtimes/coding/claude-driver.ts': [1, 'the Claude Code driver declares its program'],

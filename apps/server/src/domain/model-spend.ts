@@ -13,9 +13,11 @@ export interface ModelSpend {
   estimated: boolean
 }
 
+/** Codex has no such call: a search on the person's plan costs no money. */
+const Service = WebSearchServiceIdSchema.exclude(['chatgpt'])
 const Row = z.object({
   ...{ profile: z.string(), runtime: z.string(), model: z.string().nullable() },
-  ...{ usd: z.number(), estimated: z.int(), service: WebSearchServiceIdSchema.nullable() },
+  ...{ usd: z.number(), estimated: z.int(), service: Service.nullable() },
 })
 /** A search service has no model: it stands in the list under its own name (RT.R3-14). */
 const nameOf = ({ model, service }: Pick<z.infer<typeof Row>, 'model' | 'service'>): string =>
