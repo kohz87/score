@@ -8,6 +8,7 @@ import { closeAgentApprovals } from '../approval-runs.ts'
 import { removeCodingAgent } from '../../runtimes/coding/store.ts'
 import { noteRemoved } from '../hermes-copy/leave.ts'
 import { turnOffJobsOf } from '../repeating/store.ts'
+import { removeLooking } from '../looking/settings.ts'
 import { removeRules } from '../main-agent/rules.ts'
 import { removeAllTicks } from '../skills/store.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
@@ -46,6 +47,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       removeRules(sqlite, agentId)
+      removeLooking(sqlite, agentId, now)
       turnOffJobsOf(sqlite, agentId, 'This agent was removed.', now)
       // Also the row it kept from another engine, and its MCP access.
       removeCodingAgent(sqlite, agentId, now)

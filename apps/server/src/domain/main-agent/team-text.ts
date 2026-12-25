@@ -26,7 +26,8 @@ const AgentRow = z.object({
   name: z.string().nullable(),
   role: z.string().nullable(),
 })
-function agentsLine(sqlite: DatabaseSync, me: string): string[] {
+/** The agents that `me` can give work to, a line each. */
+export function agentsLine(sqlite: DatabaseSync, me: string): string[] {
   return z
     .array(AgentRow)
     .parse(

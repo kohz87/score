@@ -14,6 +14,7 @@ import { noteRemoved } from '../../domain/hermes-copy/leave.ts'
 import { retireAgentFromRooms } from '../../domain/rooms.ts'
 import { leaveFolder } from '../../knowledge/memory/places.ts'
 import { deleteRowsOf } from '../../domain/score-agents/memory-rows.ts'
+import { removeLooking } from '../../domain/looking/settings.ts'
 import { removeRules } from '../../domain/main-agent/rules.ts'
 import { removeAllTicks } from '../../domain/skills/store.ts'
 import { syncTeamRoomMembers } from '../../domain/team-room.ts'
@@ -63,6 +64,7 @@ export async function removeFromTeam(
       deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       removeRules(sqlite, agentId)
+      removeLooking(sqlite, agentId, now)
       // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
       sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(agentId)
       also?.(sqlite)

@@ -31,7 +31,7 @@ test('in live mode the readers of a key are those Hermes names now, not those Sc
     ingest,
     port,
     score: {
-      keys,
+      ...{ keys, asks: {}, webSearch: {} },
       tools: {
         sandboxes: { localOffer: () => ({ ready: false, reason: 'No.' }) },
         mcp: { signIns: {} },

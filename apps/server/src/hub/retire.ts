@@ -46,6 +46,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'agent-tabs',
   'knowledge',
   'look',
+  'looking',
   'main-agent',
   'mcp',
   'own-work',

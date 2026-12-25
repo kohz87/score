@@ -7,7 +7,7 @@ import {
   type ApprovalReadOptions,
 } from '../domain/approval-store.ts'
 import { approvalMessage, decidedText, type Asked } from './approval-text.ts'
-import { nameOf } from './names.ts'
+import { nameOf } from '../domain/plain-names.ts'
 import { changeOut, makeButton, putOutbox, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
 import { chatsOf } from './where.ts'

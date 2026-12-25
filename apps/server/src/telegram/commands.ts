@@ -3,8 +3,8 @@ import { z } from 'zod'
 import type { TextToSend } from './api.ts'
 import { makeButton, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
-import { chatName } from './names.ts'
-import { lineOf, waitingRows } from './waiting.ts'
+import { chatName } from '../domain/plain-names.ts'
+import { lineOf, waitingRows } from '../domain/what-waits.ts'
 import { chatsOf, goesTo } from './where.ts'
 
 // What a message that begins with "/" does (RT.U5-2, 3). None of them reaches an agent, nor Score's own "/" commands.

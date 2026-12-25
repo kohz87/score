@@ -21,6 +21,7 @@ import { appCases } from './schemas-cases-apps.ts'
 import { codeCases } from './schemas-cases-code.ts'
 import { boardCases } from './schemas-cases-boards.ts'
 import { telegramCases } from './schemas-cases-telegram.ts'
+import { lookingCases } from './schemas-cases-looking.ts'
 import { hermesCopyCases } from './schemas-cases-hermes-copy.ts'
 
 export const cases = [
@@ -44,6 +45,7 @@ export const cases = [
   ...scoreToolCases,
   ...agentTabCases,
   ...telegramCases,
+  ...lookingCases,
   ...hermesCopyCases,
   ...boardCases,
   ...appCases,

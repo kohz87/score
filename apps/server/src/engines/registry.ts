@@ -7,6 +7,7 @@ import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
 import { HttpError } from '../errors.ts'
 import type { HermesPort } from '../hermes/index.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
+import type { Looks } from '../runtimes/score/looking/run.ts'
 import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { absentEngine } from './absent-engine.ts'
 import { codingEngine } from './coding-engine.ts'
@@ -57,6 +58,8 @@ export interface ScoreEngine extends AgentEngine {
   /** Whether another turn can start now; with an agent, one of that agent. */
   hasPlace(agentId?: string): boolean
   workspaceOf(agentId: string): string | null
+  /** A turn that nobody watches and that only reads (RT.U5-1). Tests hand in engines without it. */
+  look?: Looks['look']
   recover(): Promise<void>
   close(): Promise<void>
 }

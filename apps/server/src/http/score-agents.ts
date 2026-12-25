@@ -208,6 +208,8 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
 
   app.delete('/api/score-agents/:agentId', mutation, async (request, reply) => {
     const { agentId } = Params.parse(request.params)
+    // Looking around is nobody's work: it never keeps an agent.
+    await app.looking?.release(agentId)
     await removeAgent(ingest, agentId)
     deps.endScreen(agentId)
     deps.onRemoved?.(agentId)

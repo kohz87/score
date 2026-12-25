@@ -1,5 +1,5 @@
 import type { AgentSummary, Job, Room } from '@score/contract'
-import { useQueryClient } from '@tanstack/react-query'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
@@ -12,7 +12,6 @@ import { useDirectTopicCommands } from '../direct/use-direct-topic-commands.ts'
 import { useEffortChat } from '../efforts/use-effort-chat.ts'
 import { roomChatMessagesQuery } from '../room/chat-page-queries.ts'
 import { ContextBar } from '../room/ContextBar.tsx'
-import { useFollowEnd } from '../room/follow-end.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds } from '../room/needs-slots.tsx'
 import { reopenJob } from '../room/reopen-job.ts'
 import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
@@ -24,7 +23,10 @@ import { reaches, reachFrom, workByReply } from './home-model.ts'
 import { useAnswers, type Home } from './home-queries.ts'
 import { HomeSide } from './HomeSide.tsx'
 import { HomeTo } from './HomeTo.tsx'
+import { useLooking } from './looking-queries.ts'
 import { SentItem } from './SentItem.tsx'
+import { useBriefFirst } from './use-brief-first.ts'
+import { useBrief } from './use-brief.tsx'
 import { WorkCard } from './WorkCard.tsx'
 
 const nowhere = () => {}
@@ -53,7 +55,6 @@ export function HomeChat({
   const [to, setTo] = useState<string | null>(null)
   const [systemLines, setSystemLines] = useState<SystemLine[]>([])
   const showDeleted = useShowDeleted(room.id)
-  const streamRef = useFollowEnd(`${room.id}:home`, false)
   useAnswers(home.sent)
   const jobs = useMemo(() => [chat], [chat])
   const say = (text: string) =>
@@ -67,14 +68,27 @@ export function HomeChat({
     [home.passed],
   )
   const work = useMemo(() => workByReply(home.passed, tasks ?? []), [home.passed, tasks])
+  const looking = useLooking().data?.main ?? null
+  const brief = useBrief(looking, main, agents)
+  // Only whether the messages are there: the chat below reads them.
+  const messages = useQuery({
+    queryKey: roomChatMessagesQuery(room.id, null, chat.id).key,
+    queryFn: skipToken,
+  })
+  const { streamRef, toEnd } = useBriefFirst(
+    `${room.id}:home`,
+    brief !== null && messages.isSuccess,
+  )
   const between = useMemo(
-    () =>
-      home.sent.map((sent) => ({
+    () => [
+      ...home.sent.map((sent) => ({
         id: sent.messageId,
         at: sent.at,
         node: <SentItem sent={sent} agents={agents} />,
       })),
-    [agents, home.sent],
+      ...(brief ? [brief] : []),
+    ],
+    [agents, brief, home.sent],
   )
   const others = agents.filter((agent) => agent.id !== main.id && canTalkTo(agent))
   const directOf = (agentId: string) =>
@@ -84,7 +98,12 @@ export function HomeChat({
     <NeedsSlotsProvider>
       <div className="roomgrid bold-chats bold-home" data-ui-page="home">
         <section className="roomcol" aria-label={`Home, your chat with ${name}`}>
-          <HomeHead agent={main} candidates={candidates} />
+          <HomeHead agent={main} candidates={candidates} looking={looking} />
+          {looking?.problem && (
+            <p className="bold-home-quiet bold-home-why" role="status">
+              {looking.problem}
+            </p>
+          )}
           <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />
           <div className="stream" ref={streamRef}>
             <RoomMessageStream
@@ -129,7 +148,10 @@ export function HomeChat({
               reach={reachFrom(to, main.id, agents, directOf)}
               topicCommands={{ ...commands, items: [] }}
               onClosedJob={(jobId) => reopenJob(queryClient, jobId)}
-              onSent={() => setTo(null)}
+              onSent={() => {
+                setTo(null)
+                toEnd()
+              }}
               footer={({ text, head, finishedReplies, compactSignal, compactSubject }) => {
                 const target = reaches(text, to, main.id, agents).agent ?? main
                 const here = target.id === main.id

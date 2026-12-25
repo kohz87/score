@@ -14,6 +14,7 @@ import { App, appRoutes } from '../../App.tsx'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
 import type { StreamClient } from '../../data/stream.ts'
+import { answerLooking, freshLooking } from './looking-test-helpers.ts'
 
 // Home in the whole app, on a made-up server that remembers what it was asked.
 
@@ -139,6 +140,7 @@ beforeEach(() => {
     rules: DEFAULT_ACTION_RULES,
     rulesFail: false,
   })
+  freshLooking()
   server.directs = ['lead', 'builder'].map(direct)
   vi.stubGlobal('matchMedia', (query: string) => ({
     ...{ matches: false, media: query, addEventListener() {}, removeEventListener() {} },
@@ -147,6 +149,8 @@ beforeEach(() => {
     'fetch',
     vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
       const path = new URL(String(input), 'http://x').pathname
+      const looked = answerLooking(path, init, server.home.main?.agentId ?? null, seq)
+      if (looked) return Promise.resolve(looked)
       const post = /^\/api\/rooms\/([^/]+)\/messages$/.exec(path)
       if (post && init?.method === 'POST') {
         const body = JSON.parse(String(init.body)) as Record<string, unknown>

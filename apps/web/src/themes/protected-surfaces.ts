@@ -228,6 +228,9 @@ export const protectedClasses = [
   'bold-home-ask',
   // RT.U5-1: what the main agent may do by itself
   'bold-main-rules',
+  // RT.U5-1: the brief with its suggestions, and the switches of looking around and of the brief
+  'bold-brief',
+  'bold-looking',
   // Permission, sandbox and password screens
   'rules-card',
   'team-permissions',

@@ -19,6 +19,8 @@ import {
 } from './admission.ts'
 import { finishRun, type RunEnd } from './finish.ts'
 import { leadProblem } from './lead-ready.ts'
+import { forgetCutLooks } from './looking/rows.ts'
+import { createLooks } from './looking/run.ts'
 import { Places } from './places.ts'
 import { recoverRuns } from './recovery.ts'
 import { createSessionCalls } from './session-calls.ts'
@@ -112,6 +114,8 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
       tools: tools ? toolSpecs(tools.facts(nobody)).specs : [],
     }
   })
+
+  const looks = createLooks({ ...deps, places }, tools)
 
   /** Ends what the run left running. An error says nothing about a command, so it isn't known to be gone. */
   const stopSandboxes = async (runId: string): Promise<'stopped' | 'unconfirmed'> => {
@@ -345,6 +349,11 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         return row ? readRun(db.sqlite, runId).status : null
       }
       const before = status()
+      const looking = before === null ? null : looks.stop(runId)
+      if (looking) {
+        await looking
+        return runIsStopping(db.sqlite, runId) ? 'unconfirmed' : 'stopped'
+      }
       if (before === null) return 'not_running'
       // Over, but a command of it may still run: nobody is told that it stopped.
       if (runLifecycle.isTerminal(before))
@@ -369,6 +378,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
     // `answered` reads the row by its id and compares the digest there: the delivery itself has none.
     deliverDecision: (req) => Promise.resolve(tools?.gate.answered(req) ?? 'not_pending'),
     answerQuestion: (req) => tools?.answerQuestion?.(req) ?? Promise.resolve('not_pending'),
+    look: looks.look,
     rewindSession: sessions.rewindSession,
     compactSession: sessions.compactSession,
     sessionContext: sessions.sessionContext,
@@ -380,12 +390,17 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         onError(error)
       }
       await recoverRuns(db, ingest)
+      db.tx(forgetCutLooks)
     },
     async close() {
       closed = true
       for (const run of active.values()) abort(run, 'close')
       await Promise.allSettled(admitting.values())
-      await Promise.allSettled([sessions.close(), ...[...active.values()].map((run) => run.done)])
+      await Promise.allSettled([
+        looks.close(),
+        sessions.close(),
+        ...[...active.values()].map((run) => run.done),
+      ])
       tools?.close?.()
     },
   }

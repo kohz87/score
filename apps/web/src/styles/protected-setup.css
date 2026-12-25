@@ -195,7 +195,9 @@
   }
   /* RT.U4-8: an ask of Code is read whole, in Score's pair, in its dialog and as a row; in Needs you the card around it has
      the pair already. The scroll is that of the body. RT.U5-1: work that waits for the person's Start wears the same. */
-  html[data-look='custom'] [data-ui='bold'] :is(.bold-home-ask, .bold-main-rules)[data-protected],
+  html[data-look='custom']
+    [data-ui='bold']
+    :is(.bold-home-ask, .bold-main-rules, .bold-brief, .bold-looking)[data-protected],
   html[data-look='custom']
     [data-ui='bold']
     :is(.code-ask-dialog, .code-ask-dialog .code-ask, .code-ask-row)[data-protected] {
@@ -219,8 +221,8 @@
   }
   html[data-look='custom']
     [data-ui='bold']
-    :is(.bold-home-ask, .bold-main-rules)[data-protected]
-    :is(.btn.primary, .seg .on) {
+    :is(.bold-home-ask, .bold-main-rules, .bold-brief, .bold-looking)[data-protected]
+    :is(.btn.primary, .seg .on, .chip.on) {
     background-color: #12131a !important;
     color: #ffffff !important;
     border-color: #12131a !important;

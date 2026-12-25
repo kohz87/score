@@ -88,6 +88,24 @@ export function createJob(
   return { job: (drafts[0] as { data: Job }).data, drafts }
 }
 
+/**
+ * The hidden place of turns that nobody watches (RT.U5-1), in a Direct chat only and once. It is a deleted chat from its first
+ * moment, so no list and no page has it.
+ */
+export function hiddenJob(
+  sqlite: DatabaseSync,
+  { id, roomId, title }: { id: string; roomId: string; title: string },
+  now: string,
+): void {
+  sqlite
+    .prepare(
+      `INSERT INTO jobs (id, room_id, title, state, session_scheme, is_default, created_at, updated_at, closed_at, deleted_at)
+       SELECT ?1, id, ?2, 'closed', 'job', 0, ?3, ?3, ?3, ?3 FROM rooms WHERE id = ?4 AND role = 'direct'
+       ON CONFLICT (id) DO NOTHING`,
+    )
+    .run(id, title, now, roomId)
+}
+
 /** The newest visible message of a job: what a turn Score starts on the person's behalf is attached to. */
 export function latestMessage(sqlite: DatabaseSync, jobId: string): string {
   const row = sqlite

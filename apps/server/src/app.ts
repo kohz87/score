@@ -30,7 +30,8 @@ import { registerTaskHoldParking } from './app-task-parking.ts'
 import { registerWorkRoutes } from './app-routes-work.ts'
 import { registerSystemAndSessionRoutes } from './app-routes-system.ts'
 import { keyDoorOf } from './app-key-door.ts'
-import { registerTelegram } from './app-telegram.ts'
+import { registerLooking } from './app-looking.ts'
+import { briefPhone, registerTelegram } from './app-telegram.ts'
 
 export { routePort }
 export { buildBridgeApp } from './app-bridge.ts'
@@ -272,6 +273,11 @@ export function buildApp({
     https,
     terminal,
   })
+  if (collaboration && score && db && ingest)
+    registerLooking(app, {
+      ...{ db, ingest, score, rooms: collaboration.rooms, vault: knowledge, phone: briefPhone },
+      ...{ hold: () => port.executionHold?.() ?? null, fake: config.mode === 'fake' },
+    })
   // It keeps a key and reads files of its home, so only a server that owns its home has it.
   if (collaboration && approvalsOutbox && score && db && ingest && mediaStore && ownsHome)
     registerTelegram(app, {

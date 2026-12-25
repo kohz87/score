@@ -4212,7 +4212,7 @@ And beside them:
 - `CodeCommandRest` `{ id, folder, state, code, from, piece, cut, note, endedAt }`: `from` is `after`, or 0 when there isn't that much output, and then the
   browser begins anew. Output grows by whole lines; a line that isn't finished, or may be the start of a key, comes when it is.
 
-## 31. Home (RT.U5; schemas in `packages/contract/src/home.ts`)
+## 31. Home (RT.U5; schemas in `packages/contract/src/home.ts` and `home-looking.ts`)
 
 One agent that Score runs itself can be the person's **main agent**. Home is no new kind of chat: it is the first thread of that agent's own
 direct chat, so its messages, limits, Stop and undo are those of section 5. Nobody is the main agent until the person says so.
@@ -4223,6 +4223,11 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 | `GET /api/home/rules` | → `HomeRulesResponse` `{ asOfSeq, main: { agentId, rules: Record<ActionKind, ActionRule> } \| null }` |
 | **H** `PUT /api/home/rules` `{ agentId, kind, rule, password? }` | sets one rule → `HomeRulesResponse`. `403 password_needed`: this one takes the security password, and none came; a wrong one is refused as in section 24. `409 conflict`: another agent is the main agent by now |
 | **H** `PUT /api/home/main` `{ agentId: AgentId \| null }` | chooses the main agent, or none → `HomeResponse`. `422 not_main`: Score doesn't run this agent itself (Codex, Claude Code and Hermes' agents). `409 conflict`: it isn't ready |
+| `GET /api/home/looking` | → `HomeLookingResponse` `{ asOfSeq, main: HomeLooking \| null }`: looking around, today's brief and the open suggestions |
+| `GET /api/home/looking/choices` | → `HomeLookingChoices` `{ models, cheapest, sources }`: only models with a known price; `cheapest` is of the agent's own connection, null when no price of it is known. It asks the connections for their models |
+| **H** `PUT /api/home/looking` `{ agentId, look?: LookingSettings, brief?: BriefSettings }` | sets what is named as a whole → `HomeLookingResponse`. `409 not_main`: another agent, or none. `422 no_connection`, `no_price`, `limit_low` (the first question alone could cost more than the limit): it isn't switched on. `409 conflict`: Telegram isn't linked |
+| **H** `POST /api/home/suggestions/:id` `{ do: 'go', seen? }` or `{ do: 'not_now' }` | → `{ id, link }`: where what was done stands. `409 gone`: over, or done already. `409 not_seen`: words from outside are in it and `seen` isn't the `digest` of its text. `403 rule_never` |
+| `POST /api/fake/looking` `{ what: 'look' \| 'brief' }` | fake mode only, paired browser: does it at once; settings, hours apart, and limit count |
 
 - `main` is null also when the chosen agent was removed or changed to a program that can't be it. The choice is kept and counts again if the
   agent gets its engine back.
@@ -4256,6 +4261,23 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 - **The result comes back once**, in a turn of the main agent in this chat: what ended together for one message is told together. The turn and
   the note that it was told are one write, so a restart neither loses nor repeats it. What the person ended themselves isn't told, nor anything
   for a message that was deleted. The words of the result are given to the model as content, not as instructions.
+- **Looking around** (`LookingSettings` `{ on, everyHours: 1 | 3 | 6, from, to, timezone, usdPerDay, model, sources }`) is off until it is switched on. A look is
+  a turn of the main agent that nobody watches, in no chat. Only reading tools exist in it: files of its folder, Score's own lists, notes, and
+  connector tools whose name and arguments surely read (above) and whose level is allow. No shell, browser, web search, memory, work or
+  sub-agent; what would ask isn't there. The gate refuses anything else, and the database takes neither a card nor another tool's call for such a run.
+  - `usdPerDay` holds what a call may cost at most before it is sent, by the reservation of the spend caps, on `model_calls`. The day is that
+    of `timezone`; a clock set back gives no new day. At the limit it stops for the day: `limitReached`, and `problem` says so.
+  - It isn't made while everyone is paused, outside `from` to `to`, or while five suggestions are open. A missed one isn't made up for.
+- **A suggestion** `{ id, title, why, source: { kind, label, link }, at, action, outside, digest }` names a source that was read in that turn. `action` is
+  null or one of `give`, `task`, `note`, `answer`, with the whole text it would use. At most 5 are open. One source is suggested once, and again only
+  when it has changed, also after `not_now`. It ends after 3 days. A press does this one thing once, as the person's own act, by the rules above
+  (`give` and `task` by `give`, `note` by `draft`, `answer` by `send`: `never` refuses). With `outside`, what it makes counts as words from outside.
+- **The brief** (`BriefSettings` `{ on, at, days: 'every' | 'weekdays', timezone, telegram }`, `at` before 12:00) is made once a day from facts of Score, without a
+  model: `waits`, `failed`, `done` (since the last brief), `today` (due, and the meetings of a connected calendar); `missing` has one sentence for each
+  source that is missing or failed. After a restart or sleep it is made until 12:00, then left out. Equal waits are one line with a `count`; one that
+  waits no longer is `over`. `opening`: at most two sentences of the model, only while looking around is on, within its limit, without a number that isn't
+  in the facts. With `telegram` the text goes there too (section 32), without buttons.
+- Another main agent begins with both off. Removing the agent takes settings, briefs and suggestions along.
 
 ## 32. Telegram (RT.U5-2; schemas in `packages/contract/src/telegram.ts`)
 

@@ -31,6 +31,17 @@ still does. **Do it** for anything that reaches others or can't be undone takes 
 In a sandbox its tests, builds and installs run without a question. Once the chat holds words from the web, mail or other people they ask,
 and **for this job** then covers that program. When Score can't tell what an action does, it asks each time.
 
+**Look around by itself**, on the same page, lets your main agent read by itself every 1, 3 or 6 hours and suggest what you may want to do. It is
+off until you turn it on, and says first what it will read, how often, and what it may cost a day. It only reads: your tasks and rooms, and if you
+choose them your notes, its files, and connectors whose reading tools may run without asking. At the daily limit it stops until tomorrow; the page shows
+what it used. It needs a model whose price Score knows (Settings, Models). Suggestions stand on Home, at most five, for three days. The button
+says what happens: **Give to builder**, **Make this task**, **Write this note**, **Send to** a chat. **Read it** shows the text it would use; when words
+from the web, mail or other people are in it, you see the text first. **Not now** keeps it away until its source changes.
+
+**Morning brief** puts one message on Home each day, at the time you set before 12:00: what needs you, what went wrong, what is due today with your
+meetings when a calendar is connected, and what is done. If the computer was asleep it comes later, until 12:00. It needs no model. **Fold** makes
+it one line. With Telegram linked, **Send the brief to Telegram too** sends it there as text; you answer in Score.
+
 **Search** (`⌘K` or `Ctrl+K`) finds jobs, routines, one-to-one chats, Library notes and messages, and runs commands such as
 Start a job, Add an agent, Pause everyone, Edit recipes, switching between dark and light, and Reset look on this device.
 Type `@` to talk to someone and `/` for a command.

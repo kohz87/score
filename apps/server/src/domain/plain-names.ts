@@ -1,8 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { readAgent } from '../domain/agents.ts'
+import { readAgent } from './agents.ts'
 
-// How agents and chats are called in Telegram.
+// How agents and chats are called where there is only text: in Telegram, and in the brief of the morning.
 
 export const nameOf = (sqlite: DatabaseSync, agentId: string | null) =>
   (agentId && (readAgent(sqlite, agentId)?.name ?? agentId)) || 'An agent'

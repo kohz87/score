@@ -26,7 +26,7 @@ export interface ScoreWork {
   /** After the engines' own recovery and before the app is made: ends what the restart cut off and starts nothing. */
   recover(): Promise<void>
   /** The last step of a start: from here on tasks and repeating jobs start by themselves. */
-  start(app: Pick<FastifyInstance, 'dispatchTurns' | 'repeating'>): void
+  start(app: Pick<FastifyInstance, 'dispatchTurns' | 'repeating' | 'looking'>): void
   /** The first step of a shutdown. Resolves when what was being started is stored. */
   close(): Promise<void>
 }
@@ -100,7 +100,11 @@ export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
   /** One look at the repeating jobs at a time; whoever comes meanwhile is answered by the next tick. */
   const look = (how: 'tick' | 'settle') => {
     if (!awake() || looking || !app?.repeating) return
-    looking = app.repeating[how](() => closed)
+    const { repeating, looking: around } = app
+    looking = repeating[how](() => closed)
+      .catch(onError)
+      // The main agent's own hours and its brief are due by the same timer (RT.U5-1).
+      .then(() => (how === 'tick' && !closed ? around?.tick() : undefined))
       .catch(onError)
       .finally(() => (looking = undefined))
   }
