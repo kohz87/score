@@ -23,8 +23,9 @@ const TASKS = '/b/tasks'
 
 /** On a phone it has no title; here it stands beside the task itself. */
 const blockedLine = (sqlite: DatabaseSync, id: string): string => {
-  const title = sqlite.prepare('SELECT title FROM score_tasks WHERE id = ?').get(id)?.['title']
-  return redact(`“${String(title)}” is blocked and waits for you.`)
+  const row = sqlite.prepare('SELECT title, late_at FROM score_tasks WHERE id = ?').get(id)
+  const why = row?.['late_at'] == null ? 'is blocked and waits for you' : 'was due and didn’t start. Start it now?' // prettier-ignore
+  return redact(`“${String(row?.['title'])}” ${why}${why.endsWith('?') ? '' : '.'}`)
 }
 
 const textOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
@@ -168,7 +169,7 @@ const TimedSchema = z.object({
 export const clockOf = (at: number, timezone: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at) // prettier-ignore
 
-/** Repeating jobs and recipes that have a time left today, each once with its next one. */
+/** Repeating jobs, recipes and tasks that have a time left today, each once with its next one. */
 export function dueToday(sqlite: DatabaseSync, now: string, timezone: string): BriefHour[] {
   const day = dayKey(Date.parse(now), timezone)
   const end = startOfDay(addDays(day, 1), timezone)
@@ -185,14 +186,25 @@ export function dueToday(sqlite: DatabaseSync, now: string, timezone: string): B
   const recipes = recipeSchedules(sqlite)
     .filter(({ enabled }) => enabled)
     .map(({ recipeName, nextRunAt }) => ({ title: recipeName, at: nextRunAt ? Date.parse(nextRunAt) : undefined })) // prettier-ignore
-  return [...jobs, ...recipes]
-    .flatMap(({ title, at }) =>
-      at === undefined || at < Date.parse(now) || at >= end ? [] : [{ title, at }],
+  const all: { title: string; at: number | undefined; link?: string }[] = [...jobs, ...recipes]
+  // Decision 229. One that nobody has started, or that is blocked, doesn't start at its time either.
+  for (const row of sqlite
+    .prepare(
+      "SELECT id, title, start_at FROM score_tasks WHERE start_at IS NOT NULL AND wanted = 1 AND status != 'blocked'",
+    )
+    .all())
+    all.push({
+      ...{ title: String(row['title']), at: Date.parse(String(row['start_at'])) },
+      link: taskLink(String(row['id'])),
+    })
+  return all
+    .flatMap(({ title, at, link = '/b/workflows/scheduled' }) =>
+      at === undefined || at < Date.parse(now) || at >= end ? [] : [{ title, at, link }],
     )
     .sort((a, b) => a.at - b.at)
-    .map(({ title, at }) => ({
+    .map(({ title, at, link }) => ({
       ...{ time: clockOf(at, timezone), text: redact(title), minutes: null, meeting: false },
-      link: '/b/workflows/scheduled',
+      link,
     }))
 }
 

@@ -89,7 +89,7 @@ export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
     hold: guarded.executionHold?.() ?? null,
   })
   const runner: TaskRunner = taskRunner({
-    ...{ db, ingest, facts, onError },
+    ...{ db, ingest, facts, onError, clock },
     dispatch: () => app?.dispatchTurns?.(),
   })
   const awake = () => app !== undefined && !closed

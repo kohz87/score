@@ -254,6 +254,32 @@ archived or deleted since, the page says so and shows the board.
   as they are.
 - Tasks that Hermes keeps take only what Hermes' own board allows: a done one stays done.
 
+### When a task starts
+
+**New task** asks **When does it start?** You can change the answer in the task's details until it begins.
+
+| Choice | What happens |
+|---|---|
+| **Now** | Its agent begins as soon as it is free. |
+| **At a time** | A day and a time in your own time zone, or a short cut such as **Tomorrow 9:00**. |
+| **After other tasks** | It begins when all of them are done. Up to 20; find them by number or name. |
+| **I start it myself** | It waits in To do until you start it. |
+
+- A time and other tasks go together: "After T-12, not before Monday 9:00". The card says it beside a small clock, and the next one
+  due stands first.
+- Tick **Also when one went wrong or still waits for your look** if it should begin whatever came out, also before you looked.
+- Score starts it, not your browser: you can close the page. If something kept it at that time (Score was off, a pause, no
+  place free, a spending cap), it still begins within 12 hours. After that it stands in Needs you and asks "Start now?".
+- **Start now**, **Change time…** and **Take the time off** are in the card's menu and in the details. Dropping the card on Doing
+  starts it now, without the time or the tasks it waited for.
+- If a task it waits for is blocked, waits for your look or was never started, the card says which one. If that one is archived, the
+  waiting task goes to Needs you.
+- Nobody may be watching when it begins. What it asks waits in Needs you. An agent that works only while you ask it to can't get a
+  time until you allow **May work on schedules** on its page, under Access. The same goes for a task that waits for one that begins
+  without you. After work that something outside Score began, such an agent goes on only when you start it yourself.
+- **Repeat it…** takes the words, the agent and the chat to Workflows › Scheduled, for work that comes again.
+- If somebody changed the task in another window meanwhile, nothing is written over: you see both and save again.
+
 ## Runs and recipes
 
 ### Runs

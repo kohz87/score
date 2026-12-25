@@ -1,0 +1,277 @@
+/* When a task starts (decision 229): the choice in New task and in the details, and the line on the card. */
+[data-ui='bold'] .bold-tb-start.bold-ts {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-ts-kinds,
+[data-ui='bold'] .bold-ts-cuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+/* The whole pill is the choice; the round mark of a radio stays for whoever can't see its ring. */
+[data-ui='bold'] .bold-ts-kinds label {
+  position: relative;
+}
+
+[data-ui='bold'] .bold-ts-kinds input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+}
+
+[data-ui='bold'] .bold-ts-kinds label:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .bold-tb-start.bold-ts .bold-ts-kinds label[data-on='true'] {
+  background: var(--hi-bg);
+  box-shadow: none;
+  color: var(--hi-ink);
+}
+
+[data-ui='bold'] .bold-ts-part {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-ts-cuts button {
+  min-height: 36px;
+  padding: 0 var(--s3);
+  border: 0;
+  border-radius: 999px;
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-ts-cuts button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+}
+
+[data-ui='bold'] .bold-ts-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-ts-row .bold-tb-field {
+  flex: 0 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+}
+
+[data-ui='bold'] .bold-ts .bold-tb-hint,
+[data-ui='bold'] .bold-ts-section .bold-tb-hint {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-ts-picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-ts-picker ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-ts-picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-ts-picked li {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  border-radius: 999px;
+  background: var(--field);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-ts-picked span {
+  min-width: 0;
+  padding-left: var(--s3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-ts-picked button {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink2);
+  font-size: 16px;
+}
+
+[data-ui='bold'] .bold-ts-found {
+  max-height: 188px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+[data-ui='bold'] .bold-tb-start .bold-ts-found label,
+[data-ui='bold'] .bold-tb-start .bold-ts-check {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s2);
+  min-height: 0;
+  padding: 10px var(--s2);
+  border-radius: var(--r-in);
+  box-shadow: none;
+  font-size: 14px;
+  font-weight: 400;
+}
+
+[data-ui='bold'] .bold-tb-start .bold-ts-found label:hover {
+  background: var(--field);
+}
+
+[data-ui='bold'] .bold-ts-key {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+[data-ui='bold'] .bold-ts-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-ts-more {
+  align-self: flex-start;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink2);
+  font: inherit;
+  font-size: 13px;
+  line-height: 32px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-ts-says,
+[data-ui='bold'] .bold-ts-line {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s2);
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-ts-says {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] :is(.bold-ts-says, .bold-ts-line) .bold-ts-clock {
+  margin-top: 3px;
+}
+
+[data-ui='bold'] :is(.bold-ts-stop, .bold-ts-held) {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-ts-stop {
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--tag-bg);
+  color: var(--tag-ink);
+}
+
+[data-ui='bold'] .bold-ts-stop a {
+  color: inherit;
+}
+
+[data-ui='bold'] .bold-ts-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-ts-clock {
+  flex: none;
+  vertical-align: -2px;
+}
+
+[data-ui='bold'] .bold-ts-when {
+  display: flex;
+  gap: var(--s2);
+  color: var(--ink2);
+  line-height: 1.4;
+}
+
+[data-ui='bold'] .bold-ts-when svg {
+  flex: none;
+  margin-top: 2px;
+}
+
+[data-ui='bold'] .bold-ts-when span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The number of a task doesn't break at its hyphen. */
+[data-ui='bold'] .bold-ts-whole {
+  white-space: nowrap;
+}
+
+/* One line: where the column is too narrow for "You start it" it goes to a second one, which isn't shown. To do says it too. */
+[data-ui='bold'] .bold-tb-who[data-by-hand] {
+  display: flex;
+  flex-wrap: wrap;
+  height: 1.5em;
+  overflow: hidden;
+  line-height: 1.5;
+  white-space: pre;
+}
+
+/* As wide as the place it shows, not as its longest choice. */
+[data-ui='bold'] .bold-tb-card .bold-tb-place {
+  field-sizing: content;
+}
+
+@media (max-width: 600px), (pointer: coarse) {
+  [data-ui='bold'] .bold-ts-cuts button,
+  [data-ui='bold'] .bold-ts-picked li,
+  [data-ui='bold'] .bold-ts-more {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-ts-picked button {
+    width: 44px;
+    height: 44px;
+  }
+
+  [data-ui='bold'] .bold-ts-section .btn {
+    min-height: 44px;
+  }
+}

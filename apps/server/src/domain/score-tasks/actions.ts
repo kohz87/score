@@ -5,6 +5,7 @@ import { HttpError } from '../../errors.ts'
 import { taskStatus } from '../brief-queries.ts'
 import type { TaskMove } from './states.ts'
 import { getTask, readTaskRow } from './rows.ts'
+import { startNow } from './start.ts'
 import { commentTask, moveTask } from './store.ts'
 
 /** The actions of `POST /api/tasks/:taskId/actions`, as Score's own tasks take them. */
@@ -19,9 +20,10 @@ export type TaskActionName =
   | 'restart'
   | 'complete'
   | 'archive'
+  | 'start_now'
   | 'comment'
 
-const MOVES: Record<Exclude<TaskActionName, 'comment'>, TaskMove> = {
+const MOVES: Record<Exclude<TaskActionName, 'comment' | 'start_now'>, TaskMove> = {
   start: 'start',
   block: 'block',
   schedule: 'park',
@@ -96,6 +98,7 @@ export function taskAction(
     drafts,
   })
   if (action === 'comment') return answer(commentTask(sqlite, taskId, text ?? '', author, now))
+  if (action === 'start_now') return answer(startNow(sqlite, taskId, now))
   // Pauses release with `unblock` (`http/task-holds.ts`): for a parked task that is the way back from the pause, which
   // must not start what nobody started.
   const parked = action === 'unblock' && readTaskRow(sqlite, taskId)?.status === 'scheduled'
