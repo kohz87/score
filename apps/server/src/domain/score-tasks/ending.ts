@@ -11,7 +11,7 @@ import { outstanding } from './given-work.ts'
 import { lastLine } from './last-line.ts'
 import { readTaskRow, type TaskRow } from './rows.ts'
 import { STOPPED } from './states.ts'
-import { markTask, moveTask, noteWork, type MoveFacts } from './store.ts'
+import { markTask, moveTask, noteWork, type MoveFacts } from './moves.ts'
 
 // How a task ends (RT.R5-5). Everything is read from what is stored, so it doesn't matter when it is asked, or by whom:
 // right after the last turn, at the next tick, or after a crash.
@@ -22,8 +22,9 @@ export const REMOVED = 'This agent was removed.'
 const GONE = 'The chat this was done in is gone.'
 const FAILED = 'The work failed.'
 const REPLY_CHARS = 4_000
+const TAIL_CHARS = 1_000
 
-/** What `tasks.finish` or `tasks.block` said (`score_tasks.answer`). Without an outcome (before 0158) it says nothing clear. */
+/** What `tasks.finish` or `tasks.block` said (`score_tasks.answer`). Without an outcome (before 0159) it says nothing clear. */
 export const AnswerSchema = z.object({
   kind: z.enum(['finish', 'block']),
   text: z.string(),
@@ -73,7 +74,7 @@ const handOffStopped = (sqlite: DatabaseSync, task: TaskRow, since: string): boo
 const PartsSchema = z.array(z.object({ kind: z.string(), text: z.string().optional() }))
 const textsOf = (parts: string | null): string[] =>
   PartsSchema.parse(JSON.parse(parts ?? '[]')).flatMap((part) =>
-    part.kind === 'text' && part.text?.trim() ? [part.text.trim()] : [],
+    part.kind === 'text' && part.text?.trim() ? [part.text.trimEnd()] : [],
   )
 
 export const wasRemoved = (sqlite: DatabaseSync, agentId: string): boolean =>
@@ -83,6 +84,14 @@ export const wasRemoved = (sqlite: DatabaseSync, agentId: string): boolean =>
 type Ending = { move: 'finish' | 'fail' | 'stop' } & Omit<MoveFacts, 'work'>
 const stopped: Ending = { move: 'stop', text: STOPPED, author: 'you' }
 const failed = (text: string): Ending => ({ move: 'fail', text, need: 'failed' })
+
+/** As much as a card holds: the beginning, and the end, which says how it went. */
+function cut(text: string): string {
+  if (text.length <= REPLY_CHARS) return text
+  const end = text.slice(-TAIL_CHARS).replace(/^[\uDC00-\uDFFF]/, '')
+  const start = text.slice(0, REPLY_CHARS - TAIL_CHARS - 10).replace(/[\uD800-\uDBFF]$/, '')
+  return `${start}\n[…]\n${end}`
+}
 
 /** What the agent said with Score's tools. */
 function saidOf({ kind, text, outcome, question, choices }: TaskAnswer): Omit<Ending, 'author'> {
@@ -110,8 +119,8 @@ function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
     return task.assignee !== null && wasRemoved(sqlite, task.assignee) ? failed(REMOVED) : stopped
   }
   if (last.status === 'completed') {
-    const reply = last.output?.trim() ? last.output.trim() : textsOf(last.parts).join('\n')
-    const cut = (text: string) => text.slice(0, REPLY_CHARS).replace(/[\uD800-\uDBFF]$/, '')
+    // Its first line keeps its place: an indented one is code.
+    const reply = last.output?.trim() ? last.output.trimEnd() : textsOf(last.parts).join('\n')
     // Only the task's own agent speaks for it, not a teammate whose turn came last.
     const said = last.agent === task.assignee ? lastLine(reply) : null
     if (said?.outcome === 'done')
@@ -122,7 +131,7 @@ function endingOf(sqlite: DatabaseSync, task: TaskRow): Ending {
         ...{ choices: said.choices, outcome: said.outcome ?? undefined },
       }
     // Nobody said how it ended. It may have stopped halfway, so it is no success.
-    return { move: 'finish', text: cut(reply), author, need: 'unclear' }
+    return { move: 'finish', text: cut(reply.trim()), author, need: 'unclear' }
   }
   // Hermes' runs outlive a restart of Score: one that is lost has a reason of its own.
   if (last.status === 'interrupted' && !(isHermesRuntime(last.runtime) && last.error))
@@ -154,6 +163,8 @@ export function settleTask(sqlite: DatabaseSync, taskId: string, now: string): D
     !(task.answer !== null && AnswerSchema.parse(JSON.parse(task.answer)).withoutWaiting) &&
     outstanding(sqlite, task).length > 0
   if (waits) return [...drafts, ...markTask(sqlite, taskId, { waits: true }, now).drafts]
+  // It was said before the work came back, and nobody could be told of that work any more: no clear success.
+  if (task.waits && facts.outcome === 'done') Object.assign(facts, { outcome: undefined, need: 'unclear' }) // prettier-ignore
   if (facts.need === 'question') facts.asksGiver = giverMayAnswer(sqlite, taskId)
   drafts.push(...moveTask(sqlite, taskId, move, now, facts).drafts)
   if (task.job_id !== null) drafts.push(...closeWork(sqlite, task.job_id, now))

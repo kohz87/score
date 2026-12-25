@@ -1,6 +1,6 @@
 import type { OrchReceipt } from '@score/contract'
 import { expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import {
   A,
   B,

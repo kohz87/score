@@ -50,7 +50,7 @@ function counts(state: Kept, task: TaskSummary): boolean {
  */
 export function useTaskMover(
   tasks: readonly TaskSummary[],
-  /** Opens the details, where the person says what should change. */
+  /** Opens the details, where the person says what should change or reads what would start. */
   onWords: (task: TaskSummary) => void,
 ) {
   const [states, setStates] = useState<Record<string, Kept>>({})
@@ -164,7 +164,7 @@ export function useTaskMover(
     /** The one way in for a drop, a menu and a button: asks first where the move needs it. */
     choose(task: TaskSummary, move: TaskMove) {
       if (running.current.has(task.id)) return
-      if (move.asks === 'words') onWords(task)
+      if (move.asks === 'words' || move.asks === 'text') onWords(task)
       else if (move.asks === 'stop') setAsking({ task, move })
       else void run(task, move)
     },

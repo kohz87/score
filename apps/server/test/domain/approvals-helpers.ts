@@ -8,22 +8,74 @@ import {
   approvalView,
   readApprovalRow,
 } from '../../src/domain/approval-store.ts'
-import { createHermesPort } from '../../src/hermes/index.ts'
+import { buildApp } from '../../src/app.ts'
+import { loadConfig } from '../../src/config.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
+import { fakePort } from '../../src/fake/port.ts'
 import { z } from 'zod'
-import { event, initialTime, setup } from '../hermes/bridge/helpers.ts'
+import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
+import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import type { FastifyInstance } from 'fastify'
 
-export let env: ReturnType<typeof setup>
+export const initialTime = Date.parse('2026-10-07T12:00:00Z')
+
+/** A server with the ledger. */
+export interface ApprovalServer {
+  app: FastifyInstance
+  db: ScoreDb
+  ingest: Ingest
+  setNow(value: number): void
+  /** Turns off features, as a version of an engine that Score doesn't know. */
+  disable(features: string[]): void
+  close(): Promise<void>
+}
+
+function setup(): ApprovalServer {
+  const home = mkdtempSync(join(tmpdir(), 'score-approvals-'))
+  const db = openDatabase(join(home, 'score.db'))
+  migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
+  let time = initialTime
+  let disabled: string[] = []
+  const clock = () => time
+  const ingest = createIngest(db, { clock })
+  const made = fakePort(db, () => null)
+  const status = () => {
+    const known = made.status()
+    return { ...known, compatibility: { ...known.compatibility, disabled } }
+  }
+  const app = buildApp({
+    ...{ config: loadConfig({ SCORE_HOME: home, SCORE_MODE: 'fake' }), logger: false },
+    ...{ db, ingest, clock, port: { ...made, status } },
+  })
+  return {
+    ...{ app, db, ingest },
+    setNow: (value) => void (time = value),
+    disable: (features) => void (disabled = features),
+    async close() {
+      await app.close()
+      await ingest.close()
+      db.close()
+      rmSync(home, { recursive: true, force: true })
+    },
+  }
+}
+
+export let env: ApprovalServer
 export let outbox: ApprovalOutbox
-let port: ReturnType<typeof createHermesPort>
+let port: ServerPort
 export let now: number
 export let cookie: string
 export let deliver: MockInstance<typeof port.deliverDecision>
 
-export function installApprovalHarness() {
+export function installApprovalHarness(serve = setup) {
   beforeEach(async () => {
-    env = setup()
+    env = serve()
     now = initialTime
-    port = createHermesPort({ mode: 'fake', fakeSpeed: 1, fakeLoop: false, home: env.home })
+    port = fakePort(env.db, () => null)
     deliver = vi.spyOn(port, 'deliverDecision').mockResolvedValue('applied')
     outbox = new ApprovalOutbox({ db: env.db, ingest: env.ingest, port, clock: () => now })
     // The app uses its own dormant dispatcher; this instance drives attempts explicitly.
@@ -132,15 +184,4 @@ export async function signalChoice(id: string, choice: ApprovalChoice) {
     apply: ({ sqlite, now: at }) =>
       respondRunApproval(sqlite, row.profile, row.run_id!, row.request_id!, choice, at),
   })
-}
-
-export async function send(
-  token: string,
-  counter: number,
-  hook: string,
-  payload: Record<string, unknown>,
-  sessionKey = 'gateway-session',
-) {
-  const response = await env.send(token, [{ ...event(counter, hook, payload), sessionKey }])
-  expect(response.statusCode).toBe(200)
 }

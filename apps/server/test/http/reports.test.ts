@@ -4,20 +4,23 @@ import { ReportsSchema } from '@score/contract'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { seedHistory } from '../../src/fake/history-seed.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let env: ReturnType<typeof setup>
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 const now = Date.parse('2026-03-10T10:00:00Z')
 
 beforeEach(async () => {
   env = setup()
-  port = new FakePort(1, { db: env.db }, false)
+  const none = () => Promise.resolve({ tasks: [], spendUsd: {} })
+  port = scoreTeam({ db: env.db, ingest: env.ingest, port: { reportFacts: none } }).port
   await port.start(env.ingest)
   // Reports read Score's agent projection (the app fills it when the agent list is requested).
-  await reconcileAgents(env.ingest, await port.listAgentDetails())
+  await reconcileAgents(env.ingest, await port.engines.listAgentDetails())
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -36,6 +39,11 @@ afterEach(async () => {
 })
 
 test('GET /api/reports returns a contract-valid report for each range', async () => {
+  env.db.sqlite.exec(
+    `INSERT INTO runs (id, profile, origin, status, started_at, ended_at, updated_at, runtime, cost_usd, cost_kind)
+     VALUES ('paid', 'builder', 'score', 'completed', '2026-03-10T08:00:00.000Z', '2026-03-10T09:00:00.000Z',
+       '2026-03-10T09:00:00.000Z', 'score', 0.02, 'reported')`,
+  )
   for (const [range, days] of [
     ['today', 1],
     ['7d', 7],
@@ -104,9 +112,10 @@ test('GET /api/reports/export.csv returns the By agent table as a download', asy
 })
 
 test('the seeded demo history fills every part of the report', async () => {
-  const seeded = new FakePort(1, { db: env.db }, false, undefined, true)
+  const seeded = scoreTeam({ db: env.db, ingest: env.ingest }).port
+  seedHistory(env.db.sqlite, ['lead', 'builder', 'reviewer', 'designer'], now)
   await seeded.start(env.ingest)
-  await reconcileAgents(env.ingest, await seeded.listAgentDetails())
+  await reconcileAgents(env.ingest, await seeded.engines.listAgentDetails())
   const demo = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,
@@ -154,7 +163,7 @@ test('days follow the viewer time zone the browser sends, and a bogus zone is re
 })
 
 test('reports never wait on Hermes listing agents', async () => {
-  port.listAgents = () => new Promise(() => {})
+  port.engines.listAgents = () => new Promise(() => {})
   const response = await app.inject('/api/reports?range=7d')
   expect(response.statusCode).toBe(200)
   expect(ReportsSchema.parse(response.json()).byAgent.length).toBeGreaterThan(0)

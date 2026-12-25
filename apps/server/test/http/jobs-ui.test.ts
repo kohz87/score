@@ -9,9 +9,10 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // PLAN 11.2a through the HTTP routes and the dispatcher, on the fake adapter: the team room, one-to-ones, references,
 // sharing, pins and the privacy of one-to-ones.
@@ -19,7 +20,7 @@ import { FakeScheduler } from '../hermes/fake-scheduler.ts'
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -35,10 +36,15 @@ beforeEach(async () => {
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
   wire = []
-  port = new FakePort(1, { db, scheduler }, false, (req) => {
-    wire.push({ agentId: req.agentId, input: req.input })
-    return { text: 'Working on it.', tools: [] }
-  })
+  port = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => {
+      wire.push({ agentId: req.agentId, input: req.input })
+      return 'Working on it.'
+    },
+  }).port
   await port.start(ingest)
   app = awaitTurns(
     buildApp({
@@ -61,7 +67,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'team-like', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'team-like',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
   db.sqlite.prepare("UPDATE rooms SET routing = 'exchanges' WHERE id = ?").run(roomId)
 })
@@ -304,7 +314,13 @@ test('pins stay in their room, and a deleted pinned message leaves the list', as
   await advance(60_000)
   await post(`/api/rooms/${roomId}/pins/${pinned.id}`, {})
   const other = RoomSchema.parse(
-    (await post('/api/rooms', { name: 'other', leadAgentId: 'lead' })).json(),
+    (
+      await post('/api/rooms', {
+        name: 'other',
+        leadAgentId: 'lead',
+        members: ['lead', 'builder', 'reviewer', 'designer'],
+      })
+    ).json(),
   )
   expect((await get(`/api/rooms/${other.id}/pins`)).json().items).toEqual([])
   // Pinning a message of another room through this room is refused.

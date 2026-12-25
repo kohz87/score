@@ -26,7 +26,7 @@ const word: fc.Arbitrary<Word> = fc.oneof(
   fc.constant<Word>({ place: 'couldnt', tool: { kind: 'block', more: {} }, text: 'x' }),
   fc.constantFrom<Word>(
     { place: 'done', text: 'It is built.\n\nTASK DONE' },
-    { place: 'done', text: 'It is built.\n**TASK DONE**' },
+    { place: 'unclear', text: 'It is built.\n**TASK DONE**' },
     { place: 'partly', text: 'Some.\nTASK PARTLY: the tests' },
     { place: 'couldnt', text: 'TASK COULD NOT: no such file' },
     { place: 'question', text: 'Hm.\nTASK QUESTION: Which color? | Blue | Green' },
@@ -99,7 +99,7 @@ test('U5-6a: every end of every engine lands in one place, with a reason and a b
 }, 180_000)
 
 test('U5-6b: whatever a reply says, it counts as done only by one line of its own at its very end', () => {
-  const piece = fc.constantFrom('TASK DONE', 'TASK', 'DONE', 'done', ' ', '\n', '\r\n', '**', '`', '> ', ': ', 'x', '.', 'TASK PARTLY: a', '|') // prettier-ignore
+  const piece = fc.constantFrom('TASK DONE', '\nTASK DONE', 'TASK', 'DONE', 'done', ' ', '\n', '\r\n', '**', '`', '```\n', '~~~~\n', '> ', '- ', '1. ', '    ', ': ', 'x', '.', 'TASK PARTLY: a', '|') // prettier-ignore
   let done = 0
   fc.assert(
     fc.property(
@@ -109,11 +109,78 @@ test('U5-6b: whatever a reply says, it counts as done only by one line of its ow
         if (said?.outcome !== 'done') return
         done += 1
         const lines = reply.trimEnd().split(/\r?\n/)
-        expect(lines.at(-1)).toMatch(/^\s*[*`]*TASK DONE/)
-        expect(lines.filter((line) => /^[*`>\s]*TASK (DONE|PARTLY)\b/.test(line))).toHaveLength(1)
+        expect(lines.at(-1)).toBe('TASK DONE')
+        expect(lines.at(-2) ?? '').not.toMatch(/^\s*>/)
+        expect(reply.match(/^[*`>\s\d.-]*TASK (DONE|PARTLY)\b/gm)).toHaveLength(1)
       },
     ),
     { numRuns: 5000 },
   )
   expect(done).toBeGreaterThan(20)
+})
+
+test('a line in code, a quote, a list, bold, set in or with more words after it says nothing', () => {
+  const no = [
+    ...[
+      '```\nTASK DONE',
+      '~~~\nTASK DONE',
+      '```md\n~~~\nTASK DONE',
+      '````\n```\nTASK DONE',
+      '```\nx\nTASK DONE\n```',
+    ],
+    ...[
+      '> TASK DONE',
+      '> They wrote:\nTASK DONE',
+      '- TASK DONE',
+      '* TASK DONE',
+      '1. TASK DONE',
+      '- [ ] TASK DONE',
+      '# TASK DONE',
+    ],
+    ...[
+      '**TASK DONE**',
+      '`TASK DONE`',
+      '    TASK DONE',
+      ' TASK DONE',
+      '“TASK DONE”',
+      'Say TASK DONE',
+    ],
+    ...[
+      'TASK DONE.',
+      'TASK DONE!',
+      'TASK DONE: built',
+      'TASK DONE, all tests pass',
+      'TASK DONE except the tests',
+      'TASK NOT DONE',
+    ],
+    ...['TASK DONE\nThe tests fail.', '- TASK DONE\nTASK DONE', 'TASK COULD NOT: x\nTASK DONE'],
+  ]
+  for (const end of no) expect(lastLine(`Text.\n${end}`), end).toBeNull()
+  for (const yes of [
+    'TASK DONE',
+    'TASK DONE\n\n',
+    'TASK DONE  ',
+    '```\nx\n```\nTASK DONE',
+    '~~~\n```\n~~~\nTASK DONE',
+    '- one\nTASK DONE',
+  ])
+    expect(lastLine(`Text.\n${yes}`)?.outcome, yes).toBe('done')
+})
+
+test('an answer too long for its card shows how it begins and how it ends', async () => {
+  const w = taskWorld()
+  w.engine('codex')
+  const { id } = w.create()
+  await w.wake()
+  w.end(
+    w.dispatch()[0]!,
+    'completed',
+    `It began well.${' and'.repeat(3000)} then the tests failed.`,
+  )
+  await w.wake()
+  const { need, note } = getTask(w.db.sqlite, id, w.tick())!
+  expect(need?.kind).toBe('unclear')
+  expect(note).toMatch(/^It began well\.[^]*\n\[…\]\n[^]*then the tests failed\.$/)
+  expect(note!.length).toBeLessThanOrEqual(4000)
+  await w.close()
 })

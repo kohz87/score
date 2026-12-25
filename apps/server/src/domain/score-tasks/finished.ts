@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { originalOfKey } from '../hermes-copy/map-task.ts'
 import type { KanbanTaskFact } from '../reports-types.ts'
+import { NEEDS_PERSON } from './needs.ts'
 
 const Row = z.object({
   ...{ id: z.string(), title: z.string(), assignee: z.string().nullable() },
@@ -56,6 +57,26 @@ export function finishedTasks(
       }
     })
 }
+
+/** The tasks that need the person now, as Reports reads a blocked one of Hermes': since when, for its share of waiting. */
+export const waitingNow = (sqlite: DatabaseSync): (KanbanTaskFact & { title: string })[] =>
+  z
+    .array(Row.extend({ completedAt: z.null(), n: z.int(), at: z.iso.datetime() }))
+    .parse(
+      sqlite
+        .prepare(
+          `SELECT id, title, assignee, status, origin_key AS originKey, created_at AS createdAt, NULL AS completedAt,
+             (SELECT max(n) FROM score_task_activity WHERE task_id = t.id) AS n,
+             (SELECT at FROM score_task_activity WHERE task_id = t.id ORDER BY n DESC LIMIT 1) AS at
+           FROM score_tasks t WHERE ${NEEDS_PERSON} ORDER BY t.n`,
+        )
+        .all(),
+    )
+    .map(({ id, title, assignee, createdAt, n, at }) => ({
+      ...{ id, title, assignee, status: 'blocked', hasParents: false, completedAt: null },
+      createdAt: Date.parse(createdAt),
+      events: [{ id: n, kind: 'blocked', at: Date.parse(at), actor: null }],
+    }))
 
 /** The tasks Hermes finished itself, whenever that was. */
 export const finishedInHermes = (

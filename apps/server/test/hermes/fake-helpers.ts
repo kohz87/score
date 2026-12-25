@@ -14,7 +14,7 @@ import {
   type IngestResult,
   type Observation,
 } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from './fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 
 export interface FakeState {
   directory: string

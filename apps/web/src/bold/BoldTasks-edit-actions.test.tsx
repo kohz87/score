@@ -26,6 +26,7 @@ test('Edit sends only what changed, and Cancel leaves the task alone', async () 
   expect(JSON.parse(String(patch.init!.body))).toEqual({
     title: 'A better title',
     assignee: 'lead',
+    seen: state.tasks[0]!.updatedAt,
   })
   await waitFor(() =>
     expect(within(panel).queryByRole('button', { name: 'Save changes' })).toBeNull(),

@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TaskSummary } from './types.ts'
 
 // How a task ends, and what it needs from the person (RT.U5-6, decision 230). One place for the words and the buttons, so the
 // board, the bell, Home, the phone and the server can't differ.
@@ -16,6 +17,7 @@ export const TASK_NEEDS = [
   'unclear', // its work ended and nobody said how
   'check', // done, and the person wanted to look at the result
   'problem', // it can't start until somebody does something
+  'late', // its time passed while Score couldn't start it (decision 229)
 ] as const
 export const TaskNeedKindSchema = z.enum(TASK_NEEDS)
 export type TaskNeedKind = z.infer<typeof TaskNeedKindSchema>
@@ -30,6 +32,7 @@ export const TASK_NEED_WORDS: Readonly<Record<TaskNeedKind, string>> = {
   unclear: 'Unclear end',
   check: 'Look at it',
   problem: 'Can’t go on',
+  late: 'Its time passed',
 }
 
 export const TaskNeedSchema = z.object({
@@ -38,6 +41,8 @@ export const TaskNeedSchema = z.object({
   why: z.string(),
   /** With `question`: the answers the agent offers; the person may write another. */
   choices: z.array(z.string().min(1)),
+  /** With `start`: the folders whose files brought words from outside to whoever gave it out (`outside-files.ts`). */
+  folders: z.array(z.string().min(1)).optional(),
 })
 export type TaskNeed = z.infer<typeof TaskNeedSchema>
 
@@ -63,7 +68,56 @@ export const NEED_BUTTONS: Readonly<Record<TaskNeedKind, readonly TaskButton[]>>
   unclear: ['complete', 'request_changes', 'unblock', 'leave'],
   check: ['complete', 'request_changes'],
   problem: ['unblock', 'give', 'leave'],
+  late: ['unblock', 'leave'],
+}
+/** One that was missed is started, not tried again. */
+export const needButton = (kind: TaskNeedKind, button: TaskButton): string =>
+  kind === 'late' && button === 'unblock' ? 'Start now' : TASK_BUTTONS[button]
+
+/** Work that a task gave out and waits for: what holds it, so that nobody wonders why nothing happens. */
+export const TaskGaveOutSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  /** It starts not before this time. */
+  at: z.iso.datetime().nullable(),
+  /** It waits for these tasks (`T-3`). */
+  after: z.array(z.string()),
+  /** It needs the person. */
+  asks: z.boolean(),
+  paused: z.boolean(),
+})
+export type TaskGaveOut = z.infer<typeof TaskGaveOutSchema>
+
+/** Of a `TaskSummary`, only of a task Score keeps. */
+export const TASK_NEED_FIELDS = {
+  /** The job its work is done in, once it has begun. */
+  jobId: z.string().nullable().optional(),
+  /** What its agent said of the last try. */
+  outcome: TaskOutcomeSchema.nullable().optional(),
+  /** What it needs from the person; null: nothing. */
+  need: TaskNeedSchema.nullable().optional(),
+  /** With `need` “start”: the chat of the agent that made it, where its card stands too. Absent for the main agent's: Home has it. */
+  askedIn: z.string().min(1).optional(),
+  /** Done, and nobody has opened its result yet. */
+  resultNew: z.boolean().optional(),
+  /** The person wants to look at the result before it counts as done. */
+  check: z.boolean().optional(),
+  /** Its own turns are over and it waits for work it gave out: that work, and what holds each of it. */
+  gaveOut: z.array(TaskGaveOutSchema).optional(),
 }
 
 export const MAX_CHOICES = 6
 export const CHOICE_CHARS = 200
+
+/**
+ * THE rule for what stands in Needs you, counted alike by the bell, the board, Home, the morning brief, Reports and Telegram; the
+ * server asks its rows the same question (`NEEDS_PERSON`, `score-tasks/needs.ts`).
+ */
+export const taskNeedsPerson = (
+  task: Pick<TaskSummary, 'column' | 'badge' | 'by' | 'need'>,
+): boolean =>
+  Boolean(task.need) ||
+  task.column === 'needs_you' ||
+  task.badge?.kind === 'blocked' ||
+  // Nobody but the person looks at the results of Score's own tasks.
+  (task.by === 'score' && task.column === 'in_review')

@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { codingProjection } from '../../src/domain/orchestration/coding-checkpoint.ts'
 import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-1 #5/#7: transaction ownership at the ordering point, fault injection around the projection commit, Stop of
@@ -144,7 +144,7 @@ test('pruning an orchestration with coding steps removes every generation’s ro
   const out = h.orch.maintenance()
   expect(out.pruned).toBe(1)
   expect(h.rows('SELECT 1 FROM orc_generations')).toHaveLength(0)
-  expect(h.rows("SELECT 1 FROM runs WHERE runtime != 'hermes'")).toHaveLength(0)
+  expect(h.rows("SELECT 1 FROM runs WHERE runtime NOT IN ('hermes', 'score')")).toHaveLength(0)
   expect(h.rows('SELECT 1 FROM coding_run_results')).toHaveLength(0)
   expect(h.rows('SELECT 1 FROM message_runs WHERE generation IS NOT NULL')).toHaveLength(0)
   // The launches stay as the permanent witnesses.

@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import { carryStrangers } from '../../domain/connector-sign-in/strangers.ts'
 import { taskOfJob } from '../../domain/main-agent/giver.ts'
-import { mayStart, STARTS, WAITS, type Decided } from '../../domain/main-agent/may-start.ts'
+import { mayStart, nextOf, type Decided } from '../../domain/main-agent/may-start.ts'
 import { assertNotFull, notePassed } from '../../domain/main-agent/passed.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
@@ -12,10 +12,12 @@ import { project, readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
 import { projectedTasks, taskSummary } from '../../domain/tasks.ts'
 import { assertTakesTasks } from '../../engines/own-work.ts'
+import { assertStartsUnwatched } from '../../engines/unwatched.ts'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { checkText, MAX_LIST } from './limits.ts'
 import { assertMayWrite } from './rights.ts'
+import { START_HELP, START_INPUT, startsWhen, waitOf, type StartInput } from './start-input.ts'
 import { reachedBy } from './stranger-words.ts'
 import type { Caller, OwnTool } from './types.ts'
 
@@ -129,7 +131,12 @@ export function assertNotTooMany(sqlite: DatabaseSync, agentId: string, now: str
 }
 
 /** A task tells its agent the title and result of the tasks before it, so only what the maker may know can be one. */
-function assertKnows(sqlite: DatabaseSync, agentId: string, turn: Turn | null, id: string): void {
+export function assertKnows(
+  sqlite: DatabaseSync,
+  agentId: string,
+  turn: Pick<Turn, 'roomId'> | null,
+  id: string,
+): void {
   const task = readTaskRow(sqlite, id)
   const known =
     task &&
@@ -139,28 +146,35 @@ function assertKnows(sqlite: DatabaseSync, agentId: string, turn: Turn | null, i
   if (!known) throw new HttpError(400, 'bad_request', 'Couldn’t find a task it should wait for.')
 }
 
-interface NewAgentTask {
+interface NewAgentTask extends StartInput {
   title: string
   body?: string | undefined
   assignee?: string | undefined
-  dependsOn?: string[] | undefined
 }
 const create: OwnTool<NewAgentTask> = {
   name: 'tasks.create',
   writes: true,
   description:
-    'Make a Score task for yourself or for another agent. One for an agent starts by itself when the person began the work you are doing; else, and after words from the web, mail or other text of strangers, it waits until they start it. The answer says which, and its result comes back to you in a later turn. `dependsOn`: ids of tasks that must be done first.',
+    'Make a Score task for yourself or for another agent. One for an agent starts by itself when the person began the work you are doing; else, and after words from the web, mail or other text of strangers, it waits until they start it. The answer says which, and its result comes back to you in a later turn. ' +
+    START_HELP,
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
     body: z.string().max(BODY_BYTES).optional(),
     assignee: z.string().min(1).max(64).optional(),
-    dependsOn: z.array(z.string().min(1).max(256)).max(20).optional(),
+    ...START_INPUT,
   },
-  async run(caller, { title, body, assignee, dependsOn = [] }, { ingest }) {
+  async run(caller, { title, body, assignee, ...start }, { ingest }) {
+    const { dependsOn = [] } = start
     const { agentId } = caller
     checkText(title, TITLE_BYTES)
     if (body !== undefined) checkText(body, BODY_BYTES)
-    const made: { id: string; key: string; startsByItself: boolean; next: string }[] = []
+    const made: {
+      id: string
+      key: string
+      startsByItself: boolean
+      startsWhen: string | null
+      next: string
+    }[] = []
     await ingest.submit({
       source: 'task-actions',
       identity: randomUUID(),
@@ -195,34 +209,35 @@ const create: OwnTool<NewAgentTask> = {
             ? { ...back, jobId: back.jobId, agentId }
             : null
         if (giver) assertNotFull(sqlite, giver.chainId)
-        const start: Partial<Decided> =
+        const begins: Partial<Decided> =
           assignee === undefined
             ? {}
             : turn === null
               ? { asksStart: 'origin' }
-              : mayStart(sqlite, { from: agentId, to: assignee, turn, who: reachedBy(caller), leads: leads && !onTask }) // prettier-ignore
-        const { asksStart } = start
+              : mayStart(sqlite, { from: agentId, to: assignee, turn, who: reachedBy(caller), leads: leads && !onTask, after: dependsOn }) // prettier-ignore
+        const { asksStart } = begins
         const wanted = assignee !== undefined && asksStart === undefined
         const { task, drafts } = createTask(
           sqlite,
           {
             ...{ title, body, assignee, dependsOn, createdBy: agentId, origin: 'agent', wanted },
+            ...waitOf(start),
             ...(here ? { roomId: turn.roomId } : {}),
-            ...start,
+            ...begins,
           },
           now,
         )
+        assertStartsUnwatched(sqlite, task.id)
         if (giver) notePassed(sqlite, task.id, giver, asksStart)
         carryStrangers(sqlite, reachedBy(caller), { kind: 'task', id: task.id })
+        const when = startsWhen(task)
         const next =
           assignee === undefined
             ? 'Nobody does it yet: the person gives it to somebody.'
-            : asksStart
-              ? WAITS[asksStart]
-              : giver
-                ? STARTS
-                : 'It starts by itself.'
-        made.push({ id: task.id, key: task.key, startsByItself: wanted, next })
+            : asksStart || giver
+              ? nextOf(asksStart, when)
+              : `It starts by itself${when === null ? '' : `, ${when}`}.`
+        made.push({ id: task.id, key: task.key, startsByItself: wanted, startsWhen: when, next })
         // Once more, now that it is known where it was given: its card stands in that chat too.
         if (giver && asksStart) drafts.push(project(sqlite, task.id, now))
         return drafts

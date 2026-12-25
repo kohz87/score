@@ -222,7 +222,7 @@ test('changed by hand: Done asks for Stop first, another agent takes over while 
   expect(w.h.pending()).toMatchObject([{ agent_id: 'reviewer' }])
   const { input } = w.h.pending()[0]!
   expect(input).toContain('New words')
-  expect(input).toContain('This is task T-1. End your last reply with one line')
+  expect(input).toContain('This is task T-1. End your last reply with one plain line')
   expect(input).not.toContain('tasks_finish')
   for (const change of [() => w.act(id, 'complete'), () => patch({ assignee: 'builder' })])
     expect(change).toThrow(expect.objectContaining({ status: 409, message: 'Stop the run first.' }))

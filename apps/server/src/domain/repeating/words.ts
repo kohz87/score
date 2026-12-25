@@ -3,6 +3,9 @@ import { isOnce } from './due.ts'
 
 // What an agent and its chat read about a repeating job (RT.R5-3).
 
+/** The computer's zone, for whoever names none. */
+export const hostZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const UNITS = { m: 'minute', h: 'hour', d: 'day' }
 

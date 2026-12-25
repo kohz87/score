@@ -1,6 +1,12 @@
 import * as contract from '../src/index.ts'
 import * as f from './fixtures.ts'
 
+/** Decision 229: when a task starts. */
+const start = {
+  ...{ wanted: true, at: '2026-12-28T08:00:00.000Z', timezone: 'Europe/Berlin', by: 'you' },
+  ...{ rule: 'done', after: [{ id: 'st_1', key: 'T-1', state: 'open' }], late: null },
+}
+
 export const nowTaskCases = [
   [
     'ApprovalsPageSchema',
@@ -200,6 +206,13 @@ export const nowTaskCases = [
   ],
   ['AnswerQuestionRequestSchema', { answer: ['main', 'dev'] }, { answer: [] }],
   ['TaskColumnSchema', 'planned', 'queued'],
+  ['TaskWaitRuleSchema', 'ended', 'failed'],
+  ['TaskStartSchema', start, { ...start, after: [{ id: 'st_1', key: 'T-1', state: 'lost' }] }],
+  [
+    'TaskWhenSchema',
+    { kind: 'wait', at: start.at, timezone: 'Europe/Berlin', after: ['st_1'], rule: 'ended' },
+    { kind: 'wait' },
+  ],
   ['TaskSummarySchema', f.task, { ...f.task, progress: 1.1 }],
   ['BriefStatusSchema', 'paused', 'queued'],
   ['BriefSummarySchema', f.brief, { ...f.brief, status: 'queued' }],

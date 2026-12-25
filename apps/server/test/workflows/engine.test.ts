@@ -16,6 +16,7 @@ import {
   run,
   runIdOf,
   start,
+  stopWithoutProof,
   wfHarness,
   type Harness,
 } from './wf-harness.ts'
@@ -65,6 +66,7 @@ test('a failure route: A --failed→ B runs even though A did not succeed', asyn
 
 test('an unrouted failure fails the run and stops the other branches', async () => {
   h = await wfHarness()
+  stopWithoutProof(h)
   const id = await start(
     h,
     definition(

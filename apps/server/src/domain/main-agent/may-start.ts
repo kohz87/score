@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { isCodingId, runtimeOfAgent } from '../../engines/engine-of.ts'
 import { outsideReached, type Reached } from '../connector-sign-in/strangers.ts'
 import type { AsksStart } from '../score-tasks/needs.ts'
-import { readTaskRow } from '../score-tasks/rows.ts'
+import { parentsOf, readTaskRow, type TaskRow } from '../score-tasks/rows.ts'
 import { workOrigin, type WorkOrigin } from '../work/origin.ts'
 import { taskOfJob } from './giver.ts'
 import { rulesFor } from './rules.ts'
@@ -22,11 +22,19 @@ const CARD =
   'The person has its card now, here and in the bell, with the whole text and a Start button. Say so in a sentence, and don’t say that it runs. Once they start it you get the result here in a later turn.'
 /** What the giver is told of work that waits. */
 export const WAITS: Readonly<Record<AsksStart, string>> = {
-  outside: `It has NOT started: this chat holds words from the web, mail or other text of strangers. ${CARD}`,
+  outside: `It has NOT started: this chat, or a task it goes on after, holds words from the web, mail or other text of strangers. ${CARD}`,
   rule: `It has NOT started: the person wants to be asked before you give work out. ${CARD}`,
   chain: `It has NOT started: agents have passed this work on too many times. ${CARD}`,
   origin: `It has NOT started: no person began the work you are doing here. ${CARD}`,
 }
+
+/** `when`: what else it waits for (`startsWhen`). */
+export const nextOf = (asks: AsksStart | undefined, when: string | null): string =>
+  asks !== undefined
+    ? WAITS[asks] + (when === null ? '' : ` It then starts ${when}.`)
+    : when === null
+      ? STARTS
+      : `It starts by itself, ${when}. You get the result here in a later turn.`
 
 export interface Giving {
   from: string
@@ -35,6 +43,8 @@ export interface Giving {
   who: Reached
   /** It leads the open job of a group chat, where handing work to its members is what a lead does. */
   leads: boolean
+  /** The tasks it goes on after: what they leave is told to it. */
+  after?: readonly string[] | undefined
 }
 export interface Decided {
   asksStart: AsksStart | undefined
@@ -56,7 +66,7 @@ export function chainOf(
 }
 
 export function mayStart(sqlite: DatabaseSync, giving: Giving): Decided {
-  const { from, to, turn, who, leads } = giving
+  const { from, to, turn, who, leads, after = [] } = giving
   const origin = workOrigin(sqlite, turn)
   const chain = chainOf(sqlite, turn)
   const made = Number(
@@ -72,7 +82,7 @@ export function mayStart(sqlite: DatabaseSync, giving: Giving): Decided {
     // What a lead gives to its members in the job it leads is no different from a hand-off there.
     if (
       (rules !== null || !leads || program) &&
-      outsideReached(sqlite, who) &&
+      (outsideReached(sqlite, who) || holdsOutside(sqlite, after)) &&
       !(rules !== null && startsAnyway(sqlite, from, to))
     )
       return 'outside'
@@ -80,4 +90,29 @@ export function mayStart(sqlite: DatabaseSync, giving: Giving): Decided {
     return chain.depth > CHAIN_DEPTH || made >= CHAIN_TASKS ? 'chain' : undefined
   }
   return { asksStart: asks(), began: origin === 'person' ? undefined : origin, ...chain }
+}
+
+const holdsOutside = (sqlite: DatabaseSync, tasks: readonly string[]): boolean =>
+  sqlite
+    .prepare(
+      "SELECT 1 FROM outside_words WHERE kind = 'task' AND id IN (SELECT value FROM json_each(?)) LIMIT 1",
+    )
+    .get(JSON.stringify(tasks)) !== undefined
+
+/**
+ * An agent planned this task and no person has started it, and what it waited for left words from outside: as with a result that
+ * comes back to the giver, what follows from it waits for the person. The same agents are left out as when it was made.
+ */
+export function asksAfterOutside(
+  sqlite: DatabaseSync,
+  task: Pick<TaskRow, 'id' | 'depth' | 'wanted' | 'status' | 'assignee' | 'created_by' | 'room_id'>,
+): boolean {
+  const { id, assignee, created_by: from, room_id: room } = task
+  if (task.depth === 0 || !task.wanted || task.status === 'blocked' || assignee === null)
+    return false
+  const after = parentsOf(sqlite, id).map((parent) => parent.id)
+  if (!holdsOutside(sqlite, after)) return false
+  if (rulesFor(sqlite, from) !== null) return !startsAnyway(sqlite, from, assignee)
+  const leads = sqlite.prepare('SELECT 1 FROM rooms WHERE id = ? AND lead_agent_id = ?')
+  return isCodingId(sqlite, assignee) || leads.get(room, from) === undefined
 }

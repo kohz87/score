@@ -3,7 +3,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { AboutSchema, CONTRACT_VERSION, UpdateCheckSchema } from '@score/contract'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
 
 // The running version, whatever release this is; "newer" examples use 99.x so they stay newer.
 const CURRENT = (

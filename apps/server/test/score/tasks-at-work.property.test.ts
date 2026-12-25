@@ -111,8 +111,6 @@ function player(w: TaskWorld) {
     else if (one.do === 'pause') w.pause(one.agent, one.on)
   }
 
-  /** The tries whose begin was looked at: what one waits for may be opened again later, and it goes on with what it had. */
-  const seenBegun = new Set<string>()
   const check = (awake: boolean) => {
     const tasks = w.tasks()
     const running = w.running()
@@ -122,12 +120,13 @@ function player(w: TaskWorld) {
       const early = w.db.sqlite
         .prepare(
           `SELECT 1 FROM score_task_links l JOIN score_tasks t ON t.id = l.depends_on
-           WHERE l.task_id = ? AND t.completed_at IS NULL`,
+           WHERE l.task_id = ?1 AND t.completed_at IS NULL
+             -- Sent back by the person after this one had begun, it was done then.
+             AND NOT EXISTS (SELECT 1 FROM score_task_activity WHERE task_id = t.id AND kind = 'request_changes'
+               AND at > (SELECT max(at) FROM score_task_activity WHERE task_id = ?1 AND kind = 'begin'))`,
         )
         .get(task.id)
-      const key = `${task.id}:${task.tries}`
-      if (!seenBegun.has(key)) expect(early, 'a dependant started early').toBeUndefined()
-      seenBegun.add(key)
+      expect(early, 'a dependant started early').toBeUndefined()
       if (awake) expect(w.open(task), `T-${task.n} runs without work`).toBe(true)
     }
     const begun = new Map(w.begun().map(({ id, n }) => [id, n]))

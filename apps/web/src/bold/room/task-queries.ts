@@ -2,6 +2,7 @@ import {
   TASK_NEED_WORDS,
   TaskDetailSchema,
   TasksSnapshotSchema,
+  taskNeedsPerson,
   TaskSummarySchema,
   type TaskColumn,
   type TaskCreateRequest,
@@ -158,7 +159,7 @@ export const isFinished = (task: TaskSummary): boolean =>
   task.by === 'score' && task.column === 'in_review' && task.badge?.kind !== 'blocked'
 
 /** It waits for the person: a card in the bell, in its chat and in Needs you. */
-export const needsPerson = (task: TaskSummary): boolean => blockedTask(task) || isFinished(task)
+export const needsPerson = taskNeedsPerson
 
 export function taskStateLabel(task: TaskSummary): string {
   if (task.need) return TASK_NEED_WORDS[task.need.kind]

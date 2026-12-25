@@ -8,6 +8,7 @@ import { ANSWER, ASK_START, GIVE } from '../../../domain/main-agent/team-text.ts
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
+import { mayTell } from '../../../domain/telling/turn.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
 import { APP_TOOLS } from '../../../mcp/handlers/apps.ts'
@@ -16,6 +17,7 @@ import { ownTools } from '../../../mcp/handlers/index.ts'
 import { KNOWLEDGE_TOOLS } from '../../../mcp/handlers/knowledge.ts'
 import { assertSwitches, refusalText } from '../../../mcp/handlers/rights.ts'
 import { ROOM_TOOLS } from '../../../mcp/handlers/rooms.ts'
+import { TELL, TELL_TOOLS } from '../../../mcp/handlers/tell.ts'
 import { TASK_MAKE_TOOLS, TASK_TOOLS } from '../../../mcp/handlers/tasks.ts'
 import type { Caller, HandlerDeps, OwnTool } from '../../../mcp/handlers/types.ts'
 import { jsonWithoutKeys } from '../../../redact-keys.ts'
@@ -43,11 +45,12 @@ const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
   [
     ...[...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS],
     ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS, ...GIVE_TOOLS, ...GIVEN_TOOLS],
+    ...TELL_TOOLS,
   ].map((tool) => [tool.name, tool]),
 )
 const CREATE = TASK_MAKE_TOOLS[0]!.name
-/** They come with being the main agent, or with having given work out, and need no switch. */
-const NO_SWITCH: ReadonlySet<string> = new Set([GIVE, ANSWER, ASK_START])
+/** They come with being the main agent, with having given work out, or with the person's list for Telegram, and need no switch. */
+const NO_SWITCH: ReadonlySet<string> = new Set([GIVE, ANSWER, ASK_START, TELL])
 /** What these parts can serve to Score's own agents: those three are in no list of the MCP server. */
 export const servedTools = (handlers: HandlerDeps): readonly OwnTool[] => [
   ...ownTools(handlers),
@@ -99,6 +102,8 @@ const SAME_CHAT = 'Your reply already goes to this chat.'
  */
 export function ownRight(sqlite: DatabaseSync, agentId: string, name: string): GateFacts['own'] {
   if (name === ASK_PERSON.name) return 'allowed'
+  // The person's list in Settings is its switch, and the tool says why not.
+  if (name === TELL) return 'allowed'
   // It comes with being the main agent, and with nothing else. In which turn, `tasks.give` looks at itself.
   if (name === ANSWER) return isAsked(sqlite, agentId) ? 'allowed' : 'not_allowed'
   if (name === GIVE || name === ASK_START)
@@ -121,6 +126,7 @@ export function ownToolSpecs(
       .filter(({ name }) => onTask || !ENDS_A_TASK.has(name))
       // One way to make a task: `tasks.create` waits for the person, who has just asked for it here.
       .filter(({ name }) => name !== (gives ? CREATE : GIVE) && (gives || name !== ASK_START))
+      .filter(({ name }) => name !== TELL || mayTell(sqlite, { agentId, runId }))
       .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
       .map(({ name, description, input }) => ({
         name,
@@ -210,7 +216,9 @@ export function createOwnTools({
 
       // Also only what these parts can serve: without a knowledge base there are no knowledge tools.
       const tool = servedTools(handlers).find(({ name }) => name === call.name && OFFERED.has(name))
-      if (!tool) return answer('error', NOT_AVAILABLE)
+      // A helper speaks to its agent, never to the person.
+      if (!tool || (tool.name === TELL && allowed.helperId !== undefined))
+        return answer('error', NOT_AVAILABLE)
       const checked = checkedArguments(z.strictObject(tool.input), call.args)
       if (!checked.ok) return answer('error', checked.text)
       if (tool.name === 'rooms.post' && checked.args['roomId'] === from.roomId)

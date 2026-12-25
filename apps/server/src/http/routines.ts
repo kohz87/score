@@ -87,7 +87,7 @@ export function registerRoutineRoutes(
     const req = CreateRepeatingJobSchema.parse(request.body)
     const key = KeySchema.parse(request.headers['idempotency-key'] ?? randomUUID())
     assertChat(req.deliverTo)
-    const made = await port.createRoutine(agentId, req, key)
+    const made = await port.createRoutine(agentId, req, key, {})
     // Decision 183: where the results of a Hermes job go is Score's own.
     if (db && req.deliverTo && !isOwn(made))
       db.tx((sqlite) => setTarget(sqlite, made.id, req.deliverTo!, made.title, stamp()))
@@ -192,7 +192,7 @@ export function registerRoutineRoutes(
     const { routineId } = RoutineParamsSchema.parse(request.params)
     const req = PatchRepeatingJobSchema.parse(request.body)
     assertChat(req.deliverTo)
-    const patched = await port.patchRoutine(routineId, req)
+    const patched = await port.patchRoutine(routineId, req, {})
     if (!db || isOwn(patched)) return patched
     db.tx((sqlite) => {
       if (req.deliverTo !== undefined)

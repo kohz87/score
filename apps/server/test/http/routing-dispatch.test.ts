@@ -5,38 +5,48 @@ import { storeMessage } from '../../src/domain/rooms.ts'
 import { HttpError } from '../../src/errors.ts'
 import { resetDatabaseHistory } from '../../src/history-reset.ts'
 
+import { setFolder } from '../helpers/score-team.ts'
 import { createRoutingHelpers, routingTestSuite, type RoutingTestState } from './routing-helpers.ts'
 
 let dir: RoutingTestState['dir']
 let db: RoutingTestState['db']
 let ingest: RoutingTestState['ingest']
 let port: RoutingTestState['port']
+let engine: RoutingTestState['engine']
+let own: RoutingTestState['own']
 let scheduler: RoutingTestState['scheduler']
 let app: RoutingTestState['app']
 let headers: RoutingTestState['headers']
 let roomId: RoutingTestState['roomId']
 let replies: RoutingTestState['replies']
+let plays: RoutingTestState['plays']
 const current = (): RoutingTestState => ({
   dir,
   db,
   ingest,
   port,
+  engine,
+  own,
   scheduler,
   app,
   headers,
   roomId,
   replies,
+  plays,
 })
 routingTestSuite((next) => {
   dir = next.dir
   db = next.db
   ingest = next.ingest
   port = next.port
+  engine = next.engine
+  own = next.own
   scheduler = next.scheduler
   app = next.app
   headers = next.headers
   roomId = next.roomId
   replies = next.replies
+  plays = next.plays
 }, current)
 
 const { post, send, messages, events, advance } = createRoutingHelpers(current)
@@ -49,7 +59,7 @@ test.each([
     ['designer', 'builder', 'reviewer'],
   ],
 ])('human routing starts exactly the chosen targets: %j', async (body, targets) => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   const response = await send(body)
   expect(response.statusCode).toBe(200)
   expect(response.json().routedTo).toEqual(targets)
@@ -75,13 +85,19 @@ test('direct room defaults to its agent and a leadless room rejects without stor
 })
 
 test('the instruction reaches the agent verbatim, credential-looking values included', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   expect((await send({ text: 'Set token=fixture-value in the test.' })).statusCode).toBe(200)
   expect(run.mock.calls[0]![0].input).toContain('token=fixture-value')
 })
 
 test('deltas append to one reply, finish with tools and concurrent receipts start once', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  setFolder(db, 'lead', dir)
+  plays.lead = {
+    thinking: 'First the checks.',
+    calls: [['shell', { command: 'pnpm test' }]],
+    say: () => 'The streamed reply is ready.',
+  }
+  const run = vi.spyOn(engine, 'startRun')
   const responses = await Promise.all([
     send({ text: 'hello' }, 'stream'),
     send({ text: 'hello' }, 'stream'),
@@ -94,7 +110,8 @@ test('deltas append to one reply, finish with tools and concurrent receipts star
     parts: [],
     refs: [{ kind: 'run', runId: expect.any(String) }],
   })
-  await advance(410)
+  // The command first, then the reply.
+  await advance(700)
   expect(messages().find((message) => message.id === reply.id)).toMatchObject({
     streaming: true,
     // The unfinished word is held back until it settles (split-secret redaction).
@@ -106,14 +123,11 @@ test('deltas append to one reply, finish with tools and concurrent receipts star
     streaming: false,
   })
   // Tool calls and reasoning come first as cards (PLAN 5.25), the text after; the compact summary is for old messages.
-  expect(complete.parts.map((part) => part.kind)).toEqual([
-    'thinking',
-    ...Array.from({ length: 5 }, () => 'tool'),
-    'text',
-  ])
+  expect(complete.parts.map((part) => part.kind)).toEqual(['thinking', 'tool', 'text'])
   expect(complete.parts.at(-1)).toEqual({ kind: 'text', text: 'The streamed reply is ready.' })
   expect(complete.parts[1]).toEqual({
     kind: 'tool',
+    callId: expect.any(String),
     tool: 'terminal',
     args: 'pnpm test',
     result: '3 checks passed',
@@ -143,7 +157,7 @@ test.each([
   cycle.forEach((id, at) => {
     replies[id] = `@${cycle[(at + 1) % cycle.length]} please continue`
   })
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: 'hello' })
   await advance(12_000)
   const ran = () => run.mock.calls.map(([req]) => req.agentId)
@@ -160,7 +174,7 @@ test.each([
 })
 
 test('same-room turns serialize, build bounded redacted context at admission and survive dispatcher restart', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: 'first' })
   await send({ text: 'second' })
   expect(run).toHaveBeenCalledTimes(1)
@@ -200,7 +214,7 @@ test('same-room turns serialize, build bounded redacted context at admission and
 test('FU #3: a frozen home pumps no chat reply; the reply stays queued until the freeze is gone', async () => {
   let holding: string | null = 'Score is holding all agent work: this folder is a copy.'
   Object.assign(port, { executionHold: () => holding })
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: 'while frozen' })
   expect(run).not.toHaveBeenCalled()
   expect(
@@ -221,7 +235,7 @@ test('FU #3: a frozen home pumps no chat reply; the reply stays queued until the
 test('FU #4: reset-history retires a queued chat reply: nothing is dispatched after the reset', async () => {
   let holding: string | null = 'Score is holding all agent work: this folder is a copy.'
   Object.assign(port, { executionHold: () => holding })
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: 'queued while frozen' })
   expect(run).not.toHaveBeenCalled()
   // The probe of re-review 5: an inherited pending reply with no command intent survived the reset and was dispatched.
@@ -242,7 +256,7 @@ test('FU #4: reset-history retires a queued chat reply: nothing is dispatched af
 
 test('FT #4: reset-history retires an active reply with a run: a late @mention is no hand-off and Stop has no handle', async () => {
   replies.lead = `${'Working through the details. '.repeat(30)} @builder please check`
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: 'long reply please' })
   await advance(600)
   const writing = messages().find((message) => message.author.kind === 'agent')!
@@ -270,7 +284,7 @@ test('FT #4: reset-history retires an active reply with a run: a late @mention i
 })
 
 test('an uncertain admission holds later turns and retries the same frozen input', async () => {
-  const run = vi.spyOn(port, 'startRun').mockRejectedValueOnce(new Error('admission unavailable'))
+  const run = vi.spyOn(engine, 'startRun').mockRejectedValueOnce(new Error('admission unavailable'))
   // The message is stored, and that is the answer (NT-5b): the turn waits and is tried again.
   expect((await send({ text: 'first' }, 'uncertain')).statusCode).toBe(200)
   run.mockRejectedValueOnce(new Error('still unavailable'))
@@ -292,7 +306,7 @@ test('an uncertain admission holds later turns and retries the same frozen input
 
 test('a permanent start refusal fails the turn once, posts a notice and frees the queue', async () => {
   const run = vi
-    .spyOn(port, 'startRun')
+    .spyOn(engine, 'startRun')
     .mockRejectedValueOnce(new HttpError(404, 'not_found', 'Unknown agent'))
   expect((await send({ text: 'first' })).statusCode).toBe(200)
   expect(db.sqlite.prepare('SELECT state FROM message_runs ORDER BY rowid').all()).toEqual([

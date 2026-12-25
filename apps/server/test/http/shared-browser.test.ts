@@ -13,7 +13,7 @@ import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { dir } from '../db-helpers.ts'
 import { deskFolder, screenLine, takeOverDb } from '../desks/made-up-screen.ts'
 import { NOW, recordingScore, storeProfile, storeRun } from '../engines/engines-helpers.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 
 // RT.R6-7: the screens of Score's own desks over HTTP: an agent's by its own path, the shared browser by its own.
 

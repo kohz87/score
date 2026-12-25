@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { Orchestrator } from '../../src/domain/orchestration/executor.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
-import { attemptOf, endRun, harness, type Harness } from './harness.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
+import { stopWithoutProof, attemptOf, endRun, harness, type Harness } from './harness.ts'
 
 let h: Harness
 const releases: (() => void)[] = []
@@ -12,14 +12,14 @@ afterEach(async () => {
 const status = (id: string) => h.orch.summary(id).status
 const detail = (id: string) => h.orch.snapshot(id).orchestration
 
-/** Holds `port.startRun` (the Hermes POST) until released; counts the calls. */
+/** Holds `startRun` of the engine until released; counts the calls. */
 function holdStartRun() {
   let release!: () => void
   const gate = new Promise<void>((resolve) => (release = resolve))
   releases.push(release)
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   const state = { calls: 0 }
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     state.calls++
     await gate
     return original(req)
@@ -29,6 +29,7 @@ function holdStartRun() {
 
 test('Stop during admission: nothing new is admitted, and the late run handle is stopped as soon as it arrives', async () => {
   h = await harness()
+  stopWithoutProof(h)
   const hold = holdStartRun()
   const id = await h.create()
   await h.until(() => attemptOf(h, id, 'lead').some((a) => a.state === 'send_started'))
@@ -81,6 +82,7 @@ test('Stop retires queued work with a disposition and withdraws gates and inquir
       }),
     },
   })
+  stopWithoutProof(h)
   const id = await h.create({ gatePolicy: 'every-step' })
   await h.until(() => detail(id).gates.length === 2 && detail(id).inquiries.length === 1)
   await h.orch.stop(id)
@@ -177,7 +179,9 @@ test('late evidence for an abandoned attempt is recorded, never consumed', async
   // A cancelled run cannot produce evidence later (Hermes does not revive it), but a record of a late result for an
   // abandoned attempt is kept when one arrives: simulate by flipping the run row as a late `completed` would.
   h.db.sqlite
-    .prepare("UPDATE runs SET status = 'completed', output = 'late text' WHERE id = ?")
+    .prepare(
+      "UPDATE runs SET status = 'completed', terminal_source = NULL, output = 'late text' WHERE id = ?",
+    )
     .run(s1.runId!)
   await h.settle(1000)
   expect(h.rows("SELECT detail FROM orc_history WHERE kind = 'late_result'")).toHaveLength(1)
@@ -198,13 +202,13 @@ test('X4: an `unconfirmed` Stop outcome is not acknowledged; a later `stopped` o
   })
   let outcome: 'unconfirmed' | 'stopped' = 'unconfirmed'
   const asked: string[] = []
-  const original = h.port.stopRun.bind(h.port)
+  const original = h.engine.stopRun.bind(h.engine)
   // The fake port stops for real but answers like a coding runtime that has not yet proven the end.
-  h.port.stopRun = (async (req: { agentId: string; runId: string }) => {
+  h.engine.stopRun = (async (req: { agentId: string; runId: string }) => {
     asked.push(req.runId)
     await original(req)
     return outcome
-  }) as unknown as typeof h.port.stopRun
+  }) as unknown as typeof h.engine.stopRun
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(() => attemptOf(h, id, 'step', 's1').some((a) => a.state === 'running'))
   const s1 = attemptOf(h, id, 'step', 's1')[0]!
@@ -255,7 +259,7 @@ test('restart: an admission that was started but whose handle was never recorded
 
 test('a journal that cannot be written fences admission and nothing is sent; lifting the fence re-dispatches with a fresh capability', async () => {
   h = await harness()
-  const send = vi.spyOn(h.port, 'startRun')
+  const send = vi.spyOn(h.engine, 'startRun')
   const append = vi.spyOn(h.journal, 'append').mockImplementationOnce(() => {
     throw new Error('disk full')
   })
@@ -316,9 +320,9 @@ test('a definite Hermes refusal fails the step with a recorded disposition and w
       }),
     },
   })
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   const { HttpError } = await import('../../src/errors.ts')
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     if (req.agentId === 'builder')
       throw new HttpError(422, 'admission_refused', 'Hermes refused this run')
     return original(req)
@@ -342,9 +346,9 @@ test('an uncertain Hermes error makes the attempt unknown (never retried)', asyn
       }),
     },
   })
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   let builderCalls = 0
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     if (req.agentId === 'builder') {
       builderCalls++
       throw new Error('socket hang up')
@@ -362,9 +366,9 @@ test('a refusal raised before anything was sent is retried later, not turned int
   h = await harness()
   const { notDispatched } = await import('../../src/domain/engine/dispatch-marks.ts')
   const { HttpError } = await import('../../src/errors.ts')
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   let calls = 0
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     calls++
     if (calls === 1)
       throw notDispatched(new HttpError(503, 'hermes_unavailable', 'Live adapter is not started'))

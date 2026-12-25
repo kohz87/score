@@ -36,11 +36,14 @@ function rightsOf(sqlite: DatabaseSync, agentId: string): Rights {
   })
   const engine = engineOf(sqlite, agentId)
   const rules = [readBaseline(sqlite), readOverrides(sqlite, agentId)] as const
+  const own = mcpAccessState(sqlite, agentId)
+  const access = [own.enabled, own.writesEnabled]
   const coding = codingRights(sqlite, agentId)
   if (coding)
     return say(coding.fullAccess ? 'It has full access to this computer.' : null, [
       engine,
       ...coding.facts,
+      access,
     ])
   const agent = getScoreAgent(sqlite, agentId)
   if (!agent || !actsInProcess(sqlite, agentId))
@@ -67,10 +70,9 @@ function rightsOf(sqlite: DatabaseSync, agentId: string): Rights {
           : tools.some(({ level, reads }) => level === 'run' && reads !== 1)
             ? 'It may use a connector that can change or send something without asking.'
             : null
-  const own = mcpAccessState(sqlite, agentId)
   return say(problem, [
     ...[engine, sandbox, network, workspace, screen, webSearch, ...rules, tools],
-    [own.enabled, own.writesEnabled],
+    access,
   ])
 }
 

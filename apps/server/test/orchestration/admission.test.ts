@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { Orchestrator } from '../../src/domain/orchestration/executor.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { attemptOf, harness, type Harness } from './harness.ts'
 
 let h: Harness
@@ -127,86 +127,6 @@ test('a lead agent that was replaced pauses the run (agent_unavailable)', async 
   expect(attemptOf(h, id, 'lead')).toHaveLength(1)
 })
 
-function liveLike(overrides: { mcpAvailable: boolean; enabled: boolean; token: boolean }) {
-  const port = {
-    mode: 'live' as const,
-    startRun: h.port.startRun.bind(h.port),
-    stopRun: h.port.stopRun.bind(h.port),
-    listAgents: async () =>
-      (await h.port.listAgents()).map((a) => ({ ...a, served: a.id !== 'designer' })),
-  }
-  if (overrides.enabled) h.access.patch('lead', { enabled: true })
-  if (overrides.token) h.access.issueToken('lead')
-  return new Orchestrator({
-    db: h.db,
-    ingest: h.ingest,
-    port,
-    access: h.access,
-    fence: h.fence,
-    mcpAvailable: overrides.mcpAvailable,
-  })
-}
-
-test('preflight on a live adapter explains what is missing: listener, MCP access, token; tool readiness is unknown, never ok', async () => {
-  h = await harness()
-  const check = (p: Awaited<ReturnType<Orchestrator['preflight']>>, id: string) =>
-    p.checks.find((c) => c.id === id)!
-  const missing = await liveLike({ mcpAvailable: false, enabled: false, token: false }).preflight(
-    'lead',
-    ['builder'],
-  )
-  expect(missing.ok).toBe(false)
-  expect(check(missing, 'listener').status).toBe('fail')
-  expect(check(missing, 'listener').message).toContain('remote mode')
-  expect(check(missing, 'lead_mcp_access').status).toBe('fail')
-  expect(check(missing, 'lead_mcp_token').status).toBe('fail')
-  expect(check(missing, 'tool_readiness').status).toBe('unknown')
-  const ready = await liveLike({ mcpAvailable: true, enabled: true, token: true }).preflight(
-    'lead',
-    ['builder'],
-  )
-  expect(ready.ok).toBe(true)
-  // The writes switch is not required (v3.1).
-  expect(h.access.get('lead').writesEnabled).toBe(false)
-  expect(check(ready, 'tool_readiness').status).toBe('unknown')
-  expect(check(ready, 'tool_readiness').message).toContain("hasn't asked Score for its tools")
-  // 3.7.8: what Score's MCP server last handed the lead decides. An old list fails with "Reload MCP"; a full one passes.
-  const live = liveLike({ mcpAvailable: true, enabled: true, token: true })
-  h.access.recordListed('lead', ['rooms.list', 'orch.plan', 'orch.assign'])
-  const old = await live.preflight('lead', ['builder'])
-  expect(check(old, 'tool_readiness').status).toBe('fail')
-  expect(check(old, 'tool_readiness').message).toMatch(
-    /last handed a tool list without orch\.cancel.*Reload MCP/,
-  )
-  // 3.13.2: a list handed out before 3.13 lacks the tools that release added; it no longer passes.
-  const before313 = [
-    'orch.plan',
-    'orch.assign',
-    'orch.cancel',
-    'orch.ask',
-    'orch.requestApproval',
-    'orch.note',
-    'orch.finish',
-    'orch.receipt',
-  ]
-  h.access.recordListed('lead', before313)
-  const stale = await live.preflight('lead', ['builder'])
-  expect(check(stale, 'tool_readiness')).toMatchObject({ status: 'fail' })
-  expect(check(stale, 'tool_readiness').message).toMatch(/orch\.check, orch\.vote.*Reload MCP/)
-  h.access.recordListed('lead', [...before313, 'orch.check', 'orch.vote'])
-  const full = await live.preflight('lead', ['builder'])
-  expect(check(full, 'tool_readiness').status).toBe('ok')
-  // A new key means a new connection: the old list no longer counts.
-  h.access.issueToken('lead')
-  expect(h.access.listed('lead')).toBeNull()
-  // An agent Hermes does not serve fails the check.
-  const unserved = await liveLike({ mcpAvailable: true, enabled: true, token: true }).preflight(
-    'lead',
-    ['designer'],
-  )
-  expect(check(unserved, 'allowed_agents').status).toBe('fail')
-})
-
 test('daily maintenance compacts reconciled journal entries, keeps unresolved ones and prunes old finished runs', async () => {
   h = await harness()
   const id = await h.create({ gatePolicy: 'none' })
@@ -259,38 +179,6 @@ test('the journal size alarm shows in the fence view and in the preflight', asyn
   })
   const preflight = await alarmed.preflight('lead', ['builder'])
   expect(preflight.checks.find((c) => c.id === 'journal')!.status).toBe('fail')
-})
-
-test('tool readiness: a lead whose Hermes lists old MCP tools fails with a reload instruction; a full list passes', async () => {
-  h = await harness()
-  h.access.patch('lead', { enabled: true })
-  h.access.issueToken('lead')
-  const make = (tools: string[] | null) =>
-    new Orchestrator({
-      db: h.db,
-      ingest: h.ingest,
-      port: {
-        mode: 'live' as const,
-        startRun: h.port.startRun.bind(h.port),
-        stopRun: h.port.stopRun.bind(h.port),
-        listAgents: async () => (await h.port.listAgents()).map((a) => ({ ...a, served: true })),
-        mcpTools: async () => tools,
-      },
-      access: h.access,
-      fence: h.fence,
-      mcpAvailable: true,
-    })
-  const readiness = async (tools: string[] | null) =>
-    (await make(tools).preflight('lead', ['builder'])).checks.find(
-      (c) => c.id === 'tool_readiness',
-    )!
-  const old = await readiness(['rooms.list', 'orch.plan', 'orch.note'])
-  expect(old.status).toBe('fail')
-  expect(old.message).toContain('Reload MCP')
-  expect(old.message).toContain('orch.assign')
-  expect((await readiness(h.port.fakeMcpTools)).status).toBe('ok')
-  expect((await readiness(null)).status).toBe('unknown')
-  expect((await readiness(null)).message).toContain('reload MCP')
 })
 
 test('fix-l: a room summary that points at a lead note does not block pruning; the note stays with its references', async () => {

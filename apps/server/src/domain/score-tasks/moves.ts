@@ -1,13 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { TaskNeedKind, TaskOutcome } from '@score/contract'
-import { childrenOf, getTask, isOpen, needTask, type TaskRow } from './rows.ts'
+import { childrenOf, getTask, isOpen, needTask, parentsOf, type TaskRow } from './rows.ts'
 import { nextState, refusal, saidOf, STARTS, type TaskMove } from './states.ts'
-import { conflict, say, settle, stored, writing, type TaskWrite, type Write } from './write.ts'
+import { conflict, say, settle, stored, tellChildren, unlink, writing, type TaskWrite, type Write } from './writing.ts' // prettier-ignore
 
-// The moves of a task from one state to the next (RT.R5-4), and what its running work says of itself. Beside `store.ts` the only
-// file that writes `score_tasks`.
+// The moves of a task from one state to the next (RT.R5-4), and what its running work says of itself.
 
 const MAX_NOTE = 4_000
+/** What the person can do about it. */
+const LOST = 'Start this one without it, or choose when it starts.'
 
 export interface MoveFacts {
   text?: string | undefined
@@ -24,6 +25,29 @@ export interface MoveFacts {
   asksGiver?: boolean | undefined
 }
 
+/** The person starts one that asked for it, and its time went by meanwhile: it starts now, and nothing of that time counts. */
+const timeLapsed = (row: TaskRow, move: TaskMove, now: string, author = 'score'): boolean =>
+  STARTS.has(move) && author === 'you' && row.start_at !== null && row.start_at <= now
+
+/**
+ * When its work came to an end, for those that wait for “all have ended” (decision 229). A question and “couldn’t do it” are none:
+ * they wait for the person, whose Leave or Stop is one.
+ */
+function endedAt(
+  row: TaskRow,
+  move: TaskMove,
+  to: TaskRow['status'],
+  need: string | null,
+  now: string,
+): string | null {
+  const first = row.ended_at ?? now
+  if (to === 'review' || to === 'done' || move === 'stop') return first
+  if (move === 'fail' || move === 'finish')
+    return need === 'question' || need === 'couldnt' ? null : first
+  if (move === 'leave' && row.status === 'blocked') return first
+  return to === 'archived' || ['park', 'unpark', 'leave'].includes(move) ? row.ended_at : null
+}
+
 export function moveTask(
   sqlite: DatabaseSync,
   id: string,
@@ -32,8 +56,10 @@ export function moveTask(
   facts: MoveFacts = {},
 ): TaskWrite {
   const row = needTask(sqlite, id)
+  const lapsed = timeLapsed(row, move, now, facts.author)
+  const open = lapsed ? parentsOf(sqlite, id).some((one) => one.open === 1) : isOpen(sqlite, id)
   const to = nextState(row.status, move, {
-    ...{ open: isOpen(sqlite, id), wanted: row.wanted },
+    ...{ open, wanted: row.wanted },
     ends: facts.outcome !== 'done' ? 'needs' : row.check_result ? 'check' : 'done',
   })
   if (to === null) throw conflict(refusal(row.status, move), { hermesStatus: row.status })
@@ -82,44 +108,41 @@ function apply(
         `UPDATE score_tasks SET job_id = ?, message_id = ?, run_id = NULL, tries = tries + 1, started_at = ? WHERE id = ?`,
       )
       .run(work.jobId, work.messageId, now, row.id)
+  const wanted = starts || (row.wanted && !UNWANTED.has(move))
+  const keepsTime = move !== 'reopen' && !timeLapsed(row, move, now, author)
   sqlite
     .prepare(
-      `UPDATE score_tasks SET status = ?1, wanted = ?2, note = ?3, answer = NULL, updated_at = ?4, waits = 0,
-         completed_at = CASE ?1 WHEN 'done' THEN ?4 WHEN 'archived' THEN completed_at END,
-         began = iif(?5, NULL, began), depth = iif(?5, 0, depth), root = iif(?5, NULL, root),
-         asks_start = iif(?6, asks_start, NULL), outcome = iif(?7, ?8, outcome), need = ?9, choices = ?10,
-         asks_giver = ?11, result_new = ?12 WHERE id = ?13`,
+      `UPDATE score_tasks SET status = $to, wanted = $wanted, note = $note, answer = NULL, updated_at = $now, waits = 0,
+         completed_at = CASE $to WHEN 'done' THEN $now WHEN 'archived' THEN completed_at END,
+         ended_at = $ended, late_at = NULL,
+         start_at = iif($to IN ('todo', 'scheduled', 'blocked') AND $keepsTime, start_at, NULL),
+         due_at = iif($to IN ('todo', 'ready', 'scheduled', 'running') AND $wanted AND NOT $theirs, due_at, NULL),
+         began = iif($theirs, NULL, began), depth = iif($theirs, 0, depth), root = iif($theirs, NULL, root),
+         asks_start = iif($keepsAsking, asks_start, NULL), outcome = iif($ends, $outcome, outcome), need = $need,
+         choices = $choices, asks_giver = $asksGiver, result_new = $resultNew WHERE id = $id`,
     )
-    .run(
-      to,
-      Number(starts || (row.wanted && !UNWANTED.has(move))),
-      noteAfter(row, move, text),
-      now,
-      theirs,
-      Number(KEEPS_ASKING.has(move)),
-      Number(ends),
-      facts.outcome ?? null,
-      need,
-      need === 'question' && facts.choices?.length ? JSON.stringify(facts.choices) : null,
-      Number(need === 'question' && facts.asksGiver === true),
-      Number(to === 'done' && move === 'finish'),
-      row.id,
-    )
+    .run({
+      ...{ $id: row.id, $to: to, $now: now, $theirs: theirs, $need: need },
+      ...{ $wanted: Number(wanted), $keepsTime: Number(keepsTime) },
+      $note: noteAfter(row, move, text),
+      $ended: endedAt(row, move, to, need, now),
+      $keepsAsking: Number(KEEPS_ASKING.has(move)),
+      ...{ $ends: Number(ends), $outcome: facts.outcome ?? null },
+      $choices: need === 'question' && facts.choices?.length ? JSON.stringify(facts.choices) : null,
+      $asksGiver: Number(need === 'question' && facts.asksGiver === true),
+      $resultNew: Number(to === 'done' && move === 'finish'),
+    })
   say(w, row.id, move, text?.trim() ? text : saidOf(row.status, move), author)
-  if (to === 'done') for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'free')
-  // Reopened: whoever still waits to begin waits for it again. One that has begun or ended had its result and stays as it is.
-  if (row.status === 'done' && to !== 'archived')
-    for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'depend')
-  // Archived without being done: nothing may wait for it for ever.
-  if (to === 'archived' && row.completed_at === null)
+  // Archived without having come to what they wait for: nothing may wait for it for ever.
+  if (to === 'archived')
     for (const child of childrenOf(sqlite, row.id)) {
-      sqlite
-        .prepare('DELETE FROM score_task_links WHERE task_id = ? AND depends_on = ?')
-        .run(child.id, row.id)
+      if ((child.start_rule === 'ended' ? row.ended_at : row.completed_at) !== null) continue
+      unlink(w, child.id, [row.id])
       const lost = child.wanted && (child.status === 'todo' || child.status === 'scheduled')
-      if (lost) apply(w, child, 'block', 'blocked', { text: `T-${row.n} was archived.` })
-      else settle(w, child.id, 'free')
+      if (lost) apply(w, child, 'block', 'blocked', { text: `T-${row.n} was archived. ${LOST}` })
+      else settle(w, child.id)
     }
+  tellChildren(w, row)
 }
 
 /** Small things about a task that change no state: its result was opened, it waits for work it gave out, its question goes to the person. */
@@ -141,10 +164,14 @@ export function markTask(
     next.asks_giver === row.asks_giver
   )
     return { task: getTask(sqlite, id, now)!, drafts: [] }
+  // What its agent said before it waited was said without that work: it has to say anew how the task ended.
+  const answer = next.waits && !row.waits ? null : row.answer
   return writing(sqlite, now, id, () => {
     sqlite
-      .prepare('UPDATE score_tasks SET result_new = ?, waits = ?, asks_giver = ? WHERE id = ?')
-      .run(Number(next.result_new), Number(next.waits), Number(next.asks_giver), id)
+      .prepare(
+        'UPDATE score_tasks SET result_new = ?, waits = ?, asks_giver = ?, answer = ? WHERE id = ?',
+      )
+      .run(Number(next.result_new), Number(next.waits), Number(next.asks_giver), answer, id)
   })
 }
 
@@ -156,11 +183,13 @@ export function unwantTask(sqlite: DatabaseSync, id: string, now: string): TaskW
   return writing(sqlite, now, id, (w) => {
     sqlite
       .prepare(
-        `UPDATE score_tasks SET wanted = 0, asks_start = NULL, updated_at = ?,
+        `UPDATE score_tasks SET wanted = 0, asks_start = NULL, start_at = NULL, due_at = NULL, updated_at = ?,
            status = CASE status WHEN 'ready' THEN 'todo' ELSE status END WHERE id = ?`,
       )
       .run(now, id)
+    settle(w, id)
     say(w, id, 'skipped', 'Skipped', 'you')
+    tellChildren(w, row)
   })
 }
 
@@ -175,7 +204,10 @@ export function noteWork(
   if (row.status !== 'running') throw conflict('This task isn’t being worked on.')
   return writing(sqlite, now, id, () => {
     sqlite
-      .prepare('UPDATE score_tasks SET run_id = ?, answer = ?, updated_at = ? WHERE id = ?')
+      .prepare(
+        // Its agent has begun: it isn't late any more.
+        `UPDATE score_tasks SET run_id = ?1, due_at = iif(?1 IS NULL, due_at, NULL), answer = ?2, updated_at = ?3 WHERE id = ?4`,
+      )
       .run(
         work.runId ?? row.run_id,
         work.answer === undefined ? row.answer : JSON.stringify(work.answer),

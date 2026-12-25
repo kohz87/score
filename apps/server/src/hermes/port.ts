@@ -6,6 +6,7 @@ import {
   type SystemStatus,
   AgentIdSchema,
   TASK_OWN_ACTIONS,
+  TaskWhenSchema,
   TaskColumnSchema,
   TaskStepSchema,
   type TaskOwnAction,
@@ -93,6 +94,8 @@ export const CreateTaskSchema = z
     steps: z.array(StepTextSchema.max(2000)).max(100).optional(),
     /** Only for a task Score keeps. */
     check: z.boolean().optional(),
+    /** Only of a task Score keeps, as every new one is. */
+    when: TaskWhenSchema.optional(),
   })
   .strict()
 export const PatchTaskSchema = z
@@ -106,6 +109,9 @@ export const PatchTaskSchema = z
       .max(100)
       .optional(),
     check: z.boolean().optional(),
+    /** Both only of a task Score keeps; `own-work.ts` refuses the first for one of Hermes. */
+    when: TaskWhenSchema.optional(),
+    seen: z.iso.datetime().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0)

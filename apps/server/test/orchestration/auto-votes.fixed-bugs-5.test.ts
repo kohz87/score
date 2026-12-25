@@ -2,7 +2,7 @@
 // steps went unvoted) instead of waiting forever for a tally that cannot come.
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 let h: Harness
@@ -25,7 +25,7 @@ const steps = (id: string) => h.orch.snapshot(id).orchestration.stepsList
 test('with every voter paused, the step starts without a vote and the skip is recorded', async () => {
   const out: OrchReceipt[] = []
   h = await harness({
-    reply: () => ({ text: 'The step is done.', tools: [] }),
+    reply: () => 'The step is done.',
     lead: {
       script: byTurn({
         1: async (t) =>

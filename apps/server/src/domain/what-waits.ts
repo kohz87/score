@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../redact.ts'
 import { chatName, nameOf } from './plain-names.ts'
+import { NEEDS_PARTS } from './score-tasks/needs.ts'
 
 // What waits for the person, and what is done: one list for the brief of the morning and for Telegram (RT.U5-2, 4 and 5). A
 // line names the kind and the chat and nothing of what is asked.
@@ -13,6 +14,8 @@ const RowSchema = z.object({
   room_id: z.string().nullable(),
   job_id: z.string().nullable(),
   mine: z.number(),
+  /** It waits, and nothing is sent about it. */
+  quiet: z.number(),
   what: z.enum([
     ...(['approval', 'question', 'pause', 'code', 'gate', 'stopped'] as const),
     ...(['start', 'blocked', 'review', 'done'] as const),
@@ -31,7 +34,7 @@ const RUN =
  */
 export const waitingSql = (mine: { turn: string; pause: string }): string => `
   SELECT x.id, x.what || ':' || x.id AS origin, x.agent_id, x.what, NULL AS title,
-    t.room_id, t.job_id, ${mine.turn} AS mine
+    t.room_id, t.job_id, ${mine.turn} AS mine, 0 AS quiet
   FROM (SELECT id, 'approval' AS what, profile AS agent_id, run_id, created_at FROM approvals
           WHERE phase = 'human_pending' AND visible = 1
         UNION ALL SELECT id, 'question', profile, run_id, created_at FROM agent_questions WHERE status = 'pending') x
@@ -39,32 +42,34 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
   WHERE x.created_at >= ?1
   UNION ALL
   SELECT e.id, 'pause:' || e.id || ':' || e.updated_at, e.to_agent_id, 'pause', NULL, j.room_id, j.id,
-    ${mine.pause}
+    ${mine.pause}, 0
   FROM exchanges e JOIN jobs j ON j.id = e.job_id
   WHERE e.state IN ('paused_budget', 'waiting_on_you') AND j.deleted_at IS NULL AND e.updated_at >= ?1
   UNION ALL
-  SELECT id, 'code:' || id, NULL, 'code', NULL, NULL, NULL, 0 FROM code_asks WHERE state = 'open' AND created_at >= ?1
+  SELECT id, 'code:' || id, NULL, 'code', NULL, NULL, NULL, 0, 0 FROM code_asks WHERE state = 'open' AND created_at >= ?1
   UNION ALL
   SELECT g.orchestration_id || ':' || g.id, 'gate:' || g.orchestration_id || ':' || g.id, NULL, 'gate', ${RUN},
-    o.room_id, NULL, 0
+    o.room_id, NULL, 0, 0
   FROM orchestrations o JOIN (SELECT orchestration_id, 'step:' || id AS id, created_at FROM orc_gates WHERE status = 'open'
     UNION ALL SELECT orchestration_id, 'node:' || id, created_at FROM wf_gates WHERE status = 'open') g
     ON g.orchestration_id = o.id
   WHERE o.status IN ('running', 'paused', 'stopping', 'finishing') AND g.created_at >= ?1
   UNION ALL
-  SELECT o.id, 'stopped:' || o.id || ':' || o.pause_reason, NULL, 'stopped', ${RUN}, o.room_id, NULL, 0
+  SELECT o.id, 'stopped:' || o.id || ':' || o.pause_reason, NULL, 'stopped', ${RUN}, o.room_id, NULL, 0, 0
   FROM orchestrations o WHERE o.status = 'paused' AND o.pause_reason != 'person' AND o.updated_at >= ?1
   UNION ALL
-  SELECT id, status || ':' || id || ':' || coalesce(completed_at, revision), assignee, status,
-    CASE status WHEN 'done' THEN title END, room_id, NULL, 0
-  FROM score_tasks WHERE updated_at >= ?1 AND asks_giver = 0 AND status IN ('blocked', 'done')
+  SELECT id, 'done:' || id || ':' || coalesce(completed_at, revision), assignee, 'done', title, room_id, NULL, 0, 0
+  FROM score_tasks WHERE updated_at >= ?1 AND status = 'done'
   UNION ALL
-  -- Before 0158 every finished task stood in review: those are no question, and an update must not ring for all of them.
-  SELECT id, 'review:' || id || ':' || coalesce(completed_at, revision), assignee, 'review', NULL, room_id, NULL, 0
-  FROM score_tasks WHERE updated_at >= ?1 AND asks_giver = 0 AND status = 'review' AND need IS NOT NULL
-  UNION ALL
-  SELECT id, 'start:' || id, assignee, 'start', NULL, room_id, NULL, 0
-  FROM score_tasks WHERE updated_at >= ?1 AND asks_start IS NOT NULL AND status IN ('todo', 'scheduled')`
+  -- Before 0159 every finished task stood in review: those wait as the others do, but an update must not ring for all of them.
+  ${NEEDS_PARTS.map(
+    ([
+      what,
+      needs,
+    ]) => `SELECT id, '${what}:' || id${what === 'start' ? '' : " || ':' || coalesce(completed_at, revision)"},
+    assignee, '${what}', NULL, room_id, NULL, 0, ${what === 'review' ? 'need IS NULL' : '0'}
+  FROM score_tasks WHERE updated_at >= ?1 AND ${needs}`,
+  ).join(' UNION ALL ')}`
 
 const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   approval: (who) => `${who} waits for your approval`,

@@ -55,7 +55,8 @@ export type WorkLook = { mark: 'busy' | 'done' | 'stopped' | 'waiting'; word: st
 /** It waits for the person to start it: it asks for that, or they put it back. One that waits for another task says that itself. */
 export const startsByPerson = (task: TaskSummary): boolean =>
   task.need?.kind === 'start' ||
-  (task.hermesStatus === 'todo' && task.badge?.kind !== 'starts_after')
+  (task.hermesStatus === 'todo' &&
+    (task.start ? !task.start.wanted : task.badge?.kind !== 'starts_after'))
 
 /** What a card says about the work it stands for, in the words of the Tasks page. */
 export function workLook(task: TaskSummary): WorkLook {

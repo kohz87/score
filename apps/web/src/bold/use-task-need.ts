@@ -21,7 +21,8 @@ export function useTaskNeed(task: TaskSummary) {
   const key = useRef({ of: '', id: '' })
   const refresh = useTaskRefresh()
 
-  async function act(button: Exclude<TaskButton, 'start'>, words = '', to = '') {
+  /** `seen`: the version whose text they read; the server goes on with no other one. */
+  async function act(button: Exclude<TaskButton, 'start'>, words = '', to = '', seen?: string) {
     if (running.current) return
     running.current = true
     setBusy(button)
@@ -31,7 +32,7 @@ export function useTaskNeed(task: TaskSummary) {
     try {
       if (button === 'give') await patchTask(task.id, { assignee: to })
       const action = button === 'give' ? 'unblock' : button
-      await taskAction(task.id, action, words, key.current.id, task.column)
+      await taskAction(task.id, action, words, key.current.id, task.column, seen)
       setSent({ button, at: task.updatedAt })
     } catch (failure) {
       if (REFUSED(failure)) key.current = { of: '', id: '' }

@@ -102,18 +102,23 @@ test('a new task can wait for an open one of Score’s, and its details name it'
   mount()
   fireEvent.click(await screen.findByRole('button', { name: 'New task' }))
   const dialog = screen.getByRole('dialog', { name: 'New task' })
-  const after = within(dialog).getByLabelText<HTMLSelectElement>(/^After another task/)
-  expect([...after.options].map((item) => item.text)).toEqual([
-    'It waits for none',
-    'T1 First',
-    'T-NEW Brand new',
-  ])
+  fireEvent.click(within(dialog).getByRole('radio', { name: 'After other tasks' }))
+  // Only what Score keeps can be waited for.
+  const list = within(dialog).getByRole('list', { name: 'Tasks to wait for' })
+  expect(
+    within(list)
+      .getAllByRole('checkbox')
+      .map((one) => one.closest('label')!.textContent),
+  ).toEqual(['T1First', 'T-NEWBrand new'])
   expect(within(dialog).getByRole('option', { name: 'Direct chat with builder' })).toBeTruthy()
   fireEvent.change(within(dialog).getByLabelText('What needs doing'), { target: { value: 'New' } })
-  fireEvent.change(after, { target: { value: 't1' } })
+  fireEvent.click(within(list).getByRole('checkbox', { name: /First/ }))
   fireEvent.click(within(dialog).getByRole('button', { name: 'Create task' }))
   await waitFor(() => expect(sent()).toHaveLength(1))
-  expect(sent()[0]![1]).toMatchObject({ title: 'New', dependsOn: ['t1'] })
+  expect(sent()[0]![1]).toMatchObject({
+    title: 'New',
+    when: { kind: 'wait', after: ['t1'], rule: 'done' },
+  })
   const details = await screen.findByRole('dialog', { name: 'Task details' })
   expect((await within(details).findByText('Waits for')).nextSibling?.textContent).toBe('T1 First')
 })

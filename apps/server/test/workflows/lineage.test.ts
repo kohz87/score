@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { afterEach, expect, test } from 'vitest'
-import { runRecoveredObservation } from '../../src/hermes/live/translate.ts'
+import { recoverText } from '../helpers/recovered-text.ts'
 import {
   agent,
   definition,
@@ -164,12 +164,7 @@ test('recovered text on a node is shown but is not a result: the node stays runn
   )
   await h.until(() => runIdOf(h!, id, 'a') !== undefined)
   const attempt = run(h, id).attempts[0]!
-  await h.ingest.submit(
-    runRecoveredObservation(
-      { profile: 'builder', runId: attempt.runId!, credentialGeneration: 1 },
-      'Recovered answer text',
-    ),
-  )
+  await recoverText(h.ingest, attempt.runId!, 'Recovered answer text')
   await h.settle(5000)
   expect(run(h, id).attempts[0]!.state).toBe('unknown')
   expect(run(h, id).attempts[0]!.unknownReason).toBe('recovered_text_only')

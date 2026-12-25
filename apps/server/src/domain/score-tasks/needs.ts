@@ -24,20 +24,38 @@ const WHY: Readonly<Record<Exclude<TaskNeed['kind'], 'start'>, string>> = {
   unclear: 'The work ended, and nobody said whether it is done.',
   check: 'It is done. You wanted to look at the result.',
   problem: 'It can’t go on until something changes.',
+  late: 'Its time passed, and Score couldn’t start it then.',
 }
 
 type Facts = Pick<
   TaskRow,
-  'status' | 'asks_start' | 'need' | 'choices' | 'asks_giver' | 'waits' | 'note'
+  'status' | 'asks_start' | 'need' | 'choices' | 'asks_giver' | 'waits' | 'note' | 'late_at'
 >
 const waitsForStart = (row: Facts): row is Facts & { asks_start: AsksStart } =>
   row.asks_start !== null && (row.status === 'todo' || row.status === 'scheduled')
 
-/** Null: nothing. A row from before 0158 has no kind of its own. */
-export function needOf(row: Facts): TaskNeed | null {
-  if (waitsForStart(row)) return { kind: 'start', why: WHY_START[row.asks_start], choices: [] }
+/** The same rule for rows, as SQL: exactly those for which `needOf` has an answer (`taskNeedsPerson` for the pages). */
+const PARTS = {
+  blocked: "status = 'blocked' AND asks_giver = 0",
+  review: "status = 'review' AND asks_giver = 0",
+  start: "asks_start IS NOT NULL AND status IN ('todo', 'scheduled')",
+}
+export const NEEDS_PERSON = `(${Object.values(PARTS)
+  .map((part) => `(${part})`)
+  .join(' OR ')})`
+/** Each part alone, for a look that must go by an index. */
+export const NEEDS_PARTS = Object.entries(PARTS)
+
+/** Null: nothing. A row from before 0159 has no kind of its own. `folders`: whose files brought words from outside to its giver. */
+export function needOf(row: Facts, folders: readonly string[] = []): TaskNeed | null {
+  if (waitsForStart(row))
+    return {
+      ...{ kind: 'start', why: WHY_START[row.asks_start], choices: [] },
+      ...(row.asks_start === 'outside' && folders.length ? { folders: [...folders] } : {}),
+    }
   if ((row.status !== 'blocked' && row.status !== 'review') || row.asks_giver) return null
-  const kind = row.need ?? (row.status === 'review' ? 'check' : 'problem')
+  const kind =
+    row.late_at !== null ? 'late' : (row.need ?? (row.status === 'review' ? 'check' : 'problem'))
   return {
     kind,
     why: WHY[kind],

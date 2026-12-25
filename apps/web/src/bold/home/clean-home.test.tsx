@@ -32,6 +32,13 @@ test('U5-6g: one press starts the ticked ones of those listed, each as it stood 
     passed: ['t1', 't2', 't3'].map((taskId) => ({ taskId, messageId: 'm1', held: true, byRule: false })), // prettier-ignore
   }
   server.tasks = [waiting('t1', 'One'), waiting('t2', 'Two'), waiting('t3', 'Three')]
+  const detail = (at: number, body: string) => ({
+    ...{ ...server.tasks[at], body, createdBy: 'lead', steps: [], activity: [] },
+    ...{ pendingApproval: null, dependsOn: [], blocks: [], runIds: [], completedAt: null },
+  })
+  server.detail = detail(0, 'All of one.')
+  // The text of t2 can't be read; without its tick that holds nothing up.
+  server.details = { t3: detail(2, 'All of three.') }
   openApp('/b/home')
   // The whole text stands there without a press.
   await waitFor(() => expect(screen.getAllByRole('button', { name: 'Hide the text' })).toHaveLength(3)) // prettier-ignore
@@ -39,6 +46,8 @@ test('U5-6g: one press starts the ticked ones of those listed, each as it stood 
   const list = screen.getByRole('list', { name: 'Tasks that wait for your Start' })
   expect(within(list).getAllByRole('checkbox')).toHaveLength(3)
   fireEvent.click(within(list).getByRole('checkbox', { name: /Two/ }))
+  await within(list).findByText('All of one.')
+  await within(list).findByText('All of three.')
   fireEvent.click(screen.getByRole('button', { name: 'Start 2' }))
   expect((await screen.findByText('Started 2.')).getAttribute('role')).toBe('status')
   expect(server.posts.map(({ path, body }) => [path, body])).toEqual(

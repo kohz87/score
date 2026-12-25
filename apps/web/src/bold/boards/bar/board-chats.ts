@@ -69,13 +69,13 @@ export function useBoardChatActs(
     runModel: run(runModelCommand) satisfies RunModel,
     runEffort: run(runEffortCommand) satisfies RunEffort,
     /** An ordinary message: limits, Stop, costs and history are those of any message. */
-    async ask(agentId: string, text: string, key: string): Promise<void> {
+    async ask(agentId: string, text: string, key: string, given: string): Promise<void> {
       const roomId = await chatOf(agentId)
       PostMessageResponseSchema.parse(
         await apiFetch(`rooms/${encodeURIComponent(roomId)}/messages`, {
           method: 'POST',
           headers: { 'Idempotency-Key': key },
-          body: JSON.stringify({ text, to: [agentId] }),
+          body: JSON.stringify({ text, to: [agentId], given }),
         }),
       )
     },

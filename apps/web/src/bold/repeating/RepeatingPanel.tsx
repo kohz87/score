@@ -56,6 +56,7 @@ export function RepeatingPanel({
   rooms,
   directs,
   firstAgentId,
+  first,
   now,
   onClose,
 }: {
@@ -67,6 +68,8 @@ export function RepeatingPanel({
   rooms: readonly Room[]
   directs: readonly Room[]
   firstAgentId: string
+  /** What a new one starts with. */
+  first?: Partial<RepeatingForm> | undefined
   now: Date
   onClose: () => void
 }) {
@@ -80,7 +83,9 @@ export function RepeatingPanel({
         }
       : null,
   )
-  const [form, setForm] = useState<RepeatingForm>(() => base?.form ?? blankForm(firstAgentId))
+  const [form, setForm] = useState<RepeatingForm>(
+    () => base?.form ?? { ...blankForm(firstAgentId), ...first },
+  )
   const own = isOwn(base?.job ?? null)
   const [recipes, setRecipes] = useState(false)
   const [error, setError] = useState<string | null>(null)

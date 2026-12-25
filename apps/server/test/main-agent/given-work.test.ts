@@ -64,8 +64,15 @@ test('4: who can’t take it: the true reason and who can, one other way, then a
     ...{ title: 'Look', column: 'needs_you', assignee: null, need: { kind: 'problem' } },
     note: expect.stringMatching(/builder can’t take a task: it isn’t set up right.*Give it to another agent, or leave it\.$/) as string, // prettier-ignore
   })
-  // Another agent still gets work.
-  expect(await w.give(run, { title: 'Look', agentId: 'reviewer' })).toHaveProperty('id')
+  // The person decides who does this now, so no other agent gets it as well, by its title or by its text.
+  expect(await w.give(run, { title: ' look ', agentId: 'reviewer' })).toBe('cannot_take')
+  expect(await w.give(run, { title: 'Again', body: 'All  of it', agentId: 'reviewer' })).toBe('cannot_take') // prettier-ignore
+  for (let i = 0; i < 4; i += 1) expect(await give()).toBe('cannot_take')
+  expect(w.tasks()).toHaveLength(1)
+  // Other work still finds its agent, and another refused gift has a card of its own.
+  expect(await w.give(run, { title: 'Something else', agentId: 'reviewer' })).toHaveProperty('id')
+  for (let i = 0; i < 4; i += 1) await w.give(run, { title: 'Third', agentId: 'builder' })
+  expect(w.tasks()).toHaveLength(3)
 })
 
 test('7e: a question goes to the giver, who answers from what it knows; the person isn’t asked', async () => {

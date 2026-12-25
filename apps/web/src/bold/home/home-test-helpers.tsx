@@ -60,6 +60,8 @@ export const server = {
   tasks: [] as object[],
   /** What `GET /api/tasks/t1` says; null: it isn't there. */
   detail: null as object | null,
+  /** Of the other tasks. */
+  details: {} as Record<string, object>,
   /** What the task's actions answer, in turn; after that they work. */
   actions: [] as { status: number; message: string }[],
   directs: [] as object[],
@@ -126,6 +128,8 @@ function answer(path: string, init?: RequestInit): object | null {
       nextCursor: null,
     }
   if (path === '/api/tasks/t1') return server.detail
+  const id = /^\/api\/tasks\/([^/]+)$/.exec(path)?.[1]
+  if (id && server.details[id]) return server.details[id]
   if (path === '/api/tasks')
     return {
       asOfSeq: seq,
@@ -170,6 +174,7 @@ beforeEach(() => {
   Object.assign(server, { home: mainIs('lead'), posts: [], refuse: 0, tasks: [], homeAfter: null })
   Object.assign(server, {
     detail: null,
+    details: {},
     actions: [],
     rules: DEFAULT_ACTION_RULES,
     rulesFail: false,

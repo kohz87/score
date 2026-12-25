@@ -9,9 +9,10 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ensureTeamRoom } from '../../src/domain/team-room.ts'
 import { signWebhook } from '../../src/domain/triggers/signature.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // PLAN 11.1d done-when: POST /hooks/<id> accepts only valid Standard Webhooks signatures within ±5 min, is idempotent
 // on webhook-id, refuses non-JSON, > 256 KB and > 60/min; the secret is sealed at rest and shown again only to a paired
@@ -26,7 +27,7 @@ export type WebhooksTestState = {
 export let home: string
 export let db: ScoreDb
 export let ingest: Ingest
-export let port: FakePort
+export let port: EnginePort
 export let scheduler: FakeScheduler
 export let headers: { 'x-score-client': string; cookie: string }
 
@@ -54,7 +55,7 @@ async function startWebhooks(state: WebhooksTestState, extraEnv: Record<string, 
   state.now = Date.parse('2026-10-24T09:00:00Z')
   const clock = () => state.now
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'On it.', tools: [] }))
+  port = scoreTeam({ db, ingest, scheduler, reply: () => 'On it.' }).port
   await port.start(ingest)
   state.app = awaitTurns(
     buildApp({

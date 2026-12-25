@@ -38,7 +38,7 @@ export function lookForWaiting(
 ): boolean {
   const at = new Date(options.now).toISOString()
   let told = false
-  const rows = rowsOf(sqlite, bot.sendSince).filter((row) => wanted(bot, row))
+  const rows = rowsOf(sqlite, bot.sendSince).filter((row) => row.quiet === 0 && wanted(bot, row))
   for (const row of rows) {
     if (sqlite.prepare('SELECT 1 FROM telegram_outbox WHERE origin = ?').get(row.origin)) continue
     const place: Place | null =

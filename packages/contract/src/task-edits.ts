@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { TaskWhenSchema } from './task-start.ts'
 import { AgentIdSchema } from './types.ts'
 
 // 3.27.0 (owner: "i cannot create, edit or remove tasks?", mock-up approved): the Tasks page makes and edits tasks again.
@@ -23,11 +24,17 @@ export const TaskCreateRequestSchema = z
       .max(20)
       .refine((ids) => new Set(ids).size === ids.length, 'Name each task once.')
       .optional(),
+    /** Decision 229: when it starts, in place of `start` and `dependsOn`. */
+    when: TaskWhenSchema.optional(),
   })
   .strict()
+  .refine(
+    (req) => req.when === undefined || (req.start === undefined && req.dependsOn === undefined),
+    'Say once when it starts.',
+  )
 export type TaskCreateRequest = z.infer<typeof TaskCreateRequestSchema>
 
-/** `PATCH /api/tasks/:taskId`: change the title, the description or who does it. */
+/** `PATCH /api/tasks/:taskId`: change the title, the description, who does it or when it starts. */
 export const TaskPatchRequestSchema = z
   .object({
     title: TaskText.pipe(z.string().trim().min(1).max(1000)).optional(),
@@ -35,9 +42,13 @@ export const TaskPatchRequestSchema = z
     assignee: AgentIdSchema.optional(),
     /** RT.U5-6: only for a task Score keeps. */
     check: z.boolean().optional(),
+    /** Decision 229; only of a task Score keeps that hasn't begun. */
+    when: TaskWhenSchema.optional(),
+    /** The task's `updatedAt` as the person read it; one that says something else since isn't changed (`409 task_changed`). */
+    seen: z.iso.datetime().optional(),
   })
   .strict()
-  .refine((req) => Object.keys(req).length > 0, 'Change at least one thing.')
+  .refine((req) => Object.keys(req).some((key) => key !== 'seen'), 'Change at least one thing.')
 export type TaskPatchRequest = z.infer<typeof TaskPatchRequestSchema>
 
 /** RT.U5-6, `GET`/`PUT /api/settings/tasks`: whether the person looks at results before they count as done, unless a task says it. */
@@ -45,8 +56,9 @@ export const TaskSettingsSchema = z.strictObject({ check: z.boolean() })
 export type TaskSettings = z.infer<typeof TaskSettingsSchema>
 
 /**
- * RT.U1-40: actions that only a task Score keeps knows. `stop` ends its work; `reopen` and `restart` open it again. RT.U5-6:
- * `answer` answers its question and lets it go on, `leave` takes it out of Needs you, `opened` says that its result was seen.
+ * RT.U1-40: actions that only a task Score keeps knows. `stop` ends its work; `reopen` and `restart` open it again. `start_now`
+ * (decision 229) starts one that waits for a time or for other tasks, without them. RT.U5-6: `answer` answers its question and lets
+ * it go on, `leave` takes it out of Needs you, `opened` says that its result was seen.
  */
-export const TASK_OWN_ACTIONS = ['reopen', 'restart', 'stop', 'answer', 'leave', 'opened'] as const
+export const TASK_OWN_ACTIONS = ['reopen', 'restart', 'stop', 'start_now', 'answer', 'leave', 'opened'] as const // prettier-ignore
 export type TaskOwnAction = (typeof TASK_OWN_ACTIONS)[number]

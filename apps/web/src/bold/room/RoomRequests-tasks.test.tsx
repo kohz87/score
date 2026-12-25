@@ -43,6 +43,42 @@ test('a room’s blocked task is a protected card; unblock takes an optional not
   expect(new Headers(call[1]!.headers).get('Idempotency-Key')).toBeTruthy()
 })
 
+test('a task whose time passed while Score was off says so there, and starts with one press', async () => {
+  const late = new Date(Date.now() - 20 * 3_600_000).toISOString()
+  const start = {
+    wanted: true,
+    at: null,
+    timezone: null,
+    by: null,
+    rule: 'done' as const,
+    after: [],
+  }
+  const task = makeTask({
+    start: { ...start, late },
+    need: { kind: 'late', why: 'Its time passed.', choices: [] },
+  })
+  const fetchMock = stubRoom(null, approval, Promise.resolve(), false, [task])
+  renderInRoom(
+    <RoomRequests roomId="room-1" jobs={[job]} agents={agents} selectedJob="all" messages={[]} />,
+  )
+  const card = await screen.findByRole('article', {
+    name: `Needs you: Its time passed: ${task.title}`,
+  })
+  expect(card.textContent).toMatch(/It was due .+Start now\?/)
+  expect(within(card).queryByRole('button', { name: 'Unblock' })).toBeNull()
+  // Its whole text stands above the button, and only that text is started.
+  const now = () => within(card).getByRole<HTMLButtonElement>('button', { name: 'Start now' })
+  await waitFor(() => expect(now().disabled).toBe(false))
+  fireEvent.click(now())
+  await waitFor(() => {
+    const sent = fetchMock.mock.calls.find(([url]) => String(url) === '/api/tasks/task-1/actions')
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      ...{ action: 'unblock', from: 'needs_you' },
+      seen: expect.any(String) as string,
+    })
+  })
+})
+
 test('a comment needs text, and the task leaves when the stream says it is no longer blocked', async () => {
   const task = makeTask()
   const fetchMock = stubRoom(null, approval, Promise.resolve(), false, [task])

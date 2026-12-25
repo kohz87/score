@@ -73,6 +73,7 @@ export function NeedsBlock({
   chat,
   agents,
   words = false,
+  onWhen,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
@@ -81,6 +82,8 @@ export function NeedsBlock({
   agents: AgentSummary[]
   /** The person is to write: an answer, or what should change. */
   words?: boolean
+  /** Another time for a task that is blocked; none while that is being chosen. */
+  onWhen?: (() => void) | undefined
 }) {
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
@@ -92,7 +95,7 @@ export function NeedsBlock({
       {approval ? (
         <TaskApproval detail={detail!} />
       ) : task.need ? (
-        <TaskNeed {...{ task, agents, words }} />
+        <TaskNeed {...{ task, agents, words, onWhen }} />
       ) : (
         <>
           <p>{taskBlockedReason(task)}</p>
@@ -107,6 +110,16 @@ export function NeedsBlock({
               >
                 {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
               </button>
+              {onWhen && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  disabled={unblock.busy || unblock.sent}
+                  onClick={onWhen}
+                >
+                  Choose when…
+                </button>
+              )}
             </span>
           )}
           {unblock.sent && <span role="status">Sent. It goes on when its agent is free.</span>}

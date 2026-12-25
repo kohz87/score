@@ -55,9 +55,9 @@ test('U5-6m: finished tasks from before stay up for a look, waiting ones ask for
   expect(now(5)).toMatchObject({ column: 'needs_you', need: { kind: 'start' } })
   // Neither was held back: nobody is asked to start it.
   expect(now(6)).toMatchObject({ column: 'planned', need: null })
-  // The board shows pictures of the rows; those that need the person are drawn anew at the start.
+  // The board shows pictures of the rows; those that need the person, or that don't say when they start, are drawn anew.
   const ids = oldPictures(sqlite)
-  expect(ids).toEqual(['st_1', 'st_2', 'st_4', 'st_5'])
+  expect(ids).toEqual(['st_1', 'st_2', 'st_4', 'st_5', 'st_6'])
   db.tx((tx) => ids.forEach((id) => project(tx, id, NOW)))
   sqlite.exec("DELETE FROM task_projections WHERE detail = '{}'")
   expect(
@@ -65,12 +65,14 @@ test('U5-6m: finished tasks from before stay up for a look, waiting ones ask for
       .map(({ id }) => id)
       .sort(),
   ).toEqual(['st_1', 'st_2', 'st_4', 'st_5'])
-  // The bell of a phone: the finished one is no question.
-  expect(
+  // Counted as on the board; but no phone rings for the finished one because of an update.
+  const waits = (quiet: number) =>
     waitingRows(sqlite, '')
+      .filter((row) => row.quiet === quiet)
       .map(({ what, id }) => `${what} ${id}`)
-      .sort(),
-  ).toEqual(['blocked st_2', 'done st_3', 'start st_4', 'start st_5'])
+      .sort()
+  expect(waits(0)).toEqual(['blocked st_2', 'done st_3', 'start st_4', 'start st_5'])
+  expect(waits(1)).toEqual(['review st_1'])
   // Reports count what is done, and only that.
   const window = { from: Date.parse(AT) - 1, to: Date.parse(NOW) }
   expect(finishedTasks(sqlite, window, new Set()).map(({ id }) => id)).toEqual(['st_3'])

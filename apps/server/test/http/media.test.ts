@@ -8,15 +8,17 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { docx, gif, jpeg, multipart, pdf, png, unique, webp, xlsx } from '../media-fixtures.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { madeUpSessions } from '../helpers/made-up-sessions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
 
@@ -26,9 +28,10 @@ beforeEach(async () => {
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   const scheduler = new FakeScheduler()
   ingest = createIngest(db, { clock: () => scheduler.now() })
-  port = new FakePort(1, { db, scheduler }, false)
+  const team = scoreTeam({ db, ingest, scheduler })
+  port = team.port
+  madeUpSessions(team.engine)
   await port.start(ingest)
-  scheduler.clearTimeout(0)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: dir }),

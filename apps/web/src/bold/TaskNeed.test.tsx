@@ -1,4 +1,4 @@
-import { NEED_BUTTONS, TASK_BUTTONS, TASK_NEEDS, type TaskNeedKind } from '@score/contract'
+import { NEED_BUTTONS, needButton, TASK_NEEDS, type TaskNeedKind } from '@score/contract'
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
 import {
@@ -42,8 +42,8 @@ test('U5-6f: every need shows its reason and exactly its own buttons, on the car
       .getAllByRole('button')
       .map(({ textContent }) => textContent)
       .filter((name) => !['Red', 'Blue'].includes(name!))
-    expect(names, kind).toEqual(NEED_BUTTONS[kind].map((button) => TASK_BUTTONS[button]))
-    const first = TASK_BUTTONS[NEED_BUTTONS[kind][0]!]
+    expect(names, kind).toEqual(NEED_BUTTONS[kind].map((button) => needButton(kind, button)))
+    const first = needButton(kind, NEED_BUTTONS[kind][0]!)
     expect(within(card('t1')).getByRole('button', { name: `${first}: Task t1` })).toBeTruthy()
     cleanup()
   }

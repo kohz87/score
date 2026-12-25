@@ -12,6 +12,7 @@ const ORDINARY = [
   String.raw`(?<=[\p{Extended_Pictographic}\p{Emoji_Modifier}]\uFE0F?)\u200D(?=\p{Extended_Pictographic})`,
 ].join('|')
 const HIDDEN_HERE = new RegExp(`(?=${HIDDEN})(?!${ORDINARY})[^]`, 'u')
+const ALL_HIDDEN_HERE = new RegExp(HIDDEN_HERE.source, 'gu')
 
 /** A text for one line of a prompt, without the hidden characters, those that join an emoji included. */
 export const promptLine = (text: string): string =>
@@ -19,6 +20,9 @@ export const promptLine = (text: string): string =>
     .replace(/[\s\u0085]+/g, ' ')
     .replace(ALL_HIDDEN, '')
     .trim()
+
+/** The text without what nobody sees, turned writing direction included; its lines and its emoji stay. */
+export const withoutHidden = (text: string): string => text.replace(ALL_HIDDEN_HERE, '')
 
 /** Whether a text, of one line or more, has a character that nobody sees. */
 export const hidesText = (text: string): boolean => HIDDEN_HERE.test(text)

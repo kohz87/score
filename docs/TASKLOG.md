@@ -2715,7 +2715,7 @@ them on; one that says off, or that can't be read, is off. Off needs no password
 
 ## 2026-12-25 - RT.U5-6: Claude Code and Codex agents take tasks, work that is given out runs, and a task ends as what it is
 
-**Built** (decision 230, changes 223 and 225; migration 0158). Every engine takes tasks. A task from the board has a context of its own; words from
+**Built** (decision 230, changes 223 and 225; migration 0159). Every engine takes tasks. A task from the board has a context of its own; words from
 outside follow what that work has read. Work given out in a clean context that a person began starts by itself, else it asks with a card. A task
 ends as done, partly, couldn’t, question, failed or unclear, and only a real need asks the person. Programs without Score’s tools end with a
 `TASK …` line; without one the end is unclear, never done.
@@ -2730,4 +2730,6 @@ made up now, as there is none (engine-change-blockers, own-work-routes, agent-fi
 **Measured** with 10,000 tasks: whether given work may start 0.69 ms (median), the next task to start 0.03 ms, what waits for the person 0.20 ms.
 Lines: 1,923 added and 897 removed in 139 files, and 3,492 in 41 new files.
 
-**Review:** pending (the lead’s).
+**Review:** three blockers, six more findings and twenty guards without a test, all fixed (bug list U5-6h to U5-6p); fix round and join with v2 of 2026-12-26: the
+migration is 0159 (0158 belongs to the connector branch, here a stand-in), folder marks are for each file and can be cleared, one rule counts what waits
+for the person, and a property test runs over the joined rules of 229, 230 and 231.

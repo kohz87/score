@@ -11,14 +11,18 @@ import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { applyLifecycle } from '../../src/domain/agent-lifecycle.ts'
 import { deriveBriefEvents } from '../../src/domain/briefs.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import type { OwnWork } from '../../src/engines/own-work.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let own: OwnWork
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -39,13 +43,15 @@ beforeEach(async () => {
     ],
   })
   replies = {}
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'edit_file'],
-  }))
+  const team = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => replies[req.agentId] ?? 'The streamed reply is ready.',
+  })
+  ;({ port, engine } = team)
+  own = team.work.own
   await port.start(ingest)
-  // The script's first timer is the only one armed; dropping it keeps the demo scenario out of these tests.
-  scheduler.clearTimeout(0)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -108,7 +114,7 @@ test('pause holds the agent queue and blocks only its not-started tasks; resume 
   const other = await make('Someone else', 'b', 'reviewer')
   const blockedByMe = await make('Blocked by the person', 'c', 'builder')
   await port.taskAction({ taskId: blockedByMe.id, action: 'block', text: 'Mine' })
-  const actions = vi.spyOn(port, 'taskAction')
+  const actions = vi.spyOn(own, 'taskAction')
 
   expect((await post('/api/agents/builder/pause', {}, 'p', false)).statusCode).toBe(401)
   expect((await post('/api/agents/nobody/pause')).statusCode).toBe(404)
@@ -122,7 +128,7 @@ test('pause holds the agent queue and blocks only its not-started tasks; resume 
   expect(agentEvents().at(-1)).toMatchObject({ data: { id: 'builder', status: 'paused' } })
 
   // The queue is held: a turn for the paused agent does not start, one for another agent does.
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await send({ text: '@builder please look' })
   await send({ text: '@reviewer please look' })
   await advance(100)
@@ -150,7 +156,7 @@ test('pause holds the agent queue and blocks only its not-started tasks; resume 
 
 test('a refused park is reported and stays pending; a later pause retries it', async () => {
   const task = await port.createTask({ title: 'Stuck', assignee: 'builder', roomId }, 'a')
-  const actions = vi.spyOn(port, 'taskAction').mockRejectedValueOnce(new Error('hermes down'))
+  const actions = vi.spyOn(own, 'taskAction').mockRejectedValueOnce(new Error('hermes down'))
   const first = await post('/api/agents/builder/pause', {}, 'p')
   expect(first.statusCode).toBe(502)
   expect(first.json().error.details).toEqual({ taskIds: [task.id] })
@@ -162,17 +168,17 @@ test('a refused park is reported and stays pending; a later pause retries it', a
   actions.mockClear()
   await post('/api/agents/builder/resume', {}, 'r')
   expect(actions.mock.calls.map(([req]) => req.action)).toEqual(['unblock'])
-  expect((await port.getTask(task.id)).hermesStatus).toBe('ready')
+  expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
 })
 
 test('pause never parks a task that has already started', async () => {
   const task = await port.createTask({ title: 'Going', assignee: 'builder', roomId }, 'a')
   // Hermes claimed it between Score's snapshot and the park.
-  vi.spyOn(port, 'getTask').mockResolvedValue({
+  vi.spyOn(own, 'getTask').mockResolvedValue({
     ...(await port.getTask(task.id)),
     hermesStatus: 'running',
   })
-  const actions = vi.spyOn(port, 'taskAction')
+  const actions = vi.spyOn(own, 'taskAction')
   expect((await post('/api/agents/builder/pause', {}, 'p')).statusCode).toBe(200)
   expect(actions).not.toHaveBeenCalled()
   expect(rows('SELECT 1 FROM agent_paused_tasks')).toEqual([])
@@ -184,7 +190,7 @@ test('pausing twice in a row keeps the task parked and restorable (no triage)', 
     expect((await post('/api/agents/builder/pause', {}, `p${round}`)).statusCode).toBe(200)
     expect((await port.getTask(task.id)).hermesStatus).toBe('scheduled')
     expect((await post('/api/agents/builder/resume', {}, `r${round}`)).statusCode).toBe(200)
-    expect((await port.getTask(task.id)).hermesStatus).toBe('ready')
+    expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
   }
 })
 
@@ -204,15 +210,15 @@ test('a task held by a team pause and an agent pause stays parked until the last
   await post('/api/team/resume', {}, 'br')
   expect((await port.getTask(task.id)).hermesStatus).toBe('scheduled')
   await post('/api/agents/builder/resume', {}, 'r')
-  expect((await port.getTask(task.id)).hermesStatus).toBe('ready')
+  expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
 })
 
 test('resume while the park is still in flight waits for it and leaves nothing parked', async () => {
   const task = await port.createTask({ title: 'Racing', assignee: 'builder', roomId }, 'a')
-  const real = port.taskAction.bind(port)
+  const real = own.taskAction.bind(own)
   let release: () => void = () => undefined
   const gate = new Promise<void>((resolve) => (release = resolve))
-  vi.spyOn(port, 'taskAction').mockImplementation(async (req) => {
+  vi.spyOn(own, 'taskAction').mockImplementation(async (req) => {
     if (req.action === 'schedule') await gate
     return real(req)
   })
@@ -221,13 +227,13 @@ test('resume while the park is still in flight waits for it and leaves nothing p
   const resuming = post('/api/agents/builder/resume', {}, 'r')
   release()
   await Promise.all([pausing, resuming])
-  expect((await port.getTask(task.id)).hermesStatus).toBe('ready')
+  expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
   expect(rows('SELECT 1 FROM agent_paused_tasks')).toEqual([])
 })
 
 test('a paused agent that goes offline still reads as paused, so Resume stays reachable', async () => {
   expect((await post('/api/agents/lead/pause')).statusCode).toBe(200)
-  const lead = (await port.listAgentDetails()).find((agent) => agent.id === 'lead')!
+  const lead = (await port.engines.listAgentDetails()).find((agent) => agent.id === 'lead')!
   const shown = applyLifecycle(db.sqlite, { ...lead, status: 'offline', activity: null })
   expect(shown).toMatchObject({ status: 'paused', activity: 'Paused' })
 })
@@ -240,7 +246,7 @@ test('recovery runs when asked (after the adapter starts), not when the app beco
       "INSERT INTO agent_paused_tasks (agent_id, task_id, blocked_at, state) VALUES ('builder', ?, 'x', 'pending')",
     )
     .run(task.id)
-  const read = vi.spyOn(port, 'getTask')
+  const read = vi.spyOn(own, 'getTask')
   await app.ready()
   expect(read).not.toHaveBeenCalled()
   expect(await app.recoverTaskHolds!()).toBe(0)
@@ -255,7 +261,7 @@ test('recovery releases confirmed holds of an owner that was resumed before the 
   // Resume cleared the pause, then the server stopped before unparking.
   db.sqlite.prepare('DELETE FROM agent_pauses').run()
   expect(await app.recoverTaskHolds!()).toBe(0)
-  expect((await port.getTask(task.id)).hermesStatus).toBe('ready')
+  expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
   expect(rows('SELECT 1 FROM agent_paused_tasks')).toEqual([])
 })
 
@@ -275,12 +281,12 @@ test('a task blocked by the previous implementation (legacy hold) is unblocked o
 
 test('when the park is uncertain and the follow-up read fails too, the intent stays pending', async () => {
   const task = await port.createTask({ title: 'Unknown', assignee: 'builder', roomId }, 'a')
-  const original = port.getTask.bind(port)
+  const original = own.getTask.bind(own)
   let reads = 0
-  vi.spyOn(port, 'getTask').mockImplementation((id) =>
+  vi.spyOn(own, 'getTask').mockImplementation((id) =>
     ++reads === 1 ? original(id) : Promise.reject(new Error('hermes down')),
   )
-  vi.spyOn(port, 'taskAction').mockRejectedValueOnce(new Error('timed out'))
+  vi.spyOn(own, 'taskAction').mockRejectedValueOnce(new Error('timed out'))
   const response = await post('/api/agents/builder/pause', {}, 'p')
   expect(response.statusCode).toBe(502)
   expect(response.json().error.details).toEqual({ taskIds: [task.id] })

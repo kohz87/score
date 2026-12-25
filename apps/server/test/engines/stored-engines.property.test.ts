@@ -48,11 +48,12 @@ import {
   storeProfile,
   storeRun,
 } from './engines-helpers.ts'
+import { hermesTeam } from './hermes-beside.ts'
 
 // RT.R1b: whatever engine an older database holds, Score opens, lists, explains, settles and removes it, and never runs one
 // it no longer offers. The values come from the migrations' own CHECKs, so a new one is covered the day it is allowed.
 
-setupCodingRuntime()
+setupCodingRuntime(undefined, hermesTeam)
 
 const STORED = storedRuntimes()
 const LABEL: Record<string, string> = {

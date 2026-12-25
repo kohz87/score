@@ -1,6 +1,6 @@
 import { OrchestrationCreatedSchema } from '@score/contract'
 import { expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { app, boot, createBody, detail, h, headers, post, status } from './http-helpers.ts'
 import { attemptOf } from './harness.ts'
 

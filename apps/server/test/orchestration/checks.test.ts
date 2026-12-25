@@ -1,7 +1,7 @@
 // 3.13 (decision 150): the oracle. A person-set check gates a successful finish; the lead can only run it.
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import type {
   CheckRequest,
   CheckResult,

@@ -51,15 +51,20 @@ export function giverMayAnswer(sqlite: DatabaseSync, taskId: string): boolean {
   return !marked({ jobId: giver.jobId }) && !(task.job_id && marked({ jobId: task.job_id }))
 }
 
-/** The tasks whose question the giver was told and left, or will never be told: its turns are over. */
+/**
+ * The tasks whose question the giver was told and left, or can't answer any more: its own work was stopped, say, or has met words
+ * from outside since.
+ */
 export const unanswered = (sqlite: DatabaseSync): string[] =>
   sqlite
     .prepare(
-      `SELECT t.id FROM score_tasks t LEFT JOIN passed_tasks p ON p.task_id = t.id
-       WHERE t.asks_giver = 1 AND (p.task_id IS NULL OR (
+      `SELECT t.id, p.task_id IS NULL OR (
          p.told >= (SELECT max(n) FROM score_task_activity WHERE task_id = t.id AND kind IN ${NEWS_KINDS})
          AND NOT EXISTS (SELECT 1 FROM message_runs m WHERE m.job_id = p.job_id AND m.agent_id = p.agent_id
-           AND m.state IN ('pending', 'active'))))`,
+           AND m.state IN ('pending', 'active'))) AS left_open
+       FROM score_tasks t LEFT JOIN passed_tasks p ON p.task_id = t.id WHERE t.asks_giver = 1`,
     )
     .all()
-    .map((row) => String(row['id']))
+    .map((row) => ({ id: String(row['id']), left: row['left_open'] === 1 }))
+    .filter(({ id, left }) => left || !giverMayAnswer(sqlite, id))
+    .map(({ id }) => id)

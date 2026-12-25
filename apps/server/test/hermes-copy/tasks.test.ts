@@ -190,6 +190,35 @@ test('R7-5b: over changes in Hermes, work in Score and moves of two agents: one 
   expect(Math.min(...Object.values(met)), JSON.stringify(met)).toBeGreaterThan(20)
 })
 
+test('a copy goes on following Hermes when only the task it waits for was started', () => {
+  const first = hermesTask({ id: 'first' })
+  const waitsFor = [{ board: 'main', id: 'first', title: 'First' }]
+  const second = hermesTask({ id: 'second', waitsFor })
+  move([first, second])
+  goBack(w.db, w.tick())
+  step(rowOf(first)!.id, 'start')
+  const next = hermesTask({ id: 'second', title: 'Another', waitsFor: [] })
+  move([next])
+  expect(rowOf(next)).toMatchObject({ title: 'Another' })
+})
+
+test('a copy goes on following Hermes when the task it waits for is done, or another one waits for it', () => {
+  const first = hermesTask({ id: 'first' })
+  const other = hermesTask({ id: 'other' })
+  const waitsFor = [first, other].map(({ id }) => ({ board: 'main', id, title: id }))
+  const second = hermesTask({ id: 'second', waitsFor })
+  move([first, other, second])
+  goBack(w.db, w.tick())
+  step(rowOf(first)!.id, 'complete')
+  // A task of the person's own that waits for two of the copies.
+  w.create({ wanted: false, when: { after: [rowOf(second)!.id, rowOf(other)!.id] } })
+  move([
+    { ...other, title: 'Another' },
+    { ...second, title: 'A third' },
+  ])
+  expect([rowOf(other)!.title, rowOf(second)!.title]).toEqual(['Another', 'A third'])
+})
+
 test('a copy nobody touched follows Hermes through every state', () => {
   const states = ['todo', 'blocked', 'review'] as const
   for (const from of states)

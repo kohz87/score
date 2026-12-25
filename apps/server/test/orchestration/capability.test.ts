@@ -1,7 +1,7 @@
 import { ORC_CAPABILITY_PLACEHOLDER, type OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
 import { hashCapability } from '../../src/domain/orchestration/capability.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { attemptOf, harness, type Harness } from './harness.ts'
 
 let h: Harness
@@ -19,7 +19,7 @@ function dump(): string {
   return tables.map(({ name }) => JSON.stringify(h.rows(`SELECT * FROM ${name}`))).join('\n')
 }
 
-test('the capability is never stored: placeholder in the durable input, a hash in the table, nowhere else', async () => {
+test('the capability is never stored: not in the durable input, a hash in the table, nowhere else', async () => {
   const seen: string[] = []
   h = await harness({
     lead: {
@@ -53,7 +53,8 @@ test('the capability is never stored: placeholder in the durable input, a hash i
   const input = h.rows<{ input: string }>(
     "SELECT input FROM orc_attempts WHERE kind = 'lead' ORDER BY n",
   )[0]!.input
-  expect(input).toContain(ORC_CAPABILITY_PLACEHOLDER)
+  // Score hands it to its tools beside the input, so there is no place for it in there either.
+  expect(input).not.toContain(ORC_CAPABILITY_PLACEHOLDER)
   expect(input).not.toMatch(/orc_[A-Za-z0-9_-]{8,}/)
   // The streamed reply was redacted on the way into the room.
   const texts = h

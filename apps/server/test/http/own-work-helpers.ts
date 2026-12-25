@@ -20,7 +20,7 @@ import {
 } from '../engines/engines-helpers.ts'
 import { engineTakesWork, withOwnWork } from '../engines/own-work-helpers.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 
 /**
  * The whole server with the way in put together: `lead` and `builder` are Hermes', `reviewer` Score's and `designer`

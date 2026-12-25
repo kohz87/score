@@ -3,7 +3,7 @@ import { HttpError } from '../../src/errors.ts'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal, journalDispatches } from '../../src/domain/orchestration/journal.ts'
 import { notDispatched } from '../../src/domain/engine/dispatch-marks.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { tempDir } from '../orchestration/harness-db.ts'
 import { attemptOf } from '../orchestration/harness.ts'
 import {
@@ -31,8 +31,8 @@ const done =
 /** Hermes refuses every dispatch while `refusing` is true (nothing is sent: a proven refusal). */
 function outage(harness: Harness) {
   const state = { refusing: true, calls: 0 }
-  const original = harness.port.startRun.bind(harness.port)
-  harness.port.startRun = async (req) => {
+  const original = harness.engine.startRun.bind(harness.engine)
+  harness.engine.startRun = async (req) => {
     state.calls++
     if (state.refusing)
       throw notDispatched(new HttpError(503, 'hermes_unavailable', 'Live adapter is not started'))
@@ -141,8 +141,7 @@ test('twenty refused generations need the person: Try again continues, Stop ends
 test('in an orchestration the step fails at the lifetime limit and the lead decides', async () => {
   h = await wfHarness()
   // A scripted lead on the same executor: assign one step, then finish whatever happens.
-  const { attachFakeLead } = await import('../../src/hermes/fake/fake-lead.ts')
-  attachFakeLead(h.port, h.orch, {
+  h.leadWith({
     script: byTurn({
       1: async (t) => {
         await t.call('orch.assign', { agent: 'builder', instruction: 'work' })
@@ -152,8 +151,8 @@ test('in an orchestration the step fails at the lifetime limit and the lead deci
       },
     }),
   })
-  const original = h.port.startRun.bind(h.port)
-  h.port.startRun = async (req) => {
+  const original = h.engine.startRun.bind(h.engine)
+  h.engine.startRun = async (req) => {
     if (req.agentId === 'builder')
       throw notDispatched(new HttpError(503, 'hermes_unavailable', 'Live adapter is not started'))
     return original(req)
@@ -169,7 +168,7 @@ test('in an orchestration the step fails at the lifetime limit and the lead deci
   }
   const step = h.orch.snapshot(id).orchestration.stepsList[0]!
   expect(step.status).toBe('failed')
-  expect(step.disposition).toBe('hermes_refused')
+  expect(step.disposition).toBe('engine_refused: Score refused this step 20 times')
   expect(attemptOf(h, id, 'step', 's1')[0]!.state).toBe('refused')
   await h.until(() => h!.orch.summary(id).status === 'succeeded', 240_000)
 })
@@ -321,8 +320,9 @@ test('an agent that becomes served again ends the refusal wait without any perso
   h = await wfHarness()
   const out = outage(h)
   const served = { value: false }
-  const list = h.port.listAgents.bind(h.port)
-  h.port.listAgents = async () => (await list()).map((a) => ({ ...a, served: served.value }))
+  const list = h.port.engines.listAgents.bind(h.port.engines)
+  h.port.engines.listAgents = async () =>
+    (await list()).map((a) => ({ ...a, served: served.value }))
   const id = await start(h, definition([agent('a'), end()], [edge('a', 'done')]))
   await h.until(() => attemptRow(h!)[0]?.refused_streak === 5, 600_000)
   await h.settle(30_000)
@@ -361,15 +361,14 @@ type Planner = 'workflow' | 'lead'
 async function lostRefusal(planner: Planner, previousTotal: number, previousStreak: number) {
   h = await wfHarness()
   const { HttpError: E } = await import('../../src/errors.ts')
-  const original = h.port.startRun.bind(h.port)
-  h.port.startRun = async (req) => {
+  const original = h.engine.startRun.bind(h.engine)
+  h.engine.startRun = async (req) => {
     if (req.agentId === 'builder') throw notDispatched(new E(503, 'hermes_unavailable', 'down'))
     return original(req)
   }
   if (planner === 'workflow') await start(h, definition([agent('a'), end()], [edge('a', 'done')]))
   else {
-    const { attachFakeLead } = await import('../../src/hermes/fake/fake-lead.ts')
-    attachFakeLead(h.port, h.orch, {
+    h.leadWith({
       script: byTurn({
         1: async (t) =>
           void (await t.call('orch.assign', { agent: 'builder', instruction: 'work' })),
@@ -427,5 +426,8 @@ test('a lost twentieth refusal in an orchestration fails the step for the lead',
   const { after, step } = await lostRefusal('lead', 19, 3)
   expect(after['state']).toBe('refused')
   expect(after['needs_person']).toBe(0)
-  expect(step).toEqual({ status: 'failed', disposition: 'hermes_refused' })
+  expect(step).toEqual({
+    status: 'failed',
+    disposition: 'engine_refused: Score refused this step 20 times',
+  })
 })

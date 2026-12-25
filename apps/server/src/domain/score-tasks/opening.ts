@@ -13,7 +13,7 @@ export interface Opening {
   title: string
   body: string
   /** What it waited for, and what each of those left behind. */
-  before: readonly { key: string; title: string; note: string | null }[]
+  before: readonly { key: string; title: string; note: string | null; done?: boolean }[]
   /** What the person wants changed about the work it handed in last. */
   changes?: string | null | undefined
   /** The answer to the question it asked last. */
@@ -22,6 +22,8 @@ export interface Opening {
   comments?: readonly { by: string; text: string }[] | undefined
   /** What came of it before, for an agent that didn't do that itself. */
   earlier?: string | null | undefined
+  /** Nobody pressed Start for this try. */
+  byItself?: boolean | undefined
   /** The agent has the two tools in its turn. */
   tools: boolean
 }
@@ -41,10 +43,23 @@ export const toldTools = (opening: string): boolean => opening.endsWith(TOLD)
 
 /** What the agent is told when it starts a task (RT.R5-5). */
 export function openingText(opening: Opening): string {
-  const { key, title, body, before, changes, tools, answer, comments = [], earlier } = opening
-  const notes = before.flatMap(({ key: other, title: name, note }) =>
-    note?.trim() ? [quoted(`${other}, ${name}:\n${note}`)] : [],
-  )
+  const {
+    key,
+    title,
+    body,
+    before,
+    changes,
+    byItself,
+    tools,
+    answer,
+    comments = [],
+    earlier,
+  } = opening
+  const notes = before.flatMap(({ key: other, title: name, note, done = true }) => {
+    const words = [...(done ? [] : ['(It ended without being done.)']), note?.trim() ? note : '']
+    const text = words.filter(Boolean).join('\n')
+    return text ? [quoted(`${other}, ${name}:\n${text}`)] : []
+  })
   return [
     title,
     ...(body.trim() ? [body] : []),
@@ -75,6 +90,7 @@ export function openingText(opening: Opening): string {
             : `${answer.by}, who gave you this task, answers:\n\n${answer.text}`,
         ]
       : []),
+    ...(byItself ? ['This started by itself. Nobody may be there to answer.'] : []),
     tools ? `This is task ${key}.${TOLD}` : `This is task ${key}.${TOLD_LINE}`,
   ].join('\n\n')
 }

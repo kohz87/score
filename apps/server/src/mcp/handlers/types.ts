@@ -4,6 +4,7 @@ import type { Apps } from '../../apps/apps.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Boards } from '../../domain/boards/boards.ts'
 import type { Orchestrator } from '../../domain/orchestration/executor.ts'
+import type { TellPhone } from '../../domain/telling/phone.ts'
 import type { EnginePort } from '../../engines/registry.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { KnowledgeAgentApi } from '../../knowledge/agent-api.ts'
@@ -25,6 +26,8 @@ export interface HandlerDeps {
     /** What an agent is told about writing an app. */
     guide: string
   }
+  /** The way to the person's Telegram. Without it `person.tell` is not offered. */
+  phone?: TellPhone
   clock?: () => number
 }
 

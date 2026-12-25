@@ -5,11 +5,12 @@ import {
   request,
   setupCodingRuntime,
 } from '../runtimes/coding-runtime-helpers.ts'
+import { hermesTeam } from './hermes-beside.ts'
 
 // RT.R1b review: the guard changed what some reads answer for a Codex agent. Each per-agent GET the web calls answers what
 // it did before the guard (compared by running both versions; the refusals now name the engine, as the contract says).
 
-setupCodingRuntime()
+setupCodingRuntime(undefined, hermesTeam)
 
 const PATHS: Record<string, [status: number, code?: string]> = {
   '': [200],

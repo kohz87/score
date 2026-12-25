@@ -1,19 +1,26 @@
-import { createHash } from 'node:crypto'
-import { lstatSync, readFileSync } from 'node:fs'
-import { join, posix } from 'node:path'
+import { posix } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { folderOfAgent } from '../../knowledge/memory/places.ts'
 import type { CheckedCall, Place } from '../../runtimes/score/tools/types.ts'
+import { changedFiles, changedSince, fileAt, filesOf } from './outside-scan.ts'
 import { meetStrangers, SourceSchema, sourcesOfJob, takeSources, type Source } from './strangers.ts'
 
 // Words from outside in files (RT.U5-6, decision 230). A task has a context of its own, so what the chat has read doesn't reach it;
 // it may still read a file that such a chat wrote. So a file is marked as a note is: whoever writes it hands its marks on, and
-// whoever reads it gets them. A command may read and write anywhere in its folder, so it counts for all of it.
+// whoever reads it gets them. What a command or a coding program writes isn't seen: while it works, all of its folder counts, and
+// when it has ended, the files that changed meanwhile. A mark goes with its file: once no such file is there, the folder is clean.
 
 const RULES = 'AGENTS.md'
-const RULES_MOST = 1024 * 1024
-const Rows = z.array(z.object({ folder: z.string(), path: z.string(), source: SourceSchema }))
+const FileRow = z.object({
+  ...{ folder: z.string(), path: z.string(), source: SourceSchema, at: z.string() },
+  ...{ how: z.enum(['written', 'changed']), mark: z.string().nullable() },
+})
+export type OutsideFile = z.infer<typeof FileRow>
+const WindowRow = z.object({
+  ...{ folder: z.string(), path: z.string(), job_id: z.string(), source: SourceSchema },
+  ...{ at: z.string(), working: z.int() },
+})
 
 /** The path from the folder; '' for all of it, and for what can't be placed. */
 function within(folder: string, path: string): string {
@@ -21,74 +28,131 @@ function within(folder: string, path: string): string {
   const clean = posix.normalize(inside).replace(/\/+$/, '')
   return clean === '.' || clean.startsWith('..') || clean.startsWith('/') ? '' : clean
 }
-const whole = (folder: string, path: string) => (path === '' ? folder : `${folder}/${path}`)
-const overlap = (a: string, b: string) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
+const whole = ({ folder, path }: { folder: string; path: string }) =>
+  path === '' ? folder : `${folder}/${path}`
+const inside = (a: string, b: string) => a === b || a.startsWith(`${b}/`)
+const overlap = (a: string, b: string) => inside(a, b) || inside(b, a)
 
-function marksOn(sqlite: DatabaseSync, folder: string, path: string) {
-  const at = whole(folder, path)
-  return Rows.parse(sqlite.prepare('SELECT folder, path, source FROM outside_files').all()).filter(
-    (row) => overlap(at, whole(row.folder, row.path)),
-  )
+const windowsOf = (sqlite: DatabaseSync) =>
+  z
+    .array(WindowRow)
+    .parse(
+      sqlite
+        .prepare(
+          'SELECT *, job_id IN (SELECT id FROM working_jobs) AS working FROM outside_windows',
+        )
+        .all(),
+    )
+/** '' for everywhere. */
+const filesIn = (sqlite: DatabaseSync, place: string): OutsideFile[] =>
+  z
+    .array(FileRow)
+    .parse(sqlite.prepare('SELECT * FROM outside_files').all())
+    .filter((row) => place === '' || overlap(whole(row), place))
+
+function keep(sqlite: DatabaseSync, row: OutsideFile): void {
+  sqlite
+    .prepare(
+      `INSERT INTO outside_files (folder, path, source, at, how, mark) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT DO UPDATE SET at = excluded.at, mark = excluded.mark`,
+    )
+    .run(row.folder, row.path, row.source, row.at, row.how, row.mark)
 }
 
-/** Null: there is none, or it can't be read as one. */
-function hashOfRules(folder: string): string | null {
-  try {
-    const path = join(folder, RULES)
-    const { size } = lstatSync(path)
-    return size > RULES_MOST ? null : createHash('sha256').update(readFileSync(path)).digest('hex')
-  } catch {
-    return null
+/** Work with words from outside that has ended: the files it changed are marked in place of all that it could have written. */
+export function settleFolders(sqlite: DatabaseSync): void {
+  for (const { folder, path, job_id, source, at, working } of windowsOf(sqlite)) {
+    if (working) continue
+    const one = path === '' ? null : fileAt(folder, path)
+    const files = path === '' ? changedFiles(folder, at) : one && changedSince(one, at) ? [one] : []
+    const how = path === '' ? 'changed' : 'written'
+    for (const file of files) keep(sqlite, { ...file, folder, source, at, how })
+    sqlite
+      .prepare(
+        'DELETE FROM outside_windows WHERE folder = ? AND path = ? AND job_id = ? AND source = ?',
+      )
+      .run(folder, path, job_id, source)
   }
 }
 
-/** Only as long as the folder isn't marked as a whole: later the file may have words from outside in it already. */
-function noteRules(sqlite: DatabaseSync, folder: string): void {
-  if (sqlite.prepare("SELECT 1 FROM outside_files WHERE folder = ? AND path = ''").get(folder))
-    return
-  sqlite
-    .prepare(
-      'INSERT INTO outside_rules (folder, hash) VALUES (?, ?) ON CONFLICT (folder) DO UPDATE SET hash = excluded.hash',
-    )
-    .run(folder, hashOfRules(folder))
+/** Marks whose file is gone go with it; one that was moved inside its folder takes its mark along. */
+function follow(sqlite: DatabaseSync, place: string): void {
+  const gone = filesIn(sqlite, place).filter((row) => fileAt(row.folder, row.path) === null)
+  const found = new Map<string, ReturnType<typeof filesOf>>()
+  for (const row of gone) {
+    if (!found.has(row.folder)) found.set(row.folder, filesOf(row.folder))
+    const all = found.get(row.folder)
+    // Too many files to look for it: it may be anywhere.
+    const now = all === null ? '' : all?.find(({ mark }) => mark === row.mark)?.path
+    sqlite
+      .prepare('DELETE FROM outside_files WHERE folder = ? AND path = ? AND source = ?')
+      .run(row.folder, row.path, row.source)
+    if (now !== undefined && fileAt(row.folder, now)) keep(sqlite, { ...row, path: now })
+  }
+}
+
+/** The marks that stand there now. */
+function marksOn(sqlite: DatabaseSync, place: string) {
+  settleFolders(sqlite)
+  follow(sqlite, place)
+  return [
+    ...filesIn(sqlite, place),
+    ...windowsOf(sqlite).filter((row) => overlap(whole(row), place)),
+  ]
+}
+
+/** All of them, for the person. */
+export function settledMarks(sqlite: DatabaseSync) {
+  settleFolders(sqlite)
+  follow(sqlite, '')
+  return { files: filesIn(sqlite, ''), windows: windowsOf(sqlite) }
 }
 
 /** The job is about to write there: before it does, so that nobody can read it without the mark. */
 export function markFiles(sqlite: DatabaseSync, jobId: string, folder: string, path = ''): void {
-  const sources = sourcesOfJob(sqlite, jobId)
-  if (!sources.length || folder === '') return
-  const at = within(folder, path)
-  if (at === '') noteRules(sqlite, folder)
+  if (folder === '') return
   const add = sqlite.prepare(
-    'INSERT INTO outside_files (folder, path, source) VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+    `INSERT INTO outside_windows (folder, path, job_id, source, at)
+     VALUES (?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ', 'now')) ON CONFLICT DO NOTHING`,
   )
-  for (const source of sources) add.run(folder, at, source)
+  for (const source of sourcesOfJob(sqlite, jobId))
+    add.run(folder, within(folder, path), jobId, source)
+}
+
+function take(
+  sqlite: DatabaseSync,
+  jobId: string,
+  rows: readonly { folder: string; source: Source }[],
+) {
+  if (!rows.length) return
+  takeSources(sqlite, jobId, [...new Set(rows.map(({ source }) => source))])
+  const from = sqlite.prepare(
+    'INSERT INTO outside_folders (job_id, folder) VALUES (?, ?) ON CONFLICT DO NOTHING',
+  )
+  for (const { folder } of rows) from.run(jobId, folder)
 }
 
 /** The job is about to read there. */
 export function meetFiles(sqlite: DatabaseSync, jobId: string, folder: string, path = ''): void {
   if (folder === '') return
-  takeSources(sqlite, jobId, sourcesOf(marksOn(sqlite, folder, within(folder, path))))
+  take(sqlite, jobId, marksOn(sqlite, whole({ folder, path: within(folder, path) })))
 }
-const sourcesOf = (rows: readonly { source: Source }[]): Source[] => [
-  ...new Set(rows.map(({ source }) => source)),
-]
 
 /**
- * `AGENTS.md` goes into every prompt, so a mark on the whole folder alone would mark every later task there. With the content it had
- * before the folder was marked it is as clean as it was.
+ * `AGENTS.md` goes into every prompt, so work beside it would mark every later task there. As long as it stands as it did before
+ * that work began, it is as clean as it was.
  */
 export function meetRules(sqlite: DatabaseSync, jobId: string, folder: string): void {
   if (folder === '') return
-  const rows = marksOn(sqlite, folder, RULES)
-  if (!rows.length) return
-  const before = sqlite.prepare('SELECT hash FROM outside_rules WHERE folder = ?').get(folder)
-  const now = hashOfRules(folder)
-  const same = before !== undefined && before['hash'] === now
-  takeSources(
+  const file = fileAt(folder, RULES)
+  if (!file) return
+  const rows = marksOn(sqlite, whole({ folder, path: RULES }))
+  take(
     sqlite,
     jobId,
-    sourcesOf(rows.filter((row) => !(same && row.folder === folder && row.path === ''))),
+    rows.filter(
+      (row) => whole(row) === whole({ folder, path: RULES }) || changedSince(file, row.at),
+    ),
   )
 }
 
@@ -137,10 +201,10 @@ export function programWorksIn(
   sqlite: DatabaseSync,
   { jobId, folder, agentId }: { jobId: string; folder: string; agentId: string },
 ): void {
-  if (folder !== '') noteRules(sqlite, folder)
   sqlite
     .prepare('INSERT INTO program_folders (job_id, folder) VALUES (?, ?) ON CONFLICT DO NOTHING')
     .run(jobId, folder)
   meetFiles(sqlite, jobId, folder)
   meetMemory(sqlite, jobId, agentId)
+  markFiles(sqlite, jobId, folder)
 }

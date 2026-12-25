@@ -8,7 +8,7 @@ import {
   CODING_OUTPUT_BYTES,
   CODING_RESULT_BYTES,
 } from '../../src/domain/orchestration/ops.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 import { oneStep, revision, sql, useWorkerHarness } from './coding-workers-helpers.ts'
 

@@ -8,6 +8,7 @@ import {
   ScoreScheduleSchema,
   TaskCreateRequestSchema,
   TaskDetailSchema,
+  TaskPatchRequestSchema,
   TaskSummarySchema,
 } from '../src/index.ts'
 import * as f from './fixtures.ts'
@@ -57,6 +58,13 @@ test('answers and stored rows from before RT.R5 are still read, and nothing is a
   expect(JobSourceSchema.parse(source)).toEqual(source)
 })
 
+test('who began a task when no person did: a schedule or something outside, and nothing else', () => {
+  for (const began of ['schedule', 'outside'])
+    expect(TaskSummarySchema.parse({ ...f.task, began })).toEqual({ ...f.task, began })
+  for (const began of ['person', '', null])
+    expect(TaskSummarySchema.safeParse({ ...f.task, began }).success).toBe(false)
+})
+
 test('another form of schedule is refused with a sentence that shows the three', () => {
   for (const text of ['', '30m', 'every monday 9am', '61 8 * * *', '0 8 * *', 'a'.repeat(101)]) {
     const read = ScoreScheduleSchema.safeParse(text)
@@ -82,4 +90,22 @@ test('a title of a repeating job holds no NUL, at which the database would stop 
     CreateRepeatingJobSchema.safeParse({ title, schedule: 'every 2h', prompt: 'Sum up.' }).success
   expect(create('Morning')).toBe(true)
   expect(create('\0Morning')).toBe(false)
+})
+
+test('when a task starts is said once, and an edit needs more than what the person had read', () => {
+  const create = (over: object) =>
+    TaskCreateRequestSchema.safeParse({ title: 'Write', ...over }).success
+  const when = { kind: 'wait', at }
+  expect(create({ when })).toBe(true)
+  expect(create({ when, start: 'now' })).toBe(false)
+  expect(create({ when, dependsOn: [] })).toBe(false)
+  expect(create({ when: { ...when, kind: 'now' } })).toBe(false)
+  expect(create({ when: { kind: 'wait', after: [] } })).toBe(false)
+  const ids = Array.from({ length: 21 }, (_, n) => `st_${n}`)
+  expect(create({ when: { kind: 'wait', after: ids.slice(1) } })).toBe(true)
+  expect(create({ when: { kind: 'wait', after: ids } })).toBe(false)
+  expect(create({ when: { kind: 'wait', after: ['st_1', 'st_1'] } })).toBe(false)
+  const patch = (change: object) => TaskPatchRequestSchema.safeParse(change).success
+  expect(patch({ seen: at })).toBe(false)
+  expect(patch({ seen: at, when })).toBe(true)
 })

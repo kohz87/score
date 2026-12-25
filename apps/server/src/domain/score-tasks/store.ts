@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { AgentIdSchema, type TaskStep } from '@score/contract'
+import { AgentIdSchema, type TaskStep, type TaskWhen } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
@@ -8,19 +8,19 @@ import { writeSteps } from '../steps.ts'
 import type { WorkOrigin } from '../work/origin.ts'
 import { checksByDefault } from './check-default.ts'
 import type { AsksStart } from './needs.ts'
-import { getTask, needTask, parentsOf, readTaskRow } from './rows.ts'
+import { getTask, needTask, parentsOf } from './rows.ts'
 import { nextState, refusal } from './states.ts'
-import { bad, conflict, say, settle, stored, writing, type TaskWrite, type Write } from './write.ts'
+import { changeStart, planStart, startTime, type Wait } from './start.ts'
+import { bad, checkCircle, checkParents, conflict, link, say, settle, stored, unlink, writing, type TaskWrite } from './writing.ts' // prettier-ignore
 
 export { markTask, moveTask, noteWork, unwantTask, type MoveFacts } from './moves.ts'
-export type { TaskWrite } from './write.ts'
+export type { TaskWrite } from './writing.ts'
 
-// The tasks Score keeps (RT.R5-4), and every write to them (the moves in `moves.ts`); `rows.ts` reads them, and no other file writes
-// score_tasks, score_task_links or score_task_activity. Every write ends with `project`: `task_projections` holds the
+// The tasks Score keeps (RT.R5-4), and every write to them (the moves in `moves.ts`, when they start in `start.ts`); `rows.ts` reads
+// them, and nothing outside this folder writes score_tasks, score_task_links or score_task_activity. Every write ends with `project`: `task_projections` holds the
 // picture all readers of tasks use, so it changes in the same transaction as the row. All writes need the caller's
 // transaction and hand back the events to send.
 
-const MAX_DEPENDS = 20
 const MAX_BODY = 32_000
 
 const Text = z.string().refine((value) => !value.includes('\0'))
@@ -34,36 +34,6 @@ function titleOf(value: string): string {
       value.trim() ? 'That title can’t be used. Make it shorter.' : 'Give the task a title.',
     )
   return stored(title.data, 1000)
-}
-
-/** New links only to tasks Score keeps that aren't archived; checked before the first write. */
-function checkParents(sqlite: DatabaseSync, ids: string[], known: ReadonlySet<string>): void {
-  if (ids.length > MAX_DEPENDS) throw bad(`A task can wait for at most ${MAX_DEPENDS} other tasks.`)
-  for (const id of ids) {
-    if (known.has(id)) continue
-    const parent = readTaskRow(sqlite, id)
-    if (!parent) throw bad('Couldn’t find a task it should wait for.')
-    if (parent.status === 'archived') throw bad(`T-${parent.n} is archived.`)
-  }
-}
-function checkCircle(sqlite: DatabaseSync, id: string, parents: string[]): void {
-  const found = sqlite
-    .prepare(
-      `WITH RECURSIVE up(id) AS (SELECT value FROM json_each(?)
-         UNION SELECT l.depends_on FROM score_task_links l JOIN up ON l.task_id = up.id)
-       SELECT 1 FROM up WHERE id = ?`,
-    )
-    .get(JSON.stringify(parents), id)
-  if (found) throw conflict('These tasks would wait for each other.')
-}
-function link(w: Write, id: string, parents: string[]): void {
-  const insert = w.sqlite.prepare(
-    'INSERT INTO score_task_links (task_id, depends_on) VALUES (?, ?)',
-  )
-  for (const parent of parents) {
-    insert.run(id, parent)
-    w.touched.add(parent)
-  }
 }
 
 function bodyOf(old: string, body?: string, steps?: TaskStep[]): string {
@@ -90,6 +60,8 @@ export interface NewTask {
   assignee?: string | undefined
   roomId?: string | undefined
   dependsOn?: string[] | undefined
+  /** Not before a time, after other tasks, or both (decision 229); in place of `dependsOn`. */
+  when?: Wait | undefined
   steps?: string[] | undefined
   /** `you`, or the agent that made it. */
   createdBy: string
@@ -139,18 +111,20 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
     req.steps?.map((text, index) => ({ id: String(index), text, done: false })),
   )
   const assignee = req.assignee === undefined ? null : AgentIdSchema.parse(req.assignee)
-  if (req.wanted && assignee === null) throw bad('Choose who does this task first.')
+  if ((req.wanted || req.when?.at !== undefined) && assignee === null)
+    throw bad('Choose who does this task first.')
   if (req.roomId && !sqlite.prepare('SELECT 1 FROM rooms WHERE id = ?').get(req.roomId))
     throw bad('Couldn’t find that room.')
-  const parents = [...new Set(req.dependsOn ?? [])]
+  const parents = [...new Set(req.when?.after ?? req.dependsOn ?? [])]
   checkParents(sqlite, parents, new Set())
+  const time = startTime(req.when ?? {}, now)
   const id = `st_${randomUUID()}`
   return writing(sqlite, now, id, (w) => {
     sqlite
       .prepare(
         `INSERT INTO score_tasks (id, n, title, body, status, assignee, room_id, created_by, origin, origin_key, wanted, began,
-           asks_start, check_result, depth, root, revision, created_at, updated_at)
-         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
+           asks_start, check_result, depth, root, start_at, start_zone, start_by, start_rule, revision, created_at, updated_at)
+         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
       )
       .run(
         id,
@@ -167,6 +141,10 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
         Number(req.check ?? (req.createdBy === 'you' && checksByDefault(sqlite))),
         req.depth ?? 0,
         req.root ?? null,
+        time.at,
+        time.zone,
+        time.at !== null || parents.length ? req.createdBy : null,
+        req.when?.rule ?? 'done',
         now,
         now,
       )
@@ -179,7 +157,7 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
         .run(intentId(key), JSON.stringify({ requestHash: digest }), id, now)
     link(w, id, parents)
     say(w, id, 'created', 'Created', req.createdBy)
-    settle(w, id, 'free')
+    settle(w, id)
   })
 }
 export interface TaskChange {
@@ -190,6 +168,10 @@ export interface TaskChange {
   check?: boolean | undefined
   /** All the tasks it waits for, in place of the old ones. */
   dependsOn?: string[] | undefined
+  /** When it starts, in place of what was chosen before (decision 229). */
+  when?: TaskWhen | undefined
+  /** Its `updated_at` as the person read it. */
+  seen?: string | undefined
 }
 
 export function patchTask(
@@ -199,6 +181,12 @@ export function patchTask(
   now: string,
 ): TaskWrite {
   const row = needTask(sqlite, id)
+  if (req.seen !== undefined && req.seen !== row.updated_at)
+    throw new HttpError(
+      409,
+      'task_changed',
+      'This task was changed since you read it. Read it again.',
+    )
   if (row.status === 'archived') throw conflict(refusal('archived', 'start'))
   const title = req.title === undefined ? row.title : titleOf(req.title)
   const body =
@@ -217,6 +205,7 @@ export function patchTask(
     checkParents(sqlite, [...wished], old)
     checkCircle(sqlite, id, added)
   }
+  const plan = req.when && planStart(sqlite, { ...row, assignee }, req.when, now)
   return writing(sqlite, now, id, (w) => {
     sqlite
       .prepare(
@@ -224,14 +213,12 @@ export function patchTask(
       )
       .run(title, body, assignee, Number(req.check ?? row.check_result), now, id)
     if (assignee !== row.assignee) say(w, id, 'assigned', `Given to ${assignee}`, 'you')
-    if (!added.length && !removed.length) return
-    const drop = sqlite.prepare('DELETE FROM score_task_links WHERE task_id = ? AND depends_on = ?')
-    for (const parent of removed) {
-      drop.run(id, parent)
-      w.touched.add(parent)
+    if (added.length || removed.length) {
+      unlink(w, id, removed)
+      link(w, id, added)
+      settle(w, id)
     }
-    link(w, id, added)
-    settle(w, id, added.length ? 'depend' : 'free')
+    if (plan) changeStart(w, plan)
   })
 }
 

@@ -1,11 +1,14 @@
-import type { AgentSummary, TaskDetail, TaskPatchRequest } from '@score/contract'
+import type { AgentSummary, TaskDetail } from '@score/contract'
 import { useId, useState } from 'react'
+import { ApiError } from '../data/api.ts'
 import { agentDisplayName } from './bold-agents.ts'
-import { taskNote, taskRefusal } from './direct-only.ts'
-import { patchTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText, workers } from './bold-task-edit-model.ts'
+import { taskNote, taskRefusal } from './direct-only.ts'
+import { patchTask, readTask, useTaskRefresh } from './room/task-queries.ts'
+import { editFormOf, editPatch, mergeEdit, type EditForm } from './task-start/merge-edit.ts'
 
-/** The panel's edit form: title, description and who does it; only what changed is sent. */
+/** The panel's edit form: title, description and who does it; only what changed is sent, and nothing is written over
+ *  that somebody else changed meanwhile. */
 export function TaskEditForm({
   detail,
   agents,
@@ -16,10 +19,10 @@ export function TaskEditForm({
   onDone: () => void
 }) {
   const ids = { title: useId(), body: useId(), who: useId() }
-  const [title, setTitle] = useState(detail.title)
-  const [body, setBody] = useState(detail.body)
-  const [assignee, setAssignee] = useState(detail.assignee ?? '')
-  const [check, setCheck] = useState(detail.check ?? false)
+  // The task as the person read it: what they change is told apart from what changed meanwhile.
+  const [base, setBase] = useState(detail)
+  const [form, setForm] = useState(() => editFormOf(detail))
+  const change = (patch: Partial<EditForm>) => setForm((old) => ({ ...old, ...patch }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refresh = useTaskRefresh()
@@ -27,29 +30,43 @@ export function TaskEditForm({
 
   async function save() {
     if (busy) return
-    const patch: TaskPatchRequest = {}
-    if (title.trim() !== detail.title) patch.title = title.trim()
-    if (body !== detail.body) patch.body = body
-    if (assignee && assignee !== (detail.assignee ?? '')) patch.assignee = assignee
-    if (check !== (detail.check ?? false)) patch.check = check
-    if (!title.trim()) {
+    if (!form.title.trim()) {
       setError('A task needs a title.')
-      return
-    }
-    if (Object.keys(patch).length === 0) {
-      onDone()
       return
     }
     setBusy(true)
     setError(null)
     try {
-      await patchTask(detail.id, patch)
-      refresh()
+      let [mine, read] = [form, base]
+      // Somebody may change it again while this is sent; after a few times the person is told instead.
+      for (let tries = 0; ; tries += 1) {
+        const patch = editPatch(mine, editFormOf(read))
+        if (Object.keys(patch).length === 0) break
+        try {
+          await patchTask(detail.id, { ...patch, seen: read.updatedAt })
+          break
+        } catch (failure) {
+          if (!(failure instanceof ApiError) || failure.code !== 'task_changed' || tries > 2)
+            throw failure
+          const fresh = await readTask(detail.id)
+          const merged = mergeEdit(mine, editFormOf(read), editFormOf(fresh))
+          ;[mine, read] = [merged.form, fresh]
+          setForm(mine)
+          setBase(read)
+          if (merged.both.length) {
+            setError(
+              `Somebody changed ${merged.both.join(' and ')} meanwhile. What you wrote still stands here. Save again to keep yours.`,
+            )
+            return
+          }
+        }
+      }
       onDone()
     } catch (failure) {
       setError(failureText(failure, 'save these changes'))
     } finally {
       setBusy(false)
+      refresh()
     }
   }
 
@@ -68,9 +85,9 @@ export function TaskEditForm({
       <input
         id={ids.title}
         className="bold-tb-field bold-tb-field--title"
-        value={title}
+        value={form.title}
         maxLength={1000}
-        onChange={(event) => setTitle(event.target.value)}
+        onChange={(event) => change({ title: event.target.value })}
       />
       <label htmlFor={ids.body} className="bold-tb-label">
         Description
@@ -79,9 +96,9 @@ export function TaskEditForm({
         id={ids.body}
         className="bold-tb-field bold-tb-field--area"
         rows={5}
-        value={body}
+        value={form.body}
         maxLength={32000}
-        onChange={(event) => setBody(event.target.value)}
+        onChange={(event) => change({ body: event.target.value })}
       />
       <label htmlFor={ids.who} className="bold-tb-label">
         Doing it
@@ -89,8 +106,8 @@ export function TaskEditForm({
       <select
         id={ids.who}
         className="bold-tb-field"
-        value={assignee}
-        onChange={(event) => setAssignee(event.target.value)}
+        value={form.assignee}
+        onChange={(event) => change({ assignee: event.target.value })}
       >
         {!detail.assignee && <option value="">Nobody yet</option>}
         {choices.map((agent) => (
@@ -108,8 +125,8 @@ export function TaskEditForm({
         <label className="bold-tb-check">
           <input
             type="checkbox"
-            checked={check}
-            onChange={(event) => setCheck(event.target.checked)}
+            checked={form.check}
+            onChange={(event) => change({ check: event.target.checked })}
           />
           I want to check the result
         </label>

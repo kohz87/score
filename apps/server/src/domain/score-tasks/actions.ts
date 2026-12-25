@@ -5,6 +5,7 @@ import { HttpError } from '../../errors.ts'
 import { taskStatus } from '../brief-queries.ts'
 import type { TaskMove } from './states.ts'
 import { getTask, readTaskRow } from './rows.ts'
+import { startNow } from './start.ts'
 import { commentTask, markTask, moveTask } from './store.ts'
 
 /** The actions of `POST /api/tasks/:taskId/actions`, as Score's own tasks take them. */
@@ -19,12 +20,13 @@ export type TaskActionName =
   | 'restart'
   | 'complete'
   | 'archive'
+  | 'start_now'
   | 'comment'
   | 'answer'
   | 'leave'
   | 'opened'
 
-const MOVES: Record<Exclude<TaskActionName, 'comment' | 'opened'>, TaskMove> = {
+const MOVES: Record<Exclude<TaskActionName, 'comment' | 'opened' | 'start_now'>, TaskMove> = {
   start: 'start',
   block: 'block',
   schedule: 'park',
@@ -101,6 +103,7 @@ export function taskAction(
     drafts,
   })
   if (action === 'comment') return answer(commentTask(sqlite, taskId, text ?? '', author, now))
+  if (action === 'start_now') return answer(startNow(sqlite, taskId, now))
   if (action === 'opened') return answer(markTask(sqlite, taskId, { opened: true }, now))
   if (action === 'answer' && !text?.trim())
     throw new HttpError(400, 'bad_request', 'Write an answer first.')

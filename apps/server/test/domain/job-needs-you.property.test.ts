@@ -3,7 +3,6 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { taskColumn } from '../../src/hermes/live/task-model.ts'
 import { h, installExchangeBudgetsHarness, reviewUntilPaused } from './exchange-budgets-helpers.ts'
 
 // What the web's Needs you reads rely on (RT.U1-6).
@@ -38,11 +37,4 @@ test('only createJob inserts a job, so a named job is never made in a room on @m
   expect(inserting.map(({ name }) => name.replaceAll('\\', '/'))).toEqual([
     'domain/exchanges/job-store.ts',
   ])
-})
-
-test('the one status that carries a blocked badge is in the needs_you column', () => {
-  expect(taskColumn('blocked')).toBe('needs_you')
-  const model = readFileSync(join(src, 'hermes/live/task-model.ts'), 'utf8')
-  expect(model).toMatch(/badge:\s*task\.status === 'blocked'/)
-  expect(model.match(/: 'blocked',/g)).toHaveLength(1)
 })

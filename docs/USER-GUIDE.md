@@ -22,7 +22,10 @@ you" means a decision of yours is open for that agent. Click an agent to talk to
 in your one ongoing chat with it. Ask for anything: it does it, or gives the work to another agent or a room. A card under its
 answer shows how that work stands, and the result comes back into the chat. Once that chat holds words
 from the web, mail or other people, a line above it says since when, and work it gives out asks you first: a card shows the whole
-text with **Start**, here, in the bell and on the board. **Start several** lists them with a tick each. **New chat** begins a clean one,
+text with **Start**, here, in the bell and on the board. With a time still to come it offers that time and **Start now**. **Start several** lists them
+with their whole text and a tick each. When files in a folder brought such words, the card names the folder: **Look at the files** shows what is known
+of each, and **This folder is fine** says that they count as yours from now on. It starts nothing. **Settings › Workspaces** lists all such folders;
+one whose files are gone is clean by itself. **New chat** begins a clean one,
 in which work starts by itself again. To reach another agent
 yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
 it. The ⋯ menu changes the main agent, or has none.
@@ -275,6 +278,32 @@ archived or deleted since, the page says so and shows the board.
   as they are.
 - Tasks that Hermes keeps take only what Hermes' own board allows: a done one stays done.
 
+### When a task starts
+
+**New task** asks **When does it start?** You can change the answer in the task's details until it begins.
+
+| Choice | What happens |
+|---|---|
+| **Now** | Its agent begins as soon as it is free. |
+| **At a time** | A day and a time in your own time zone, or a short cut such as **Tomorrow 9:00**. |
+| **After other tasks** | It begins when all of them are done. Up to 20; find them by number or name. |
+| **I start it myself** | It waits in To do until you start it. |
+
+- A time and other tasks go together: "After T-12, not before Monday 9:00". The card says it beside a small clock, and the next one
+  due stands first.
+- Tick **Also when one went wrong or still waits for your look** if it should begin whatever came out, also before you looked.
+- Score starts it, not your browser: you can close the page. If something kept it at that time (Score was off, a pause, no
+  place free, a spending cap), it still begins within 12 hours. After that it stands in Needs you and asks "Start now?".
+- **Start now**, **Change time…** and **Take the time off** are in the card's menu and in the details. Dropping the card on Doing
+  starts it now, without the time or the tasks it waited for.
+- If a task it waits for is blocked, waits for your look or was never started, the card says which one. If that one is archived, the
+  waiting task goes to Needs you.
+- Nobody may be watching when it begins. What it asks waits in Needs you. An agent that works only while you ask it to can't get a
+  time until you allow **May work on schedules** on its page, under Access. The same goes for a task that waits for one that begins
+  without you. After work that something outside Score began, such an agent goes on only when you start it yourself.
+- **Repeat it…** takes the words, the agent and the chat to Workflows › Scheduled, for work that comes again.
+- If somebody changed the task in another window meanwhile, nothing is written over: you see both and save again.
+
 ## Runs and recipes
 
 ### Runs
@@ -481,11 +510,27 @@ You need a bot of your own:
 Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
-files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`
+files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
+After 30 days (14 for a message of your own) Score no longer knows where it came from: your reply then goes to your usual chat, which says so, and
+a line in Telegram names that chat. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
 `/stop @name` does it for that agent; when nothing runs in your chat, `/stop` says where work goes on.
+
+An agent can also write to you there when you ask for it in Score: *“Tell me on Telegram when it is done.”* Use the word
+Telegram; it also works in a task or in something that repeats. Your main agent may do it from the start, also when you didn't use the word. For another agent,
+tick its name under **Agents may write to me** on the card; the switch there ends it for all. The message says which agent and
+chat it is from, and also stands in that chat, marked **Sent to Telegram**. Reply to it in Telegram and your words go to that agent.
+Up to 10 come in an hour and 30 in a day. Deleting the message or its chat in Score also ends it when it still waits.
+
+Only words you typed yourself count as asking. A suggestion you only pressed, text a page put in the box for you, quoted lines, and words
+of agents, apps and files don't. For a task or repeating job from before this version, or one copied from Hermes, type the wish once more.
+
+To say no, write it in a sentence with the word Telegram: *“Don't use Telegram for this.”* It holds for every agent in that work, your main
+agent too, until you ask again there. What you wrote last counts. Score understands this in English only, and when unsure it takes it as a no:
+in *“Tell me on Telegram, but don't hurry”* it sees a refusal. In another language, untick the agent or turn the switch off.
+
 Score can't read voice messages, videos and stickers yet: with or without words under them, they start nothing and a line says so.
-A file with something in it that looks like a key stays in Score. Changing a message in Telegram changes nothing in
+A file with something in it, or in its name, that looks like a key stays in Score. Changing a message in Telegram changes nothing in
 Score. What you forward, and every file, counts as words of others: an agent works on it only together with words of your own.
 
 Nobody but you gets an answer from the bot, and groups are not read. Telegram only says that something waits for you, unless

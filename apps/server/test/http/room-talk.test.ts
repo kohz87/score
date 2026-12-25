@@ -77,9 +77,13 @@ test('the pictures of every message go with the turn, and tried again it leaves 
   await talk.say(room, 'Begin')
   const ids = [await talk.say(room, 'one'), await talk.say(room, 'two')]
   for (const [i, id] of ids.entries())
-    talk.db.sqlite
-      .prepare('UPDATE messages SET parts = ? WHERE id = ?')
-      .run(JSON.stringify([{ kind: 'image', mediaId: `m${i}`, alt: '' }]), id)
+    talk.db.sqlite.prepare('UPDATE messages SET parts = ? WHERE id = ?').run(
+      JSON.stringify([
+        { kind: 'text', text: 'Look' },
+        { kind: 'image', mediaId: `m${i}`, alt: '' },
+      ]),
+      id,
+    )
   const turn = MessageRunSchema.parse(
     talk.db.sqlite.prepare("SELECT * FROM message_runs WHERE input = 'one'").get(),
   )

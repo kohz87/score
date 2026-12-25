@@ -11,7 +11,12 @@ import { workOpen } from '../../src/domain/score-tasks/belongs.ts'
 import type { TaskAnswer } from '../../src/domain/score-tasks/ending.ts'
 import { readTaskRow, runningTasks, type TaskRow } from '../../src/domain/score-tasks/rows.ts'
 import { taskRunner, type StartFacts } from '../../src/domain/score-tasks/runner.ts'
-import { createTask, type NewTask } from '../../src/domain/score-tasks/store.ts'
+import {
+  createTask,
+  patchTask,
+  type NewTask,
+  type TaskChange,
+} from '../../src/domain/score-tasks/store.ts'
 import { noteAnswer } from '../../src/domain/score-tasks/tools.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
 import { startQueued } from '../../src/domain/work/queue.ts'
@@ -22,6 +27,7 @@ import { AGENTS, exchangeHarness, type Running } from '../domain/exchange-harnes
 // engine would. A crash cuts the runner off at any of its writes.
 
 export const TEAM = ['builder', 'reviewer', 'designer']
+export const NOT_BEGUN: ReadonlySet<string> = new Set(['todo', 'ready', 'scheduled', 'blocked'])
 type End = 'completed' | 'failed' | 'cancelled' | 'interrupted'
 
 export function taskWorld() {
@@ -55,6 +61,7 @@ export function taskWorld() {
   const make = () =>
     taskRunner({
       ...{ db, ingest: { submit }, facts: () => facts, dispatch: () => void (dispatched += 1) },
+      clock: () => Date.parse(tick()),
       onError: (error) => {
         if (error !== dead) errors.push(error)
       },
@@ -102,6 +109,9 @@ export function taskWorld() {
             tick(),
           ).task,
       ),
+    /** The person changes the task. */
+    patch: (id: string, change: TaskChange) =>
+      db.tx((sqlite) => patchTask(sqlite, id, change, tick()).task),
     act: (taskId: string, action: TaskActionName, text?: string, from?: TaskColumn) =>
       db.tx((sqlite) => taskAction(sqlite, { taskId, action, text, from }, tick())),
     task: (id: string): TaskRow => readTaskRow(db.sqlite, id)!,
@@ -131,7 +141,7 @@ export function taskWorld() {
     engine: (runtime: Engine) => (runtimeOfNew = runtime),
     /** Every turn that may start does. */
     dispatch(): Running[] {
-      return queuedTurns(db.sqlite).map((row) => {
+      return queuedTurns(db.sqlite, tick()).map((row) => {
         const turn = h.start(row.agent_id, row.turn_id)
         db.sqlite
           .prepare('UPDATE runs SET runtime = ?, score_turn_id = ? WHERE id = ?')
