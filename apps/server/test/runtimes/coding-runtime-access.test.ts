@@ -18,7 +18,14 @@ import {
 setupCodingRuntime()
 
 test('an unused coding agent does not make known spend unknown; the trend stays Hermes-only (review: medium 8)', async () => {
-  await request('GET', '/api/agents') // projects the Hermes agents
+  await request('GET', '/api/agents') // projects the other agents
+  // What another agent spent, by its provider.
+  db.sqlite
+    .prepare(
+      `INSERT INTO runs (id, profile, origin, status, started_at, ended_at, updated_at, runtime, cost_usd, cost_kind)
+       VALUES ('paid', 'lead', 'score', 'completed', ?1, ?1, ?1, 'score', 0.02, 'reported')`,
+    )
+    .run(new Date().toISOString())
   const before = (await request('GET', '/api/reports?range=7d')).json()
   expect(before.totals.spendUsd).toBeGreaterThan(0)
   await addAgent()

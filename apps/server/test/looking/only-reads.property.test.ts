@@ -32,7 +32,7 @@ const tool = fc.constantFrom(
   ...['shell', 'read_file', 'search_files', 'write_file', 'edit_file', 'web_fetch', 'web_search'],
   ...['remember', 'load_skill', 'delegate', 'browser_open', 'score_ask', 'tasks_give', 'nothing'],
   ...READS.map((name) => name.replace('.', '_')),
-  ...['tasks_create', 'tasks_comment', 'rooms_post', 'knowledge_write', 'knowledge_append', 'boards_edit', 'boards_create', 'apps_save', 'orch_start'], // prettier-ignore
+  ...['tasks_create', 'tasks_comment', 'rooms_post', 'knowledge_write', 'knowledge_append', 'boards_edit', 'boards_create', 'person_tell', 'orch_start'], // prettier-ignore
   ...[
     'search_threads',
     'get_thread',

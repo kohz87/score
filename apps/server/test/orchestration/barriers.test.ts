@@ -1,7 +1,7 @@
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
-import { attemptOf, endRun, harness, type Harness } from './harness.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
+import { stopWithoutProof, attemptOf, endRun, harness, type Harness } from './harness.ts'
 
 let h: Harness
 afterEach(async () => {
@@ -111,6 +111,14 @@ test('cancel of a running step fences every admission until it ends or the perso
       }),
     },
   })
+  stopWithoutProof(h)
+  // Score's Stop lands at once, and then the fence of an unknown attempt holds too. Held back, only the cancel fence does.
+  const stop = h.engine.stopRun.bind(h.engine)
+  const gate = Promise.withResolvers<void>()
+  h.engine.stopRun = async (req) => {
+    await gate.promise
+    return stop(req)
+  }
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(
     () =>
@@ -130,6 +138,11 @@ test('cancel of a running step fences every admission until it ends or the perso
     status: 'cancelled',
     admissionsFenced: true,
   })
+  await h.settle(3000)
+  // The cancelled step still runs, and nothing else starts beside it.
+  expect(attemptOf(h, id, 'step', 's1')[0]!.state).toBe('running')
+  expect(attemptOf(h, id, 'step', 's2')).toHaveLength(0)
+  gate.resolve()
   await h.settle(3000)
   // The replacement is queued but not admitted: the cancelled run's end is unconfirmed (Stop is not evidence).
   const d = detail(id)

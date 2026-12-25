@@ -10,10 +10,12 @@ import { createTask } from '../../domain/score-tasks/store.ts'
 import { projectedTasks, taskSummary } from '../../domain/tasks.ts'
 import { workOrigin } from '../../domain/work/origin.ts'
 import { assertTakesTasks } from '../../engines/own-work.ts'
+import { assertStartsUnwatched } from '../../engines/unwatched.ts'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { checkText, MAX_LIST } from './limits.ts'
 import { assertMayWrite } from './rights.ts'
+import { START_HELP, START_INPUT, startsWhen, waitOf, type StartInput } from './start-input.ts'
 import { reachedBy } from './stranger-words.ts'
 import type { Caller, OwnTool } from './types.ts'
 
@@ -124,7 +126,12 @@ export function assertNotTooMany(sqlite: DatabaseSync, agentId: string, now: str
 }
 
 /** A task tells its agent the title and result of the tasks before it, so only what the maker may know can be one. */
-function assertKnows(sqlite: DatabaseSync, agentId: string, turn: Turn | null, id: string): void {
+export function assertKnows(
+  sqlite: DatabaseSync,
+  agentId: string,
+  turn: Pick<Turn, 'roomId'> | null,
+  id: string,
+): void {
   const task = readTaskRow(sqlite, id)
   const known =
     task &&
@@ -134,28 +141,30 @@ function assertKnows(sqlite: DatabaseSync, agentId: string, turn: Turn | null, i
   if (!known) throw new HttpError(400, 'bad_request', 'Couldn’t find a task it should wait for.')
 }
 
-interface NewAgentTask {
+interface NewAgentTask extends StartInput {
   title: string
   body?: string | undefined
   assignee?: string | undefined
-  dependsOn?: string[] | undefined
 }
 const create: OwnTool<NewAgentTask> = {
   name: 'tasks.create',
   writes: true,
   description:
-    'Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. `dependsOn`: ids of tasks that must be done first.',
+    'Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. ' +
+    START_HELP,
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
     body: z.string().max(BODY_BYTES).optional(),
     assignee: z.string().min(1).max(64).optional(),
-    dependsOn: z.array(z.string().min(1).max(256)).max(20).optional(),
+    ...START_INPUT,
   },
-  async run(caller, { title, body, assignee, dependsOn = [] }, { ingest }) {
+  async run(caller, { title, body, assignee, ...start }, { ingest }) {
+    const { dependsOn = [] } = start
     const { agentId } = caller
     checkText(title, TITLE_BYTES)
     if (body !== undefined) checkText(body, BODY_BYTES)
-    const made: { id: string; key: string; startsByItself: boolean }[] = []
+    const made: { id: string; key: string; startsByItself: boolean; startsWhen: string | null }[] =
+      []
     await ingest.submit({
       source: 'task-actions',
       identity: randomUUID(),
@@ -189,13 +198,20 @@ const create: OwnTool<NewAgentTask> = {
           sqlite,
           {
             ...{ title, body, assignee, dependsOn, createdBy: agentId, origin: 'agent', wanted },
+            ...waitOf(start),
             ...(here ? { roomId: turn.roomId } : {}),
             ...(from === 'person' ? {} : { began: from }),
           },
           now,
         )
+        assertStartsUnwatched(sqlite, task.id)
         carryStrangers(sqlite, reachedBy(caller), { kind: 'task', id: task.id })
-        made.push({ id: task.id, key: task.key, startsByItself: wanted })
+        made.push({
+          id: task.id,
+          key: task.key,
+          startsByItself: wanted,
+          startsWhen: startsWhen(task),
+        })
         return drafts
       },
     })

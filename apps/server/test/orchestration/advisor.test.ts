@@ -1,7 +1,7 @@
 // 3.14 (decision 150): the advisor, consulted by Score at three checkpoints; advice is data, never a veto.
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import type { CheckResult, CheckSpawner } from '../../src/runtimes/check/spawn-check.ts'
 import { endRun, harness, type Harness } from './harness.ts'
 
@@ -16,9 +16,9 @@ const advisorInputs: string[] = []
 const reply = (req: { agentId: string; input: string }) => {
   if (req.input.startsWith('You are the advisor')) {
     advisorInputs.push(req.input)
-    return { text: 'Add a test step before the release notes.', tools: [] }
+    return 'Add a test step before the release notes.'
   }
-  return { text: 'The step is done.', tools: [] }
+  return 'The step is done.'
 }
 const consults = (id: string) => h.orch.snapshot(id).orchestration.advisor?.consults ?? []
 

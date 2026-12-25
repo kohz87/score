@@ -5,7 +5,7 @@ import {
   ask,
   createRoom,
   db,
-  fake,
+  made,
   get,
   rewind,
   setupRewindTest,
@@ -44,7 +44,7 @@ test('a continued outside session is the one that gets rewound', async () => {
   await answer(room.id, first.id, 'builder')
   const response = await rewind(room.id, first.id)
   expect(response.statusCode).toBe(200)
-  expect(fake().rewinds.map((item) => [item.agentId, item.sessionId, item.turns])).toEqual([
+  expect(made.rewinds.map((item) => [item.agentId, item.sessionId, item.turns])).toEqual([
     ['builder', 'ext-telegram-1', 1],
   ])
 })

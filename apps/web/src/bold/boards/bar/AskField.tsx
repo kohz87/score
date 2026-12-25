@@ -60,7 +60,9 @@ export function AskField({
       .send(
         agent.id,
         (words) => drawRequest(board, words) + aboutCards(about),
-        (request, key) => acts.ask(agent.id, request, key),
+        // The board's name and its cards aren't the person's words.
+        (request, key) =>
+          acts.ask(agent.id, request, key, drawRequest(board, '') + aboutCards(about)),
         (error) =>
           error instanceof ApiError && error.status >= 400 && error.status < 500
             ? sendFailure(error, { pickLead: false, reopen: undefined }).text

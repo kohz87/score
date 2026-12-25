@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-3 #1 (design §9): owed Stops are tracked asynchronous jobs. The pump never awaits one, a coding Stop is

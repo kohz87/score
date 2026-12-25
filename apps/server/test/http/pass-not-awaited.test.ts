@@ -32,9 +32,9 @@ async function room(name: string): Promise<string> {
 }
 /** From here on a turn that starts keeps the pass busy until the test ends. */
 function keepPassBusy() {
-  const start = state.port.startRun.bind(state.port)
+  const start = state.engine.startRun.bind(state.engine)
   const held = new Promise<void>((resolve) => (release = resolve))
-  return vi.spyOn(state.port, 'startRun').mockImplementation(async (req) => {
+  return vi.spyOn(state.engine, 'startRun').mockImplementation(async (req) => {
     await held
     return start(req)
   })
@@ -110,7 +110,7 @@ test('while a pass goes on, a reply that completes doesn’t hold back the event
 
 test('a turn that can’t start is never another request’s answer, nor its own message’s', async () => {
   const other = await room('other')
-  vi.spyOn(state.port, 'startRun').mockRejectedValue(new Error('admission unavailable'))
+  vi.spyOn(state.engine, 'startRun').mockRejectedValue(new Error('admission unavailable'))
   const answers = await Promise.all([
     post(`/api/rooms/${state.roomId}/messages`, { text: 'first' }, 'a'),
     post(`/api/rooms/${other}/messages`, { text: 'second' }, 'b'),

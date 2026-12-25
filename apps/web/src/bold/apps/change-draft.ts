@@ -1,5 +1,5 @@
 import { copyText } from '../../data/clipboard.ts'
-import { loadDraft, saveDraft } from '../../routes/chat/composer-model.ts'
+import { loadDraft, saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { createDirectChat } from '../direct/direct-queries.ts'
 import { apiFetch } from '../../data/api.ts'
 import { DirectChatsResponseSchema } from '@score/contract'
@@ -21,7 +21,7 @@ export async function draftChange(
   const words = changeWords(name)
   const roomId = (await roomOf(agentId)) ?? (await createDirectChat(agentId)).roomId
   if (loadDraft(roomId).trim() === '') {
-    saveDraft(roomId, words)
+    saveGivenDraft(roomId, words)
     if (loadDraft(roomId) === words) return 'written'
   } else if (loadDraft(roomId) === words) return 'written'
   return (await copyText(words)) ? 'copied' : 'not copied'

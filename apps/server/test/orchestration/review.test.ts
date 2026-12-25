@@ -7,8 +7,8 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { GlobalFenceStore } from '../../src/domain/orchestration/fence.ts'
 import { ExecutionJournal, journalScope } from '../../src/domain/orchestration/journal.ts'
 import { migrate, openDatabase } from '../../src/db/index.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
-import { attemptOf, endRun, harness, type Harness } from './harness.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
+import { stopWithoutProof, attemptOf, endRun, harness, type Harness } from './harness.ts'
 import { migrationsDir } from './harness-db.ts'
 
 let h: Harness
@@ -25,9 +25,9 @@ function holdStartRun() {
   let release!: () => void
   const gate = new Promise<void>((resolve) => (release = resolve))
   releases.push(release)
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   const state = { calls: 0 }
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     state.calls++
     await gate
     return original(req)
@@ -53,7 +53,8 @@ test('CRITICAL: lifting the restore fence never re-sends an attempt the journal 
   expect(attemptOf(h, id, 'lead')[0]!.state).toBe('unknown')
   // Even a `created` row that slipped through is refused at the send barrier.
   hold.release()
-  await h.settle(1000)
+  // Its turn is under way: once it is over the job is paused and nothing would be sent anyway.
+  await h.settle(300)
   h.db.sqlite.prepare("UPDATE orc_attempts SET state = 'created'").run()
   await h.settle(2000)
   expect(hold.state.calls).toBe(1)
@@ -157,6 +158,7 @@ test('compaction keeps Stop fences of abandoned attempts without evidence, and r
       }),
     },
   })
+  stopWithoutProof(h)
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(() => attemptOf(h, id, 'step', 's1').some((a) => a.state === 'running'))
   h.db.sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)')
@@ -292,9 +294,9 @@ test('the final send barrier re-checks the budget: a lowered limit stops a prepa
       }),
     },
   })
-  const original = h.port.startRun.bind(h.port)
+  const original = h.engine.startRun.bind(h.engine)
   let sent = 0
-  h.port.startRun = async (req) => {
+  h.engine.startRun = async (req) => {
     if (req.agentId === 'builder' || req.agentId === 'reviewer') {
       sent++
       // While the first step's POST is in flight the person lowers the budget.

@@ -8,6 +8,7 @@ import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
+import { TaskStartSchema } from './task-start.ts'
 
 export const AgentIdSchema = z.string().min(1)
 export type AgentId = z.infer<typeof AgentIdSchema>
@@ -175,6 +176,10 @@ export const TaskSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
   /** RT.R5: who keeps the task; absent means Hermes. */
   by: WorkKeeperSchema.optional(),
+  /** Only of a task Score keeps that hasn't begun: when it starts (task-start.ts). */
+  start: TaskStartSchema.optional(),
+  /** Only of a task Score keeps: a time or something from outside began it, not a person; what goes on after it neither. */
+  began: z.enum(['schedule', 'outside']).optional(),
 })
 export type TaskSummary = z.infer<typeof TaskSummarySchema>
 
@@ -318,6 +323,10 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     via: z.enum(['mcp', 'telegram']).optional(),
     // Words of others that the person passed on. They name no agent, and an edit of the message keeps them as they are.
     strangers: z.literal(true).optional(),
+    // Written in Telegram as an answer to a message that Score no longer knows, so it came to the usual chat.
+    lostReply: z.literal(true).optional(),
+    // An agent's words that also go to the person's Telegram (decision 231), and how that went. Only the server sets it.
+    toTelegram: z.enum(['waits', 'sent', 'ended', 'unknown']).optional(),
   }),
   z.object({
     kind: z.literal('plan'),

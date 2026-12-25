@@ -11,7 +11,7 @@ import { readTaskRow } from '../../src/domain/score-tasks/rows.ts'
 import { taskRunner } from '../../src/domain/score-tasks/runner.ts'
 import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import type { Ingest } from '../../src/hub/ingest.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { scoreCan } from '../engines/score-can.ts'
@@ -40,7 +40,7 @@ const SCORE_AGENTS = ['builder', 'reviewer']
 /** It has no profile, so Hermes runs it. */
 const HERMES_AGENT = 'helper'
 
-function hermes(db: ScoreDb, ingest: Ingest): Partial<HermesPort> {
+function hermes(db: ScoreDb, ingest: Ingest): Partial<ServerPort> {
   let n = 0
   return {
     executionHold: () => null,
@@ -61,7 +61,7 @@ function hermes(db: ScoreDb, ingest: Ingest): Partial<HermesPort> {
       void endHermes(ingest, runId)
       return { runId }
     },
-  } as Partial<HermesPort>
+  } as Partial<ServerPort>
 }
 async function endHermes(ingest: Ingest, runId: string) {
   await wait(1)

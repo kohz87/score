@@ -2,7 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync }
 import { join } from 'node:path'
 import { ORCH_ACKNOWLEDGEMENT_TEXT, type OrchestrationCreate } from '@score/contract'
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-2 §§3-4: the worker policy, the invocation built from it, and consent by policy id. Real executor, runtime,

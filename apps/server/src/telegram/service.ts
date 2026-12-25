@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto'
 import type { ApprovalReadOptions } from '../domain/approval-store.ts'
+import type { TellState } from '../domain/telling/phone.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import type { MediaStore } from '../media/store.ts'
@@ -13,6 +15,7 @@ import { listens, pollOnce, REFUSALS, stopAsking } from './poll.ts'
 import { pressOnce, type PressDeps } from './press.ts'
 import { sendOnce, type SendDeps } from './send.ts'
 import { botOf, tidyTelegram, type Bot } from './store.ts'
+import { showTells, someUnshown, stateOfTell } from './tells.ts'
 import { lookForWaiting } from './waiting.ts'
 import { workOnce, type WorkDeps } from './work.ts'
 
@@ -29,6 +32,8 @@ const BREATH_MS = 250
 const LOOK_MS = 15_000
 const TIDY_MS = 60 * 60_000
 const TROUBLE_MAX_MS = 60_000
+/** An agent that wrote to the person waits so long to hear that it went. */
+const SETTLE_MS = 5_000
 /** So many things in one go, before answers are looked for again. */
 const AT_ONCE = 20
 
@@ -36,9 +41,11 @@ export interface TelegramDeps
   extends Omit<WorkDeps, 'onError'>, Omit<PressDeps, 'db' | 'clock'>, Pick<SendDeps, 'readFile'> {
   keys: TokenStore
   media: Pick<MediaStore, 'store'>
-  ingest: Pick<Ingest, 'onCommitted'>
+  ingest: Pick<Ingest, 'onCommitted' | 'submit'>
   approvals: () => ApprovalReadOptions
   onError(this: void, error: unknown): void
+  /** Tests: how long an agent waits to hear that its message went. */
+  settleMs?: number | undefined
   /** Tests and fake mode: a made-up network. */
   net?: PinnedDeps | undefined
 }
@@ -118,9 +125,19 @@ export function createTelegramService(deps: TelegramDeps) {
   /** Only the little wheel on a button waits for these; what was decided stands already. */
   const wheels = new Set<Promise<unknown>>()
 
+  /** How the messages of agents went, on those messages in Score; also after an unlink, which ends them. */
+  async function show(): Promise<void> {
+    if (!db.read(someUnshown)) return
+    await deps.ingest.submit({
+      ...{ source: 'telling', identity: randomUUID() },
+      apply: ({ sqlite, now: at }) => showTells(sqlite, at),
+    })
+  }
+
   /** Deals with all that can be done now; answers with how long until there may be more. */
   async function deal(): Promise<number | null> {
     const { signal } = closed
+    await show()
     const { bot, telegram } = now()
     awake = Boolean(bot?.person && telegram)
     if (!bot?.person || !telegram) return null
@@ -168,6 +185,7 @@ export function createTelegramService(deps: TelegramDeps) {
     if (!bot?.person || !telegram || bot.trouble !== null) return null
     const sent = await sendOnce(deps, telegram, lane, signal)
     if (sent === true) refused.send = 0
+    if (db.read(someUnshown)) toDeal.ring()
     if (sent instanceof TelegramError) {
       refused.send += 1
       if (refused.send >= REFUSALS) {
@@ -241,6 +259,15 @@ export function createTelegramService(deps: TelegramDeps) {
       unlisten()
       closed.abort()
       await loops
+    },
+    /** How a message of an agent went, once it went or after a moment. */
+    async settled(id: string): Promise<TellState> {
+      const end = Date.now() + (deps.settleMs ?? SETTLE_MS)
+      for (;;) {
+        const state = db.read((sqlite) => stateOfTell(sqlite, id))
+        if (state !== 'waits' || Date.now() >= end || closed.signal.aborted) return state
+        await createBell().wait(BREATH_MS, closed.signal)
+      }
     },
     /** The bot, its link or its trouble is another one now. */
     changed(): void {

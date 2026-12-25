@@ -2,7 +2,8 @@ import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { listProviderRows } from '../model-providers.ts'
 import { readRow, turnOff, type RepeatingRow } from '../repeating/rows.ts'
-import { createRepeating, hostZone, patchRepeating } from '../repeating/store.ts'
+import { createRepeating, patchRepeating } from '../repeating/store.ts'
+import { hostZone } from '../repeating/words.ts'
 import { childrenOf, needTask, parentsOf, readTaskRow } from '../score-tasks/rows.ts'
 import {
   commentTask,

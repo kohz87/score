@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { enginePort, type EnginePort, type ScoreEngine } from '../../src/engines/registry.ts'
 import { migrate, type ScoreDb } from '../../src/db/index.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import type { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { insertCodingAgent, removeCodingAgent } from '../../src/runtimes/coding/store.ts'
 import { migrationDir, open } from '../db-helpers.ts'
@@ -74,7 +74,7 @@ export interface Call {
 
 /** A Hermes port that answers everything and writes down each call. */
 export function recordingPort(answers: Record<string, unknown> = {}): {
-  port: HermesPort
+  port: ServerPort
   calls: Call[]
 } {
   const calls: Call[] = []
@@ -86,7 +86,7 @@ export function recordingPort(answers: Record<string, unknown> = {}): {
         return Promise.resolve(answers[String(method)])
       },
   })
-  return { port: port as unknown as HermesPort, calls }
+  return { port: port as unknown as ServerPort, calls }
 }
 
 /** A coding runtime with only the calls the registry makes; it writes them down too. */
@@ -120,7 +120,7 @@ export function recordingScore(
 
 export const registryOver = (
   db: ScoreDb,
-  port: HermesPort,
+  port: ServerPort,
   coding?: CodingRuntime,
   score?: ScoreEngine,
 ): EnginePort => enginePort({ port, db, coding, score })

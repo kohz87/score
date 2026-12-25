@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import type { LeadScript } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
 // 7.7b-2 §8: the coding step limit is derived from the coding journal; unknown cost is tracked and accepted per source.

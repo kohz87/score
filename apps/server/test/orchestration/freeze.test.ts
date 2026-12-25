@@ -1,6 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest'
 import { resetDatabaseHistory } from '../../src/history-reset.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { attemptOf, harness, type Harness } from './harness.ts'
 
 // FV #1 (decision 71): a frozen home dispatches nothing and delivers no Stop; reset-history never re-sends.
@@ -14,7 +14,7 @@ const HOLD = 'This home is a copy of installation 0123456789abcdef.'
 
 test('a frozen home dispatches no attempt; unfrozen, the same attempt goes out', async () => {
   h = await harness()
-  const start = vi.spyOn(h.port, 'startRun')
+  const start = vi.spyOn(h.engine, 'startRun')
   h.fence.setHardBlock(HOLD)
   const id = await h.create()
   await h.settle(3000)
@@ -34,7 +34,7 @@ test('a frozen home delivers no owed Stop (the probe: an inherited source handle
       }),
     },
   })
-  const stop = vi.spyOn(h.port, 'stopRun')
+  const stop = vi.spyOn(h.engine, 'stopRun')
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(() => attemptOf(h, id, 'step', 's1').some((a) => a.state === 'running'))
   h.fence.setHardBlock(HOLD)
@@ -55,8 +55,8 @@ test('after reset-history a retired attempt’s owed Stop is never delivered and
       }),
     },
   })
-  const stop = vi.spyOn(h.port, 'stopRun')
-  const start = vi.spyOn(h.port, 'startRun')
+  const stop = vi.spyOn(h.engine, 'stopRun')
+  const start = vi.spyOn(h.engine, 'startRun')
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(() => attemptOf(h, id, 'step', 's1').some((a) => a.state === 'running'))
   h.fence.setHardBlock(HOLD)

@@ -4,7 +4,7 @@ import { runDraft } from '../../src/domain/engine/run-records.ts'
 import { attachRunMessage, completeRunMessage } from '../../src/domain/message-runs.ts'
 import type { ScoreEngine } from '../../src/engines/registry.ts'
 import { HttpError } from '../../src/errors.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import type { Ingest } from '../../src/hub/ingest.ts'
 import { recordingScore, storeProfile } from './engines-helpers.ts'
 
@@ -20,7 +20,7 @@ export interface Started extends Start {
 }
 
 export async function scoreStub(
-  deps: { db: ScoreDb; ingest: Ingest; port: Pick<HermesPort, 'listAgentDetails'> },
+  deps: { db: ScoreDb; ingest: Ingest; port: Pick<ServerPort, 'listAgentDetails'> },
   ids: readonly string[],
   places = 8,
 ): Promise<{

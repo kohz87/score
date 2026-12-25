@@ -43,6 +43,7 @@ import type { StopOutcome } from '../domain/engine/stop-outcome.ts'
 import type { JourneyFacts } from '../domain/journey.ts'
 import type { ReportApproval, ReportFacts, ReportRun } from '../domain/reports.ts'
 import type { SessionCost } from '../domain/spend.ts'
+import type { Typed } from '../domain/telling/typed.ts'
 import type {
   AgentFile,
   AgentFileName,
@@ -82,8 +83,13 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   listAgents(): Promise<AgentSummary[]>
   listTasks(filter?: TaskFilter): Promise<TaskSummary[]>
   getTask(id: string): Promise<TaskDetail>
-  createTask(req: z.infer<typeof CreateTaskSchema>, idempotencyKey: string): Promise<TaskDetail>
-  patchTask(id: string, req: z.infer<typeof PatchTaskSchema>): Promise<TaskDetail>
+  /** `typed`, here and below: the person wrote these words themselves (decision 231). Left out, they count as somebody else's. */
+  createTask(
+    req: z.infer<typeof CreateTaskSchema>,
+    idempotencyKey: string,
+    typed?: Typed,
+  ): Promise<TaskDetail>
+  patchTask(id: string, req: z.infer<typeof PatchTaskSchema>, typed?: Typed): Promise<TaskDetail>
   /** Report inputs only Hermes has: reviewer send-backs and per-agent spend in [from, to] (epoch ms). */
   reportFacts(req: { from: number; to: number; agentIds: string[] }): Promise<ReportFacts>
   /**
@@ -145,8 +151,13 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
     agentId: string,
     req: z.infer<typeof CreateRoutineSchema>,
     idempotencyKey: string,
+    typed?: Typed,
   ): Promise<RoutineSummary>
-  patchRoutine(id: string, req: z.infer<typeof PatchRoutineSchema>): Promise<RoutineSummary>
+  patchRoutine(
+    id: string,
+    req: z.infer<typeof PatchRoutineSchema>,
+    typed?: Typed,
+  ): Promise<RoutineSummary>
   deleteRoutine(id: string): Promise<void>
   /** Asks Hermes to run the job on its next scheduler tick; resolves once it is queued. */
   runRoutine(id: string): Promise<void>
@@ -312,7 +323,10 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
     agentId: string
     sessionId: string
   }): Promise<SessionContextReading | null>
-  taskAction(req: z.infer<typeof TaskActionRequestSchema>): Promise<{ hermesStatus: string }>
+  taskAction(
+    req: z.infer<typeof TaskActionRequestSchema>,
+    typed?: Typed,
+  ): Promise<{ hermesStatus: string }>
   deliverDecision(
     req: z.infer<typeof DecisionDeliveryRequestSchema>,
   ): Promise<'applied' | 'not_pending' | 'failed'>

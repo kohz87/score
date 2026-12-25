@@ -1,4 +1,3 @@
-import { jobsOfPort } from '../../src/hermes/fake/copy-source.ts'
 import { setTimeout as wait } from 'node:timers/promises'
 import { afterEach } from 'vitest'
 import { buildApp } from '../../src/app.ts'
@@ -7,7 +6,7 @@ import type { ScoreDb } from '../../src/db/index.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
 import { buildScoreWork } from '../../src/start-server-work.ts'
@@ -41,7 +40,7 @@ const hermes = (clock: Clock, asked: string[]) => {
             asked.push(method)
             throw new Error(`Hermes is away: ${method}`)
           })),
-  }) as unknown as HermesPort
+  }) as unknown as ServerPort
 }
 
 /** Says which work it did, so that a task can't be ended with the words of another turn. */
@@ -90,7 +89,7 @@ export async function serve(
   const raw = hermes(clock, asked)
   const guarded = enginePort({ port: raw, db, score: engine })
   const work = buildScoreWork({
-    source: jobsOfPort(raw),
+    source: { jobs: async () => raw.listRoutines('') as never },
     ...{ db, ingest, guarded, provider: () => provider, onError, clock: now, every },
   })
   await engine.recover()

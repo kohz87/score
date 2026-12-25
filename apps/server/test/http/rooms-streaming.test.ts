@@ -1,8 +1,8 @@
+import type { DatabaseSync } from 'node:sqlite'
 import { type Message } from '@score/contract'
 import { expect, test, vi } from 'vitest'
-import { storeMessage } from '../../src/domain/rooms.ts'
-import { stepToObservation } from '../../src/hermes/fake/fake-port.ts'
-import { createScenario, scenarioDuration } from '../../src/hermes/fake/scenario.ts'
+import { storeMessage, updateMessage } from '../../src/domain/rooms.ts'
+import type { DomainEventDraft, Observation } from '../../src/hub/ingest.ts'
 import {
   DetailSchema,
   ListSchema,
@@ -17,6 +17,7 @@ let dir: RoomsTestState['dir']
 let db: RoomsTestState['db']
 let ingest: RoomsTestState['ingest']
 let port: RoomsTestState['port']
+let engine: RoomsTestState['engine']
 let scheduler: RoomsTestState['scheduler']
 let app: RoomsTestState['app']
 let headers: RoomsTestState['headers']
@@ -45,6 +46,12 @@ const testState: RoomsTestState = {
   set port(value) {
     port = value
   },
+  get engine() {
+    return engine
+  },
+  set engine(value) {
+    engine = value
+  },
   get scheduler() {
     return scheduler
   },
@@ -68,51 +75,6 @@ const testState: RoomsTestState = {
 
 const { get, post, create, events, agentMessage } = createRoomsTestHelpers(testState)
 setupRoomsTest(testState)
-
-test('fake scenario persists full conversation, deltas, completion and unread via the API', async () => {
-  await port.start(ingest)
-  await scheduler.advance(scenarioDuration)
-  const list = ListSchema.parse((await get('/api/rooms')).json())
-  const room = list.rooms.find((room) => room.id === 'room-activity-feed')!
-  expect(room).toMatchObject({
-    name: '#activity-feed',
-    unread: 4,
-    activeAgents: ['designer'],
-  })
-  const page = PageSchema.parse((await get(`/api/rooms/${room.id}/messages`)).json())
-  expect(page.items.map((message) => message.id)).toEqual([
-    'message-review-0',
-    'message-build-files-0',
-    'approval:approval-score-run-0',
-    'message-plan-0',
-    'message-brief-0',
-  ])
-  expect(page.items.every((message) => !message.streaming)).toBe(true)
-  expect(page.items[0]!.parts).toEqual([
-    {
-      kind: 'text',
-      text: 'The cursor and loading states look good. Keyboard focus stays in place after loading. Ready to merge after the final checks.',
-    },
-  ])
-  expect(page.items[2]!.parts).toEqual([{ kind: 'approval', approvalId: 'approval-score-run-0' }])
-  expect(page.items[3]!.parts[0]).toMatchObject({
-    kind: 'text',
-    text: expect.stringContaining('Keep keyboard focus on the load button.'),
-  })
-  expect(DetailSchema.parse((await get(`/api/rooms/${room.id}`)).json()).filesInPlay).toEqual([
-    'src/activity-feed.ts',
-    'src/feed-card.css',
-  ])
-  expect(DetailSchema.parse((await get(`/api/rooms/${room.id}`)).json()).room.unread).toBe(0)
-  const count = events().length
-  const replay = createScenario(scheduler.now()).filter((step) => step.kind.startsWith('message.'))
-  for (const [index, step] of replay.entries())
-    await ingest.submit(stepToObservation(step, `replay-${index}`))
-  expect(events()).toHaveLength(count)
-  expect(PageSchema.parse((await get(`/api/rooms/${room.id}/messages`)).json()).items).toEqual(
-    page.items,
-  )
-})
 
 test('queued arrivals after the page snapshot remain unread and newer than its watermark', async () => {
   const room = await create()
@@ -185,7 +147,14 @@ test('no-op room patches emit nothing and direct rooms retain their agent identi
   ).toBe(409)
 })
 
-test('fake deltas append to the last text part, completion is terminal, and duplicate observations are dropped', async () => {
+const said = (
+  identity: string,
+  apply: (sqlite: DatabaseSync, now: string) => DomainEventDraft[],
+): Observation => ({
+  ...{ source: 'test', identity },
+  apply: ({ sqlite, now }) => apply(sqlite, now),
+})
+test('deltas append to the last text part, completion is terminal, and duplicate observations are dropped', async () => {
   const room = await create()
   const message: Message = {
     id: 'stream-test',
@@ -201,40 +170,24 @@ test('fake deltas append to the last text part, completion is terminal, and dupl
     createdAt: new Date(scheduler.now()).toISOString(),
     streaming: true,
   }
-  await ingest.submit(
-    stepToObservation({ at: 0, kind: 'message.created', data: message }, 'stream-created'),
-  )
-  const delta = stepToObservation(
-    {
-      at: 0,
-      kind: 'message.delta',
-      data: { roomId: room.id, messageId: message.id, append: ' appended' },
-    },
-    'stream-delta',
+  await ingest.submit(said('stream-created', (sqlite, now) => storeMessage(sqlite, message, now)))
+  const delta = said('stream-delta', (sqlite, now) =>
+    updateMessage(sqlite, room.id, message.id, ' appended', now),
   )
   await ingest.submit(delta)
   expect((await ingest.submit(delta)).status).toBe('duplicate')
   await ingest.submit(
-    stepToObservation(
-      { at: 0, kind: 'message.completed', data: { roomId: room.id, messageId: message.id } },
-      'stream-completed',
+    said('stream-completed', (sqlite, now) =>
+      updateMessage(sqlite, room.id, message.id, null, now),
     ),
   )
   const before = events().length
   await ingest.submit(
-    stepToObservation(
-      {
-        at: 0,
-        kind: 'message.delta',
-        data: { roomId: room.id, messageId: message.id, append: ' late' },
-      },
-      'stream-late',
-    ),
+    said('stream-late', (sqlite, now) => updateMessage(sqlite, room.id, message.id, ' late', now)),
   )
   await ingest.submit(
-    stepToObservation(
-      { at: 0, kind: 'message.completed', data: { roomId: room.id, messageId: message.id } },
-      'stream-completed-again',
+    said('stream-completed-again', (sqlite, now) =>
+      updateMessage(sqlite, room.id, message.id, null, now),
     ),
   )
   expect(events()).toHaveLength(before)

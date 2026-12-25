@@ -121,6 +121,8 @@ test('the agent of the job is the one that reports back', async () => {
   db.sqlite.prepare("UPDATE message_runs SET state = 'completed' WHERE job_id = ?").run(jobId)
   state.now += 1000
   // Changed to Codex in the meantime: refused in plain words, not tried and called “not confirmed”.
+  const profile = db.sqlite.prepare("UPDATE agent_profiles SET removed_at = ? WHERE id = 'builder'")
+  profile.run(new Date(state.now).toISOString())
   storeAgent(db, 'builder', 'codex')
   const refused = await send('POST', `/api/jobs/${jobId}/report-back`)
   expect([refused.statusCode, refused.body]).toEqual([
@@ -128,6 +130,7 @@ test('the agent of the job is the one that reports back', async () => {
     expect.stringContaining('can’t report back'),
   ])
   db.sqlite.exec("DELETE FROM coding_agents WHERE id = 'builder'")
+  profile.run(null)
   const sent = await send('POST', `/api/jobs/${jobId}/report-back`)
   expect(sent.statusCode, sent.body).toBe(200)
   const asked = "SELECT agent_id FROM message_runs WHERE job_id = ? AND input LIKE 'Report back%'"

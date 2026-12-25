@@ -12,6 +12,7 @@ import {
   run,
   runIdOf,
   start,
+  stopWithoutProof,
   wfHarness,
   type Harness,
 } from './wf-harness.ts'
@@ -55,6 +56,7 @@ test('Stop on a workflow run: gates and unstarted nodes end cancelled, the graph
 
 test('Stop on a run with a running step owes a Stop, drains, and ends stopped only with termination evidence', async () => {
   h = await wfHarness()
+  stopWithoutProof(h)
   const id = await start(
     h,
     definition([agent('a', { instruction: '[fake:hold] A' }), end()], [edge('a', 'done')]),
@@ -159,7 +161,7 @@ test('a gate decision with a stale node, gate or run revision is a conflict', as
 })
 
 test('the gate shows the consumed ancestor results with their revisions', async () => {
-  h = await wfHarness({ reply: () => ({ text: 'WORK PRODUCT', tools: [] }) })
+  h = await wfHarness({ reply: () => 'WORK PRODUCT' })
   const id = await start(
     h,
     definition([agent('a'), gate('g'), end()], [edge('a', 'g'), edge('g', 'done')]),

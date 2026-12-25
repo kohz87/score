@@ -6,8 +6,8 @@ import {
   renderStepInput,
   truncateBytes,
 } from '../../src/domain/orchestration/render.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
-import { attemptOf, create, harness, type Harness } from './harness.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
+import { stopWithoutProof, attemptOf, create, harness, type Harness } from './harness.ts'
 
 let h: Harness
 afterEach(async () => {
@@ -137,6 +137,7 @@ test('deadline expiry fences, retires queued work and owes a Stop on every admit
       }),
     },
   })
+  stopWithoutProof(h)
   const id = await h.create({
     deadlineAt: new Date(h.scheduler.now() + 20_000).toISOString(),
     gatePolicy: 'none',

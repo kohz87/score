@@ -32,6 +32,7 @@
   font-weight: 600;
   line-height: 1.25;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .bold-tb-facts {
@@ -48,6 +49,7 @@
 
 [data-ui='bold'] .bold-tb-facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 [data-ui='bold'] .bold-tb-needs-block {

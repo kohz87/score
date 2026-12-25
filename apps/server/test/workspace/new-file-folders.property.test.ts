@@ -4,8 +4,9 @@ import path from 'node:path'
 import { expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { base, code, events, open, outside, root, setupWorkspace } from './workspace-fixtures.ts'
+import { scoreTeam, setFolder } from '../helpers/score-team.ts'
+import { setup } from '../helpers/test-db.ts'
 
 // RT.U1-24c: a new file whose name has folders in it, on a real disk and through the real route.
 
@@ -103,11 +104,12 @@ test('many files saved at once into the same new folder are all there', async ()
 })
 
 test('through the route: a page is saved in a folder that isn’t there; a link is said at once', async () => {
-  const port = new FakePort(1, {}, false)
-  await port.setWorkspaceCwd('builder', root)
+  const { home, db, ingest } = setup()
+  const { port } = scoreTeam({ db, ingest })
+  setFolder(db, 'builder', root)
   const app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(base, 'score-home') }),
-    ...{ logger: false, port },
+    ...{ logger: false, port, db, ingest },
   })
   try {
     const web = { 'x-score-client': 'web' }
@@ -137,6 +139,8 @@ test('through the route: a page is saved in a folder that isn’t there; a link 
     ])
   } finally {
     await app.close()
-    port.workspaceDispose()
+    await ingest.close()
+    db.close()
+    fs.rmSync(home, { recursive: true, force: true })
   }
 })

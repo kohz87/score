@@ -127,7 +127,7 @@ test('a task that is archived undone blocks who wanted it, and lets the others g
     expect(getTask(db.sqlite, id, at(1))).toMatchObject({
       hermesStatus: 'blocked',
       column: 'needs_you',
-      note: 'T-1 was archived.',
+      note: 'T-1 was archived. Start this one without it, or choose when it starts.',
       dependsOn: [],
     })
   expect(status(idle.id)).toBe('todo')

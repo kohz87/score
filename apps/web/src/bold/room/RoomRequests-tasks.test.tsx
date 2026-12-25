@@ -43,6 +43,33 @@ test('a room’s blocked task is a protected card; unblock takes an optional not
   expect(new Headers(call[1]!.headers).get('Idempotency-Key')).toBeTruthy()
 })
 
+test('a task whose time passed while Score was off says so there, and starts with one press', async () => {
+  const late = new Date(Date.now() - 20 * 3_600_000).toISOString()
+  const start = {
+    wanted: true,
+    at: null,
+    timezone: null,
+    by: null,
+    rule: 'done' as const,
+    after: [],
+  }
+  const task = makeTask({ start: { ...start, late } })
+  const fetchMock = stubRoom(null, approval, Promise.resolve(), false, [task])
+  renderInRoom(
+    <RoomRequests roomId="room-1" jobs={[job]} agents={agents} selectedJob="all" messages={[]} />,
+  )
+  const card = await screen.findByRole('article', {
+    name: `Needs you: Blocked task: ${task.title}`,
+  })
+  expect(card.textContent).toMatch(/It was due .+Start now\?/)
+  expect(within(card).queryByRole('button', { name: 'Unblock' })).toBeNull()
+  fireEvent.click(within(card).getByRole('button', { name: 'Start now' }))
+  await waitFor(() => {
+    const sent = fetchMock.mock.calls.find(([url]) => String(url) === '/api/tasks/task-1/actions')
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ action: 'unblock' })
+  })
+})
+
 test('a comment needs text, and the task leaves when the stream says it is no longer blocked', async () => {
   const task = makeTask()
   const fetchMock = stubRoom(null, approval, Promise.resolve(), false, [task])

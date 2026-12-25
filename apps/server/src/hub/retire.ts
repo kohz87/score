@@ -48,6 +48,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'look',
   'looking',
   'main-agent',
+  'telling',
   'mcp',
   'own-work',
   'profile-description',

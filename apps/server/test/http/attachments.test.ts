@@ -8,16 +8,18 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { multipart, png } from '../media-fixtures.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -29,9 +31,11 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: req.agentId === 'builder' ? 'Over to @reviewer.' : 'Done.',
-    tools: [],
+  ;({ port, engine } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => (req.agentId === 'builder' ? 'Over to @reviewer.' : 'Done.'),
   }))
   await port.start(ingest)
   app = awaitTurns(
@@ -79,14 +83,18 @@ async function upload(seed: number): Promise<string> {
 }
 
 test('only the person-authored turn carries the message images; hand-offs carry none', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   const room = RoomSchema.parse(
     (
       await app.inject({
         method: 'POST',
         url: '/api/rooms',
         headers,
-        payload: { name: 'attach', leadAgentId: 'lead' },
+        payload: {
+          name: 'attach',
+          leadAgentId: 'lead',
+          members: ['lead', 'builder', 'reviewer', 'designer'],
+        },
       })
     ).json(),
   )

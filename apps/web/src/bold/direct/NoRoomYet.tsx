@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useStreamQueryRefetch } from '../../data/query-client.ts'
-import { saveDraft } from '../../routes/chat/composer-model.ts'
+import { saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { boldChatLink, boldChatRefLink } from '../bold-links.ts'
 import { useBoldTeamRoom } from '../bold-search-queries.ts'
 import type { DirectChatProps } from './direct-chat-props.ts'
@@ -29,7 +29,7 @@ export function NoRoomYet({ agent, bar }: DirectChatProps & { bar: ReactNode }) 
     setError(null)
     try {
       const made = await createDirectChat(agent.id, title)
-      if (prompt) saveDraft(made.roomId, prompt)
+      if (prompt) saveGivenDraft(made.roomId, prompt)
       await refetch()
       navigate(
         referenceJobId

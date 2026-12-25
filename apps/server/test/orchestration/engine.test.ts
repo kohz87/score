@@ -1,6 +1,6 @@
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn, type LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn, type LeadScript } from '../helpers/scripted-lead.ts'
 import { attemptOf, endRun, harness, type Harness } from './harness.ts'
 
 let h: Harness

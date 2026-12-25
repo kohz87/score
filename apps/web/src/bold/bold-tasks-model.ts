@@ -2,6 +2,7 @@ import type { AgentSummary, TaskColumn, TaskSummary } from '@score/contract'
 import { durationText } from '../live/run-summary.ts'
 import { canTalkTo } from './bold-agents.ts'
 import { blockedTask, type TaskActionName } from './room/task-queries.ts'
+import { nextDueFirst, waitsForAnything } from './task-start/start-words.ts'
 
 // The Tasks board's pure parts (RT.U1-10): four places, and which move of a task leads to which. The server decides a
 // task's column; the board only moves a blocked task into Needs you (a blocked badge is a decision of the person's even
@@ -49,6 +50,8 @@ export type TaskMove = {
   asks?: 'stop' | 'words'
 }
 const START: TaskMove = { action: 'start', label: 'Start', to: 'doing' }
+/** Without the time or the tasks it waits for (decision 229). */
+const START_NOW: TaskMove = { action: 'start_now', label: 'Start now', to: 'doing' }
 const BLOCK: TaskMove = { action: 'block', label: 'Block', to: 'needs_you' }
 const COMPLETE: TaskMove = { action: 'complete', label: 'Mark done', to: 'done' }
 const DONE: TaskMove = { action: 'complete', label: 'Done', to: 'done' }
@@ -77,7 +80,7 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
   const own = task.by === 'score'
   switch (boardColumn(task)) {
     case 'planned':
-      return own ? [START, BLOCK, COMPLETE] : [START, BLOCK]
+      return own ? [waitsForAnything(task) ? START_NOW : START, BLOCK, COMPLETE] : [START, BLOCK]
     case 'working':
       return own ? STOPS : [REVIEW, BLOCK, COMPLETE]
     case 'in_review':
@@ -93,6 +96,8 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
 /** The moves that have their button in the "Needs you" block of the details; the others stand under "Move it". */
 export const inNeedsBlock = (task: TaskSummary, move: TaskMove): boolean =>
   move.action === 'unblock' ||
+  // Its button stands under "When it starts".
+  move.action === 'start_now' ||
   (isFinished(task) && ['complete', 'request_changes'].includes(move.action))
 
 export const moveTo = (task: TaskSummary, place: BoardPlace) =>
@@ -153,7 +158,7 @@ export function groupTasks(
 ): Record<BoardPlace, TaskSummary[]> {
   const places: Record<BoardPlace, TaskSummary[]> = { todo: [], doing: [], needs_you: [], done: [] }
   for (const task of [...tasks].sort(newestFirst)) places[place(task)].push(task)
-  return places
+  return { ...places, todo: nextDueFirst(places.todo) }
 }
 
 /** The room filter appears only when the tasks span two or more rooms; a task with no room is not a room. */

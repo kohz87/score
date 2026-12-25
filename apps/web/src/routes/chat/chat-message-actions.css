@@ -96,7 +96,7 @@
   font-size: 12px;
   font-style: italic;
 }
-:is(.chat-speed, .chat-from-telegram) {
+:is(.chat-speed, .chat-from-telegram, .chat-to-telegram) {
   color: var(--ink-muted);
   font-size: 12px;
 }

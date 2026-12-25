@@ -3,8 +3,8 @@
 // person stopping one step.
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
-import { harness, type Harness } from './harness.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
+import { harness, stopWithoutProof, type Harness } from './harness.ts'
 
 let h: Harness
 afterEach(async () => {
@@ -14,9 +14,9 @@ afterEach(async () => {
 const r = (value: unknown) => value as OrchReceipt
 let voteAnswer = '1'
 const reply = (req: { agentId: string; input: string }) => {
-  if (req.input.includes('You are a voting helper')) return { text: voteAnswer, tools: [] }
-  if (req.input.includes('You are an audit helper')) return { text: 'clean', tools: [] }
-  return { text: 'The step is done.', tools: [] }
+  if (req.input.includes('You are a voting helper')) return voteAnswer
+  if (req.input.includes('You are an audit helper')) return 'clean'
+  return 'The step is done.'
 }
 const HELPERS = {
   agentIds: ['designer', 'reviewer'],
@@ -90,8 +90,10 @@ test('a split vote with "ask me" puts the step behind the person’s approval', 
   h = await harness({
     reply: (req) =>
       req.input.includes('You are a voting helper')
-        ? { text: req.agentId === 'designer' ? '1' : '3', tools: [] }
-        : { text: 'done', tools: [] },
+        ? req.agentId === 'designer'
+          ? '1'
+          : '3'
+        : 'done',
     lead: {
       script: byTurn({
         1: async (t) =>
@@ -166,6 +168,8 @@ test('the person stops one running step; the lead is told and the job goes on', 
       }),
     },
   })
+  // Score's Stop proves that the step has ended. Without that proof the job goes on only because the person's stop says so.
+  stopWithoutProof(h)
   const id = await h.create({ gatePolicy: 'none' })
   await h.until(() =>
     h.orch.snapshot(id).orchestration.attempts.some((a) => a.stepId === 's1' && a.runId),

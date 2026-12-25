@@ -58,6 +58,8 @@ export const MessageBodySchema = z
     code: CodeAboutRequestSchema.optional(),
     /** RT.U5-1: written on Home, to the main agent or straight to another one. Only into a Direct chat. */
     home: z.literal(true).optional(),
+    /** Decision 231: what of `text` the page wrote itself (an app's name, a card, a note). The rest is the person's own. */
+    given: z.string().max(65536).optional(),
   })
   .strict()
 export type MessageBody = z.infer<typeof MessageBodySchema>

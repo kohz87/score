@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test, vi } from 'vitest'
-import type { LeadScript } from '../../src/hermes/fake/fake-lead.ts'
+import type { LeadScript } from '../helpers/scripted-lead.ts'
 import { saveCodingQuota } from '../../src/runtimes/coding/store.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 
@@ -67,16 +67,14 @@ function assignOnce(
 
 describe('at assignment', () => {
   test('a coding agent below its floor is refused with the reason and who else has room; the lead picks another', async () => {
-    const receipts: { status: string; code?: string; result?: Record<string, unknown> }[] = []
-    const inputs: string[] = []
-    const inner = assignOnce('coder', {}, receipts, { agent: 'second' })
+    const receipts: {
+      status: string
+      code?: string
+      message?: string
+      result?: Record<string, unknown>
+    }[] = []
     h = await workerHarness({
-      lead: {
-        script: async (t) => {
-          inputs.push(t.input)
-          return inner(t)
-        },
-      },
+      lead: { script: assignOnce('coder', {}, receipts, { agent: 'second' }) },
     })
     h.addAgent('coder')
     h.addAgent('second')
@@ -89,8 +87,8 @@ describe('at assignment', () => {
       result: { agent: 'coder', window: '5 hours', leftPercent: 6, otherAgents: ['second'] },
     })
     expect(receipts[1]).toMatchObject({ status: 'ok' })
-    // The lead is told about the refusal and the way out in its own instructions.
-    expect(inputs[0]).toContain('ifQuotaLow: "ask_owner"')
+    // The lead is told about the refusal and the way out (a lead on Score: with the refusal and in the tool's own text).
+    expect(receipts[0]!.message).toContain('ifQuotaLow: "ask_owner"')
     expect(steps()).toMatchObject([{ agent_id: 'second', status: 'succeeded' }])
     expect(h.errors).toEqual([])
   })

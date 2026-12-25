@@ -3,7 +3,7 @@ import { expect, test, vi } from 'vitest'
 import { AgentPreviewSchema } from '@score/contract'
 import { engineOf } from '../../src/engines/engine-of.ts'
 import '../helpers/fast-check-seed.ts'
-import { waitForFinished } from '../http/profiles-helpers.ts'
+import { waitForFinished } from '../hermes/http/profiles-helpers.ts'
 import {
   create,
   createCoder,

@@ -8,7 +8,7 @@ import { recordKanbanDenial } from '../../../src/domain/kanban-denials.ts'
 import { recordHolds } from '../../../src/domain/holds.ts'
 import { projectTask } from '../../../src/domain/tasks.ts'
 import { createTaskHolds } from '../../../src/http/task-holds.ts'
-import { createHarness, type Harness } from '../../fixtures/kanban/harness.ts'
+import { createHarness, type Harness } from './kanban-harness.ts'
 import { seedHistory, withFlag } from '../../helpers/kanban-attempts-seed.ts'
 
 let h: Harness

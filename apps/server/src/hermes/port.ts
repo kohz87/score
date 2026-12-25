@@ -6,6 +6,7 @@ import {
   type SystemStatus,
   AgentIdSchema,
   TASK_OWN_ACTIONS,
+  TaskWhenSchema,
   TaskColumnSchema,
   TaskStepSchema,
   type TaskOwnAction,
@@ -75,7 +76,7 @@ export type TaskActionRequest = z.infer<typeof TaskActionRequestSchema>
 export type HermesTaskAction = Exclude<TaskActionRequest['action'], TaskOwnAction>
 /** Refuses what Hermes' board has no word for. */
 export function hermesTaskAction(action: TaskActionRequest['action']): HermesTaskAction {
-  if (action === 'reopen' || action === 'restart' || action === 'stop')
+  if (action === 'reopen' || action === 'restart' || action === 'stop' || action === 'start_now')
     throw new HttpError(409, 'conflict', 'Hermes keeps this task, and its board can’t do that.')
   return action
 }
@@ -91,6 +92,8 @@ export const CreateTaskSchema = z
     roomId: z.string().min(1).optional(),
     dependsOn: z.array(z.string().min(1).max(256)).max(100).optional(),
     steps: z.array(StepTextSchema.max(2000)).max(100).optional(),
+    /** Only of a task Score keeps, as every new one is. */
+    when: TaskWhenSchema.optional(),
   })
   .strict()
 export const PatchTaskSchema = z
@@ -103,6 +106,9 @@ export const PatchTaskSchema = z
       .array(TaskStepSchema.extend({ text: StepTextSchema.max(2000) }))
       .max(100)
       .optional(),
+    /** Both only of a task Score keeps; `own-work.ts` refuses the first for one of Hermes. */
+    when: TaskWhenSchema.optional(),
+    seen: z.iso.datetime().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0)

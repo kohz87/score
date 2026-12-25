@@ -8,9 +8,10 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ensureTeamRoom } from '../../src/domain/team-room.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // Fixed-bugs-5 (3.6.0 review, b1bccd04): deleting a team clears every table that keeps rows per job, including the
 // coding runs' pending terminal results (they were left behind before).
@@ -18,7 +19,7 @@ import { FakeScheduler } from '../hermes/fake-scheduler.ts'
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -31,9 +32,8 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = new FakePort(1, { db, scheduler }, false)
+  port = scoreTeam({ db, ingest, scheduler }).port
   await port.start(ingest)
-  scheduler.clearTimeout(0)
   app = buildApp({
     config: loadConfig({ SCORE_MODE: 'fake' }),
     logger: false,

@@ -13,9 +13,11 @@ export const openingOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): 
   openingText({
     ...{ key: `T-${task.n}`, title: task.title, body: task.body, tools },
     changes: changesAsked(sqlite, task.id),
+    // Its time came by itself, or a schedule made it.
+    byItself: task.began === 'schedule',
     before: parentsOf(sqlite, task.id).map(({ id, n }) => {
-      const { title, note } = needTask(sqlite, id)
-      return { key: `T-${n}`, title, note }
+      const { title, note, completed_at } = needTask(sqlite, id)
+      return { key: `T-${n}`, title, note, done: completed_at !== null }
     }),
   })
 

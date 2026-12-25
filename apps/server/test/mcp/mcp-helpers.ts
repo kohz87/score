@@ -11,7 +11,7 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { createBoards, type Boards } from '../../src/domain/boards/boards.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
-import type { HermesPort } from '../../src/hermes/index.ts'
+import type { ServerPort } from '../../src/engines/port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { KnowledgeAgentApi } from '../../src/knowledge/agent-api.ts'
 import { KnowledgeVault } from '../../src/knowledge/vault.ts'
@@ -138,7 +138,7 @@ export function setupMcpTest(state: McpTestState) {
         comments.push(req)
         return { hermesStatus: 'running' }
       }),
-    } as unknown as Pick<HermesPort, 'taskAction'>
+    } as unknown as Pick<ServerPort, 'taskAction'>
     bridge = buildBridgeApp(
       {
         db,

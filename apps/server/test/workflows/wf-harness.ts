@@ -8,9 +8,9 @@ import {
   type WorkflowRunDetail,
 } from '@score/contract'
 import { createWorkflow } from '../../src/domain/workflows/definitions.ts'
-import { harness, endRun, type Harness } from '../orchestration/harness.ts'
+import { harness, endRun, stopWithoutProof, type Harness } from '../orchestration/harness.ts'
 
-export { endRun }
+export { endRun, stopWithoutProof }
 export type { Harness }
 
 export const agent = (
@@ -149,10 +149,9 @@ export async function decide(
 /** Which node's reply text to use: the payload header names the node as `(<id>: <label>)`. */
 export const nodeOf = (input: string): string | undefined => /\(([a-z0-9_-]+): /.exec(input)?.[1]
 export const replies =
-  (byNode: Record<string, string>) => (req: { agentId: string; input: string }) => ({
-    text: byNode[nodeOf(req.input) ?? ''] ?? 'The step is done.',
-    tools: [] as string[],
-  })
+  (byNode: Record<string, string>) =>
+  (req: { agentId: string; input: string }): string =>
+    byNode[nodeOf(req.input) ?? ''] ?? 'The step is done.'
 export const finishedRun = (h: Harness, id: string, ...statuses: string[]): boolean =>
   statuses.includes(run(h, id).status)
 export const rawNode = (h: Harness, id: string, nodeId: string) =>

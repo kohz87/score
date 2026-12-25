@@ -1,5 +1,5 @@
 import { afterEach, beforeEach } from 'vitest'
-import { createHarness, type Harness } from '../../fixtures/kanban/harness.ts'
+import { createHarness, type Harness } from './kanban-harness.ts'
 
 export let h: Harness
 

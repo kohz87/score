@@ -6,23 +6,24 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { createJob } from '../../src/domain/exchanges/store.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
-import { setup } from '../hermes/live/gateway/helpers.ts'
+import { setup } from '../helpers/test-db.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam, setFolder } from '../helpers/score-team.ts'
 
 // RT.U1-18: the files of a chat, and that an agent's folder stays behind pairing and its own rules.
 let dir: string
 let app: ReturnType<typeof buildApp>
-let port: FakePort
+let port: EnginePort
 let env: ReturnType<typeof setup>
 
 beforeEach(async () => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'score-chat-results-')))
   env = setup()
-  port = new FakePort(1, { db: env.db }, false)
+  port = scoreTeam({ db: env.db, ingest: env.ingest }).port
   for (const agent of ['builder', 'designer']) {
     fs.mkdirSync(path.join(dir, agent))
     fs.writeFileSync(path.join(dir, agent, 'own.md'), agent)
-    await port.setWorkspaceCwd(agent, path.join(dir, agent))
+    setFolder(env.db, agent, path.join(dir, agent))
   }
   const config = loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: path.join(dir, 'home') })
   app = buildApp({ config, logger: false, port, db: env.db, ingest: env.ingest })
@@ -30,7 +31,6 @@ beforeEach(async () => {
 })
 afterEach(async () => {
   await app.close()
-  port.workspaceDispose()
   await env.ingest.close()
   env.db.close()
   fs.rmSync(env.home, { recursive: true, force: true })

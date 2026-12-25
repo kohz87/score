@@ -33,7 +33,7 @@ to confirm it pins that exact scenario except where a new test replaced the need
 | 5 | Ambiguous run admissions replayed automatically past Hermes's 24 h idempotency window | 2f1389a7 | apps/server/test/hermes/bridge/fixes.test.ts |
 | 6 | Spool drain stopped at an acknowledgement hole | 2f1389a7 | hermes-plugin/tests/test_review_regressions_spool.py |
 | 7 | Session ids were treated as credentials and redacted | 2f1389a7 | apps/server/test/redact.test.ts (gate #7) |
-| 8 | Unblock closed cards created after it | 2f1389a7 | apps/server/test/domain/kanban-denials.test.ts |
+| 8 | Unblock closed cards created after it | 2f1389a7 | apps/server/test/hermes/domain/kanban-denials.test.ts |
 | 9 | Producer version compared with its `+build` suffix, so approvals became view-only | 2f1389a7 | apps/server/test/hermes/bridge/routes.test.ts |
 | 10 | Pending HTTP receipts expired after 24 h, so a crashed action could rerun | 2f1389a7 | **new** apps/server/test/http/idempotency.fixed-bugs-1.test.ts |
 | 11 | Same Idempotency-Key with another query or method replayed the first answer | 395e564d | **new** apps/server/test/http/idempotency.fixed-bugs-1.test.ts |
