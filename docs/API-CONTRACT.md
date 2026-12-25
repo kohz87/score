@@ -3723,14 +3723,14 @@ together; `asks: 'server'`: the question of the connector's server, about calls 
 part in a place of its own), `args` (`{ name; value }[]`: every argument that `names` doesn't stand for), `shown` (the whole call), `said` (the server's question, plain text, untrusted; null: none yet), `listed` (false: it came under "the next ones"),
 `ticked`, `state` (`waiting`, `running`, `done`, `refused` by the server, `failed`, `unknown`, `left_out`) and `note` (why not). It goes on
 changing after the decision, with `approval.updated`.
-- A yes needs `ticked`, the `n` of what may be done (a list of one may leave it out); the others are `left_out` and never sent. A no is for all.
+- A yes needs `ticked`, the `n` of what may be done (a list of one may leave it out only where its call has no `names`; else `400 validation_error`: draw the names, then send it); the others are `left_out` and never sent. A no is for all.
   Only calls that still wait can be ticked. `session` needs every tick (`400 validation_error`).
 - `next: true` with `once` only where `list.next` is a number: up to that many more calls of the same tool in this run that differ only in the one
   thing they are about.
 - `asks: 'server'`: `choices` are `once` and `deny`, `grant` is null, and a yes needs `answer`, which must fit `fields` exactly (`choice`,
   `yes_no`, `text`, `number`; an option with `always` covers what comes later and is kept at the server). `once` here means "send this answer".
 - `list.remember` is `{ open }` where this question can be answered for good, and else null; `open` names the places that may differ next time
-  (`what`, `who`, `when`, with a number from the second thing on, and `argument <name>`). A yes with `remember: true` and `password` (the security
+  (`what`, `who`, `when`, with a number from the second thing on), never an argument. A yes with `remember: true` and `password` (the security
   password) keeps it: only with the one-time answer (`ALLOW_ONCE`), else `400`; `403 forbidden` from a phone. From then on a `once` or `session` on Score's own card
   answers the same question, letter for letter, for the calls ticked there.
 - `McpServer.answered` lists them: `{ id; tool; words; answer; at }[]`, `words` as lines of text and `{ open }` places, untrusted.

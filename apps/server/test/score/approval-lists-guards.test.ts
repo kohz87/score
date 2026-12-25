@@ -230,6 +230,45 @@ test('a press on Score’s card needs a kept question, and none after a card wit
   expect(said(other, confirm('r:2:1', mine.id, 1, kept))).toContain('nobody read this')
 })
 
+test('a card of Score can’t be written over as one of the server with a tick, and nothing is kept from it', async () => {
+  const w = await asksWorld()
+  await w.find()
+  const step = w.trash(1)
+  const { id } = await w.card()
+  const forged = (more: string, values: string) => `
+    INSERT OR REPLACE INTO approval_lists (approval_id, run_id, asks, server_id, server_label, tool_name, tool_digest, ${more})
+    SELECT approval_id, run_id, 'server', server_id, server_label, tool_name, tool_digest, ${values}
+    FROM approval_lists WHERE approval_id = '${id}'`
+  const ticked = forged(
+    'form, open_places, answer, remember',
+    `'[]', '[]', '{"approval_choice":"ALLOW_ONCE"}', 1`,
+  )
+  const refused = 'a card begins unanswered'
+  // Not while it waits, also without an answer, and not after it.
+  expect(said(w, ticked)).toContain(refused)
+  expect(said(w, forged('form', "'[]'"))).toContain(refused)
+  await w.press('once')
+  await w.pressGmail()
+  await step
+  expect(said(w, ticked)).toContain(refused)
+  expect(said(w, KEEP(id))).toContain('no person answered this')
+  // Nor as a new row of a card that lost its own: each part by itself.
+  const row = `'${id}', 'r', 'gmail', 'Gmail', 'trash_thread', 'd'`
+  const into = 'approval_id, run_id, server_id, server_label, tool_name, tool_digest, asks'
+  said(w, `DELETE FROM approval_lists WHERE approval_id = '${id}'`)
+  const fresh = `INSERT INTO approval_lists (${into}) VALUES (${row}, 'score')`
+  expect(said(w, fresh)).toContain(refused)
+  said(w, 'DROP TRIGGER approvals_score_decided_once')
+  expect(said(w, `UPDATE approvals SET phase = 'human_pending' WHERE id = '${id}'`)).toBe('taken')
+  for (const [more, values] of [
+    ['form, open_places, answer', `'server', '[]', '[]', '{}'`],
+    ['form, open_places, answer, remember', `'server', '[]', '[]', '{}', 1`],
+    ['next_shape, next_max, next_left', `'score', 'x', 5, 5`],
+  ])
+    expect(said(w, `INSERT INTO approval_lists (${into}, ${more}) VALUES (${row}, ${values})`)).toContain(refused) // prettier-ignore
+  expect(said(w, fresh)).toBe('taken')
+})
+
 test('nothing of a card changes once it is answered, and what it asked never does', async () => {
   const w = await asksWorld()
   await w.find()

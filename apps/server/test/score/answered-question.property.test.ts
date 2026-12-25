@@ -4,6 +4,7 @@ import { expect, test } from 'vitest'
 import {
   isAnswered,
   keepable,
+  openPlaces,
   patternOf,
   valuesOf,
 } from '../../src/runtimes/score/tools/answered-question.ts'
@@ -28,8 +29,8 @@ const ask = (...asked: Parameters<typeof reading>) => {
   if (!read.ok) throw new Error(read.why)
   return read.question
 }
-const values = (mail: Partial<typeof MAIL>, args: { name: string; value: string }[] = []) =>
-  valuesOf({ names: [{ who: null, when: null, what: 'x y z', ...mail }], args })
+const values = (mail: Partial<typeof MAIL>) =>
+  valuesOf({ names: [{ who: null, when: null, what: 'x y z', ...mail }] })
 /** Whether the second question, about `then`, is answered by a press after the first was read about `first` and ticked. */
 function answered(
   read: ReturnType<typeof ask>,
@@ -123,6 +124,57 @@ test('a subject can’t say something for the server', () => {
   // A piece of a longer word isn't the value.
   expect(patternOf(ask('Empty the trashcan?'), values({ what: 'trash' }))).toBeNull()
 })
+
+test('only a subject, a sender and a date are ever open: another argument in the question, and the person is asked', () => {
+  const call = (value: string) => ({
+    ...{ names: [MAIL], args: [{ name: 'mode', value }] },
+  })
+  const said = (mode: string) => `This will ${mode} the mail "${MAIL.what}"`
+  const pattern = keepable(ask(said('trash')), valuesOf(call('trash')))
+  if (!pattern) throw new Error('It can be kept')
+  expect(openPlaces([pattern])).toEqual(['what'])
+  expect(isAnswered(ask(said('trash')), pattern, valuesOf(call('trash')))).toBe(true)
+  const later = valuesOf(call('delete for good'))
+  expect(isAnswered(ask(said('delete for good')), pattern, later)).toBe(false)
+  const two = valuesOf({ names: [MAIL, OTHER] })
+  expect([...two.keys()]).toEqual(['what', 'who', 'when', 'what 2', 'who 2', 'when 2'])
+})
+
+/** Told from Unicode itself: opening and closing quote marks, brackets but the plain ones, and what is quoted with elsewhere. */
+const MARKS = Array.from({ length: 0x110000 }, (_, code) => code)
+  .filter((code) => code < 0xd800 || code > 0xdfff)
+  .map((code) => String.fromCodePoint(code))
+  .filter(
+    (sign) =>
+      /[\p{Pi}\p{Pf}\p{Quotation_Mark}]/u.test(sign) ||
+      (/[\p{Ps}\p{Pe}]/u.test(sign) && !'()[]{}'.includes(sign)) ||
+      // Primes, accents, ditto marks, and the heavy ones for ornament.
+      [...'′″‴‵‶‷⁗`´˝¨΄῾᾽ʹʺʻʼʽˈˊˋˮ〃゛ﾞ՚՝׳״❛❜❝❞❟❠❮❯🙶🙷🙸ꞌ'].includes(sign),
+  )
+test('no value with a sign that looks like a quote mark is ever an open place, now or later', () => {
+  expect(MARKS.length).toBeGreaterThan(200)
+  const pattern = keepable(READ, values(MAIL))!
+  for (const mark of MARKS)
+    for (const what of [`Winter${mark} sale`, `${mark}Winter sale`, `Winter sale${mark}${mark}`]) {
+      const mail = { ...MAIL, what }
+      const read = reading(words(mail))
+      // Some have no look of their own in a card, so nothing is kept of them either way.
+      if (!read.ok) continue
+      const code = mark.codePointAt(0)!.toString(16)
+      expect(patternOf(read.question, values(mail)), code).toBeNull()
+      expect(isAnswered(read.question, pattern, values(mail)), code).toBe(false)
+    }
+})
+
+test('what mails are full of is no quote mark', () => {
+  for (const what of [
+    ...['Re: [Team] Lunch (Friday), 12:30?', '50% off & more! #1', 'a/b – c_d; e*f @ g', 'été 夏の予定'],
+    ...['Cafe\u0301 am See', '👍🏽 Thanks', 'Wed, 23 Dec 2026 12:00:00 +0000 (UTC)'],
+  ]) {
+    const mail = { ...OTHER, what }
+    expect(answered(READ, MAIL, ask(words(mail)), mail), what).toBe(true)
+  }
+}) // prettier-ignore
 
 test('no choice is ever an open place, and only a yes for once is kept', () => {
   const named = (what: string) =>

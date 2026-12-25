@@ -2,7 +2,8 @@ import type { Approval, ApprovalList, ListAnswer } from '@score/contract'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
-import { shortDay } from './approval-list-model.ts'
+import { listFacts, shortDay } from './approval-list-model.ts'
+import { clock } from '../../live/resolved.ts'
 import { ScoreApprovalParts } from './ApprovalPlace.tsx'
 
 // RT.R3-31: what a line of the list says, and that nothing of it is hidden or made up by whoever wrote the mail.
@@ -76,6 +77,16 @@ test('a single call stands open, whole', () => {
   expect(document.querySelector('.score-approval-list details')).toBeNull()
 })
 
+test('of a single call that nobody looked up nothing says that nothing goes with it', () => {
+  const args = [{ name: 'threadId', value: '19b4' }]
+  show(question([call(1, { names: [], args, shown: '{ "threadId": "19b4" }' })]))
+  expect(document.body.textContent).toContain('19b4')
+  expect(document.body.textContent).not.toContain('Nothing goes with it')
+  cleanup()
+  show(question([call(1, { names: [], args: [] })]))
+  expect(document.body.textContent).toContain('Nothing goes with it')
+})
+
 test('“Always for this job” is there only while every line is ticked, with one short sentence', () => {
   show(question([call(1), call(2)]))
   const always = () => screen.queryByRole('button', { name: 'Always for this job' })
@@ -89,6 +100,32 @@ test('“Always for this job” is there only while every line is ticked, with o
   expect(texts('.score-approval-grant')).toEqual([])
   fireEvent.click(screen.getAllByRole('checkbox')[1]!)
   expect(always()).not.toBeNull()
+})
+
+test('two short sentences say whose words they are, that it goes outside Score, and until when', () => {
+  const until = clock('2026-12-25T09:00:00.000Z')
+  const goes = `This goes to Gmail, outside Score, and waits until ${until}.`
+  const said = () => texts('p.score-approval-fact, p.score-approval-place, .score-approval-why')
+  const known = 'This tool of an outside server asks first.'
+  show(question([call(1), call(2)], { description: `Use it\n${known}` }))
+  expect(said()).toEqual([`The names are what Gmail told the agent. ${goes}`])
+  expect(texts('.score-approval-until')).toEqual([])
+  cleanup()
+  const asks = { asks: 'server' as const, server: 'Gmail', calls: [call(1)] }
+  expect(listFacts(asks, '2026-12-25T09:00:00.000Z')).toBe(
+    `Gmail asks this itself; the names, words and choices are its own. ${goes}`,
+  )
+  expect(listFacts({ ...asks, asks: 'score', calls: [call(1, { names: [] })] }, null)).toBe(
+    'This goes to Gmail, outside Score.',
+  )
+})
+
+test('a reason that the two sentences don’t say, and a place that nobody knows, still stand there', () => {
+  const description = 'Use it\nThis tool of an outside server asks first. Warnings: it changed.'
+  const nowhere = { kind: null, network: false, folder: null } as unknown as Approval['sandbox']
+  show(question([call(1), call(2)], { description, sandbox: nowhere }))
+  expect(texts('.score-approval-why')).toEqual(['it changed'])
+  expect(texts('.score-approval-place')).toEqual(['Score doesn’t know where this would run'])
 })
 
 test('a call that ended while its question waited has no tick and isn’t in the number', () => {

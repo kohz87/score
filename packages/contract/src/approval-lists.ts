@@ -93,7 +93,7 @@ export const ApprovalListSchema = z.object({
   serverAsksToo: z.boolean(),
   /**
    * Of a server's question: the person may tick "Next time, my Allow in Score answers this same question". `open`: the places
-   * where another value may stand then (`what`, `who`, `when`, `argument <name>`). Null: not offered.
+   * where another value may stand then (`what`, `who`, `when`), never an argument. Null: not offered.
    */
   remember: z.object({ open: z.array(z.string()) }).nullable(),
 })
@@ -101,7 +101,7 @@ export type ApprovalList = z.infer<typeof ApprovalListSchema>
 
 /** What a decision on such a card holds beside the choice. */
 export const ListAnswerSchema = z.object({
-  /** The calls that are allowed, by `n`. A card with more than one needs it. */
+  /** The calls that are allowed, by `n`. A card with more than one, or with names, needs it: so only what drew them can say yes. */
   ticked: z.array(z.int().positive()).max(64).optional(),
   next: z.boolean().optional(),
   /** For a server's question. */

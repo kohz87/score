@@ -48,8 +48,10 @@ export function pressList(
   const listed = list.calls.filter((call) => call.listed)
   // A call that was cut off while its server's question waited: a tick at it says nothing any more.
   const open = listed.filter((call) => call.state === 'waiting')
-  // A page from before the list was there would allow what nobody saw.
-  if (!ticked && listed.length > 1) throw invalid(NOT_TICKED)
+  // Only a place that draws the calls says which it means. Any other would allow what nobody saw there: several calls, or a
+  // subject and a sender that may answer the server's question as well (decision 228).
+  if (!ticked && (listed.length > 1 || listed.some(({ names }) => names.length > 0)))
+    throw invalid(NOT_TICKED)
   const wanted = ticked ?? open.map((call) => call.n)
   if (wanted.some((n) => !listed.some((call) => call.n === n))) throw invalid(NOT_TICKED)
   const yes = new Set(wanted.filter((n) => open.some((call) => call.n === n)))

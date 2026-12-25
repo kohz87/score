@@ -56,6 +56,12 @@ export function CallWords({ call: { names, args } }: { call: Pick<ListedCall, 'n
   )
 }
 
+/** The same where the whole call stands beside it: that says the arguments already. */
+export const NameWords = ({ call }: { call: Pick<ListedCall, 'names' | 'args'> }) =>
+  call.names.length === 0 && call.args.length > 0 ? null : (
+    <CallWords call={{ ...call, args: [] }} />
+  )
+
 export function Call({
   call,
   server,
@@ -83,9 +89,10 @@ export function Call({
           />
           <CallWords call={call} />
         </label>
+      ) : alone ? (
+        <NameWords call={call} />
       ) : (
-        // The whole call says the arguments already.
-        <CallWords call={alone ? { ...call, args: [] } : call} />
+        <CallWords call={call} />
       )}
       {over && (
         <span className="score-list-state">
@@ -153,11 +160,6 @@ export function ListedCalls({
           />
         ))}
       </ul>
-      {list.calls.some(({ names }) => names.length > 0) && (
-        <p className="score-approval-fact" data-protected="any">
-          The names above are what {list.server} told the agent, not Score’s words.
-        </p>
-      )}
     </>
   )
 }

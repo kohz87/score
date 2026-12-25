@@ -2,7 +2,14 @@ import type { Approval, ApprovalChoice } from '@score/contract'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { approvalChip } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
-import { needsItsCard, unsentTicks, type ListPress } from './approval-list-model.ts'
+import {
+  listFacts,
+  needsItsCard,
+  otherReasons,
+  shownCalls,
+  unsentTicks,
+  type ListPress,
+} from './approval-list-model.ts'
 import { ListAnswers } from './ApprovalList.tsx'
 import { ListedCalls } from './ListedCall.tsx'
 import {
@@ -152,10 +159,10 @@ export function ScoreApprovalParts({
   const retrying = approval.actionable && approval.delivery === 'failed'
   const waits = approval.actionable && (sending || retrying || chip === null)
   const place = placeLine(approval)
-  const reasons = approvalReasons(approval)
-  const grant = jobGrant(approval)
-  const until = waits ? waitsUntil(approval) : null
   const { list } = approval
+  const reasons = list ? otherReasons(approvalReasons(approval)) : approvalReasons(approval)
+  const grant = jobGrant(approval)
+  const until = waits && !list ? waitsUntil(approval) : null
   // All of them are ticked: the person takes away what shouldn't be done, and the button says how many are left.
   const [out, setOut] = useState<ReadonlySet<number>>(() => {
     const kept = unsentTicks.get(approval.id)
@@ -170,7 +177,8 @@ export function ScoreApprovalParts({
     type: 'button' as const,
     'data-protected': 'any',
     disabled: sending,
-    onClick: () => void decide(choice),
+    onClick: () =>
+      void (list && choice !== 'deny' ? decide(choice, shownCalls(approval)) : decide(choice)),
   })
   return (
     <>
@@ -213,9 +221,16 @@ export function ScoreApprovalParts({
           </p>
         )
       )}
-      <p className="score-approval-place" data-protected="any" data-unknown={!place || undefined}>
-        {place ?? UNKNOWN_PLACE}
-      </p>
+      {list && (
+        <p className="score-approval-fact" data-protected="any">
+          {listFacts(list, waits ? approval.expiresAt : null)}
+        </p>
+      )}
+      {(!list || !place) && (
+        <p className="score-approval-place" data-protected="any" data-unknown={!place || undefined}>
+          {place ?? UNKNOWN_PLACE}
+        </p>
+      )}
       {until && (
         <p className="score-approval-until" data-protected="any">
           {until}

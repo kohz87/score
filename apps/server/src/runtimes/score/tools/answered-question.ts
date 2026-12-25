@@ -1,11 +1,12 @@
-import { oneTimeYes, type AnsweredPart, type CallArgument, type NamedThing } from '@score/contract'
+import { oneTimeYes, type AnsweredPart, type NamedThing } from '@score/contract'
 import { z } from 'zod'
 import { isObject, type Json } from '../../../net/mcp-json.ts'
 import type { ServerQuestion } from './server-question.ts'
 
 // A question of a connector's server that a person has read and answered for good (decision 228). Its whole text is kept, open
-// only where it said exactly what the card showed for that call. Later it is filled with what the card shows for the call then,
-// and has to be the server's question, letter for letter. No text is ever taken apart to find out what it says.
+// only where it said exactly a name on the card for that call: a subject, a sender or a date, never an argument. Later it is
+// filled with the names on the card of the call then, and has to be the server's question, letter for letter. No text is ever
+// taken apart to find out what it says.
 
 /** One text of a question, and where in the question it stands. Numbers and empty lists are here too, so nothing is left out. */
 export interface QuestionPart {
@@ -51,11 +52,8 @@ export function partsOf(question: Json): QuestionPart[] {
   return parts
 }
 
-/** What the card shows for one call, each with the name of its place. */
-export function valuesOf(call: {
-  names: readonly NamedThing[]
-  args: readonly CallArgument[]
-}): ReadonlyMap<string, string> {
+/** The names on the card for one call, each with that of its place. An argument is none: it may say what is done. */
+export function valuesOf(call: { names: readonly NamedThing[] }): ReadonlyMap<string, string> {
   const values = new Map<string, string>()
   call.names.forEach((thing, at) => {
     for (const part of ['what', 'who', 'when'] as const) {
@@ -63,14 +61,27 @@ export function valuesOf(call: {
       if (value !== null) values.set(at === 0 ? part : `${part} ${at + 1}`, value)
     }
   })
-  for (const { name, value } of call.args) values.set(`argument ${name}`, value)
   return values
 }
 
-/** With a quote mark or a new line in it a value could end the place that it stands in, for whoever reads it. */
-const BREAKS_OUT = /[\p{Quotation_Mark}`\p{Cc}\p{Zl}\p{Zp}]/u
+/**
+ * With a quote mark or a new line in it a value could end the place that it stands in, for whoever reads it. What only looks like
+ * a mark counts too, and one too many costs no more than a question to the person.
+ */
+const BREAKS_OUT = [
+  /[\p{Quotation_Mark}\p{Pi}\p{Pf}\p{Cc}\p{Zl}\p{Zp}]/u,
+  // Every bracket but the plain ones: 《》 and ❮❯ are quote marks somewhere.
+  /(?![()[\]{}])[\p{Ps}\p{Pe}]/u,
+  // Accents that stand by themselves (` ´ ˝), which leaves out the colours of a skin.
+  /(?![\u{1f3fb}-\u{1f3ff}])\p{Sk}|(?<![\p{L}\p{N}\p{M}])[\u0300-\u036f]|\u0315/u,
+  // Primes, ditto marks and what else is punctuation: Armenian, Hebrew, the marks of old editions.
+  /[\u2032-\u2037\u2057\u3003\u055a\u055b\u055d\u05f3\u05f4\u2e00-\u2e5d]/u,
+  // Letters and signs with the look of one: ʹ ʺ ʼ, ❛ ❝, 🙶, ꞌ, ﾞ.
+  /[\u02b9-\u02ff\u0374\u0559\u0674\u07f4\u07f5\u144a\u16cc\u275b-\u2760\ua78b\ua78c\uff9e\uff9f\u{1f676}-\u{1f678}]/u,
+]
 const VALUE_MIN = 3
-const mayFill = (value: string) => value.length >= VALUE_MIN && !BREAKS_OUT.test(value)
+const mayFill = (value: string) =>
+  value.length >= VALUE_MIN && !BREAKS_OUT.some((marks) => marks.test(value))
 
 /** Where `value` begins in the text, also where one overlaps the next. Two are enough to know. */
 function placesIn(text: string, value: string): number[] {

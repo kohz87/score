@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
+import { mailRequest, NAMES, namesIn } from '../routes/chat/mail-request-helpers.tsx'
 import {
   approval,
   boldTasksState as state,
@@ -83,6 +84,18 @@ test('a pending approval is approved from the panel', async () => {
   await waitFor(() => expect(posts()).toHaveLength(1))
   expect(posts()[0]!.url).toBe('/api/approvals/ap-1/decision')
   expect(JSON.parse(String(posts()[0]!.init!.body))).toEqual({ choice: 'once' })
+})
+
+test('a connector’s call in the panel shows the mail’s names, and its yes says that they were shown', async () => {
+  state.tasks = [task('t6', { column: 'needs_you', badge: null })]
+  state.details.t6 = detailOf(state.tasks[0]!, { pendingApproval: mailRequest(1) })
+  mount()
+  fireEvent.click(await screen.findByRole('button', { name: 'T6 Task t6' }))
+  const allow = await screen.findByRole('button', { name: 'Approve' })
+  expect(namesIn(screen.getByRole('dialog', { name: 'Task details' }))).toEqual(NAMES(1))
+  fireEvent.click(allow)
+  await waitFor(() => expect(posts()).toHaveLength(1))
+  expect(JSON.parse(String(posts()[0]!.init!.body))).toEqual({ choice: 'once', ticked: [1] })
 })
 
 test('where the columns scroll, what waits is said above them and one press goes there; the card itself unblocks', async () => {

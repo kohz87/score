@@ -2,7 +2,7 @@ import type { Approval, ApprovalChoice } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendAnswer, useAnswers } from '../../routes/chat/approval-answers.ts'
-import type { ListPress } from '../../routes/chat/approval-list-model.ts'
+import { shownCalls, type ListPress } from '../../routes/chat/approval-list-model.ts'
 import { afterAnswer, moved, queueOf } from './approval-queue.ts'
 import { useFollows, useSettled } from './use-settled.ts'
 
@@ -76,7 +76,7 @@ export function useRequestQueue(waiting: readonly Approval[]) {
     allowBatch: (event: { detail: number }) => {
       if (!settled(event)) return
       setAsked(null)
-      for (const approval of batch) send(approval, 'once')
+      for (const approval of batch) send(approval, 'once', shownCalls(approval))
     },
     answer: (
       approval: Approval,

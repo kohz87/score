@@ -153,8 +153,10 @@ export async function asksWorld({
       }
       throw new Error(`No card came: ${world.errors.map(String).join('; ')}`)
     },
+    /** As the page does it: a yes on a card of one call says that this one was shown. */
     async press(choice: ApprovalChoice, list: ListAnswer = {}) {
-      expectTaken(await world.answer(choice, list))
+      const alone = choice !== 'deny' && cards().at(-1)?.list?.calls.length === 1
+      expectTaken(await world.answer(choice, { ...(alone && { ticked: [1] }), ...list }))
     },
     /** Gmail asks in its own words and the person says yes for this once; `remember`: also for the same question later. */
     async pressGmail(remember = false): Promise<Approval> {

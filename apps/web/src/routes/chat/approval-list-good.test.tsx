@@ -48,9 +48,7 @@ test('it is off, and a press without it keeps nothing', () => {
   const decide = show(asked(OPEN))
   const tick = screen.getByRole<HTMLInputElement>('checkbox', { name: TICK })
   expect(tick.checked).toBe(false)
-  expect(document.body.textContent).toContain(
-    'Only when it is word for word the same; just the name or subject and the sender may be another. You can take this back in Connectors.',
-  )
+  expect(screen.queryByLabelText('Security password')).toBeNull()
   fireEvent.click(button('Allow once (2)'))
   expect(decide.mock.calls).toEqual([
     ['once', { ticked: [1, 2], answer: { approval_choice: 'ALLOW_ONCE' } }],
@@ -62,6 +60,10 @@ test('with it only the yes for once can be pressed, and only with the password',
   fireEvent.click(screen.getByRole('checkbox', { name: TICK }))
   expect(button('Allow once (2)').disabled).toBe(true)
   expect(button('Refuse').disabled).toBe(false)
+  // What it means stands there before the password can be given.
+  expect(document.body.textContent).toContain(
+    'Only when it is word for word the same; just the name or subject and the sender may be another. You can take this back in Connectors.',
+  )
   fireEvent.change(screen.getByLabelText('Security password'), { target: { value: 'made up' } })
   expect(button('Always allow (2)').disabled).toBe(true)
   fireEvent.click(button('Allow once (2)'))
@@ -93,8 +95,17 @@ test('after an answer that didn’t get through, what was left out is still left
   expect(decide.mock.calls[0]![1]).toMatchObject({ ticked: [2] })
 })
 
-test('the server’s own word for a choice stands on the card where its name says another one', () => {
+test('the words that only the server reads wait in one closed part, all of them', () => {
   show(asked(null))
-  expect(document.body.textContent).toContain('ALLOW_TOOL_ALWAYS for “Always allow”')
-  expect(document.body.textContent).toContain('approval_choice')
+  const part = document.querySelector<HTMLDetailsElement>('.score-list-sent')!
+  expect(part.open).toBe(false)
+  expect(part.querySelector('summary')!.textContent).toBe('What Gmail is sent')
+  expect([...part.querySelectorAll('li li')].map(({ textContent }) => textContent)).toEqual([
+    ...['Allow once: ALLOW_ONCE', 'Always allow: ALLOW_TOOL_ALWAYS', 'Deny: DENY_ONCE'],
+  ])
+  expect(part.textContent).toContain('Your choice: approval_choice')
+  const card = document.body.cloneNode(true) as HTMLElement
+  card.querySelector('.score-list-sent')!.remove()
+  expect(card.textContent).toContain('Gmail: Your choice')
+  expect(card.textContent).not.toMatch(/[a-z]_[a-z]/i)
 })

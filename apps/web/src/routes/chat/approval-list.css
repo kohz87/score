@@ -14,9 +14,14 @@
 .score-approval-list > li {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: var(--s2, 8px) var(--s3, 12px);
+  gap: var(--s2, 8px);
+  padding: var(--s3, 12px) var(--s4, 16px);
   overflow-wrap: anywhere;
+}
+
+/* What belongs to a line stands under its words, not under its tick. */
+.score-approval-list > li:has(> .score-list-tick) > :not(.score-list-tick) {
+  margin-left: calc(18px + var(--s3, 12px));
 }
 
 .score-approval-list > li + li {
@@ -27,7 +32,6 @@
   display: flex;
   align-items: flex-start;
   gap: var(--s3, 12px);
-  min-height: 28px;
   cursor: pointer;
 }
 
@@ -118,7 +122,45 @@
 
 .score-list-call {
   display: block;
-  padding: var(--s1, 4px) 0;
+}
+
+.score-list-whole > .score-list-call {
+  margin-top: var(--s2, 8px);
+}
+
+/* Its question stands right over the buttons that answer it. */
+.score-list-choose {
+  margin: var(--s2, 8px) 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.score-list-sent {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-sent > summary {
+  width: fit-content;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.score-list-sent ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1, 4px);
+  margin: var(--s2, 8px) 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.score-list-sent ul ul {
+  padding-left: var(--s4, 16px);
 }
 
 .score-list-form {
@@ -149,10 +191,19 @@
   display: flex;
   flex-direction: column;
   gap: var(--s2, 8px);
-  padding: var(--s3, 12px);
+  padding: var(--s3, 12px) var(--s4, 16px);
   border-radius: 8px;
   background: var(--need-code-bg, transparent);
   font-size: 14px;
+}
+
+/* A tick of 18px and its line of 20px: both in the middle of the first line. */
+.score-list-good > .score-approval-grant {
+  margin-left: calc(18px + var(--s3, 12px));
+}
+
+.score-list-good > .bold-password-field {
+  margin-left: calc(18px + var(--s3, 12px));
 }
 
 .score-list-good .bold-password-field {
@@ -172,7 +223,7 @@
   font: inherit;
 }
 
-:is(.score-approval-fact, .score-approval-grant, .score-list-field) code {
+.score-list-sent code {
   font-family: var(--font-m, var(--font-code));
   font-size: 0.92em;
   overflow-wrap: anywhere;
@@ -233,11 +284,8 @@
     min-height: 44px;
   }
 
-  .score-list-tick {
-    align-items: center;
-  }
-
   .score-list-whole > summary,
+  .score-list-sent > summary,
   .score-list-result summary {
     min-height: 32px;
     align-content: center;

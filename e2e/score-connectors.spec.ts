@@ -218,7 +218,9 @@ test('nine mails: a press on Score’s card and one on Gmail’s, answered for g
   const { items } = (await (await page.request.get('/api/approvals?status=all')).json()) as {
     items: { list?: { asks: string; calls: unknown[] } }[]
   }
-  expect(items.slice(0, 3).map(({ list }) => [list?.asks, list?.calls.length])).toEqual([
+  // Agents of other specs on this server may ask for something else meanwhile.
+  const lists = items.flatMap(({ list }) => (list ? [list] : []))
+  expect(lists.slice(0, 3).map(({ asks, calls }) => [asks, calls.length])).toEqual([
     ['score', 3],
     ['server', 8],
     ['score', 9],
@@ -227,8 +229,15 @@ test('nine mails: a press on Score’s card and one on Gmail’s, answered for g
   await page.goto('/b/connectors?connector=gmail')
   const kept = page.getByRole('region', { name: 'Questions you have answered for good' })
   await expect(kept).toContainText('wants to move this conversation to the trash')
-  await expect(kept.locator('mark')).toHaveText(['the name or subject', 'the sender'])
+  const read = kept.locator('blockquote')
+  await expect(read.locator('mark')).toHaveText(['the name or subject', 'the sender'])
+  await expect(read).not.toContainText(/\*\*|ALLOW_/)
+  await expect(kept).toContainText('Move to the trash')
+  await expect(kept).toContainText('Your answer: Allow once')
   await askPictures(page, '6-answered-for-good', kept)
+  await kept.getByText('Show the exact text').click()
+  await expect(kept.locator('.bold-connector-exact')).toContainText('ALLOW_TOOL_ALWAYS')
+  await askPictures(page, '6b-exact-text', kept)
   await kept.getByRole('button', { name: 'Remove' }).click()
   await expect(kept).toHaveCount(0)
 })
@@ -243,6 +252,15 @@ test('what Gmail asks itself is one card with its words and its buttons, and onl
   await askPictures(
     page,
     '4-gmail-asks',
+    page.locator('.bold-approval').filter({ visible: true }).first(),
+  )
+  const sent = page.locator('.score-list-sent').filter({ visible: true }).first()
+  await expect(sent.getByText('approval_choice')).toBeHidden()
+  await sent.getByText('What Gmail is sent').click()
+  await expect(sent.getByText('approval_choice')).toBeVisible()
+  await askPictures(
+    page,
+    '4b-what-is-sent',
     page.locator('.bold-approval').filter({ visible: true }).first(),
   )
   // Number 3 was left out before, 8 is on hold, and 10 is also seen by others.

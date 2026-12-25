@@ -26,6 +26,8 @@ export const protectedClasses = [
   'score-list-call',
   'score-list-said',
   'score-list-whole',
+  'score-list-choose',
+  'score-list-sent',
   'score-list-form',
   'score-list-field',
   // What counts for good: the tick on the card, and what was answered, on the connector's page

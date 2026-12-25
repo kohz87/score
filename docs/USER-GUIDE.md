@@ -527,14 +527,15 @@ all of it. Afterwards the same card counts:
 - *It still asks one by one?* From the second card on there is **Allow this and the next ones like it in this answer**, for 25 more at most
   that differ only in which mail or file they are about. It ends with the answer, with **Stop** and with the first error. It isn't there for tools that send, share, pay or delete for good.
 - *"Gmail asks":* some services ask you themselves before they do something. You get one card for the whole list, with their words and their
-  buttons. Tick **Next time, my Allow in Score answers this same question** and enter your security password, and from then on your press on
+  buttons; **What Gmail is sent** shows what goes back for each button. Tick **Next time, my Allow in Score answers this same question** and enter your security password, and from then on your press on
   Score's card is enough, as long as the service asks word for word the same; only the subject, the sender or the date may be another. If it says
-  anything else, you are asked again. This works at a computer, not on a phone.
-- *Take that back?* Open the connector: **Questions you have answered for good** shows each one with all its words, and **Remove**. They also end when the
-  tool changes or you sign in anew.
+  anything else, or a subject holds a quote mark, you are asked again. This works at a computer, not on a phone.
+- *Take that back?* Open the connector: **Questions you have answered for good** shows each one and your answer, with **Remove**;
+  **Show the exact text** has every letter that is compared. They also end when the tool changes or you sign in anew.
 - **Always** on such a card is kept at the service, not in Score. Only you can answer; without an answer it ends after an hour, as every approval.
 - Score never passes on a password, a key or a code that a service asks for this way, and opens no page for it. It says so.
-- In Telegram you only hear that something waits: lists and these questions are answered in Score.
+- In Telegram you only hear that something waits, and in which chat: lists, these questions, and every call with a subject or a sender are answered in Score,
+  where you see them. **Allow all** shows them too, for each call.
 
 ### Look
 

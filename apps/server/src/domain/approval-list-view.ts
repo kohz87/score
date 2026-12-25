@@ -18,7 +18,7 @@ const ViewRow = z.object({
   next_max: z.int().nullable(),
   asks_too: z.int(),
 })
-export const json = <T extends z.ZodType>(of: T) =>
+const json = <T extends z.ZodType>(of: T) =>
   z
     .string()
     .transform((text): unknown => JSON.parse(text))

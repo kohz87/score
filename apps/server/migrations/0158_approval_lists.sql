@@ -23,6 +23,12 @@ CREATE TABLE approval_lists (
   CHECK (next_shape IS NULL OR asks = 'score')
 ) STRICT;
 CREATE INDEX approval_lists_run ON approval_lists(run_id);
+-- It begins unanswered, on a card that waits, and once: INSERT OR REPLACE would make another card of one that was answered.
+CREATE TRIGGER approval_lists_begin BEFORE INSERT ON approval_lists
+WHEN NEW.answer IS NOT NULL OR NEW.remember <> 0 OR NEW.next_left IS NOT NULL
+  OR EXISTS (SELECT 1 FROM approval_lists WHERE approval_id = NEW.approval_id)
+  OR NOT EXISTS (SELECT 1 FROM approvals WHERE id = NEW.approval_id AND phase = 'human_pending')
+BEGIN SELECT RAISE(ABORT, 'a card begins unanswered'); END;
 -- What it asked stays, it is answered once and while it waits, and "the next ones" only become fewer.
 CREATE TRIGGER approval_lists_as_asked BEFORE UPDATE ON approval_lists
 WHEN (OLD.approval_id, OLD.run_id, OLD.asks, OLD.server_id, OLD.server_label, OLD.tool_name, OLD.tool_digest)

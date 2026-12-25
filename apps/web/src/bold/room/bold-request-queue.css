@@ -158,7 +158,7 @@
   overflow-wrap: anywhere;
 }
 
-[data-ui='bold'] .bold-queue-all span {
+[data-ui='bold'] .bold-queue-all > li > span:not(.score-list-words) {
   color: var(--need-sub);
 }
 

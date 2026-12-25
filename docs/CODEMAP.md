@@ -415,7 +415,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/ConnectorList.tsx` — one grid of every connector with state and who uses it, and "Add your own" for either kind.
 - `apps/web/src/bold/connectors/HermesServerPage.tsx` — one tool server of Hermes agents: who uses it, Remove.
 - `apps/web/src/bold/connectors/HermesToolAdd.tsx` — the form that gives the command to add a tool server in Hermes.
-- `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents; `ConnectorAnswered.tsx` (`connector-answered.css`, `connector-answered.test.tsx`) — the questions answered for good, and Remove.
+- `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents; `ConnectorAnswered.tsx` (`connector-answered.css`, `connector-answered.test.tsx`) — the questions answered for good, and Remove; `answered-words.ts` (`answered-words.test.ts`) — how such a question, its tool and its answer read (pure).
 - `apps/web/src/bold/connectors/ConnectorForm.tsx` — adding or changing one; token and password leave it after every answer.
 - `apps/web/src/bold/connectors/ConnectorTools.tsx` — what each tool may do.
 - `apps/web/src/bold/connectors/ConnectorReading.tsx` — sets the chosen reading tools to "run" in one step, with the password once; `connector-reading.test.tsx`.
@@ -883,7 +883,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/use-settled.ts` — a press counts only once what it is on has been on screen for a moment.
 - `apps/web/src/bold/room/ApprovalRequest.tsx` — the inside of the whole card: command, place, answers, error.
 - `apps/web/src/bold/room/ApprovalRows.tsx` — the other requests as rows, with Allow and Don’t allow.
-- `apps/web/src/bold/room/AllowAll.tsx` — the step before “Allow all”: every command in full.
+- `apps/web/src/bold/room/AllowAll.tsx` — the step before “Allow all”: every command in full, with the names of a connector's call; `approval-places.test.tsx` — every place of the page that can allow such a call shows them (its call: `apps/web/src/routes/chat/mail-request-helpers.tsx`).
 - `apps/web/src/bold/room/QueueFoot.tsx` — under the card: “1 of 7”, “6 more”, “Allow all”.
 - `apps/web/src/bold/room/StepRow.tsx` — “‹ 1 of 7 ›”, for requests, questions and run cards.
 - `apps/web/src/bold/room/one-at-a-time.tsx` — `OneAtATime`, `useTurn`: questions and run cards of a kind take turns too.
@@ -1188,7 +1188,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/approval-by-id.ts` — requests by id, also those older than the list, live.
 - `apps/web/src/routes/chat/approvals-query.test.ts` — the read finds every waiting request, however many are newer.
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
-- `apps/web/src/routes/chat/ApprovalList.tsx` — the calls of a list, their ticks and buttons, a server's question, and how far it is; `ListedCall.tsx` — one call: its names, each in a place of its own, and its arguments; `approval-list-model.ts` — when it needs its own card, and the short form of a date (pure); `approval-list.css`; `approval-list.test.tsx`; `approval-list-good.test.tsx` — the tick that answers a question for good.
+- `apps/web/src/routes/chat/ApprovalList.tsx` — the calls of a list, their ticks and buttons, a server's question, and how far it is; `ListedCall.tsx` — one call: its names, each in a place of its own, and its arguments; `approval-list-model.ts` — when it needs its own card, its two sentences, and the short form of a date (pure); `approval-list.css`; `approval-list.test.tsx`; `approval-list-good.test.tsx` — the tick that answers a question for good.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/score-approval-program.test.tsx` — the card of a question of Claude Code, and the words for its access levels (RT.CC-11).

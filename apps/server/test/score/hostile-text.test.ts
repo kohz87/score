@@ -117,8 +117,9 @@ test.each(PIECES)('%j again and again holds nothing up', (piece) => {
       if (!read.ok) return
       const of = (name: string) => some.slice(0, name.length * 20)
       const values = valuesOf({
-        names: [{ what: of('what'), who: of('who'), when: of('when') }],
-        args: Array.from({ length: 50 }, (_, at) => ({ name: `a${at}`, value: some.slice(at) })),
+        names: Array.from({ length: 20 }, (_, at) => ({
+          ...{ what: of('what') + at, who: of('who') + at, when: of('when') + at },
+        })),
       })
       isAnswered(read.question, patternOf(read.question, values) ?? [], values)
     }),

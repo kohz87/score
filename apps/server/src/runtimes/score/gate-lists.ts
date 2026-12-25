@@ -1,5 +1,4 @@
 import {
-  CallArgumentSchema,
   NEXT_ONES_MAX,
   ServerAnswerSchema,
   type CallArgument,
@@ -10,7 +9,7 @@ import {
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { insertScoreApproval, type ScoreApproval } from '../../domain/approval-writes.ts'
-import { json, NamesRow } from '../../domain/approval-list-view.ts'
+import { NamesRow } from '../../domain/approval-list-view.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import type { Wanted } from './gate-ledger.ts'
 import { mayCoverNext, shapeOf } from './actions/next-ones.ts'
@@ -212,10 +211,10 @@ export function endNextAfter(sqlite: DatabaseSync, requestId: string): void {
 export function pressFor(
   sqlite: DatabaseSync,
   requestId: string,
-): { approvalId: string; names: readonly NamedThing[]; args: readonly CallArgument[] } | null {
+): { approvalId: string; names: readonly NamedThing[] } | null {
   const row = sqlite
     .prepare(
-      `SELECT a.id AS approvalId, c.names, c.args FROM approval_list_calls c JOIN approval_lists l ON l.approval_id = c.approval_id
+      `SELECT a.id AS approvalId, c.names FROM approval_list_calls c JOIN approval_lists l ON l.approval_id = c.approval_id
          JOIN approvals a ON a.id = c.approval_id
        WHERE c.request_id = ? AND c.listed = 1 AND c.ticked = 1 AND l.asks = 'score'
          AND a.status = 'approved' AND a.decision_by = 'you'`,
@@ -223,19 +222,7 @@ export function pressFor(
     .get(requestId)
   return row === undefined ? null : PressRow.parse(row)
 }
-const PressRow = z.object({
-  ...{ approvalId: z.string(), names: NamesRow, args: json(z.array(CallArgumentSchema)) },
-})
-
-/** Whether a card with the server's words about this call was there, or a yes went out: then a press on Score's card says no more. */
-export const wasAskedByServer = (sqlite: DatabaseSync, requestId: string): boolean =>
-  sqlite
-    .prepare(
-      `SELECT 1 FROM server_confirms WHERE request_id = ?1 UNION ALL
-       SELECT 1 FROM approval_list_calls c JOIN approval_lists l ON l.approval_id = c.approval_id
-       WHERE c.request_id = ?1 AND l.asks = 'server'`,
-    )
-    .get(requestId) !== undefined
+const PressRow = z.object({ approvalId: z.string(), names: NamesRow })
 
 /** On disk before the yes goes out. The database refuses one that nobody gave. */
 export function recordConfirm(

@@ -25,11 +25,36 @@ import './approval-list.css'
 /** The server's own words for its "no"; the card's one Refuse stands for it. */
 const isNo = (value: string) => /^(?:deny|decline|reject|refuse|cancel|no)(?:$|_)/i.test(value)
 
-const sameWord = (raw: string, as: string) =>
-  raw.replace(/[_\W]+/g, '').toLowerCase() === as.replace(/[_\W]+/g, '').toLowerCase()
-/** The server's own word for something, where its name for people says another one. */
-const Raw = ({ of, as }: { of: string; as: string }) =>
-  sameWord(of, as) ? null : <code dir="ltr">{of}</code>
+/**
+ * What goes back as the server reads it: its own names for the fields and the choices. No person needs them to decide, so they
+ * wait in a closed part, whole.
+ */
+function Sent({ server, fields }: { server: string; fields: readonly ServerField[] }) {
+  return (
+    <details className="score-list-sent" data-protected="block">
+      <summary>What {server} is sent</summary>
+      <ul>
+        {fields.map((field) => (
+          <li key={field.key}>
+            {field.label}: <code dir="ltr">{field.key}</code>
+            {field.kind === 'choice' && (
+              <ul>
+                {field.options.map(({ value, label }) => (
+                  <li key={value}>
+                    {label}: <code dir="ltr">{value}</code>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+        <li>
+          Refuse: <code dir="ltr">decline</code>, without any of these
+        </li>
+      </ul>
+    </details>
+  )
+}
 
 const listed = (words: readonly string[]) =>
   words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`
@@ -60,12 +85,16 @@ function ForGood({
         />
         <span>Next time, my Allow in Score answers this same question</span>
       </label>
-      <p className="score-approval-grant" data-protected="any">
-        Only when it is word for word the same
-        {open.length > 0 && `; just ${listed(open.map(placeName))} may be another`}. You can take
-        this back in Connectors.
-      </p>
-      {on && <PasswordField {...field} />}
+      {on && (
+        <>
+          <p className="score-approval-grant" data-protected="any">
+            Only when it is word for word the same
+            {open.length > 0 && `; just ${listed(open.map(placeName))} may be another`}. You can
+            take this back in Connectors.
+          </p>
+          <PasswordField {...field} />
+        </>
+      )}
     </div>
   )
 }
@@ -81,10 +110,7 @@ function Field({
 }) {
   const id = useId()
   const label = (
-    <label htmlFor={id}>
-      {field.required ? field.label : `${field.label} (optional)`}{' '}
-      <Raw of={field.key} as={field.label} />
-    </label>
+    <label htmlFor={id}>{field.required ? field.label : `${field.label} (optional)`}</label>
   )
   const shared = { id, value, 'data-protected': 'any' }
   // Nothing is chosen for the person.
@@ -93,9 +119,7 @@ function Field({
       <option value="">Choose…</option>
       {options.map((option) => (
         <option key={option.value} value={option.value}>
-          {sameWord(option.value, option.label)
-            ? option.label
-            : `${option.label} (${option.value})`}
+          {option.label}
         </option>
       ))}
     </select>
@@ -154,6 +178,7 @@ export function ListAnswers({
   const secret = useSecretForm('')
   const grantId = useId()
   const nextId = useId()
+  const chooseId = useId()
   const count = ticked.size
   const many = list.calls.length > 1
   // It would also cover the ones that were left out just now.
@@ -202,6 +227,7 @@ export function ListAnswers({
             </button>
             {refuse}
           </div>
+          <Sent server={list.server} fields={list.fields} />
         </>
       )
     }
@@ -215,9 +241,6 @@ export function ListAnswers({
     const missing = good && secret.password === ''
     return (
       <>
-        <p className="score-approval-fact" data-protected="any">
-          {list.server}: <q dir="auto">{choice.label}</q> <Raw of={choice.key} as={choice.label} />
-        </p>
         {offer && (
           <ForGood
             open={offer.open}
@@ -227,7 +250,15 @@ export function ListAnswers({
             field={secret.field}
           />
         )}
-        <div className="score-approval-answers" data-protected="flex">
+        <p className="score-list-choose" data-protected="any" id={chooseId}>
+          {list.server}: <q dir="auto">{choice.label}</q>
+        </p>
+        <div
+          className="score-approval-answers"
+          data-protected="flex"
+          role="group"
+          aria-labelledby={chooseId}
+        >
           {onlyAlways && refuse}
           {options.map(({ value, label, always }) => (
             <button
@@ -242,24 +273,12 @@ export function ListAnswers({
           ))}
           {!onlyAlways && refuse}
         </div>
-        <p className="score-approval-grant" data-protected="any">
-          {options.some(({ always }) => always)
-            ? `The buttons are in the words of ${list.server}. What it calls “always” is kept there, not in Score.`
-            : `The buttons are in the words of ${list.server}.`}
-          {choice.options.some(({ value, label }) => !sameWord(value, label)) && (
-            <>
-              {' '}
-              It gets{' '}
-              {choice.options.map(({ value, label }, at) => (
-                <span key={value}>
-                  {at > 0 && ', '}
-                  <code dir="ltr">{value}</code> for “{label}”
-                </span>
-              ))}
-              .
-            </>
-          )}
-        </p>
+        {options.some(({ always }) => always) && (
+          <p className="score-approval-grant" data-protected="any">
+            What {list.server} calls “always” is kept there, not in Score.
+          </p>
+        )}
+        <Sent server={list.server} fields={list.fields} />
       </>
     )
   }

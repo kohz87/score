@@ -20,8 +20,8 @@ const KEPT = {
   ...{ id: 'q1', tool: 'trash_thread', answer: 'ALLOW_ONCE', at: '2026-12-25T08:00:00.000Z' },
   words: [
     ['Move <b>this</b>: "', { open: 'what' }, '" from ', { open: 'who 2' }],
-    ['Your choice'],
-    ['ALLOW_ONCE'],
+    ['**Your** choice'],
+    ...[['ALLOW_ONCE'], ['Allow once']],
   ],
 }
 function openPage(first: McpServer, answers: Parameters<typeof serve>[0]) {
@@ -44,13 +44,19 @@ test('all the words stand there as letters, with the open places named, and Remo
     },
   })
   const part = await screen.findByRole('region', { name: TITLE })
-  const lines = [...part.querySelectorAll('blockquote p')].map(({ textContent }) => textContent)
-  expect(lines).toEqual([
-    'Move <b>this</b>: "the name or subject" from the sender of number 2',
-    ...['Your choice', 'ALLOW_ONCE'],
+  const lines = (of: string) =>
+    [...part.querySelectorAll(`${of} p`)].map(({ textContent }) => textContent)
+  const first = 'Move <b>this</b>: "the name or subject" from the sender of number 2'
+  expect(lines('blockquote')).toEqual([first, 'Your choice', 'Allow once'])
+  expect(part.querySelector('blockquote b')).toBeNull()
+  expect(part.textContent).toContain('Your answer: Allow once')
+  // The exact words, and those that only programs read, are in the closed part.
+  const exact = part.querySelector('details')!
+  expect(exact.open).toBe(false)
+  expect(lines('.bold-connector-exact')).toEqual([
+    ...[first, '**Your** choice', 'ALLOW_ONCE', 'Allow once'],
   ])
-  expect(part.querySelector('b')).toBeNull()
-  expect(part.textContent).toContain('trash_thread')
+  expect(exact.textContent).toContain('Tool: trash_thread. Answer: ALLOW_ONCE.')
   fireEvent.click(within(part).getByRole('button', { name: 'Remove' }))
   await waitFor(() => expect(screen.queryByRole('region', { name: TITLE })).toBeNull())
   expect(asked).toBe(1)

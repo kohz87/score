@@ -1,7 +1,6 @@
 import {
   ServerAnswerSchema,
   type AnsweredQuestion,
-  type CallArgument,
   type NamedThing,
   type ServerAnswer,
 } from '@score/contract'
@@ -51,12 +50,12 @@ export function keepAnswered(
     )
 }
 
-/** The answer that a person gave for good to this very question, with what their card showed for the call; null: ask them. */
+/** The answer that a person gave for good to this very question, with the names on their card for the call; null: ask them. */
 export function answeredBefore(
   sqlite: DatabaseSync,
   { serverId, name, toolDigest }: OfTool,
   question: ServerQuestion,
-  card: { names: readonly NamedThing[]; args: readonly CallArgument[] },
+  card: { names: readonly NamedThing[] },
 ): { id: string; answer: ServerAnswer } | null {
   const rows = sqlite
     .prepare(

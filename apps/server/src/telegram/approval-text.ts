@@ -58,9 +58,12 @@ export function approvalMessage(
   const { command, program, choices, title } = approval
   if (approval.origin !== 'score-agent' || !canApprove(approval)) return null
   if (!choices.includes('once') || !choices.includes('deny')) return null
-  // Several calls are ticked one by one, and a server's question has choices of its own (RT.R3-31).
-  if (approval.list && (approval.list.asks === 'server' || approval.list.calls.length > 1))
-    return null
+  // Several calls are ticked one by one, and a server's question has choices of its own (RT.R3-31). Names, such as a subject and
+  // a sender, are words of others that this message doesn't show; without them a press may not answer (decision 228).
+  if (approval.list) {
+    const { asks, calls } = approval.list
+    if (asks === 'server' || calls.length > 1 || calls[0]!.names.length > 0) return null
+  }
   if (program?.hides || title.length >= TITLE_MAX) return null
   if ((program?.words?.length ?? 0) >= WORDS_MAX) return null
   // The text of a coding program is kept whole elsewhere.

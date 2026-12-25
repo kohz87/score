@@ -15,7 +15,6 @@ import {
   pressFor,
   recordConfirm,
   sameFields,
-  wasAskedByServer,
   type ListedWanted,
   type Listing,
 } from './gate-lists.ts'
@@ -155,8 +154,9 @@ export function createServerGate(deps: WaitDeps, cards: Cards, running: Running)
         return db.durableTx((sqlite) => {
           const press = pressFor(sqlite, requestId)
           if (!press || over.aborted || lookOf(sqlite, runId)) return null
-          // A press answers the first question. What is asked after that is another one, and a “no” to one stays a “no”.
-          if (!first || wasAskedByServer(sqlite, requestId)) return null
+          // A press answers the first question. What is asked after that is another one, and a “no” to one stays a “no”; the
+          // database refuses it too (0158).
+          if (!first) return null
           // The rule may have become Never while the call was on its way.
           if (look(sqlite, press.approvalId, call, deps) !== 'go') return null
           const known = answeredBefore(sqlite, checked, question, press)
