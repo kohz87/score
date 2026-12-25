@@ -7,6 +7,7 @@ import {
   searchArgs,
   searchPrompt,
 } from '../../src/runtimes/coding/search/launch.ts'
+import { LogWatch } from '../../src/runtimes/coding/search/log-watch.ts'
 import { SearchPlaces } from '../../src/runtimes/coding/search/places.ts'
 import { SearchReader } from '../../src/runtimes/coding/search/reader.ts'
 import { FIXTURES } from './coding-fixtures.ts'
@@ -79,27 +80,82 @@ test('the words are in no argument, and Codex is told them as one line after Sco
   expect(searchArgs.length).toBe(2)
 })
 
-test('only names that a version lists are switched off, and none is started without the shell off', async () => {
-  const help = `${readFileSync(`${FIXTURES}help/codex.txt`, 'utf8').trimEnd()}\n      --ephemeral\n      --disable <F>\n`
-  const names = fc.constantFrom(
-    'shell_tool',
-    'apps',
-    'plugins',
-    'hooks',
-    'goals',
-    'brand_new',
-    'other',
-  )
+const HELP_WITH = (flags: readonly string[]) =>
+  `${readFileSync(`${FIXTURES}help/codex.txt`, 'utf8').trimEnd()}\n${flags.map((flag) => `      ${flag}\n`).join('')}`
+const FLAGS = ['--ephemeral', '--disable <F>', '--strict-config']
+
+test('a newer version is used only with every name and option Score limits it with, whatever else it has', async () => {
+  const tried = await limitsOf('0.170.0', () => Promise.reject(new Error('never asked')))
+  const names: string[] = tried.ok ? [...tried.off] : []
+  expect(names).toContain('shell_tool')
   await fc.assert(
-    fc.asyncProperty(fc.uniqueArray(names), async (known) => {
-      const list = known.map((name) => `${name}   stable   true`).join('\n')
-      const limits = await limitsOf('0.180.2', (args) =>
-        Promise.resolve(args[0] === 'features' ? list : help),
-      )
-      expect(featureNames(list)).toEqual(new Set(known))
-      expect(limits.ok).toBe(known.includes('shell_tool'))
-      if (limits.ok) expect(limits.off.every((name) => known.includes(name as never))).toBe(true)
-    }),
+    fc.asyncProperty(
+      fc.oneof(fc.constant<string[]>([]), fc.subarray(names)),
+      fc.oneof(fc.constant(FLAGS), fc.subarray(FLAGS)),
+      fc.uniqueArray(fc.constantFrom('brand_new', 'shell_tool_2', 'other')),
+      fc.constantFrom('stable', 'removed'),
+      async (missing, flags, more, stage) => {
+        const known = [...more, ...names.filter((name) => !missing.includes(name))]
+        const list = known
+          .map((name) => `${name}   ${name === 'shell_tool' ? 'stable' : stage}   true`)
+          .join('\n')
+        const limits = await limitsOf('0.180.2', (args) =>
+          Promise.resolve(args[0] === 'features' ? list : HELP_WITH(flags)),
+        )
+        expect(featureNames(list)).toEqual(new Set(known))
+        expect(limits).toEqual(
+          missing.length === 0 && flags.length === FLAGS.length
+            ? { ok: true, off: names }
+            : { ok: false, why: 'cant_limit' },
+        )
+      },
+    ),
+  )
+  const removed = names.map((name) => `${name}  removed  true`).join('\n')
+  const limits = await limitsOf('0.180.2', (args) =>
+    Promise.resolve(args[0] === 'features' ? removed : HELP_WITH(FLAGS)),
+  )
+  expect(limits.ok).toBe(false)
+})
+
+const ROUTER = '2026-12-25T01:47:14.786519Z ERROR codex_core::tools::router: error='
+test('a line of the log about a tool that isn’t the web is seen however it is cut, and nothing else is', () => {
+  const other = fc.constantFrom(
+    'apply_patch verification failed: Failed to read file to update /a/web_search: No such file',
+    'exec_command failed for `ls`',
+    'unsupported call: view_image',
+    'something new',
+  )
+  const harmless = fc.oneof(
+    fc
+      .constantFrom('web_search failed: 503', 'unsupported call: web.run', 'web.run: timed out')
+      .map((said) => ROUTER + said),
+    fc.constantFrom('WARN codex_core::client: apply_patch', 'Reading prompt from stdin...', ''),
+    fc.string({ maxLength: 30 }).map((said) => said.replaceAll('\n', ' ')),
+    fc.constant('x'.repeat(10_000)),
+  )
+  fc.assert(
+    fc.property(
+      fc.array(harmless, { maxLength: 6 }),
+      fc.option(other),
+      fc.nat(6),
+      fc.boolean(),
+      fc.array(fc.integer({ min: 1, max: 60 }), { minLength: 1, maxLength: 5 }),
+      (lines, bad, at, ended, sizes) => {
+        const all = [...lines]
+        if (bad !== null) all.splice(at, 0, ROUTER + bad)
+        const log = all.join('\n') + (ended ? '\n' : '')
+        let told = 0
+        const watch = new LogWatch(() => (told += 1))
+        for (let from = 0, n = 0; from < log.length; n += 1) {
+          const size = sizes[n % sizes.length]!
+          watch.push(log.slice(from, from + size))
+          from += size
+        }
+        watch.end()
+        expect(told).toBe(bad === null ? 0 : 1)
+      },
+    ),
   )
 })
 

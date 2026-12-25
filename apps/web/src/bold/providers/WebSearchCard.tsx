@@ -44,7 +44,7 @@ const GOES: Record<WebSearchServiceId, string> = {
   tavily: `The search words go to Tavily with your key. ${READS}`,
   searxng: `The search words go to your SearXNG, which asks other search engines for them. ${READS}`,
   chatgpt:
-    'The search words, and nothing else of a chat, go to Codex on this computer and from there to OpenAI. Codex reads the pages and sums them up.',
+    'The search words, and nothing else of a chat, go to Codex on this computer and from there to OpenAI. Codex adds the date and your time zone, reads the pages and sums them up.',
 }
 
 /** What is used now: what it costs, and what leaves this computer, before the first search. */
@@ -92,6 +92,7 @@ export function WebSearchCard() {
   const choose = useChooseWebSearch()
   /** A service that was picked and can't be used yet. Until it can, what was chosen before stays. */
   const [picked, setPicked] = useState<WebSearchServiceId | null>(null)
+  const [checking, setChecking] = useState(false)
   const { choice, connections, model, now = null, services } = setting.data ?? {}
   const chosen = choice?.use === 'service' ? choice.service : null
   const shown = picked ?? chosen
@@ -101,9 +102,11 @@ export function WebSearchCard() {
 
   const switchTo = (service: WebSearchServiceId) =>
     choose.mutate({ use: 'service', service }, { onSuccess: () => setPicked(null) })
-  /** A look that a person asked for also turns it on, when they picked it. */
+  /** A look that a person asked for also turns it on, when they picked it. Until it ends nothing else can be picked. */
   async function checkChatgpt() {
+    setChecking(true)
     const { data } = await setting.refetch()
+    setChecking(false)
     if (picked && data?.services.chatgpt.state === 'ready') switchTo('chatgpt')
   }
   function pick(value: string) {
@@ -134,7 +137,7 @@ export function WebSearchCard() {
               <select
                 className="field"
                 value={shown ? valueOf(shown) : (now?.id ?? 'off')}
-                disabled={choose.isPending}
+                disabled={choose.isPending || checking}
                 onChange={({ target: { value } }) => pick(value)}
               >
                 {connections!.map(({ id, label }) => (

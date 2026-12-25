@@ -13,7 +13,7 @@ const IN_SETTINGS = 'in Settings, Connections, Web search'
 export const PROGRAM_SAID: Readonly<Record<ProgramSearchProblem, string>> = {
   not_installed: `Codex isn’t installed on this computer, so it didn’t search. A person can install it, or choose another search ${IN_SETTINGS}.`,
   too_old: `This version of Codex is too old to search for Score. A person can update it, or choose another search ${IN_SETTINGS}.`,
-  cant_limit: `Score can’t make sure that this version of Codex only searches, so it didn’t start it. A person can choose another search ${IN_SETTINGS}.`,
+  cant_limit: `This version of Codex can’t be limited to searching, so it didn’t search. A person can choose another search ${IN_SETTINGS}.`,
   signed_out: `Codex isn’t signed in, so it didn’t search. A person can sign in with ChatGPT ${IN_SETTINGS}.`,
   other_sign_in: `Codex isn’t signed in with ChatGPT but in another way, which could cost money, so it didn’t search. A person can sign in with ChatGPT, or choose another search ${IN_SETTINGS}.`,
   unknown: `Codex didn’t say whether it is signed in, so Score didn’t search. A person can check it ${IN_SETTINGS}.`,

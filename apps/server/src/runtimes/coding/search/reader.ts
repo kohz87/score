@@ -40,10 +40,22 @@ const Page = z.object({ url: z.string(), title: text, snippet: text })
 const NO_SNIPPET = /^Total lines: \d+$/
 
 /**
+ * With `--strict-config`, at its start: a setting that Score limits it with isn't one of this version.
+ * In a kept stderr the colon is a dash (`redactNote`).
+ */
+const UNKNOWN_SETTING = /^Error loading config\.toml(?::| -) unknown configuration field\b/m
+/** The setting was one of Score's own and not of a file on this computer. */
+export const refusesScoresSettings = (words: string): boolean =>
+  /^Error loading config\.toml(?::| -) unknown configuration field\b.* in -c\/--config override/m.test(
+    words,
+  )
+
+/**
  * What is wrong, by the words of Codex or null. They can name the account, so none of them goes any further. The words
  * themselves weren't seen: an unknown one is only "it failed".
  */
 export function problemIn(words: string): ProgramSearchProblem | null {
+  if (UNKNOWN_SETTING.test(words)) return 'cant_limit'
   if (/usage limit|rate limit|quota|out of credits/i.test(words)) return 'quota'
   if (/not logged in|log ?in again|sign in again|401 unauthorized|refresh token/i.test(words))
     return 'signed_out'
@@ -60,10 +72,19 @@ export class SearchReader {
 
   /** False: the program has to be ended. */
   push(line: string): boolean {
+    this.silent = false
     if (this.problem !== null) return false
     this.#read(line)
     return this.problem === null
   }
+
+  /** Something besides the events says that it did more than search. */
+  refuse(): void {
+    this.problem ??= 'not_only_search'
+  }
+
+  /** Whether nothing was said yet. */
+  silent = true
 
   /** The last message, once the turn is over and nothing came after it. */
   get summary(): string | null {

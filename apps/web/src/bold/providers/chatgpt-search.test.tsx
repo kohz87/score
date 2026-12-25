@@ -22,8 +22,12 @@ function open(first: ChatgptSearchState, over: Partial<WebSearchSetting> = {}) {
     ...{ choice: { use: 'auto' }, now: one, model: 'small', connections: [one] },
     ...{ services: has(first), ...over },
   }
+  let wait = () => Promise.resolve()
   const server = serve({
-    'GET settings/web-search': () => Response.json(now),
+    'GET settings/web-search': async () => {
+      await wait()
+      return Response.json(now)
+    },
     'GET model-providers/anthropic/models': () => Response.json({ items: [] }),
     'PUT settings/web-search': (body) => {
       if (now.services.chatgpt.state !== 'ready') return refusal('service_missing', 422)
@@ -42,6 +46,7 @@ function open(first: ChatgptSearchState, over: Partial<WebSearchSetting> = {}) {
   }
   renderInRoom(<Probe />)
   return {
+    hold: (until: () => Promise<void>) => void (wait = until),
     client,
     looks: () => server.by('GET').filter(({ path }) => path === 'settings/web-search').length,
     changes: () => server.by('PUT').map(({ body }) => body),
@@ -100,10 +105,27 @@ test('the page hears by itself that it is ready: nothing is turned on until a pe
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Use Codex' })).toBeNull())
 })
 
+test('while a look is on its way nothing else can be picked, so it can’t overrule a newer choice', async () => {
+  let answer: (() => void) | null = null
+  const { changes, become, hold } = open('signed_out')
+  await pick()
+  hold(() => new Promise<void>((resolve) => (answer = resolve)))
+  become('ready')
+  fireEvent.click(button('Check again'))
+  await waitFor(() => expect(answer).not.toBeNull())
+  expect((await through()).disabled).toBe(true)
+  expect(changes()).toEqual([])
+  answer!()
+  await waitFor(() => expect(changes()).toEqual([CHOICE]))
+  await waitFor(() =>
+    expect(screen.getByLabelText<HTMLSelectElement>('Search through').disabled).toBe(false),
+  )
+})
+
 test.each<[ChatgptSearchState, RegExp]>([
   ['not_installed', /isn’t installed/],
   ['too_old', /too old.*Update it/],
-  ['cant_limit', /can’t make sure/],
+  ['cant_limit', /can’t be limited to searching/],
   ['other_sign_in', /could cost money.*codex logout/],
   ['unknown', /didn’t say/],
 ])('chosen before and now %s: it is off and says why', async (state, words) => {

@@ -32,6 +32,31 @@ test('an address of a page that was found becomes its number, and every other on
   ])
 })
 
+test('addresses without a scheme and numbers of Codex’s own go; names, versions and sizes stay', () => {
+  const said = (text: string) => findingsOf(programAnswer(text, PAGES)!.text)
+  for (const gone of [
+    ...['evil.example/login?x=1', '//evil.example/x', 'https:/evil.example/x', 'evil.example?x=1'],
+    ...['[1]', '[1] [9]', '【3†source】', '[^4]', '[1, 2]', '[2](https://evil.example/x)'],
+  ])
+    expect(said(`Go ${gone} on.`)).toBe('Go on.')
+  expect(said('True [9] example.com/a.')).toBe('True [1].')
+  for (const kept of [
+    'Node.js 26.15.1/24.2, Node.js/npm and TCP/IP on nodejs.org, 10.0.0.0/8 or not?',
+    'Is it example.com? At 10:30, and/or 1.5/2 e.g. here.',
+  ])
+    expect(said(kept)).toBe(kept)
+})
+
+test('a tail that says who sent the visitor changes no page', () => {
+  const pages = [page('https://good.example/a'), page('https://good.example/b?id=1&utm_source=x')]
+  const made = programAnswer(
+    'One https://good.example/a?utm_source=openai and two https://good.example/b?utm_medium=y&id=1, three https://good.example/b?id=2.',
+    pages,
+  )!
+  expect(findingsOf(made.text)).toBe('One [1] and two [2], three.')
+  expect(made.sources).toHaveLength(2)
+})
+
 const bit = fc.oneof(
   fc.string({ unit: 'binary', maxLength: 12 }),
   fc.constantFrom(
@@ -57,6 +82,19 @@ const bit = fc.oneof(
     'ftp://evil.example',
     'javascript:x',
   ),
+  fc.constantFrom(
+    ...['evil.example', 'evil.example/login?x=1', '//evil.example', 'https:/evil.example/x', '/x'],
+    ...[
+      'https:evil.example',
+      'evil。example/x',
+      'evil.example:8080',
+      '10.1.2.3/x',
+      '?x=1',
+      '\\x',
+      '()',
+    ],
+    ...['[1]', '[9]', '1', '9', '[1, 2]', '【1†x】', '［３］', '[^2]', '[ 2 ]', '†', '【', '】'],
+  ),
 )
 
 test('whatever it writes: no address is left in its text, and every number is one of a page that was found', () => {
@@ -66,7 +104,13 @@ test('whatever it writes: no address is left in its text, and every number is on
       fc.subarray(PAGES, { minLength: 1 }),
       (bits, pages) => {
         const { text, sources } = programAnswer(bits.join(''), pages)!
-        expect(findingsOf(text)).not.toMatch(/:\/\/|evil\.example\/x\)/)
+        const findings = findingsOf(text)
+        expect(findings).not.toMatch(/:\/\/|(?:evil[.。]example|10\.1\.2\.3|www\.\S*)[/\\]\S/)
+        // Only Score's own numbers: not more than there were addresses of pages, and each of a page.
+        const numbers = [...findings.matchAll(/[[【［][\s^]*(\p{Nd}+)/gu)].map(([, n]) => Number(n))
+        const named = bits.join('').split(/example\.(?:com|org)/).length - 1
+        expect(numbers.length).toBeLessThanOrEqual(named)
+        for (const n of numbers) expect(pages[n - 1]).toBeDefined()
         expect(sources).toHaveLength(pages.length)
         expect(new Set(sources.map(({ url }) => url))).toEqual(new Set(pages.map(({ url }) => url)))
       },
@@ -92,7 +136,20 @@ test('no page, no answer; many pages and a long text stay within the limits of e
 
 test('a text made to be slow to read is read at once', () => {
   const began = performance.now()
-  for (const some of ['[', '[a](', 'https://(', 'www.', '((', '[a](x '])
+  for (const some of [
+    '[',
+    '[a](',
+    'https://(',
+    'www.',
+    'a.',
+    'a',
+    '[ ',
+    '1.',
+    'http:/',
+    '[1',
+    '((',
+    '[a](x ',
+  ])
     programAnswer(some.repeat(20_000 / some.length), PAGES)
   expect(performance.now() - began).toBeLessThan(3000)
 })

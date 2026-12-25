@@ -2034,7 +2034,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-base.ts` — shared runtime state, backend status, accessors and shutdown assertion.
 - `apps/server/src/runtimes/coding/service-cli.ts` — CLI refusal, version/help checks and policy deny lists.
 - `apps/server/src/runtimes/coding/sign-in.ts` — whether each program is signed in (asked once a minute at most), and Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
-- `apps/server/src/runtimes/coding/search/` — Codex as a web search for Score's own agents, and nothing else: `search.ts` (whether it can, one search, stop and close), `launch.ts` (its arguments, what is switched off, what it is told), `reader.ts` (its events), `folders.ts` (the empty folder of one search), `places.ts` (two at once).
+- `apps/server/src/runtimes/coding/search/` — Codex as a web search for Score's own agents, and nothing else: `search.ts` (whether it can, one search, stop and close), `launch.ts` (its arguments, what is switched off, what it is told), `reader.ts` (its events), `log-watch.ts` (its log, for tools it gives no event of), `folders.ts` (the empty folder of one search), `places.ts` (two at once).
 - `apps/server/src/runtimes/coding/codex-login-output.ts` — the strict patterns for what `codex login` prints.
 - `apps/server/src/runtimes/coding/places.ts` — how many turns of a personal program run at once; the others wait in order.
 - `apps/server/src/runtimes/coding/outcome-info.ts` — what the end of an attempt says about its run.

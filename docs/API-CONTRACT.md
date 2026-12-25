@@ -3737,9 +3737,10 @@ after 12 hours at the latest. Where the command may run files that the agent can
   chooses one; `auto` never does, and a key or an address alone turns nothing on. No model is asked: `model` is null, and
   the agent gets the pages with a short piece of each. Only `query` is sent, so the card and the step don't show `need`.
 - **Codex** (RT.R3-30): the service `chatgpt` is the Codex on this computer, signed in with ChatGPT, for agents on any model.
-  Score starts it for one search, tells it `query` alone and lets it do nothing but search. The agent gets its summary, with the numbers
+  Score starts it for one search, tells it `query` alone (Codex adds its empty folder, the date and
+  the time zone) and switches off the shell and all else that can be. The agent gets its summary, with the numbers
   of the pages it names, and the pages. `services.chatgpt` is `{ label, cost, state }`; `state` is `ready`, `not_installed`, `too_old`
-  (before 0.170.0), `cant_limit` (Score can't switch off everything else in this version), `signed_out`, `other_sign_in` (with a key,
+  (before 0.170.0), `cant_limit` (this version doesn't know all that Score limits it with), `signed_out`, `other_sign_in` (with a key,
   which would cost money) or `unknown`. While it is chosen and not `ready`, `now` is null and a search ends with a sentence that says
   what to do; no other service takes over. At most two such searches run at once in the whole of Score, each for 90 seconds at most.
 - `WebSearchSetting.services` `{ tavily: { label, cost, last4, keyLost }, searxng: { label, cost, address, local }, chatgpt }`. No answer holds

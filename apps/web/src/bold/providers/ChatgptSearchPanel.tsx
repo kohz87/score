@@ -12,7 +12,7 @@ const MISSING: Record<Exclude<ChatgptSearchState, 'ready'>, ReactNode> = {
   too_old:
     'The Codex on this computer is too old to search for Score. Update it the way you installed it.',
   cant_limit:
-    'Score can’t make sure that this version of Codex only searches, so it doesn’t use it. An update of Codex or of Score may help.',
+    'This version of Codex can’t be limited to searching, so Score doesn’t use it. An update of Codex or of Score may help.',
   signed_out: <>Codex isn’t signed in. Sign in with ChatGPT under {ENGINES}.</>,
   other_sign_in: (
     <>

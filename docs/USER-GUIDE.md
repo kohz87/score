@@ -391,8 +391,9 @@ The gear opens Settings. Its sections, as listed on the left:
     the cheapest of that connection unless you choose another. One question may take up to three searches. With one such
     connection web search is on by itself.
   - *Codex (your ChatGPT plan)*: no key and no charge per search, but slower, about 20 seconds. It needs Codex 0.170 or
-    newer on this computer, signed in with ChatGPT under **Engines** on the same page. Codex gets the search words and
-    nothing else of the chat. When your plan has nothing left the search says so; no other way takes over by itself.
+    newer on this computer, signed in with ChatGPT under **Engines** on the same page. Of the chat, Codex gets
+    only the search words; it adds the date, your time zone and the path of the empty folder it works in. When your
+    plan has nothing left the search says so; no other way takes over by itself.
   - *Tavily*, with a key of your own: 1,000 free searches each month, then about 0.8 cents for each.
   - *SearXNG on your own server*, by its address: free.
 

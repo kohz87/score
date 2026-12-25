@@ -14,7 +14,7 @@ export function fakeFeatures() {
   const names =
     process.env.SCORE_CODING_FAKE_FEATURES ??
     'apps plugins remote_plugin browser_use browser_use_external computer_use in_app_browser hooks image_generation ' +
-      'skill_search goals multi_agent_v2 shell_tool sleep_tool tool_suggest unified_exec'
+      'skill_search view_image goals multi_agent multi_agent_v2 shell_tool sleep_tool tool_suggest unified_exec'
   if (names === 'fail') process.exit(2)
   for (const name of names.split(' ')) console.log(`${name.padEnd(28)}stable             true`)
   process.exit(0)
@@ -33,6 +33,17 @@ export async function fakeSearch(args, prompt) {
       })}\n`,
     )
   const how = /\[search:([a-z-]+)\]/.exec(prompt)?.[1] ?? env.SCORE_CODING_FAKE_SEARCH ?? 'answer'
+  if (how === 'strict') {
+    process.stderr.write(
+      'Error loading config.toml: unknown configuration field `zz_not_there` in -c/--config override\n',
+    )
+    await wait(50)
+    process.exit(1)
+  }
+  const router = (error) =>
+    process.stderr.write(
+      `2026-12-25T01:47:14.786519Z ERROR codex_core::tools::router: error=${error}\n`,
+    )
   const lines = readFileSync(join(here, 'codex-search.jsonl'), 'utf8').split('\n').filter(Boolean)
   const whole = `${lines.join('\n')}\n`
   if (how === 'stubborn') for (const name of ['SIGINT', 'SIGTERM']) process.on(name, () => {})
@@ -65,6 +76,19 @@ export async function fakeSearch(args, prompt) {
         item: { id: 'item_9', type: 'command_execution', command: 'ls ~', status: 'in_progress' },
       })
       await wait(60_000)
+      break
+    // As 0.170.0 did for real: no event tells of it, and the answer goes on.
+    case 'patch':
+    case 'late-patch':
+      router(
+        'apply_patch verification failed: Failed to read file to update /x/secret-looking-words',
+      )
+      if (how === 'patch') await wait(60_000)
+      process.stdout.write(`${lines.slice(5).join('\n')}\n`)
+      break
+    case 'web-failed':
+      router('web_search failed: 503 Service Unavailable')
+      process.stdout.write(`${lines.slice(5).join('\n')}\n`)
       break
     case 'hang':
     case 'stubborn':

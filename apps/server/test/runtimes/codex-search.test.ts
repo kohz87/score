@@ -11,6 +11,9 @@ import { alive } from './coding-process-helpers.ts'
 
 // RT.R3-30 with real processes: a made-up Codex, through the launcher a coding run uses. No network, no Codex.
 vi.setConfig({ testTimeout: 60_000 })
+const ALL_OFF =
+  'apps browser_use browser_use_external computer_use goals hooks image_generation in_app_browser multi_agent ' +
+  'multi_agent_v2 plugins remote_plugin shell_tool skill_search sleep_tool tool_suggest view_image'
 interface Started {
   args: string[]
   cwd: string
@@ -97,16 +100,22 @@ test('the command is the one that was tried, with everything that could act swit
   await ask('x')
   const [{ args, cwd }] = started() as [Started]
   expect(args.filter((_, index) => args[index - 1] === '--disable').sort()).toEqual(
-    (
-      'apps browser_use browser_use_external computer_use goals hooks image_generation in_app_browser multi_agent ' +
-      'multi_agent_v2 plugins remote_plugin shell_tool skill_search sleep_tool tool_suggest view_image'
-    ).split(' '),
+    ALL_OFF.split(' '),
   )
   expect(
     args.filter((arg, index) => arg !== '--disable' && args[index - 1] !== '--disable'),
   ).toEqual([
     ...['exec', '--json', '--skip-git-repo-check', '--ignore-user-config', '--ignore-rules'],
-    ...['--ephemeral', '-s', 'read-only', '-C', cwd, '-c', 'approval_policy="never"'],
+    ...[
+      '--strict-config',
+      '--ephemeral',
+      '-s',
+      'read-only',
+      '-C',
+      cwd,
+      '-c',
+      'approval_policy="never"',
+    ],
     ...['-c', 'web_search="live"', '-c', 'model_reasoning_effort="low"'],
     // The person's own AGENTS.md and skills, and helper agents, stay out.
     ...['-c', 'project_doc_max_bytes=0', '-c', 'skills.include_instructions=false'],
@@ -127,6 +136,9 @@ test.each([
   ['stderr-quota', 'quota'],
   ['broken', 'failed'],
   ['shell', 'not_only_search'],
+  ['patch', 'not_only_search'],
+  ['late-patch', 'not_only_search'],
+  ['strict', 'cant_limit'],
   ['cut', 'failed'],
   ['exit', 'failed'],
 ])(
@@ -229,11 +241,25 @@ test.each<[Record<string, string>, string]>([
   },
 )
 
+test('a search of the web that failed is no other tool: the answer stays', async () => {
+  make({ SEARCH: 'web-failed' })
+  expect((await ask('x')).problem).toBeNull()
+})
+
+test('a version that doesn’t know a setting it is limited with isn’t asked again', async () => {
+  make({ SEARCH: 'strict' })
+  expect(await search.state()).toBe('ready')
+  expect((await ask('x')).problem).toBe('cant_limit')
+  expect(await search.state()).toBe('cant_limit')
+  expect((await ask('x')).problem).toBe('cant_limit')
+  expect(started()).toHaveLength(1)
+})
+
 test('a newer version is only told the names it knows', async () => {
-  make({ CODEX_VERSION: '0.171.0', HELP: wholeHelp(), FEATURES: 'shell_tool apps something_new' })
+  make({ CODEX_VERSION: '0.171.0', HELP: wholeHelp(), FEATURES: `${ALL_OFF} something_new` })
   expect((await ask('x')).problem).toBeNull()
   const { args } = started()[0]!
-  expect(args.filter((_, index) => args[index - 1] === '--disable')).toEqual(['shell_tool', 'apps'])
+  expect(args.filter((_, index) => args[index - 1] === '--disable')).not.toContain('something_new')
 })
 
 test('while Score holds all agent work nothing is asked or started', async () => {
@@ -249,7 +275,7 @@ function wholeHelp(): string {
   const known = readFileSync(join(FAKE_CLI, '..', 'help', 'codex.txt'), 'utf8')
   writeFileSync(
     file,
-    `${known.trimEnd()}\n\n      --ephemeral\n          x\n\n      --disable <FEATURE>\n          x\n`,
+    `${known.trimEnd()}\n\n      --ephemeral\n          x\n\n      --disable <FEATURE>\n          x\n\n      --strict-config\n          x\n`,
   )
   return file
 }

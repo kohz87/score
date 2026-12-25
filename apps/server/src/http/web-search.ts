@@ -54,7 +54,7 @@ const STATE_TIMEOUT_MS = 5_000
 const MISSING: Readonly<Record<Exclude<ChatgptSearchState, 'ready'>, string>> = {
   not_installed: 'Codex isn’t installed on this computer.',
   too_old: 'This version of Codex is too old to search for Score. Update it first.',
-  cant_limit: 'Score can’t make sure that this version of Codex only searches.',
+  cant_limit: 'This version of Codex can’t be limited to searching.',
   signed_out: 'Sign in to Codex with ChatGPT first.',
   other_sign_in: 'Codex is signed in, but not with ChatGPT. Sign in with ChatGPT first.',
   unknown: 'Codex didn’t say whether it is signed in. Try again.',

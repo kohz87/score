@@ -6,7 +6,8 @@ import { spawnCli, type CliOutcome } from '../process.ts'
 import { limitsOf, searchArgs, searchPrompt, type Limits } from './launch.ts'
 import { newSearchFolder, removeSearchFolder, sweepSearchFolders } from './folders.ts'
 import { SearchPlaces } from './places.ts'
-import { problemIn, SearchReader } from './reader.ts'
+import { LogWatch } from './log-watch.ts'
+import { problemIn, refusesScoresSettings, SearchReader } from './reader.ts'
 
 export const CODEX_SEARCH_LIMITS = { atOnce: 2, maxMs: 90_000, stateMs: 60_000 }
 
@@ -28,7 +29,8 @@ interface Look {
 
 /**
  * Codex as a search of the web on the person's ChatGPT plan (RT.R3-30), for agents that Score runs itself. It is no agent: it
- * has no room, no run and no folder that stays. It is started like every coding program and gets the search words alone.
+ * has no room, no run and no folder that stays. It is started like every coding program and is told nothing of a chat but
+ * the search words.
  */
 export class CodexSearch implements ProgramSearch {
   readonly #places: SearchPlaces
@@ -39,6 +41,8 @@ export class CodexSearch implements ProgramSearch {
   readonly #driver = DRIVERS.codex
   #last: { at: number; look: Look } | null = null
   #looking: Promise<Look> | null = null
+  /** The version that didn't know a setting it is limited with. */
+  #refused: string | null = null
   /** What a version can be held to never changes. */
   #limitsOf: { version: string; limits: Limits } | null = null
 
@@ -74,6 +78,7 @@ export class CodexSearch implements ProgramSearch {
     if (version === null || state === 'not_installed' || state === 'not_supported')
       return not('not_installed')
     if (!locator.nativeCommand(this.#driver).ok) return not('cant_limit')
+    if (this.#refused === version) return not('cant_limit')
     if (this.#limitsOf?.version !== version) {
       const limits = await limitsOf(version, (args) => locator.help(this.#driver, args))
       this.#limitsOf = { version, limits }
@@ -119,6 +124,8 @@ export class CodexSearch implements ProgramSearch {
         halt.throwIfAborted()
         const answer = answerOf(outcome, reader)
         if (answer.problem !== null) this.#last = null
+        if (reader.silent && refusesScoresSettings(outcome.stderr))
+          this.#refused = this.#limitsOf?.version ?? null
         return answer
       } finally {
         await removeSearchFolder(folder)
@@ -136,6 +143,10 @@ export class CodexSearch implements ProgramSearch {
     halt: AbortSignal,
   ): Promise<{ outcome: CliOutcome; reader: SearchReader; pid: number | undefined }> {
     const reader = new SearchReader()
+    const log = new LogWatch(() => {
+      reader.refuse()
+      run.stop('user')
+    })
     const { graceMs } = this.options
     const run = (this.options.spawn ?? spawnCli)({
       file: command.file,
@@ -150,6 +161,7 @@ export class CodexSearch implements ProgramSearch {
           return []
         },
       },
+      onStderr: (piece) => log.push(piece),
       onEvent: () => Promise.resolve(),
       maxMs: this.#limits.maxMs,
       ...(graceMs === undefined ? {} : { graceMs }),
@@ -157,7 +169,9 @@ export class CodexSearch implements ProgramSearch {
     const stop = () => run.stop(this.#closed.signal.aborted ? 'shutdown' : 'user')
     halt.addEventListener('abort', stop, { once: true })
     try {
-      return { outcome: await run.done, reader, pid: run.pid }
+      const outcome = await run.done
+      log.end()
+      return { outcome, reader, pid: run.pid }
     } finally {
       halt.removeEventListener('abort', stop)
     }
