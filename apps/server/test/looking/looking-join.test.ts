@@ -120,7 +120,10 @@ test('everything is as it was after a restart', async () => {
   const joined = await ready()
   await put(joined, { look, brief: BRIEF })
   for (const title of ['One', 'Two'])
-    await joined.api('POST', '/api/tasks', { title, assignee: 'helper' })
+    // Nobody's: work that goes on changes a task, and then nothing is suggested about it any more.
+    await joined.api('POST', '/api/tasks', { title })
+  // Before the tasks that fake mode moves about by itself.
+  joined.server.db.sqlite.exec("UPDATE score_tasks SET updated_at = '2099-01-01T00:00:00.000Z' WHERE title IN ('One', 'Two')") // prettier-ignore
   await joined.api('POST', '/api/fake/looking', { what: 'look' })
   await joined.api('POST', '/api/fake/looking', { what: 'brief' })
   const before = await main(joined)
@@ -128,14 +131,17 @@ test('everything is as it was after a restart', async () => {
   await stop(joined)
   const again = await start(joined.home)
   const after = await main(again)
-  expect({ ...after, look: { ...after.look } }).toMatchObject({
+  // Fake mode makes its own tasks anew at each start, so those changed.
+  const mine = ({ suggestions }: HomeLooking) => suggestions.filter(({ source: { label } }) => ['One', 'Two'].includes(label)) // prettier-ignore
+  expect(mine(before)).toHaveLength(2)
+  expect({ ...after, suggestions: mine(after) }).toMatchObject({
     ...{ look: before.look, brief: before.brief, lookedAt: before.lookedAt },
-    suggestions: before.suggestions,
+    suggestions: mine(before),
     today: { day: before.today!.day, at: before.today!.at },
   })
   expect(after.usedToday).toBeGreaterThanOrEqual(before.usedToday)
   // A press through the route, and what it says is there.
-  const one = after.suggestions.find(({ action }) => action?.do === 'task')!
+  const one = mine(after).find(({ action }) => action?.do === 'task')!
   const { link: at } = await again.api<{ link: string }>('POST', `/api/home/suggestions/${one.id}`, { do: 'go', seen: one.digest }) // prettier-ignore
   expect(at).toBe('/b/tasks')
   expect(await code(again.request('POST', `/api/home/suggestions/${one.id}`, { do: 'go' }))).toBe('gone') // prettier-ignore

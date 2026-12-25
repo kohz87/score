@@ -17,8 +17,8 @@ const HOUR = 3_600_000
 test('U5-1af: equal asks are one line; the lines and "more" together count every ask, and only what still waits', async () => {
   await fc.assert(
     fc.asyncProperty(
-      fc.array(fc.tuple(fc.nat(11), fc.boolean()), {
-        ...{ minLength: 1, maxLength: 25, size: 'max' as const },
+      fc.array(fc.tuple(fc.nat(80), fc.boolean()), {
+        ...{ minLength: 1, maxLength: 90, size: 'max' as const },
       }),
       async (asks) => {
         const w = await lookingWorld(undefined, { at: '2026-12-23T07:00:00.000Z' })
@@ -35,7 +35,7 @@ test('U5-1af: equal asks are one line; the lines and "more" together count every
         const seen = () => briefToday(w.sqlite, lookingOfMain(w.sqlite)!, w.now())!
         const before = seen()
         const kinds = new Set(all.map(({ title }) => title)).size
-        expect(before.waits).toHaveLength(Math.min(8, kinds))
+        expect(before.waits).toHaveLength(Math.min(50, kinds))
         expect(new Set(before.waits.map(({ text }) => text)).size).toBe(before.waits.length)
         const sum = before.waits.reduce((n, { count }) => n + count, before.more.waits)
         expect(sum).toBe(all.length)

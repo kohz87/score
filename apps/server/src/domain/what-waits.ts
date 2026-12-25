@@ -13,10 +13,14 @@ const RowSchema = z.object({
   room_id: z.string().nullable(),
   job_id: z.string().nullable(),
   mine: z.number(),
-  what: z.enum(['approval', 'question', 'pause', 'code', 'blocked', 'done']),
+  what: z.enum(['approval', 'question', 'pause', 'code', 'gate', 'stopped', 'blocked', 'done']),
   title: z.string().nullable(),
 })
 export type WaitingRow = z.infer<typeof RowSchema>
+
+/** What a run is called. */
+const RUN =
+  '(SELECT COALESCE(max(w.workflow_name), o.title) FROM wf_runs w WHERE w.orchestration_id = o.id)'
 
 /**
  * `?1`: since when. `mine`, as SQL: whether it waits in a chain that the reader began, of a turn `t` (NULL without one) and of
@@ -38,6 +42,16 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
   UNION ALL
   SELECT id, 'code:' || id, NULL, 'code', NULL, NULL, NULL, 0 FROM code_asks WHERE state = 'open' AND created_at >= ?1
   UNION ALL
+  SELECT g.orchestration_id || ':' || g.id, 'gate:' || g.orchestration_id || ':' || g.id, NULL, 'gate', ${RUN},
+    o.room_id, NULL, 0
+  FROM orchestrations o JOIN (SELECT orchestration_id, 'step:' || id AS id, created_at FROM orc_gates WHERE status = 'open'
+    UNION ALL SELECT orchestration_id, 'node:' || id, created_at FROM wf_gates WHERE status = 'open') g
+    ON g.orchestration_id = o.id
+  WHERE o.status IN ('running', 'paused', 'stopping', 'finishing') AND g.created_at >= ?1
+  UNION ALL
+  SELECT o.id, 'stopped:' || o.id || ':' || o.pause_reason, NULL, 'stopped', ${RUN}, o.room_id, NULL, 0
+  FROM orchestrations o WHERE o.status = 'paused' AND o.pause_reason != 'person' AND o.updated_at >= ?1
+  UNION ALL
   SELECT id, status || ':' || id || ':' || coalesce(completed_at, revision), assignee, status,
     CASE status WHEN 'done' THEN title END, room_id, NULL, 0
   FROM score_tasks WHERE status IN ('blocked', 'done') AND updated_at >= ?1`
@@ -47,6 +61,8 @@ const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   question: (who) => `${who} asks you something`,
   pause: (who) => `${who} is paused and waits for you`,
   code: () => 'Code waits for your approval',
+  gate: () => 'A workflow waits for your approval',
+  stopped: () => 'A workflow is paused and waits for you',
   blocked: (who) => `A task of ${who} waits for you`,
   done: (who) => `${who} is done with a task`,
 }
@@ -54,7 +70,7 @@ const SAID: Record<WaitingRow['what'], (who: string) => string> = {
 export const lineOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
   const chat = row.room_id === null ? '' : ` in ${chatName(sqlite, row.room_id)}`
   // Only of one that is done, which the person asked to hear of.
-  const title = row.title === null ? '' : `: ${row.title}`
+  const title = row.what === 'done' && row.title !== null ? `: ${row.title}` : ''
   return redact(`${SAID[row.what](nameOf(sqlite, row.agent_id))}${chat}${title}.`).slice(0, 1000)
 }
 

@@ -18,7 +18,7 @@ const op = fc.oneof(
   { weight: 5, arbitrary: fc.record({ do: fc.constant('look' as const), of: fc.array(fc.nat({ max: 7 }), { maxLength: 8 }), words: fc.string({ maxLength: 20 }) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('not now' as const), n: fc.nat({ max: 4 }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('done' as const), n: fc.nat({ max: 4 }) }) },
-  { weight: 2, arbitrary: fc.record({ do: fc.constant('change' as const), n: fc.nat({ max: 7 }) }) },
+  { weight: 1, arbitrary: fc.record({ do: fc.constant('change' as const), n: fc.nat({ max: 7 }) }) },
   { weight: 2, arbitrary: fc.record({ do: fc.constant('time' as const), hours: fc.integer({ min: 1, max: 50 }) }) },
   { weight: 1, arbitrary: fc.record({ do: fc.constant('gone' as const), n: fc.nat({ max: 7 }) }) },
   { weight: 1, arbitrary: fc.constant({ do: 'restart' as const }) },
@@ -69,6 +69,9 @@ test('five at most, one source once, put away stays away until it changes, three
         } else if (one.do === 'change') {
           rename(w, tasks[one.n]!, (n += 1))
           versions.set(tasks[one.n]!, n)
+          // What was suggested about it was about another state of it.
+          const had = model.get(tasks[one.n]!)
+          if (had) had.open = false
         } else if (one.do === 'time') w.time += one.hours * HOUR
         else if (one.do === 'gone') {
           if (gone.has(tasks[one.n]!)) continue

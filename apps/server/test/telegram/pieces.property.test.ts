@@ -1,6 +1,6 @@
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { pieces } from '../../src/telegram/split.ts'
+import { asWritten, pieces } from '../../src/telegram/split.ts'
 
 // RT.U5-2, 4: what is cut stays whole letters and whole links, and nothing of it is lost.
 
@@ -53,4 +53,44 @@ test('no letter and no link is broken', () => {
     }),
     { numRuns: 3000 },
   )
+})
+
+// U5-1au: a title of a task or a meeting may be a stranger's, and what a phone makes of it can't be pressed.
+const pressed = fc.constantFrom('https://evil.example/x', 'evil.example', 'mei@example.com', '@somebody', '/start', '#tag', '+49 170 1234567', 'tg://resolve?x', '10.0.0.1', 'a.b', '$ABC') // prettier-ignore
+const plain = fc.constantFrom(
+  'Call',
+  'Mei',
+  '09:30',
+  '•',
+  '(3 times)',
+  'and',
+  '12',
+  'more.',
+  'Tan’s',
+  '50%',
+)
+test('U5-1au: whatever Telegram would make into a link, a name or a command is marked as written', () => {
+  fc.assert(
+    fc.property(
+      fc.array(fc.tuple(fc.oneof(plain, pressed), fc.constantFrom(' ', '\n')), { maxLength: 150 }),
+      (all) => {
+        const said = all.flat().join('')
+        const marks = asWritten(said)
+        expect(marks.length).toBeLessThanOrEqual(100)
+        const covered = (from: number, to: number) =>
+          marks.some(({ type, offset, length }) => type === 'code' && offset <= from && offset + length >= to) // prettier-ignore
+        let at = 0
+        for (const [one, space] of all) {
+          if (/[@#$/+]\S|[a-z]\.[a-z]|\d\.\d/.test(one)) expect(covered(at, at + one.length), one).toBe(true) // prettier-ignore
+          at += one.length + space.length
+        }
+        for (const { offset, length } of marks) expect(offset + length).toBeLessThanOrEqual(said.length) // prettier-ignore
+      },
+    ),
+    { numRuns: 1000 },
+  )
+  // Telegram leaves out what comes after a hundred marks.
+  const many = 'evil.example • '.repeat(150)
+  expect(asWritten(many)).toEqual([{ type: 'code', offset: 0, length: many.length }])
+  expect(asWritten('Waits for you\n• “Call Mei” is blocked and waits for you. (3 times)\n• 09:30 Call')).toEqual([]) // prettier-ignore
 })

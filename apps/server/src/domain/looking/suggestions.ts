@@ -21,7 +21,7 @@ import { chatName } from '../plain-names.ts'
 import { rulesFor } from '../main-agent/rules.ts'
 import { takesWork } from '../main-agent/team-text.ts'
 import { changed, jsonIn } from './pieces.ts'
-import { findSource, NamedSourceSchema, sourceIsThere } from './sources.ts'
+import { findSource, NamedSourceSchema, sourceNow } from './sources.ts'
 
 // What comes out of looking around: a short list in a form that Score checks. A model's words are shown to a person and nothing
 // else; what a press does is one of four things, with a text that was stored before anybody saw it. The only SQL that writes
@@ -102,10 +102,12 @@ const RowSchema = z.object({
     .transform((text) => (text === null ? null : SuggestedActionSchema.parse(JSON.parse(text)))),
   outside: z.literal([0, 1]).transform((value) => value === 1),
   state: z.enum(['open', 'done', 'not_now', 'over']),
+  /** While it is open: the note that a press began to write. */
+  link: z.string().nullable(),
 })
 export type SuggestionRow = z.infer<typeof RowSchema>
 
-/** Ends what is older than its days, what lost its source, and what another main agent suggested. */
+/** Ends what is older than its days, what lost its source, what isn't as it was when it was read, and what another main agent suggested. */
 export function endOld(sqlite: DatabaseSync, agentId: string, now: string): number {
   // The clock was ahead when it was stored: its days begin now.
   sqlite.prepare("UPDATE home_suggestions SET at = ?1 WHERE state = 'open' AND at > ?1").run(now)
@@ -120,7 +122,9 @@ const counts = (sqlite: DatabaseSync, row: SuggestionRow, agentId: string, now: 
   row.state === 'open' &&
   row.agent_id === agentId &&
   Date.parse(now) - Date.parse(row.at) < SUGGESTION_DAYS * DAY_MS &&
-  sourceIsThere(sqlite, { kind: row.source.kind, key: row.source_key })
+  stateOf(sqlite, row) === 'same'
+const stateOf = (sqlite: DatabaseSync, { source, source_key: key, pieces }: SuggestionRow) =>
+  sourceNow(sqlite, { kind: source.kind, key, pieces })
 
 export const openSuggestions = (
   sqlite: DatabaseSync,
@@ -169,12 +173,14 @@ export function storeSuggestions(
     agentId: string
     text: string
     reads: readonly LookRead[]
-    given: ReadonlySet<string>
+    given: ReadonlyMap<string, string>
     outside: boolean
   },
   now: string,
 ): number {
   const { data: reply } = z.object({ suggestions: z.array(z.unknown()) }).safeParse(jsonIn(text))
+  // One that isn’t as it was makes room for the same source as it is now.
+  endOld(sqlite, agentId, now)
   let room = SUGGESTIONS_MOST - openSuggestions(sqlite, agentId, now).length
   let stored = 0
   for (const one of reply?.suggestions.slice(0, 20) ?? []) {
@@ -201,6 +207,12 @@ export function storeSuggestions(
   return stored
 }
 
+/** Before a note is written: a second press after a crash finds it by that name. */
+export const beginNote = (sqlite: DatabaseSync, id: string, path: string | null): void =>
+  void sqlite
+    .prepare("UPDATE home_suggestions SET link = ? WHERE id = ? AND state = 'open'")
+    .run(path, id)
+
 export function endSuggestion(
   sqlite: DatabaseSync,
   id: string,
@@ -216,10 +228,16 @@ export function endSuggestion(
 }
 
 const GONE = 'This suggestion isn’t there any more.'
+const CHANGED = 'This has changed since. Look again.'
 /** For a press, in its transaction: everything that has to be so for it to do anything. */
 export function needOpen(sqlite: DatabaseSync, agentId: string | null, id: string, now: string) {
-  const row = agentId === null ? undefined : openSuggestions(sqlite, agentId, now).find((one) => one.id === id) // prettier-ignore
-  if (!row) throw new HttpError(409, 'gone', GONE)
+  const found = sqlite.prepare('SELECT * FROM home_suggestions WHERE id = ?').get(id)
+  const row = found === undefined ? null : RowSchema.parse(found)
+  if (!row || row.agent_id !== agentId) throw new HttpError(409, 'gone', GONE)
+  // It may have been closed for that just now, while the page still showed it.
+  if ((row.state === 'open' || row.state === 'over') && stateOf(sqlite, row) === 'changed')
+    throw new HttpError(409, 'changed', CHANGED)
+  if (!counts(sqlite, row, agentId, now)) throw new HttpError(409, 'gone', GONE)
   return row
 }
 /** The action, once the person has seen what has to be seen. `seen`: the digest of the text the page showed whole. */

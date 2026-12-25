@@ -6,11 +6,12 @@ import { assertTakesTasks } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import type { postMessage } from '../../http/rooms/post-message.ts'
 import type { Ingest } from '../../hub/ingest.ts'
+import { etagOf, hashContent } from '../../knowledge/note.ts'
 import type { KnowledgeVault } from '../../knowledge/vault.ts'
 import { markStrangers, type StrangerWords } from '../connector-sign-in/strangers.ts'
 import { homeChanged, mainAgent } from '../main-agent/main.ts'
 import { createTask } from '../score-tasks/store.ts'
-import { endSuggestion, needAction, needOpen } from './suggestions.ts'
+import { beginNote, endSuggestion, needAction, needOpen } from './suggestions.ts'
 
 // What a press on a suggestion does (RT.U5-1, step C): what the button says, with the text that was stored, once. It is the
 // person's own act. Words from outside stay marked where it lands, so nobody there takes them for the person's.
@@ -33,7 +34,7 @@ export function createPresses({ db, ingest, post, vault, clock }: PressDeps) {
   /** Read again in each write: anything may have ended meanwhile. */
   const need = (sqlite: DatabaseSync, id: string, seen: string | undefined, now: string) => {
     const row = needOpen(sqlite, me(sqlite), id, now)
-    return { action: needAction(sqlite, row, seen), outside: row.outside }
+    return { action: needAction(sqlite, row, seen), outside: row.outside, begun: row.link }
   }
   const mark = (sqlite: DatabaseSync, outside: boolean, into: StrangerWords) => {
     if (outside) markStrangers(sqlite, into)
@@ -80,29 +81,46 @@ export function createPresses({ db, ingest, post, vault, clock }: PressDeps) {
     const { path: first, text } = wanted.action
     const there = (path: string) =>
       db.sqlite.prepare('SELECT 1 FROM knowledge_notes WHERE path = ?').get(path) !== undefined
-    for (let n = 1; n <= NAMES_MOST; n += 1) {
-      const path = n === 1 ? first : first.replace(/\.md$/, ` ${n}.md`)
-      if (there(path)) continue
-      // Before the note is there, so that nobody can read it without the mark.
-      db.tx((sqlite) => mark(sqlite, wanted.outside, { kind: 'note', id: path }))
-      try {
-        await vault.writeNote(path, { body: text, etag: null }, 'you', false, () =>
-          db.read((sqlite) => need(sqlite, id, seen, new Date(clock()).toISOString())),
-        )
-      } catch (error) {
-        if (!there(path))
-          db.tx((sqlite) =>
-            sqlite.prepare("DELETE FROM outside_words WHERE kind = 'note' AND id = ?").run(path),
-          )
-        if (error instanceof HttpError && error.code === 'exists') continue
-        throw error
-      }
+    const still = () => db.read((sqlite) => need(sqlite, id, seen, new Date(clock()).toISOString()))
+    const end = async (path: string) => {
       const link = `/b/knowledge?note=${encodeURIComponent(path)}`
       await write((sqlite, now) => {
+        mark(sqlite, wanted.outside, { kind: 'note', id: path })
         endSuggestion(sqlite, id, 'done', link, now)
         return [homeChanged(sqlite)]
       })
       return link
+    }
+    // An earlier press was cut off after it wrote: with that very text under that name it is the same note.
+    if (wanted.begun !== null) {
+      try {
+        await vault.writeNote(wanted.begun, { body: text, etag: etagOf(hashContent(text)) }, 'you', false, still) // prettier-ignore
+        return await end(wanted.begun)
+      } catch (error) {
+        if (!(error instanceof HttpError) || error.code !== 'precondition_failed') throw error
+      }
+    }
+    for (let n = 1; n <= NAMES_MOST; n += 1) {
+      const path = n === 1 ? first : first.replace(/\.md$/, ` ${n}.md`)
+      if (there(path)) continue
+      // Before the note is there, so that nobody can read it without the mark.
+      db.tx((sqlite) => {
+        mark(sqlite, wanted.outside, { kind: 'note', id: path })
+        beginNote(sqlite, id, path)
+      })
+      try {
+        await vault.writeNote(path, { body: text, etag: null }, 'you', false, still)
+      } catch (error) {
+        // Refused before anything was written. After any other error the file may be there.
+        if (error instanceof HttpError && !there(path))
+          db.tx((sqlite) => {
+            sqlite.prepare("DELETE FROM outside_words WHERE kind = 'note' AND id = ?").run(path)
+            beginNote(sqlite, id, null)
+          })
+        if (error instanceof HttpError && error.code === 'exists') continue
+        throw error
+      }
+      return end(path)
     }
     throw new HttpError(409, 'exists', 'There are many notes with that name. Move some first.')
   }

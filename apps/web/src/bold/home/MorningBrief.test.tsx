@@ -10,7 +10,7 @@ const line = (id: string, text: string, link: string | null = '/b/tasks') => ({
 })
 const full = () =>
   brief({
-    opening: 'A calm day.',
+    opening: 'Have a look at the notes.',
     waits: [line('w1', 'builder asks to run a command'), { ...line('w2', 'Old ask'), over: true }],
     failed: [line('f1', 'The nightly copy failed')],
     done: [line('d1', 'Release notes')],
@@ -32,10 +32,10 @@ test('U5-1ai: one message with its parts in order, a line for what is missing, a
   const block = await screen.findByRole('region', { name: 'Good morning' })
   expect(block.getAttribute('data-protected')).toBe('block')
   expect(names(block)).toEqual([
-    ...['Good morning', 'Needs you', 'Went wrong', 'Suggestions', 'Today'],
+    ...['Good morning', 'Needs you', 'Suggestions', 'Went wrong', 'Today'],
     'Done since yesterday',
   ])
-  expect(block.textContent).toContain('A calm day.')
+  expect(block.textContent).toContain('Have a look at the notes.')
   expect(block.textContent).toContain('and 3 more')
   expect(block.textContent).toContain('Your calendar couldn’t be read.')
   expect(
@@ -43,7 +43,8 @@ test('U5-1ai: one message with its parts in order, a line for what is missing, a
       .getByRole('link', { name: /^Open: builder asks/ })
       .getAttribute('href'),
   ).toBe('/b/tasks')
-  // What waits no longer has nothing to open.
+  // What waits no longer has nothing to open, and nobody claims that it was done: it may have expired.
+  expect(within(block).getByText('Old ask').textContent).toBe('Old askNot waiting any more')
   expect(within(block).queryByRole('link', { name: /Old ask/ })).toBeNull()
   const call = within(block).getByRole('link', { name: 'Team call' })
   expect(call.getAttribute('rel')).toBe('noopener noreferrer')
@@ -69,7 +70,9 @@ test('U5-1ai: nothing to say is one line, without empty headings; yesterday’s 
   openApp('/b/home')
   const block = await screen.findByRole('region', { name: 'Good morning' })
   expect(names(block)).toEqual(['Good morning'])
-  expect(block.textContent).toContain('Nothing waits for you, and nothing is due today.')
+  expect(block.textContent).toContain(
+    'Nothing waits for you, nothing went wrong, nothing new is done, and nothing is due today.',
+  )
   cleanup()
   lookServer.main = looking({ today: brief({ day: '2020-01-01' }) })
   openApp('/b/home')

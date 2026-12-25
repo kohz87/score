@@ -10,6 +10,7 @@ import { createPriceStore } from '../prices/store.ts'
 import { getScoreAgent } from '../score-agents/store.ts'
 import type { SearchModels } from '../web-search/models.ts'
 import { ownRight } from '../../runtimes/score/tools/own-tools.ts'
+import { connectorReads } from '../../runtimes/score/looking/connector-reads.ts'
 import { MOST_OUTPUT } from '../../runtimes/score/looking/run.ts'
 
 // What can be chosen for looking around: models whose price Score knows, and what the main agent may read.
@@ -27,7 +28,7 @@ export const firstCallUsd = ({ priceCall }: Prices, model: LookModel): number | 
 export function sourcesFor(sqlite: DatabaseSync, agentId: string): HomeLookingChoices['sources'] {
   const servers = new Set(
     mcpToolsFor(sqlite, agentId)
-      .filter((tool) => mcpLevel(sqlite, agentId, tool) === 'run')
+      .filter((tool) => mcpLevel(sqlite, agentId, tool) === 'run' && connectorReads(sqlite, tool))
       .map(({ serverId }) => serverId),
   )
   const own = ownRight(sqlite, agentId, 'knowledge.search') === 'allowed'

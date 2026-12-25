@@ -121,7 +121,7 @@ export function createLooking(deps: LookingDeps): LookingRunner {
   const lookAround = (main: Looking) => {
     const { model, sources } = main.look
     if (model === null) return
-    let given: string[] = []
+    let given: ReadonlyMap<string, string> = new Map()
     go(
       turn(main, 'look', {
         ...{ model, sources, system: db.read((sqlite) => lookSystem(sqlite, main.agentId)) },
@@ -135,7 +135,7 @@ export function createLooking(deps: LookingDeps): LookingRunner {
         ended(sqlite, { jobId, text, reads }, now) {
           const outside = outsideReached(sqlite, { jobId })
           const { agentId } = main
-          storeSuggestions(sqlite, { agentId, text, reads, given: new Set(given), outside }, now)
+          storeSuggestions(sqlite, { agentId, text, reads, given, outside }, now)
         },
       }),
     )
@@ -181,7 +181,7 @@ export function createLooking(deps: LookingDeps): LookingRunner {
       ...{ model, system: OPENING_SYSTEM, sources: [] },
       begun: () => input,
       ended(sqlite, { text }) {
-        const said = openingOf(text, input)
+        const said = openingOf(text)
         if (said !== null) setOpening(sqlite, main.agentId, day, said)
       },
     })

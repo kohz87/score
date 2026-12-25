@@ -3,10 +3,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { LookRead } from '../../runtimes/score/looking/run.ts'
 import { canonicalJson, sha256 } from '../../runtimes/score/tools/digest.ts'
-import { GOOGLE_CONNECTORS } from '../connector-sign-in/google.ts'
 import { mcpServerRow } from '../mcp-servers/store.ts'
 import { chatName } from '../plain-names.ts'
-import { names, pieceOf, type Pieces } from './pieces.ts'
+import { givenLink, mailLink } from './links.ts'
+import { changed, names, pieceOf, type Pieces } from './pieces.ts'
 
 // Where a suggestion comes from. The model only names it: that it was read in this very turn, what it is called, where it opens
 // and whether it changed are looked up here. What can't be found that way is no source, and then there is no suggestion.
@@ -40,6 +40,8 @@ const NOW: Readonly<Record<'task' | 'note' | 'room' | 'board' | 'app', string>> 
 const inScore = (sqlite: DatabaseSync, kind: keyof typeof NOW, id: string): Row =>
   sqlite.prepare(NOW[kind]).get(id)
 
+const piecesOf = (row: NonNullable<Row>): Pieces => ({ now: sha256(String(row['version'])) })
+
 const opened = (path: string, id: string) => `/b/${path}${encodeURIComponent(id)}`
 function linkOf(kind: keyof typeof NOW, id: string, row: NonNullable<Row>): string {
   switch (kind) {
@@ -65,26 +67,12 @@ const SHOWN_BY: Readonly<Record<keyof typeof NOW, readonly string[]>> = {
   app: ['apps.list', 'apps.read'],
 }
 
-/** An address the server gave itself, and nothing that only looks like one. */
-function linkIn(link: string | null | undefined, reads: readonly LookRead[]): string | null {
-  if (!link || !URL.canParse(link)) return null
-  const url = new URL(link)
-  if (url.protocol !== 'https:' || url.username || url.password) return null
-  return reads.some(({ text }) => text.includes(link)) ? link : null
-}
-
-/** Gmail's own server gives a conversation's id and no address for it. */
-const mailLink = (server: string, id: string): string | null =>
-  new URL(server).host === new URL(GOOGLE_CONNECTORS.gmail.url).host && /^[0-9a-f]{12,20}$/.test(id)
-    ? `https://mail.google.com/mail/#all/${id}`
-    : null
-
-/** `given`: tasks that Score told about itself, before the first call. */
+/** `given`: tasks that Score told about itself, before the first call, and their versions then. */
 export function findSource(
   sqlite: DatabaseSync,
   source: NamedSource,
   reads: readonly LookRead[],
-  given: ReadonlySet<string>,
+  given: ReadonlyMap<string, string>,
 ): FoundSource | null {
   const { kind, id } = source
   const good = reads.filter(({ ok }) => ok)
@@ -103,7 +91,13 @@ export function findSource(
     if (!source.server || Object.keys(pieces).length === 0) return null
     const server = mcpServerRow(sqlite, source.server)
     if (!server) return null
-    const link = linkIn(source.link, mine) ?? mailLink(server.url, id)
+    const link =
+      givenLink(
+        server.url,
+        source.link,
+        id,
+        mine.map(({ text }) => text),
+      ) ?? mailLink(server.url, id)
     return { kind, id, label: server.label, link, key: `mcp:${source.server}:${id}`, pieces }
   }
   if (kind === 'file') {
@@ -129,26 +123,33 @@ export function findSource(
         checked.tool === 'own' && SHOWN_BY[kind].includes(checked.name) && names(text, id),
     )
   const row = told ? inScore(sqlite, kind, id) : undefined
-  if (!row) return null
+  // It changed under the reader's eyes: what is suggested may not hold any more.
+  if (!row || (kind === 'task' && (given.get(id) ?? String(row['version'])) !== String(row['version']))) return null // prettier-ignore
   return {
     ...{ kind, id, key: `${kind}:${id}`, link: linkOf(kind, id, row) },
     label: kind === 'room' ? chatName(sqlite, id) : String(row['label']),
-    pieces: { now: sha256(String(row['version'])) },
+    pieces: piecesOf(row),
   }
 }
 
-/** Whether what a suggestion was about can still be found. Files and connectors aren't asked: that takes a turn. */
-export function sourceIsThere(
+/**
+ * How what a suggestion was about stands now. `changed`: it isn't as it was when it was read. Files and connectors aren't asked:
+ * that takes a turn.
+ */
+export function sourceNow(
   sqlite: DatabaseSync,
-  { kind, key }: Pick<FoundSource, 'kind' | 'key'>,
-): boolean {
-  if (kind === 'file') return true
+  { kind, key, pieces }: Pick<FoundSource, 'kind' | 'key' | 'pieces'>,
+): 'same' | 'changed' | 'gone' {
+  if (kind === 'file') return 'same'
   const rest = key.slice(key.indexOf(':') + 1)
-  if (kind !== 'connector') return inScore(sqlite, kind, rest) !== undefined
+  if (kind !== 'connector') {
+    const row = inScore(sqlite, kind, rest)
+    return row ? (changed(pieces, piecesOf(row)) ? 'changed' : 'same') : 'gone'
+  }
   const row = sqlite
     .prepare(
       "SELECT 1 FROM mcp_servers WHERE removed_at IS NULL AND substr(?, 1, length(id) + 1) = id || ':'",
     )
     .get(rest)
-  return row !== undefined
+  return row === undefined ? 'gone' : 'same'
 }

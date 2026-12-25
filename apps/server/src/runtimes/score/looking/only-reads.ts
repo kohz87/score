@@ -6,6 +6,7 @@ import { sortCall } from '../actions/kinds.ts'
 import type { ToolFacts } from '../tool-specs.ts'
 import type { GateDecision } from '../tools/gate-rules.ts'
 import type { CheckedCall, Place } from '../tools/types.ts'
+import { carriesAddress, connectorReads } from './connector-reads.ts'
 
 // What a turn that nobody watches may do: read, and nothing else (RT.U5-1, step C). The gate asks this at every call, from the
 // database, so it holds whatever the model was offered and whatever words it read. The same answer decides what is offered.
@@ -50,7 +51,10 @@ export function whileLooking(
   if (!look) return null
   const source = sourceOf(checked)
   const kinds = kindsOf()
-  const reads = kinds.length > 0 && kinds.every((kind) => kind === 'read')
+  const reads =
+    kinds.length > 0 &&
+    kinds.every((kind) => kind === 'read') &&
+    (checked.tool !== 'mcp' || (connectorReads(sqlite, checked) && !carriesAddress(checked.args)))
   // Whatever would ask counts as not there: nobody is here to answer.
   return decision.do === 'run' && reads && source !== null && sourcesNow(sqlite, look).has(source)
     ? decision
@@ -73,6 +77,7 @@ export function readingFacts(
     mcp: facts.mcp.filter(({ serverId, name, address, toolDigest }) => {
       const call = { tool: 'mcp', serverId, name, address, toolDigest, args: {} } as const
       if (!sources.has(`mcp:${serverId}`) || mcpLevel(sqlite, agentId, call) !== 'run') return false
+      if (!connectorReads(sqlite, call)) return false
       const says = { saysReadOnly: saysReadOnly(sqlite, call), outside: true }
       const { kinds } = sortCall(call, place, says)
       return kinds.length > 0 && kinds.every((kind) => kind === 'read')

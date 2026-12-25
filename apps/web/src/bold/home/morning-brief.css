@@ -1,3 +1,14 @@
+/* The room under the bar at the top: 24px, and 16px on a phone. The chat begins with it, and whatever is scrolled there keeps it. */
+@media (min-width: 601px) {
+  [data-ui='bold'] .bold-home {
+    --col-top: var(--s5);
+  }
+}
+
+[data-ui='bold'] :is(.bold-brief, .bold-brief-part) {
+  scroll-margin-top: var(--col-top);
+}
+
 /* RT.U5-1, step C: the morning brief and the suggestions on Home (prototype: home.js, .hbrief, .bsec, .hrow, .htwo). */
 [data-ui='bold'] .bold-brief {
   box-sizing: border-box;
@@ -110,6 +121,15 @@
   text-underline-offset: 2px;
 }
 
+/* Its words stand in line with those of the rows. */
+[data-ui='bold'] .bold-brief-more {
+  margin: var(--s1) 0 0 34px;
+}
+
+[data-ui='bold'] .bold-brief-left {
+  padding: var(--s1) 0 0 34px;
+}
+
 [data-ui='bold'] .bold-brief-over {
   color: var(--muted);
 }
@@ -189,7 +209,7 @@
 [data-ui='bold'] .bold-brief-done {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
   padding: 6px 0;
   font-size: 14px;
 }
@@ -234,13 +254,25 @@
 
   [data-ui='bold'] .bold-brief-do {
     flex-basis: 100%;
+    flex-wrap: nowrap;
+    align-items: center;
     padding-left: 34px;
+  }
+
+  [data-ui='bold'] .bold-brief-do > .btn {
+    min-width: 0;
+    white-space: normal;
   }
 }
 
 @media (pointer: coarse), (max-width: 600px) {
   [data-ui='bold'] .bold-brief .btn {
     min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-brief .icon-btn {
+    width: 44px;
+    height: 44px;
   }
 
   [data-ui='bold'] .bold-brief :is(.bold-brief-link, .bold-home-open) {

@@ -96,9 +96,14 @@ async function looks(page: Page) {
     ...{ usedToday: 0.12, lookedAt: now.toISOString(), running: false },
     ...{ problem: null, limitReached: false, telegramLinked: true },
     today: {
-      ...{ day, at: now.toISOString(), timezone: HERE, opening: 'A calm day.' },
+      ...{ day, at: now.toISOString(), timezone: HERE, opening: 'Have a look at Mail.' },
       since: new Date(now.getTime() - 86_400_000).toISOString(),
-      waits: [line('w1', 'builder waits for your approval in Release.', 3)],
+      waits: [
+        line('w1', 'builder waits for your approval in Release.', 3),
+        ...['Queue', 'Search', 'Upgrade', 'Notes'].map((chat) =>
+          line(chat, `builder asks something in ${chat}.`),
+        ),
+      ],
       failed: [line('f1', 'Nightly copy: it didn’t run')],
       done: [line('d1', 'Wrote the release notes for 2.4'), line('d2', 'Queue examples')],
       today: [
@@ -106,6 +111,7 @@ async function looks(page: Page) {
         { time: null, text: 'Pay the invoice', link: '/b/tasks', minutes: null, meeting: false },
       ],
       ...{ more: { waits: 2, failed: 0, done: 0, today: 0 }, missing: ['Couldn’t read Mail.'] },
+      unread: [],
     },
     suggestions: [
       suggestion('s1', { do: 'give', agentId: 'builder', title: 'Answer', text: 'Yes.' }, true),

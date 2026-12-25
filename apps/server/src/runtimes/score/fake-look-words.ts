@@ -11,10 +11,12 @@ const LOOKED = /^- (\S+) · (.*?) · (?:\S+) · (?:\S+) · changed /gm
 
 /** Null unless nobody watches this turn. */
 export function lookReply(input: string, request: ModelRequest): FakeToolReply | null {
-  if (request.system === OPENING_SYSTEM) {
-    const waits = /^Waiting for the person: (\d+)$/m.exec(input)?.[1]
-    return { say: waits === '1' ? '1 thing waits for you.' : `${waits} things wait for you.` }
-  }
+  if (request.system === OPENING_SYSTEM)
+    return {
+      say: input.includes('waits for the person')
+        ? 'Something waits for you. Have a look at it.'
+        : 'Have a look at what is new.',
+    }
   if (!request.system.includes(NOBODY_HERE)) return null
   const list = modelName('tasks.list')
   if (resultsOf(request).length === 0 && request.tools.some(({ name }) => name === list))

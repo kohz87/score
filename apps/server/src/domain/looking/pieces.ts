@@ -18,9 +18,12 @@ export function names(text: string, id: string): boolean {
 
 /** Null: there is no JSON in it. Tools put a line or two of their own around it. */
 export function jsonIn(text: string): unknown {
-  for (const [open, close] of ['{}', '[]']) {
-    const [from, to] = [text.indexOf(open!), text.lastIndexOf(close!)]
-    if (from < 0 || to < from) continue
+  // Whichever begins first is the whole: a list of one thing isn't that thing.
+  const found = ['{}', '[]']
+    .map(([open, close]) => [text.indexOf(open!), text.lastIndexOf(close!)] as const)
+    .filter(([from, to]) => from >= 0 && to > from)
+    .sort(([a], [b]) => a - b)
+  for (const [from, to] of found) {
     try {
       return JSON.parse(text.slice(from, to + 1)) as unknown
     } catch {
@@ -31,7 +34,7 @@ export function jsonIn(text: string): unknown {
 }
 
 /** The smallest object that has the id as a value of its own. */
-function objectOf(value: unknown, id: string): object | null {
+export function objectOf(value: unknown, id: string): object | null {
   if (typeof value !== 'object' || value === null) return null
   const inside = Object.values(value) as unknown[]
   for (const one of inside) {

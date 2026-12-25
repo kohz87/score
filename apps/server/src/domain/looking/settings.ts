@@ -133,11 +133,7 @@ export function switchOffLooking(sqlite: DatabaseSync, now: string): void {
 }
 
 /** For an agent that is removed: nobody who gets its id later begins with what was set for it. */
-export function removeLooking(sqlite: DatabaseSync, agentId: string, now: string): void {
-  sqlite.prepare('DELETE FROM home_looking WHERE agent_id = ?').run(agentId)
-  sqlite
-    .prepare(
-      "UPDATE home_suggestions SET state = 'over', ended_at = ? WHERE state = 'open' AND agent_id = ?",
-    )
-    .run(now, agentId)
+export function removeLooking(sqlite: DatabaseSync, agentId: string): void {
+  for (const table of ['home_looking', 'home_suggestions', 'home_briefs'])
+    sqlite.prepare(`DELETE FROM ${table} WHERE agent_id = ?`).run(agentId)
 }

@@ -64,7 +64,7 @@ export async function removeFromTeam(
       deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       removeRules(sqlite, agentId)
-      removeLooking(sqlite, agentId, now)
+      removeLooking(sqlite, agentId)
       // Gone from Team and Reports (their lists read the projection); browsers hear it as a removed agent.
       sqlite.prepare('DELETE FROM agents_proj WHERE id = ?').run(agentId)
       also?.(sqlite)

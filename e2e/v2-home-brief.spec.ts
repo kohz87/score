@@ -13,6 +13,15 @@ async function ask(page: Page, method: 'post' | 'put', url: string, data: object
   })
   expect(response.ok(), await response.text()).toBe(true)
 }
+/** Just started, this server is still making its agents. */
+const leads = (page: Page) =>
+  expect
+    .poll(
+      async () =>
+        (await page.request.put('/api/home/main', { headers, data: { agentId: 'lead' } })).ok(),
+      { timeout: 30_000 },
+    )
+    .toBe(true)
 const now = (page: Page, what: 'look' | 'brief') => ask(page, 'post', '/api/fake/looking', { what })
 /** Only these tasks are open afterwards: what a look finds is known. */
 async function tasksAre(page: Page, titles: string[]) {
@@ -29,6 +38,12 @@ async function tasksAre(page: Page, titles: string[]) {
 const brief = (page: Page) => page.locator('.bold-brief')
 const row = (page: Page, title: string) =>
   brief(page).getByRole('listitem', { name: `Have a look at ${title}` })
+/** Three stand there; the others are behind "N more". */
+async function all(page: Page) {
+  await expect(brief(page).locator('.bold-suggestion').first()).toBeVisible()
+  const more = brief(page).getByRole('button', { name: /more: Suggestions$/ })
+  if (await more.isVisible()) await more.click()
+}
 const card = (page: Page, name: string) => page.getByRole('region', { name })
 const inside = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
@@ -38,11 +53,7 @@ test('with the mouse: switched on after what it will do is said; the brief stand
 }) => {
   test.setTimeout(120_000)
   const page = await open(browser, '/b/settings/rules')
-  // Just started, this server is still making its agents.
-  const choose = { headers, data: { agentId: 'lead' } }
-  await expect
-    .poll(async () => (await page.request.put('/api/home/main', choose)).ok(), { timeout: 30_000 })
-    .toBe(true)
+  await leads(page)
   await tasksAre(page, ['Slow search', 'Queue page', 'Release list'])
   await page.reload()
   const look = card(page, 'Look around by itself')
@@ -65,6 +76,7 @@ test('with the mouse: switched on after what it will do is said; the brief stand
   await page.goto('/b/home')
   await expect(page.getByText('looked around just now')).toBeVisible()
   await expect(brief(page).getByRole('heading', { name: 'Good morning' })).toBeInViewport()
+  await all(page)
   // The newest first: the first is given away, the second becomes a task, the third a note.
   await row(page, 'Release list').getByRole('button', { name: 'Give to' }).click()
   const given = brief(page).getByText(/^Given to /)
@@ -80,11 +92,13 @@ test('with the mouse: switched on after what it will do is said; the brief stand
   await brief(page)
     .getByRole('button', { name: /^Open: Your brief/ })
     .click()
+  await all(page)
   await expect(row(page, 'Queue page')).toBeVisible()
   await expect(row(page, 'Release list')).toHaveCount(0)
   // What was put away isn't suggested again, nor what stands there.
   await now(page, 'look')
   await page.reload()
+  await all(page)
   await expect(row(page, 'Queue page')).toHaveCount(1)
   await expect(row(page, 'Slow search')).toHaveCount(0)
   await page.context().close()
@@ -132,10 +146,20 @@ test('with a finger: the brief and its settings fit a phone; switched off, it st
   await expect(one).toBeVisible()
   for (const button of await one.getByRole('button').all())
     expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44)
-  await one.getByRole('button', { name: 'Read it' }).tap()
+  const other = async (what: string) => {
+    await one.getByRole('button', { name: /^More: / }).tap()
+    const item = page.getByRole('menuitem', { name: what })
+    await expect(item).toBeInViewport({ ratio: 1 })
+    await item.tap()
+  }
+  await expect(one.getByRole('button')).toHaveCount(2)
+  // While the task of the web still runs, a look is told of it: then the button itself shows the text first.
+  const reads = one.getByRole('button', { name: /…$/ })
+  if (await reads.isVisible()) await reads.tap()
+  else await other('Read it')
   await expect(one.getByLabel('All that is used')).toContainText('Harbour lights')
   expect(await inside(page)).toBe(true)
-  await one.getByRole('button', { name: 'Not now' }).tap()
+  await other('Not now')
   await expect(one).toHaveCount(0)
 
   await page.getByRole('link', { name: 'What it may do' }).tap()
@@ -155,3 +179,84 @@ test('with a finger: the brief and its settings fit a phone; switched off, it st
   await expect(look).toHaveCount(0)
   await page.context().close()
 })
+
+test('with fifteen waiting: the first suggestion is in view, and the card stands under the bar however one gets there', async ({
+  browser,
+}) => {
+  test.setTimeout(180_000)
+  const page = await open(browser, '/b/settings/rules')
+  await leads(page)
+  // The real answer of this server with a full brief in it: only the lists are made up.
+  await page.route('**/api/home/looking', async (route) => {
+    const answer = (await (await route.fetch()).json()) as { main: { look: object } }
+    await route.fulfill({ json: { ...answer, main: { ...answer.main, ...full() } } })
+  })
+  const stream = page.locator('.roomcol .stream')
+  /** How far under the bar the card begins. */
+  const gap = async () => {
+    const [bar, block] = [await stream.boundingBox(), await brief(page).boundingBox()]
+    return Math.round(block!.y - bar!.y)
+  }
+  for (const [width, room] of [
+    [390, 16],
+    [1000, 24],
+    [1440, 24],
+    [1920, 24],
+  ] as const) {
+    // prettier-ignore
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 900 })
+    await page.goto('/b/home')
+    await expect(brief(page).getByRole('heading', { name: 'Good morning' })).toBeInViewport()
+    await expect.poll(gap, `opened at ${width}`).toBe(room)
+    if (width === 1440)
+      await expect(row(page, 'thing 0').getByRole('button', { name: 'Give to' })).toBeInViewport({
+        ratio: 1,
+      })
+    const rows = brief(page).locator('.bold-brief-row', { hasText: 'asks something' })
+    await expect(rows).toHaveCount(3)
+    await brief(page).getByRole('button', { name: '12 more: Needs you' }).click()
+    await expect(rows).toHaveCount(15)
+    await expect.poll(gap, `more at ${width}`).toBe(room)
+    await brief(page).getByRole('button', { name: 'Show fewer: Needs you' }).click()
+    await expect(rows).toHaveCount(3)
+    for (let times = 0; times < 2; times += 1) {
+      await brief(page).getByRole('button', { name: /^Fold/ }).click()
+      await expect(brief(page).getByRole('button', { name: /^Open/ })).toBeInViewport({ ratio: 1 })
+      await brief(page).getByRole('button', { name: /^Open/ }).click()
+      await expect.poll(gap, `unfolded at ${width}`).toBe(room)
+    }
+    await stream.evaluate((element) => (element.scrollTop = element.scrollHeight))
+    await brief(page).evaluate((element) => element.scrollIntoView({ block: 'start' }))
+    await expect.poll(gap, `jumped to at ${width}`).toBe(room)
+    expect(await inside(page)).toBe(true)
+  }
+  await page.unroute('**/api/home/looking')
+  await ask(page, 'put', '/api/home/main', { agentId: null })
+  await page.context().close()
+})
+
+/** Today's brief with fifteen that wait, and five suggestions. */
+function full() {
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone: timezone, dateStyle: 'short' }).format()
+  const at = new Date().toISOString()
+  const lines = (count: number, words: string) =>
+    Array.from({ length: count }, (_, n) => ({
+      ...{ id: `${words}${n}`, text: `builder ${words} in chat ${n}.`, link: '/b/tasks' },
+      ...{ agentId: 'builder', over: false, count: 1 },
+    }))
+  return {
+    today: {
+      ...{ day, at, timezone, opening: 'Have a look at the search.', since: at, missing: [] },
+      ...{ waits: lines(15, 'asks something'), failed: lines(4, 'couldn’t go on') },
+      ...{ done: lines(5, 'finished a page'), today: [], unread: [] },
+      more: { waits: 0, failed: 0, done: 0, today: 0 },
+    },
+    suggestions: Array.from({ length: 5 }, (_, n) => ({
+      ...{ id: `sg_${n}`, title: `Have a look at thing ${n}`, why: 'It hasn’t moved for a week.' },
+      ...{ at, outside: false, digest: `d${n}` },
+      source: { kind: 'task', label: `Thing ${n}`, link: '/b/tasks' },
+      action: { do: 'give', agentId: 'builder', title: `Thing ${n}`, text: 'Look into it.' },
+    })),
+  }
+}

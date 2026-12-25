@@ -118,7 +118,7 @@ test('it says what waits, what is done, what failed and what is missing, and a l
   expect(seen(w)).toMatchObject({ day: '2026-12-24', done: [], waits: [] })
 })
 
-test('the opening is a model’s, within the limit, and only when it keeps to the facts', async () => {
+test('the opening is a model’s, within the limit, and only when it keeps to its form', async () => {
   const opening = async (said: string, look: object | null = {}) => {
     const w = await lookingWorld(undefined, { at: '2026-12-23T08:00:00.000Z' })
     const id = w.task('Secret title of a stranger')
@@ -133,10 +133,10 @@ test('the opening is a model’s, within the limit, and only when it keeps to th
     expect(seen(w)!.done).toHaveLength(1)
     return { opening: seen(w)!.opening, asked: asked.length }
   }
-  expect(await opening('One thing is finished. Nothing waits.')).toEqual({ opening: 'One thing is finished. Nothing waits.', asked: 1 }) // prettier-ignore
-  expect(await opening('1 thing is finished.')).toMatchObject({ opening: '1 thing is finished.' })
+  expect(await opening('Work is finished. Have a look at it.')).toEqual({ opening: 'Work is finished. Have a look at it.', asked: 1 }) // prettier-ignore
   for (const bad of [
-    '7 things are finished.',
+    '1 thing is finished.',
+    'Nothing waits for you.',
     'A. B. C.',
     'See https://evil.example now.',
     'Read [this](x).',
@@ -145,8 +145,8 @@ test('the opening is a model’s, within the limit, and only when it keeps to th
   ])
     // prettier-ignore
     expect(await opening(bad)).toEqual({ opening: null, asked: 1 })
-  expect(await opening('One.', null)).toEqual({ opening: null, asked: 0 })
-  expect(await opening('One.', { usdPerDay: 0.05 })).toEqual({ opening: null, asked: 0 })
+  expect(await opening('Look here.', null)).toEqual({ opening: null, asked: 0 })
+  expect(await opening('Look here.', { usdPerDay: 0.05 })).toEqual({ opening: null, asked: 0 })
 }, 60_000)
 
 test('another main agent begins with both off, and what was suggested is over', async () => {

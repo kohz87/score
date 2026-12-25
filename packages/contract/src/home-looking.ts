@@ -135,7 +135,7 @@ export const BriefLineSchema = z.object({
   agentId: AgentIdSchema.nullable(),
   /** Of what waits: it waits no longer. */
   over: z.boolean().default(false),
-  /** Of what waits: so many that read the same stand in this line. */
+  /** Of what waits or went wrong: so many that read the same stand in this line. */
   count: z.int().positive().default(1),
 })
 export type BriefLine = z.infer<typeof BriefLineSchema>
@@ -150,12 +150,15 @@ export const BriefHourSchema = z.object({
 })
 export type BriefHour = z.infer<typeof BriefHourSchema>
 
+export const BriefPartSchema = z.enum(['waits', 'failed', 'done', 'today'])
+export type BriefPart = z.infer<typeof BriefPartSchema>
+
 /** Made of what Score knows, without a model. `more`: how many things of each list aren't here. */
 export const BriefSchema = z.object({
   day: z.iso.date(),
   at: z.iso.datetime(),
   timezone: z.string(),
-  /** At most two sentences of a model about these facts; null: none. */
+  /** At most two sentences of a model, without a number and without a word that there is nothing; null: none. */
   opening: z.string().nullable(),
   /** What is done and what failed counts from here: the last brief, or a day before the first. */
   since: z.iso.datetime(),
@@ -166,8 +169,23 @@ export const BriefSchema = z.object({
   more: z.object({ waits: z.int(), failed: z.int(), done: z.int(), today: z.int() }),
   /** One sentence for each source that couldn't be read. */
   missing: z.array(z.string()),
+  /** The lists that aren't known whole: of them nobody may say that there is nothing. */
+  unread: z.array(BriefPartSchema).default([]),
 })
 export type Brief = z.infer<typeof BriefSchema>
+
+const NOTHING: Readonly<Record<BriefPart, string>> = {
+  ...{ waits: 'waits for you', failed: 'went wrong', done: 'new is done', today: 'is due today' },
+}
+/** What may be said when the lists are empty: only of those that were read. Null: of none. */
+export function nothingWords(unread: readonly BriefPart[]): string | null {
+  const known = BriefPartSchema.options.filter((part) => !unread.includes(part)) // prettier-ignore
+  const [first, ...rest] = known.map((part) => `nothing ${NOTHING[part]}`)
+  if (first === undefined) return null
+  const last = rest.pop()
+  const said = [first, ...rest].join(', ')
+  return `N${said.slice(1)}${last ? `${rest.length ? ',' : ''} and ${last}` : ''}.`
+}
 
 export const HomeLookingSchema = z.object({
   agentId: AgentIdSchema,

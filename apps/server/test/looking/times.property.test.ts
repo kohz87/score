@@ -91,14 +91,14 @@ test('today’s meetings, and nothing made up when the answer can’t be read', 
   )
 })
 
-test('an opening is at most two short sentences without links, and with no number of its own', () => {
+test('U5-1ag: an opening is at most two short sentences without links, numbers and words of nothing', () => {
   fc.assert(
     fc.property(fc.string({ maxLength: 300 }), (said) => {
-      const text = openingOf(said, 'Finished: 3')
+      const text = openingOf(said)
       if (text === null) return
       expect(text.length).toBeLessThanOrEqual(240)
       expect(text).not.toMatch(/https?:|\n/)
-      for (const number of text.match(/\d+/g) ?? []) expect(number).toBe('3')
+      expect(text).not.toMatch(/\p{N}/u)
     }),
     { numRuns: 1000 },
   )

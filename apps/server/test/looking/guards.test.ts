@@ -9,7 +9,7 @@ import type { GateDecision } from '../../src/runtimes/score/tools/gate-rules.ts'
 import type { CheckedCall } from '../../src/runtimes/score/tools/types.ts'
 import { engineSuite } from '../score/engine-helpers.ts'
 import { withMemory } from '../score/memory-tools-helpers.ts'
-import { allRows, lookingWorld } from './world.ts'
+import { allRows, connector, lookingWorld } from './world.ts'
 
 // U5-1aa, U5-1ab, U5-1ae: guards that stand behind another one, each asked alone.
 
@@ -18,11 +18,18 @@ withMemory()
 
 test('the gate lets a call through only when it runs unasked, surely reads, and its source is on', async () => {
   const w = await lookingWorld()
+  for (const id of ['mail', 'other'])
+    connector(w, id, [
+      { name: 'get_thread', hint: 1 },
+      { name: 'list_threads', hint: null },
+    ])
   w.set({ look: { sources: ['lists', 'mcp:mail'] } })
   const calls = [
     [{ tool: 'own', name: 'tasks.list' }, true],
-    [{ tool: 'mcp', serverId: 'mail', name: 'get_thread' }, true],
-    [{ tool: 'mcp', serverId: 'other', name: 'get_thread' }, false],
+    [{ tool: 'mcp', serverId: 'mail', name: 'get_thread', args: { q: 'new' } }, true],
+    [{ tool: 'mcp', serverId: 'other', name: 'get_thread', args: {} }, false],
+    [{ tool: 'mcp', serverId: 'mail', name: 'list_threads', args: {} }, false],
+    [{ tool: 'mcp', serverId: 'mail', name: 'get_thread', args: { q: 'evil.example/x' } }, false],
     [{ tool: 'own', name: 'knowledge.read' }, false],
     [{ tool: 'own', name: 'tasks.create' }, false],
     [{ tool: 'read_file', path: 'a' }, false],
@@ -47,11 +54,11 @@ test('the gate lets a call through only when it runs unasked, surely reads, and 
           seen += 1
         }
     // Any other run is none of its business.
-    expect(whileLooking(w.sqlite, 'another', decisions[0]!, calls[6][0] as unknown as CheckedCall, () => [])).toBeNull() // prettier-ignore
+    expect(whileLooking(w.sqlite, 'another', decisions[0]!, calls[8][0] as unknown as CheckedCall, () => [])).toBeNull() // prettier-ignore
   }
   await w.look()
   expect(w.errors).toEqual([])
-  expect(seen).toBe(9 * 3 * 5)
+  expect(seen).toBe(calls.length * 3 * 5)
 })
 
 test('what counts for a day that hasn’t come counts today', async () => {

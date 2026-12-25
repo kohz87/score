@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import { FOLLOW_SLACK, useFollowEnd } from '../room/follow-end.ts'
+import { toTop } from './brief-place.ts'
 
 /**
  * Home follows its end as any chat does. Only a brief that is the last thing there and taller than the view is read from its
@@ -24,12 +25,12 @@ export function useBriefFirst(resetKey: string, ready: boolean) {
       const brief = stream?.querySelector('.bold-brief')
       if (!stream || !brief) return
       shown.current = true
-      const { top, bottom, height } = brief.getBoundingClientRect()
+      const { bottom, height } = brief.getBoundingClientRect()
       const left = stream.scrollHeight - stream.scrollTop - stream.clientHeight
       const view = stream.getBoundingClientRect()
       // Whoever reads further up stays there, and what was said after the brief comes first.
       const last = left <= FOLLOW_SLACK && bottom + FOLLOW_SLACK >= view.bottom
-      if (last && height > stream.clientHeight) stream.scrollTop += top - view.top - 12
+      if (last && height > stream.clientHeight) toTop(brief)
     })
     return () => cancelAnimationFrame(frame)
   }, [ready])

@@ -9,8 +9,18 @@ import { saveLooking } from '../../src/domain/looking/settings.ts'
 import { openSuggestions } from '../../src/domain/looking/suggestions.ts'
 import { chooseMain, mainAgent } from '../../src/domain/main-agent/main.ts'
 import { listWithKey } from '../../src/domain/mcp-servers/listing.ts'
-import { mcpSecrets, mcpServerRow, setMcpAgents } from '../../src/domain/mcp-servers/store.ts'
-import { mcpToolsOf, setMcpToolLevel } from '../../src/domain/mcp-servers/tools.ts'
+import {
+  insertMcpServer,
+  mcpSecrets,
+  mcpServerRow,
+  setMcpAgents,
+} from '../../src/domain/mcp-servers/store.ts'
+import {
+  mcpToolsOf,
+  saveMcpTools,
+  setMcpToolLevel,
+  usableTools,
+} from '../../src/domain/mcp-servers/tools.ts'
 import type { McpToolLevel } from '@score/contract'
 import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { MadeUpServices, madeUpCode } from '../../src/fake/connector-services.ts'
@@ -224,3 +234,38 @@ export async function lookingWorld(from?: ScoreDb, { at = '2026-12-23T09:30:00.0
 }
 export type LookingWorld = Awaited<ReturnType<typeof lookingWorld>>
 export const allRows = ({ db }: Made, sql: string, ...args: string[]) => rows(db, sql, ...args)
+
+/** A connector of somebody's, ticked for `lead`, with tools that may run. `hint`: what its server says of a tool, 1 for reading. */
+export function connector(
+  w: Pick<LookingWorld, 'db' | 'now'>,
+  id: string,
+  tools: readonly { name: string; hint: 0 | 1 | null; description?: string; schema?: object }[],
+  host = `${id}.example.net`,
+): void {
+  const url = `https://${host}/mcp`
+  const none = { local: false, auth: 'none', headerName: null, secretSealed: null } as const
+  w.db.tx((tx) => {
+    insertMcpServer(
+      tx,
+      { id, label: `The ${id}`, url, origin: `https://${host}`, ...none },
+      w.now(),
+    )
+    const listed = tools.map(({ name, hint, description = 'Reads', schema = {} }) => ({
+      ...{ name, description, inputSchema: { type: 'object', ...schema } },
+      ...(hint === null ? {} : { annotations: { readOnlyHint: hint === 1 } }),
+    }))
+    saveMcpTools(tx, id, usableTools(listed, null), w.now())
+    setMcpAgents(tx, id, ['lead'], w.now())
+    for (const tool of mcpToolsOf(tx, id))
+      setMcpToolLevel(tx, { serverId: id, ...tool }, 'run', w.now())
+  })
+}
+/** What Google's mail answers to every call from now on. */
+export function mailSays(w: LookingWorld, threads: readonly object[]): void {
+  w.services.before = ({ host, body }) => {
+    if (!host.startsWith('gmailmcp') || !body.includes('tools/call')) return undefined
+    const { id } = JSON.parse(body) as { id: number }
+    const content = [{ type: 'text', text: JSON.stringify({ threads }) }]
+    return { status: 200, body: { jsonrpc: '2.0', id, result: { content } } }
+  }
+}

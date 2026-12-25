@@ -15,6 +15,7 @@ import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import { fileReader } from './telegram/files.ts'
 import { putOutbox } from './telegram/outbox.ts'
+import { asWritten, pieces } from './telegram/split.ts'
 import { createTelegramService } from './telegram/service.ts'
 import { botOf } from './telegram/store.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
@@ -22,8 +23,12 @@ import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 /** All that the brief of the morning gets of the bot (RT.U5-1): plain text into the outbox, for a person who is linked. */
 export const briefPhone: BriefPhone = {
   linked: (sqlite) => Boolean(botOf(sqlite)?.person),
-  send: (sqlite, origin, text, now) =>
-    void putOutbox(sqlite, { origin, body: { kind: 'text', text } }, now),
+  send(sqlite, origin, text, now) {
+    for (const [n, piece] of pieces(text).entries()) {
+      const body = { kind: 'text', text: piece, entities: asWritten(piece) } as const
+      putOutbox(sqlite, { origin: n === 0 ? origin : `${origin}:${n + 1}`, body }, now)
+    }
+  },
 }
 
 const never = () => Promise.reject(new PinnedError('network'))

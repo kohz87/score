@@ -1,9 +1,9 @@
-import type { Brief, BriefHour, BriefLine } from '@score/contract'
+import type { Brief, BriefHour, BriefLine, BriefPart } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../../redact.ts'
 import { nameOf } from '../plain-names.ts'
-import { lineOf, waitingRows } from '../what-waits.ts'
+import { lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
 import { nextTime } from '../repeating/due.ts'
 import { recipeSchedules } from '../recipe-schedules.ts'
 import { addDays, dayKey, startOfDay } from '../reports-time.ts'
@@ -24,6 +24,13 @@ const blockedLine = (sqlite: DatabaseSync, id: string): string => {
   return redact(`“${String(title)}” is blocked and waits for you.`)
 }
 
+const textOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
+  if (row.what === 'blocked') return blockedLine(sqlite, row.id)
+  if (row.what === 'gate') return redact(`“${row.title}” waits for your approval.`)
+  if (row.what === 'stopped') return redact(`“${row.title}” is paused and waits for you.`)
+  return lineOf(sqlite, row)
+}
+
 /** A line of what waits is one ask, or all that read the same and open at the same place: their ids stand in its own. */
 export const idsOf = ({ id }: Pick<BriefLine, 'id'>): string[] => id.split(' ')
 function together(lines: readonly BriefLine[]): BriefLine[] {
@@ -31,7 +38,7 @@ function together(lines: readonly BriefLine[]): BriefLine[] {
   for (const line of lines) {
     const key = JSON.stringify([line.text, line.link])
     const same = all.get(key)
-    all.set(key, same ? { ...same, id: `${same.id} ${line.id}`, count: same.count + 1 } : line)
+    all.set(key, same ? { ...same, id: `${same.id} ${line.id}`, count: same.count + line.count } : line) // prettier-ignore
   }
   return [...all.values()]
 }
@@ -42,7 +49,7 @@ export function waits(sqlite: DatabaseSync): BriefLine[] {
     .filter(({ what }) => what !== 'done')
     .map((row) => ({
       ...{ id: `${row.what}:${row.id}`, agentId: row.agent_id, over: false, count: 1 },
-      text: row.what === 'blocked' ? blockedLine(sqlite, row.id) : lineOf(sqlite, row),
+      text: textOf(sqlite, row),
       link:
         row.what === 'code' ? '/b/code' : (roomLink(row.room_id, row.job_id) ?? '/b/home?needs=1'),
     }))
@@ -70,13 +77,20 @@ const EndedSchema = z.object({
   agentId: z.string().nullable(),
   roomId: z.string().nullable(),
   jobId: z.string().nullable(),
+  count: z.number().default(1),
 })
 const linesOf = (rows: unknown[], said: (row: z.infer<typeof EndedSchema>) => string) =>
   z
     .array(EndedSchema)
     .parse(rows)
     .map((row) => ({
-      ...{ id: row.id, text: redact(said(row)), agentId: row.agentId, over: false, count: 1 },
+      ...{
+        id: row.id,
+        text: redact(said(row)),
+        agentId: row.agentId,
+        over: false,
+        count: row.count,
+      },
       link: roomLink(row.roomId, row.jobId) ?? '/b/tasks',
     }))
 
@@ -109,9 +123,10 @@ export const failed = (sqlite: DatabaseSync, since: string): BriefLine[] => [
   ...linesOf(
     sqlite
       .prepare(
-        `SELECT 'fire:' || f.repeating_id || ':' || f.due_at AS id, j.title, j.agent_id AS agentId, j.room_id AS roomId,
-           f.job_id AS jobId FROM score_fires f JOIN score_repeating j ON j.id = f.repeating_id
-         WHERE f.outcome = 'failed' AND f.noted_at > ? AND j.removed_at IS NULL ORDER BY f.due_at`,
+        // One line for a job, however often it was: with the chat of the last time.
+        `SELECT 'fire:' || f.repeating_id AS id, j.title, j.agent_id AS agentId, j.room_id AS roomId, f.job_id AS jobId,
+           COUNT(*) AS count, MAX(f.due_at) AS last FROM score_fires f JOIN score_repeating j ON j.id = f.repeating_id
+         WHERE f.outcome = 'failed' AND f.noted_at > ? AND j.removed_at IS NULL GROUP BY f.repeating_id ORDER BY last`,
       )
       .all(since),
     ({ title }) => `${title}: it didn’t run`,
@@ -171,19 +186,21 @@ const TaskSchema = z.object({
   status: z.string(),
   assignee: z.string().nullable(),
   updated: z.string(),
+  revision: z.number(),
 })
 /** For a model that looks around: the tasks that aren't done, newest first. */
 export const openTasks = (sqlite: DatabaseSync, most: number) =>
   z.array(TaskSchema).parse(
     sqlite
       .prepare(
-        `SELECT id, title, status, assignee, updated_at AS updated FROM score_tasks
+        `SELECT id, title, status, assignee, updated_at AS updated, revision FROM score_tasks
            WHERE status NOT IN ('done', 'archived') ORDER BY updated_at DESC, n DESC LIMIT ?`,
       )
       .all(most),
   )
 
-const MOST = 8
+/** So many of each stand on Home, a few of them at first. */
+const MOST = 50
 export type BriefFacts = Omit<Brief, 'day' | 'at' | 'timezone' | 'opening'>
 
 /**
@@ -206,29 +223,35 @@ export function factsNow(
   now: string,
 ): BriefFacts {
   const missing = [...before]
-  const read = <T>(what: string, list: () => T[]): T[] => {
+  const unread: BriefPart[] = []
+  const read = <T>(part: BriefPart, what: string, list: () => T[]): T[] => {
     try {
       return list()
     } catch {
       missing.push(`Couldn’t read ${what}.`)
+      unread.push(part)
       return []
     }
   }
-  const wrong = read('what failed', () => failed(sqlite, since))
+  const wrong = together(read('failed', 'what failed', () => failed(sqlite, since)))
   const all = {
     failed: wrong,
     // A task that went wrong waits as well. It is said once.
     waits: together(
-      read('what waits for you', () => waits(sqlite)).filter(
-        ({ id }) => !wrong.some((one) => `blocked:${one.id}` === id),
+      read('waits', 'what waits for you', () => waits(sqlite)).filter(
+        ({ id }) => !wrong.some((one) => idsOf(one).some((task) => `blocked:${task}` === id)),
       ),
     ),
-    done: read('what is done', () => done(sqlite, since)),
-    today: [...meetings, ...read('what is due today', () => dueToday(sqlite, now, timezone))].sort(
-      (a, b) => ((a.time ?? '') < (b.time ?? '') ? -1 : 1),
-    ),
+    done: read('done', 'what is done', () => done(sqlite, since)),
+    today: [
+      ...meetings,
+      ...read('today', 'what is due today', () => dueToday(sqlite, now, timezone)),
+    ].sort((a, b) => ((a.time ?? '') < (b.time ?? '') ? -1 : 1)),
   }
+  // Meetings that weren't read are said, and whatever else is due is there.
+  if (before.length > 0 && !unread.includes('today')) unread.push('today')
   const more = (list: readonly unknown[]) => Math.max(0, list.length - MOST)
+  const left = (list: readonly BriefLine[]) => list.slice(MOST).reduce((sum, { count }) => sum + count, 0) // prettier-ignore
   return {
     since,
     waits: all.waits.slice(0, MOST),
@@ -236,12 +259,9 @@ export function factsNow(
     done: all.done.slice(0, MOST),
     today: all.today.slice(0, MOST),
     more: {
-      ...{
-        waits: all.waits.slice(MOST).reduce((sum, { count }) => sum + count, 0),
-        failed: more(all.failed),
-      },
+      ...{ waits: left(all.waits), failed: left(all.failed) },
       ...{ done: more(all.done), today: more(all.today) },
     },
-    missing,
+    ...{ missing, unread },
   }
 }

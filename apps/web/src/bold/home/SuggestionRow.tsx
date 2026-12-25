@@ -1,10 +1,12 @@
 import type { Suggestion } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { useMediaQuery } from '../../data/use-media.ts'
 import { unseen } from '../code/code-words.ts'
 import { settingProblem } from '../setting-problem.ts'
 import { doneWords, pressWords, wholeOf } from './brief-words.ts'
 import { pressSuggestion } from './looking-queries.ts'
+import { SuggestionMenu } from './SuggestionMenu.tsx'
 import { WhereRead } from './WhereRead.tsx'
 
 export interface Settled {
@@ -29,6 +31,7 @@ export function SuggestionRow({
 }) {
   const ids = useId()
   const { id, action, digest, outside, source } = suggestion
+  const phone = useMediaQuery('(max-width: 600px)')
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
@@ -51,12 +54,20 @@ export function SuggestionRow({
     } catch (error) {
       const { text } = settingProblem(error, 'This suggestion is gone.')
       const code = error instanceof ApiError ? error.code : null
+      // It was about something that isn't so any more: there it can be seen as it is now.
+      if (code === 'changed') return onSettled({ id, title, text, link: source.link })
       if (code === 'gone' || code === 'not_found') return onSettled({ id, title, text, link: null })
       if (code === 'not_seen') setOpen(true)
       setProblem(text)
       setBusy(false)
     }
   }
+  const others: { label: string; go: () => void; expanded?: boolean }[] = [
+    ...(action && !first
+      ? [{ label: open ? 'Hide the text' : 'Read it', go: () => setOpen(!open), expanded: open }]
+      : []),
+    { label: 'Not now', go: () => void press(false) },
+  ]
   return (
     <li className="bold-brief-row bold-suggestion" aria-labelledby={`${ids}-title`}>
       <span className="bold-brief-mark" aria-hidden="true">
@@ -85,26 +96,23 @@ export function SuggestionRow({
             {first && '…'}
           </button>
         )}
-        {action && (open || !outside) && (
-          <button
-            type="button"
-            className="btn sm ghost"
-            aria-describedby={`${ids}-title`}
-            aria-expanded={open}
-            onClick={() => setOpen((value) => !value)}
-          >
-            {open ? 'Hide the text' : 'Read it'}
-          </button>
+        {action && phone ? (
+          <SuggestionMenu title={title} items={others} />
+        ) : (
+          others.map(({ label, go, expanded }) => (
+            <button
+              key={expanded === undefined ? 'no' : 'read'}
+              type="button"
+              className="btn sm ghost"
+              aria-describedby={`${ids}-title`}
+              aria-expanded={expanded}
+              aria-disabled={(expanded === undefined && busy) || undefined}
+              onClick={go}
+            >
+              {label}
+            </button>
+          ))
         )}
-        <button
-          type="button"
-          className="btn sm ghost"
-          aria-describedby={`${ids}-title`}
-          aria-disabled={busy || undefined}
-          onClick={() => void press(false)}
-        >
-          Not now
-        </button>
       </div>
       {open && action && (
         <div className="bold-brief-whole">

@@ -18,7 +18,7 @@ const line = { id: 'approval:a1', text: 'builder waits.', link: null, agentId: '
 const hour = { time: '09:30', text: 'Planning', link: null, minutes: 30, meeting: true }
 const today = {
   ...{ day: '2026-12-25', at, timezone: 'Europe/Berlin', opening: null, since: at },
-  ...{ waits: [line], failed: [], done: [], today: [hour], missing: [] },
+  ...{ waits: [line], failed: [], done: [], today: [hour], missing: [], unread: ['done'] },
   more: { waits: 0, failed: 0, done: 0, today: 0 },
 }
 const home = {
@@ -42,7 +42,8 @@ export const lookingCases = [
   ['PressSuggestionResponseSchema', { id: 'sg_1', link: null }, { id: 'sg_1' }],
   ['BriefLineSchema', line, { ...line, count: 0 }],
   ['BriefHourSchema', hour, { ...hour, minutes: 1.5 }],
-  ['BriefSchema', today, { ...today, day: 'today' }],
+  ['BriefPartSchema', 'waits', 'opening'],
+  ['BriefSchema', today, { ...today, unread: ['opening'] }],
   ['HomeLookingSchema', home, { ...home, usedToday: -1 }],
   ['HomeLookingResponseSchema', { asOfSeq: 1, main: home }, { asOfSeq: 1 }],
   [

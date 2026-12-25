@@ -1,4 +1,4 @@
-import { BriefSchema, type Brief } from '@score/contract'
+import { BriefSchema, nothingWords, type Brief, type BriefLine } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../../redact.ts'
@@ -99,30 +99,40 @@ export function briefToday(
 const dayName = (day: string): string =>
   new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' }).format(new Date(`${day}T00:00:00Z`)) // prettier-ignore
 
+/** A phone gets the first of each list. */
+const TOLD = 8
 /** Plain text for a phone. Nothing in it can be pressed. */
 export function briefText(
   facts: BriefFacts & { day: string },
   { from, suggestions }: { from: string; suggestions: number },
 ): string {
-  const { waits, failed, done, today, more, missing } = facts
-  const list = (head: string, lines: readonly string[], left: number) =>
-    lines.length
-      ? [head, ...lines.map((line) => `• ${line}`), ...(left ? [`and ${left} more`] : [])].join(
-          '\n',
-        )
+  const { waits, failed, done, today, more, missing, unread } = facts
+  const list = <T>(
+    head: string,
+    all: readonly T[],
+    said: (one: T) => string,
+    size: (one: T) => number,
+    left: number,
+  ) => {
+    const out = all.slice(TOLD).reduce((sum, one) => sum + size(one), left)
+    return all.length
+      ? [head, ...all.slice(0, TOLD).map((one) => `• ${said(one)}`), ...(out ? [`and ${out} more`] : [])].join('\n') // prettier-ignore
       : ''
-  const hour = ({ time, text }: (typeof today)[number]) =>
-    time === null ? text : `${time} ${text}`
+  }
+  const line = ({ text, count }: BriefLine) => (count > 1 ? `${text} (${count} times)` : text)
+  const count = (one: BriefLine) => one.count
   const parts = [
-    list('Waits for you', waits.map(({ text, count }) => (count > 1 ? `${text} (${count} times)` : text)), more.waits),
-    list('Went wrong', failed.map(({ text }) => text), more.failed),
-    list('Today', today.map(hour), more.today),
-    list('Done', done.map(({ text }) => text), more.done),
+    list('Waits for you', waits, line, count, more.waits),
+    list('Went wrong', failed, line, count, more.failed),
+    list('Today', today, ({ time, text }) => (time === null ? text : `${time} ${text}`), () => 1, more.today),
+    list('Done', done, line, count, more.done),
   ].filter(Boolean) // prettier-ignore
+  const nothing = parts.length ? null : nothingWords(unread)
   return redact(
     [
       `Your brief for ${dayName(facts.day)}, from ${from}`,
-      ...(parts.length ? parts : ['Nothing waits for you, and nothing new is done.']),
+      ...parts,
+      ...(nothing ? [nothing] : []),
       ...(missing.length ? [missing.join(' ')] : []),
       suggestions
         ? `${suggestions === 1 ? 'A suggestion waits' : `${suggestions} suggestions wait`} on Home. Open Score to read ${suggestions === 1 ? 'it' : 'them'} and to answer.`

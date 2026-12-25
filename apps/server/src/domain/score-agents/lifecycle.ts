@@ -47,7 +47,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       removeRules(sqlite, agentId)
-      removeLooking(sqlite, agentId, now)
+      removeLooking(sqlite, agentId)
       turnOffJobsOf(sqlite, agentId, 'This agent was removed.', now)
       // Also the row it kept from another engine, and its MCP access.
       removeCodingAgent(sqlite, agentId, now)

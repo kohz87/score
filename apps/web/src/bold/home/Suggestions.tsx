@@ -1,5 +1,6 @@
 import type { Suggestion } from '@score/contract'
 import { useEffect, useRef } from 'react'
+import { useFirst } from './MoreRows.tsx'
 import { SuggestionRow, type Settled } from './SuggestionRow.tsx'
 import { WhereRead } from './WhereRead.tsx'
 
@@ -29,38 +30,42 @@ export function Suggestions({
     ({ id }) => !settled.some((one) => one.id === id),
   )
   for (const one of [...settled].sort((a, b) => a.index - b.index)) rows.splice(one.index, 0, one)
+  const { shown, more } = useFirst(rows, { of: 'Suggestions' })
   return (
-    <ul ref={list} className="bold-brief-list">
-      {rows.map((row, index) =>
-        'index' in row ? (
-          <li
-            key={row.id}
-            className="bold-brief-row bold-brief-over"
-            data-settled={row.id}
-            tabIndex={-1}
-          >
-            <div className="bold-brief-text">
-              <span>{row.title}</span>
-              <span className="bold-brief-why">{row.text}</span>
-            </div>
-            {row.link && (
-              <WhereRead link={row.link} className="bold-home-open">
-                Open<span className="bold-sr-only"> {row.title}</span>
-              </WhereRead>
-            )}
-          </li>
-        ) : (
-          <SuggestionRow
-            key={row.id}
-            suggestion={row}
-            nameOf={nameOf}
-            onSettled={(one) => {
-              pressed.current = one.id
-              onSettled({ ...one, index })
-            }}
-          />
-        ),
-      )}
-    </ul>
+    <>
+      <ul ref={list} className="bold-brief-list">
+        {shown.map((row, index) =>
+          'index' in row ? (
+            <li
+              key={row.id}
+              className="bold-brief-row bold-brief-over"
+              data-settled={row.id}
+              tabIndex={-1}
+            >
+              <div className="bold-brief-text">
+                <span>{row.title}</span>
+                <span className="bold-brief-why">{row.text}</span>
+              </div>
+              {row.link && (
+                <WhereRead link={row.link} className="bold-home-open">
+                  Open<span className="bold-sr-only"> {row.title}</span>
+                </WhereRead>
+              )}
+            </li>
+          ) : (
+            <SuggestionRow
+              key={row.id}
+              suggestion={row}
+              nameOf={nameOf}
+              onSettled={(one) => {
+                pressed.current = one.id
+                onSettled({ ...one, index })
+              }}
+            />
+          ),
+        )}
+      </ul>
+      {more}
+    </>
   )
 }

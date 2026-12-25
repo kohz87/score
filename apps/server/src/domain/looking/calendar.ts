@@ -7,6 +7,7 @@ import { GOOGLE_CONNECTORS } from '../connector-sign-in/google.ts'
 import { listMcpServerRows } from '../mcp-servers/store.ts'
 import { addDays, dayKey, startOfDay } from '../reports-time.ts'
 import { clockOf } from './facts.ts'
+import { isOwnLink } from './links.ts'
 import { jsonIn } from './pieces.ts'
 
 // Today's meetings, without a model (RT.U5-1, step C). Score makes the one call itself, through the gate as every call. Google
@@ -99,7 +100,7 @@ export function meetingsIn(text: string, day: string, timezone: string): BriefHo
       ? start <= day && (typeof end === 'string' ? day < end : start === day)
       : start < to && (typeof end === 'number' ? end > from : start >= from)
     if (!today) continue
-    const link = event.htmlLink && /^https:\/\//.test(event.htmlLink) ? event.htmlLink : null
+    const link = event.htmlLink && isOwnLink(GOOGLE_CONNECTORS.calendar.url, event.htmlLink) ? event.htmlLink : null // prettier-ignore
     const title = (event.summary ?? event.title ?? '').replace(/[\s\p{C}]+/gu, ' ').trim()
     found.push({
       time: !whole && dayKey(start, timezone) === day ? clockOf(start, timezone) : null,

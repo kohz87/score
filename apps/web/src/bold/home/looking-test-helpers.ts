@@ -48,7 +48,7 @@ export const lookOn = (): HomeLooking['look'] => ({
 export const brief = (change: Partial<Brief> = {}): Brief => ({
   ...{ day: today(), at: now(), timezone: hereZone(), opening: null },
   since: new Date(Date.now() - 86_400_000).toISOString(),
-  ...{ waits: [], failed: [], done: [], today: [], missing: [] },
+  ...{ waits: [], failed: [], done: [], today: [], missing: [], unread: [] },
   more: { waits: 0, failed: 0, done: 0, today: 0 },
   ...change,
 })
