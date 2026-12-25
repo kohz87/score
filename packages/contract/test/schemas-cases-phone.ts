@@ -32,6 +32,9 @@ const chat = {
   ...{ id: 'garden', kind: 'room', name: 'Garden', agentId: null, members: ['builder'] },
   ...{ unread: 2, working: [], archived: false },
 }
+const last = { at, agentId: 'builder', text: 'Done.' }
+const home = { asOfSeq: 1, main: null, waiting: 0, working: 0 }
+const result = { taskId: 't1', title: 'Slow search', agentId: null, doneAt: at }
 const message = {
   ...{ id: 'm1', chatId: 'garden', topicId: null, agentId: 'builder', at, writing: false },
   parts: [
@@ -87,8 +90,9 @@ export const phoneCases = [
     { id: 'builder' },
   ],
   ['AppAgentsSchema', { items: [] }, {}],
-  ['AppHomeSchema', { asOfSeq: 1, main: null, waiting: 0, working: 0 }, { asOfSeq: 1, main: {} }],
-  ['AppChatSchema', chat, { ...chat, kind: 'desk' }],
+  ['AppHomeSchema', { ...home, results: [result] }, { ...home, results: Array(4).fill(result) }],
+  ['AppChatSchema', { ...chat, last }, { ...chat, last: { ...last, text: 'a'.repeat(201) } }],
+  // Without `last`, as an older Score sends it.
   ['AppChatsSchema', { asOfSeq: 1, items: [chat] }, { items: [chat] }],
   ['AppPartSchema', message.parts[0], { kind: 'tool', args: {} }],
   ['AppMessageSchema', message, { ...message, writing: undefined }],

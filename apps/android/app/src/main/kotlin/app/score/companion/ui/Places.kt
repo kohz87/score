@@ -5,23 +5,33 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.score.companion.core.api.FilePart
 import app.score.companion.core.net.Place
+import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
+import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.detailsOf
 import app.score.companion.model.notReached
@@ -30,41 +40,62 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK }
-
-/** The four places, the bar under them and the sheets over them. Back closes a sheet, then goes Home, then leaves the app. */
+/** The four places and the chats, the bar under them and the sheets over them. Back closes a sheet, then the chat, then goes Home, then leaves the app. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun Places(inside: Inside, presses: Presses, now: LocalDateTime, firstTab: Tab = Tab.HOME, firstSheet: SheetKind? = null) {
-    var tab by rememberSaveable { mutableStateOf(firstTab) }
-    var sheet by rememberSaveable { mutableStateOf(firstSheet) }
-    val close = { sheet = null }
+fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
+    LaunchedEffect(nav.shown) { presses.show(nav.shown) }
+    val chat = nav.chat
     Box(Modifier.fillMaxSize()) {
-        UnderSheet(sheet != null) {
+        UnderSheet(nav.sheet != null) {
             Column(Modifier.fillMaxSize()) {
-                val bell = { sheet = SheetKind.NEEDS }
+                val bell = { nav.over(SheetKind.NEEDS) }
                 Column(Modifier.weight(1f)) {
-                    // A later part replaces one of these with its own screen; the rest of the shell stays.
-                    when (tab) {
-                        Tab.HOME -> HomePlace(inside, presses, bell, now) { tab = Tab.TASKS }
-                        Tab.CHATS -> ChatsPlace(inside, presses, bell)
-                        Tab.TASKS -> TasksPlace(inside, presses, bell)
-                        Tab.YOU -> YouPlace(inside, presses, bell) { sheet = it }
+                    when {
+                        // Each chat begins at its own end.
+                        chat != null -> key(chat) { ChatScreen(chat, inside, presses, nav) }
+                        nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
+                        nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, bell, nav::chat)
+                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, bell)
+                        else -> YouPlace(inside, presses, bell, nav::over)
                     }
                 }
-                TabBar(tab) { tab = it }
+                // The keyboard takes its room.
+                if (chat == null) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
             }
         }
-        inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).padding(bottom = 80.dp)) }
-        when (sheet) {
-            SheetKind.NEEDS -> NeedsSheet(inside, close)
-            SheetKind.QUIET -> QuietSheet(inside, presses, close)
-            SheetKind.LOCK -> LockSheet(inside, presses, close)
-            SheetKind.UNLINK -> UnlinkSheet(presses, close)
-            null -> Unit
-        }
+        Over(inside, presses, nav)
+        inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
     }
-    BackHandler(tab != Tab.HOME) { tab = Tab.HOME }
-    BackHandler(sheet != null, close)
+    BackHandler(nav.canGoBack) {
+        if (nav.sheet == SheetKind.RESULT) presses.outcome(null)
+        nav.back()
+    }
+}
+
+@Composable
+private fun Over(inside: Inside, presses: Presses, nav: Nav) {
+    val chat = nav.chat ?: inside.mainChat
+    when (nav.sheet) {
+        SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
+        SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
+        SheetKind.LOCK -> LockSheet(inside, presses, nav::close)
+        SheetKind.UNLINK -> UnlinkSheet(presses, inside.letters.size, nav::close)
+        SheetKind.ADD -> if (chat != null) AddSheet(chat, nav.chat == null, presses, nav)
+        SheetKind.TO -> ToSheet(inside, nav)
+        SheetKind.MEMBERS -> if (chat != null) MembersSheet(chat.chatId, inside, nav)
+        SheetKind.LINK -> LinkSheet(nav.about, presses, nav::close)
+        SheetKind.RESULT -> ResultSheet(inside, presses, nav)
+        SheetKind.CAMERA -> if (chat != null) TakePicture({ presses.took(chat, it); nav.close() }, nav::close)
+        SheetKind.PICTURE -> pictureAt(chat, nav.about, inside)?.let { PictureView(it, presses, nav::close) }
+        null -> Unit
+    }
+}
+
+private fun pictureAt(chat: ChatKey?, about: String, inside: Inside): FileAt? {
+    val (messageId, n) = about.split('\n').takeIf { it.size == 2 } ?: return null
+    val message = chat?.let { inside.talks[it] }?.items?.find { it.id == messageId } ?: return null
+    return message.parts.filterIsInstance<FilePart>().find { "${it.n}" == n }?.let { FileAt(chat.chatId, messageId, it.n, it.name) }
 }
 
 fun clock(at: Instant): String = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(at)

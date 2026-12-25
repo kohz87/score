@@ -15,10 +15,11 @@ import { snapshot } from '../../hub/snapshot.ts'
 import { setSettings } from '../store.ts'
 import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
 import { isTimezone } from './quiet.ts'
+import { newestResults } from './results.ts'
 import { waitingOf } from './waiting.ts'
 
 export const deviceRoutes: Part = (app, deps) => {
-  const { db, getEpoch } = deps
+  const { db, clock, getEpoch } = deps
 
   // The only route that answers an app of any age.
   app.get('/hello', (request) => {
@@ -39,6 +40,7 @@ export const deviceRoutes: Part = (app, deps) => {
       return {
         main: main && { agentId: main.agentId, chatId: main.roomId, topicId: main.jobId },
         waiting: waitingOf(sqlite, deps, null).length,
+        results: newestResults(sqlite, clock()),
       }
     })
     return AppHomeSchema.parse({ asOfSeq, ...data, working })

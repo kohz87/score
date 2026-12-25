@@ -20,7 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
 /** The Keystore's way of sealing with a key in software. */
-private class SoftSealer(random: Random) : Sealer {
+class SoftSealer(random: Random) : Sealer {
     private val key = SecretKeySpec(random.nextBytes(32), "AES")
     override fun seal(plain: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key) }

@@ -69,9 +69,9 @@ test('a code that is over leaves nothing behind that goes on', async () => {
       if (n % 2) (await new MadeUpPhone().link(text)).end()
       await session.close()
     }
-    // The farewell of those that had a phone is long over when the listener is closed.
-    await new Promise((next) => setTimeout(next, 50))
-    expect(timers.size).toBeLessThanOrEqual(2)
+    // Only the two farewells of ten seconds are left, of those that had a phone. Node's own clock for the `Date` of an answer ends
+    // by itself within a second.
+    await expect.poll(() => timers.size, { timeout: 4000 }).toBeLessThanOrEqual(2)
   } finally {
     Error.stackTraceLimit = limit
     hook.disable()

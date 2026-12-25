@@ -1,20 +1,36 @@
 package app.score.companion
 
+import android.graphics.Bitmap
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
+import app.score.companion.core.api.FilePart
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
+import app.score.companion.core.api.Messages
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.StepsPart
 import app.score.companion.core.api.Task
+import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.TextPart
+import app.score.companion.core.keep.Sealer
 import app.score.companion.core.net.Place
+import app.score.companion.core.talk.Enclosed
+import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Talk
+import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
+import app.score.companion.model.Draft
+import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
+import app.score.companion.model.Outcome
+import app.score.companion.model.Shot
+import app.score.companion.model.Shown
 import app.score.companion.ui.Presses
+import java.io.File
+import java.nio.file.Files
 import java.time.Instant
 import java.time.LocalDateTime
 
@@ -23,19 +39,35 @@ object MadeUp {
     val now: LocalDateTime = LocalDateTime.of(2026, 12, 25, 19, 42)
     private const val AT = "2026-12-25T18:40:00Z"
     private fun agent(id: String, role: String, color: String, shape: String, state: String = "idle") = Agent(id, id, role, color, shape, state, null)
-    private fun chat(id: String, name: String, agentId: String? = null, members: List<String> = emptyList(), working: List<String> = emptyList()) =
-        Chat(id, if (agentId == null) "room" else "agent", name, agentId, members, 0, working, false)
+    private fun chat(id: String, name: String, agentId: String? = null, members: List<String> = emptyList(), working: List<String> = emptyList(), last: Chat.Last? = null) =
+        Chat(id, if (agentId == null) "room" else "agent", name, agentId, members, 0, working, false, last)
     private fun task(title: String, column: String, agentId: String?, note: String?) = Task(title, "T-1", title, column, agentId, null, note, AT)
+
+    val main = ChatKey("c-lead", "t")
+    val room = ChatKey("r1")
+    private fun talk(before: String?, vararg all: Message) = Talk().newest(Messages(all.reversed(), before, 5))
+    private val words = arrayOf(
+        Message("1", null, AT, false, listOf(TextPart("Why did search get slow last week?"))),
+        Message(
+            "2", "lead", AT, false,
+            listOf(StepsPart(5, listOf("read_file", "search_files", "terminal")), TextPart("The index was rebuilt on every save. **builder** fixed it and **reviewer** checked it. Search answers in 40 ms again.")),
+        ),
+    )
+    private const val TABLE = "Here is how it stands:\n\n| Part | Who | State | What is left |\n|---|---|---|---|\n| Search | builder | done | nothing |\n| Notes | builder | half | the last part, and a look at the words |\n\n" +
+        "- The tests are green\n- [The notes](https://example.org/notes) are a draft\n\n```\npnpm release --tag 2.4 --dry-run --with-a-long-line-that-moves\n```"
+    private val said = arrayOf(
+        Message("11", null, AT, false, listOf(TextPart("@builder how far is the release?"), FilePart(1, "board.png", true, 90_000))),
+        Message("12", "builder", AT, false, listOf(StepsPart(1, listOf("terminal")), TextPart(TABLE), FilePart(1, "start.png", true, 90_000), FilePart(2, "phone.png", true, 90_000), FilePart(3, "notes.pdf", false, 412_000))),
+        Message("13", "reviewer", AT, true, listOf(TextPart("I look at the notes now."))),
+    )
+    val letter = Letter("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a78", "r1", "Then send it to me when it is ready.", 1_798_224_000_000)
 
     val settings = PhoneSettings(waits = true, done = true, messages = false, hideDetails = true, quiet = PhoneSettings.Quiet(true, "22:00", "07:00", "UTC"))
     val inside = Inside(
         connection = Connection.Here(Place.HOME),
         readAt = Instant.parse("2026-12-25T19:42:00Z"),
-        home = Home(Home.Main("lead", "c-lead", "t"), waiting = 2, working = 1),
-        messages = listOf(
-            Message("1", null, AT, false, listOf(TextPart("Why did search get slow last week?"))),
-            Message("2", "lead", AT, false, listOf(StepsPart(5), TextPart("The index was rebuilt on every save. builder fixed it and reviewer checked it."))),
-        ),
+        home = Home(Home.Main("lead", "c-lead", "t"), waiting = 2, working = 1, results = listOf(Home.Result("t1", "What made search slow", "lead", "2026-12-25T18:41:00Z"))),
+        talks = mapOf(main to talk(null, *words), room to talk("m0", *said), ChatKey("c-builder") to talk(null)),
         agents = listOf(
             agent("lead", "Leads the team", "#7c6cf2", "ball"),
             agent("builder", "Builds features", "#2fbf8f", "square", "working"),
@@ -44,8 +76,9 @@ object MadeUp {
         ).associateBy { it.id },
         chats = listOf(
             chat("r2", "Start page", members = listOf("lead", "designer"), working = listOf("designer")),
-            chat("r1", "Release 2.4", members = listOf("builder", "reviewer")),
-            chat("c-lead", "lead", "lead"), chat("c-builder", "builder", "builder"),
+            chat("r1", "Release 2.4", members = listOf("lead", "builder", "reviewer")),
+            chat("r3", "Hosting", members = listOf("lead", "builder"), last = Chat.Last("2026-12-24T09:12:00Z", "builder", "The third plan is the cheapest one for us.")),
+            chat("c-lead", "lead", "lead"), chat("c-builder", "builder", "builder", last = Chat.Last("2026-12-25T17:05:00Z", "builder", "Done.")),
             chat("c-reviewer", "reviewer", "reviewer"), chat("c-designer", "designer", "designer"),
         ),
         tasks = listOf(
@@ -57,15 +90,41 @@ object MadeUp {
         ),
         waiting = listOf(
             Approval("a", "builder", "builder", "Push the release branch?", "git push origin release", listOf("Asked in Release 2.4", "It sends something to another computer."), "r1"),
-            Question("q", "designer", "Which photo do you like?", null),
+            Question("q", "designer", "Which photo do you like?", "r2", listOf("The mountain", "The harbour", "Neither, look for others")),
         ),
         device = Device("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "My phone", AT, true, settings),
     )
+    val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 }
 
 /** Writes down what was pressed. */
 class Pressed : Presses {
     val all = mutableListOf<String>()
+    val drafts = mutableMapOf<ChatKey, Draft>()
+    var shown: Shown? = null
+    var picture: Shot? = Shot.There(Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF6E8FB0.toInt()) })
+    private fun said(what: String) { all += what }
+    override fun show(what: Shown) { shown = what }
+    override fun draft(key: ChatKey) = drafts.getOrPut(key, ::Draft)
+    override fun send(key: ChatKey, isHome: Boolean) = said("send ${key.chatId} ${draft(key).text.text}${if (isHome) " from Home" else ""}")
+    override fun takeBack(letter: Letter) = said("take back ${letter.text}")
+    override fun sendAgain(letter: Letter) = said("send again ${letter.text}")
+    override fun remove(key: ChatKey, file: Enclosed) = said("remove ${file.name}")
+    override fun pickPhotos(key: ChatKey) = said("photos ${key.chatId}")
+    override fun pickFiles(key: ChatKey) = said("files ${key.chatId}")
+    override fun took(key: ChatKey, picture: Bitmap) = said("took ${key.chatId}")
+    override fun older(key: ChatKey) = said("older ${key.chatId}")
+    override fun seen(chatId: String, messageId: String) = said("seen $chatId $messageId")
+    override fun stop(chatId: String, messageId: String) = said("stop $chatId $messageId")
+    override fun answer(question: Question, chosen: List<String>) = said("answer ${question.id} $chosen")
+    override fun outcome(taskId: String?) = said("outcome $taskId")
+    override fun shot(file: FileAt) = picture
+    override fun load(file: FileAt) = said("load ${file.name}")
+    override fun save(file: FileAt) = said("save ${file.name}")
+    override fun browse(address: String) = said("browse $address")
+
+    /** Without what the screens do by themselves. */
+    val byFinger get() = all.filterNot { it.startsWith("seen") || it.startsWith("older") || it.startsWith("load") }
     var settings = MadeUp.settings
     override fun scanned(text: String) = false
     override fun cancelLinking() { all += "cancel" }
@@ -76,3 +135,11 @@ class Pressed : Presses {
     override fun lockAfter(minutes: Int) { all += "lock after $minutes" }
     override fun unlink() { all += "unlink" }
 }
+
+/** For tests that aren't about the seal; `core` tests that one. */
+object NoSealer : Sealer {
+    override fun seal(plain: ByteArray) = plain
+    override fun open(sealed: ByteArray) = sealed
+}
+
+fun newFolder(): File = Files.createTempDirectory("score-app-test").toFile().also { Runtime.getRuntime().addShutdownHook(Thread { it.deleteRecursively() }) }

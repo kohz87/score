@@ -48,6 +48,13 @@ export const AppHomeSchema = z.object({
   main: z.object({ agentId: AgentIdSchema, chatId: id, topicId: id }).nullable(),
   waiting: z.int().nonnegative(),
   working: z.int().nonnegative(),
+  /** Tasks that were finished within the last day, newest first, at most three. An older Score doesn't send them. */
+  results: z
+    .array(
+      z.object({ taskId: id, title: z.string(), agentId: AgentIdSchema.nullable(), doneAt: at }),
+    )
+    .max(3)
+    .optional(),
 })
 export type AppHome = z.infer<typeof AppHomeSchema>
 
@@ -60,6 +67,11 @@ export const AppChatSchema = z.object({
   unread: z.int().nonnegative(),
   working: z.array(AgentIdSchema),
   archived: z.boolean(),
+  /** The last words in it, as one line; null: nothing was said yet. `agentId` null: the person. An older Score doesn't send it. */
+  last: z
+    .object({ at, agentId: AgentIdSchema.nullable(), text: z.string().max(200) })
+    .nullable()
+    .optional(),
 })
 export type AppChat = z.infer<typeof AppChatSchema>
 export const AppChatsSchema = z.object({

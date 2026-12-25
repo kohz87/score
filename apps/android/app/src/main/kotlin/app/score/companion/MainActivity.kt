@@ -10,6 +10,7 @@ import androidx.activity.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import app.score.companion.files.Pickers
 import app.score.companion.keys.Finger
 import app.score.companion.model.AppModel
 import app.score.companion.model.Stage
@@ -32,7 +33,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { model.hidesDetails.collect(::hideFromRecents) }
         // The question comes by itself, once each time the app is locked; after a no the person presses.
         lifecycleScope.launch { model.stage.collect { if (it == Stage.Locked) unlock() } }
-        setContent { ScoreScreen(model, onUnlock = ::unlock) }
+        val pickers = Pickers(this, model)
+        setContent { ScoreScreen(model, pickers, onUnlock = ::unlock) }
     }
 
     override fun onStart() {

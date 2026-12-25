@@ -31,7 +31,7 @@ private val COLOUR = Regex("#[0-9a-fA-F]{6}")
 private const val MOST = 5_000
 
 @Serializable
-class Hello(val api: Int, val update: String? = null, val phone: Phone) {
+class Hello(val api: Int, val update: String? = null, val phone: Phone, val seq: Long = 0, val epoch: String = "") {
     @Serializable
     class Phone(val id: String, val name: String, val approves: Boolean) {
         init { require(UUID.matches(id)) { "phone id" } }
@@ -39,8 +39,17 @@ class Hello(val api: Int, val update: String? = null, val phone: Phone) {
 }
 
 @Serializable
-class Home(val main: Main?, val waiting: Int, val working: Int) {
-    init { count(waiting); count(working) }
+class Home(val main: Main?, val waiting: Int, val working: Int, val results: List<Result> = emptyList()) {
+    init { count(waiting); count(working); most(results, 20) }
+
+    /** A task that was finished lately. */
+    @Serializable
+    class Result(val taskId: String, val title: String, val agentId: String?, val doneAt: String) {
+        init { id(taskId) }
+
+        @Transient
+        val done: Instant = instant(doneAt)
+    }
 
     @Serializable
     class Main(val agentId: String, val chatId: String, val topicId: String) {
@@ -62,13 +71,20 @@ class Agents(val items: List<Agent>) { init { most(items, MOST) } }
 @Serializable
 class Chat(
     val id: String, val kind: String, val name: String, val agentId: String?, val members: List<String>,
-    val unread: Int, val working: List<String>, val archived: Boolean,
+    val unread: Int, val working: List<String>, val archived: Boolean, val last: Last? = null,
 ) {
     init { id(id); count(unread); most(members, MOST) }
+
+    /** The last words in it. `agentId` null: the person. */
+    @Serializable
+    class Last(val at: String, val agentId: String?, val text: String) {
+        @Transient
+        val said: Instant = instant(at)
+    }
 }
 
 @Serializable
-class Chats(val items: List<Chat>) { init { most(items, MOST) } }
+class Chats(val items: List<Chat>, val asOfSeq: Long = 0) { init { most(items, MOST) } }
 
 @Serializable
 class Task(
@@ -84,34 +100,57 @@ class Task(
 @Serializable
 class Tasks(val items: List<Task>) { init { most(items, MOST) } }
 
+/** As far as this part of the app shows it: what came of it. */
 @Serializable
-class Message(val id: String, val agentId: String?, val at: String, val writing: Boolean, val parts: List<Part>) {
+class TaskDetail(val id: String, val title: String, val agentId: String?, val chatId: String?, val doneAt: String?, val result: Message?) {
+    init { id(id) }
+
+    @Transient
+    val done: Instant? = doneAt?.let(::instant)
+}
+
+@Serializable
+class Message(
+    val id: String, val agentId: String?, val at: String, val writing: Boolean, val parts: List<Part>, val chatId: String? = null,
+) {
     init { id(id); most(parts, 1_000) }
 
     @Transient
     val written: Instant = instant(at)
+
+    /** With what its agent has written since: Score puts it behind the last words, or begins some. */
+    fun plus(append: String): Message {
+        val last = parts.indexOfLast { it is TextPart }
+        val more = if (last < 0) parts + TextPart(append) else parts.toMutableList().also { it[last] = (it[last] as TextPart).run { TextPart(text + append, fromOthers) } }
+        return Message(id, agentId, at, writing, more, chatId)
+    }
 }
 
 @Serializable
-class Messages(val items: List<Message>, val before: String?) { init { most(items, 50) } }
+class Messages(val items: List<Message>, val before: String?, val asOfSeq: Long = 0) { init { most(items, 50) } }
 
 @Serializable(with = PartByKind::class)
 sealed interface Part
 
 @Serializable
-class TextPart(val text: String) : Part
+class TextPart(val text: String, val fromOthers: Boolean = false) : Part
 
 @Serializable
-class StepsPart(val count: Int) : Part { init { count(count) } }
+class StepsPart(val count: Int, val names: List<String> = emptyList()) : Part { init { count(count); most(names, 100) } }
 
+/** `size` null: Score doesn't say. */
 @Serializable
-class FilePart(val n: Int, val name: String) : Part { init { count(n) } }
+class FilePart(val n: Int, val name: String, val image: Boolean = false, val size: Long? = null) : Part { init { count(n) } }
+
+/** It waits, or waited, for the person's yes. The card itself is among what waits. */
+@Serializable
+class ApprovalPart(val id: String) : Part
 
 /** Something that only Score's pages show, with its sentence. */
 @Serializable
 class OtherPart(val text: String) : Part
 
-/** An approval in the chat (it stands under what waits), or a kind of a newer Score. */
+/** A kind of a newer Score. */
 @Serializable
 class UnknownPart(val kind: String) : Part
 
@@ -120,6 +159,7 @@ internal object PartByKind : JsonContentPolymorphicSerializer<Part>(Part::class)
         "text" -> TextPart.serializer()
         "steps" -> StepsPart.serializer()
         "file" -> FilePart.serializer()
+        "approval" -> ApprovalPart.serializer()
         "other" -> OtherPart.serializer()
         else -> UnknownPart.serializer()
     }
@@ -141,7 +181,13 @@ class Approval(
 ) : WaitingItem { init { id(id); id(agentId); most(lines, MOST) } }
 
 @Serializable
-class Question(override val id: String, val agentId: String, val question: String, override val chatId: String?) : WaitingItem { init { id(id); id(agentId) } }
+class Question(
+    override val id: String, val agentId: String, val question: String, override val chatId: String?,
+    /** None: the person writes the answer. */
+    val options: List<String> = emptyList(),
+    /** Several can be chosen. */
+    val many: Boolean = false,
+) : WaitingItem { init { id(id); id(agentId); most(options, MOST) } }
 
 /** Only Score's own pages can answer it. */
 @Serializable
@@ -181,6 +227,31 @@ data class PhoneSettings(val waits: Boolean, val done: Boolean, val messages: Bo
         }
     }
 }
+
+@Serializable
+internal class SendRequest(
+    val key: String, val text: String,
+    // Left out when they are these.
+    val files: List<String> = emptyList(), val topicId: String? = null, val home: Boolean = false,
+)
+
+@Serializable
+class Sent(val id: String, val again: Boolean) { init { id(id) } }
+
+@Serializable
+class Upload(val id: String) { init { require(UUID.matches(id)) { "file id" } } }
+
+// The stream
+
+@Serializable
+class StreamHello(val epoch: String, val seq: Long)
+
+/** Read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, or something of a newer Score. */
+@Serializable
+class Changed(val what: String, val id: String?)
+
+@Serializable
+class Written(val chatId: String, val messageId: String, val append: String)
 
 @Serializable
 internal class LinkAnswer(val nonce: String, val proof: String)

@@ -60,7 +60,10 @@ test('the chat of a board is no chat of the phone: not in its list, not by its i
   // The stream has passed all of that when it tells of a chat that the phone does see.
   const own = AppChatsSchema.parse(await phone.good('GET', '/chats')).items.find(({ agentId }) => agentId === 'helper')! // prettier-ignore
   await phone.good('POST', `/chats/${own.id}/messages`, { key: randomUUID(), text: 'Hello' })
-  await until(() => all.text.includes(`message:`) && all.text.includes(own.id))
+  // The whole notice of that very chat: the made-up team writes in a room of its own meanwhile.
+  await until(() =>
+    new RegExp(`"about":\\{"what":"chat","id":"${own.id}"\\}.*\\n\\n`).test(all.text),
+  )
   expect(all.text).toContain(REPLY.slice(0, 7))
   expect(all.text).not.toContain(chatId)
   expect(all.text).not.toMatch(/Words for the board|Plans/)

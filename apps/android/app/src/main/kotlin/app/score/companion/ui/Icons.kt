@@ -27,7 +27,16 @@ enum class Sign(path: String) {
     CLOCK("M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3.5 2"),
     FINGER("M6 11a6 6 0 0 1 12 0c0 3-.3 5.5-1 8M9 20c1-2.5 1.2-5.5 1.2-8.5a1.8 1.8 0 0 1 3.6 0c0 3.5-.4 6.5-1.6 9.5M6.3 16.5c.4-1.6.5-3.2.5-5"),
     CLOSE("M6 6l12 12M18 6L6 18"),
-    FILE("M7 3h7l4 4v14H7zM14 3v4h4");
+    FILE("M7 3h7l4 4v14H7zM14 3v4h4"),
+    BACK("M15 5l-7 7 7 7"),
+    DOWN("M5 9l7 7 7-7"),
+    PLUS("M12 5v14M5 12h14"),
+    SEND("M12 19V5M6 11l6-6 6 6"),
+    MIC("M12 15a3 3 0 0 0 3-3V7a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3zM6 12a6 6 0 0 0 12 0M12 18v3"),
+    SAVE("M12 4v11M8 11l4 4 4-4M5 20h14"),
+    PHOTO("M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01"),
+    CAMERA("M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"),
+    STOP("M7 7h10v10H7z");
 
     val image: ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
         addPathNodes(path),

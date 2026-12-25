@@ -31,13 +31,13 @@ class PromisesTest {
     }
 
     @Test
-    fun `the rights are these, and only the camera is ever asked for`() {
+    fun `the rights are these, and only the camera and the microphone are ever asked for`() {
         val rights = manifest.all("uses-permission").map { it.android("name").removePrefix("android.permission.") }.toSet()
-        val own = setOf("INTERNET", "CAMERA", "USE_BIOMETRIC", "HIDE_OVERLAY_WINDOWS")
+        val own = setOf("INTERNET", "CAMERA", "RECORD_AUDIO", "USE_BIOMETRIC", "HIDE_OVERLAY_WINDOWS")
         // The last one is the app's own name, which keeps other apps from sending to it.
         assertEquals(own, rights.filterNot { it.endsWith("DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") }.toSet())
         val asked = sources().values.flatMap { Regex("Manifest\\.permission\\.(\\w+)").findAll(it).map { m -> m.groupValues[1] } }.toSet()
-        assertEquals(setOf("CAMERA"), asked)
+        assertEquals(setOf("CAMERA", "RECORD_AUDIO"), asked)
     }
 
     /** A library's start-up would ask Google Play services for a font, and one more would let other programs call in. */
@@ -68,19 +68,25 @@ class PromisesTest {
     }.toMap()
 
     @Test
-    fun `the code writes no log, opens one kind of connection, and stores in one file`() {
+    fun `the code writes no log, opens one kind of connection, and stores sealed files only`() {
         val all = sources()
         assertTrue(all.size > 25)
         fun where(words: String) = all.filterValues { Regex(words).containsMatchIn(it) }.keys
         assertEquals(emptySet<String>(), where("""android\.util\.Log\b|\bLog\.[dweiv]\(|\bprintln?\(|printStackTrace|System\.(out|err)|Timber|java\.util\.logging"""))
         assertEquals(setOf("PinnedTls.kt"), where("""\bSocket\(|SSLContext|OkHttpClient\.Builder|HttpURLConnection\b.*open|URL\(|WebView|DownloadManager"""))
         assertEquals(emptySet<String>(), where("""SharedPreferences|DataStore|SQLiteDatabase|openFileOutput|externalCacheDir|getExternal|ClipboardManager|cacheDir"""))
-        assertEquals(setOf("LinkStore.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
+        assertEquals(setOf("SealedFile.kt", "Vault.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
         // It reads nothing of an intent and starts one screen of the phone only.
         assertEquals(emptySet<String>(), where("""onNewIntent|\bintent\b\s*[.?]|getIntent|PendingIntent"""))
         assertEquals(setOf("Rights.kt"), where("""startActivity"""))
+        // Only the recogniser that works on the phone, never the one that may ask a server.
+        assertEquals(emptySet<String>(), where("""createSpeechRecognizer\(|MediaRecorder|AudioRecord"""))
+        assertEquals(setOf("Dictation.kt"), where("""createOnDeviceSpeechRecognizer\("""))
+        // Files come and go through Android's own pickers.
+        assertEquals(setOf("Pickers.kt"), where("""registerForActivityResult\((?!.*RequestPermission)"""))
+        assertEquals(emptySet<String>(), where("""MediaStore|READ_MEDIA|READ_EXTERNAL|FileProvider"""))
         // Cut to its round corners, which a surface of its own isn't; and a key that needs an unlocked phone fails on Android 10 to 14.
-        assertEquals(setOf("CameraView.kt"), where("""ImplementationMode\.EMBEDDED"""))
+        assertEquals(setOf("CameraView.kt", "PhotoCamera.kt"), where("""ImplementationMode\.EMBEDDED"""))
         assertEquals(emptySet<String>(), where("""ImplementationMode\.EXTERNAL|setUnlockedDeviceRequired"""))
     }
 

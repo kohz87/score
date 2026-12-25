@@ -1,6 +1,7 @@
 import type { AppChat, AppMessage, AppPart, Message, MessagePart, Room } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { nameOf } from '../../domain/plain-names.ts'
+import { messageFromRow } from '../../domain/rooms.ts'
 import type { ShownElsewhere } from './context.ts'
 
 // What Score knows, as the app shows it (decision 232): shapes of their own, so that a change of Score's pages breaks no phone. Pure.
@@ -62,6 +63,35 @@ export function messageView(message: Message, shown: Pick<ShownElsewhere, 'files
   }
 }
 
+const LAST_MAX = 160
+const NEWEST = 5
+/** The newest words, or the name of the newest file. Nothing that `GET …/messages` doesn't say too. */
+function lastOf(sqlite: DatabaseSync, chatId: string): AppChat['last'] {
+  const rows = sqlite
+    .prepare(
+      `SELECT * FROM messages WHERE room_id = ? AND deleted_at IS NULL
+       AND (job_id IS NULL OR job_id IN (SELECT id FROM jobs WHERE deleted_at IS NULL))
+       ORDER BY created_at DESC, id DESC LIMIT ${NEWEST}`,
+    )
+    .all(chatId)
+  for (const row of rows) {
+    const message = messageFromRow(row)
+    const said = message.parts
+      .flatMap((part) =>
+        part.kind === 'text' || part.kind === 'shared' || part.kind === 'summary'
+          ? [part.text]
+          : [],
+      )
+      .join(' ')
+    const file = message.parts.find((part) => part.kind === 'document' || part.kind === 'image')
+    const line = said.replace(/\s+/g, ' ').trim() || (file?.kind === 'document' ? file.name : file ? 'A picture' : '') // prettier-ignore
+    if (!line) continue
+    const text = line.length <= LAST_MAX ? line : `${line.slice(0, LAST_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…` // prettier-ignore
+    return { at: message.createdAt, agentId: authorOf(message), text }
+  }
+  return null
+}
+
 export const chatView = (sqlite: DatabaseSync, room: Room): AppChat => ({
   id: room.id,
   kind: room.kind === 'direct' ? 'agent' : room.role === 'team' ? 'team' : 'room',
@@ -69,4 +99,5 @@ export const chatView = (sqlite: DatabaseSync, room: Room): AppChat => ({
   agentId: room.kind === 'direct' ? room.leadAgentId : null,
   ...{ members: room.members, unread: room.unread, working: room.activeAgents },
   archived: room.archived === true,
+  last: lastOf(sqlite, room.id),
 })

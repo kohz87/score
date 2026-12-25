@@ -1,6 +1,6 @@
 # Try it on your phone
 
-About 20 minutes. Tests on a computer can't show what is marked **(phone only)**, so these matter most.
+About 35 minutes. Tests on a computer can't show what is marked **(phone only)**, so these matter most.
 
 **You need:** a phone with Android 10 or newer and a fingerprint or face set up, in the same Wi-Fi as the computer with Score; a Score that has **Devices** in its
 Settings; and Score's security password. If the computer has a firewall, it must let in port 8797, and for linking also a port that is another one each time
@@ -33,25 +33,55 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 
 ## Look around
 
-8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks. Writing, new tasks and answers come in later parts; the bell only shows what waits.
+8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks, and the last words of each room. New tasks and approvals come in later parts.
 9. Change the phone to light, then to dark, then to the largest letters. *You see:* all words can still be read, nothing lies over something else.
 10. Swipe back from Tasks. *You see:* Home first, then the app closes.
 11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details" is on under You. **(phone only)**
 12. Under You press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *You see:* the lock; your finger or the phone's PIN opens it. **(phone only)**
 13. Under You switch "Every message of an agent" on and off a few times, quickly. *You see:* the switch stays as you left it.
 
+## Write
+
+14. On Home write something short to your main agent and press the arrow. *You see:* your words at once, and the answer growing while it is written.
+15. Ask for something long, for example a table with six columns and a piece of code. *You see:* the table and the code move sideways inside themselves, the rest of the page stands still. Press the line with the steps: it opens and folds.
+16. While an agent writes, press **Stop**. *You see:* it ends within a few seconds.
+17. Open a room under Chats, scroll up. *You see:* older messages come by themselves, and an arrow leads back to the newest. Press the room's name: who is in it.
+18. In the room's box type `@` and the first letter of a name. *You see:* a list to choose from. The keyboard never covers the box. **(phone only)**
+19. Press **+** on Home, then **To another agent or room**. *You see:* the list, and one press opens that chat.
+20. Press a link in a message. *You see:* where it leads, before the browser opens.
+21. When an agent asks you something with choices, press one, in the chat or behind the bell. *You see:* the card goes, and the agent works on. An approval shows only what it is about, and says to answer it in Score on the web.
+
+## Without network
+
+22. Switch Wi-Fi and mobile data off, write two messages in one chat. *You see:* "Sends when Score is reached" under the first, "Waits for the message before it" under the second.
+23. Press **Take back** on the second. *You see:* its words stand in the box again.
+24. Send it again, then swipe the app away in the list of recent apps. Switch Wi-Fi on and open Score. *You see:* both go by themselves, once each and in this order. Check it in Score on the computer. **(phone only)**
+
+## Pictures, files, speaking
+
+25. Press **+**, **Photos**, and pick one that you took outside. Send it. In Score on the computer save the picture and look at its details. *You see:* no place and no time of the photo. **(phone only)**
+26. Press **+**, **Take a picture**, allow the camera, press the round button, send. *You see:* it stands upright, and it isn't in the phone's gallery. **(phone only)**
+27. Press **+**, **A file**, and pick a PDF. *You see:* its name and size above the box; the cross takes it out. A file above 25 MB is refused with a sentence.
+28. Ask an agent for a picture and a file. *You see:* the picture small, and large after a press; the arrow asks where to save. Away from home a picture loads only when you press it.
+29. Android 12 or newer only: switch on flight mode, press the microphone, allow it, speak. *You see:* your words in the box, and nothing is sent until you press the arrow. If there is no microphone, your phone can't do this by
+    itself; tell us the model. On Android 10 and 11 there is never one. **(phone only)**
+
 ## When something is wrong
 
-14. Switch the phone's Wi-Fi and mobile data off. *You see:* "Score wasn't reached", that the phone has no network, and the next try. Wi-Fi on again: it comes back by itself.
-15. Only if you set up port forwarding: Wi-Fi off, mobile data on. *You see:* "Away from home", and the same lists. **(phone only)**
-16. In Score remove the phone while the app is open. *You see:* "This phone was removed" within half a minute, or that Score doesn't let this phone in.
-17. Link again (steps 4 to 6), but when the six digits are there press **Cancel** on the phone. *You see:* in Score, after a few seconds, "The phone stopped. Nothing was linked." and no Yes to press.
-18. The same once more, but leave the app instead of Cancel. *You see:* the same in Score, and on the phone that linking stopped because you left. **(phone only)**
-19. Link again to the end, then press **Unlink this phone** under You, and **Unlink**. *You see:* the first screen, and the phone is gone from Score's list.
+30. Switch the phone's Wi-Fi and mobile data off. *You see:* "Score wasn't reached", that the phone has no network, and the next try. Wi-Fi on again: it comes back by itself.
+31. Only if you set up port forwarding: Wi-Fi off, mobile data on. *You see:* "Away from home", and the same lists. **(phone only)**
+32. In Score remove the phone while the app is open. *You see:* "This phone was removed" within half a minute, or that Score doesn't let this phone in.
+33. Link again (steps 4 to 6), but when the six digits are there press **Cancel** on the phone. *You see:* in Score, after a few seconds, "The phone stopped. Nothing was linked." and no Yes to press.
+34. The same once more, but leave the app instead of Cancel. *You see:* the same in Score, and on the phone that linking stopped because you left. **(phone only)**
+35. Link again to the end. Without network write a message, then press **Unlink this phone** under You. *You see:* it says that one waiting message will be gone. Network on, **Unlink**: the first screen, and the phone is gone from Score's list.
+
+## With TalkBack **(phone only)**
+
+36. Switch on TalkBack in the phone's settings and swipe through Home and a room. *You see and hear:* every button says what it does, and an open sheet hides what lies under it.
 
 ## Over a day **(phone only)**
 
-20. Look at the phone's battery page for Score in the evening. *You see:* next to nothing. Off the screen this version asks nothing.
-21. Add a new fingerprint in the phone's settings. Approvals from the phone (a later part) must then ask you to link again; today nothing changes.
+37. Look at the phone's battery page and its data page for Score in the evening. *You see:* next to nothing. Off the screen this version asks nothing.
+38. Add a new fingerprint in the phone's settings. Approvals from the phone (a later part) must then ask you to link again; today nothing changes.
 
 **Later, from the trial app to your own release:** the two have different signatures, so Android doesn't put one over the other. Unlink the phone, uninstall the trial app, install the release, link again.

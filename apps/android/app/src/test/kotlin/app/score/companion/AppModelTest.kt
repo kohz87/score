@@ -3,6 +3,8 @@ package app.score.companion
 import app.score.companion.core.Base64Url
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.keep.SealedFile
+import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.net.Address
 import app.score.companion.core.net.Ask
@@ -12,12 +14,14 @@ import app.score.companion.core.net.Failure
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Road
 import app.score.companion.core.net.Why
+import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Connection
 import app.score.companion.model.LinkStep
 import app.score.companion.model.Phone
 import app.score.companion.model.Reading
 import app.score.companion.model.Stage
+import java.io.File
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,6 +54,7 @@ class AppModelTest {
     fun noMain() = Dispatchers.resetMain()
 
     private inner class MadeUpPhone(var record: LinkRecord?) : Phone {
+        private val folder = newFolder()
         var forgotten = 0
         var ms = 0L
         override val name = "My phone"
@@ -57,6 +62,9 @@ class AppModelTest {
         override var hasScreenLock = true
         override val lock = AppLock { ms }
         override fun now(): Instant = Instant.EPOCH.plusMillis(clock.scheduler.currentTime)
+        override val time = clock.scheduler.timeSource
+        override val vault = Vault(File(folder, "files"))
+        override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 1_000_000), vault, { clock.scheduler.currentTime }, clock)
         override fun link() = record
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity(): PhoneIdentity = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }

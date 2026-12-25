@@ -4,45 +4,56 @@ import app.score.companion.core.api.ScoreApi
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.Place
 import app.score.companion.core.net.Told
+import app.score.companion.core.talk.Talk
 import java.time.Instant
 
-private const val NEWEST = 12
+/** So many messages come at first, and with each step up. */
+const val PAGE = 30
+/** What changed lately is nearly always among these. */
+const val NEWEST = 8
 
-/** Reads everything the four places show, one after the other over one connection. Later parts read by the stream instead. */
-class Reading(private val door: Door, private val now: () -> Instant) {
-    val api = ScoreApi(door)
+/** The lists of Score that the four places show. */
+enum class Part { AGENTS, HOME, WAITING, CHATS, TASKS }
 
-    /** What is there now, or why not. What was read before stays on the screen meanwhile. */
-    suspend fun all(before: Inside): Pair<Inside, Told.Trouble?> {
-        var inside = before
-        var odd: Told.Trouble? = null
+/** Asks Score and puts the answers into what the app shows. It decides nothing about when. */
+class Reading(private val door: Door, private val now: () -> Instant, val stream: Door? = null, private val files: Door = door) {
+    constructor(doors: Doors, now: () -> Instant) : this(doors.asks, now, doors.stream, doors.files)
 
-        /** False: go no further, nobody is there. One list that Score refuses doesn't hide the others. */
-        suspend fun <T> take(told: Told<T>, put: Inside.(T) -> Inside): Boolean {
-            when (told) {
-                is Told.Good -> inside = inside.put(told.value)
-                is Told.Refused, Told.NotUnderstood -> odd = told as Told.Trouble
-                is Told.Trouble -> {
-                    odd = told
-                    return false
-                }
-            }
-            return true
-        }
+    val api = ScoreApi(door, files)
 
-        val isWhole = take(api.hello()) { this } &&
-            take(api.device()) { copy(device = it) } &&
-            take(api.agents()) { all -> copy(agents = all.items.associateBy { it.id }) } &&
-            take(api.home()) { copy(home = it) } &&
-            take(api.waiting()) { copy(waiting = it.items) } &&
-            take(api.chats()) { copy(chats = it.items) } &&
-            take(api.tasks()) { copy(tasks = it.items) }
-        val main = inside.home?.main
-        if (isWhole && main != null) take(api.messages(main.chatId, main.topicId, NEWEST)) { copy(messages = it.items.reversed()) }
-        if (odd == null) inside = inside.copy(readAt = now(), connection = Connection.Here(door.place ?: Place.HOME))
-        return inside to odd
+    /** The answer as a change of what is shown, for much may happen to the rest while Score answers. */
+    suspend fun one(part: Part): Told<Inside.() -> Inside> = when (part) {
+        Part.AGENTS -> api.agents().then { all -> { copy(agents = all.items.associateBy { it.id }) } }
+        Part.HOME -> api.home().then { home -> { copy(home = home) } }
+        Part.WAITING -> api.waiting().then { all -> { copy(waiting = all.items) } }
+        Part.CHATS -> api.chats().then { all -> { copy(chats = all.items) } }
+        Part.TASKS -> api.tasks().then { all -> { copy(tasks = all.items) } }
     }
 
+    private fun <T> Told<T>.then(change: (T) -> Inside.() -> Inside): Told<Inside.() -> Inside> = when (this) {
+        is Told.Good -> Told.Good(change(value))
+        is Told.Trouble -> this
+    }
+
+    /** The newest of a chat. What it knows already it asks for only in part, unless something lies between. */
+    suspend fun talk(key: ChatKey, known: Talk): Told<(Talk) -> Talk> {
+        if (known.items.isNotEmpty()) {
+            val few = api.messages(key.chatId, key.topicId, NEWEST)
+            if (few !is Told.Good) return few as Told.Trouble
+            val oldest = few.value.items.lastOrNull()?.id
+            if (few.value.before == null || known.items.any { it.id == oldest }) return Told.Good { it.newest(few.value) }
+        }
+        return when (val page = api.messages(key.chatId, key.topicId, PAGE)) {
+            is Told.Good -> Told.Good { it.newest(page.value) }
+            is Told.Trouble -> page
+        }
+    }
+
+    val place: Place get() = door.place ?: Place.HOME
+
     suspend fun lookAround() = door.lookAround()
-    suspend fun close() = door.close()
+    suspend fun close() {
+        // Those that wait for an answer end with their connection.
+        for (one in listOfNotNull(stream, files, door).distinct()) one.close()
+    }
 }

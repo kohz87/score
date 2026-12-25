@@ -157,6 +157,14 @@ fun Bell(waiting: Int, onClick: () -> Unit) {
     }
 }
 
+/** `.ib`: a sign to press, as large as a thumb needs. */
+@Composable
+fun SignButton(sign: Sign, says: String, onClick: () -> Unit, modifier: Modifier = Modifier, ground: Color = Color.Transparent, ink: Color = colors.ink, isOn: Boolean = true) =
+    Box(
+        modifier.size(48.dp).clip(CircleShape).background(ground).clickable(isOn, role = Role.Button, onClick = onClick).semantics { contentDescription = says },
+        Alignment.Center,
+    ) { SignIcon(sign, null, tint = ink) }
+
 /** `.mid`: one thing in the middle of the screen. Long texts and large letters scroll. */
 @Composable
 fun Middle(content: @Composable ColumnScope.() -> Unit) = ScrollingMiddle(PaddingValues(28.dp), 8.dp, content)

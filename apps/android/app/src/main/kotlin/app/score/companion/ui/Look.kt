@@ -77,6 +77,7 @@ object Type {
     val hero = style(26.0, FontWeight.Bold, line = 1.15, spacing = -0.02)
     val writer = style(14.0, FontWeight.Bold)
     val tab = style(12.5)
+    val input = style(16.0, line = 1.4)
     val badge = style(12.0, FontWeight.Bold, line = 1.58)
     val digits = style(44.0, FontWeight.Bold, line = 1.2, spacing = 0.02)
 }

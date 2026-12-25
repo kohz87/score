@@ -28,7 +28,7 @@ apps/android/gradlew -p apps/android :app:assembleDebug
 ```
 
 The first time this fetches Gradle and the libraries, a few minutes. After that it works without the network; add `--offline` to be sure.
-The app is then at `apps/android/app/build/outputs/apk/debug/app-debug.apk`. It is large (about 17 MB) and carries a test signature: good for trying, not for keeping. How to get it onto the phone is in [HANDS-ON.md](HANDS-ON.md).
+The app is then at `apps/android/app/build/outputs/apk/debug/app-debug.apk`. It is large (about 18 MB) and carries a test signature: good for trying, not for keeping. How to get it onto the phone is in [HANDS-ON.md](HANDS-ON.md).
 
 ## Make the app to keep
 
@@ -57,7 +57,7 @@ updates that your phone takes for real, and without it you must remove the app a
    unset SCORE_APP_KEYSTORE_PASSWORD
    ```
 
-It is then at `apps/android/app/build/outputs/apk/release/app-release.apk`, about 3 MB. Without the key, or with a key inside Score's folder, the build stops
+It is then at `apps/android/app/build/outputs/apk/release/app-release.apk`, about 2.5 MB. Without the key, or with a key inside Score's folder, the build stops
 and says why. A phone that has the trial app must unlink and uninstall it first, then link again: the signature is another. If your key has another alias than `score`, name it in `SCORE_APP_KEY_ALIAS`.
 
 For each new version raise `score.build` by one in `gradle.properties` (and `score.version` as you like). The package name is there too, in `score.applicationId`.

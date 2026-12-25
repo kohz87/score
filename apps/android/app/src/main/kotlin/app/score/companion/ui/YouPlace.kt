@@ -142,9 +142,10 @@ private fun TimeRow(label: String, time: String, isLast: Boolean, onTime: (Strin
 }
 
 @Composable
-fun UnlinkSheet(presses: Presses, onClose: () -> Unit) = Sheet("Unlink this phone?", onClose) {
+fun UnlinkSheet(presses: Presses, waiting: Int, onClose: () -> Unit) = Sheet("Unlink this phone?", onClose) {
     Text(
-        "Score lets it in no more, and the phone forgets its keys and where your Score is. Your agents, chats and tasks stay as they are.",
+        "Score lets it in no more, and the phone forgets its keys and where your Score is. Your agents, chats and tasks stay as they are." +
+            if (waiting == 0) "" else " ${things(waiting, "message", "messages")} that waited to be sent will be gone.",
         Modifier.padding(start = 4.dp, bottom = 16.dp), color = colors.muted, style = Type.body,
     )
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {

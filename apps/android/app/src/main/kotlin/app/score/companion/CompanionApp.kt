@@ -8,12 +8,15 @@ import app.score.companion.core.AppBuild
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.LinkStore
+import app.score.companion.core.keep.SealedFile
+import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Why
 import app.score.companion.core.net.traceOf
+import app.score.companion.core.talk.Outbox
 import app.score.companion.keys.Finger
 import app.score.companion.keys.KeystoreSealer
 import app.score.companion.keys.PhoneKeys
@@ -43,6 +46,8 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
     private val sealer = KeystoreSealer()
     // Not in any backup, besides the rules of the manifest.
     private val store = LinkStore(File(app.noBackupFilesDir, "link"), sealer)
+    override val vault = Vault(File(app.noBackupFilesDir, "files"))
+    override val outbox = Outbox(SealedFile(File(app.noBackupFilesDir, "outbox"), sealer, OUTBOX), vault, System::currentTimeMillis, Dispatchers.IO)
 
     override val name: String = Build.MODEL.orEmpty()
     override val timezone: String get() = ZoneId.systemDefault().id
@@ -63,6 +68,11 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         store.delete()
         sealer.forget()
         keys.forget()
+    }
+
+    private companion object {
+        /** A thousand long messages; then the phone says that it can't store more. */
+        const val OUTBOX = 16L * 1024 * 1024
     }
 
     private inner class Second(override val spki: ByteArray) : ApprovalKey {

@@ -6,11 +6,16 @@ import android.os.Build
 import android.view.WindowManager.LayoutParams
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.keep.SealedFile
+import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.net.PhoneIdentity
+import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Phone
+import java.io.File
 import java.time.Instant
+import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -81,7 +86,10 @@ class WindowTest {
             override val hasScreenLock = true
             override val lock = AppLock { 0 }
             override fun now(): Instant = Instant.EPOCH
-            override fun link(): LinkRecord? = null
+            private val folder = newFolder()
+        override val vault = Vault(File(folder, "files"))
+        override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 1_000), vault, { 0 }, Dispatchers.IO)
+        override fun link(): LinkRecord? = null
             override fun keep(record: LinkRecord) = Unit
             override fun identity(): PhoneIdentity? = null
             override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = error("Not here")

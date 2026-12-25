@@ -17,12 +17,10 @@ import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
 import app.score.companion.core.net.traceOf
-import app.score.companion.core.net.waitSeconds
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 import kotlin.time.Duration.Companion.milliseconds
-import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,14 +36,11 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
-private const val AGAIN_SECONDS = 30
-private const val SHUT_OUT_SECONDS = 60
-
 class AppModel(
     private val phone: Phone,
-    private val readingOf: (LinkRecord, PhoneIdentity) -> Reading = { record, own -> Reading(doorOf(record, own), phone::now) },
+    private val readingOf: (LinkRecord, PhoneIdentity) -> Reading = { record, own -> Reading(doorsOf(record, own), phone::now) },
     private val io: CoroutineDispatcher = Dispatchers.IO,
-) : ViewModel() {
+) : ViewModel(), LiveOwner {
     private val _stage = MutableStateFlow<Stage>(Stage.Opening)
     private val _inside = MutableStateFlow(Inside())
     val stage: StateFlow<Stage> = _stage.asStateFlow()
@@ -57,6 +52,13 @@ class AppModel(
 
     private var record: LinkRecord? = null
     private var reading: Reading? = null
+    /** What is read and what is pressed in the chats; there as long as the link is. */
+    private var live: Live? = null
+    var talking: Talking? = null
+        private set
+    val writing = Writing(phone, _inside, viewModelScope, io, ::say) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
+    val files = Files(viewModelScope, io, ::say)
+    private var shown = Shown()
     private var isVisible = false
     private var loop: Job? = null
     private var linking: Job? = null
@@ -64,20 +66,29 @@ class AppModel(
     private val changing = Mutex()
     /** Goes up when a change begins and when it ends: settings read before the last of these are old. The door takes one request at a time,
      *  so a reading that began during a change ends after it. */
-    private var changes = 0
+    override var changes = 0
+        private set
 
     init {
         viewModelScope.launch {
             val (kept, own) = withContext(io) { phone.link() to phone.identity() }
-            if (kept == null || own == null) _stage.value = Stage.Linking(LinkStep.Ready()) else enter(kept, own)
+            writing.open()
+            if (kept == null || own == null) {
+                // Without the link nobody could be told what waits.
+                writing.forget()
+                _stage.value = Stage.Linking(LinkStep.Ready())
+            } else enter(kept, own)
         }
     }
 
     private fun enter(kept: LinkRecord, own: PhoneIdentity) {
         record = kept
-        reading = readingOf(kept, own)
+        val new = readingOf(kept, own).also { reading = it }
+        val live = Live(new, _inside, this, phone::now, phone.time).also { live = it }
+        talking = Talking(new, live, _inside, viewModelScope, ::say)
+        files.reading = new
         _hidesDetails.value = kept.hideDetails
-        _inside.value = Inside(lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock)
+        _inside.value = Inside(lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value)
         show()
     }
 
@@ -105,46 +116,42 @@ class AppModel(
         isVisible = false
         phone.lock.left()
         loop?.cancel()
+        writing.leave()
+        files.stop()
         // Nobody sees the number any more, and nobody may say yes to it.
         if (linking?.isActive == true) stopLinking(Ended("Linking stopped, because you left the app. Make a new code in Score and scan it."))
     }
 
     fun again() = show()
 
-    /** Reads now, and again and again while somebody looks. In the pocket it asks no more; what was pressed just before still arrives. */
+    /** What the person looks at now. */
+    fun show(what: Shown) {
+        shown = what
+        live?.show(what)
+    }
+
+    /** Keeps up with Score as long as somebody looks. In the pocket it asks no more; what was pressed just before still arrives. */
     private fun begin() {
         loop?.cancel()
-        val reading = reading ?: return
+        val live = live ?: return
         if (!isVisible || _stage.value != Stage.Inside) return
+        live.show(shown)
+        writing.begin(checkNotNull(reading))
         loop = viewModelScope.launch {
-            reading.lookAround()
-            var failures = 0
-            while (true) {
-                val before = changes
-                val (inside, trouble) = reading.all(_inside.value)
-                // Settings may have been pressed meanwhile, and they are the newer ones.
-                val isNewest = before == changes
-                _inside.update { inside.copy(notice = it.notice, lockAfterMinutes = it.lockAfterMinutes, device = if (isNewest) inside.device else it.device ?: inside.device) }
-                if (isNewest) inside.device?.settings?.let {
-                    keepWish(it)
-                    // Quiet hours go with the person to another time zone.
-                    if (trouble == null && it.quiet.on && it.quiet.timezone != phone.timezone) change { same -> same }
-                }
-                failures = if (trouble is Told.NotReached) failures + 1 else 0
-                val pause = when (trouble) {
-                    null -> AGAIN_SECONDS
-                    is Told.NotReached -> waitSeconds(failures).also { wait ->
-                        _inside.update { it.copy(connection = Connection.NotReached(phone.now().plusSeconds(wait.toLong()), trouble.failure)) }
-                    }
-                    Told.ShutOut -> SHUT_OUT_SECONDS.also { _inside.update { it.copy(connection = Connection.ShutOut) } }
-                    Told.Removed -> return@launch removed()
-                    is Told.TooOld -> return@launch Unit.also { _stage.value = Stage.TooOld(trouble.message) }
-                    is Told.Refused -> AGAIN_SECONDS.also { _inside.update { it.copy(connection = Connection.Trouble(trouble.message)) } }
-                    Told.NotUnderstood -> AGAIN_SECONDS.also { _inside.update { it.copy(connection = Connection.Trouble(ODD)) } }
-                }
-                delay(pause.seconds)
-            }
+            val end = live.run()
+            if (end is Told.TooOld) {
+                writing.leave()
+                _stage.value = Stage.TooOld(end.message)
+            } else removed()
         }
+    }
+
+    override fun reached() = writing.reached()
+
+    override suspend fun settingsRead(settings: PhoneSettings, isWhole: Boolean) {
+        keepWish(settings)
+        // Quiet hours go with the person to another time zone.
+        if (isWhole && settings.quiet.on && settings.quiet.timezone != phone.timezone) change { it }
     }
 
     // Linking
@@ -233,12 +240,15 @@ class AppModel(
     /** What may interrupt, quiet hours, hidden details. Shown at once, and put back when Score doesn't take it. */
     fun change(what: (PhoneSettings) -> PhoneSettings) {
         val reading = reading ?: return
-        changes += 1
         viewModelScope.launch {
-            try {
-                changing.withLock { send(reading, what) }
-            } finally {
+            changing.withLock {
+                // Counted when it is shown, not when it was pressed: it may have waited for the one before it, and a reading begun meanwhile.
                 changes += 1
+                try {
+                    send(reading, what)
+                } finally {
+                    changes += 1
+                }
             }
         }
     }
@@ -313,13 +323,23 @@ class AppModel(
         val old = reading
         record = null
         reading = null
+        live = null
+        talking = null
+        shown = Shown()
+        files.forget()
         _inside.value = Inside()
         _hidesDetails.value = true
+        writing.forget()
         withContext(io) { phone.forget() }
         old?.close()
     }
 
-    private fun say(sentence: String) {
+    fun send(key: ChatKey, isHome: Boolean) {
+        viewModelScope.launch { writing.send(key, isHome) }
+    }
+
+    /** One sentence at the bottom of the screen, for a while. */
+    fun say(sentence: String) {
         notice?.cancel()
         notice = viewModelScope.launch {
             _inside.update { it.copy(notice = sentence) }
@@ -331,6 +351,5 @@ class AppModel(
     private companion object {
         const val NOTICE_MS = 6_000
         const val TAKE_BACK_MS = 4_000
-        const val ODD = "Score said something this app doesn’t understand. An update may help."
     }
 }

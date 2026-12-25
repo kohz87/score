@@ -107,12 +107,12 @@ class PressingTest {
         show()
         tab("You").performClick()
         compose.onNodeWithText("Unlink this phone").performScrollTo().performClick()
-        assertTrue(pressed.all.isEmpty())
+        assertTrue(pressed.byFinger.isEmpty())
         compose.onNodeWithText("Keep it").performClick()
-        assertTrue(pressed.all.isEmpty())
+        assertTrue(pressed.byFinger.isEmpty())
         compose.onNodeWithText("Unlink this phone").performClick()
         compose.onNodeWithText("Unlink").performClick()
-        assertEquals(listOf("unlink"), pressed.all)
+        assertEquals(listOf("unlink"), pressed.byFinger)
     }
 
     @Test

@@ -1,12 +1,13 @@
 // A real Score with its door open, for the app's contract test (`gradlew :core:contractTest`): made-up agents, a home that is thrown
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
-// does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`. It ends with the connection.
+// does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
+// with the agent in it), `said` (what the person wrote, in the order it came), `calm` (the agent has answered everything). It ends with the connection.
 import { connect } from 'node:net'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
 import { chooseMain } from '../../server/src/domain/main-agent/main.ts'
 import { beginLink, devicesOf, ROOT, withDoor } from '../../server/test/phone/door-helpers.ts'
-import { addAgent, PASSWORD } from '../../server/test/score/join-helpers.ts'
+import { addAgent, PASSWORD, rowsOf } from '../../server/test/score/join-helpers.ts'
 
 test('a door for the app', async () => {
   const { score, port } = await withDoor()
@@ -29,6 +30,25 @@ test('a door for the app', async () => {
     },
     shut: () => score.api('PUT', `${ROOT}/door`, { on: false }),
     open: () => score.api('PUT', `${ROOT}/door`, { on: true, password: PASSWORD }),
+    room: (name) =>
+      score.api('POST', '/api/rooms', { name, leadAgentId: 'helper', members: ['helper'] }),
+    said: async () => ({
+      said: rowsOf(
+        score,
+        "SELECT room_id, parts FROM messages WHERE author_kind = 'you' ORDER BY rowid",
+      ).map((row) => {
+        const parts = JSON.parse(row.parts)
+        const text = parts.filter(({ kind }) => kind === 'text').map((part) => part.text)
+        return { chat: row.room_id, text: text.join(''), files: parts.length - text.length }
+      }),
+    }),
+    calm: async () => {
+      const runs = rowsOf(
+        score,
+        "SELECT state, room_id FROM message_runs WHERE state IN ('pending', 'active') AND agent_id = 'helper'",
+      )
+      return { calm: runs.length === 0, runs }
+    },
   }
   const app = connect({ host: '127.0.0.1', port: Number(process.env.SCORE_APP_TEST_PORT) })
   const say = (value) => app.write(`${JSON.stringify(value)}\n`)

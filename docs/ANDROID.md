@@ -1,12 +1,12 @@
 # The Android app
 
 `apps/android`, a Gradle build of its own. How to build it: `apps/android/README.md`. What it may ask Score: `docs/APP-API.md`. Threats: `docs/threats/android-app.md`. Decision 234.
-This is part A1, the shell: link, unlock, four places that read real lists, settings of this phone, unlink.
+Parts A1 (link, unlock, four places, settings of this phone, unlink) and A2 (Home, chats and rooms: reading, writing, files, speaking).
 
 ## Two modules
 
 - `core` is plain Kotlin and knows no Android: the QR code, the proofs, linking, pinned TLS, the choice of address, the shapes of the API, the stored record, the lock's
-  clock. So all of it runs in tests, and against Score's real door.
+  clock, and since A2 the messages: what waits (`talk/Outbox.kt`), what is known of a chat (`talk/Talk.kt`), the stream, Markdown. So all of it runs in tests, and against Score's real door.
 - `app` is what needs a phone: the Keystore, the camera, the system's question for a finger, the screens. `model/AppModel.kt` is the only place that decides which screen is shown.
 
 `core` gets the phone's keys as `PhoneIdentity` and `ApprovalKey`, and its safe as `Sealer`. In the app they are handles of the Keystore, in tests keys in software.
@@ -20,13 +20,39 @@ One class builds connections, `PinnedTls`: TLS 1.3, one trusted key, no authorit
 | at home, each address | 1.5 s, all together 3 s | 8 s |
 | outside | 8 s | 15 s |
 
-The home address that worked last comes first. When a connection ends, or the app comes back to the screen, it begins at home again. When nobody answers: 1, 2, 4 … 60 seconds. While somebody
-looks, the lists are read again every 30 seconds; the stream of the API is part A2 and A3.
+The home address that worked last comes first. When a connection ends, or the app comes back to the screen, it begins at home again. When nobody answers: 1, 2, 4 … 60 seconds.
 
-A request that got no answer is asked again over a new connection and at the next address, so it may reach Score twice. This part sends only what may arrive twice (settings, unlink). **A2 to A4 must send the API's own key against doing
-something twice** with each message, task and answer.
+There are three doors, so that none waits for another: one asks, one hears the stream, one carries files.
 
-**Off the screen nothing runs,** with one exception of a few seconds: what was pressed just before still arrives, and linking that is cut off tells Score so.
+A request that got no answer is asked again over a new connection and at the next address, so it may reach Score twice. Settings, unlink, read marks and Stop may. A message carries the API's own key against doing it twice; a question
+takes one answer, and Score refuses a second. **A3 and A4 must send that key too.**
+
+**Off the screen nothing runs,** with one exception: what was pressed just before has ten seconds to arrive, a file the person is saving may finish, and linking that is cut off tells Score so.
+
+## Keeping up while somebody looks (`model/Live.kt`)
+
+The stream says *that* something changed; the app reads it again only if it is on the screen, and messages at most once a second, Home every two, lists every three, agents every five. The words of an answer come in the stream itself. A stream that
+breaks goes on where it stopped (`since`, with the history's `epoch`); if Score doesn't have the gap any more, all is read anew. Without a stream, for example behind a proxy, all is read every 30 seconds, and the stream is tried again now and then.
+
+**What an hour of looking costs,** measured at the real door with its small made-up team: nothing happens: 5 KB (a sign of life of 36 bytes every 25 seconds), about 17 KB with the network's own headers. Reading every 30 seconds as before: 1 MB. Opening the app:
+10 KB. An answer in 20 pieces: 6 KB. Pictures come on top: at home by themselves, away from home only when pressed.
+
+## A message on its way (`talk/Outbox.kt`)
+
+1. Send stores it, sealed, with a new key; then the box is empty. If it can't be stored, the words stay in the box.
+2. Its files go first. Score's id of each is stored before the message goes, so that the same key always means the same message.
+3. Before the message goes it is marked "may have arrived". From then on it can't be taken back; Score is asked with the same key until it answers. If not a byte left the phone, the mark goes again.
+4. Score's yes takes it off the phone. A no stays visible with Score's sentence: "Try again" or "Take back". What was written after it in the same chat waits.
+
+What is only typed and not sent is in memory, and is gone when Android ends the app. A message that waited 150 days isn't sent by itself any more: Score forgets keys after 180.
+
+## Files, pictures, speaking
+
+Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and 8 MB: place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
+that a PDF or Word file says about its writer.** A picture taken in the app goes from the camera's memory into the sealed store and never to the gallery. Files that wait lie each under a key of its own; those keys are in the sealed list.
+
+The microphone is there only when Android says that it can recognise speech on the phone (`isOnDeviceRecognitionAvailable`, from Android 12), and only that recogniser is used. Android 10 and 11 can merely be asked to stay offline, and some phones don't,
+so there it is left out.
 
 **Which Android it is made for.** Built with the tools of Android 17 (`compileSdk` 37), made for 16 (`targetSdk` 36): so Android 17 doesn't ask for "Nearby devices" before the app may reach the home network. **Move to 37** when the
 app is to go to Google Play and Play asks for it, or when an Android refuses apps made for 36. What comes back then: the right `ACCESS_LOCAL_NETWORK` in the manifest, the question for it together with the camera, a sentence and the
@@ -65,19 +91,18 @@ A colour, a shape or a time that isn't one falls back to a plain one.
 
 ## Seams for the next parts
 
-- **A2 Home, Chats:** the mock-up's last words on each room row need a field in `GET /chats`, which has none; until then a room that waits says what it asks, the others who is in them. The card with a finished task's result needs
-  one too. Replace `HomePlace` and `ChatsPlace` in `ui/Places.kt`; `Told` and `Door.ask` stay. The stream needs a second `Line`.
-- **A3 The bell:** `NeedsSheet` only shows; its questions aren't pressable yet, and say so. Answers go through `ApprovalKey.sign`, which exists and asks for the finger; the digest of the card is still to be written, with the vectors of
+- **A3 The bell:** questions are answered (`ui/Asking.kt`); approvals only show, and say "Answer it in Score on the web". Their answers go through `ApprovalKey.sign`, which exists and asks for the finger; the digest of the card is still to be written, with the vectors of
   `apps/server/test/fixtures/phone/proofs.json`.
 - **A4 Tasks:** replace `TasksPlace`.
 
 ## Different from the mock-up, on purpose
 
-No "Type the address instead" (Score can't link without the code), no box to write in, microphone or "New task" yet, no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
-One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes.
+No "Type the address instead" (Score can't link without the code), no "New task" yet, no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
+One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result opens as a sheet with its words and files, without
+the mock-up's figures. Code is in the phone's own font.
 
 ## Tests, and what they can't show
 
 `:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
-letters. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the release build at work, and the battery.
+letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, and the battery.
 `apps/android/HANDS-ON.md` goes through them.

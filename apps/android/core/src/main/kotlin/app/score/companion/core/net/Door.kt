@@ -69,6 +69,9 @@ class Door(
     private var current: Current? = null
     private var lastHome: Address? = null
 
+    @Volatile
+    private var trying: Try? = null
+
     /** Where the last answer came from. */
     @Volatile
     var place: Place? = null
@@ -77,13 +80,33 @@ class Door(
     /** The person may have come home, or left: begin with the first address again. */
     suspend fun lookAround() = oneAtATime.withLock { drop() }
 
-    suspend fun <T> ask(ask: Ask, read: (String) -> T): Told<T> = oneAtATime.withLock {
-        val answer = current?.line?.ask(ask) as? Attempt.Answer ?: run {
+    suspend fun <T> ask(ask: Ask, read: (String) -> T): Told<T> = answerTo({ it.ask(ask) }) { told(it, read) }
+
+    /** The bytes of a file. */
+    suspend fun fetch(ask: Ask): Told<ByteArray> = answerTo({ it.ask(ask) }) { answer ->
+        answer.file?.let { Told.Good(it) } ?: told(answer) { throw IllegalArgumentException("no file") }
+    }
+
+    /** Good when the stream had begun and then ended. Until then this door does nothing else, and it begins at home each time. */
+    suspend fun follow(ask: Ask, opened: () -> Unit, hear: (String) -> Unit): Told<Unit> {
+        lookAround()
+        var isOpen = false
+        val open = {
+            isOpen = true
+            // The answer itself ends only with the stream.
+            trying?.let(::answered)
+            opened()
+        }
+        return answerTo({ it.follow(ask, open, hear) }) { if (isOpen) Told.Good(Unit) else told(it) { throw IllegalArgumentException("no stream") } }
+    }
+
+    private suspend fun <T> answerTo(go: suspend (Road) -> Attempt, read: (Attempt.Answer) -> Told<T>): Told<T> = oneAtATime.withLock {
+        val answer = current?.line?.let { go(it) } as? Attempt.Answer ?: run {
             drop()
-            round(ask)
+            round(go)
         }
         when (answer) {
-            is Attempt.Answer -> told(answer, read)
+            is Attempt.Answer -> read(answer)
             is Attempt.Silence -> Told.NotReached(answer.failure)
             Attempt.ShutOut -> Told.ShutOut
         }
@@ -91,32 +114,37 @@ class Door(
 
     suspend fun close() = lookAround()
 
+    private fun answered(by: Try) {
+        place = by.place
+        if (by.place == Place.HOME) lastHome = by.address
+    }
+
     private fun drop() {
         current?.line?.close()
         current = null
     }
 
     /** `ShutOut` only when it happened twice: once can be a Score that is just starting. */
-    private suspend fun round(ask: Ask): Attempt {
+    private suspend fun round(go: suspend (Road) -> Attempt): Attempt {
         var shut = 0
         while (true) {
-            val answer = everywhere(ask)
+            val answer = everywhere(go)
             if (answer != Attempt.ShutOut) return answer
             if (++shut == 2) return answer
             delay(againMs)
         }
     }
 
-    private suspend fun everywhere(ask: Ask): Attempt {
+    private suspend fun everywhere(go: suspend (Road) -> Attempt): Attempt {
         var isShut = false
         val failures = mutableListOf<Failure>()
         for (one in triesFor(home, outside, lastHome)) {
             val line = lineTo(one)
-            val attempt = line.ask(ask)
+            trying = one
+            val attempt = go(line)
             if (attempt is Attempt.Answer) {
                 current = Current(one, line)
-                place = one.place
-                if (one.place == Place.HOME) lastHome = one.address
+                answered(one)
                 return attempt
             }
             line.close()

@@ -4,11 +4,14 @@ import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.Home
-import app.score.companion.core.api.Message
 import app.score.companion.core.api.Task
+import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.WaitingItem
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
+import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.OnItsWay
+import app.score.companion.core.talk.Talk
 import java.time.Instant
 
 /** What the whole app shows. */
@@ -51,21 +54,64 @@ sealed interface Connection {
     data class Trouble(val sentence: String) : Connection
 }
 
+/** One of the four places. */
+enum class At { HOME, CHATS, TASKS, YOU }
+
+/** A chat, or one conversation in it, as the main agent's on Home. */
+data class ChatKey(val chatId: String, val topicId: String? = null)
+
+/** What the person looks at. Only that is kept up to date; the rest is read when they go there. */
+data class Shown(val at: At = At.HOME, val chat: ChatKey? = null)
+
+/** What came of a task, while its sheet is open. */
+sealed interface Outcome {
+    val taskId: String
+
+    data class Reading(override val taskId: String) : Outcome
+    data class There(override val taskId: String, val task: TaskDetail) : Outcome
+    data class Not(override val taskId: String, val sentence: String) : Outcome
+}
+
 /** All that was read, in memory only. Null: not read yet. */
 data class Inside(
     val connection: Connection = Connection.Connecting,
     /** Of the last whole reading. */
     val readAt: Instant? = null,
     val home: Home? = null,
-    val messages: List<Message> = emptyList(),
+    val talks: Map<ChatKey, Talk> = emptyMap(),
+    /** Chats whose older messages are on their way, and those where that failed. */
+    val olderAsked: Set<ChatKey> = emptySet(),
+    val olderFailed: Set<ChatKey> = emptySet(),
     val agents: Map<String, Agent> = emptyMap(),
     val chats: List<Chat>? = null,
     val tasks: List<Task>? = null,
     val waiting: List<WaitingItem> = emptyList(),
     val device: Device? = null,
+    /** Written on this phone, and waiting until Score has it. */
+    val letters: List<Letter> = emptyList(),
+    val onItsWay: OnItsWay? = null,
+    /** Score has these, by the id it gave them; the chat doesn't show them yet. */
+    val sent: Map<String, Letter> = emptyMap(),
+    /** Questions whose answer is on its way. */
+    val answering: Set<String> = emptySet(),
+    val outcome: Outcome? = null,
     val lockAfterMinutes: Int = 5,
     /** False: this phone has no screen lock, so the app can't ask for one. */
     val canLock: Boolean = true,
     /** A short sentence at the bottom, for a moment. */
     val notice: String? = null,
-)
+) {
+    /** The conversation with the main agent. */
+    val mainChat: ChatKey? get() = home?.main?.let { ChatKey(it.chatId, it.topicId) }
+
+    /** What the person wrote in this chat and the chat doesn't show yet, in their order. */
+    fun waitingIn(key: ChatKey): List<Letter> {
+        val there = talks[key]?.items.orEmpty().mapTo(HashSet()) { it.id }
+        val sent = sent.filterKeys { it !in there }.values
+        return (sent + letters.filter { one -> sent.none { it.key == one.key } }).filter { it.chatId == key.chatId && (key.topicId == null || it.topicId == key.topicId) }
+    }
+
+    /** Another one of the same chat has to go before it. */
+    fun isBehind(letter: Letter): Boolean =
+        letters.takeWhile { it.key != letter.key }.any { one -> one.chatId == letter.chatId && sent.values.none { it.key == one.key } }
+}

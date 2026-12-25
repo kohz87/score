@@ -14,12 +14,15 @@ import androidx.compose.ui.unit.Density
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
 import app.score.companion.core.net.Why
+import app.score.companion.core.talk.Letter
+import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.Inside
 import app.score.companion.model.LinkStep
 import app.score.companion.model.Stage
 import app.score.companion.model.linkingEnded
 import app.score.companion.ui.Everything
+import app.score.companion.ui.Nav
 import app.score.companion.ui.Places
 import app.score.companion.ui.ScoreLook
 import app.score.companion.ui.SheetKind
@@ -60,11 +63,26 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "home-not-reached" to (Stage.Inside to inside(Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")))),
             "home-shut-out" to (Stage.Inside to inside(Connection.ShutOut)),
         )
-        private val places: Map<String, Pair<Tab, SheetKind?>> = mapOf(
-            "home" to (Tab.HOME to null), "chats" to (Tab.CHATS to null), "tasks" to (Tab.TASKS to null), "me" to (Tab.YOU to null),
-            "bell" to (Tab.HOME to SheetKind.NEEDS), "quiet" to (Tab.YOU to SheetKind.QUIET), "lock-after" to (Tab.YOU to SheetKind.LOCK),
-            "unlink" to (Tab.YOU to SheetKind.UNLINK),
+        private val places: Map<String, () -> Nav> = mapOf(
+            "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "me" to { Nav(Tab.YOU) },
+            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
+            "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) },
+            "room" to { Nav(Tab.CHATS, MadeUp.room) }, "room-waits" to { Nav(Tab.CHATS, MadeUp.room) }, "room-asks" to { Nav(Tab.CHATS, ChatKey("r2")) },
+            "chat-empty" to { Nav(Tab.CHATS, ChatKey("c-builder")) },
+            "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
+            "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(sheet = SheetKind.RESULT) },
+            "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
+        private val waits = MadeUp.inside.copy(
+            connection = Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")),
+            letters = listOf(MadeUp.letter, Letter("k2", "r1", "And tell reviewer.", MadeUp.letter.at + 1, refused = "This room was closed in Score.")),
+        )
+        private fun insideOf(name: String) = when (name) {
+            "room-waits" -> waits
+            "result" -> MadeUp.inside.copy(outcome = MadeUp.outcome)
+            "room-asks" -> MadeUp.inside.copy(talks = MadeUp.inside.talks + (ChatKey("r2") to MadeUp.inside.talks.getValue(MadeUp.main)))
+            else -> MadeUp.inside
+        }
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} dark={1} letters={2}")
@@ -81,7 +99,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
                 ScoreLook(isDark) {
                     val place = places[name]
                     if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
-                    else Box(Modifier.background(colors.ground)) { Places(MadeUp.inside, Pressed(), MadeUp.now, place.first, place.second) }
+                    else Box(Modifier.background(colors.ground)) { Places(insideOf(name), Pressed(), MadeUp.now, place()) }
                 }
             }
         }

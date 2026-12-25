@@ -74,9 +74,9 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | Route | Body or query | Answer |
 |---|---|---|
 | `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `seq` and `epoch` for the stream |
-| `GET /home` | | `AppHomeSchema`: the chat of the main agent, and how much waits and works |
+| `GET /home` | | `AppHomeSchema`: the chat of the main agent, how much waits and works, and `results`: up to three tasks finished within the last day, by title |
 | `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now |
-| `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms |
+| `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms; `last`: the last words as one line of up to 160 letters, or a file's name, with who said it and when; null in an empty chat. Only what `GET /chats/:chatId/messages` says too |
 | `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
 | `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
 | `POST /chats/:chatId/messages/:messageId/stop` | | 204: what this message started, or this reply, is stopped |

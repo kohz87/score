@@ -4,6 +4,8 @@ import app.score.companion.core.Base64Url
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.keep.SealedFile
+import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.net.Address
 import app.score.companion.core.net.Ask
@@ -11,6 +13,7 @@ import app.score.companion.core.net.Attempt
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Road
+import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Ended
 import app.score.companion.model.LinkStep
@@ -19,8 +22,10 @@ import app.score.companion.model.Reading
 import app.score.companion.model.Stage
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.io.File
 import java.time.Instant
 import kotlin.random.Random
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -47,13 +52,16 @@ class SwitchesTest {
     @After
     fun noMain() = Dispatchers.resetMain()
 
-    private inner class MadeUpPhone(var record: LinkRecord?) : Phone {
+    private inner class MadeUpPhone(var record: LinkRecord?, io: CoroutineDispatcher) : Phone {
+        private val folder = newFolder()
         @Volatile var forgotten = 0
         override val name = "My phone"
         override val timezone = "UTC"
         override val hasScreenLock = false
         override val lock = AppLock { 0 }
         override fun now(): Instant = Instant.EPOCH
+        override val vault = Vault(File(folder, "files"))
+        override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 1_000_000), vault, { 0 }, io)
         override fun link() = record
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity() = own
@@ -91,7 +99,7 @@ class SwitchesTest {
                     }
                     override fun close() = Unit
                 }
-                val phone = MadeUpPhone(LinkRecord(key, listOf(Address("10.0.0.1", 1)), null))
+                val phone = MadeUpPhone(LinkRecord(key, listOf(Address("10.0.0.1", 1)), null), clock)
                 val model = AppModel(phone, { record, _ -> Reading(Door(record.home, record.outside, { road }), phone::now) }, clock)
                 val shown = mutableListOf<Boolean>()
                 val watch = launch(UnconfinedTestDispatcher(testScheduler)) {
@@ -131,7 +139,7 @@ class SwitchesTest {
                 val here = "127.0.0.1:${silent.localPort}"
                 val code = """{"v":1,"key":"$key","secret":"$key","link":["$here"],"home":["$here"],"outside":null}"""
                 for (stop in listOf<(AppModel) -> Unit>(AppModel::leftScreen, AppModel::cancelLinking)) {
-                    val phone = MadeUpPhone(null)
+                    val phone = MadeUpPhone(null, clock)
                     val model = AppModel(phone, io = clock)
                     model.cameToScreen()
                     runCurrent()

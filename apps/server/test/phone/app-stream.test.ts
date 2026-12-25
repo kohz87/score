@@ -64,12 +64,16 @@ async function linked(joined?: Joined) {
   ends.push(() => phone.leave())
   return { score, phone }
 }
+// The made-up team of fake mode goes about its own work meanwhile, and on a busy computer in the middle of a test. Its tasks are
+// notices too, so each test hears only of what it is about, or looks for its own.
+const NO_TASKS = { ...FIRST_PHONE_SETTINGS, waits: false, done: false }
 const chatOf = async (phone: MadeUpPhone, id: string) =>
   AppChatsSchema.parse(await phone.good('GET', '/chats')).items.find(({ agentId }) => agentId === id)! // prettier-ignore
 
 test('the text of a reply comes as it is written, and what changed is named', async () => {
   const { score, phone } = await linked()
   await addAgent(score)
+  await phone.good('PUT', '/device/settings', NO_TASKS)
   const chat = await chatOf(phone, 'helper')
   const { frames } = await listen(phone)
   await phone.good('POST', `/chats/${chat.id}/messages`, { key: randomUUID(), text: 'Hello' })
@@ -82,7 +86,7 @@ test('the text of a reply comes as it is written, and what changed is named', as
 test('cut off anywhere, the phone goes on where it was: nothing is missing, nothing comes twice', async () => {
   const { score, phone } = await linked()
   await addAgent(score)
-  await phone.good('PUT', '/device/settings', { ...FIRST_PHONE_SETTINGS, messages: true, hideDetails: false }) // prettier-ignore
+  await phone.good('PUT', '/device/settings', { ...NO_TASKS, messages: true, hideDetails: false })
   const chat = await chatOf(phone, 'helper')
   const whole = await listen(phone)
   const from = whole.seq
@@ -90,7 +94,7 @@ test('cut off anywhere, the phone goes on where it was: nothing is missing, noth
   for (const text of ['One', 'Two', 'Three'])
     await phone.good('POST', `/chats/${chat.id}/messages`, { key: randomUUID(), text })
   await until(() => rowsOf(score, "SELECT 1 FROM message_runs WHERE state != 'completed' AND room_id = ?", chat.id).length === 0) // prettier-ignore
-  await until(() => notices(whole.frames).filter(({ kind }) => kind === 'message').length >= 1)
+  await until(() => notices(whole.frames).filter(({ about }) => about.id === chat.id).length >= 1)
   whole.end()
   const last = whole.at.last!
   const seen = (frames: Frame[]) =>
@@ -127,8 +131,9 @@ test('an approval is a notification, with its details only when the person wants
   const { chat } = await addWorker(score)
   const pocket = await listen(phone, '?notices=1')
   await say(score, chat, 'Tidy up [fake:dangerous]')
-  await until(() => notices(pocket.frames).some(({ kind }) => kind === 'waits'))
-  const [notice] = notices(pocket.frames).filter(({ about }) => about.what === 'approval')
+  const approvals = (frames: Frame[]) =>
+    notices(frames).filter(({ about }) => about.what === 'approval')
+  const notice = await until(() => approvals(pocket.frames)[0])
   expect(notice).toMatchObject({ title: expect.stringMatching(/needs your approval$/), text: null, quiet: false }) // prettier-ignore
   expect(JSON.stringify(pocket.frames)).not.toContain('rm -rf')
   // For a phone in the pocket there is nothing but notices.
@@ -136,12 +141,12 @@ test('an approval is a notification, with its details only when the person wants
   await phone.good('PUT', '/device/settings', { ...FIRST_PHONE_SETTINGS, hideDetails: false })
   const query = `?notices=1&since=${pocket.seq}&epoch=${encodeURIComponent(pocket.epoch)}`
   const open = await listen(phone, query)
-  await until(() => notices(open.frames).length > 0)
-  expect(notices(open.frames)[0]).toMatchObject({ id: notice!.id, text: expect.stringMatching(/^Run a command/) }) // prettier-ignore
-  await phone.good('POST', `/waiting/approvals/${notice!.about.id}`, { choice: 'refuse' })
+  await until(() => approvals(open.frames).length > 0)
+  expect(approvals(open.frames)[0]).toMatchObject({ id: notice.id, text: expect.stringMatching(/^Run a command/) }) // prettier-ignore
+  await phone.good('POST', `/waiting/approvals/${notice.about.id}`, { choice: 'refuse' })
   const later = await listen(phone, query)
   await new Promise((next) => setTimeout(next, 200))
-  expect(notices(later.frames).filter(({ about }) => about.what === 'approval')).toEqual([])
+  expect(approvals(later.frames)).toEqual([])
 })
 
 test('with details hidden a notice names neither the words nor the chat', async () => {

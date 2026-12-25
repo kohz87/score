@@ -154,6 +154,69 @@ class DoorTest {
         assertNotReached(door(listOf(at(home.port))).get())
     }
 
+    private fun stream(body: String) = MockResponse.Builder().addHeader("content-type", "text/event-stream; charset=utf-8").body(body).build()
+    private fun Door.hear(heard: MutableList<String>, opened: () -> Unit = {}) = runBlocking { follow(Ask("GET", "/app/v1/stream"), opened, heard::add) }
+
+    @Test
+    fun `a stream is heard line by line, begins at home each time, and its end is no trouble`() {
+        val (home, outside) = server() to server()
+        repeat(2) { outside.enqueue(stream("id: 1\n\nid: 2")) }
+        home.enqueue(stream("a\n"))
+        val gone = nobody()
+        val door = door(listOf(gone), at(outside.port))
+        val heard = mutableListOf<String>()
+        var opened = 0
+        assertEquals(Told.Good(Unit), door.hear(heard) { opened += 1; assertEquals(emptyList<String>(), heard) })
+        // The last line had no end, so nobody knows whether it is whole.
+        assertEquals(listOf("id: 1", ""), heard)
+        assertEquals(1, opened)
+        assertEquals(Place.OUTSIDE, door.place)
+        val both = door(listOf(at(home.port)), at(outside.port))
+        assertEquals(Told.Good(Unit), both.hear(mutableListOf()))
+        assertEquals(Place.HOME, both.place)
+    }
+
+    @Test
+    fun `no stream says why, and silence ends it`() {
+        val home = server()
+        home.enqueue(json("""{"error":{"code":"not_linked","message":"x"}}""", 401))
+        val door = door(listOf(at(home.port)))
+        assertEquals(Told.Removed, door.hear(mutableListOf()) { throw AssertionError("It wasn't opened") })
+        home.enqueue(json("{}"))
+        assertEquals(Told.NotUnderstood, door.hear(mutableListOf()))
+        assertNotReached(door(listOf(nobody())).let { empty -> runBlocking { empty.follow(Ask("GET", "/"), {}, {}) } }.let { if (it is Told.NotReached) it else Told.Good("$it") })
+        // Longer than the reading may wait for a word.
+        home.enqueue(stream("a\n").newBuilder().body("a\nb\n").throttleBody(2, 4, TimeUnit.SECONDS).build())
+        val heard = mutableListOf<String>()
+        val from = System.nanoTime()
+        assertEquals(Told.Good(Unit), door.hear(heard))
+        assertEquals(listOf("a"), heard)
+        assertTrue((System.nanoTime() - from) / 1_000_000 in 1_400..3_500)
+    }
+
+    @Test
+    fun `a file comes as its bytes, and an error in its place as an error`() {
+        val home = server()
+        val bytes = ByteArray(300_000) { it.toByte() }
+        home.enqueue(MockResponse.Builder().addHeader("content-type", "application/octet-stream").body(okio.Buffer().write(bytes)).build())
+        home.enqueue(json("""{"error":{"code":"not_found","message":"Gone."}}""", 404))
+        val door = door(listOf(at(home.port)))
+        val ask = { Ask("GET", "/app/v1/x", wantsFile = true) }
+        org.junit.Assert.assertArrayEquals(bytes, (runBlocking { door.fetch(ask()) } as Told.Good).value)
+        assertEquals(Told.Refused("not_found", "Gone."), runBlocking { door.fetch(ask()) })
+    }
+
+    @Test
+    fun `it knows whether a word of it left the phone`() {
+        val stranger = server(held("local"))
+        val shut = HangingUp(score) {}.also { open += it }
+        fun left(address: Address) = Ask("POST", "/app/v1/x", "{}").also { ask -> runBlocking { door(listOf(address)).ask(ask) { it } } }.mayHaveArrived
+        assertFalse(left(nobody()))
+        assertFalse(left(at(stranger.port)))
+        // Score hung up, and whether it read anything nobody can say.
+        assertTrue(left(at(shut.port)))
+    }
+
     @Test
     fun `each error by the contract's table`() {
         fun error(status: Int, code: String, message: String = "A sentence.") =
