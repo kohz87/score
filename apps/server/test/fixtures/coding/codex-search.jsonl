@@ -1,0 +1,9 @@
+{"type":"thread.started","thread_id":"00000000-0000-7000-8000-00000000c0de"}
+{"type":"turn.started"}
+{"type":"item.completed","item":{"id":"item_0","type":"agent_message","text":"I’ll check the official release pages."}}
+{"type":"item.started","item":{"id":"item_1","type":"web_search","id":"exec-1","query":"","action":{"type":"other"}}}
+{"type":"item.completed","item":{"id":"item_1","type":"web_search","id":"exec-1","query":"latest release","action":{"type":"search","query":"latest release"},"results":[{"type":"text_result","domain":"example.com","ref_id":"turn0search0","snippet":"Release 26.15.1 is the current one. It came out on 17 December 2026.","title":"Example releases","url":"https://example.com/releases/"},{"type":"text_result","domain":"example.org","ref_id":"turn0search1","snippet":"What changed, and how to move from an older release.","title":"Example notes","url":"https://example.org/notes"}]}}
+{"type":"item.started","item":{"id":"item_2","type":"web_search","id":"exec-2","query":"","action":{"type":"other"}}}
+{"type":"item.completed","item":{"id":"item_2","type":"web_search","id":"exec-2","query":"https://example.com/releases","action":{"type":"open_page","url":"https://example.com/releases"},"results":[{"type":"text_result","domain":"example.com","ref_id":"turn1view0","snippet":"Total lines: 80","thumbnail_url":"https://images.example.com/1","title":"Example releases","url":"https://example.com/releases"}]}}
+{"type":"item.completed","item":{"id":"item_3","type":"agent_message","text":"The current release is **26.15.1**, from **17 December 2026**. [https://example.com/releases](https://example.com/releases) More is at https://elsewhere.example.net/page."}}
+{"type":"turn.completed","usage":{"input_tokens":57129,"cached_input_tokens":29245,"cache_write_input_tokens":0,"output_tokens":187,"reasoning_output_tokens":0}}

@@ -249,7 +249,7 @@ export async function startServer(
     lifecycle.fakeMode = fake
     const score = buildScoreParts({
       madeUpReplies: fake?.replies,
-      ...{ ...common, media, ingest, environment, desks: desks.make },
+      ...{ ...common, media, ingest, environment, coding, desks: desks.make },
       frozen: () => fenceStore.frozenNotice(),
       ...madeUp,
     })

@@ -1,5 +1,4 @@
-import type { WebSearchServiceId } from '@score/contract'
-import type { SearchServiceRow } from '../../../domain/web-search/services.ts'
+import type { SearchServiceId, SearchServiceRow } from '../../../domain/web-search/services.ts'
 import { redactKeys } from '../../../redact-keys.ts'
 import { bookFailure, unlessAborted } from '../read-reply.ts'
 import { pagesText, tidyPages } from '../search-answer.ts'
@@ -21,7 +20,7 @@ const SAID: Partial<Record<ModelErrorCode, string>> = {
   protocol: 'The search service sent an answer that Score can’t read.',
   redirected: 'The address of the search service points somewhere else, so Score stopped.',
 }
-const OF_SERVICE: Record<WebSearchServiceId, Partial<Record<ModelErrorCode, string>>> = {
+const OF_SERVICE: Record<SearchServiceId, Partial<Record<ModelErrorCode, string>>> = {
   tavily: {
     auth: 'Tavily refused the key. A person can change it in Settings, Connections, Web search.',
     no_credit: 'Tavily says the credits of its plan are used up, so it didn’t search.',

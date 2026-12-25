@@ -1,5 +1,6 @@
 import type { ModelProviderRef } from '../model-provider-ref.ts'
 import type { WebSearchServiceId } from '@score/contract'
+import type { SearchServiceId } from '../web-search/services.ts'
 import type { CallCost } from '../../runtimes/score/types.ts'
 import { presetOf } from '../../runtimes/score/presets.ts'
 
@@ -44,7 +45,7 @@ const TAVILY = { usdPerCredit: 0.008, freeAMonth: '1,000', checkedOn: '2026-12-2
  * What a search of a service cost. Whether a credit was one of the free ones Tavily doesn't say, so each counts at its price:
  * a limit then stops too early rather than too late. No number of credits: not known.
  */
-export function serviceCost(service: WebSearchServiceId, credits: number | null): CallCost {
+export function serviceCost(service: SearchServiceId, credits: number | null): CallCost {
   if (service === 'searxng') return { kind: 'estimated', usd: 0, priceVersion: null }
   if (credits === null || !Number.isFinite(credits) || credits < 0) return { kind: 'unknown' }
   return { kind: 'estimated', usd: credits * TAVILY.usdPerCredit, priceVersion: null }
@@ -55,6 +56,8 @@ const day = (iso: string) =>
 
 /** For a person: what a search of a service costs, and since when Score knows that. */
 export const serviceFeeWords = (service: WebSearchServiceId): string =>
-  service === 'searxng'
-    ? 'A search there is free.'
-    : `About ${Math.round(TAVILY.usdPerCredit * 1000) / 10} cents for each search, after ${TAVILY.freeAMonth} free ones each month (price of ${day(TAVILY.checkedOn)}).`
+  service === 'chatgpt'
+    ? 'Uses your ChatGPT plan. No key and no charge per search, but slower: about 20 seconds.'
+    : service === 'searxng'
+      ? 'A search there is free.'
+      : `About ${Math.round(TAVILY.usdPerCredit * 1000) / 10} cents for each search, after ${TAVILY.freeAMonth} free ones each month (price of ${day(TAVILY.checkedOn)}).`

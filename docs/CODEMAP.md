@@ -735,7 +735,7 @@ likely to be the entry point for a change.
   - `personal-programs.ts` — the words of the programs that work only for the person (Claude Code): how each signs in, where to get it, what to know before adding an agent (RT.CC-6).
   - `CodexSignIn.tsx`, `sign-in-model.ts`, `sign-in-queries.ts`, `sign-in.css` — Codex's sign-in with ChatGPT, here and in Add an agent (protected); its words, routes and look.
   - `PricesCard.tsx`, `PersonPrices.tsx` — the price list's day and daily check; prices a person types.
-  - `WebSearchCard.tsx` — which connection and model, or which search service, searches the web for Score's own agents, and what it costs; `TavilyPanel.tsx` (its key) and `SearxngPanel.tsx` (its address, and Test) — what a service needs; `web-search-queries.ts` — their routes.
+  - `WebSearchCard.tsx` — which connection and model, or which search service, searches the web for Score's own agents, and what it costs; `TavilyPanel.tsx` (its key) and `SearxngPanel.tsx` (its address, and Test) and `ChatgptSearchPanel.tsx` (what Codex lacks) — what a service needs; `web-search-queries.ts` — their routes.
   - `providers-model.ts` — pure words and states: kinds, known addresses, key and engine state, readers, typed prices.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
@@ -1368,7 +1368,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tool-rows.ts` — deletes tool rows with a room or run.
 - `apps/server/src/domain/prices/` — what models cost: `parse.ts` (a list as rows), `accept.ts` (odd prices, which a bundled list isn't held for; refused lists), `store.ts` (the only SQL on prices, deleting old lists), `cost.ts` (one call), `job.ts` (the daily check), `api-price.ts` (tokens of coding agents at API prices), `provider-windows.ts` (context lengths from the provider's own list).
 - `apps/server/src/domain/prices/search-fee.ts` — what a provider takes for one web search, and what a search service costs, by hand, with the day it was looked up.
-- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can), `services.ts` (Tavily's key and SearXNG's address: the only SQL on `search_services`).
+- `apps/server/src/domain/web-search/` — web search of Score's own agents: `setting.ts` (the choice, and what it comes to now), `models.ts` (the cheapest model that can), `services.ts` (Tavily's key and SearXNG's address: the only SQL on `search_services`), `program.ts` (what the search tool knows of Codex: the types between `runtimes/score` and `runtimes/coding`).
 - `apps/server/src/domain/model-providers.ts` — the SQL on model providers and their sealed keys.
 - `apps/server/src/domain/key-readers.ts` — which agents could read a stored key.
 - `apps/server/src/domain/shared-browser.ts` — whether the shared browser is on, what turning it off ends, and which agents are gone.
@@ -1433,6 +1433,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/tools/service-search.ts` — the same for a search service: one request, its row, and a sentence for what goes wrong.
 - `apps/server/src/runtimes/score/search-services/` — search services of the person's own (RT.R3-14): `create.ts` (the request through the guards; asks for the key), `tavily.ts` and `searxng.ts` (alone know their shapes), `types.ts`, `made-up.ts` (fake mode's).
 - `apps/server/src/runtimes/score/providers/search.ts` — one search as one request; `search-anthropic.ts` and `search-openai.ts` alone know the vendors' shapes; `../search-types.ts` is what they turn them into.
+- `apps/server/src/runtimes/score/tools/program-search.ts` — the same through Codex: its sentences, and its tokens; `apps/server/src/runtimes/score/program-answer.ts` — its text with page numbers in place of addresses.
 - `apps/server/src/runtimes/score/search-answer.ts` — findings and pages of any answer, bounded and without keys; `fake-search.ts` is fake mode's.
 - `apps/server/test/score/search-services*.test.ts`, `search-service-helpers.ts` — the tool through a service: requests, rows, addresses, any answer.
 - `apps/server/test/score/web-search*.test.ts`, `web-search-helpers.ts` — the tool, any answer, its card, whole turns; `scripts/web-search-static.test.mjs` — who knows the vendors' shapes.
@@ -1571,7 +1572,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hub/retention-sources.test.ts` — reads the code: each kind of change is on the list of `retire.ts`, or says there why its keys stay.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
-- `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI.
+- `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI; `fake-codex-search.mjs` with `codex-search.jsonl` — its web search and `codex features list`.
 - `apps/server/test/runtimes/personal-turns.test.ts`, `personal.property.test.ts`, `coding-places.property.test.ts`, `personal-helpers.ts` — Claude Code: three turns at once, whose work they take, random orders of restarts and starts, an old stored switch that changes nothing.
 - `apps/server/test/http/personal-programs.test.ts` — both are there in every home, what is shown of their sign-in and how rarely they are asked (RT.CC-6).
 - `apps/server/test/runtimes/engines-off-*.test.ts`, `engines-off.property.test.ts`, `engines-off-helpers.ts` — engines that a version leaves out are never started (turns, jobs and recipes, other surfaces, random call orders); the helpers hold the recording fake CLI.
@@ -1676,7 +1677,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/job-spend.ts` — what a job has cost, summaries by hand included: the one sum behind every spending limit.
 - `apps/server/src/domain/run-spend.ts` — what runs cost per agent for every engine, with the numbers of runs without an amount (unknown, still open); merges Hermes's session spend.
 - `apps/server/src/domain/model-spend.ts` — spend by model where Score knows the model, the rest as not known, and rows of coding agents at API prices.
-- `apps/server/src/domain/coding-tokens.ts` — the tokens of each run of a coding agent (the only SQL on `coding_tokens`); hands what a program said to `coding-session.ts`.
+- `apps/server/src/domain/coding-tokens.ts` — the tokens of each run of a coding agent, and of a Score agent's searches through Codex (the only SQL on `coding_tokens`); hands what a program said to `coding-session.ts`.
 - `apps/server/src/domain/coding-session.ts` — the last totals of each coding session (the only SQL on `coding_session_totals`) and the share of one run told from them.
 - `apps/server/src/domain/coding-count.ts` — the shape of a token count, and making its parts fit each other.
 - `apps/server/src/domain/coding-gauge.ts` — coding agents in Reports: tokens at API prices by agent, model and day. No spending limit reads it.
@@ -2033,6 +2034,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/service-base.ts` — shared runtime state, backend status, accessors and shutdown assertion.
 - `apps/server/src/runtimes/coding/service-cli.ts` — CLI refusal, version/help checks and policy deny lists.
 - `apps/server/src/runtimes/coding/sign-in.ts` — whether each program is signed in (asked once a minute at most), and Codex's sign-in with ChatGPT: one at a time, its time limits and its end.
+- `apps/server/src/runtimes/coding/search/` — Codex as a web search for Score's own agents, and nothing else: `search.ts` (whether it can, one search, stop and close), `launch.ts` (its arguments, what is switched off, what it is told), `reader.ts` (its events), `folders.ts` (the empty folder of one search), `places.ts` (two at once).
 - `apps/server/src/runtimes/coding/codex-login-output.ts` — the strict patterns for what `codex login` prints.
 - `apps/server/src/runtimes/coding/places.ts` — how many turns of a personal program run at once; the others wait in order.
 - `apps/server/src/runtimes/coding/outcome-info.ts` — what the end of an attempt says about its run.

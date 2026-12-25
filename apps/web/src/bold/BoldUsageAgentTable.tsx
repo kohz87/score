@@ -18,7 +18,7 @@ function costText(
   coding: ApiPriceView | undefined,
   money: Money,
 ): string {
-  if (!coding) return spendText(row, money)
+  if (!coding || (coding.usd === null && !onlyCoding(row))) return spendText(row, money)
   const used = apiPriceInWords(coding, money)
   return onlyCoding(row) ? used : `${spendText(row, money)} · ${used}`
 }

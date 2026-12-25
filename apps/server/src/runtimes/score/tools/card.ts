@@ -153,7 +153,7 @@ function titleOf(call: CheckedCall, place: Place): string {
   }
 }
 
-const SERVICE = { tavily: 'Tavily', searxng: 'SearXNG' } as const
+const SERVICE = { tavily: 'Tavily', searxng: 'SearXNG', chatgpt: 'Codex' } as const
 
 function covered(call: CheckedCall, place: Place, reason: string, keys: readonly string[]): string {
   switch (call.tool) {

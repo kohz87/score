@@ -76,9 +76,9 @@ export const SEARCH_OFF_HERE =
 export const placeOfSearch = (now: SearchNow): SearchPlace => {
   if (!now.on) return now
   const { origin } = now.row
-  return now.by === 'service'
-    ? { service: now.row.service, origin }
-    : { providerId: now.row.id, origin }
+  return now.by === 'model'
+    ? { providerId: now.row.id, origin }
+    : { service: now.row.service, origin }
 }
 
 /** Whether the call still goes where it was asked for. */

@@ -386,11 +386,19 @@ The gear opens Settings. Its sections, as listed on the left:
 - **Connections**: **Hermes** (whether it is reachable), **Model providers** (sign in, add a key, or add a local model with
   an optional key that goes to Hermes and is never kept in Score), messaging channels, **Your phone** and **Other apps**.
   Each connection can be removed after a confirm.
-  **Web search** lets Score's own agents search the web, whatever model they run on. It goes through your connection to
-  Anthropic or OpenAI, with your key for it. With one such connection it is on by itself; otherwise choose one, or **Off**.
-  The card says what a search costs before the first one: about 1 cent, plus the model, which is the cheapest of that
-  connection unless you choose another. One question may take up to three searches. The cost counts in Reports and against
-  spending limits. An agent asks before its first search in a session, unless approvals are off, and the card shows every
+  **Web search** lets Score's own agents search the web, whatever model they run on. There are four ways:
+  - *Your connection to Anthropic or OpenAI*, with your key for it: about 1 cent for each search, plus the model, which is
+    the cheapest of that connection unless you choose another. One question may take up to three searches. With one such
+    connection web search is on by itself.
+  - *Codex (your ChatGPT plan)*: no key and no charge per search, but slower, about 20 seconds. It needs Codex 0.170 or
+    newer on this computer, signed in with ChatGPT under **Engines** on the same page. Codex gets the search words and
+    nothing else of the chat. When your plan has nothing left the search says so; no other way takes over by itself.
+  - *Tavily*, with a key of your own: 1,000 free searches each month, then about 0.8 cents for each.
+  - *SearXNG on your own server*, by its address: free.
+
+  Apart from the first, a way is used only once you choose it; **Off** turns web search off. The card says what a search
+  costs before the first one. Costs count in Reports and against spending limits; searches through Codex cost nothing, and
+  Reports counts their tokens under **Coding agents**. An agent asks before its first search in a session, unless approvals are off, and the card shows every
   word that goes out. In the chat the step lists the pages as links. Each agent's page has its own **Web search** switch.
   **Telegram** lets you write with your agents from your phone: see [Telegram](#telegram).
 - **Tools and triggers**: the tool servers agents use (Score's own can't be removed here), and **Triggers**, which let

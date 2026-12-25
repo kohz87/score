@@ -214,6 +214,8 @@ export default defineConfig({
             SCORE_MODE: 'fake',
             SCORE_CODING_FAKE_CLI: fakeCodingCli,
             CODEX_HOME: join(runDir, 'score-agent-codex-home'),
+            // New enough to search the web for Score's own agents (RT.R3-30).
+            SCORE_CODING_FAKE_CODEX_VERSION: '0.170.0',
             SCORE_SERVE_WEB: '1',
             SCORE_PORT: scoreAgentPort,
             SCORE_WEB_ORIGIN: scoreAgentURL,

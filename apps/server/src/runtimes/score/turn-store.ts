@@ -1,8 +1,9 @@
-import { COMPACT_KEEP_RECENT_DEFAULT, type WebSearchServiceId } from '@score/contract'
+import { COMPACT_KEEP_RECENT_DEFAULT } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
 import { appendRunMessage, noteRunProgress } from '../../domain/message-runs.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import { serviceCost } from '../../domain/prices/search-fee.ts'
+import type { SearchServiceId } from '../../domain/web-search/services.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -34,7 +35,7 @@ export interface PaidSearches extends Pick<TurnStore, 'spend' | 'endCall'> {
 }
 export type CallPurpose = 'turn' | 'compact' | 'search'
 export interface ServiceTarget {
-  service: WebSearchServiceId
+  service: SearchServiceId
 }
 export type SearchUse = { usage: Usage | null; searches: number } | { credits: number | null }
 

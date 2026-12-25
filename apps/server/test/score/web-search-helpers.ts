@@ -2,6 +2,7 @@ import { createPriceCall } from '../../src/domain/prices/cost.ts'
 import { createPriceStore } from '../../src/domain/prices/store.ts'
 import { searchNow, writeChoice, type HasKey } from '../../src/domain/web-search/setting.ts'
 import type { SearchModels } from '../../src/domain/web-search/models.ts'
+import type { ProgramSearch } from '../../src/domain/web-search/program.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { createProvider } from '../../src/runtimes/score/providers/create.ts'
 import type { SearchServiceFor } from '../../src/runtimes/score/search-services/types.ts'
@@ -41,6 +42,8 @@ export interface SearchWorldOptions {
   priced?: boolean
   /** For a search service instead: see `search-service-helpers.ts`. */
   serviceFor?: SearchServiceFor
+  /** For Codex instead: see `program-search.test.ts`. */
+  program?: ProgramSearch
 }
 
 export function searchWorld(options: SearchWorldOptions = {}) {
@@ -109,6 +112,10 @@ export function searchWorld(options: SearchWorldOptions = {}) {
       (() => {
         throw new Error('No service in this test')
       }),
+    program: options.program ?? {
+      state: () => Promise.reject(new Error('No program in this test')),
+      search: () => Promise.reject(new Error('No program in this test')),
+    },
     toolText: (bytes) => toolText(bytes, redactKeys),
   })(store)
 

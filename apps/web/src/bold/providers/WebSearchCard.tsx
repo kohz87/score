@@ -1,7 +1,8 @@
-import type { WebSearchServiceId, WebSearchSetting } from '@score/contract'
+import type { WebSearchServiceId, WebSearchServices, WebSearchSetting } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { settingProblem } from '../setting-problem.ts'
+import { ChatgptSearchPanel } from './ChatgptSearchPanel.tsx'
 import { useProviderModels } from './provider-queries.ts'
 import { SearxngPanel } from './SearxngPanel.tsx'
 import { TavilyPanel } from './TavilyPanel.tsx'
@@ -10,7 +11,18 @@ import { useChooseWebSearch, webSearchQuery } from './web-search-queries.ts'
 const CHEAPEST = ''
 /** In the list a service has a value no connection can have: an ID holds no colon. */
 const valueOf = (service: WebSearchServiceId) => `service:${service}`
-const SERVICES = ['tavily', 'searxng'] as const
+const SERVICES = ['chatgpt', 'tavily', 'searxng'] as const
+const isReady = (service: WebSearchServiceId, { tavily, searxng, chatgpt }: WebSearchServices) =>
+  ({
+    tavily: tavily.last4 !== null,
+    searxng: searxng.address !== null,
+    chatgpt: chatgpt.state === 'ready',
+  })[service]
+const NEEDS: Record<WebSearchServiceId, string> = {
+  tavily: 'needs a key',
+  searxng: 'needs its address',
+  chatgpt: 'can’t search yet',
+}
 
 function whyOff({ choice, connections, services }: WebSearchSetting): string {
   switch (choice.use) {
@@ -19,17 +31,20 @@ function whyOff({ choice, connections, services }: WebSearchSetting): string {
     case 'on':
       return 'Off: the connection chosen for it is gone or has no usable key. Choose another.'
     case 'service':
-      return `Off: ${services[choice.service].label} needs ${choice.service === 'tavily' ? 'a key' : 'its address'}.`
+      return `Off: ${services[choice.service].label} ${NEEDS[choice.service]}.`
     case 'auto':
       return connections.length === 0
-        ? 'Off: it needs a connection to Anthropic or OpenAI with a key, or one of the two search services.'
+        ? 'Off: it needs a connection to Anthropic or OpenAI with a key, or one of the other choices.'
         : 'Off: several of your connections can search. Choose one.'
   }
 }
 
+const READS = 'The agent reads the pages it finds by itself: no other model is asked.'
 const GOES: Record<WebSearchServiceId, string> = {
-  tavily: 'The search words go to Tavily with your key.',
-  searxng: 'The search words go to your SearXNG, which asks other search engines for them.',
+  tavily: `The search words go to Tavily with your key. ${READS}`,
+  searxng: `The search words go to your SearXNG, which asks other search engines for them. ${READS}`,
+  chatgpt:
+    'The search words, and nothing else of a chat, go to Codex on this computer and from there to OpenAI. Codex reads the pages and sums them up.',
 }
 
 /** What is used now: what it costs, and what leaves this computer, before the first search. */
@@ -45,10 +60,11 @@ function InUse({ setting }: { setting: WebSearchSetting }) {
           {now.cost}{' '}
           {choice.service === 'tavily' &&
             'Each one counts at that price in Reports and against spending limits, because Tavily doesn’t say which were free.'}
+          {choice.service === 'chatgpt' &&
+            'Reports counts its tokens with those of coding agents, never as money.'}
         </p>
         <p className="small muted">
-          {GOES[choice.service]} The agent reads the pages it finds by itself: no other model is
-          asked. {asks}
+          {GOES[choice.service]} {asks}
         </p>
       </>
     )
@@ -85,6 +101,11 @@ export function WebSearchCard() {
 
   const switchTo = (service: WebSearchServiceId) =>
     choose.mutate({ use: 'service', service }, { onSuccess: () => setPicked(null) })
+  /** A look that a person asked for also turns it on, when they picked it. */
+  async function checkChatgpt() {
+    const { data } = await setting.refetch()
+    if (picked && data?.services.chatgpt.state === 'ready') switchTo('chatgpt')
+  }
   function pick(value: string) {
     const service = SERVICES.find((one) => valueOf(one) === value)
     if (!service) {
@@ -95,9 +116,7 @@ export function WebSearchCard() {
     }
     choose.reset()
     setPicked(service)
-    const ready =
-      service === 'tavily' ? services!.tavily.last4 !== null : services!.searxng.address !== null
-    if (ready) switchTo(service)
+    if (isReady(service, services!)) switchTo(service)
   }
   return (
     <section className="card bold-prices" aria-labelledby="bold-web-search-title">
@@ -126,6 +145,10 @@ export function WebSearchCard() {
                 {SERVICES.map((service) => (
                   <option key={service} value={valueOf(service)}>
                     {services![service].label}
+                    {service === 'chatgpt' &&
+                      shown !== service &&
+                      !isReady(service, services!) &&
+                      ', not ready yet'}
                   </option>
                 ))}
                 <option value="off">Off</option>
@@ -157,6 +180,16 @@ export function WebSearchCard() {
               </label>
             )}
           </div>
+          {shown === 'chatgpt' &&
+            !choose.isPending &&
+            (picked !== null || services!.chatgpt.state !== 'ready') && (
+              <ChatgptSearchPanel
+                state={services!.chatgpt.state}
+                checking={setting.isFetching}
+                onCheck={() => void checkChatgpt()}
+                onUse={() => switchTo('chatgpt')}
+              />
+            )}
           {shown === 'tavily' && (
             <TavilyPanel
               tavily={services!.tavily}
@@ -176,8 +209,9 @@ export function WebSearchCard() {
             <InUse setting={setting.data} />
           )}
           <p className="small muted">
-            Anthropic and OpenAI search only with an API key: a ChatGPT or Claude plan isn’t enough.
-            An agent on a local model can search through any of these.
+            A connection to Anthropic or OpenAI searches with its API key. A ChatGPT plan searches
+            through Codex; a Claude plan can’t. An agent on a local model can search through any of
+            these.
           </p>
         </>
       )}

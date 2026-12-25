@@ -21,6 +21,9 @@ export const isCodingRuntime = (value: unknown): value is CodingRuntime => CODIN
 /** For who has to name the engine an agent comes from or goes back to. */
 export const HERMES = 'hermes' satisfies Engine
 
+/** The program that searches the web for Score's own agents, when the person chose their ChatGPT plan (RT.R3-30). */
+export const WEB_SEARCH_PROGRAM = 'codex' satisfies CodingRuntime
+
 /** Hermes itself; an absent runtime means Hermes on the wire. */
 export const isHermesRuntime = (value: string | null | undefined): boolean =>
   value === undefined || value === null || value === 'hermes'

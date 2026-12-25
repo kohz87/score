@@ -45,6 +45,7 @@ const profile = {
 const services = {
   tavily: { label: 'Tavily', cost: 'Some cents', last4: 'wxyz', keyLost: false },
   searxng: { label: 'SearXNG', cost: 'Free', address: null, local: false },
+  chatgpt: { label: 'Codex', cost: 'Your plan', state: 'signed_out' },
 }
 const price = {
   model: 'example/large',
@@ -77,6 +78,7 @@ export const scoreAgentCases = [
     { choice: { use: 'yes' }, now: null, model: null, connections: [], services },
   ],
   ['WebSearchServiceIdSchema', 'searxng', 'brave'],
+  ['ChatgptSearchStateSchema', 'ready', 'signed_in'],
   [
     'WebSearchServicesSchema',
     services,
