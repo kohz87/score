@@ -43,11 +43,12 @@ class CompanionApp : Application() {
 
 private class AndroidPhone(private val app: CompanionApp) : Phone {
     private val keys = PhoneKeys(app)
-    private val sealer = KeystoreSealer()
     // Not in any backup, besides the rules of the manifest.
-    private val store = LinkStore(File(app.noBackupFilesDir, "link"), sealer)
+    private val sealed = listOf("link", "outbox").map { File(app.noBackupFilesDir, it) }
+    private val sealer = KeystoreSealer { sealed.any(File::exists) }
+    private val store = LinkStore(sealed[0], sealer)
     override val vault = Vault(File(app.noBackupFilesDir, "files"))
-    override val outbox = Outbox(SealedFile(File(app.noBackupFilesDir, "outbox"), sealer, OUTBOX), vault, System::currentTimeMillis, Dispatchers.IO)
+    override val outbox = Outbox(SealedFile(sealed[1], sealer, OUTBOX), vault, System::currentTimeMillis, Dispatchers.IO)
 
     override val name: String = Build.MODEL.orEmpty()
     override val timezone: String get() = ZoneId.systemDefault().id
@@ -65,9 +66,12 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
     }
 
     override fun forget() {
-        store.delete()
-        sealer.forget()
-        keys.forget()
+        // One that fails doesn't keep the others.
+        try {
+            store.delete()
+        } finally {
+            try { sealer.forget() } finally { keys.forget() }
+        }
     }
 
     private companion object {

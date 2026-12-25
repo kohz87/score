@@ -9,10 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
-import app.score.companion.model.MOST_FILES
 import app.score.companion.model.AppModel
 import app.score.companion.model.ChatKey
 import app.score.companion.model.FileAt
+import app.score.companion.model.MOST_FILES
 import app.score.companion.model.Picked
 
 /**
@@ -52,7 +52,7 @@ class Pickers(private val activity: ComponentActivity, private val model: AppMod
             all.isEmpty() -> Unit
             // Android ended the app meanwhile, and nobody knows any more which chat it was for.
             key == null -> model.say("The app was started anew meanwhile. Please pick it again.")
-            else -> model.writing.add(key, all.mapIndexed(picked))
+            else -> model.writing.boxes.add(key, all.mapIndexed(picked))
         }
     }
 

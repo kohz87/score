@@ -1,6 +1,7 @@
 package app.score.companion.ui
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.talk.Enclosed
@@ -47,7 +48,14 @@ interface ChatPresses {
     /** What came of a task; null: its sheet is closed. */
     fun outcome(taskId: String?)
 
+    /** The box for an answer in the person's own words. */
+    fun reply(questionId: String): TextFieldState
+
     fun shot(file: FileAt): Shot?
+
+    /** It is on the screen, and then no more. */
+    fun hold(file: FileAt)
+    fun release(file: FileAt)
     fun load(file: FileAt)
     fun save(file: FileAt)
 

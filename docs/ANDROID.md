@@ -37,22 +37,29 @@ breaks goes on where it stopped (`since`, with the history's `epoch`); if Score 
 **What an hour of looking costs,** measured at the real door with its small made-up team: nothing happens: 5 KB (a sign of life of 36 bytes every 25 seconds), about 17 KB with the network's own headers. Reading every 30 seconds as before: 1 MB. Opening the app:
 10 KB. An answer in 20 pieces: 6 KB. Pictures come on top: at home by themselves, away from home only when pressed.
 
-## A message on its way (`talk/Outbox.kt`)
+## A message on its way (`talk/Outbox.kt`, `talk/Sending.kt`)
 
 1. Send stores it, sealed, with a new key; then the box is empty. If it can't be stored, the words stay in the box.
 2. Its files go first. Score's id of each is stored before the message goes, so that the same key always means the same message.
 3. Before the message goes it is marked "may have arrived". From then on it can't be taken back; Score is asked with the same key until it answers. If not a byte left the phone, the mark goes again.
 4. Score's yes takes it off the phone. A no stays visible with Score's sentence: "Try again" or "Take back". What was written after it in the same chat waits.
 
-What is only typed and not sent is in memory, and is gone when Android ends the app. A message that waited 150 days isn't sent by itself any more: Score forgets keys after 180.
+**Chats don't wait for each other.** Files and messages go two ways side by side, and of each chat only the first goes. A message with trouble of its own (a damaged file, one that was too slow twice, an error of Score at it) says why and offers "Try again" and
+"Take back"; only its own chat waits. After an error of Score the chat is looked at before the message is taken back, for it may have been made.
+
+**What the phone can't read now** (`CantRead`), be it the link or the outbox, is not the same as nothing there. Then nothing is deleted, written over or taken in, no new key is made, the app says so and tries again. Only the person can give it up, with "Link again"
+or Unlink, and both say first what would be lost.
+
+**Drafts,** files in a box and begun answers to questions lie in the same sealed list. They are stored when the app leaves the screen, so only a crash or an empty battery while somebody types loses what is typed. A message that waited 150 days isn't sent by itself any more: Score forgets keys after 180.
 
 ## Files, pictures, speaking
 
 Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and 8 MB: place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
 that a PDF or Word file says about its writer.** A picture taken in the app goes from the camera's memory into the sealed store and never to the gallery. Files that wait lie each under a key of its own; those keys are in the sealed list.
 
-The microphone is there only when Android says that it can recognise speech on the phone (`isOnDeviceRecognitionAvailable`, from Android 12), and only that recogniser is used. Android 10 and 11 can merely be asked to stay offline, and some phones don't,
-so there it is left out.
+"Speak now. Uses your phone's own speech recognition." The microphone is there only when Android says that it can recognise speech on the phone (`isOnDeviceRecognitionAvailable`, from Android 12), and only that recogniser is used. Android 10 and 11 can merely be asked to stay offline, and some phones don't,
+so there it is left out. Android doesn't promise that the maker's recogniser sends nothing; the app doesn't either. Android 17 means to retire this way, and its replacement only *prefers* the phone: don't follow it unseen.
+Where the language is missing, Android 13 and later can load it, after a press.
 
 **Which Android it is made for.** Built with the tools of Android 17 (`compileSdk` 37), made for 16 (`targetSdk` 36): so Android 17 doesn't ask for "Nearby devices" before the app may reach the home network. **Move to 37** when the
 app is to go to Google Play and Play asks for it, or when an Android refuses apps made for 36. What comes back then: the right `ACCESS_LOCAL_NETWORK` in the manifest, the question for it together with the camera, a sentence and the
@@ -89,6 +96,11 @@ V the phone's crypto, O other. After L4 to L6 it can be the number of Android's 
 At most 4 MB, JSON, decoded into the shapes of `core/api/Shapes.kt`. Unknown fields are ignored; an unknown kind of message or question becomes "Open Score for this". What doesn't fit is an error with a sentence, never a crash and never half a screen.
 A colour, a shape or a time that isn't one falls back to a plain one.
 
+**A message is cut to a budget** while it is read (`Budget` in `words/Markdown.kt`): 300 blocks, 300 cells, 20,000 signs, 1,200 lines, 1,000 marks (a link counts eight), lists six deep, quotes three. The rest is "This goes on. Open Score to read the rest." `words/Rows.kt`
+makes rows of the blocks, and the list draws those that are seen. The worst message found takes 87 ms and 13 MB on the builder's computer (`LongChatTest`, `-Pmeasured=<file>` writes the numbers); before the budget 8.7 s and 857 MB.
+
+**The place of the reader** (`ui/Keeping.kt`): at the end the list follows; anywhere else the line that is read stays where it is while an answer grows. **Pictures** on the screen are held; the rest gives way above 64 MB, and none is asked for again while it is seen.
+
 ## Seams for the next parts
 
 - **A3 The bell:** questions are answered (`ui/Asking.kt`); approvals only show, and say "Answer it in Score on the web". Their answers go through `ApprovalKey.sign`, which exists and asks for the finger; the digest of the card is still to be written, with the vectors of
@@ -104,5 +116,5 @@ the mock-up's figures. Code is in the phone's own font.
 ## Tests, and what they can't show
 
 `:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
-letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, and the battery.
+letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, and the battery.
 `apps/android/HANDS-ON.md` goes through them.

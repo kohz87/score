@@ -67,9 +67,15 @@ export const AppChatSchema = z.object({
   unread: z.int().nonnegative(),
   working: z.array(AgentIdSchema),
   archived: z.boolean(),
-  /** The last words in it, as one line; null: nothing was said yet. `agentId` null: the person. An older Score doesn't send it. */
+  /** The last words in it, as one line; null: nothing was said yet. `agentId` null: the person. An older Score doesn't send it.
+   *  `fromOthers`: some of the words are somebody else's, and the app says so. */
   last: z
-    .object({ at, agentId: AgentIdSchema.nullable(), text: z.string().max(200) })
+    .object({
+      at,
+      agentId: AgentIdSchema.nullable(),
+      text: z.string().max(200),
+      fromOthers: z.boolean().optional(),
+    })
     .nullable()
     .optional(),
 })

@@ -14,16 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -128,7 +126,10 @@ private fun Under(text: TextFieldState, dictation: Dictation?) {
         text.text.length > LONGEST_MESSAGE / 3 && text.text.toString().encodeToByteArray().size > LONGEST_MESSAGE -> "Too long for one message"
         else -> dictation?.says
     } ?: return
-    Quiet(words, Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp).semantics { liveRegion = LiveRegionMode.Polite })
+    Column(Modifier.padding(start = 24.dp, end = 24.dp, bottom = 6.dp), Arrangement.spacedBy(8.dp)) {
+        Quiet(words, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+        if (dictation?.canLoad == true) Button("Load it", dictation::load)
+    }
 }
 
 @Composable

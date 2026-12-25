@@ -65,29 +65,26 @@ export function messageView(message: Message, shown: Pick<ShownElsewhere, 'files
 
 const LAST_MAX = 160
 const NEWEST = 5
-/** The newest words, or the name of the newest file. Nothing that `GET …/messages` doesn't say too. */
+const NO_FILES = { filesIn: () => ({ files: [], inScore: 0 }) }
+/** The newest words, or the name of the newest file. Nothing that `GET …/messages` doesn't say too, and whose words they are. */
 function lastOf(sqlite: DatabaseSync, chatId: string): AppChat['last'] {
+  // Each job looked up by itself: a list of all of them, made anew for every chat, took two seconds with 2,000 rooms.
   const rows = sqlite
     .prepare(
       `SELECT * FROM messages WHERE room_id = ? AND deleted_at IS NULL
-       AND (job_id IS NULL OR job_id IN (SELECT id FROM jobs WHERE deleted_at IS NULL))
+       AND (job_id IS NULL OR EXISTS (SELECT 1 FROM jobs WHERE jobs.id = messages.job_id AND jobs.deleted_at IS NULL))
        ORDER BY created_at DESC, id DESC LIMIT ${NEWEST}`,
     )
     .all(chatId)
   for (const row of rows) {
     const message = messageFromRow(row)
-    const said = message.parts
-      .flatMap((part) =>
-        part.kind === 'text' || part.kind === 'shared' || part.kind === 'summary'
-          ? [part.text]
-          : [],
-      )
-      .join(' ')
+    const words = messageView(message, NO_FILES).parts.filter((part) => part.kind === 'text')
+    const said = words.map((part) => part.text).join(' ')
     const file = message.parts.find((part) => part.kind === 'document' || part.kind === 'image')
     const line = said.replace(/\s+/g, ' ').trim() || (file?.kind === 'document' ? file.name : file ? 'A picture' : '') // prettier-ignore
     if (!line) continue
     const text = line.length <= LAST_MAX ? line : `${line.slice(0, LAST_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…` // prettier-ignore
-    return { at: message.createdAt, agentId: authorOf(message), text }
+    return { at: message.createdAt, agentId: authorOf(message), text, fromOthers: words.some((part) => part.fromOthers) } // prettier-ignore
   }
   return null
 }

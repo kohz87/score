@@ -2,25 +2,30 @@ package app.score.companion.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import app.score.companion.core.api.FilePart
-import app.score.companion.core.api.TextPart
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.words.addressOf
 import app.score.companion.model.ChatKey
-import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
 
@@ -97,27 +102,51 @@ fun LinkSheet(address: String, presses: ChatPresses, onClose: () -> Unit) = Shee
 fun ResultSheet(inside: Inside, presses: ChatPresses, nav: Nav) {
     val close = { presses.outcome(null); nav.close() }
     val task = (inside.outcome as? Outcome.There)?.task
-    Sheet(task?.let { lineOf(it.title) } ?: "Result", close) {
+    val result = task?.result
+    val world = ChatWorld(result?.chatId ?: task?.chatId.orEmpty(), inside, presses, nav)
+    val pieces = remember(result) { result?.let { piecesOf(it, showsPictures = false) }.orEmpty().flatMap { if (it is Piece.Own) it.pieces else listOf(it) } }
+        // Where the chat is unknown, its files can't be asked for.
+        .filter { it !is Piece.Document || world.chatId.isNotEmpty() }
+    LongSheet(task?.let { lineOf(it.title) } ?: "Result", close) {
         when (val outcome = inside.outcome) {
-            null, is Outcome.Reading -> Empty("Reading it from Score…")
-            is Outcome.Not -> Empty(outcome.sentence)
-            is Outcome.There -> Card {
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-                    val agent = inside.agents[outcome.task.agentId]
-                    if (agent != null) Face(agent, 24.dp)
-                    Quiet(agent?.let(::nameOf).orEmpty(), Modifier.weight(1f))
-                    outcome.task.done?.let { Chip("Done ${clock(it)}", Tone.OK) }
+            null, is Outcome.Reading -> item("reading") { Empty("Reading it from Score…") }
+            is Outcome.Not -> item("not") { Empty(outcome.sentence) }
+            is Outcome.There -> {
+                item("who") {
+                    Row(Modifier.partOfCard(isFirst = true, isLast = false).padding(start = 16.dp, top = 16.dp, end = 16.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                        val agent = inside.agents[outcome.task.agentId]
+                        if (agent != null) Face(agent, 24.dp)
+                        Quiet(agent?.let(::nameOf).orEmpty(), Modifier.weight(1f))
+                        outcome.task.done?.let { Chip("Done ${clock(it)}", Tone.OK) }
+                    }
                 }
-                val result = outcome.task.result ?: return@Card Quiet("It has no words of its own. The chat of the task may say more.", Modifier.padding(top = 12.dp))
-                val world = ChatWorld(result.chatId ?: outcome.task.chatId.orEmpty(), inside, presses, nav)
-                Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
-                    for (part in result.parts) if (part is TextPart) Words(part.text, world.link)
-                    val files = result.parts.filterIsInstance<FilePart>()
-                    if (world.chatId.isNotEmpty()) for (file in files) FileRow(FileAt(world.chatId, result.id, file), file.size, presses)
+                itemsIndexed(pieces) { n, piece ->
+                    Box(Modifier.partOfCard(false, n == pieces.lastIndex).padding(start = 16.dp, top = if (n == 0) 12.dp else 8.dp, end = 16.dp, bottom = if (n == pieces.lastIndex) 16.dp else 0.dp)) {
+                        Shown(piece, checkNotNull(result), world)
+                    }
+                }
+                if (pieces.isEmpty()) item("nothing") {
+                    Quiet("It has no words of its own. The chat of the task may say more.", Modifier.partOfCard(false, isLast = true).padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp))
                 }
             }
         }
         val chatId = task?.chatId
-        if (chatId != null && inside.chats.orEmpty().any { it.id == chatId }) Button("Open its chat", { presses.outcome(null); nav.chat(ChatKey(chatId)) }, Modifier.fillMaxWidth().padding(top = 12.dp))
+        if (chatId != null && inside.chats.orEmpty().any { it.id == chatId }) item("chat") {
+            Button("Open its chat", { presses.outcome(null); nav.chat(ChatKey(chatId)) }, Modifier.fillMaxWidth().padding(top = 12.dp))
+        }
+    }
+}
+
+/** The card of `Card`, over several lines of a list: each draws its part of it. */
+@Composable
+private fun Modifier.partOfCard(isFirst: Boolean, isLast: Boolean): Modifier {
+    val (ground, line) = colors.card to colors.line
+    return fillMaxWidth().clipToBounds().drawBehind {
+        val (round, wide) = CornerRadius(20.dp.toPx()) to 1.dp.toPx()
+        // Drawn on beyond the edges, which cut it off.
+        val top = if (isFirst) 0f else -2 * round.y
+        val high = size.height - top + if (isLast) 0f else 2 * round.y
+        drawRoundRect(ground, Offset(0f, top), Size(size.width, high), round)
+        drawRoundRect(line, Offset(wide / 2, top + wide / 2), Size(size.width - wide, high - wide), round, Stroke(wide))
     }
 }

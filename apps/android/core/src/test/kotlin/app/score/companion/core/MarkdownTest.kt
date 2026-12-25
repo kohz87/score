@@ -1,12 +1,13 @@
 package app.score.companion.core
 
 import app.score.companion.core.words.Block
+import app.score.companion.core.words.Budget
 import app.score.companion.core.words.LONGEST_TEXT
 import app.score.companion.core.words.Mark
 import app.score.companion.core.words.Marked
 import app.score.companion.core.words.addressOf
+import app.score.companion.core.words.blocksOf
 import app.score.companion.core.words.markedOf
-import app.score.companion.core.words.pageOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -17,7 +18,8 @@ class MarkdownTest {
     /** As `text{MARK:what it covers}`. */
     private fun said(marked: Marked) = marked.text + marked.spans.joinToString("") { "{${it.mark}:${marked.text.substring(it.from, it.to)}${it.address?.let { a -> " $a" } ?: ""}}" }
     private fun line(text: String) = said(markedOf(text))
-    private fun blocks(text: String) = pageOf(text).blocks
+    private fun blocks(text: String) = blocksOf(text)
+    private fun isCut(text: String) = Budget().also { blocksOf(text, it) }.isCut
     private fun show(block: Block): String = when (block) {
         is Block.Paragraph -> "p${block.depth} ${said(block.text)}"
         is Block.Heading -> "h${block.level} ${said(block.text)}"
@@ -104,13 +106,39 @@ class MarkdownTest {
     @Test
     fun `signs that nobody sees are gone, and a long text is cut`() {
         assertEquals("abc", markedTextOf("a\u202eb\u200bc"))
-        assertFalse(pageOf("x".repeat(LONGEST_TEXT)).isCut)
-        val long = pageOf("😀".repeat(LONGEST_TEXT))
-        assertTrue(long.isCut)
+        // Persian, and a family of one sign, need theirs.
+        assertEquals("می\u200cخواهم 👩\u200d👧", markedTextOf("می\u200cخواهم 👩\u200d👧"))
+        assertFalse(isCut("x".repeat(LONGEST_TEXT)))
+        assertTrue(isCut("😀".repeat(LONGEST_TEXT)))
         assertFalse(markedTextOf("😀".repeat(LONGEST_TEXT)).last().isHighSurrogate())
     }
 
     private fun markedTextOf(text: String) = allOf(blocks(text)).joinToString("") { it.text }
+
+    private fun count(blocks: List<Block>): Int = blocks.sumOf { if (it is Block.Quote) 1 + count(it.blocks) else 1 }
+
+    @Test
+    fun `no message holds more than there is room for, all its parts together, and it says when something is left out`() = forAll(2_000) { random ->
+        val budget = Budget()
+        val piece = List(1 + random.nextInt(8)) { random.one(pieces) }.joinToString("") + random.one(listOf("", "\n", "\n\n"))
+        val texts = List(1 + random.nextInt(4)) { piece.repeat(1 + random.nextInt(40_000 / piece.length.coerceAtLeast(1))) }
+        val found = texts.flatMap { blocksOf(it, budget) }
+        assertTrue(count(found) <= 300)
+        assertTrue(allOf(found).size <= 900 && allOf(found).sumOf { it.text.length } <= LONGEST_TEXT + 1_000)
+        assertTrue(allOf(found).sumOf { it.spans.size } <= 1_000)
+        val said = allOf(found).joinToString("") { it.text }.filter(Char::isLetterOrDigit)
+        val more = found.any(::isShort)
+        if (!budget.isCut && !more && texts.none { "](" in it }) assertEquals(texts.joinToString("").filter(Char::isLetterOrDigit), said)
+    }
+
+    private fun isShort(block: Block): Boolean = (block is Block.Table && block.more > 0) || (block is Block.Quote && block.blocks.any(::isShort))
+
+    @Test
+    fun `a long table says how many rows it leaves out, and what stands behind it is there`() {
+        val (table, after) = blocks("|a|b|c|\n|-|-|-|\n" + "|1|2|3|\n".repeat(150) + "\nafter")
+        assertEquals(99 to 51, (table as Block.Table).run { rows.size to more })
+        assertEquals("p0 after", show(after))
+    }
 
     /** Each of these made some reader of Markdown somewhere work for minutes. */
     @Test

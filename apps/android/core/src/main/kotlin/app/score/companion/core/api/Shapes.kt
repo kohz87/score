@@ -75,9 +75,9 @@ class Chat(
 ) {
     init { id(id); count(unread); most(members, MOST) }
 
-    /** The last words in it. `agentId` null: the person. */
+    /** The last words in it. `agentId` null: the person. `fromOthers`: some of them are somebody else's, whoever sent them. */
     @Serializable
-    class Last(val at: String, val agentId: String?, val text: String) {
+    class Last(val at: String, val agentId: String?, val text: String, val fromOthers: Boolean = false) {
         @Transient
         val said: Instant = instant(at)
     }

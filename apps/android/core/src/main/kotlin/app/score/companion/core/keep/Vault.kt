@@ -11,6 +11,8 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import okio.BufferedSink
+import okio.blackholeSink
+import okio.buffer
 
 /** More than Score takes. */
 class TooLarge : IOException("Too large")
@@ -78,8 +80,14 @@ class Vault(private val folder: File) {
         }
     }
 
-    /** As far as one sees without opening it. */
-    fun has(id: String, size: Long): Boolean = fileOf(id).length() == size + TAG * maxOf(1, (size + PIECE - 1) / PIECE)
+    /** Opened from the first piece to the last. */
+    fun isWhole(id: String, key: String, size: Long): Boolean = try {
+        var all = 0L
+        copy(id, key, blackholeSink().buffer()) { all = it }
+        all == size
+    } catch (_: IOException) {
+        false
+    }
 
     fun delete(id: String) {
         fileOf(id).delete()

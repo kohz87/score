@@ -7,6 +7,7 @@ import android.hardware.biometrics.BiometricManager.Authenticators.BIOMETRIC_STR
 import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import app.score.companion.core.keep.CantRead
 import app.score.companion.core.net.KeyCantSign
 import app.score.companion.core.net.PhoneIdentity
 import java.math.BigInteger
@@ -26,16 +27,19 @@ class PhoneKeys(private val context: Context) {
     private val store: KeyStore get() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
     private val hasSecureChip get() = context.packageManager.hasSystemFeature(PackageManager.FEATURE_STRONGBOX_KEYSTORE)
 
-    /** For TLS: who this phone is. Null when there is none. */
-    fun identity(): PhoneIdentity? = usable {
-        val key = store.getKey(TLS, null) as? PrivateKey ?: return@usable null
-        PhoneIdentity(store.getCertificate(TLS) as X509Certificate, key)
+    /** For TLS: who this phone is. Null when there is none. Throws CantRead when the Keystore can't say. */
+    fun identity(): PhoneIdentity? = try {
+        (store.getKey(TLS, null) as? PrivateKey)?.let { PhoneIdentity(store.getCertificate(TLS) as X509Certificate, it) }
+    } catch (e: GeneralSecurityException) {
+        throw CantRead(e)
+    } catch (e: ProviderException) {
+        throw CantRead(e)
     }
 
     /** Tried at once: some secure chips say yes and then can't sign as TLS asks. Throws when no key of this phone can. */
     fun makeIdentity(): PhoneIdentity = firstThatWorks(hasSecureChip) { inChip ->
         generate(tlsKey(inChip))
-        identity()?.takeIf(PhoneIdentity::canSign) ?: throw KeyCantSign()
+        usable(::identity)?.takeIf(PhoneIdentity::canSign) ?: throw KeyCantSign()
     }
 
     /** Whether this phone has a fingerprint or face that is strong enough to approve with. */
@@ -111,5 +115,7 @@ internal fun <T> usable(block: () -> T?): T? = try {
 } catch (_: ProviderException) {
     null
 } catch (_: GeneralSecurityException) {
+    null
+} catch (_: CantRead) {
     null
 }

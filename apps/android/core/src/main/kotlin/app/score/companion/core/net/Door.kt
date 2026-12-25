@@ -80,10 +80,12 @@ class Door(
     /** The person may have come home, or left: begin with the first address again. */
     suspend fun lookAround() = oneAtATime.withLock { drop() }
 
-    suspend fun <T> ask(ask: Ask, read: (String) -> T): Told<T> = answerTo({ it.ask(ask) }) { told(it, read) }
+    suspend fun <T> ask(ask: Ask, read: (String) -> T): Told<T> =
+        // Score was there and the file is too large for this connection: at another address it would only begin anew.
+        answerTo({ it.ask(ask) }, { ask.file != null && ask.mayHaveArrived && it is Attempt.Silence && it.failure.isTooSlow }) { told(it, read) }
 
     /** The bytes of a file. */
-    suspend fun fetch(ask: Ask): Told<ByteArray> = answerTo({ it.ask(ask) }) { answer ->
+    suspend fun fetch(ask: Ask): Told<ByteArray> = answerTo({ it.ask(ask) }, { false }) { answer ->
         answer.file?.let { Told.Good(it) } ?: told(answer) { throw IllegalArgumentException("no file") }
     }
 
@@ -97,14 +99,13 @@ class Door(
             trying?.let(::answered)
             opened()
         }
-        return answerTo({ it.follow(ask, open, hear) }) { if (isOpen) Told.Good(Unit) else told(it) { throw IllegalArgumentException("no stream") } }
+        return answerTo({ it.follow(ask, open, hear) }, { false }) { if (isOpen) Told.Good(Unit) else told(it) { throw IllegalArgumentException("no stream") } }
     }
 
-    private suspend fun <T> answerTo(go: suspend (Road) -> Attempt, read: (Attempt.Answer) -> Told<T>): Told<T> = oneAtATime.withLock {
-        val answer = current?.line?.let { go(it) } as? Attempt.Answer ?: run {
-            drop()
-            round(go)
-        }
+    private suspend fun <T> answerTo(go: suspend (Road) -> Attempt, isEnd: (Attempt) -> Boolean, read: (Attempt.Answer) -> Told<T>): Told<T> = oneAtATime.withLock {
+        val known = current?.line?.let { go(it) }
+        if (known != null && known !is Attempt.Answer) drop()
+        val answer = if (known is Attempt.Answer || (known != null && isEnd(known))) known else round(go, isEnd)
         when (answer) {
             is Attempt.Answer -> read(answer)
             is Attempt.Silence -> Told.NotReached(answer.failure)
@@ -125,17 +126,17 @@ class Door(
     }
 
     /** `ShutOut` only when it happened twice: once can be a Score that is just starting. */
-    private suspend fun round(go: suspend (Road) -> Attempt): Attempt {
+    private suspend fun round(go: suspend (Road) -> Attempt, isEnd: (Attempt) -> Boolean): Attempt {
         var shut = 0
         while (true) {
-            val answer = everywhere(go)
+            val answer = everywhere(go, isEnd)
             if (answer != Attempt.ShutOut) return answer
             if (++shut == 2) return answer
             delay(againMs)
         }
     }
 
-    private suspend fun everywhere(go: suspend (Road) -> Attempt): Attempt {
+    private suspend fun everywhere(go: suspend (Road) -> Attempt, isEnd: (Attempt) -> Boolean): Attempt {
         var isShut = false
         val failures = mutableListOf<Failure>()
         for (one in triesFor(home, outside, lastHome)) {
@@ -148,6 +149,7 @@ class Door(
                 return attempt
             }
             line.close()
+            if (isEnd(attempt)) return attempt
             if (attempt is Attempt.Silence) failures += attempt.failure else isShut = true
         }
         return if (isShut) Attempt.ShutOut else Attempt.Silence(furthest(failures))

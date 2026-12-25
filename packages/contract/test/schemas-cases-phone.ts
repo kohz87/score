@@ -91,7 +91,11 @@ export const phoneCases = [
   ],
   ['AppAgentsSchema', { items: [] }, {}],
   ['AppHomeSchema', { ...home, results: [result] }, { ...home, results: Array(4).fill(result) }],
-  ['AppChatSchema', { ...chat, last }, { ...chat, last: { ...last, text: 'a'.repeat(201) } }],
+  [
+    'AppChatSchema',
+    { ...chat, last: { ...last, fromOthers: true } },
+    { ...chat, last: { ...last, text: 'a'.repeat(201) } },
+  ],
   // Without `last`, as an older Score sends it.
   ['AppChatsSchema', { asOfSeq: 1, items: [chat] }, { items: [chat] }],
   ['AppPartSchema', message.parts[0], { kind: 'tool', args: {} }],

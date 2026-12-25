@@ -14,7 +14,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
-import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,7 +44,7 @@ private fun Tick(isOn: Boolean) = Box(
 
 /** A question of an agent, with what it takes as an answer. What was chosen is sent with the words that stood there. */
 @Composable
-fun QuestionCard(question: Question, inside: Inside, presses: ChatPresses) = Card(Modifier.padding(bottom = 12.dp), waits = true) {
+fun QuestionCard(question: Question, inside: Inside, presses: ChatPresses, modifier: Modifier = Modifier) = Card(modifier.padding(bottom = 12.dp), waits = true) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val agent = inside.agents[question.agentId]
         Face(agent, 30.dp)
@@ -58,7 +58,7 @@ fun QuestionCard(question: Question, inside: Inside, presses: ChatPresses) = Car
     Column(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
         when {
             isSending -> Quiet("Sending your answer…")
-            question.options.isEmpty() -> Written(answer)
+            question.options.isEmpty() -> Written(presses.reply(question.id), answer)
             question.many -> Several(question, answer)
             else -> for (option in question.options) Button(textOf(option, 300), { answer(listOf(option)) }, Modifier.fillMaxWidth())
         }
@@ -81,8 +81,7 @@ private fun Several(question: Question, answer: (List<String>) -> Unit) {
 }
 
 @Composable
-private fun Written(answer: (List<String>) -> Unit) {
-    val text = rememberTextFieldState()
+private fun Written(text: TextFieldState, answer: (List<String>) -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     BasicTextField(
         text, Modifier.fillMaxWidth().semantics { contentDescription = "Your answer" }, textStyle = Type.input.copy(color = colors.ink), cursorBrush = SolidColor(colors.violet),

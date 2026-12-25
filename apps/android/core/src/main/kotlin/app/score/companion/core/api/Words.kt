@@ -1,7 +1,7 @@
 package app.score.companion.core.api
 
 /** Signs nobody sees, and those that turn the direction of the text around, so that a name could show as another. */
-private val UNSEEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}&&[^\\n\\u200d]]")
+private val UNSEEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Cn}\\p{Zl}\\p{Zp}&&[^\\n\\u200c\\u200d]]")
 
 /** One line for a list: whatever a name or a title holds, it stays in its place. */
 fun lineOf(text: String, longest: Int = 200): String {

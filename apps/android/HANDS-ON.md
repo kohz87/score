@@ -55,7 +55,8 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 
 22. Switch Wi-Fi and mobile data off, write two messages in one chat. *You see:* "Sends when Score is reached" under the first, "Waits for the message before it" under the second.
 23. Press **Take back** on the second. *You see:* its words stand in the box again.
-24. Send it again, then swipe the app away in the list of recent apps. Switch Wi-Fi on and open Score. *You see:* both go by themselves, once each and in this order. Check it in Score on the computer. **(phone only)**
+24. Send it again, type a few words in another chat without sending them, then swipe the app away in the list of recent apps. Switch Wi-Fi on and open Score. *You see:* both go by themselves, once each and in this order, and the few words still stand in
+    their box. Check it in Score on the computer. **(phone only)**
 
 ## Pictures, files, speaking
 
@@ -63,8 +64,9 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 26. Press **+**, **Take a picture**, allow the camera, press the round button, send. *You see:* it stands upright, and it isn't in the phone's gallery. **(phone only)**
 27. Press **+**, **A file**, and pick a PDF. *You see:* its name and size above the box; the cross takes it out. A file above 25 MB is refused with a sentence.
 28. Ask an agent for a picture and a file. *You see:* the picture small, and large after a press; the arrow asks where to save. Away from home a picture loads only when you press it.
-29. Android 12 or newer only: switch on flight mode, press the microphone, allow it, speak. *You see:* your words in the box, and nothing is sent until you press the arrow. If there is no microphone, your phone can't do this by
-    itself; tell us the model. On Android 10 and 11 there is never one. **(phone only)**
+29. Android 12 or newer only: press the microphone, allow it, speak. *You see:* "Uses your phone's own speech recognition", then your words in the box; they go to Score only when you press the arrow. If your language is missing, Android 13 and newer
+    offer to load it. Then the same in flight mode. *You see:* it still works. That shows that your phone **can** do it without a network, not that its maker's recogniser never sends anything when there is one: Android doesn't promise that, and
+    neither do we. If there is no microphone, your phone has no recogniser of its own; tell us the model. On Android 10 and 11 there is never one. **(phone only)**
 
 ## When something is wrong
 

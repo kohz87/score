@@ -50,9 +50,9 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
         return post("/waiting/questions/${segment(question.id)}", jsonOf("answer" to answer))
     }
 
-    suspend fun upload(name: String, type: String?, file: Outgoing): Told<Upload> = files.ask(
-        Ask("POST", "$ROOT/files", query = "name=${segment(name)}" + (type?.let { "&type=${segment(it)}" } ?: ""), file = file),
-    ) { scoreJson.decodeFromString(it) }
+    suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
+    fun uploading(name: String, type: String?, file: Outgoing) =
+        Ask("POST", "$ROOT/files", query = "name=${segment(name)}" + (type?.let { "&type=${segment(it)}" } ?: ""), file = file)
 
     suspend fun file(chatId: String, messageId: String, n: Int): Told<ByteArray> =
         files.fetch(Ask("GET", "$ROOT/chats/${segment(chatId)}/messages/${segment(messageId)}/files/$n", wantsFile = true))

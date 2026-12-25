@@ -18,6 +18,7 @@ import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -41,6 +42,10 @@ class WindowTest {
     class Recents : ShadowActivity() {
         @Implementation
         fun setRecentsScreenshotEnabled(isEnabled: Boolean) { said += isEnabled }
+
+        /** Robolectric's own ends the activity. */
+        @Implementation
+        override fun moveTaskToBack(nonRoot: Boolean): Boolean { away += 1; return true }
     }
 
     /** Android gives this right to every app that names it. */
@@ -53,6 +58,7 @@ class WindowTest {
     fun back() {
         ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", real)
         said.clear()
+        away = 0
     }
 
     private fun window() = Robolectric.buildActivity(MainActivity::class.java).create().get().window
@@ -67,6 +73,16 @@ class WindowTest {
     fun `before Android 13 screenshots are off instead`() {
         ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 32)
         assertEquals(LayoutParams.FLAG_SECURE, window().attributes.flags and LayoutParams.FLAG_SECURE)
+    }
+
+    /** Before Android 12 the system would end the app, and with it what is on its way. */
+    @Test
+    fun `Back on Home puts the app away and doesn't end it`() {
+        ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", 30)
+        val activity = Robolectric.buildActivity(MainActivity::class.java).create().start().get()
+        activity.onBackPressedDispatcher.onBackPressed()
+        assertFalse(activity.isFinishing)
+        assertEquals(1, away)
     }
 
     @Test
@@ -100,5 +116,6 @@ class WindowTest {
 
     private companion object {
         val said = mutableListOf<Boolean>()
+        var away = 0
     }
 }

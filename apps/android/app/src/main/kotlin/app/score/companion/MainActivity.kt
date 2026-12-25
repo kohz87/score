@@ -4,6 +4,7 @@ import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +34,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { model.hidesDetails.collect(::hideFromRecents) }
         // The question comes by itself, once each time the app is locked; after a no the person presses.
         lifecycleScope.launch { model.stage.collect { if (it == Stage.Locked) unlock() } }
+        stayOnBack()
         val pickers = Pickers(this, model)
         setContent { ScoreScreen(model, pickers, onUnlock = ::unlock) }
     }
@@ -57,6 +59,11 @@ class MainActivity : ComponentActivity() {
     private fun unlock() {
         if (unlocking?.isActive == true) return
         unlocking = lifecycleScope.launch { if (Finger(this@MainActivity).unlock()) model.unlocked() }
+    }
+
+    /** Before Android 12, Back on Home ends the app, and with it what is on its way. The screens' own Back comes before this one. */
+    private fun stayOnBack() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) onBackPressedDispatcher.addCallback(this) { moveTaskToBack(true) }
     }
 
     /** No other app may lie over this one and lead a finger to a button the person doesn't see. */

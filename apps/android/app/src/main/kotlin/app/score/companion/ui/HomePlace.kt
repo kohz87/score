@@ -3,23 +3,36 @@ package app.score.companion.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,33 +85,40 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
     val key = inside.mainChat
     val talk = key?.let { inside.talks[it] }
     val waiting = key?.let(inside::waitingIn).orEmpty()
-    val scroll = rememberScrollState()
-    // What was just written, and what is answered to it, is looked at; what was there before isn't jumped to.
+    val list = rememberLazyListState()
+    // What was just written, and what is answered to it, is looked at; what was there before isn't jumped to, and a finger ends it.
     var follows by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(scroll.maxValue, follows) { if (follows) scroll.animateScrollTo(scroll.maxValue) }
+    LaunchedEffect(list) { list.interactionSource.interactions.collect { if (it is DragInteraction.Start) follows = false } }
+    LaunchedEffect(follows) { if (follows) snapshotFlow { list.canScrollForward }.collect { if (it) list.animateScrollToItem(list.layoutInfo.totalItemsCount - 1) } }
+    val cache = remember { PieceRows() }
     TopBar(name, home?.waiting ?: 0, { nav.over(SheetKind.NEEDS) }, agent, agent?.let { "Your main agent · ${stateOf(it)}" })
-    Box(Modifier.weight(1f)) {
-        Body(scroll) {
-            ConnectionStrip(inside, presses)
-            if (home == null) return@Body
-            Day(inside, home, nav, now)
-            if (key == null) return@Body Empty("Score has no main agent yet. Choose one there, on Home.")
-            val world = ChatWorld(key.chatId, inside, presses, nav)
-            Column(Modifier.padding(top = 20.dp), Arrangement.spacedBy(18.dp)) {
-                if (talk != null && (talk.before != null || talk.items.size > LAST_WORDS)) Earlier { nav.chat(key) }
-                for (one in onHome(talk?.items.orEmpty(), home.results)) when (one) {
-                    is OnHome.Words -> Said(one.message, world)
-                    is OnHome.Result -> Finished(one.result) {
-                        presses.outcome(one.result.taskId)
-                        nav.over(SheetKind.RESULT)
-                    }
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), list,
+        PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 18.dp),
+    ) {
+        item("connection") { Column { ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) } } }
+        if (home == null) return@LazyColumn
+        item("day") { Day(inside, home, nav, now) }
+        if (key == null) return@LazyColumn item("none") { Empty("Score has no main agent yet. Choose one there, on Home.") }
+        val world = ChatWorld(key.chatId, inside, presses, nav)
+        if (talk != null && (talk.before != null || talk.items.size > LAST_WORDS)) item("earlier") { Box(Modifier.padding(top = 18.dp)) { Earlier { nav.chat(key) } } }
+        val all = onHome(talk?.items.orEmpty(), home.results)
+        val rows = cache.of(all.mapNotNull { (it as? OnHome.Words)?.message }).groupBy { it.message.id }
+        for (one in all) when (one) {
+            is OnHome.Words -> items(rows[one.message.id].orEmpty(), { it.key }) { Said(it, world) }
+            is OnHome.Result -> item("result ${one.result.taskId}") {
+                Finished(one.result) {
+                    presses.outcome(one.result.taskId)
+                    nav.over(SheetKind.RESULT)
                 }
-                for (letter in waiting) OnTheWay(letter, world)
-                for (question in inside.waiting) if (question is Question && question.chatId == key.chatId) QuestionCard(question, inside, presses)
             }
-            talk?.items?.lastOrNull()?.let { last -> LaunchedEffect(last.id, inside.chats) { presses.seen(key.chatId, last.id) } }
         }
+        items(waiting, { "letter ${it.key}" }) { OnTheWay(it, world) }
+        items(inside.waiting.filterIsInstance<Question>().filter { it.chatId == key.chatId }, { "question ${it.id}" }) { QuestionCard(it, inside, presses, Modifier.padding(top = 18.dp)) }
+        // The end itself, to scroll to: the last line may be longer than the screen.
+        item("end") { Spacer(Modifier.height(1.dp)) }
     }
+    if (key != null) talk?.items?.lastOrNull()?.let { last -> LaunchedEffect(last.id, inside.chats) { presses.seen(key.chatId, last.id) } }
     if (key != null) Box(Modifier.background(colors.ground).padding(top = 6.dp, bottom = 4.dp)) {
         Composer(key, "Ask $name anything", presses, nav, isHome = true) { follows = true }
     }
@@ -139,7 +159,7 @@ private fun Earlier(onClick: () -> Unit) = Row(
 private fun Finished(result: Home.Result, onClick: () -> Unit) {
     val shape = RoundedCornerShape(16.dp)
     Row(
-        Modifier.padding(start = 40.dp).fillMaxWidth().clip(shape).background(colors.card).border(1.dp, colors.line, shape).clickable(role = Role.Button, onClick = onClick)
+        Modifier.padding(start = 40.dp, top = 18.dp).fillMaxWidth().clip(shape).background(colors.card).border(1.dp, colors.line, shape).clickable(role = Role.Button, onClick = onClick)
             .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp),
         Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
     ) {

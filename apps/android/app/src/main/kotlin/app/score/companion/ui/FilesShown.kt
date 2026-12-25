@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -54,11 +55,12 @@ fun sizeOf(bytes: Long): String = when {
 
 /** Beside each other, as in the mock-up; one alone takes the whole width. At home they come by themselves, away by a press: that costs data. */
 @Composable
-fun Pictures(files: List<FileAt>, world: ChatWorld) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+fun Pictures(files: List<FileAt>, isAlone: Boolean, world: ChatWorld) {
     val isHome = (world.inside.connection as? Connection.Here)?.place == Place.HOME
-    for (row in files.chunked(if (files.size == 1) 1 else 2)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (file in row) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (file in files) {
             val shot = world.presses.shot(file)
+            Held(file, world.presses)
             if (isHome && shot == null) LaunchedEffect(file) { world.presses.load(file) }
             val name = lineOf(file.name, 80)
             Box(
@@ -79,8 +81,15 @@ fun Pictures(files: List<FileAt>, world: ChatWorld) = Column(verticalArrangement
                 }
             }
         }
-        if (row.size == 1 && files.size > 1) Box(Modifier.weight(1f))
+        if (files.size == 1 && !isAlone) Box(Modifier.weight(1f))
     }
+}
+
+/** As long as it stands here, it is not dropped from memory. */
+@Composable
+private fun Held(file: FileAt, presses: ChatPresses) = DisposableEffect(file) {
+    presses.hold(file)
+    onDispose { presses.release(file) }
 }
 
 @Composable
@@ -110,6 +119,7 @@ fun PictureView(file: FileAt, presses: ChatPresses, onClose: () -> Unit) = Colum
         moved = if (scale == 1f) Offset.Zero else moved + pan * scale
     }
     val shot = presses.shot(file)
+    Held(file, presses)
     Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().transformable(fingers), Alignment.Center) {
         LaunchedEffect(file, shot == null) { if (shot == null) presses.load(file) }
         when (shot) {

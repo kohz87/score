@@ -51,10 +51,10 @@ import java.util.Locale
 
 /** Which chats there are, how they stand and what was said last. */
 @Composable
-fun ChatsPlace(inside: Inside, presses: Presses, now: LocalDateTime, onBell: () -> Unit, onChat: (ChatKey) -> Unit) {
-    TopBar("Chats", inside.home?.waiting ?: 0, onBell)
+fun ChatsPlace(inside: Inside, presses: Presses, now: LocalDateTime, onSheet: (SheetKind) -> Unit, onChat: (ChatKey) -> Unit) {
+    TopBar("Chats", inside.home?.waiting ?: 0, { onSheet(SheetKind.NEEDS) })
     Body {
-        ConnectionStrip(inside, presses)
+        ConnectionStrip(inside, presses) { onSheet(SheetKind.AGAIN) }
         val chats = inside.chats?.filter { !it.archived } ?: return@Body
         val waiting = inside.waiting.filter { it.chatId != null }.associateBy { it.chatId }
         val (own, rooms) = chats.partition { it.kind == "agent" }
@@ -87,7 +87,8 @@ private fun roomWords(chat: Chat, agents: Map<String, Agent>): String {
     val last = chat.last
     return when {
         chat.working.isNotEmpty() -> "${names(chat.working)} ${if (chat.working.size == 1) "is" else "are"} working…"
-        last != null -> "${if (last.agentId == null) "You" else nameOf(agents[last.agentId])}: ${lineOf(last.text)}"
+        // Words of somebody outside must never look like those of who passed them on.
+        last != null -> "${if (last.agentId == null) "You" else nameOf(agents[last.agentId])}${if (last.fromOthers) ", written by somebody else" else ""}: ${lineOf(last.text)}"
         else -> names(chat.members)
     }
 }
@@ -120,11 +121,11 @@ private val COLUMNS = listOf("todo" to "To do", "doing" to "Doing", "needs_you" 
 
 /** Tasks, first form: the board, one column at a time. Opening and making tasks comes with part A4. */
 @Composable
-fun TasksPlace(inside: Inside, presses: Presses, onBell: () -> Unit) {
+fun TasksPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
     var column by rememberSaveable { mutableStateOf("todo") }
-    TopBar("Tasks", inside.home?.waiting ?: 0, onBell)
+    TopBar("Tasks", inside.home?.waiting ?: 0, { onSheet(SheetKind.NEEDS) })
     Body {
-        ConnectionStrip(inside, presses)
+        ConnectionStrip(inside, presses) { onSheet(SheetKind.AGAIN) }
         val tasks = inside.tasks ?: return@Body
         val counts = tasks.groupingBy { it.column }.eachCount()
         Segments(COLUMNS.map { (id, label) -> id to "$label ${counts[id] ?: 0}" }, column) { column = it }

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.score.companion.core.Base64Url
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.PhoneSettings
+import app.score.companion.core.keep.CantRead
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.link.LinkCode
 import app.score.companion.core.link.Linker
@@ -17,10 +18,12 @@ import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
 import app.score.companion.core.net.traceOf
+import app.score.companion.core.net.waitSeconds
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -57,9 +60,10 @@ class AppModel(
     var talking: Talking? = null
         private set
     val writing = Writing(phone, _inside, viewModelScope, io, ::say) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
-    val files = Files(viewModelScope, io, ::say)
+    val files = Files(viewModelScope, io, say = ::say)
     private var shown = Shown()
     private var isVisible = false
+    private var opening: Job? = null
     private var loop: Job? = null
     private var linking: Job? = null
     private var notice: Job? = null
@@ -70,14 +74,29 @@ class AppModel(
         private set
 
     init {
-        viewModelScope.launch {
-            val (kept, own) = withContext(io) { phone.link() to phone.identity() }
-            writing.open()
-            if (kept == null || own == null) {
-                // Without the link nobody could be told what waits.
-                writing.forget()
-                _stage.value = Stage.Linking(LinkStep.Ready())
-            } else enter(kept, own)
+        writing.watch()
+        open()
+    }
+
+    /** Until the link was read, or there is surely none. A Keystore that fails says nothing about what lies there. */
+    private fun open() {
+        opening?.cancel()
+        opening = viewModelScope.launch {
+            var failures = 0
+            while (true) {
+                // First, for the person has to hear what waits before they give up the link.
+                writing.open()
+                try {
+                    val kept = withContext(io) { phone.link()?.let { it to (phone.identity() ?: throw CantRead()) } }
+                    if (kept != null) return@launch enter(kept.first, kept.second)
+                    // Without the link nobody could be told what waits.
+                    writing.forget()
+                    return@launch ready(null)
+                } catch (_: CantRead) {
+                    _stage.value = Stage.CantRead
+                    delay(waitSeconds(++failures).seconds)
+                }
+            }
         }
     }
 
@@ -85,10 +104,12 @@ class AppModel(
         record = kept
         val new = readingOf(kept, own).also { reading = it }
         val live = Live(new, _inside, this, phone::now, phone.time).also { live = it }
-        talking = Talking(new, live, _inside, viewModelScope, ::say)
+        talking = Talking(new, live, _inside, viewModelScope, ::say, writing.boxes::answered)
         files.reading = new
         _hidesDetails.value = kept.hideDetails
-        _inside.value = Inside(lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value)
+        _inside.value = Inside(
+            lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value,
+        )
         show()
     }
 
@@ -110,10 +131,12 @@ class AppModel(
         phone.lock.cameBack(record?.lockAfterMinutes ?: 0)
         // The app may have been updated, or the person has come home.
         if (_stage.value in listOf(Stage.Inside, Stage.Locked) || _stage.value is Stage.TooOld) show()
+        if (_stage.value == Stage.CantRead) open()
     }
 
     fun leftScreen() {
         isVisible = false
+        if (_stage.value == Stage.CantRead) opening?.cancel()
         phone.lock.left()
         loop?.cancel()
         writing.leave()
@@ -122,7 +145,7 @@ class AppModel(
         if (linking?.isActive == true) stopLinking(Ended("Linking stopped, because you left the app. Make a new code in Score and scan it."))
     }
 
-    fun again() = show()
+    fun again() = if (_stage.value == Stage.CantRead) open() else show()
 
     /** What the person looks at now. */
     fun show(what: Shown) {
@@ -304,8 +327,9 @@ class AppModel(
         }
     }
 
-    /** From "Removed", or when Score doesn't let this phone in: everything goes, then the camera. */
+    /** From "Removed", when Score doesn't let this phone in, or when it can't read its link: everything goes, then the camera. */
     fun linkAgain() {
+        opening?.cancel()
         loop?.cancel()
         viewModelScope.launch {
             forget()
@@ -330,7 +354,8 @@ class AppModel(
         _inside.value = Inside()
         _hidesDetails.value = true
         writing.forget()
-        withContext(io) { phone.forget() }
+        // What the disk doesn't give up is worth nothing without its key.
+        troubleOf { withContext(io) { phone.forget() } }
         old?.close()
     }
 

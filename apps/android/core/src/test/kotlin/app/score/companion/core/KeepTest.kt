@@ -1,6 +1,7 @@
 package app.score.companion.core
 
 import app.score.companion.core.keep.AppLock
+import app.score.companion.core.keep.CantRead
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.LinkStore
 import app.score.companion.core.keep.Sealer
@@ -11,9 +12,11 @@ import javax.crypto.Cipher
 import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import kotlin.random.Random
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -65,7 +68,7 @@ class KeepTest {
     }
 
     @Test
-    fun `a file that was changed, cut, or sealed with another key is no link`() = forAll { random ->
+    fun `a file that was changed, cut, or sealed with another key is not none, and nothing is written over it`() = forAll { random ->
         val file = File(folder.root, "link")
         val store = LinkStore(file, SoftSealer(random))
         store.write(record(random))
@@ -74,9 +77,16 @@ class KeepTest {
             0 -> file.writeBytes(bytes.also { val at = random.nextInt(it.size); it[at] = (it[at] + 1).toByte() })
             1 -> file.writeBytes(bytes.copyOf(random.nextInt(bytes.size)))
             2 -> file.writeBytes(random.nextBytes(random.nextInt(200)))
-            else -> assertNull(LinkStore(file, SoftSealer(random)).read()).also { file.delete() }
+            else -> file.writeBytes(SoftSealer(random).seal(record(random).toBytes()))
         }
-        assertNull(store.read())
+        val lies = file.readBytes()
+        val after = LinkStore(file, SoftSealer(random))
+        for (one in listOf(store, after)) assertThrows(CantRead::class.java) { one.read() }
+        assertThrows(CantRead::class.java) { after.write(record(random)) }
+        assertArrayEquals(lies, file.readBytes())
+        // Only when the person says so.
+        after.delete()
+        assertNull(after.read())
     }
 
     @Test

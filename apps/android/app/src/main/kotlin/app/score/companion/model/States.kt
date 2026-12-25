@@ -9,6 +9,7 @@ import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.WaitingItem
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
+import app.score.companion.core.net.Told
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.OnItsWay
 import app.score.companion.core.talk.Talk
@@ -20,6 +21,9 @@ sealed interface Stage {
     data object Opening : Stage
 
     data class Linking(val step: LinkStep) : Stage
+
+    /** The phone can't read its link now. Nothing is deleted; it tries again. */
+    data object CantRead : Stage
 
     data object Locked : Stage
 
@@ -89,7 +93,11 @@ data class Inside(
     val device: Device? = null,
     /** Written on this phone, and waiting until Score has it. */
     val letters: List<Letter> = emptyList(),
-    val onItsWay: OnItsWay? = null,
+    val onItsWay: Map<String, OnItsWay> = emptyMap(),
+    /** What went wrong with one of them alone; it is tried again by itself. Both by the key of the message. */
+    val held: Map<String, Told.Trouble> = emptyMap(),
+    /** What waits can't be read now. */
+    val cantReadLetters: Boolean = false,
     /** Score has these, by the id it gave them; the chat doesn't show them yet. */
     val sent: Map<String, Letter> = emptyMap(),
     /** Questions whose answer is on its way. */

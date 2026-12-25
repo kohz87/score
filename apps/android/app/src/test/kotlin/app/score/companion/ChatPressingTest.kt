@@ -27,12 +27,16 @@ import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TextPart
+import app.score.companion.core.net.Told
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Talk
 import app.score.companion.model.At
 import app.score.companion.model.ChatKey
+import app.score.companion.model.Connection
 import app.score.companion.model.Inside
 import app.score.companion.model.Shown
+import app.score.companion.model.Stage
+import app.score.companion.ui.Everything
 import app.score.companion.ui.Nav
 import app.score.companion.ui.Places
 import app.score.companion.ui.QuestionCard
@@ -120,6 +124,8 @@ class ChatPressingTest {
         press("Send 2 answers")
         assertEquals("answer m [One, Three]", last())
         compose.onNodeWithContentDescription("Your answer").performTextInput(" Aurora ")
+        // In the sealed box, and in none of Android's own.
+        assertEquals(" Aurora ", pressed.reply("o").text.toString())
         press("Send")
         assertEquals("answer o [Aurora]", last())
     }
@@ -148,6 +154,51 @@ class ChatPressingTest {
         compose.onNodeWithText("Sends when Score is reached").assertExists()
         press("Take back")
         assertEquals("take back ${waits.text}", last())
+    }
+
+    @Test
+    fun `one that Score can't take now says why, and offers both ways out`() {
+        val letter = MadeUp.letter.copy(mayHaveArrived = true)
+        show(MadeUp.inside.copy(letters = listOf(letter), held = mapOf(letter.key to Told.Refused("internal", "Something went wrong."))))
+        go { chat(MadeUp.room) }
+        compose.onNodeWithText("Something went wrong. It is tried again by itself.").assertExists()
+        press("Try again")
+        assertEquals("send again ${letter.text}", last())
+        press("Take back")
+        assertEquals("take back ${letter.text}", last())
+    }
+
+    @Test
+    fun `Unlink and Link again say how many messages would be lost, and ask`() {
+        show(MadeUp.inside.copy(connection = Connection.ShutOut, letters = listOf(MadeUp.letter, MadeUp.letter.copy(key = "k2"))))
+        press("Link again")
+        assertTrue(pressed.byFinger.isEmpty())
+        compose.onNodeWithText("2 messages wait to be sent. They would be lost.").assertExists()
+        press("Keep it")
+        assertTrue(pressed.byFinger.isEmpty())
+        go { over(SheetKind.AGAIN) }
+        compose.onAllNodes(hasText("Link again") and hasClickAction())[0].performClick()
+        assertEquals("link again", last())
+        go { over(SheetKind.UNLINK) }
+        compose.onNodeWithText("2 messages wait to be sent. They would be lost.").assertExists()
+        press("Unlink")
+        assertEquals("unlink", last())
+    }
+
+    @Test
+    fun `a phone that can't read its link says that nothing is deleted, and asks before it links again`() {
+        compose.setContent { ScoreLook(true) { Everything(Stage.CantRead, Inside(cantReadLetters = true), pressed, MadeUp.now) } }
+        compose.onNodeWithText("Nothing was deleted", substring = true).assertExists()
+        press("Try again")
+        assertEquals("again", last())
+        press("Link again")
+        assertEquals("again", last())
+        compose.onNodeWithText("They would be lost.", substring = true).assertExists()
+        back()
+        compose.onNodeWithText("They would be lost.", substring = true).assertDoesNotExist()
+        press("Link again")
+        compose.onAllNodes(hasText("Link again") and hasClickAction())[0].performClick()
+        assertEquals("link again", last())
     }
 
     @Test

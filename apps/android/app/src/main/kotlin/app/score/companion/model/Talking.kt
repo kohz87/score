@@ -10,7 +10,7 @@ import kotlinx.coroutines.launch
 /** What a press in a chat asks of Score, besides writing. For one link. */
 class Talking(
     private val reading: Reading, private val live: Live, private val state: MutableStateFlow<Inside>, private val scope: CoroutineScope,
-    private val say: (String) -> Unit,
+    private val say: (String) -> Unit, private val answered: (questionId: String) -> Unit,
 ) {
     private val seen = mutableMapOf<String, String>()
 
@@ -46,6 +46,7 @@ class Talking(
                     is Told.Good -> {
                         // Gone at once; what waits is read again behind it.
                         state.update { it.copy(waiting = it.waiting.filterNot { one -> one.id == question.id }) }
+                        answered(question.id)
                         say("Answered.")
                     }
                     is Told.Refused -> say(told.message)

@@ -1,6 +1,7 @@
 package app.score.companion
 
 import android.graphics.Bitmap
+import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Chat
@@ -118,6 +119,11 @@ class Pressed : Presses {
     override fun stop(chatId: String, messageId: String) = said("stop $chatId $messageId")
     override fun answer(question: Question, chosen: List<String>) = said("answer ${question.id} $chosen")
     override fun outcome(taskId: String?) = said("outcome $taskId")
+    val replies = mutableMapOf<String, TextFieldState>()
+    override fun reply(questionId: String) = replies.getOrPut(questionId, ::TextFieldState)
+    val held = mutableListOf<FileAt>()
+    override fun hold(file: FileAt) { held += file }
+    override fun release(file: FileAt) { held -= file }
     override fun shot(file: FileAt) = picture
     override fun load(file: FileAt) = said("load ${file.name}")
     override fun save(file: FileAt) = said("save ${file.name}")

@@ -12,12 +12,14 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** AES-GCM with a key of the Keystore. A copy of the app's files is worth nothing on another phone, nor on this one after `forget`. */
-class KeystoreSealer : Sealer {
+class KeystoreSealer(private val hasSealed: () -> Boolean) : Sealer {
     private val store: KeyStore get() = KeyStore.getInstance(KEYSTORE).apply { load(null) }
 
     override fun seal(plain: ByteArray): ByteArray = asSecurity {
+        // Another key would shut for ever what an earlier one sealed, so a new one is made only when nothing lies there.
+        val key = key() ?: if (hasSealed()) throw GeneralSecurityException("The key is gone") else make()
         // The Keystore chooses a new nonce each time and takes none from the app.
-        val cipher = Cipher.getInstance(WAY).apply { init(Cipher.ENCRYPT_MODE, key() ?: make()) }
+        val cipher = Cipher.getInstance(WAY).apply { init(Cipher.ENCRYPT_MODE, key) }
         cipher.iv + cipher.doFinal(plain)
     }
 

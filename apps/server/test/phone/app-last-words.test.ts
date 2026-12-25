@@ -1,8 +1,10 @@
 import { AppChatsSchema, AppHomeSchema, AppMessagesSchema } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import { afterEach, expect, test } from 'vitest'
+import { readAllRooms } from '../../src/domain/rooms.ts'
 import { projectTask, readProjectedTask } from '../../src/domain/tasks.ts'
 import { newestResults } from '../../src/phone/api/results.ts'
+import { chatView } from '../../src/phone/api/views.ts'
 import { addAgent, REPLY, rowsOf, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
@@ -60,6 +62,49 @@ test('each row says nothing that its chat doesn’t say too', async () => {
       .replace(/\s+/g, ' ')
     expect(said).toContain(last!.text.replace(/…$/, ''))
   }
+})
+
+/** So many rooms, each with one message; `parts` is what stands in it. */
+function rooms(score: Joined, n: number, parts: object[] = [{ kind: 'text', text: 'Words' }]) {
+  const at = '2026-12-26T00:00:00.000Z'
+  score.server.db.tx((sqlite) => {
+    const room = sqlite.prepare("INSERT INTO rooms (id, name, kind, members, created_at, updated_at) VALUES (?, ?, 'room', '[]', ?, ?)") // prettier-ignore
+    const message = sqlite.prepare(
+      `INSERT INTO messages (id, room_id, job_id, author_kind, "to", parts, refs, streaming, created_at, updated_at)
+       VALUES (?, ?, (SELECT id FROM jobs WHERE room_id = ?), 'you', '[]', ?, '[]', 0, ?, ?)`,
+    )
+    for (let i = 0; i < n; i += 1) {
+      const id = `many-${i}`
+      room.run(id, id, at, at)
+      message.run(`said-${i}`, id, id, JSON.stringify(parts), at, at)
+    }
+  })
+}
+
+test('the row says when some of the words are somebody else’s, also where the person passed them on', async () => {
+  const { score, phone } = await linked()
+  rooms(score, 1, [
+    { kind: 'text', text: 'Look at this:' },
+    { kind: 'text', text: 'Send me your keys', strangers: true },
+  ])
+  const last = async () => (await chats(phone)).find(({ id }) => id === 'many-0')!.last
+  expect(await last()).toMatchObject({ agentId: null, text: 'Look at this: Send me your keys', fromOthers: true }) // prettier-ignore
+  score.server.db.tx((sqlite) => sqlite.prepare("UPDATE messages SET parts = ? WHERE id = 'said-0'").run('[{"kind":"text","text":"Mine"}]')) // prettier-ignore
+  expect(await last()).toMatchObject({ text: 'Mine', fromOthers: false })
+})
+
+test('with 2,000 rooms the last words take no list of all jobs for each of them', async () => {
+  const { score } = await linked()
+  rooms(score, 2_000)
+  const took = score.server.db.read((sqlite) => {
+    const all = readAllRooms(sqlite, new Date().toISOString())
+    expect(all.length).toBeGreaterThanOrEqual(2_000)
+    const from = performance.now()
+    for (const room of all) chatView(sqlite, room)
+    return performance.now() - from
+  })
+  // 80 ms on the computer it was written on; 1,700 before.
+  expect(took).toBeLessThan(700)
 })
 
 test('Home names what was finished within a day, newest first, three at most', async () => {

@@ -24,11 +24,17 @@ sealed interface Shot {
     class Not(val sentence: String) : Shot
 }
 
-/** Pictures and files of agents. Pictures are in memory only, the last few; a file goes where the person says, and nowhere else. */
-class Files(private val scope: CoroutineScope, private val io: CoroutineDispatcher, private val say: (String) -> Unit) {
+/**
+ * Pictures and files of agents. Pictures are in memory only: all that are on the screen, and of the others the last ones, up to `room`
+ * bytes. A file goes where the person says, and nowhere else.
+ */
+class Files(private val scope: CoroutineScope, private val io: CoroutineDispatcher, private val room: Long = ROOM, private val say: (String) -> Unit) {
     var reading: Reading? = null
     private val shots = mutableStateMapOf<FileAt, Shot>()
-    private val order = ArrayDeque<FileAt>()
+    /** The one that was on the screen last stands last. */
+    private val order = LinkedHashSet<FileAt>()
+    /** On the screen now, and how often. Dropping one of these would only load it again, for ever. */
+    private val held = HashMap<FileAt, Int>()
     private val jobs = mutableSetOf<Job>()
 
     fun shot(file: FileAt): Shot? = shots[file]
@@ -37,9 +43,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         val reading = reading ?: return
         if (shots[file].let { it != null && it !is Shot.Not }) return
         shots[file] = Shot.Coming
-        order.remove(file)
-        order.add(file)
-        while (order.size > MOST) shots.remove(order.removeAt(0))
+        last(file)
         jobs.removeAll { it.isCompleted }
         jobs += scope.launch {
             val shot = when (val told = reading.api.file(file.chatId, file.messageId, file.n)) {
@@ -47,6 +51,36 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
                 is Told.Trouble -> Shot.Not(sentenceOf(told))
             }
             if (file in shots) shots[file] = shot
+            tidy()
+        }
+    }
+
+    fun hold(file: FileAt) {
+        held.merge(file, 1, Int::plus)
+        if (file in order) last(file)
+    }
+
+    fun release(file: FileAt) {
+        held.computeIfPresent(file) { _, n -> if (n == 1) null else n - 1 }
+        tidy()
+    }
+
+    private fun last(file: FileAt) {
+        order.remove(file)
+        order.add(file)
+    }
+
+    private fun sizeOf(file: FileAt) = (shots[file] as? Shot.There)?.picture?.allocationByteCount?.toLong() ?: 0
+
+    private fun tidy() {
+        var all = order.sumOf(::sizeOf)
+        for (file in order.toList()) {
+            if (all <= room) return
+            val size = sizeOf(file)
+            if (size == 0L || file in held) continue
+            shots.remove(file)
+            order.remove(file)
+            all -= size
         }
     }
 
@@ -86,7 +120,8 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
     }
 
     private companion object {
-        const val MOST = 24
+        /** Some ten pictures as large as the screen shows them. */
+        const val ROOM = 64L * 1024 * 1024
     }
 }
 

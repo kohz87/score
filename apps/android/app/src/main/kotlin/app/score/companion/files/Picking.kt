@@ -10,6 +10,7 @@ import app.score.companion.model.Content
 import app.score.companion.model.Picked
 import java.io.BufferedInputStream
 import java.io.IOException
+import java.io.InputStream
 
 /** What Score takes besides pictures. */
 val DOCUMENTS = arrayOf(
@@ -45,12 +46,20 @@ internal fun isPicture(first: ByteArray): Boolean {
         text.startsWith("II*\u0000") || text.startsWith("MM\u0000*") || (text.startsWith("RIFF") && text.drop(8).startsWith("WEBP")) || text.drop(4).startsWith("ftyp")
 }
 
+/** An app may hand them over one by one. */
+internal fun firstOf(from: InputStream): ByteArray {
+    val first = ByteArray(FIRST)
+    var length = 0
+    while (length < FIRST) length += from.read(first, length, FIRST - length).also { if (it < 0) return first.copyOf(length) }
+    return first
+}
+
 /** As the person picked it: the file as it is, but a picture painted anew. */
 fun ContentResolver.file(uri: Uri): Picked = nameOf(uri).let { name ->
     Picked(name) {
         val from = BufferedInputStream(openInputStream(uri) ?: throw IOException("Nothing there"))
         from.mark(FIRST)
-        val first = ByteArray(FIRST).let { it.copyOf(maxOf(0, from.read(it))) }
+        val first = firstOf(from)
         from.reset()
         if (!isPicture(first)) Content(name, false, from)
         else from.use { clean(name.substringBeforeLast('.'), cleaned(ImageDecoder.createSource(this, uri))) }

@@ -6,13 +6,10 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -22,6 +19,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -43,21 +43,10 @@ import androidx.compose.ui.unit.dp
 import app.score.companion.core.words.Block
 import app.score.companion.core.words.Mark
 import app.score.companion.core.words.Marked
-import app.score.companion.core.words.pageOf
 
-private const val MOST_ROWS = 100
-
-/** What an agent wrote, with its Markdown. `onLink` gets the address; nothing opens by itself, and nothing is loaded. */
+/** A piece of what an agent wrote, with its Markdown. `onLink` gets the address; nothing opens by itself, and nothing is loaded. */
 @Composable
-fun Words(text: String, onLink: (String) -> Unit) {
-    val page = remember(text) { pageOf(text) }
-    SelectionContainer {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Blocks(page.blocks, onLink)
-            if (page.isCut) Text("This goes on. Open Score to read the rest.", color = colors.muted, style = Type.muted)
-        }
-    }
-}
+fun Words(blocks: List<Block>, onLink: (String) -> Unit) = SelectionContainer { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Blocks(blocks, onLink) } }
 
 @Composable
 private fun Blocks(blocks: List<Block>, onLink: (String) -> Unit): Unit = blocks.forEach { block ->
@@ -72,9 +61,12 @@ private fun Blocks(blocks: List<Block>, onLink: (String) -> Unit): Unit = blocks
             Line(block.text, onLink, Modifier.weight(1f))
         }
         is Block.Code -> Code(block.text, side)
-        is Block.Quote -> Row(side.height(IntrinsicSize.Min), Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.width(3.dp).fillMaxHeight().background(colors.line, RoundedCornerShape(2.dp)))
-            Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) { Blocks(block.blocks, onLink) }
+        is Block.Quote -> {
+            val line = colors.line
+            Column(
+                side.drawBehind { drawRoundRect(line, size = Size(3.dp.toPx(), size.height), cornerRadius = CornerRadius(2.dp.toPx())) }.padding(start = 13.dp),
+                Arrangement.spacedBy(8.dp),
+            ) { Blocks(block.blocks, onLink) }
         }
         is Block.Table -> Table(block, onLink, side)
         is Block.Rule -> Box(side.fillMaxWidth().padding(vertical = 4.dp).height(1.dp).background(colors.line))
@@ -122,17 +114,16 @@ fun Code(text: String, modifier: Modifier = Modifier) = Box(
 private fun Table(table: Block.Table, onLink: (String) -> Unit, modifier: Modifier) = Column(modifier) {
     val columns = maxOf(table.head.size, table.rows.maxOfOrNull { it.size } ?: 0)
     val shape = RoundedCornerShape(12.dp)
-    val rows = table.rows.take(MOST_ROWS)
-    Box(Modifier.clip(shape).border(1.dp, colors.line, shape).horizontalScroll(rememberScrollState())) {
+    if (columns > 0) Box(Modifier.clip(shape).border(1.dp, colors.line, shape).horizontalScroll(rememberScrollState())) {
         Grid(columns) {
-            (listOf(table.head) + rows).forEachIndexed { n, row ->
+            (listOf(table.head) + table.rows).forEachIndexed { n, row ->
                 for (column in 0 until columns) Box(
                     Modifier.background(if (n == 0) colors.raised else colors.card).padding(horizontal = 12.dp, vertical = 8.dp),
                 ) { Line(row.getOrElse(column) { Marked("") }, onLink, Modifier.widthIn(max = 240.dp), if (n == 0) Type.under.copy(fontWeight = FontWeight.SemiBold) else Type.under) }
             }
         }
     }
-    if (table.rows.size > rows.size) Text("${table.rows.size - rows.size} more rows in Score.", Modifier.padding(top = 4.dp), color = colors.muted, style = Type.muted)
+    if (table.more > 0) Text("${things(table.more, "more row", "more rows")} in Score.", Modifier.padding(top = 4.dp), color = colors.muted, style = Type.muted)
 }
 
 @Composable

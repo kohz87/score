@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -37,6 +39,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -87,7 +90,8 @@ fun TopBar(
     title: String, waiting: Int, onBell: () -> Unit, agent: Agent? = null, under: String? = null, onBack: (() -> Unit)? = null, onTitle: (() -> Unit)? = null,
 ) = Row(
     Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-        .heightIn(min = 64.dp).padding(start = if (onBack == null) 16.dp else 8.dp, top = 10.dp, end = 16.dp, bottom = 12.dp),
+        // The number at the bell grows upwards with the letters, and has to stay clear of the edge.
+        .heightIn(min = 64.dp).padding(start = if (onBack == null) 16.dp else 8.dp, top = 10.dp + 24.dp * (LocalDensity.current.fontScale - 1).coerceIn(0f, 1f), end = 16.dp, bottom = 12.dp),
     Arrangement.spacedBy(if (onBack == null) 12.dp else 4.dp), Alignment.CenterVertically,
 ) {
     if (onBack != null) SignButton(Sign.BACK, "Back", onBack)
@@ -128,25 +132,42 @@ fun UnderSheet(isUnder: Boolean, content: @Composable () -> Unit) =
     Box(if (isUnder) Modifier.clearAndSetSemantics { } else Modifier) { content() }
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = BoxWithConstraints(
+fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
+    Column(Modifier.verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
+        SheetTitle(title)
+        content()
+    }
+}
+
+/** The same for something long: only what is seen of it is drawn. */
+@Composable
+fun LongSheet(title: String, onClose: () -> Unit, content: LazyListScope.() -> Unit) = SheetFrame(title, onClose) {
+    LazyColumn(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)), contentPadding = InSheet) {
+        item("title") { SheetTitle(title) }
+        content()
+    }
+}
+
+private val InSheet = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 26.dp)
+
+@Composable
+private fun SheetTitle(title: String) = Column(Modifier.fillMaxWidth()) {
+    Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 4.dp).alpha(.6f).clip(RoundedCornerShape(2.dp)).background(colors.muted))
+    Text(title, Modifier.padding(start = 4.dp, bottom = 10.dp).semantics { heading() }, style = Type.sheet)
+}
+
+@Composable
+private fun SheetFrame(title: String, onClose: () -> Unit, content: @Composable () -> Unit) = BoxWithConstraints(
     Modifier.fillMaxSize(), Alignment.BottomCenter,
 ) {
     Box(
         Modifier.fillMaxSize().background(Color(5, 6, 9, 140)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose)
             .semantics { contentDescription = "Close" },
     )
-    Column(
+    Box(
         Modifier.fillMaxWidth().heightIn(max = maxHeight * .86f).clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(colors.panel)
             // A press on the sheet itself isn't one beside it.
             .pointerInput(Unit) { detectTapGestures { } }
-            .semantics { paneTitle = title; dismiss { onClose(); true } }
-            .verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom))
-            .padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 26.dp),
-    ) {
-        Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 4.dp).alpha(.6f).clip(RoundedCornerShape(2.dp)).background(colors.muted))
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f).semantics { heading() }, style = Type.sheet)
-        }
-        content()
-    }
+            .semantics { paneTitle = title; dismiss { onClose(); true } },
+    ) { content() }
 }

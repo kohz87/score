@@ -33,11 +33,11 @@ private val RowsPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
 /** You: the link, what may interrupt, and safety. */
 @Composable
-fun YouPlace(inside: Inside, presses: Presses, onBell: () -> Unit, onSheet: (SheetKind) -> Unit) {
-    TopBar("You", inside.home?.waiting ?: 0, onBell)
+fun YouPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
+    TopBar("You", inside.home?.waiting ?: 0, { onSheet(SheetKind.NEEDS) })
     Body {
         val here = inside.connection as? Connection.Here
-        if (here == null) ConnectionStrip(inside, presses) else LinkedCard(here.place, inside)
+        if (here == null) ConnectionStrip(inside, presses) { onSheet(SheetKind.AGAIN) } else LinkedCard(here.place, inside)
         val settings = inside.device?.settings
         if (settings != null) {
             Section("May interrupt me")
@@ -142,14 +142,32 @@ private fun TimeRow(label: String, time: String, isLast: Boolean, onTime: (Strin
 }
 
 @Composable
-fun UnlinkSheet(presses: Presses, waiting: Int, onClose: () -> Unit) = Sheet("Unlink this phone?", onClose) {
-    Text(
-        "Score lets it in no more, and the phone forgets its keys and where your Score is. Your agents, chats and tasks stay as they are." +
-            if (waiting == 0) "" else " ${things(waiting, "message", "messages")} that waited to be sent will be gone.",
-        Modifier.padding(start = 4.dp, bottom = 16.dp), color = colors.muted, style = Type.body,
-    )
+fun UnlinkSheet(presses: Presses, inside: Inside, onClose: () -> Unit) = AskSheet(
+    "Unlink this phone?", "Score lets it in no more, and the phone forgets its keys and where your Score is. Your agents, chats and tasks stay as they are.",
+    inside, "Unlink", presses::unlink, onClose,
+)
+
+@Composable
+fun LinkAgainSheet(presses: Presses, inside: Inside, onClose: () -> Unit) = AskSheet(
+    "Link this phone again?", "The phone forgets its link first. Then you scan a new code: in Score, under Settings › Devices.", inside, "Link again", presses::linkAgain, onClose,
+)
+
+/** What goes with the link, before it goes. */
+fun lossOf(inside: Inside): String? = when {
+    // On the screen that can't read the link nobody has looked yet.
+    inside.cantReadLetters || inside.connection == Connection.Connecting && inside.readAt == null && inside.letters.isEmpty() ->
+        "Messages may wait on this phone that weren’t sent yet; it can’t read them now. They would be lost."
+    inside.letters.isEmpty() -> null
+    inside.letters.size == 1 -> "1 message waits to be sent. It would be lost."
+    else -> "${inside.letters.size} messages wait to be sent. They would be lost."
+}
+
+@Composable
+private fun AskSheet(title: String, words: String, inside: Inside, yes: String, onYes: () -> Unit, onClose: () -> Unit) = Sheet(title, onClose) {
+    lossOf(inside)?.let { Text(it, Modifier.padding(start = 4.dp, bottom = 10.dp), color = colors.bad, style = Type.strong) }
+    Text("$words What stands in the boxes goes too.", Modifier.padding(start = 4.dp, bottom = 16.dp), color = colors.muted, style = Type.body)
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
         Button("Keep it", onClose, Modifier.weight(1f))
-        Button("Unlink", { onClose(); presses.unlink() }, Modifier.weight(1f), ink = colors.bad)
+        Button(yes, { onClose(); onYes() }, Modifier.weight(1f), ink = colors.bad)
     }
 }

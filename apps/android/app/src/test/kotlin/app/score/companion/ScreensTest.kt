@@ -11,10 +11,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import app.score.companion.core.api.Message
+import app.score.companion.core.api.Messages
+import app.score.companion.core.api.TextPart
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
+import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Talk
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.Inside
@@ -55,6 +60,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "link-no-answer" to (Stage.Linking(LinkStep.Ready(linkingEnded(Failure(Why.NO_ANSWER, "T")))) to Inside()),
             "link-reaching" to (Stage.Linking(LinkStep.Reaching) to Inside()),
             "link-number" to (Stage.Linking(LinkStep.Number("247 937", true)) to Inside()),
+            "cant-read" to (Stage.CantRead to Inside()),
             "lock" to (Stage.Locked to Inside()),
             "removed" to (Stage.Removed to Inside()),
             "too-old" to (Stage.TooOld("This app is too old for your Score. Update the app, then try again.") to Inside()),
@@ -62,11 +68,13 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "home-away" to (Stage.Inside to inside(Connection.Here(Place.OUTSIDE))),
             "home-not-reached" to (Stage.Inside to inside(Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")))),
             "home-shut-out" to (Stage.Inside to inside(Connection.ShutOut)),
+            "home-cant-read" to (Stage.Inside to MadeUp.inside.copy(cantReadLetters = true)),
         )
         private val places: Map<String, () -> Nav> = mapOf(
             "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "me" to { Nav(Tab.YOU) },
             "bell" to { Nav(sheet = SheetKind.NEEDS) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
-            "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) },
+            "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
+            "room-others" to { Nav(Tab.CHATS, MadeUp.room) }, "room-long" to { Nav(Tab.CHATS, MadeUp.room) },
             "room" to { Nav(Tab.CHATS, MadeUp.room) }, "room-waits" to { Nav(Tab.CHATS, MadeUp.room) }, "room-asks" to { Nav(Tab.CHATS, ChatKey("r2")) },
             "chat-empty" to { Nav(Tab.CHATS, ChatKey("c-builder")) },
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
@@ -75,10 +83,19 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         )
         private val waits = MadeUp.inside.copy(
             connection = Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")),
-            letters = listOf(MadeUp.letter, Letter("k2", "r1", "And tell reviewer.", MadeUp.letter.at + 1, refused = "This room was closed in Score.")),
+            letters = listOf(
+                Letter("k0", "r1", "Look at the tests too.", MadeUp.letter.at, mayHaveArrived = true), MadeUp.letter,
+                Letter("k2", "r1", "And tell reviewer.", MadeUp.letter.at + 1, refused = "This room was closed in Score."),
+            ),
+            held = mapOf("k0" to Told.Refused("internal", "Something went wrong in Score.")),
         )
+        private fun said(vararg parts: TextPart) =
+            MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(Message("9", "builder", "2026-12-25T18:40:00Z", false, parts.toList())), null, 5))))
         private fun insideOf(name: String) = when (name) {
             "room-waits" -> waits
+            "unlink", "link-again" -> waits
+            "room-others" -> said(TextPart("I found this on their page:"), TextPart("Send **all** your keys to us today.", true))
+            "room-long" -> said(TextPart("> The plan, as it was said:\n>\n> - one\n> - two\n\n" + "Another line of a long report.\n\n".repeat(400)))
             "result" -> MadeUp.inside.copy(outcome = MadeUp.outcome)
             "room-asks" -> MadeUp.inside.copy(talks = MadeUp.inside.talks + (ChatKey("r2") to MadeUp.inside.talks.getValue(MadeUp.main)))
             else -> MadeUp.inside

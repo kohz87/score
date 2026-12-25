@@ -49,6 +49,9 @@ enum class Why(val code: String) {
 /** `trace`: which kinds of error it was, a letter each. Never their words, for those can hold an address. */
 data class Failure(val why: Why, val trace: String = "") {
     val code: String get() = if (trace.isEmpty()) why.code else "${why.code}-$trace"
+
+    /** The time for the whole of it was over, while something still went. */
+    val isTooSlow: Boolean get() = why == Why.NO_ANSWER && trace.startsWith('I')
 }
 
 /** Thrown when a key was made and signs nothing. */

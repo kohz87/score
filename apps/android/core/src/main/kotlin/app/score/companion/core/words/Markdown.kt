@@ -13,32 +13,68 @@ sealed interface Block {
     /** Also HTML: it is shown and never run. */
     data class Code(val text: String, val language: String, override val depth: Int = 0) : Block
     data class Quote(val blocks: List<Block>, override val depth: Int = 0) : Block
-    data class Table(val head: List<Marked>, val rows: List<List<Marked>>, override val depth: Int = 0) : Block
+    /** `more`: so many rows are left out. */
+    data class Table(val head: List<Marked>, val rows: List<List<Marked>>, override val depth: Int = 0, val more: Int = 0) : Block
     data class Rule(override val depth: Int = 0) : Block
 }
 
-/** `isCut`: there is more of it in Score. */
-class Page(val blocks: List<Block>, val isCut: Boolean)
+/**
+ * What one message may take on the phone, all its parts together, counted while it is read. A message is written by others, and a short one
+ * can ask for a lot: 60,000 signs hold 20,000 lines to draw, or a table of 30,000 cells.
+ */
+class Budget(
+    private var blocks: Int = 300, private var cells: Int = 300, private var signs: Int = LONGEST_TEXT, private var lines: Int = 1_200, private var marks: Int = 1_000,
+) {
+    /** Something was left out: there is more of it in Score. */
+    var isCut = false
+        private set
 
-const val LONGEST_TEXT = 60_000
+    fun block(): Boolean = (blocks > 0).also { if (it) blocks -= 1 else isCut = true }
+
+    fun row(length: Int): Boolean = (cells >= length).also { if (it) cells -= length }
+
+    /** As much of the text as there is room for. */
+    fun text(all: String): String {
+        var end = minOf(all.length, signs)
+        if (end < all.length && end > 0 && all[end - 1].isHighSurrogate()) end -= 1
+        var n = 0
+        while (n < end) if (all[n++] == '\n' && --lines <= 0) end = n - 1
+        signs -= end
+        if (end < all.length) isCut = true
+        return all.substring(0, maxOf(0, end))
+    }
+
+    /** A link is a thing to press, and costs as much as eight words that only look different. */
+    fun marked(text: String): Marked {
+        val all = markedOf(text)
+        val shown = all.spans.takeWhile { span ->
+            marks -= if (span.mark == Mark.LINK) 8 else 1
+            marks >= 0
+        }
+        if (shown.size < all.spans.size) isCut = true
+        return if (shown.size == all.spans.size) all else Marked(all.text, shown)
+    }
+
+    fun cell(text: String): Marked = marked(if (text.length <= LONGEST_CELL) text else (text.take(LONGEST_CELL).trimEnd(Char::isHighSurrogate) + "…").also { isCut = true })
+}
+
+const val LONGEST_TEXT = 20_000
+private const val LONGEST_CELL = 1_000
 private const val DEEPEST_LIST = 6
 private const val DEEPEST_QUOTE = 3
 private const val MOST_COLUMNS = 30
 
-/** Everything but the line's end that nobody sees, or that turns the direction of the text around. */
-private val HIDDEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}&&[^\\n\\u200d]]")
+/** Everything but the line's end that nobody sees, or that turns the direction of the text around. Persian words need U+200C, some signs U+200D. */
+private val HIDDEN = Regex("[\\p{Cc}\\p{Cf}\\p{Co}\\p{Zl}\\p{Zp}&&[^\\n\\u200c\\u200d]]")
 
 /**
  * The Markdown that agents write, read by hand: no HTML, nothing loaded, nothing run. What it doesn't know stands there as it was written, and
  * one run over the text is enough, whatever the text holds.
  */
-fun pageOf(text: String): Page {
-    val cut = if (text.length <= LONGEST_TEXT) text else text.take(if (text[LONGEST_TEXT - 1].isHighSurrogate()) LONGEST_TEXT - 1 else LONGEST_TEXT)
-    val clean = cut.replace("\r\n", "\n").replace("\t", "    ").replace(HIDDEN, "")
-    return Page(Blocks(clean.split('\n'), 0).read(), cut.length < text.length)
-}
+fun blocksOf(text: String, budget: Budget = Budget()): List<Block> =
+    Blocks(budget.text(text).replace("\r\n", "\n").replace("\t", "    ").replace(HIDDEN, "").split('\n'), 0, budget).read()
 
-private class Blocks(private val lines: List<String>, private val inQuotes: Int) {
+private class Blocks(private val lines: List<String>, private val inQuotes: Int, private val budget: Budget) {
     private val found = mutableListOf<Block>()
     private var n = 0
 
@@ -55,6 +91,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
                 afterBlank = true
                 continue
             }
+            if (!budget.block()) break
             val indent = indentOf(line)
             // After a gap only what is moved in still belongs to the list.
             if (afterBlank && itemOf(line) == null) while (levels.isNotEmpty() && indent <= levels.last()) levels.removeAt(levels.size - 1)
@@ -67,7 +104,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
                 line[indent] == '>' && inQuotes < DEEPEST_QUOTE -> quote()
                 isTable() -> table()
                 isHtml(line) -> html()
-                else -> found += Block.Paragraph(markedOf(words(line.trim())), depth)
+                else -> found += Block.Paragraph(budget.marked(words(line.trim())), depth)
             }
             afterBlank = false
         }
@@ -98,7 +135,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
     private fun heading(line: String) {
         levels.clear()
         val level = checkNotNull(headingOf(line))
-        found += Block.Heading(level, markedOf(line.trim().drop(level).trim().trimEnd('#').trim()))
+        found += Block.Heading(level, budget.marked(line.trim().drop(level).trim().trimEnd('#').trim()))
         n++
     }
 
@@ -109,7 +146,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
         val rest = line.substring(indent + sign.length).trim()
         val box = rest.length >= 3 && rest[0] == '[' && rest[2] == ']' && rest[1] in " xX" && (rest.length == 3 || rest[3] == ' ')
         val text = words(if (box) rest.drop(3).trim() else rest)
-        found += Block.Item(if (sign[0].isDigit()) sign else "•", if (box) rest[1] != ' ' else null, markedOf(text), depth - 1)
+        found += Block.Item(if (sign[0].isDigit()) sign else "•", if (box) rest[1] != ' ' else null, budget.marked(text), depth - 1)
     }
 
     /** This line and those after it that begin nothing of their own. */
@@ -126,7 +163,7 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
     private fun quote() {
         val inside = mutableListOf<String>()
         while (n < lines.size && lines[n].trimStart().startsWith('>')) inside += lines[n++].trimStart().drop(1).removePrefix(" ")
-        found += Block.Quote(Blocks(inside, inQuotes + 1).read(), depth)
+        found += Block.Quote(Blocks(inside, inQuotes + 1, budget).read(), depth)
     }
 
     private fun isTable(): Boolean {
@@ -135,17 +172,22 @@ private class Blocks(private val lines: List<String>, private val inQuotes: Int)
     }
 
     private fun table() {
-        val head = cellsOf(lines[n]).map(::cell)
+        val head = cellsOf(lines[n])
+        val hasRoom = budget.row(head.size)
+        val shown = if (hasRoom) head.map(::cell) else emptyList()
         n += 2
         val rows = mutableListOf<List<Marked>>()
+        // Without its head it isn't one; then all of it is left out.
+        var more = if (hasRoom) 0 else 1
         while (n < lines.size && lines[n].isNotBlank() && '|' in lines[n]) {
-            val cells = cellsOf(lines[n++]).map(::cell)
-            rows += cells + List(maxOf(0, head.size - cells.size)) { Marked("") }
+            val cells = cellsOf(lines[n++])
+            if (more > 0 || !budget.row(maxOf(head.size, cells.size))) more += 1
+            else rows += cells.map(::cell) + List(maxOf(0, head.size - cells.size)) { Marked("") }
         }
-        found += Block.Table(head, rows, depth)
+        found += Block.Table(shown, rows, depth, more)
     }
 
-    private fun cell(text: String) = markedOf(text.replace(BREAK, "\n"))
+    private fun cell(text: String) = budget.cell(text.replace(BREAK, "\n"))
 
     private fun html() {
         val inside = mutableListOf<String>()

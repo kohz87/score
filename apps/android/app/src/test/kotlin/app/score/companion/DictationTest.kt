@@ -48,7 +48,7 @@ class DictationTest {
     private fun heard(words: String) = Bundle().apply { putStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION, arrayListOf(words)) }
 
     @Test
-    fun `no microphone on Android 10 and 11, where nothing can promise that the voice stays here`() {
+    fun `no microphone on Android 10 and 11, which have no recogniser of the phone itself`() {
         ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
         assertTrue(compose.activity.canHear())
         for (old in listOf(29, 30)) {
@@ -85,7 +85,7 @@ class DictationTest {
         show()
         compose.runOnIdle { box.setTextAndPlaceCursorAtEnd("Dear lead,") }
         button.performClick()
-        compose.onNodeWithText("Speak now. Your voice stays on this phone.").assertExists()
+        compose.onNodeWithText("Speak now. Uses your phone’s own speech recognition.").assertExists()
         val ear = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
         compose.runOnIdle { ear.triggerOnPartialResults(heard("please")) }
         compose.runOnIdle { ear.triggerOnPartialResults(heard("please check")) }
@@ -107,6 +107,22 @@ class DictationTest {
         compose.runOnIdle { ear.triggerOnPartialResults(heard("one two")) }
         compose.runOnIdle { assertEquals("my own", box.text.toString()) }
         button.assertExists()
+    }
+
+    @Test
+    fun `a language that isn't there yet is offered, and loaded only by a press`() {
+        shadowOf(compose.activity.application).grantPermissions(RECORD_AUDIO)
+        ShadowSpeechRecognizer.setIsOnDeviceRecognitionAvailable(true)
+        show()
+        button.performClick()
+        val ear = shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer())
+        compose.runOnIdle { ear.triggerOnError(SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE) }
+        compose.onNodeWithText("Load it").performClick()
+        compose.onNodeWithText("Your phone loads the language", substring = true).assertExists()
+        compose.onNodeWithText("Load it").assertDoesNotExist()
+        button.performClick()
+        compose.runOnIdle { shadowOf(ShadowSpeechRecognizer.getLatestSpeechRecognizer()).triggerOnError(SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED) }
+        compose.onNodeWithText("Load it").assertDoesNotExist()
     }
 
     @Test

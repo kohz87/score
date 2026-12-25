@@ -123,6 +123,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("android-for-tests").get().asFile.path)
     // `-Pscreenshots=<folder>`: where the pictures of the screens go; without it none are written.
     providers.gradleProperty("screenshots").orNull?.let { systemProperty("score.screenshots", it) }
+    // How long the worst messages took, for whoever wants the numbers.
+    providers.gradleProperty("measured").orNull?.let { systemProperty("score.measured", it) }
     systemProperty("score.app", projectDir.path)
     jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dscore.manifest=${finished!!.get().asFile.path}") }
     inputs.file(provider { finished!!.get() })

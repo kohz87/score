@@ -4,19 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -49,15 +49,14 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     Box(Modifier.fillMaxSize()) {
         UnderSheet(nav.sheet != null) {
             Column(Modifier.fillMaxSize()) {
-                val bell = { nav.over(SheetKind.NEEDS) }
                 Column(Modifier.weight(1f)) {
                     when {
                         // Each chat begins at its own end.
                         chat != null -> key(chat) { ChatScreen(chat, inside, presses, nav) }
                         nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
-                        nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, bell, nav::chat)
-                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, bell)
-                        else -> YouPlace(inside, presses, bell, nav::over)
+                        nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, nav::over, nav::chat)
+                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, nav::over)
+                        else -> YouPlace(inside, presses, nav::over)
                     }
                 }
                 // The keyboard takes its room.
@@ -80,7 +79,8 @@ private fun Over(inside: Inside, presses: Presses, nav: Nav) {
         SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
         SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
         SheetKind.LOCK -> LockSheet(inside, presses, nav::close)
-        SheetKind.UNLINK -> UnlinkSheet(presses, inside.letters.size, nav::close)
+        SheetKind.UNLINK -> UnlinkSheet(presses, inside, nav::close)
+        SheetKind.AGAIN -> LinkAgainSheet(presses, inside, nav::close)
         SheetKind.ADD -> if (chat != null) AddSheet(chat, nav.chat == null, presses, nav)
         SheetKind.TO -> ToSheet(inside, nav)
         SheetKind.MEMBERS -> if (chat != null) MembersSheet(chat.chatId, inside, nav)
@@ -102,7 +102,12 @@ fun clock(at: Instant): String = DateTimeFormatter.ofPattern("HH:mm").withZone(Z
 
 /** Over each list: nothing when Score is there, else what is wrong and what to do. The list under it is the last one that was read. */
 @Composable
-fun ConnectionStrip(inside: Inside, presses: Presses) {
+fun ConnectionStrip(inside: Inside, presses: Presses, onLinkAgain: () -> Unit) {
+    if (inside.cantReadLetters) Trouble(
+        "This phone can’t read what you wrote", "Messages that wait, and what stood in the boxes, can’t be read now. Nothing was deleted, and it tries again by itself.",
+    ) {
+        Button("Try again", presses::again, Modifier.weight(1f))
+    }
     val read = inside.readAt?.let { " This is from ${clock(it)}." }.orEmpty()
     when (val connection = inside.connection) {
         is Connection.Here -> if (connection.place == Place.OUTSIDE) Row(Modifier.padding(start = 4.dp, bottom = 12.dp)) { Chip("Away from home") }
@@ -117,7 +122,7 @@ fun ConnectionStrip(inside: Inside, presses: Presses) {
             "It was removed there, or the door for the app is shut. Look in Score: Settings › Devices.$read",
         ) {
             Button("Try again", presses::again, Modifier.weight(1f))
-            Button("Link again", presses::linkAgain, Modifier.weight(1f), ButtonLook.YOU)
+            Button("Link again", onLinkAgain, Modifier.weight(1f), ButtonLook.YOU)
         }
         is Connection.Trouble -> Trouble("Something didn’t work", connection.sentence + read) {
             Button("Try again", presses::again, Modifier.weight(1f))

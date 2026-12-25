@@ -7,14 +7,19 @@ import android.net.Uri
 import android.util.Size
 import app.score.companion.files.cleaned
 import app.score.companion.files.file
+import app.score.companion.files.firstOf
 import app.score.companion.files.fitting
 import app.score.companion.files.nameOf
 import app.score.companion.files.painted
 import app.score.companion.files.photo
+import app.score.companion.files.pictureOf
 import app.score.companion.files.shownPicture
 import app.score.companion.model.NoPicture
 import java.io.ByteArrayOutputStream
+import java.io.FilterInputStream
+import java.io.IOException
 import java.nio.ByteBuffer
+import java.util.zip.CRC32
 import kotlin.random.Random
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -93,6 +98,38 @@ class PicturesTest {
         assertThrows(NoPicture::class.java) { resolver.file(at).open() }
         assertThrows(NoPicture::class.java) { resolver.photo(at, 1).open() }
         assertNull(shownPicture(words))
+    }
+
+    @Test
+    fun `a photo that comes in drops is cleaned too`() {
+        val photo = photo()
+        val drops = { n: Int -> object : FilterInputStream(photo.inputStream()) { override fun available() = 0; override fun read(b: ByteArray, off: Int, len: Int) = super.read(b, off, minOf(len, n)) } }
+        for (n in listOf(1, 3, 15)) assertArrayEquals("$n", photo.copyOf(16), firstOf(drops(n)))
+        assertArrayEquals(byteArrayOf(1, 2), firstOf(byteArrayOf(1, 2).inputStream()))
+        // All of them through the same way as a picked file.
+        shadowOf(resolver).registerInputStreamSupplier(at) { drops(1) }
+        resolver.file(at).open().run {
+            assertTrue(isPicture)
+            assertFalse(holds(from.readBytes(), "SECRET"))
+        }
+    }
+
+    /** A picture of one colour that says it has this many dots: a few bytes, and gigabytes once it is opened. */
+    private fun claims(width: Int, height: Int): ByteArray {
+        val png = bytesOf(picture(), Bitmap.CompressFormat.PNG)
+        // Behind the 8 bytes of its sign: length, IHDR, width, height, five more, and the sum over all but the length.
+        val head = png.copyOfRange(12, 29).also { (long(width) + long(height)).copyInto(it, 4) }
+        val sum = CRC32().apply { update(head) }.value.toInt()
+        return png.copyOf(12) + head + long(sum) + png.drop(33)
+    }
+
+    @Test
+    fun `a small file that would become gigabytes is no picture`() {
+        assertThrows(NoPicture::class.java) { cleaned(ImageDecoder.createSource(ByteBuffer.wrap(claims(20_000, 10_001)))) }
+        assertNull(shownPicture(claims(20_000, 10_001)))
+        // Asked before anything is painted: the limit itself says no, and not the lack of memory.
+        val asked = assertThrows(IOException::class.java) { pictureOf(ImageDecoder.createSource(ByteBuffer.wrap(claims(20_000, 10_001))), 100) }
+        assertTrue("$asked", generateSequence<Throwable>(asked) { it.cause }.any { it.message == "Too many dots" })
     }
 
     @Test

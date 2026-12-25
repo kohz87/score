@@ -27,8 +27,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.score.companion.ui.mayUseMicrophone
 
 /**
- * Whether Android has a recogniser that works on the phone itself. Only Android 12 and newer can promise that: before, an app could merely
- * ask for it, and some phones sent the voice away all the same. So there is no microphone on Android 10 and 11, and none without it.
+ * Whether Android has a recogniser that is said to work on the phone itself. Only Android 12 and newer have such a one: before, an app
+ * could merely ask for it, and some phones sent the voice away all the same. So there is no microphone on Android 10 and 11, and none
+ * without it. What that recogniser really does is up to the phone's maker; the app can't see it, and promises nothing for it.
  */
 fun Context.canHear(): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(this)
 
@@ -46,6 +47,9 @@ class Dictation(private val context: Context, private val ask: () -> Unit) {
     var isOn by mutableStateOf(false)
         private set
     var says by mutableStateOf<String?>(null)
+        private set
+    /** The phone has it for this language, but not yet on it. The person decides, for it is a large download. */
+    var canLoad by mutableStateOf(false)
         private set
     private var recognizer: SpeechRecognizer? = null
     private var box: TextFieldState? = null
@@ -73,13 +77,24 @@ class Dictation(private val context: Context, private val ask: () -> Unit) {
         last = before
         recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context).apply {
             setRecognitionListener(Listener())
-            startListening(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true),
-            )
+            startListening(wish())
         }
         isOn = true
-        says = "Speak now. Your voice stays on this phone."
+        says = "Speak now. Uses your phone’s own speech recognition."
+    }
+
+    private fun wish() = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+        .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+
+    /** Android asks the person itself, and loads it by itself. */
+    fun load() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || !context.canHear()) return
+        SpeechRecognizer.createOnDeviceSpeechRecognizer(context).run {
+            triggerModelDownload(wish())
+            destroy()
+        }
+        canLoad = false
+        says = "Your phone loads the language. Try the microphone again in a few minutes."
     }
 
     /** What was heard until now stays. */
@@ -92,6 +107,7 @@ class Dictation(private val context: Context, private val ask: () -> Unit) {
         recognizer?.destroy()
         recognizer = null
         isOn = false
+        canLoad = false
     }
 
     private fun heard(results: Bundle?) {
@@ -112,10 +128,11 @@ class Dictation(private val context: Context, private val ask: () -> Unit) {
 
         override fun onError(error: Int) {
             end()
+            canLoad = error == SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             says = when (error) {
                 SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "Nothing was heard. Press the microphone and speak again."
-                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
-                    "This phone can’t write down your language by itself. Its settings may have the language to download."
+                SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> "This phone doesn’t have your language for speaking yet." + if (canLoad) "" else " Its settings may have it to download."
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> "This phone can’t write down your language by itself."
                 else -> "The phone stopped listening. Press the microphone to try again."
             }
         }

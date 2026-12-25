@@ -1,7 +1,7 @@
 package app.score.companion.core.talk
 
+import app.score.companion.core.keep.CantRead
 import kotlinx.serialization.Serializable
-import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
 /** A file of a message that waits; its bytes lie in the vault under `id`, closed with `key`. */
@@ -29,25 +29,37 @@ data class Letter(
     val refused: String? = null,
 )
 
+/** What stands in the box of a chat and isn't sent. */
 @Serializable
-private class Kept(val v: Int, val letters: List<Letter>)
+data class Note(val chatId: String, val topicId: String? = null, val text: String = "", val files: List<Enclosed> = emptyList()) {
+    val isEmpty get() = text.isBlank() && files.isEmpty()
+    fun isFor(letter: Letter) = chatId == letter.chatId && topicId == letter.topicId
+}
 
-internal object Letters {
-    private val json = Json { ignoreUnknownKeys = true }
+/** All that the person wrote on this phone and that isn't in Score yet. */
+@Serializable
+data class Kept(
+    val v: Int = 1, val letters: List<Letter> = emptyList(), val notes: List<Note> = emptyList(),
+    /** Begun answers, by the id of the question. */
+    val answers: Map<String, String> = emptyMap(),
+) {
+    val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files)).mapTo(HashSet(), Enclosed::id)
+    fun toBytes(): ByteArray = json.encodeToString(serializer(), this).encodeToByteArray()
 
-    fun toBytes(all: List<Letter>): ByteArray = json.encodeToString(Kept.serializer(), Kept(1, all)).encodeToByteArray()
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
 
-    fun read(bytes: ByteArray?): List<Letter> = try {
-        bytes?.let { json.decodeFromString<Kept>(it.decodeToString()) }?.takeIf { it.v == 1 }?.letters.orEmpty()
-    } catch (_: SerializationException) {
-        emptyList()
-    } catch (_: IllegalArgumentException) {
-        emptyList()
+        /** What isn't a whole one, or is from a newer app, isn't an empty one. */
+        fun read(bytes: ByteArray): Kept = try {
+            json.decodeFromString<Kept>(bytes.decodeToString()).also { if (it.v != 1) throw CantRead() }
+        } catch (e: IllegalArgumentException) {
+            throw CantRead(e)
+        }
     }
 }
 
-/** The first of each chat goes; the others wait for it, also when it was refused. */
-fun nextOf(all: List<Letter>): Letter? {
-    val seen = HashSet<String>()
-    return all.firstOrNull { seen.add(it.chatId) && it.refused == null }
-}
+/** The first of each chat; the others wait for it, also when it was refused. */
+fun firstOfEach(all: List<Letter>): List<Letter> = all.distinctBy(Letter::chatId)
+
+/** What goes next, when nothing is in its way. */
+fun nextOf(all: List<Letter>): Letter? = firstOfEach(all).find { it.refused == null }

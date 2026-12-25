@@ -2,7 +2,6 @@ package app.score.companion.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -54,27 +53,28 @@ fun ChatScreen(key: ChatKey, inside: Inside, presses: Presses, nav: Nav) = Colum
     val messages = talk?.items.orEmpty().filter { it.parts.isNotEmpty() || it.writing }
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val newest = waiting.lastOrNull()?.key ?: messages.lastOrNull()?.id
-    val isAtEnd by remember { derivedStateOf { list.firstVisibleItemIndex <= 1 } }
-    // Whoever reads further up isn't pulled away.
-    LaunchedEffect(newest) { if (isAtEnd && newest != null) list.scrollToItem(0) }
+    val cache = remember { PieceRows() }
+    val rows = remember(messages) { cache.of(messages) }
+    val questions = inside.waiting.filterIsInstance<Question>().filter { it.chatId == key.chatId }
+    val working = chat?.working.orEmpty().filter { id -> messages.none { it.writing && it.agentId == id } }
+    val isAtEnd by remember { derivedStateOf { list.isAtEnd } }
+    val newest = questions.lastOrNull()?.id ?: working.ifEmpty { null }?.let { "working" } ?: waiting.lastOrNull()?.key ?: rows.lastOrNull()?.key
+    list.Follow(newest)
     LaunchedEffect(isAtEnd, messages.lastOrNull()?.id, chat?.unread) { if (isAtEnd) messages.lastOrNull()?.let { presses.seen(key.chatId, it.id) } }
 
     Box(Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)), list,
-            PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 18.dp), reverseLayout = true, verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.Top),
+            PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 18.dp), reverseLayout = true,
         ) {
-            items(inside.waiting.filterIsInstance<Question>().filter { it.chatId == key.chatId }.asReversed(), { "question ${it.id}" }) { QuestionCard(it, inside, presses) }
-            val working = chat?.working.orEmpty().filter { id -> messages.none { it.writing && it.agentId == id } }
+            items(questions.asReversed(), { "question ${it.id}" }) { QuestionCard(it, inside, presses, Modifier.padding(top = 18.dp)) }
             if (working.isNotEmpty()) item("working") {
-                val names = working.joinToString(", ") { nameOf(inside.agents[it]) }
+                val says = "${working.joinToString(", ") { nameOf(inside.agents[it]) }} ${if (working.size == 1) "is" else "are"} working…"
                 val own = messages.lastOrNull { it.agentId == null }
-                if (own == null) Quiet("$names ${if (working.size == 1) "is" else "are"} working…")
-                else Writing("$names ${if (working.size == 1) "is" else "are"} working…") { presses.stop(key.chatId, own.id) }
+                Box(Modifier.padding(top = 18.dp)) { if (own == null) Quiet(says) else Writing(says) { presses.stop(key.chatId, own.id) } }
             }
             items(waiting.asReversed(), { "letter ${it.key}" }) { OnTheWay(it, world) }
-            items(messages.asReversed(), { it.id }) { Said(it, world) }
+            items(rows.asReversed(), { it.key }) { Said(it, world, Modifier.keepingPlace(list, it.key)) }
             if (talk?.before != null) item("older") {
                 if (key in inside.olderFailed) Button("Load older messages", { presses.older(key) })
                 else {
@@ -83,7 +83,7 @@ fun ChatScreen(key: ChatKey, inside: Inside, presses: Presses, nav: Nav) = Colum
                     Quiet("Loading older messages…", Modifier.padding(vertical = 8.dp))
                 }
             }
-            item("connection") { Column { ConnectionStrip(inside, presses) } }
+            item("connection") { Column { ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) } } }
         }
         if (!isAtEnd) SignButton(
             Sign.DOWN, "To the newest message", { scope.launch { list.animateScrollToItem(0) } },

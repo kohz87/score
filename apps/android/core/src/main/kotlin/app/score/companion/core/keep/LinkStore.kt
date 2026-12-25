@@ -6,8 +6,8 @@ import java.io.File
 class LinkStore(file: File, sealer: Sealer) {
     private val sealed = SealedFile(file, sealer, 16 * 1024L)
 
-    /** Null: not linked. What can't be read counts as nothing, for without it the phone must be linked again anyway. */
-    fun read(): LinkRecord? = sealed.read()?.let(LinkRecord::read)
+    /** Null: not linked. Throws CantRead when there is a link, or may be, and it can't be read. */
+    fun read(): LinkRecord? = sealed.read()?.let { LinkRecord.read(it) ?: throw CantRead() }
     fun write(record: LinkRecord) = sealed.write(record.toBytes())
     fun delete() = sealed.delete()
 }

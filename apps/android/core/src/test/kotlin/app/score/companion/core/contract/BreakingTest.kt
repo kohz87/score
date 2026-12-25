@@ -4,6 +4,7 @@ import app.score.companion.core.SoftSealer
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.ScoreApi
 import app.score.companion.core.api.TextPart
+import app.score.companion.core.goes
 import app.score.companion.core.keep.SealedFile
 import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.Linker
@@ -26,8 +27,10 @@ import app.score.companion.core.talk.listen
 import app.score.companion.core.talk.nextOf
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -86,11 +89,16 @@ class BreakingTest {
         val room = score.tell("room start-page").jsonObject.let { it["id"] ?: it["room"]!!.jsonObject["id"] }!!.jsonPrimitive.content
         val own = ScoreApi(door(straight)).home().good().main!!
         Cutting(straight).use { wire ->
-            val names = mutableMapOf<String, String>()
+            val names = ConcurrentHashMap<String, String>()
             // Of all of them some have to break between Score's yes and the phone's hearing it: that is where a message could be made twice.
             var lostAnswers = 0
+            /** As in the app: at the same time, each with a door of its own. */
+            suspend fun bothWays(box: Outbox, arrived: (Letter, String) -> Unit) = coroutineScope {
+                launch(Dispatchers.IO) { box.sending.bring(ScoreApi(door(wire.at))) }
+                launch(Dispatchers.IO) { box.sending.send(ScoreApi(door(wire.at)), arrived = arrived) }
+            }
             fun sends(box: Outbox) = runBlocking {
-                box.send(ScoreApi(door(wire.at))) { one, id -> names[one.key] = id }
+                bothWays(box) { one, id -> names[one.key] = id }
                 val waiting = nextOf(box.letters.value) ?: return@runBlocking
                 if (waiting.mayHaveArrived && said().any { it.text == waiting.text }) lostAnswers += 1
             }
@@ -113,7 +121,7 @@ class BreakingTest {
                 written += letter
                 // The app may end at any moment too: then nothing is left but what lies on the phone.
                 if (random.nextInt(3) == 0) {
-                    val sending = launch(Dispatchers.IO) { outbox.send(ScoreApi(door(wire.at))) { one, id -> names[one.key] = id } }
+                    val sending = launch(Dispatchers.IO) { bothWays(outbox) { one, id -> names[one.key] = id } }
                     delay(random.nextLong(60))
                     sending.cancel()
                     sending.join()
@@ -177,10 +185,10 @@ class BreakingTest {
                     delay(50)
                 }
             }
-            val outbox = Outbox(SealedFile(File(temporary.root, "outbox"), SoftSealer(random), 1_000_000), Vault(File(temporary.root, "files")), System::currentTimeMillis, Dispatchers.IO)
+            val outbox = Outbox(SealedFile(File(temporary.root, "outbox"), SoftSealer(random), 1_000_000), Vault(File(temporary.root, "files")), System::currentTimeMillis, Dispatchers.IO).also { it.open() }
             repeat(25) {
                 outbox.add(Letter(UUID.randomUUID().toString(), main.chatId, if (it == 24) "Slowly [fake:slow]" else "Tell me $it", System.currentTimeMillis(), main.topicId))
-                outbox.send(api) { _, _ -> }
+                outbox.goes(api)
                 delay(150)
             }
             var asked = 0

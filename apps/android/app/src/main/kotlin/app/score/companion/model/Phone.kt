@@ -3,13 +3,13 @@ package app.score.companion.model
 import app.score.companion.core.Base64Url
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.Line
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.PinnedTls
 import app.score.companion.core.net.Try
-import app.score.companion.core.keep.Vault
 import app.score.companion.core.talk.Outbox
 import java.time.Instant
 import kotlin.time.TimeSource
@@ -30,6 +30,7 @@ interface Phone {
     val outbox: Outbox
     val vault: Vault
 
+    /** Null: not linked. Throws CantRead when nobody can say it now; `identity` too. */
     fun link(): LinkRecord?
     fun keep(record: LinkRecord)
     fun identity(): PhoneIdentity?

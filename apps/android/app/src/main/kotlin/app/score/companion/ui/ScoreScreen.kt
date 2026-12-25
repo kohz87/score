@@ -1,18 +1,22 @@
 package app.score.companion.ui
 
 import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,19 +53,22 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun lockAfter(minutes: Int) = model.lockAfter(minutes)
         override fun unlink() = model.unlink()
         override fun show(what: Shown) = model.show(what)
-        override fun draft(key: ChatKey) = model.writing.draft(key)
+        override fun draft(key: ChatKey) = model.writing.boxes.draft(key)
         override fun send(key: ChatKey, isHome: Boolean) = model.send(key, isHome)
         override fun takeBack(letter: Letter) = model.writing.takeBack(letter)
         override fun sendAgain(letter: Letter) = model.writing.again(letter)
-        override fun remove(key: ChatKey, file: Enclosed) = model.writing.remove(key, file)
+        override fun remove(key: ChatKey, file: Enclosed) = model.writing.boxes.remove(key, file)
         override fun pickPhotos(key: ChatKey) = pickers.photos(key)
         override fun pickFiles(key: ChatKey) = pickers.files(key)
-        override fun took(key: ChatKey, picture: Bitmap) = model.writing.add(key, listOf(taken(picture)))
+        override fun took(key: ChatKey, picture: Bitmap) = model.writing.boxes.add(key, listOf(taken(picture)))
         override fun older(key: ChatKey) = model.talking?.older(key) ?: Unit
         override fun seen(chatId: String, messageId: String) = model.talking?.seen(chatId, messageId) ?: Unit
         override fun stop(chatId: String, messageId: String) = model.talking?.stop(chatId, messageId) ?: Unit
         override fun answer(question: Question, chosen: List<String>) = model.talking?.answer(question, chosen) ?: Unit
         override fun outcome(taskId: String?) = model.talking?.outcome(taskId) ?: Unit
+        override fun reply(questionId: String) = model.writing.boxes.reply(questionId)
+        override fun hold(file: FileAt) = model.files.hold(file)
+        override fun release(file: FileAt) = model.files.release(file)
         override fun shot(file: FileAt) = model.files.shot(file)
         override fun load(file: FileAt) = model.files.load(file)
         override fun save(file: FileAt) = pickers.save(file)
@@ -81,6 +88,7 @@ fun Everything(stage: Stage, inside: Inside, presses: Presses, now: LocalDateTim
         when (stage) {
             Stage.Opening -> Unit
             is Stage.Linking -> LinkScreen(stage.step, presses)
+            Stage.CantRead -> CantRead(inside, presses)
             Stage.Locked -> LockScreen(presses::unlock)
             Stage.Inside -> Places(inside, presses, now, nav)
             Stage.Removed -> Middle {
@@ -97,6 +105,22 @@ fun Everything(stage: Stage, inside: Inside, presses: Presses, now: LocalDateTim
             }
         }
     }
+}
+
+@Composable
+private fun CantRead(inside: Inside, presses: Presses) {
+    var isAsking by remember { mutableStateOf(false) }
+    BackHandler(isAsking) { isAsking = false }
+    UnderSheet(isAsking) {
+        Middle {
+            Logo(52.dp)
+            MiddleTitle("This phone can’t read its link")
+            MiddleText("Its own safe place for keys doesn’t answer now. Nothing was deleted, and Score tries again by itself. Starting the phone anew may help.")
+            Button("Try again", presses::again, Modifier.padding(top = 14.dp), ButtonLook.INK)
+            Button("Link again", { isAsking = true })
+        }
+    }
+    if (isAsking) LinkAgainSheet(presses, inside) { isAsking = false }
 }
 
 @Composable
