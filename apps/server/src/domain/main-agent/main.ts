@@ -5,6 +5,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { switchOffLooking } from '../looking/settings.ts'
+import { createJob } from '../exchanges/store.ts'
 import { defaultJobId } from '../job-sessions.ts'
 import { wasRemoved } from '../score-tasks/ending.ts'
 import { directChat } from '../work/direct-chat.ts'
@@ -13,6 +14,8 @@ import { directChat } from '../work/direct-chat.ts'
 // chat is theirs; everything else asks it (Home, passing work on, later Telegram).
 
 const KEY = 'mainAgent'
+/** The job of the chat the person began with “New chat”; without one, or when it is gone, the chat's first thread. */
+const CHAT = 'mainAgentChat'
 
 /** An agent that Score itself runs and that is still there. The coding programs and Hermes' agents can't be it. */
 export const canBeMain = (sqlite: DatabaseSync, agentId: string): boolean =>
@@ -29,8 +32,32 @@ export function mainAgent(sqlite: DatabaseSync): MainAgent | null {
     .prepare("SELECT id FROM rooms WHERE kind = 'direct' AND lead_agent_id = ?")
     .get(agentId)
   const roomId = room === undefined ? null : String(room['id'])
-  const jobId = roomId === null ? null : defaultJobId(sqlite, roomId)
+  const jobId =
+    roomId === null ? null : (newestChat(sqlite, roomId) ?? defaultJobId(sqlite, roomId))
   return roomId === null || jobId === null ? null : { agentId, roomId, jobId }
+}
+
+function newestChat(sqlite: DatabaseSync, roomId: string): string | null {
+  const row = sqlite
+    .prepare(
+      `SELECT j.id FROM meta m JOIN jobs j ON j.id = m.value
+       WHERE m.key = ? AND j.room_id = ? AND j.deleted_at IS NULL AND j.state != 'closed'`,
+    )
+    .get(CHAT, roomId)
+  return row === undefined ? null : String(row['id'])
+}
+
+/** A new chat on Home (RT.U5-6). It begins without the old one's words, so nothing from outside is in it; the old one stays where it is. */
+export function newMainChat(sqlite: DatabaseSync, now: string): DomainEventDraft[] {
+  const main = mainAgent(sqlite)
+  if (!main) throw new HttpError(409, 'conflict', 'Choose your main agent first.')
+  const made = createJob(sqlite, main.roomId, `Home, ${now.slice(0, 10)}`, now)
+  sqlite
+    .prepare(
+      'INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value',
+    )
+    .run(CHAT, made.job.id)
+  return [...made.drafts, homeChanged(sqlite)]
 }
 
 export const candidates = (sqlite: DatabaseSync): string[] =>

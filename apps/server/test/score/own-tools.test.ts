@@ -103,7 +103,7 @@ test('a run that works on its agent’s task may end it, and no other run may', 
     return task.id
   })
   expect(ending()).toEqual([])
-  const refused = await world.own('tasks.finish', { result: 'Done' })
+  const refused = await world.own('tasks.finish', { result: 'Done', outcome: 'done' })
   expect(refused).toEqual({ state: 'error', text: 'not_your_task: This isn’t your task.' })
   // The turn of the task, as the runner and the dispatcher leave it.
   db.sqlite.exec('PRAGMA foreign_keys = OFF')
@@ -119,10 +119,16 @@ test('a run that works on its agent’s task may end it, and no other run may', 
     )
     .run(turn.jobId, AT, id)
   expect(ending()).toEqual(ENDING)
-  expect((await world.own('tasks.finish', { result: 'All done' })).state).toBe('ok')
+  // An end that doesn't say how it went is no end (RT.U5-6).
+  expect((await world.own('tasks.finish', { result: 'All done' })).state).toBe('error')
+  expect(readTaskRow(db.sqlite, id)!.answer).toBeNull()
+  expect((await world.own('tasks.finish', { result: 'All done', outcome: 'done' })).state).toBe(
+    'ok',
+  )
   expect(JSON.parse(readTaskRow(db.sqlite, id)!.answer!)).toEqual({
     kind: 'finish',
     text: 'All done',
+    outcome: 'done',
   })
   // Given to somebody else meanwhile, it is no longer this run's to end.
   db.sqlite.prepare("UPDATE score_tasks SET assignee = 'reviewer' WHERE id = ?").run(id)

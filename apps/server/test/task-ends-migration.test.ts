@@ -1,0 +1,81 @@
+import { expect, test } from 'vitest'
+import { migrate } from '../src/db/index.ts'
+import { finishedTasks } from '../src/domain/score-tasks/finished.ts'
+import { getTask, listTasks, oldPictures, project } from '../src/domain/score-tasks/rows.ts'
+import { waitingRows } from '../src/domain/what-waits.ts'
+import { chainTo, insertRow, migrationDir, open } from './db-helpers.ts'
+
+// Migration task_ends (RT.U5-6, 7f): what stood on the board before the update stands there as before. Finished work stays until
+// the person decides, what waited for a Start asks for it, and no phone rings for either.
+
+const AT = '2026-12-20T00:00:00.000Z'
+const NOW = '2026-12-25T00:00:00.000Z'
+
+test('U5-6m: finished tasks from before stay up for a look, waiting ones ask for their Start, and nothing is closed', () => {
+  const db = open()
+  const { sqlite } = db
+  migrate(db, chainTo('task_ends', 'before'))
+  const old = (n: number, status: string, more: Record<string, string | number | null> = {}) => {
+    insertRow(sqlite, 'task_projections', { id: `st_${n}`, detail: '{}', revision: 0 })
+    insertRow(sqlite, 'score_tasks', {
+      ...{ id: `st_${n}`, n, title: `Task ${n}`, body: '', status, assignee: 'builder' },
+      ...{ created_by: 'you', origin: 'person', wanted: 1, revision: 0 },
+      ...{ created_at: AT, updated_at: AT, ...more },
+    })
+  }
+  old(1, 'review', { note: 'Painted it.', message_id: 'm1' })
+  old(2, 'blocked', { note: 'Which one?' })
+  old(3, 'done', { completed_at: AT })
+  const held = { origin: 'agent', created_by: 'lead', wanted: 0 }
+  old(4, 'todo', held)
+  old(5, 'todo', held)
+  old(6, 'todo', held)
+  for (const [id, waits, rule] of [
+    ['st_4', 1, 0],
+    ['st_5', 1, 1],
+    ['st_6', 0, 0],
+  ] as const)
+    insertRow(sqlite, 'passed_tasks', {
+      ...{ task_id: id, agent_id: 'lead', room_id: 'r', job_id: 'j', chain_id: 'c' },
+      ...{ message_id: 'm', held: waits, by_rule: rule },
+    })
+
+  migrate(db, migrationDir)
+
+  const now = (n: number) => getTask(sqlite, `st_${n}`, NOW)!
+  expect(now(1)).toMatchObject({
+    column: 'in_review',
+    need: { kind: 'check' },
+    note: 'Painted it.',
+  })
+  expect(now(2)).toMatchObject({ column: 'needs_you', need: { kind: 'problem' } })
+  expect(now(3)).toMatchObject({ column: 'done', need: null })
+  expect(now(3).resultNew ?? false).toBe(false)
+  expect(now(4)).toMatchObject({ column: 'needs_you', need: { kind: 'start' } })
+  expect(now(5)).toMatchObject({ column: 'needs_you', need: { kind: 'start' } })
+  // Neither was held back: nobody is asked to start it.
+  expect(now(6)).toMatchObject({ column: 'planned', need: null })
+  // The board shows pictures of the rows; those that need the person are drawn anew at the start.
+  const ids = oldPictures(sqlite)
+  expect(ids).toEqual(['st_1', 'st_2', 'st_4', 'st_5'])
+  db.tx((tx) => ids.forEach((id) => project(tx, id, NOW)))
+  sqlite.exec("DELETE FROM task_projections WHERE detail = '{}'")
+  expect(
+    listTasks(sqlite, { needsYou: true }, NOW)
+      .map(({ id }) => id)
+      .sort(),
+  ).toEqual(['st_1', 'st_2', 'st_4', 'st_5'])
+  // The bell of a phone: the finished one is no question.
+  expect(
+    waitingRows(sqlite, '')
+      .map(({ what, id }) => `${what} ${id}`)
+      .sort(),
+  ).toEqual(['blocked st_2', 'done st_3', 'start st_4', 'start st_5'])
+  // Reports count what is done, and only that.
+  const window = { from: Date.parse(AT) - 1, to: Date.parse(NOW) }
+  expect(finishedTasks(sqlite, window, new Set()).map(({ id }) => id)).toEqual(['st_3'])
+  // Its opening is still known as Score's words, not the person's.
+  expect(sqlite.prepare('SELECT * FROM task_openings').all()).toEqual([
+    { message_id: 'm1', task_id: 'st_1' },
+  ])
+})

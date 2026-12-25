@@ -226,6 +226,10 @@ export const protectedClasses = [
   'code-ask-row',
   // RT.U5-1: work the main agent gave out that waits for the person's Start
   'bold-home-ask',
+  // RT.U5-6: words from outside stand in this chat; what a task needs with its buttons; one press for several tasks
+  'bold-home-outside',
+  'bold-need',
+  'bold-several',
   // RT.U5-1: what the main agent may do by itself
   'bold-main-rules',
   // RT.U5-1: the brief with its suggestions, and the switches of looking around and of the brief

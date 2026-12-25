@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { withOwnWork } from '../engines/own-work-helpers.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -145,7 +146,7 @@ export async function boot(
       logger: false,
       db,
       ingest,
-      port,
+      port: withOwnWork(enginePort({ port, db, coding }), { db, ingest }),
       coding,
       security: new SecurityPassword(home),
     }),

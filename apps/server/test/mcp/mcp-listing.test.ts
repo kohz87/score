@@ -18,7 +18,7 @@ const ARGS: Record<string, Record<string, unknown>> = {
   'tasks.list': {},
   'tasks.comment': { taskId: 't1', text: 'hi' },
   'tasks.create': { title: 'x' },
-  'tasks.finish': { result: 'x' },
+  'tasks.finish': { result: 'x', outcome: 'done' },
   'tasks.block': { reason: 'x' },
   'orch.plan': { ...STEP, entries: ['x'] },
   'orch.assign': { ...STEP, agent: 'builder', instruction: 'x' },

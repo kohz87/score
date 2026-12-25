@@ -1,12 +1,19 @@
-import type { AgentSummary, TaskColumn, TaskSummary } from '@score/contract'
+import {
+  NEED_BUTTONS,
+  TASK_BUTTONS,
+  type AgentSummary,
+  type TaskButton,
+  type TaskColumn,
+  type TaskSummary,
+} from '@score/contract'
 import { durationText } from '../live/run-summary.ts'
 import { canTalkTo } from './bold-agents.ts'
-import { blockedTask, type TaskActionName } from './room/task-queries.ts'
+import { blockedTask, isFinished as finished, type TaskActionName } from './room/task-queries.ts'
 
 // The Tasks board's pure parts (RT.U1-10): four places, and which move of a task leads to which. The server decides a
 // task's column; the board only moves a blocked task into Needs you (a blocked badge is a decision of the person's even
 // when the task is still listed as working) and shows a review in one of the four: another agent's inside Doing, and a
-// finished task of Score's, which waits for the person's look, in Needs you (RT.R5-8).
+// result of Score's that the person wanted to look at in Needs you (RT.R5-8, RT.U5-6).
 
 export type BoardPlace = 'todo' | 'doing' | 'needs_you' | 'done'
 
@@ -33,39 +40,39 @@ const PLACES: Record<TaskColumn, BoardPlace> = {
   needs_you: 'needs_you',
   done: 'done',
 }
-/** Its agent says it is finished and nobody but the person looks at it: Score's own tasks have no reviewer. */
-export const isFinished = (task: TaskSummary): boolean =>
-  task.by === 'score' && boardColumn(task) === 'in_review'
+export const isFinished = finished
 
 export const placeOf = (task: TaskSummary): BoardPlace =>
   isFinished(task) ? 'needs_you' : PLACES[boardColumn(task)]
 
 export type TaskMove = {
-  action: Exclude<TaskActionName, 'comment' | 'archive'>
+  action: Exclude<TaskActionName, 'comment' | 'archive' | 'opened'>
   label: string
   /** Where it leads on the board; none for a move that stays in its place. */
   to?: BoardPlace
-  /** What the person is asked first: whether to stop the work, or what should change. */
+  /** What the person is asked first: whether to stop the work, or the words for its agent. */
   asks?: 'stop' | 'words'
 }
 const START: TaskMove = { action: 'start', label: 'Start', to: 'doing' }
 const BLOCK: TaskMove = { action: 'block', label: 'Block', to: 'needs_you' }
 const COMPLETE: TaskMove = { action: 'complete', label: 'Mark done', to: 'done' }
-const DONE: TaskMove = { action: 'complete', label: 'Done', to: 'done' }
+const DONE: TaskMove = { action: 'complete', label: TASK_BUTTONS.complete, to: 'done' }
 const REVIEW: TaskMove = { action: 'request_review', label: 'Ask for review' }
 const UNBLOCK: TaskMove = { action: 'unblock', label: 'Unblock', to: 'doing' }
 const PUT_BACK: TaskMove = { action: 'reopen', label: 'Put back in To do', to: 'todo' }
 const REOPEN: TaskMove = { action: 'reopen', label: 'Reopen', to: 'todo' }
+const LEAVE: TaskMove = { action: 'leave', label: TASK_BUTTONS.leave, to: 'todo' }
+const AGAIN: TaskMove = { ...UNBLOCK, label: TASK_BUTTONS.unblock }
+const ANSWER: TaskMove = { action: 'answer', label: 'Answer', to: 'doing', asks: 'words' }
 const RESTART: TaskMove = { action: 'restart', label: 'Reopen and start', to: 'doing' }
 const CHANGES: TaskMove = {
   action: 'request_changes',
-  label: 'Ask for changes',
+  label: TASK_BUTTONS.request_changes,
   to: 'doing',
   asks: 'words',
 }
 const STOPS: TaskMove[] = [
-  { action: 'reopen', label: 'Stop, back to To do', to: 'todo', asks: 'stop' },
-  { action: 'stop', label: 'Stop', to: 'needs_you', asks: 'stop' },
+  { action: 'stop', label: 'Stop', to: 'todo', asks: 'stop' },
   { action: 'complete', label: 'Stop and mark done', to: 'done', asks: 'stop' },
 ]
 
@@ -75,10 +82,13 @@ const STOPS: TaskMove[] = [
  */
 export function taskMoves(task: TaskSummary): TaskMove[] {
   const own = task.by === 'score'
+  if (own && task.need && boardColumn(task) === 'needs_you') return needMoves(task)
   switch (boardColumn(task)) {
     case 'planned':
       return own ? [START, BLOCK, COMPLETE] : [START, BLOCK]
     case 'working':
+      // Its question is with the agent that gave it: nothing runs that has to be stopped.
+      if (own && task.hermesStatus === 'blocked') return [LEAVE, COMPLETE]
       return own ? STOPS : [REVIEW, BLOCK, COMPLETE]
     case 'in_review':
       return own ? [DONE, CHANGES, PUT_BACK] : [COMPLETE, BLOCK]
@@ -90,10 +100,31 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
   }
 }
 
+/** What a task that asks for something offers: the way on its need names first, then leaving it, then ending it. */
+function needMoves(task: TaskSummary): TaskMove[] {
+  const kind = task.need!.kind
+  if (kind === 'start') return [START, LEAVE, COMPLETE]
+  return [kind === 'question' ? ANSWER : AGAIN, LEAVE, COMPLETE]
+}
+
 /** The moves that have their button in the "Needs you" block of the details; the others stand under "Move it". */
 export const inNeedsBlock = (task: TaskSummary, move: TaskMove): boolean =>
-  move.action === 'unblock' ||
-  (isFinished(task) && ['complete', 'request_changes'].includes(move.action))
+  task.need
+    ? NEED_BUTTONS[task.need.kind].includes(move.action as TaskButton)
+    : move.action === 'unblock' ||
+      (isFinished(task) && ['complete', 'request_changes'].includes(move.action))
+
+/** The buttons of a card in Needs you: the two that its need names first. One that needs words opens the details. */
+export const cardButtons = (task: TaskSummary): readonly TaskButton[] =>
+  task.need && placeOf(task) === 'needs_you'
+    ? NEED_BUTTONS[task.need.kind].filter((button) => button !== 'give').slice(0, 2)
+    : []
+export const buttonMove = (task: TaskSummary, button: TaskButton): TaskMove | undefined =>
+  button === 'request_changes'
+    ? CHANGES
+    : button === 'complete'
+      ? DONE
+      : taskMoves(task).find((move) => move.action === button)
 
 export const moveTo = (task: TaskSummary, place: BoardPlace) =>
   taskMoves(task).find((move) => move.to === place)
@@ -101,6 +132,7 @@ export const moveTo = (task: TaskSummary, place: BoardPlace) =>
 /** What a column says while a card is held that it takes. */
 export function dropHint(move: TaskMove): string {
   if (move.asks === 'stop') return 'Stops the work first'
+  if (move.action === 'answer') return 'Answer its question'
   return move.asks === 'words' ? 'Say what to change' : move.label
 }
 
@@ -112,6 +144,8 @@ export function dropRefusal(task: TaskSummary, place: BoardPlace): string | null
     return task.by === 'score'
       ? 'It is done. Reopen it first: move it to To do or Doing.'
       : 'It is done. Make a new task to go on with it.'
+  if (place === 'needs_you' && task.by === 'score')
+    return 'It goes there by itself when it needs you.'
   if (here === 'needs_you' && task.hermesStatus !== 'blocked')
     return 'It waits for your answer. Open it to decide.'
   if (place === 'todo') return 'A task that was started doesn’t go back to To do.'
@@ -121,8 +155,10 @@ export function dropRefusal(task: TaskSummary, place: BoardPlace): string | null
 
 /** What is true of the task beyond its place, in the server's words; empty when the card says it all already. */
 export function cardLine(task: TaskSummary): string {
-  if (isFinished(task)) return 'Finished: look at it'
   const said = task.note?.trim() ?? ''
+  // Why it waits is Score's own sentence; what its agent asks or found out is the agent's.
+  if (task.need) return task.need.kind === 'start' ? task.need.why : said || task.need.why
+  if (isFinished(task)) return 'Finished: look at it'
   return task.by === 'score' && ['planned', 'needs_you'].includes(boardColumn(task)) ? said : ''
 }
 

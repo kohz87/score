@@ -74,7 +74,7 @@ test('every engine has a row; Score’s own works in rooms, leads and asks, on m
     expect(ENGINE_CAPABILITIES[engine].ownProviders).toBe(engine === 'score')
   expect(Object.values(rest).every((can) => can === false)).toBe(true)
   expect(ENGINE_CAPABILITIES.codex).toMatchObject({ lead: false, worker: true, rewind: 'fresh' })
-  expect(ENGINE_CAPABILITIES.codex).toMatchObject({ tasks: false, schedules: false })
+  expect(ENGINE_CAPABILITIES.codex).toMatchObject({ tasks: true, schedules: false })
 })
 
 test('work from outside is for every engine but the programs on the person’s own plan (RT.U3-16)', () => {

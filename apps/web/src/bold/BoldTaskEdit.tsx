@@ -1,11 +1,13 @@
 import type { AgentSummary, Room, TaskDetail, TaskSummary } from '@score/contract'
+import { useQuery } from '@tanstack/react-query'
 import { useId, useRef, useState } from 'react'
 import { ApiError } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
 import { agentDisplayName } from './bold-agents.ts'
-import { taskRefusal } from './direct-only.ts'
+import { taskNote, taskRefusal } from './direct-only.ts'
 import { createTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText, workers } from './bold-task-edit-model.ts'
+import { taskSettingsQuery } from './task-settings-queries.ts'
 import { useDialogFocus } from './use-task-dialog-focus.ts'
 
 // 3.27.0 (DECISIONS 162): the Tasks page makes, edits, moves and archives tasks.
@@ -40,6 +42,9 @@ export function NewTaskDialog({
   const [roomId, setRoomId] = useState('')
   const [after, setAfter] = useState('')
   const [start, setStart] = useState<'now' | 'later'>('now')
+  /** Null: as Settings has it. */
+  const [check, setCheck] = useState<boolean | null>(null)
+  const byDefault = useQuery(taskSettingsQuery).data?.check ?? false
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const key = useRef(newId())
@@ -64,6 +69,7 @@ export function NewTaskDialog({
           ...(roomId ? { roomId } : {}),
           ...(after ? { dependsOn: [after] } : {}),
           start,
+          ...(check === null ? {} : { check }),
         },
         key.current,
       )
@@ -143,7 +149,7 @@ export function NewTaskDialog({
               {choices.map((agent) => (
                 <option key={agent.id} value={agent.id} disabled={taskRefusal(agent) !== null}>
                   {agentDisplayName(agent)}
-                  {taskRefusal(agent) && ` · ${taskRefusal(agent)}`}
+                  {taskNote(agent)}
                 </option>
               ))}
             </select>
@@ -210,6 +216,14 @@ export function NewTaskDialog({
             Plan it for later
           </label>
         </fieldset>
+        <label className="bold-tb-check">
+          <input
+            type="checkbox"
+            checked={check ?? byDefault}
+            onChange={(event) => setCheck(event.target.checked)}
+          />
+          I want to check the result
+        </label>
         <p className="bold-tb-hint">
           The same as typing <code>/assign @{who?.id ?? 'agent'} …</code> in a chat.
         </p>

@@ -96,8 +96,10 @@ export function useTaskMover(
     const name = [task.id, action, from, task.updatedAt].join(' ')
     const key = (keys.current[name] ??= newId())
     try {
-      const seen = task.by === 'score' ? from : undefined
-      const answer = await taskAction(task.id, action, undefined, key, seen)
+      const own = task.by === 'score'
+      // What waits for a Start is started as it stood on the card.
+      const seen = own && action === 'start' ? task.updatedAt : undefined
+      const answer = await taskAction(task.id, action, undefined, key, own ? from : undefined, seen)
       delete keys.current[name]
       return statusOf(answer)
     } catch (failure) {
@@ -107,10 +109,10 @@ export function useTaskMover(
     }
   }
 
-  /** Ends the work and waits for that. Where the task stands then; null: the move is over, with `error` or as asked. */
+  /** Ends the work and waits for that. Where the task stands then; null: the move is over, and `error` says why. */
   async function stopFirst(task: TaskSummary, move: TaskMove): Promise<TaskColumn | null> {
-    const stay = (error: string | null) => {
-      put(task, { error, fresh: error !== null }, FRESH_MS)
+    const stay = (error: string) => {
+      put(task, { error, fresh: true }, FRESH_MS)
       return null
     }
     put(task, { busy: move, stopping: true, shown: placeOf(task) })
@@ -126,9 +128,8 @@ export function useTaskMover(
     const status = await untilEnded(() => readTask(task.id).then((now) => now.hermesStatus))
     if (status === null) return stay(NOT_STOPPED)
     // It had finished before the Stop came, or somebody moved it meanwhile.
-    if (status !== 'blocked')
-      return stay('The work ended before it was stopped. Nothing was moved.')
-    return move.action === 'stop' ? stay(null) : 'needs_you'
+    if (status !== 'todo') return stay('The work ended before it was stopped. Nothing was moved.')
+    return 'planned'
   }
 
   async function run(task: TaskSummary, move: TaskMove) {
@@ -138,7 +139,8 @@ export function useTaskMover(
       const from = move.asks === 'stop' ? await stopFirst(task, move) : task.column
       if (from === null) return
       put(task, { busy: move, shown: move.to ?? null })
-      const status = await post(task, move.action, from)
+      // The Stop alone put it back in To do.
+      const status = move.action === 'stop' ? 'todo' : await post(task, move.action, from)
       // It waits for other tasks or for the end of a pause: then it isn't in Doing soon.
       const waits = move.to === 'doing' && (status === 'todo' || status === 'scheduled')
       put(task, { sent: move, status, shown: waits ? null : (move.to ?? null) }, SHOWN_MS)

@@ -25,8 +25,19 @@ test('U5-1e: the card is a protected surface, and a look says nothing of it or o
   expect(brief).toMatch(/className="bold-brief"\s+data-protected="block"/)
   for (const file of ['bold/rules/LookAroundCard.tsx', 'bold/rules/BriefCard.tsx'])
     expect(at(file)).toMatch(/className="card setrows bold-looking"\s+data-protected="flex"/)
+  // RT.U5-6: the line about words from outside, what a task needs, and one press for several.
+  expect(at('bold/home/OutsideLine.tsx')).toMatch(
+    /className="bold-home-outside" data-protected="flex"/,
+  )
+  expect(at('bold/SeveralTasks.tsx')).toMatch(/className="bold-several" data-protected="flex"/)
+  expect(
+    at('bold/TaskNeed.tsx').match(/className="bold-need" data-protected="flex"/g),
+  ).toHaveLength(2)
   for (const name of [
     'bold-home-ask',
+    'bold-home-outside',
+    'bold-need',
+    'bold-several',
     'bold-main-rules',
     'bold-brief',
     'bold-looking',
@@ -49,9 +60,9 @@ test('U5-1e: the card is a protected surface, and a look says nothing of it or o
 test('U5-1e: under a custom look it wears Score’s own pair', () => {
   const css = at('styles/protected-setup.css').replace(/\s+/g, ' ')
   expect(css).toMatch(
-    /:is\(\.bold-home-ask, \.bold-main-rules, \.bold-brief, \.bold-looking\)\[data-protected\], [^{}]*\{ background-color: #ececf1 !important; color: #12131a !important;/,
+    /:is\( ?\.bold-home-ask, \.bold-home-outside, \.bold-several, \.bold-main-rules, \.bold-brief, \.bold-looking ?\)\[data-protected\], [^{}]*\{ background-color: #ececf1 !important; color: #12131a !important;/,
   )
   expect(css).toMatch(
-    /:is\(\.bold-home-ask, \.bold-main-rules, \.bold-brief, \.bold-looking\)\[data-protected\] :is\(\.btn\.primary, \.seg \.on, \.chip\.on\) \{ background-color: #12131a !important; color: #ffffff !important;/,
+    /:is\( ?\.bold-home-ask, \.bold-home-outside, \.bold-several, \.bold-main-rules, \.bold-brief, \.bold-looking ?\)\[data-protected\] :is\(\.btn\.primary, \.seg \.on, \.chip\.on\) \{ background-color: #12131a !important; color: #ffffff !important;/,
   )
 })

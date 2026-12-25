@@ -43,11 +43,9 @@ test('the made-up work: a missed job is shown and not run, the next task follows
   const [draft, check] = [named('Draft the release notes').id, named('Check the release notes').id]
   await begin(joined, check)
   await begin(joined, draft)
-  // One that a person made by itself waits for the person's look, and what comes after it too.
-  expect(await ends(joined, draft, 'review')).toMatchObject({ note: 'The work is done.' })
-  expect(stateOf(joined, check)).toMatchObject({ status: 'todo' })
-  await joined.api('POST', `/api/tasks/${draft}/actions`, { action: 'complete' })
-  await ends(joined, check, 'review')
+  // Done as asked needs nobody, and what waits for it goes on by itself.
+  expect(await ends(joined, draft, 'done')).toMatchObject({ note: 'The work is done.' })
+  await ends(joined, check, 'done')
   const plan = named('Plan the next release').id
   await begin(joined, plan)
   expect(await ends(joined, plan, 'blocked')).toMatchObject({ note: 'I need the plan.' })
@@ -71,7 +69,11 @@ test('a task waits for its card, and Pause and Resume hold it back and let it go
     column: 'needs_you',
   })
   expect((await decide(joined, card, 'once')).statusCode).toBe(202)
-  await ends(joined, id, 'review')
+  // It never said how it ended, so the person looks.
+  await ends(joined, id, 'blocked')
+  expect(rowsOf(joined, `SELECT need FROM score_tasks WHERE id = '${id}'`)).toEqual([
+    { need: 'unclear' },
+  ])
 
   await joined.api('POST', `/api/agents/${agentId}/pause`, {})
   const { id: later } = await make('Later', 'Say hello')
@@ -80,7 +82,7 @@ test('a task waits for its card, and Pause and Resume hold it back and let it go
   expect(stateOf(joined, later)['run_id']).toBeNull()
   await joined.api('POST', `/api/agents/${agentId}/resume`, {})
   if (stateOf(joined, later)['status'] === 'todo') await begin(joined, later)
-  await ends(joined, later, 'review')
+  await ends(joined, later, 'blocked')
 }, 30_000)
 
 test('a removed agent’s jobs are off, with the reason', async () => {

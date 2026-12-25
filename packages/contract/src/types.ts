@@ -1,6 +1,7 @@
 import { CostKindSchema, RuntimeSchema, storedEngine } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
+import { TaskNeedSchema, TaskOutcomeSchema } from './task-needs.ts'
 import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
@@ -165,7 +166,10 @@ export const TaskSummarySchema = z.object({
   roomId: z.string().min(1).nullable(),
   badge: z
     .object({
-      kind: z.enum(['changes_requested', 'starts_after', 'blocked', 'needs_you', 'triage']),
+      kind: z.enum([
+        ...(['changes_requested', 'starts_after', 'blocked', 'needs_you', 'triage'] as const),
+        ...(['stopped', 'waits_for_work', 'asks_giver'] as const),
+      ]),
       label: z.string(),
     })
     .nullable(),
@@ -175,6 +179,18 @@ export const TaskSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
   /** RT.R5: who keeps the task; absent means Hermes. */
   by: WorkKeeperSchema.optional(),
+  /** RT.U5-6, only of a task Score keeps: the job its work is done in, once it has begun. */
+  jobId: z.string().nullable().optional(),
+  /** What its agent said of the last try. */
+  outcome: TaskOutcomeSchema.nullable().optional(),
+  /** What it needs from the person; null: nothing. */
+  need: TaskNeedSchema.nullable().optional(),
+  /** With `need` “start”: the chat of the agent that made it, where its card stands too. Absent for the main agent's: Home has it. */
+  askedIn: z.string().min(1).optional(),
+  /** Done, and nobody has opened its result yet. */
+  resultNew: z.boolean().optional(),
+  /** The person wants to look at the result before it counts as done. */
+  check: z.boolean().optional(),
 })
 export type TaskSummary = z.infer<typeof TaskSummarySchema>
 

@@ -111,6 +111,8 @@ function player(w: TaskWorld) {
     else if (one.do === 'pause') w.pause(one.agent, one.on)
   }
 
+  /** The tries whose begin was looked at: what one waits for may be opened again later, and it goes on with what it had. */
+  const seenBegun = new Set<string>()
   const check = (awake: boolean) => {
     const tasks = w.tasks()
     const running = w.running()
@@ -123,7 +125,9 @@ function player(w: TaskWorld) {
            WHERE l.task_id = ? AND t.completed_at IS NULL`,
         )
         .get(task.id)
-      expect(early, 'a dependant started early').toBeUndefined()
+      const key = `${task.id}:${task.tries}`
+      if (!seenBegun.has(key)) expect(early, 'a dependant started early').toBeUndefined()
+      seenBegun.add(key)
       if (awake) expect(w.open(task), `T-${task.n} runs without work`).toBe(true)
     }
     const begun = new Map(w.begun().map(({ id, n }) => [id, n]))

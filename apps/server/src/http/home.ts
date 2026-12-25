@@ -5,14 +5,17 @@ import {
   needsPassword,
   PutHomeRuleRequestSchema,
   PutMainAgentRequestSchema,
+  PutStartAnywayRequestSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { humanGuard } from '../auth/human.ts'
 import type { SecurityPassword } from '../auth/security-password.ts'
 import type { ScoreDb } from '../db/index.ts'
-import { candidates, chooseMain, mainAgent } from '../domain/main-agent/main.ts'
+import { outsideSince } from '../domain/connector-sign-in/strangers.ts'
+import { candidates, chooseMain, mainAgent, newMainChat } from '../domain/main-agent/main.ts'
 import { passedIn } from '../domain/main-agent/passed.ts'
 import { homeRules, setRule } from '../domain/main-agent/rules.ts'
+import { anywayChoices, setAnyway } from '../domain/main-agent/start-anyway.ts'
 import { sentFromHome } from '../domain/main-agent/sent.ts'
 import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
@@ -38,6 +41,7 @@ export function registerHomeRoutes(
       const main = mainAgent(sqlite)
       return {
         main,
+        outside: main ? outsideSince(sqlite, main.jobId) : null,
         candidates: candidates(sqlite),
         passed: main ? passedIn(sqlite, main.jobId) : [],
         sent: main ? sentFromHome(sqlite) : [],
@@ -56,18 +60,42 @@ export function registerHomeRoutes(
     return home()
   })
   const rules = () => {
-    const { asOfSeq, data } = snapshot(db, homeRules)
+    const { asOfSeq, data } = snapshot(db, (sqlite) => {
+      const main = homeRules(sqlite)
+      return main && { ...main, startAnyway: anywayChoices(sqlite) }
+    })
     return HomeRulesResponseSchema.parse({ asOfSeq, main: data })
   }
   app.get('/api/home/rules', () => rules())
+  app.post('/api/home/new-chat', { preHandler: [humanGuard(app.pairing)] }, async () => {
+    await ingest.submit({
+      source: 'main-agent',
+      identity: randomUUID(),
+      apply: ({ sqlite, now }) => newMainChat(sqlite, now),
+    })
+    return home()
+  })
+  const passwordOf = async (password: string | undefined, cookie: string | undefined) => {
+    if (password === undefined) return false
+    const door = security?.()
+    if (!door) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+    await door.verify(password, sessionKey(cookie))
+    return true
+  }
+  app.put('/api/home/start-anyway', { preHandler: [humanGuard(app.pairing)] }, async (request) => {
+    const { password, ...wanted } = PutStartAnywayRequestSchema.parse(request.body)
+    const verified = wanted.on && (await passwordOf(password, request.headers.cookie))
+    await ingest.submit({
+      source: 'main-agent',
+      identity: randomUUID(),
+      apply: ({ sqlite, now }) => setAnyway(sqlite, { ...wanted, verified }, now),
+    })
+    return rules()
+  })
   app.put('/api/home/rules', { preHandler: [humanGuard(app.pairing)] }, async (request) => {
     const { agentId, kind, rule, password } = PutHomeRuleRequestSchema.parse(request.body)
-    const verified = needsPassword(kind, rule) && password !== undefined
-    if (verified) {
-      const door = security?.()
-      if (!door) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
-      await door.verify(password, sessionKey(request.headers.cookie))
-    }
+    const verified =
+      needsPassword(kind, rule) && (await passwordOf(password, request.headers.cookie))
     await ingest.submit({
       source: 'main-agent',
       identity: randomUUID(),

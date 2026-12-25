@@ -18,6 +18,7 @@ import { reportBackWaiting } from '../room/room-model.ts'
 import { RoomFence } from '../room/RoomFenceCard.tsx'
 import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
 import { teamRoomsQuery } from '../room/room-queries.ts'
+import { SeveralTasks } from '../SeveralTasks.tsx'
 import { BlockedTaskCard } from '../room/RoomTasks.tsx'
 import { WaitsBehind } from '../room/WaitsBehind.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
@@ -246,6 +247,14 @@ export function NeedsCards({
           </p>
         )}
         {empty}
+        {(['start', 'complete'] as const).map((kind) => (
+          <SeveralTasks
+            key={kind}
+            kind={kind}
+            tasks={needs.sections.flatMap((section) => section.tasks)}
+            agents={agents}
+          />
+        ))}
         {needs.fenced && (
           <div
             className="bold-needs-slot bold-needs-fallback bold-needs-cards"

@@ -1,4 +1,4 @@
-import type { TaskColumn } from '@score/contract'
+import type { Engine, TaskColumn } from '@score/contract'
 import { stageAction, turnById } from '../../src/domain/exchanges/actions.ts'
 import { endJob } from '../../src/domain/exchanges/decisions.ts'
 import { stopTurns, TurnToStopSchema } from '../../src/domain/exchanges/exchange-stops.ts'
@@ -64,7 +64,7 @@ export function taskWorld() {
     (db.sqlite.prepare('SELECT room_id FROM jobs WHERE id = ?').get(jobId) as { room_id: string })
       .room_id
   /** What the server does when a job ended: the chat's next call starts (`http/one-job.ts`). */
-  let runtimeOfNew: 'hermes' | 'score' = 'hermes'
+  let runtimeOfNew: Engine = 'hermes'
   const next = (roomId: string) => db.tx((sqlite) => startQueued(sqlite, roomId, tick()))
 
   const w = {
@@ -128,7 +128,7 @@ export function taskWorld() {
     runtimeOf: (runId: string) =>
       (db.sqlite.prepare('SELECT runtime FROM runs WHERE id = ?').get(runId) as { runtime: string })
         .runtime,
-    engine: (runtime: 'hermes' | 'score') => (runtimeOfNew = runtime),
+    engine: (runtime: Engine) => (runtimeOfNew = runtime),
     /** Every turn that may start does. */
     dispatch(): Running[] {
       return queuedTurns(db.sqlite).map((row) => {
@@ -146,8 +146,21 @@ export function taskWorld() {
            WHERE state = 'active' ORDER BY rowid`,
         )
         .all() as unknown as Running[],
-    say: (turn: Pick<Running, 'agentId' | 'runId'>, kind: TaskAnswer['kind'], text: string) =>
-      db.tx((sqlite) => noteAnswer(sqlite, turn, { kind, text }, tick())),
+    /** With the task's own tools. `finish` says that it is done as asked, unless `more` says otherwise. */
+    say: (
+      turn: Pick<Running, 'agentId' | 'runId'>,
+      kind: TaskAnswer['kind'],
+      text: string,
+      more: Partial<TaskAnswer> = {},
+    ) =>
+      db.tx((sqlite) =>
+        noteAnswer(
+          sqlite,
+          turn,
+          { kind, text, ...(kind === 'finish' ? { outcome: 'done' as const } : {}), ...more },
+          tick(),
+        ),
+      ),
     end(turn: Running, status: End = 'completed', text = 'Done.') {
       const now = tick()
       const good = status === 'completed'

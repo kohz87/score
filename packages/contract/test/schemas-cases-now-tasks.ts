@@ -242,6 +242,15 @@ export const nowTaskCases = [
   ['AttemptDetailSchema', f.attemptDetail, { ...f.attemptDetail, taskSnapshot: {} }],
   ['AttemptStatusSchema', 'ended_unknown', 'cancelled'],
   ['WorkItemSchema', { kind: 'attempt', attempt: f.attempt }, { kind: 'attempt', run: f.run }],
+  ['TaskOutcomeSchema', 'partly', 'failed'],
+  ['TaskNeedKindSchema', 'unclear', 'done'],
+  // Every need says why it stands there.
+  [
+    'TaskNeedSchema',
+    { kind: 'question', why: 'It has a question for you.', choices: ['Blue'] },
+    { kind: 'question', choices: ['Blue'] },
+  ],
+  ['TaskSettingsSchema', { check: true }, {}],
   ['HandoffSchema', f.handoff, { ...f.handoff, to: { agentId: 'reviewer', blockId: '' } }],
   ['SystemStatusSchema', f.system, { ...f.system, agentIsolation: 'host' }],
   ['LogLineSchema', f.log, { ...f.log, kind: 'debug' }],

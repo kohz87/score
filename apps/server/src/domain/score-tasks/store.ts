@@ -1,52 +1,32 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { AgentIdSchema, type TaskDetail, type TaskStep } from '@score/contract'
+import { AgentIdSchema, type TaskStep } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
-import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redact } from '../../redact.ts'
 import { writeSteps } from '../steps.ts'
 import type { WorkOrigin } from '../work/origin.ts'
-import {
-  agentIdOf,
-  childrenOf,
-  getTask,
-  isOpen,
-  needTask,
-  parentsOf,
-  project,
-  readTaskRow,
-  type TaskRow,
-} from './rows.ts'
-import { nextState, refusal, saidOf, STARTS, type TaskMove } from './states.ts'
+import { checksByDefault } from './check-default.ts'
+import type { AsksStart } from './needs.ts'
+import { getTask, needTask, parentsOf, readTaskRow } from './rows.ts'
+import { nextState, refusal } from './states.ts'
+import { bad, conflict, say, settle, stored, writing, type TaskWrite, type Write } from './write.ts'
 
-// The tasks Score keeps (RT.R5-4), and every write to them; `rows.ts` reads them, and no other file has SQL on
+export { markTask, moveTask, noteWork, unwantTask, type MoveFacts } from './moves.ts'
+export type { TaskWrite } from './write.ts'
+
+// The tasks Score keeps (RT.R5-4), and every write to them (the moves in `moves.ts`); `rows.ts` reads them, and no other file writes
 // score_tasks, score_task_links or score_task_activity. Every write ends with `project`: `task_projections` holds the
 // picture all readers of tasks use, so it changes in the same transaction as the row. All writes need the caller's
 // transaction and hand back the events to send.
 
 const MAX_DEPENDS = 20
 const MAX_BODY = 32_000
-const MAX_LINE = 2_000
-const MAX_NOTE = 4_000
-
-export interface TaskWrite {
-  task: TaskDetail
-  drafts: DomainEventDraft[]
-}
 
 const Text = z.string().refine((value) => !value.includes('\0'))
 const TitleSchema = Text.pipe(z.string().trim().min(1).max(1000))
 const BodySchema = Text.pipe(z.string().max(MAX_BODY))
 
-const conflict = (message: string, details?: unknown) =>
-  new HttpError(409, 'conflict', message, details)
-const bad = (message: string) => new HttpError(400, 'bad_request', message)
-/** Redacted first: a cut before it could leave half a secret that no pattern knows. */
-const stored = (text: string, max: number) => {
-  const clean = redact(text)
-  return clean.length <= max ? clean : clean.slice(0, max).replace(/[\uD800-\uDBFF]$/, '')
-}
 function titleOf(value: string): string {
   const title = TitleSchema.safeParse(value)
   if (!title.success)
@@ -54,40 +34,6 @@ function titleOf(value: string): string {
       value.trim() ? 'That title can’t be used. Make it shorter.' : 'Give the task a title.',
     )
   return stored(title.data, 1000)
-}
-
-/** One write: what it touched, projected once each at the end, in the order it was touched. */
-interface Write {
-  sqlite: DatabaseSync
-  now: string
-  touched: Set<string>
-  lines: DomainEventDraft[]
-}
-function writing(
-  sqlite: DatabaseSync,
-  now: string,
-  id: string,
-  change: (w: Write) => void,
-): TaskWrite {
-  if (!sqlite.isTransaction) throw new Error('Task writes require a transaction')
-  const w: Write = { sqlite, now, touched: new Set([id]), lines: [] }
-  change(w)
-  const drafts = [...w.touched].map((touched) => project(sqlite, touched, now))
-  return { task: getTask(sqlite, id, now)!, drafts: [...drafts, ...w.lines] }
-}
-
-function say(w: Write, id: string, kind: string, text: string, author: string): void {
-  const line = stored(text, MAX_LINE)
-  w.sqlite
-    .prepare(
-      `INSERT INTO score_task_activity (task_id, n, at, author, kind, text)
-       SELECT ?1, coalesce(max(n), 0) + 1, ?2, ?3, ?4, ?5 FROM score_task_activity WHERE task_id = ?1`,
-    )
-    .run(id, w.now, author, kind, line)
-  w.lines.push({
-    type: 'task.activity',
-    data: { taskId: id, item: { at: w.now, agentId: agentIdOf(author), text: line } },
-  })
 }
 
 /** New links only to tasks Score keeps that aren't archived; checked before the first write. */
@@ -152,6 +98,13 @@ export interface NewTask {
   wanted: boolean
   /** Set when no person stands behind the work it was made in (`work/origin.ts`). */
   began?: Exclude<WorkOrigin, 'person'> | undefined
+  /** An agent made it, and it waits for the person's Start; its card says why. */
+  asksStart?: AsksStart | undefined
+  /** The person looks at the result before it is done. */
+  check?: boolean | undefined
+  /** How many agents passed it on since a person had a hand in it, and what that goes back to. */
+  depth?: number | undefined
+  root?: string | undefined
   /** The idempotency key: the same create sent again gives the task that exists. */
   key?: string | undefined
 }
@@ -196,8 +149,8 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
     sqlite
       .prepare(
         `INSERT INTO score_tasks (id, n, title, body, status, assignee, room_id, created_by, origin, origin_key, wanted, began,
-           revision, created_at, updated_at)
-         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
+           asks_start, check_result, depth, root, revision, created_at, updated_at)
+         SELECT ?, coalesce(max(n), 0) + 1, ?, ?, 'todo', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ? FROM score_tasks`,
       )
       .run(
         id,
@@ -210,6 +163,10 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
         key ?? null,
         Number(req.wanted),
         req.began ?? null,
+        req.asksStart ?? null,
+        Number(req.check ?? (req.createdBy === 'you' && checksByDefault(sqlite))),
+        req.depth ?? 0,
+        req.root ?? null,
         now,
         now,
       )
@@ -230,6 +187,7 @@ export interface TaskChange {
   body?: string | undefined
   steps?: TaskStep[] | undefined
   assignee?: string | undefined
+  check?: boolean | undefined
   /** All the tasks it waits for, in place of the old ones. */
   dependsOn?: string[] | undefined
 }
@@ -262,9 +220,9 @@ export function patchTask(
   return writing(sqlite, now, id, (w) => {
     sqlite
       .prepare(
-        'UPDATE score_tasks SET title = ?, body = ?, assignee = ?, updated_at = ? WHERE id = ?',
+        'UPDATE score_tasks SET title = ?, body = ?, assignee = ?, check_result = ?, updated_at = ? WHERE id = ?',
       )
-      .run(title, body, assignee, now, id)
+      .run(title, body, assignee, Number(req.check ?? row.check_result), now, id)
     if (assignee !== row.assignee) say(w, id, 'assigned', `Given to ${assignee}`, 'you')
     if (!added.length && !removed.length) return
     const drop = sqlite.prepare('DELETE FROM score_task_links WHERE task_id = ? AND depends_on = ?')
@@ -274,127 +232,6 @@ export function patchTask(
     }
     link(w, id, added)
     settle(w, id, added.length ? 'depend' : 'free')
-  })
-}
-
-/** After its links changed: ready or not. Silent, because the state follows from facts shown elsewhere. */
-function settle(w: Write, id: string, move: 'depend' | 'free'): void {
-  const row = needTask(w.sqlite, id)
-  w.touched.add(id)
-  const to = nextState(row.status, move, { open: isOpen(w.sqlite, id), wanted: row.wanted })
-  if (to !== null && to !== row.status)
-    w.sqlite
-      .prepare('UPDATE score_tasks SET status = ?, updated_at = ? WHERE id = ?')
-      .run(to, w.now, id)
-}
-
-export interface MoveFacts {
-  text?: string | undefined
-  /** `you`, an agent, or Score itself (default). */
-  author?: string | undefined
-  /** Only with `begin`: the job and the opening message that do it. */
-  work?: { jobId: string; messageId: string } | undefined
-  /** Only with `finish`: nobody said that it is done, so a person looks first, also at a step of a plan. */
-  unsaid?: boolean | undefined
-}
-
-export function moveTask(
-  sqlite: DatabaseSync,
-  id: string,
-  move: TaskMove,
-  now: string,
-  facts: MoveFacts = {},
-): TaskWrite {
-  const row = needTask(sqlite, id)
-  const to = target(sqlite, row, move, facts.unsaid)
-  if (to === null) throw conflict(refusal(row.status, move), { hermesStatus: row.status })
-  if (STARTS.has(move) && row.assignee === null) throw conflict('Choose who does this task first.')
-  if (move === 'start' && to === row.status && row.wanted)
-    return { task: getTask(sqlite, id, now)!, drafts: [] }
-  return writing(sqlite, now, id, (w) => apply(w, row, move, to, facts))
-}
-
-function target(
-  sqlite: DatabaseSync,
-  row: TaskRow,
-  move: TaskMove,
-  unsaid?: boolean,
-): TaskRow['status'] | null {
-  const facts = { open: isOpen(sqlite, row.id), wanted: row.wanted }
-  const to = nextState(row.status, move, facts)
-  // The next step of a plan waits for this one, not for a person (question 1 of the overview).
-  return move === 'finish' &&
-    to === 'review' &&
-    !unsaid &&
-    row.origin === 'plan' &&
-    childrenOf(sqlite, row.id).some((child) => child.status !== 'archived')
-    ? nextState(to, 'complete', facts)
-    : to
-}
-
-function noteAfter(row: TaskRow, move: TaskMove, text: string | undefined): string | null {
-  const said = text?.trim() ? stored(text, MAX_NOTE) : null
-  if (move === 'block' || move === 'fail' || move === 'finish') return said
-  if (move === 'complete' || move === 'request_review' || move === 'request_changes')
-    return said ?? row.note
-  return ['start', 'unblock', 'begin', 'reopen', 'restart'].includes(move) ? null : row.note
-}
-
-function apply(
-  w: Write,
-  row: TaskRow,
-  move: TaskMove,
-  to: TaskRow['status'],
-  { text, author = 'score', work }: MoveFacts,
-): void {
-  const { sqlite, now } = w
-  if (move === 'begin' && !work) throw new Error('A task begins with its job and opening message')
-  const starts = STARTS.has(move)
-  w.touched.add(row.id)
-  // The job first: the database takes no running task without it.
-  if (work)
-    sqlite
-      .prepare(
-        `UPDATE score_tasks SET job_id = ?, message_id = ?, run_id = NULL, tries = tries + 1, started_at = ? WHERE id = ?`,
-      )
-      .run(work.jobId, work.messageId, now, row.id)
-  sqlite
-    .prepare(
-      `UPDATE score_tasks SET status = ?, wanted = ?, note = ?, answer = NULL, updated_at = ?,
-         completed_at = CASE ?1 WHEN 'done' THEN ?4 WHEN 'archived' THEN completed_at END, began = iif(?, NULL, began) WHERE id = ?`,
-    )
-    // The last flag: a person who starts it makes it theirs.
-    .run(to, Number(starts || (row.wanted && move !== 'reopen')), noteAfter(row, move, text), now, Number(starts && author === 'you'), row.id) // prettier-ignore
-  say(w, row.id, move, text?.trim() ? text : saidOf(row.status, move), author)
-  if (to === 'done') for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'free')
-  // Reopened: whoever still waits to begin waits for it again. One that has begun or ended had its result and stays as it is.
-  if (row.status === 'done' && to !== 'archived')
-    for (const child of childrenOf(sqlite, row.id)) settle(w, child.id, 'depend')
-  // Archived without being done: nothing may wait for it for ever.
-  if (to === 'archived' && row.completed_at === null)
-    for (const child of childrenOf(sqlite, row.id)) {
-      sqlite
-        .prepare('DELETE FROM score_task_links WHERE task_id = ? AND depends_on = ?')
-        .run(child.id, row.id)
-      const lost = child.wanted && (child.status === 'todo' || child.status === 'scheduled')
-      if (lost) apply(w, child, 'block', 'blocked', { text: `T-${row.n} was archived.` })
-      else settle(w, child.id, 'free')
-    }
-}
-
-/** The person skipped its call in "Next up": nobody wants it any more, so no later wake queues it again. */
-export function unwantTask(sqlite: DatabaseSync, id: string, now: string): TaskWrite {
-  const row = needTask(sqlite, id)
-  if (!row.wanted || !['todo', 'ready', 'scheduled'].includes(row.status))
-    return { task: getTask(sqlite, id, now)!, drafts: [] }
-  return writing(sqlite, now, id, (w) => {
-    sqlite
-      .prepare(
-        `UPDATE score_tasks SET wanted = 0, updated_at = ?,
-           status = CASE status WHEN 'ready' THEN 'todo' ELSE status END WHERE id = ?`,
-      )
-      .run(now, id)
-    say(w, id, 'skipped', 'Skipped', 'you')
   })
 }
 
@@ -410,26 +247,5 @@ export function commentTask(
   return writing(sqlite, now, id, (w) => {
     sqlite.prepare('UPDATE score_tasks SET updated_at = ? WHERE id = ?').run(now, id)
     say(w, id, 'comment', text, author)
-  })
-}
-
-/** What the running work says about itself: its run once the turn starts, and the agent's answer (kept until it is quiet). */
-export function noteWork(
-  sqlite: DatabaseSync,
-  id: string,
-  work: { runId?: string; answer?: unknown },
-  now: string,
-): TaskWrite {
-  const row = needTask(sqlite, id)
-  if (row.status !== 'running') throw conflict('This task isn’t being worked on.')
-  return writing(sqlite, now, id, () => {
-    sqlite
-      .prepare('UPDATE score_tasks SET run_id = ?, answer = ?, updated_at = ? WHERE id = ?')
-      .run(
-        work.runId ?? row.run_id,
-        work.answer === undefined ? row.answer : JSON.stringify(work.answer),
-        now,
-        id,
-      )
   })
 }

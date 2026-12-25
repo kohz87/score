@@ -44,9 +44,30 @@ export const needsPassword = (kind: ActionKind, rule: ActionRule): boolean =>
 export const HomeRulesResponseSchema = z.object({
   asOfSeq: z.int().nonnegative(),
   /** Null: there is no main agent, and so no rules. */
-  main: z.object({ agentId: AgentIdSchema, rules: ActionRulesSchema }).nullable(),
+  main: z
+    .object({
+      agentId: AgentIdSchema,
+      rules: ActionRulesSchema,
+      /** RT.U5-6: whose work starts also after mail or the web. `problem`: why the agent can't be ticked. */
+      startAnyway: z
+        .array(
+          z.object({ agentId: AgentIdSchema, on: z.boolean(), problem: z.string().nullable() }),
+        )
+        .default([]),
+    })
+    .nullable(),
 })
 export type HomeRulesResponse = z.infer<typeof HomeRulesResponseSchema>
+
+export const PutStartAnywayRequestSchema = z.strictObject({
+  /** The main agent the page showed. */
+  giver: AgentIdSchema,
+  agentId: AgentIdSchema,
+  on: z.boolean(),
+  /** Only to turn it on. */
+  password: z.string().min(1).max(1024).optional(),
+})
+export type PutStartAnywayRequest = z.infer<typeof PutStartAnywayRequestSchema>
 
 export const PutHomeRuleRequestSchema = z.strictObject({
   /** Whom the page showed. */

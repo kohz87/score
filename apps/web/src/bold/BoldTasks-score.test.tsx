@@ -20,6 +20,7 @@ const finished = () =>
     column: 'in_review',
     hermesStatus: 'review',
     note: 'The report is in the chat.',
+    need: { kind: 'check', why: 'It is done. You wanted to look at the result.', choices: [] },
   })
 const sent = () =>
   posts().map((item) => [item.url, JSON.parse(String(item.init!.body)) as Record<string, unknown>])
@@ -31,9 +32,9 @@ const openFinished = async () => {
   return screen.findByLabelText('Needs you', { selector: 'div' })
 }
 
-test('a finished task stands in Needs you with one line, and Done ends it once', async () => {
+test('a finished task stands in Needs you with one line, and Looks good ends it once', async () => {
   const block = await openFinished()
-  expect(within(column('Needs you')).getByText('Finished: look at it')).toBeTruthy()
+  expect(within(column('Needs you')).getByText('The report is in the chat.')).toBeTruthy()
   expect(card('t1').getAttribute('data-protected')).toBe('flex')
   expect(within(card('t1')).queryByText('In review')).toBeNull()
   expect(block.hasAttribute('data-protected')).toBe(true)
@@ -45,17 +46,19 @@ test('a finished task stands in Needs you with one line, and Done ends it once',
       .getAllByRole('button')
       .map((button) => button.textContent),
   ).toEqual(['Put back in To do'])
-  const done = within(block).getByRole('button', { name: 'Done' })
-  fireEvent.click(done)
-  fireEvent.click(done)
+  const done = within(block).getByRole('button', { name: 'Looks good' })
+  act(() => {
+    done.click()
+    done.click()
+  })
   await waitFor(() =>
     expect(sent()).toEqual([['/api/tasks/t1/actions', { action: 'complete', from: 'in_review' }]]),
   )
 })
 
-test('Ask for changes needs words and sends them once', async () => {
+test('Ask for a change needs words and sends them once', async () => {
   const block = await openFinished()
-  const ask = within(block).getByRole<HTMLButtonElement>('button', { name: 'Ask for changes' })
+  const ask = within(block).getByRole<HTMLButtonElement>('button', { name: 'Ask for a change' })
   expect(ask.disabled).toBe(true)
   fireEvent.change(within(block).getByLabelText(/^What should change/), {
     target: { value: 'Shorter, please' },
@@ -67,7 +70,10 @@ test('Ask for changes needs words and sends them once', async () => {
   })
   await within(block).findByText(/^Sent\./)
   expect(sent()).toEqual([
-    ['/api/tasks/t1/actions', { action: 'request_changes', text: 'Shorter, please' }],
+    [
+      '/api/tasks/t1/actions',
+      { action: 'request_changes', text: 'Shorter, please', from: 'in_review' },
+    ],
   ])
 })
 

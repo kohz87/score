@@ -17,8 +17,9 @@ import {
   open,
   startDialog,
 } from './BoldStartJob-helpers.tsx'
+import { newId } from '../data/ids.ts'
 import { NewTaskDialog } from './BoldTaskEdit.tsx'
-import { canPlanJobs, DIRECT_ONLY, NO_TASKS, taskRefusal } from './direct-only.ts'
+import { canPlanJobs, DIRECT_ONLY, NO_ENGINE, taskNote, taskRefusal } from './direct-only.ts'
 import {
   agents,
   disposeRoomTest,
@@ -58,7 +59,7 @@ test('every engine: steps, planning, tasks and launches follow its capabilities'
   )) {
     expect(isCodingProgram({ runtime })).toBe(true)
     expect(canPlanJobs({ runtime })).toBe(false)
-    expect(taskRefusal({ runtime })).toBe(NO_TASKS)
+    expect(taskRefusal({ runtime })).toBe(NO_ENGINE)
   }
   // A row from before RT.R1b has neither: Hermes.
   expect([refusalFor({}), canPlanJobs({}), taskRefusal({}), isCodingProgram({})]).toEqual([
@@ -112,19 +113,35 @@ describe('a room and a task', () => {
       unmount()
     }
   })
-  test('a task goes to a Score agent, never to an agent whose engine has none, which says so', () => {
+  test('U5-6e: a task goes to an agent on Codex as to any other; one that can’t take it now says why', () => {
+    const set = (id: string, state: 'setting_up' | 'needs_attention') => ({
+      ...as(id, 'codex'),
+      lifecycle: { state, incarnationId: newId(), operationId: null },
+    })
+
     renderInRoom(
       <NewTaskDialog
-        agents={[as('coder', 'codex'), helper, ...agents]}
+        agents={[
+          as('coder', 'codex'),
+          set('fresh', 'setting_up'),
+          set('broken', 'needs_attention'),
+          { ...as('resting', 'codex'), status: 'paused' },
+          helper,
+          ...agents,
+        ]}
         rooms={[room]}
         onClose={vi.fn()}
         onCreated={vi.fn()}
       />,
     )
-    expect(screen.getByLabelText<HTMLSelectElement>('Who does it').value).toBe('helper')
+    expect(screen.getByLabelText<HTMLSelectElement>('Who does it').value).toBe('coder')
     const option = (name: string) => screen.getByRole<HTMLOptionElement>('option', { name })
     expect(option('helper').disabled).toBe(false)
-    expect(option(`coder · ${NO_TASKS}`).disabled).toBe(true)
+    expect(option('coder').disabled).toBe(false)
+    expect(option('fresh · Not ready yet').disabled).toBe(true)
+    expect(option('broken · Has to be set up: see its page').disabled).toBe(true)
+    expect(option('resting · Paused: starts later').disabled).toBe(false)
+    expect(taskNote(helper)).toBe('')
   })
 })
 

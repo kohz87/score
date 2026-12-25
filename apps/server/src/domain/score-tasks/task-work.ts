@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { WorkKind } from '../work/kinds.ts'
 import { workPaused } from '../work/paused.ts'
+import { jobToGoOnIn } from './belongs.ts'
 import { readTaskRow } from './rows.ts'
 import { moveTask, unwantTask } from './store.ts'
 
@@ -9,7 +10,9 @@ export const callOf = (task: { tries: number }): string => String(task.tries + 1
 
 export const isWorking = (sqlite: DatabaseSync, agentId: string): boolean =>
   sqlite
-    .prepare("SELECT 1 FROM score_tasks WHERE status = 'running' AND assignee = ? LIMIT 1")
+    .prepare(
+      "SELECT 1 FROM score_tasks WHERE status = 'running' AND waits = 0 AND assignee = ? LIMIT 1",
+    )
     .get(agentId) !== undefined
 
 const inPausedBrief = (sqlite: DatabaseSync, taskId: string): boolean =>
@@ -35,7 +38,7 @@ export const taskWork: WorkKind = {
       return { dropped: 'This task isn’t ready any more.' }
     if (isPaused(sqlite, startedBy, task.assignee)) return { dropped: 'Paused from Score.' }
     if (isWorking(sqlite, task.assignee)) return { dropped: 'This agent works on another task.' }
-    return { agentId: task.assignee, spendCapUsd: null }
+    return { agentId: task.assignee, spendCapUsd: null, goesOnIn: jobToGoOnIn(sqlite, task) }
   },
   started: (sqlite, { startedBy }, work, now) =>
     moveTask(sqlite, startedBy, 'begin', now, { work }).drafts,

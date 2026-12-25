@@ -185,13 +185,7 @@ test('nothing runs twice, nothing late, each due time is on record, and no work 
         for (const fire of of) expect(fire['outcome'], String(fire['reason'])).not.toBe('waiting')
       }
       for (const task of rows(db, 'SELECT id, status, body, note FROM score_tasks')) {
-        // The end of a plan waits for the person's look.
-        const next = rows(
-          db,
-          'SELECT 1 FROM score_task_links WHERE depends_on = ?',
-          String(task['id']),
-        )
-        expect(task['status']).toBe(next.length ? 'done' : 'review')
+        expect(task['status']).toBe('done')
         // Its own words, and those of no other turn in the same chat.
         expect(task['note']).toBe(`Did ${String(task['body']).slice('Do '.length)}.`)
       }

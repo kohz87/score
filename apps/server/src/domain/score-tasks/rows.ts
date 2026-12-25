@@ -1,16 +1,25 @@
-import { AgentIdSchema, type TaskDetail, type TaskSummary } from '@score/contract'
+import {
+  AgentIdSchema,
+  TaskNeedKindSchema,
+  TaskOutcomeSchema,
+  type TaskDetail,
+  type TaskSummary,
+} from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { mainAgent } from '../main-agent/main.ts'
 import { parseSteps } from '../steps.ts'
 import { projectedTasks, projectTask, taskSummary, taskWithApproval } from '../tasks.ts'
-import { badgeOf, columnOf, SAYS, TASK_STATES } from './states.ts'
+import { badgeOfRow, columnOfRow, needOf } from './needs.ts'
+import { TASK_STATES } from './states.ts'
 
 // Reading the tasks Score keeps, and `project`, which puts a row's picture into `task_projections`.
 
 const SHOWN_LINES = 200
 
+const Flag = z.int().transform((value) => value === 1)
 const TaskRowSchema = z.object({
   id: z.string(),
   n: z.int(),
@@ -22,7 +31,7 @@ const TaskRowSchema = z.object({
   created_by: z.string(),
   /** Where it came from; the table's CHECK holds the words. */
   origin: z.string(),
-  wanted: z.int().transform((value) => value === 1),
+  wanted: Flag,
   job_id: z.string().nullable(),
   message_id: z.string().nullable(),
   run_id: z.string().nullable(),
@@ -34,6 +43,18 @@ const TaskRowSchema = z.object({
   updated_at: z.string(),
   started_at: z.string().nullable(),
   completed_at: z.string().nullable(),
+  /** Why it waits for the person's Start. */
+  asks_start: z.enum(['outside', 'rule', 'chain', 'origin']).nullable(),
+  began: z.enum(['schedule', 'outside']).nullable(),
+  outcome: TaskOutcomeSchema.nullable(),
+  need: TaskNeedKindSchema.exclude(['start']).nullable(),
+  choices: z.string().nullable(),
+  check_result: Flag,
+  result_new: Flag,
+  asks_giver: Flag,
+  waits: Flag,
+  depth: z.int(),
+  root: z.string().nullable(),
 })
 export type TaskRow = z.infer<typeof TaskRowSchema>
 
@@ -62,7 +83,7 @@ export const nextReady = (sqlite: DatabaseSync, without: Iterable<string>): stri
          SELECT id, created_at, n, row_number() OVER (PARTITION BY assignee, room_id ORDER BY created_at, n) AS place
          FROM score_tasks t WHERE status = 'ready' AND assignee IS NOT NULL
            AND id NOT IN (SELECT value FROM json_each(?))
-           AND assignee NOT IN (SELECT assignee FROM score_tasks WHERE status = 'running' AND assignee IS NOT NULL)
+           AND assignee NOT IN (SELECT assignee FROM score_tasks WHERE status = 'running' AND waits = 0 AND assignee IS NOT NULL)
            AND NOT EXISTS (SELECT 1 FROM brief_tasks b JOIN briefs r ON r.id = b.brief_id
              WHERE b.task_id = t.id AND r.paused_at IS NOT NULL)
        ) WHERE place = 1 ORDER BY created_at, n`,
@@ -72,6 +93,15 @@ export const nextReady = (sqlite: DatabaseSync, without: Iterable<string>): stri
 export const runningIds = (sqlite: DatabaseSync): string[] =>
   sqlite
     .prepare("SELECT id FROM score_tasks WHERE status = 'running' ORDER BY n")
+    .all()
+    .map((row) => String(row['id']))
+/** Those that need the person and whose picture is from before 0158: it doesn't say why. */
+export const oldPictures = (sqlite: DatabaseSync): string[] =>
+  sqlite
+    .prepare(
+      `SELECT t.id FROM score_tasks t JOIN task_projections p ON p.id = t.id
+       WHERE (t.status IN ('review', 'blocked') OR t.asks_start IS NOT NULL) AND json_type(p.detail, '$.need') IS NULL ORDER BY t.n`,
+    )
     .all()
     .map((row) => String(row['id']))
 export const runningTasks = (sqlite: DatabaseSync): TaskRow[] =>
@@ -126,21 +156,6 @@ function activityOf(sqlite: DatabaseSync, id: string): TaskDetail['activity'] {
     .map((line) => ({ at: line.at, agentId: agentIdOf(line.author), text: line.text }))
 }
 
-/** What the person asked to have changed since the task's work last began; null: nothing, or they said no words. */
-export function changesAsked(sqlite: DatabaseSync, id: string): string | null {
-  const row = sqlite
-    .prepare(
-      `SELECT kind, author, text FROM score_task_activity WHERE task_id = ?
-         AND kind IN ('begin', 'request_changes', 'reopen', 'restart') ORDER BY n DESC LIMIT 1`,
-    )
-    .get(id)
-  return row?.['kind'] === 'request_changes' &&
-    row['author'] === 'you' &&
-    row['text'] !== SAYS.request_changes
-    ? String(row['text'])
-    : null
-}
-
 /** How long the last try took, or has taken so far; the wait for a person afterwards isn't work. */
 function elapsedOf(sqlite: DatabaseSync, row: TaskRow, now: string): number | null {
   if (row.started_at === null) return null
@@ -149,12 +164,20 @@ function elapsedOf(sqlite: DatabaseSync, row: TaskRow, now: string): number | nu
     .parse(
       sqlite
         .prepare(
-          "SELECT max(at) AS at FROM score_task_activity WHERE task_id = ? AND kind IN ('finish', 'fail')",
+          "SELECT max(at) AS at FROM score_task_activity WHERE task_id = ? AND kind IN ('finish', 'fail', 'stop')",
         )
         .get(row.id),
     )
   const end = row.status === 'running' ? now : (at ?? row.updated_at)
   return Math.max(0, Math.floor((Date.parse(end) - Date.parse(row.started_at)) / 1000))
+}
+
+/** The chat where an agent made a task that waits for the person's Start; Home shows its own under the reply that gave it. */
+function askedIn(sqlite: DatabaseSync, id: string): { askedIn?: string } {
+  const room = sqlite
+    .prepare('SELECT room_id AS room FROM passed_tasks WHERE task_id = ? AND job_id IS NOT ?')
+    .get(id, mainAgent(sqlite)?.jobId ?? null)?.['room']
+  return typeof room === 'string' ? { askedIn: room } : {}
 }
 
 function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
@@ -164,13 +187,13 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
     id: row.id,
     key: `T-${row.n}`,
     title: row.title,
-    column: columnOf(row.status),
+    column: columnOfRow(row),
     hermesStatus: row.status,
     assignee: row.assignee,
     reviewer: null,
     roomId: row.room_id,
-    badge: badgeOf(
-      row.status,
+    badge: badgeOfRow(
+      row,
       parents.filter((parent) => parent.open === 1).map((parent) => `T-${parent.n}`),
     ),
     progress:
@@ -181,6 +204,12 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
     note: row.note,
     updatedAt: row.updated_at,
     by: 'score',
+    jobId: row.job_id,
+    outcome: row.outcome,
+    need: needOf(row),
+    ...(row.asks_start === null ? {} : askedIn(sqlite, row.id)),
+    resultNew: row.result_new,
+    check: row.check_result,
     body: row.body,
     createdBy: row.created_by,
     steps,
@@ -225,7 +254,7 @@ export function listTasks(
   return projectedTasks(sqlite, Date.parse(now), ids)
     .filter(
       (task) =>
-        (!filter.needsYou || task.column === 'needs_you') &&
+        (!filter.needsYou || task.column === 'needs_you' || Boolean(task.need)) &&
         (!filter.column || task.column === filter.column),
     )
     .map(taskSummary)

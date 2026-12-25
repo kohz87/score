@@ -17,7 +17,11 @@ beforeEach(() => {
 afterEach(() => w.close())
 
 const [finish, block] = TASK_END_TOOLS
-const call = (agentId: string, tool = finish!, args: object = { result: 'Ready.' }) =>
+const call = (
+  agentId: string,
+  tool = finish!,
+  args: object = { result: 'Ready.', outcome: 'done' },
+) =>
   tool.run({ agentId, via: 'mcp' }, args, {
     ...{ db: w.db, ingest: w.ingest, access },
   } as unknown as HandlerDeps) as Promise<unknown>
@@ -35,7 +39,7 @@ test('the agent of the task ends it, and nobody else', async () => {
   expect(await call('builder')).toEqual({ ok: true })
   expect(w.task(id)).toMatchObject({
     status: 'running',
-    answer: '{"kind":"finish","text":"Ready."}',
+    answer: '{"kind":"finish","text":"Ready.","outcome":"done"}',
   })
   // The teammate it hands on to works in the same job, but it isn't their task.
   w.handOff(turn!, 'reviewer')
@@ -44,7 +48,7 @@ test('the agent of the task ends it, and nobody else', async () => {
   await expect(call('reviewer')).rejects.toMatchObject(refused)
   w.end(second!)
   await w.wake()
-  expect(w.task(id)).toMatchObject({ status: 'review', note: 'Ready.' })
+  expect(w.task(id)).toMatchObject({ status: 'done', note: 'Ready.' })
   await expect(call('builder')).rejects.toMatchObject(refused)
 })
 

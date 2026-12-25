@@ -1,13 +1,12 @@
-import type { TaskDetail, TaskSummary } from '@score/contract'
-import { useEffect, useId, useRef, useState } from 'react'
+import type { AgentSummary, TaskDetail, TaskSummary } from '@score/contract'
 import { Link } from 'react-router'
 import { useApprovalDecision, approvalOutcome } from '../routes/chat/ApprovalCard.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
-import { isFinished, moveTo, taskMoves } from './bold-tasks-model.ts'
+import { taskMoves } from './bold-tasks-model.ts'
 import { blockedTask, taskBlockedReason } from './room/task-queries.ts'
-import type { TaskMover } from './use-task-mover.ts'
+import { TaskNeed } from './TaskNeed.tsx'
 import { useTaskPost } from './use-task-post.ts'
 
 function TaskApproval({ detail }: { detail: TaskDetail }) {
@@ -68,100 +67,32 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
   )
 }
 
-/** The agent says it is finished: the person looks at it and either ends it or says what should change. */
-function TaskFinished({
-  task,
-  mover,
-  words,
-}: {
-  task: TaskSummary
-  mover: TaskMover
-  words: boolean
-}) {
-  const field = useRef<HTMLTextAreaElement>(null)
-  // The person dropped its card on Doing: after the sheet, which takes the focus as it opens.
-  useEffect(() => {
-    if (!words) return
-    const timer = setTimeout(() => field.current?.focus())
-    return () => clearTimeout(timer)
-  }, [words])
-  const id = useId()
-  const [text, setText] = useState('')
-  const changes = useTaskPost(task.id, 'request_changes')
-  const done = mover.stateOf(task)
-  const still = done.busy !== null || done.sent !== null || changes.busy || changes.sent
-  const error = done.error ?? changes.error
-  return (
-    <>
-      <p>{task.note?.trim() || 'Its agent says it is finished.'}</p>
-      <label htmlFor={id} className="bold-tb-kicker">
-        What should change, if anything
-      </label>
-      <textarea
-        ref={field}
-        id={id}
-        className="bold-tb-field bold-tb-changes"
-        rows={2}
-        maxLength={2000}
-        value={text}
-        disabled={still}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <span className="bold-tb-actions">
-        <button
-          type="button"
-          className="btn sm"
-          disabled={still}
-          onClick={() => mover.choose(task, moveTo(task, 'done')!)}
-        >
-          {done.busy ? 'Sending…' : 'Done'}
-        </button>
-        <button
-          type="button"
-          className="btn sm ghost"
-          disabled={still || !text.trim()}
-          onClick={() => void changes.run(text)}
-        >
-          {changes.busy ? 'Sending…' : 'Ask for changes'}
-        </button>
-      </span>
-      {changes.sent && <span role="status">Sent. Its agent goes on with it when it is free.</span>}
-      {error && (
-        <span className="bold-request-error" role="alert">
-          {error}
-        </span>
-      )}
-    </>
-  )
-}
-
 export function NeedsBlock({
   task,
   detail,
   chat,
-  mover,
+  agents,
   words = false,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
   /** The task's own chat (`taskChat`); none for a task of nobody in no room. */
   chat: string | null
-  mover: TaskMover
-  /** The person is to say what should change. */
+  agents: AgentSummary[]
+  /** The person is to write: an answer, or what should change. */
   words?: boolean
 }) {
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
   const blocked = blockedTask(task)
-  const finished = isFinished(task)
-  if (!blocked && !approval && !finished) return null
+  if (!blocked && !approval && !task.need) return null
   return (
     <div className="bold-tb-needs-block" data-protected="flex" aria-label="Needs you">
       <span className="bold-tb-kicker">Needs you</span>
       {approval ? (
         <TaskApproval detail={detail!} />
-      ) : finished ? (
-        <TaskFinished task={task} mover={mover} words={words} />
+      ) : task.need ? (
+        <TaskNeed {...{ task, agents, words }} />
       ) : (
         <>
           <p>{taskBlockedReason(task)}</p>

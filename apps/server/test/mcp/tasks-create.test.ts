@@ -12,8 +12,8 @@ import { storeAgent, storeProfile } from '../engines/engines-helpers.ts'
 import { engineTakesWork } from '../engines/own-work-helpers.ts'
 import { exchangeHarness } from '../domain/exchange-harness.ts'
 
-// R5-6d: `tasks.create` never starts work outside the agent's own lead: a task starts by itself only for a member of the
-// group chat whose open job its maker is leading, from a turn of that job.
+// R5-6d, as RT.U5-6 changed it: a task for an agent starts by itself only from a turn that Score knows to be work the person
+// began (`may-start.ts` has the other reasons to ask); it is done in that chat only by somebody who is in it.
 
 const AGENTS = ['lead', 'builder', 'reviewer', 'designer']
 const HOUR = 60 * 60 * 1000
@@ -135,7 +135,7 @@ test('RT.CC-1: a task made in work that no person began says so, until a person 
   }
 })
 
-test('R5-6d: anything else waits for the person, and nobody else’s chat gets it', async () => {
+test('R5-6d: from no known turn it waits for the person, and nobody else’s chat gets it', async () => {
   let started = 0
   await fc.assert(
     fc.asyncProperty(
@@ -145,7 +145,12 @@ test('R5-6d: anything else waits for the person, and nobody else’s chat gets i
       fc.option(fc.constantFrom('lead', 'builder', 'reviewer', 'outsider'), { nil: undefined }),
       fc.constantFrom('engine', 'engine', 'helper', 'mcp', 'mcp of two turns'),
       async (maker, asked, state, assignee, how) => {
-        for (const table of ['score_task_activity', 'score_task_links', 'score_tasks'])
+        for (const table of [
+          'passed_tasks',
+          'score_task_activity',
+          'score_task_links',
+          'score_tasks',
+        ])
           h.db.sqlite.exec(`DELETE FROM ${table}`)
         h.db.sqlite.exec("UPDATE message_runs SET state = 'completed' WHERE state = 'active'")
         const roomId = asked === 'dm-lead' && maker !== 'lead' ? 'small' : asked
@@ -162,15 +167,10 @@ test('R5-6d: anything else waits for the person, and nobody else’s chat gets i
             : how === 'mcp of two turns' && roomId === null
               ? { id: 'small', members: members.small }
               : null
-        const leads =
-          maker === 'lead' &&
-          place !== null &&
-          place.id !== 'dm-lead' &&
-          (how === 'mcp of two turns' || ['open', 'working', 'waiting_on_you'].includes(state))
         const inPlace = place !== null && assignee !== undefined && place.members.includes(assignee)
         expect(made.created_by).toBe(maker)
         // A helper over MCP can't be told from its agent; from the engine it has no chat at all.
-        if (how !== 'helper') expect(made.wanted).toBe(leads && inPlace)
+        if (how !== 'helper') expect(made.wanted).toBe(place !== null && assignee !== undefined)
         else expect([made.wanted, made.room_id]).toEqual([false, null])
         if (made.room_id !== null) expect(made.room_id).toBe(place?.id)
         if (!inPlace && assignee !== undefined) expect(made.room_id).toBeNull()

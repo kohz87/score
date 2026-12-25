@@ -44,6 +44,11 @@ export type HomeSent = z.infer<typeof HomeSentSchema>
 export const HomeResponseSchema = z.object({
   asOfSeq: z.int().nonnegative(),
   main: MainAgentSchema.nullable(),
+  /** RT.U5-6: the main agent's chat holds words from outside, and since when. Null: it is clean. */
+  outside: z
+    .object({ source: z.enum(['strangers', 'web']), at: z.iso.datetime() })
+    .nullable()
+    .optional(),
   /** The agents that can be the main agent: those that Score itself runs. */
   candidates: z.array(AgentIdSchema),
   /** Of the main agent's chat, oldest first; the newest 200. */

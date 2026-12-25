@@ -13,7 +13,10 @@ const RowSchema = z.object({
   room_id: z.string().nullable(),
   job_id: z.string().nullable(),
   mine: z.number(),
-  what: z.enum(['approval', 'question', 'pause', 'code', 'gate', 'stopped', 'blocked', 'done']),
+  what: z.enum([
+    ...(['approval', 'question', 'pause', 'code', 'gate', 'stopped'] as const),
+    ...(['start', 'blocked', 'review', 'done'] as const),
+  ]),
   title: z.string().nullable(),
 })
 export type WaitingRow = z.infer<typeof RowSchema>
@@ -54,7 +57,14 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
   UNION ALL
   SELECT id, status || ':' || id || ':' || coalesce(completed_at, revision), assignee, status,
     CASE status WHEN 'done' THEN title END, room_id, NULL, 0
-  FROM score_tasks WHERE status IN ('blocked', 'done') AND updated_at >= ?1`
+  FROM score_tasks WHERE updated_at >= ?1 AND asks_giver = 0 AND status IN ('blocked', 'done')
+  UNION ALL
+  -- Before 0158 every finished task stood in review: those are no question, and an update must not ring for all of them.
+  SELECT id, 'review:' || id || ':' || coalesce(completed_at, revision), assignee, 'review', NULL, room_id, NULL, 0
+  FROM score_tasks WHERE updated_at >= ?1 AND asks_giver = 0 AND status = 'review' AND need IS NOT NULL
+  UNION ALL
+  SELECT id, 'start:' || id, assignee, 'start', NULL, room_id, NULL, 0
+  FROM score_tasks WHERE updated_at >= ?1 AND asks_start IS NOT NULL AND status IN ('todo', 'scheduled')`
 
 const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   approval: (who) => `${who} waits for your approval`,
@@ -63,6 +73,8 @@ const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   code: () => 'Code waits for your approval',
   gate: () => 'A workflow waits for your approval',
   stopped: () => 'A workflow is paused and waits for you',
+  start: (who) => `A task for ${who} waits for your Start`,
+  review: (who) => `${who} has a result for you to look at`,
   blocked: (who) => `A task of ${who} waits for you`,
   done: (who) => `${who} is done with a task`,
 }

@@ -9,6 +9,7 @@ import {
   isScoreApproval,
 } from '../../routes/chat/score-approval-model.ts'
 import { agentDisplayName, agentNameColor } from '../bold-agents.ts'
+import { RequestTask } from './RequestTask.tsx'
 
 /** What the card of one waiting request holds, whole: who asks, the command, and the answers the server offers. */
 export function ApprovalRequest({
@@ -79,7 +80,7 @@ export function ApprovalRequest({
               {agent && <AgentGlyph agent={agent} size="xs" decorative mood="needs" />}
               <b>{name} needs you</b>
               <span>· {approvalKind(current)}</span>
-              {job && <span className="bold-request-job">{job.title}</span>}
+              <RequestTask approval={current} job={job} />
             </div>
           }
         />
@@ -106,7 +107,7 @@ export function ApprovalRequest({
             <span>· {current.title}</span>
           </>
         )}
-        {job && <span className="bold-request-job">{job.title}</span>}
+        <RequestTask approval={current} job={job} />
       </div>
       {current.command && (
         <code

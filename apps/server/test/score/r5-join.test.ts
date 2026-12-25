@@ -54,7 +54,7 @@ const task = ({ db, clock }: World, over: object = {}) =>
       createTask(
         sqlite,
         {
-          ...{ title: 'Task', body: 'Do work-9', assignee: 'builder', wanted: true },
+          ...{ title: 'Task', body: 'Do work-109', assignee: 'builder', wanted: true },
           ...{ createdBy: 'you', origin: 'person', ...over },
         },
         iso(clock.now),
@@ -82,8 +82,8 @@ test('in a group chat with nobody there, the second job and the next task start 
   await at.tick()
   await rest(w.db, at)
   expect([outcomes(w, one), outcomes(w, two)]).toEqual([['started'], ['started']])
-  expect(readTaskRow(w.db.sqlite, first)).toMatchObject({ status: 'done', note: 'Did work-9.' })
-  expect(readTaskRow(w.db.sqlite, next)).toMatchObject({ status: 'review' })
+  expect(readTaskRow(w.db.sqlite, first)).toMatchObject({ status: 'done', note: 'Did work-109.' })
+  expect(readTaskRow(w.db.sqlite, next)).toMatchObject({ status: 'done' })
   expect(openings(w.db)).toHaveLength(4)
   expect(at.errors).toEqual([])
 })
@@ -95,7 +95,7 @@ test('ordinary talk in a Direct chat ends no task that waits there', async () =>
   const id = task(w)
   const at = await serve(w.disk, w.clock)
   await rest(w.db, at)
-  expect(readTaskRow(w.db.sqlite, id)).toMatchObject({ status: 'review', note: 'Did work-9.' })
+  expect(readTaskRow(w.db.sqlite, id)).toMatchObject({ status: 'done', note: 'Did work-109.' })
   expect(rows(w.db, "SELECT output FROM runs WHERE profile = 'builder'")).toHaveLength(2)
 })
 
@@ -166,7 +166,7 @@ test('while Score holds all work nothing starts by itself; once it is over, what
   w.clock.hold = null
   at.work.wake()
   await rest(w.db, at)
-  expect(readTaskRow(w.db.sqlite, id)).toMatchObject({ status: 'review' })
+  expect(readTaskRow(w.db.sqlite, id)).toMatchObject({ status: 'done' })
 })
 
 test('after a shutdown began, no wake, no event and no tick starts anything', async () => {

@@ -89,7 +89,7 @@ test('over HTTP: the person alone, with the password where it is needed, and it 
   expect((await rules()).main).toBeNull()
   expect(await put({ kind: 'read', rule: 'ask' })).toBe('conflict')
   await joined.api<HomeResponse>('PUT', '/api/home/main', { agentId: 'helper' })
-  expect((await rules()).main).toEqual({ agentId: 'helper', rules: DEFAULT_ACTION_RULES })
+  expect((await rules()).main).toMatchObject({ agentId: 'helper', rules: DEFAULT_ACTION_RULES })
   expect(await put({ kind: 'send', rule: 'do' })).toBe('password_needed')
   expect(await put({ kind: 'send', rule: 'do', password: PASSWORD })).toBe('password_not_set')
   await withPassword(joined)

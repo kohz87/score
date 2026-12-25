@@ -2,6 +2,7 @@ import type { ApprovalChoice } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
+import { meetRules } from '../../domain/connector-sign-in/outside-files.ts'
 import { closeApproval } from '../../domain/approval-runs.ts'
 import { readApprovalRow } from '../../domain/approval-store.ts'
 import { insertScoreApproval, mutate } from '../../domain/approval-writes.ts'
@@ -355,6 +356,8 @@ export function createGate(deps: GateDeps): Gate {
         if (now.decision.do !== 'run') throw new Error(REFUSED.pending)
         return now.digest!
       })
+      // Before they are read, as with every other file.
+      db.tx((sqlite) => meetRules(sqlite, jobId, place.folder))
       return allow({ call: RULES_CALL, place, digest, requestId, runId, agentId })
     },
     answered({ approvalId, runId, requestId, choice }) {

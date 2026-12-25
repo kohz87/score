@@ -75,9 +75,9 @@ export type TaskActionRequest = z.infer<typeof TaskActionRequestSchema>
 export type HermesTaskAction = Exclude<TaskActionRequest['action'], TaskOwnAction>
 /** Refuses what Hermes' board has no word for. */
 export function hermesTaskAction(action: TaskActionRequest['action']): HermesTaskAction {
-  if (action === 'reopen' || action === 'restart' || action === 'stop')
+  if ((TASK_OWN_ACTIONS as readonly string[]).includes(action))
     throw new HttpError(409, 'conflict', 'Hermes keeps this task, and its board can’t do that.')
-  return action
+  return action as HermesTaskAction
 }
 
 const InputTextSchema = z.string().refine((value) => !value.includes('\0'))
@@ -91,6 +91,8 @@ export const CreateTaskSchema = z
     roomId: z.string().min(1).optional(),
     dependsOn: z.array(z.string().min(1).max(256)).max(100).optional(),
     steps: z.array(StepTextSchema.max(2000)).max(100).optional(),
+    /** Only for a task Score keeps. */
+    check: z.boolean().optional(),
   })
   .strict()
 export const PatchTaskSchema = z
@@ -103,6 +105,7 @@ export const PatchTaskSchema = z
       .array(TaskStepSchema.extend({ text: StepTextSchema.max(2000) }))
       .max(100)
       .optional(),
+    check: z.boolean().optional(),
   })
   .strict()
   .refine((value) => Object.keys(value).length > 0)

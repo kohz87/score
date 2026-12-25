@@ -11,6 +11,7 @@ import {
   taskChat,
 } from './bold-tasks-model.ts'
 import { useTaskDetail } from './room/task-queries.ts'
+import { TaskResult } from './BoldTaskResult.tsx'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
 import { NeedsBlock } from './BoldTasksNeeds.tsx'
@@ -42,13 +43,16 @@ function CommentBox({ task, agent }: { task: TaskSummary; agent: AgentSummary | 
           value={text}
           maxLength={2000}
           disabled={post.busy}
-          placeholder="Say what to change or check"
+          placeholder="Something to know"
           onChange={(event) => setText(event.target.value)}
         />
         <button type="submit" className="btn sm ghost" disabled={post.busy || !text.trim()}>
           Comment
         </button>
       </span>
+      {task.by === 'score' && (
+        <span className="bold-tb-empty">A comment alone starts nothing.</span>
+      )}
       {post.sent && !post.error && <span role="status">Sent</span>}
       {post.error && (
         <span className="bold-request-error" role="alert">
@@ -130,6 +134,9 @@ export function TaskPanel({
           </span>
         </>
       )}
+      {task.by === 'score' && task.column === 'done' && (
+        <TaskResult task={task} agents={lookup.agents} chat={chat} />
+      )}
       <dl className="bold-tb-facts">
         <dt>Room</dt>
         <dd>
@@ -171,7 +178,7 @@ export function TaskPanel({
           <span style={{ width: `${percent}%` }} />
         </span>
       )}
-      <NeedsBlock task={task} detail={detail} chat={chat} mover={mover} words={words} />
+      <NeedsBlock {...{ task, detail, chat, words }} agents={lookup.agents} />
       <TaskMoves task={task} mover={mover} />
       <section className="bold-tb-section" aria-label="Steps">
         <h3>Steps</h3>

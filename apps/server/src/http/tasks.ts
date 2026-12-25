@@ -9,6 +9,7 @@ import {
   TaskColumnSchema,
   TaskCreateRequestSchema,
   TaskPatchRequestSchema,
+  TaskSettingsSchema,
   type TaskColumn,
   type TaskSummary,
 } from '@score/contract'
@@ -18,6 +19,7 @@ import {
   taskWithApproval,
   taskSummary,
 } from '../domain/tasks.ts'
+import { checksByDefault, setChecksByDefault } from '../domain/score-tasks/check-default.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { withRunLinks } from '../domain/legacy-links.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -101,6 +103,15 @@ export function registerTaskRoutes(
     for (const task of read.data) columns[task.column].push(task)
     return { asOfSeq: read.asOfSeq, columns, ...(unreadable ? { unreadable } : {}) }
   })
+  if (db) {
+    const settings = () => ({ check: db.read(checksByDefault) })
+    app.get('/api/settings/tasks', async () => settings())
+    app.put('/api/settings/tasks', { preHandler: [humanGuard(app.pairing)] }, async (request) => {
+      const { check } = TaskSettingsSchema.parse(request.body)
+      db.tx((sqlite) => setChecksByDefault(sqlite, check))
+      return settings()
+    })
+  }
   app.get('/api/tasks/:taskId', async (request) => {
     const { taskId } = ParamsSchema.parse(request.params)
     const task = await port.getTask(taskId)

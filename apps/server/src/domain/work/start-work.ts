@@ -6,6 +6,7 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { roomMembers } from '../exchanges/actions.ts'
+import { reopenJob } from '../exchanges/job-life.ts'
 import { createJob, updateJob } from '../exchanges/store.ts'
 import { defaultJobId } from '../job-sessions.ts'
 import { reserveMessageRun } from '../message-runs.ts'
@@ -21,9 +22,10 @@ import {
 } from './kinds.ts'
 
 // Starting work (RT.R5-2): this text, in that chat, for that agent. A group chat gets a job of its own for it. In a Direct
-// chat a schedule or a task goes on in its one thread, so the agent remembers the last time; that thread also holds the
-// person's talk, so such work is known by its opening message (`message_runs.chain_id` of its turns), never by the job. A
-// trigger's call is a job of its own there too (RT.U3-16): its text comes from outside and stays apart from that talk.
+// chat a schedule goes on in its one thread, so the agent remembers the last time; that thread also holds the person's talk, so
+// such work is known by its opening message (`message_runs.chain_id` of its turns), never by the job. A trigger's call is a job of
+// its own there too (RT.U3-16): its text comes from outside and stays apart from that talk. So is a task (RT.U5-6): it has the
+// person's words and what it waits for, and nothing of the talk, so words from outside that the talk has read don't reach it.
 
 export interface WorkCall extends WorkRef, WorkTerms {
   kind: WorkKindName
@@ -125,9 +127,9 @@ export function startWork(
   const room = workRoom(sqlite, roomId)
   const agentId = call.agentId ?? room.lead_agent_id
   const job =
-    room.role === 'direct' && call.kind !== 'trigger'
+    room.role === 'direct' && call.kind === 'schedule'
       ? directThread(sqlite, roomId)
-      : ownJob(sqlite, call, now)
+      : (sameJob(sqlite, call, now) ?? ownJob(sqlite, call, now))
   const drafts = [...job.drafts]
   const messageId = randomUUID()
   drafts.push(
@@ -186,6 +188,21 @@ function directThread(sqlite: DatabaseSync, roomId: string) {
   const id = defaultJobId(sqlite, roomId)
   if (id === null) throw new Error('A chat without its own thread.')
   return { id, drafts: [] as DomainEventDraft[] }
+}
+
+/** The job of the last try, open again. Its marks for words from outside are still on it, as those words are still in it. */
+function sameJob(sqlite: DatabaseSync, { goesOnIn, roomId }: WorkCall, now: string) {
+  if (goesOnIn == null) return null
+  const job = sqlite
+    .prepare(
+      `SELECT state FROM jobs WHERE id = ? AND room_id = ? AND is_default = 0 AND deleted_at IS NULL`,
+    )
+    .get(goesOnIn, roomId)
+  if (!job) return null
+  return {
+    id: goesOnIn,
+    drafts: job['state'] === 'closed' ? reopenJob(sqlite, goesOnIn, now) : [],
+  }
 }
 
 function ownJob(sqlite: DatabaseSync, call: WorkCall, now: string) {

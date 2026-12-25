@@ -8,6 +8,7 @@ import { DotsIcon, moveInMenu, useMenu } from '../room/menu-primitives.tsx'
 import { timeAgo } from '../../routes/knowledge/knowledge-paths.ts'
 import { useClock } from '../../data/use-clock.ts'
 import { useChooseMain } from './use-choose-main.ts'
+import { useNewChat } from './use-new-chat.ts'
 
 /** What it does by itself, for a wide head and for a phone's. */
 function lookWords(looking: HomeLooking | null, now: number): [string, string] {
@@ -36,7 +37,10 @@ export function HomeHead({
   const menuId = useId()
   useMenuPlacement(root, open)
   const close = useMenu(open, setOpen, root, trigger)
-  const { choose, busy, error } = useChooseMain()
+  const { choose, ...choosing } = useChooseMain()
+  const fresh = useNewChat()
+  const busy = choosing.busy || fresh.busy
+  const error = choosing.error ?? fresh.error
   const pick = (agentId: string | null) => {
     close()
     void choose(agentId)
@@ -80,6 +84,17 @@ export function HomeHead({
             data-protected="flex"
             onKeyDown={moveInMenu}
           >
+            <button
+              type="button"
+              role="menuitem"
+              className="mi"
+              onClick={() => {
+                close()
+                void fresh.begin()
+              }}
+            >
+              New chat
+            </button>
             {others.map((other) => (
               <button
                 key={other.id}

@@ -92,7 +92,7 @@ export const noTasks = (
     422,
     'unsupported',
     facts.joinsRooms(agentId)
-      ? `${facts.engineName(agentId)} agents can only take room work for now, not tasks.`
+      ? `${facts.engineName(agentId)} agents can’t take tasks in this version of Score.`
       : DIRECT_ONLY([agentId], 'take tasks'),
   )
 
@@ -329,6 +329,12 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
             422,
             'unsupported',
             'This task is kept by Hermes, so only a Hermes agent can do it. Make a new task for this agent.',
+          )
+        if (req.check !== undefined)
+          throw new HttpError(
+            409,
+            'conflict',
+            'Hermes keeps this task, and its board can’t do that.',
           )
         return guarded.patchTask(id, req)
       }

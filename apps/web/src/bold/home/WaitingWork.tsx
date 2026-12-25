@@ -31,7 +31,8 @@ export function WaitingWork({
   onStarted: () => void
 }) {
   const ids = useId()
-  const [open, setOpen] = useState(false)
+  // What asks for a Start shows its whole text at once; what the person put back they know.
+  const [open, setOpen] = useState(task.need?.kind === 'start')
   // The version whose text the person last had before them.
   const [read, setRead] = useState<string | null>(null)
   const { start, busy, error } = useStartWork(task, say, () => setOpen(true))
@@ -70,9 +71,11 @@ export function WaitingWork({
       </p>
       {held && (
         <p className="bold-home-quiet">
-          {byRule
-            ? 'Your rules say to ask you before work is given out.'
-            : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
+          {task.need
+            ? task.need.why
+            : byRule
+              ? 'Your rules say to ask you before work is given out.'
+              : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
         </p>
       )}
       {open && (

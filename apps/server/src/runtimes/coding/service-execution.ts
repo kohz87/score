@@ -1,3 +1,4 @@
+import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
@@ -138,6 +139,10 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         stopCause(entry.stopBeforeStart),
         stopped(entry.stopBeforeStart),
       ))
+    if (job)
+      this.deps.db.tx((sqlite) =>
+        programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id }),
+      )
     let settingsPath: string | null = null
     const settings = driver.settingsFile?.(this.denyPaths(), this.denyFiles())
     if (settings) {

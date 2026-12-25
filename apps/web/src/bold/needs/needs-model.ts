@@ -1,7 +1,7 @@
 import type { AgentQuestion, Approval, CodeAsk, Exchange, Job, TaskSummary } from '@score/contract'
 import { questionNeedsYou } from '../../data/question-queries.ts'
 import { approvalNeedsYou, needsYou, reportBackWaiting } from '../room/room-model.ts'
-import { blockedTask } from '../room/task-queries.ts'
+import { needsPerson } from '../room/task-queries.ts'
 import { runJob, type AskingRun } from './needs-runs.ts'
 
 /** The home of an item that names no chat while there is no team room. */
@@ -111,8 +111,8 @@ export function needsSections(input: NeedsInput): {
       .flatMap((ref) => (ref.kind === 'task' ? [ref.taskId] : [])),
   )
   for (const task of input.tasks) {
-    if (!blockedTask(task) || (task.hermesStatus !== 'blocked' && approving.has(task.id))) continue
-    const bucket = bucketOf(home(task.roomId ? [task.roomId] : []))
+    if (!needsPerson(task) || (task.hermesStatus !== 'blocked' && approving.has(task.id))) continue
+    const bucket = bucketOf(home([task.askedIn, task.roomId].flatMap((id) => (id ? [id] : []))))
     if (put(bucket, `task:${task.id}`)) bucket.tasks.push(task)
   }
 

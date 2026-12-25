@@ -47,7 +47,7 @@ export function useStartWork(
     // The same press sent again after a lost answer is the same one for the server.
     if (key.current.seen !== seen) key.current = { seen, id: newId() }
     try {
-      await taskAction(task.id, 'start', undefined, key.current.id, 'planned', seen)
+      await taskAction(task.id, 'start', undefined, key.current.id, task.column, seen)
       setBegun(task.updatedAt)
       return true
     } catch (failure) {

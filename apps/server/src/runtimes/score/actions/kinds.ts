@@ -13,7 +13,10 @@ const own = (kinds: readonly Kind[], names: string): [string, readonly Kind[]][]
 /** Every one of Score's own tools; one that is missing is `unknown`, and a test finds it. */
 const OWN: ReadonlyMap<string, readonly Kind[]> = new Map([
   // Its own turn: what it says, asks, remembers of itself or has its helpers do. A helper's calls are judged like its own.
-  ...own([], 'ask_person delegate load_skill recall tasks.finish tasks.block'),
+  ...own(
+    [],
+    'ask_person delegate load_skill recall tasks.finish tasks.block tasks.answer tasks.ask_start',
+  ),
   ...own([], 'score_approve score_send_back score_reply score_extend score_stop_exchange'),
   ...own([], 'orch.note orch.finish orch.receipt orch.check orch.vote orch.requestApproval'),
   ...own([], 'orch.ask orch.cancel'),

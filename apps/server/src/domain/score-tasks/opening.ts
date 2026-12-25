@@ -1,4 +1,5 @@
 import { modelName } from '../../runtimes/score/tools/names.ts'
+import { TOLD_LINE } from './last-line.ts'
 
 /** How a task's agent says that it is done, or that it can't go on (`tools.ts`). */
 export const FINISH = 'tasks.finish'
@@ -15,6 +16,12 @@ export interface Opening {
   before: readonly { key: string; title: string; note: string | null }[]
   /** What the person wants changed about the work it handed in last. */
   changes?: string | null | undefined
+  /** The answer to the question it asked last. */
+  answer?: { question: string | null; text: string; by: string } | null | undefined
+  /** What was written on the task since it last began, or ever when this begins in a context of its own. */
+  comments?: readonly { by: string; text: string }[] | undefined
+  /** What came of it before, for an agent that didn't do that itself. */
+  earlier?: string | null | undefined
   /** The agent has the two tools in its turn. */
   tools: boolean
 }
@@ -28,12 +35,13 @@ export const quoted = (text: string): string =>
     .map((line) => `> ${line}`)
     .join('\n')
 
-const TOLD = ` When it is done, call ${modelName(FINISH)} with a short result. If you can’t go on, call ${modelName(BLOCK)} and say what you need.`
+const TOLD = ` When your work ends, call ${modelName(FINISH)} with the result and how it went: done, partly or couldnt. If you need an answer before you can go on, call ${modelName(BLOCK)} with your question. Without one of the two nobody knows how it went, and the person has to look.`
 /** Whether an opening told the agent to end the task with the two tools. */
 export const toldTools = (opening: string): boolean => opening.endsWith(TOLD)
 
 /** What the agent is told when it starts a task (RT.R5-5). */
-export function openingText({ key, title, body, before, changes, tools }: Opening): string {
+export function openingText(opening: Opening): string {
+  const { key, title, body, before, changes, tools, answer, comments = [], earlier } = opening
   const notes = before.flatMap(({ key: other, title: name, note }) =>
     note?.trim() ? [quoted(`${other}, ${name}:\n${note}`)] : [],
   )
@@ -46,9 +54,27 @@ export function openingText({ key, title, body, before, changes, tools }: Openin
           ...notes,
         ]
       : []),
-    ...(changes?.trim()
-      ? [`You have worked on this before. What should change now:\n\n${changes}`]
+    ...(earlier?.trim()
+      ? [`Somebody worked on this before. What came of it:\n${quoted(earlier)}`]
       : []),
-    tools ? `This is task ${key}.${TOLD}` : `This is task ${key}. Answer with the result.`,
+    ...comments.map(({ by, text }) =>
+      by === 'you'
+        ? `The person wrote on the task:\n\n${text}`
+        : `${by} wrote on the task:\n${quoted(text)}`,
+    ),
+    ...(changes?.trim()
+      ? [
+          `${earlier ? 'What' : 'You have worked on this before. What'} should change now:\n\n${changes}`,
+        ]
+      : []),
+    ...(answer
+      ? [
+          ...(answer.question ? [`You asked:\n${quoted(answer.question)}`] : []),
+          answer.by === 'you'
+            ? `The person answers:\n\n${answer.text}`
+            : `${answer.by}, who gave you this task, answers:\n\n${answer.text}`,
+        ]
+      : []),
+    tools ? `This is task ${key}.${TOLD}` : `This is task ${key}.${TOLD_LINE}`,
   ].join('\n\n')
 }

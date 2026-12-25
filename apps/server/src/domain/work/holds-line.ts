@@ -23,9 +23,10 @@ const BROKE_OFF = `(COALESCE((SELECT t.state = 'failed' OR COALESCE(r.status != 
 /**
  * An SQL condition: the job (`j`) is open and keeps the next one of its chat waiting. Only a call gives way: when its last turn
  * failed, was interrupted or stopped, or an exchange of it is paused (a spending cap, a turn that failed), and nothing of it
- * runs, is queued or asks. An approval needs no look of its own: its turn is active for as long as it waits.
+ * runs, is queued or asks. A task that waits for work it gave out gives way as well (RT.U5-6): that work may need this chat. An approval needs no look of its own: its turn is active for as long as it waits.
  */
 export const HOLDS_LINE_SQL = `(j.is_default = 0 AND j.deleted_at IS NULL AND j.state IN ('open', 'working', 'waiting_on_you')
+  AND NOT EXISTS (SELECT 1 FROM score_tasks k WHERE k.job_id = j.id AND k.status = 'running' AND k.waits = 1)
   AND NOT (${FROM_TRIGGER_SQL} AND j.recipe_ref IS NULL
     AND NOT EXISTS (SELECT 1 FROM message_runs t WHERE t.job_id = j.id AND t.state IN ('pending', 'active'))
     AND NOT EXISTS (SELECT 1 FROM agent_questions q WHERE q.job_id = j.id AND q.status = 'pending')

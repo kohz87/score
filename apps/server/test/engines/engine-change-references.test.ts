@@ -177,6 +177,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
     args_preview: 'history only',
     args_digest: 'no agent',
   },
+  start_anyway: { agent_id: 'moves along' }, // bound to its rights, the engine among them: after a change it counts no more
   subagent_agents: { profile: 'hermes only' },
   subagent_sessions: { profile: 'hermes only' },
   subagents: { profile: 'hermes only' },
@@ -245,9 +246,9 @@ const NONE =
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_tags
   mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility orc_checks
-  orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
-  request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media outside_words task_rooms team_paused_briefs team_paused_tasks
+  orc_generations orc_global orc_inquiries orc_votes outside_files outside_rules passkeys plan_start_runs price_versions program_folders
+  refused_gives remote_sessions request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
+  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media outside_words task_openings task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state telegram_asked telegram_bot telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)

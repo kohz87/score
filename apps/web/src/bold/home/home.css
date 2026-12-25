@@ -350,3 +350,48 @@
     flex-basis: 0;
   }
 }
+
+/* RT.U5-6: this chat holds words from outside, and a new one doesn't. */
+[data-ui='bold'] .bold-home-outside {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  margin: var(--s2) var(--s4) 0;
+  padding: var(--s2) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-home-outside > span:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .bold-home-outside .btn {
+    min-height: 44px;
+  }
+}
+
+/* Beside each other: above the chat every line of it is missing below. */
+@media (max-width: 600px) {
+  [data-ui='bold'] .bold-home-outside {
+    flex-wrap: nowrap;
+    margin: var(--s1) var(--s3) 0;
+    padding: var(--s1) var(--s2) var(--s1) var(--s3);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+
+  [data-ui='bold'] .bold-home-outside > span:first-child {
+    flex-basis: 0;
+  }
+
+  [data-ui='bold'] .bold-home-outside .btn {
+    flex: none;
+  }
+}
