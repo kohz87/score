@@ -61,7 +61,15 @@ export function registerPriceRoutes(
     const id = providerId(request)
     const items = store.personPrices(id)
     const pictures = items.map(({ model }) => model).filter((m) => store.takesPictures(id, m))
-    return PersonPricesResponseSchema.parse({ items, ...(pictures.length ? { pictures } : {}) })
+    const contextTokens = items.flatMap(({ model }) => {
+      const tokens = store.typedWindow(id, model)
+      return tokens === null ? [] : [{ model, tokens }]
+    })
+    return PersonPricesResponseSchema.parse({
+      items,
+      ...(pictures.length ? { pictures } : {}),
+      ...(contextTokens.length ? { contextTokens } : {}),
+    })
   })
   app.put('/api/model-providers/:id/prices', { ...mutation, onRequest }, async (request, reply) => {
     const id = providerId(request)

@@ -1,11 +1,13 @@
-import { ApprovalChoiceSchema } from '@score/contract'
+import { ApprovalChoiceSchema, isPhone, ListAnswerSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { requestIdempotency } from './idempotency.ts'
 import { humanGuard } from '../auth/human.ts'
+import type { SecurityPassword } from '../auth/security-password.ts'
 import { HttpError } from '../errors.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { decideApproval, type DecideApprovalDeps } from '../domain/approval-decision.ts'
+import { sessionKey } from './session.ts'
 import { ApprovalRowSchema, approvalView, readApprovalRow } from '../domain/approval-store.ts'
 
 const CursorSchema = z.tuple([z.iso.datetime(), z.string().min(1)])
@@ -18,11 +20,25 @@ const QuerySchema = z.object({
     .regex(/^[A-Za-z0-9_-]+$/)
     .optional(),
 })
-const DecisionSchema = z.object({
-  choice: ApprovalChoiceSchema,
-  note: z.string().max(500).optional(),
-})
-export function registerApprovalRoutes(app: FastifyInstance, deps: DecideApprovalDeps): void {
+const DecisionSchema = z
+  .object({
+    choice: ApprovalChoiceSchema,
+    note: z.string().max(500).optional(),
+    ...ListAnswerSchema.shape,
+    /** With `remember`, as for a tool that runs without asking. */
+    password: z.string().min(1).max(1024).optional(),
+  })
+  .refine(({ remember, password }) => !remember || password !== undefined, { path: ['password'] })
+const holdsPassword = (body: unknown) =>
+  typeof body === 'object' && body !== null && Object.hasOwn(body, 'password')
+
+export function registerApprovalRoutes(
+  app: FastifyInstance,
+  deps: DecideApprovalDeps & {
+    /** Left out: nothing can be answered for good. */
+    security?: (() => Pick<SecurityPassword, 'verify'> | undefined) | undefined
+  },
+): void {
   const { db, disabled, clock = Date.now } = deps
   app.get('/api/approvals', async (request) => {
     const query = QuerySchema.parse(request.query)
@@ -81,7 +97,7 @@ export function registerApprovalRoutes(app: FastifyInstance, deps: DecideApprova
     if (!found) throw new HttpError(404, 'not_found', 'Couldn’t find that approval.')
     return found
   })
-  const receipts = requestIdempotency(db, clock)
+  const receipts = requestIdempotency(db, clock, undefined, { secretBody: holdsPassword })
   app.post(
     '/api/approvals/:approvalId/decision',
     { preHandler: [humanGuard(app.pairing), receipts.preHandler], onSend: receipts.onSend },
@@ -92,8 +108,15 @@ export function registerApprovalRoutes(app: FastifyInstance, deps: DecideApprova
       const body = DecisionSchema.safeParse(request.body)
       if (!body.success)
         throw new HttpError(400, 'validation_error', 'That isn’t a valid decision.')
-      const { choice, note } = body.data
-      const result = await decideApproval(deps, { approvalId, choice, note })
+      const { choice, note, password, ...list } = body.data
+      if (list.remember) {
+        if (isPhone(request.headers['user-agent']))
+          throw new HttpError(403, 'forbidden', 'What counts for good is answered at a computer.')
+        const security = deps.security?.()
+        if (!security) throw new HttpError(501, 'unsupported', 'This can’t be kept here.')
+        await security.verify(password, sessionKey(request.headers.cookie))
+      }
+      const result = await decideApproval(deps, { approvalId, choice, note, list })
       return reply.code(202).send(result)
     },
   )

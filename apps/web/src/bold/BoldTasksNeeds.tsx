@@ -1,6 +1,7 @@
 import type { AgentSummary, TaskDetail, TaskSummary } from '@score/contract'
 import { Link } from 'react-router'
 import { useApprovalDecision, approvalOutcome } from '../routes/chat/ApprovalCard.tsx'
+import { ScoreApprovalCard } from '../routes/chat/ApprovalPlace.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
@@ -17,6 +18,16 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
     approval ?? undefined,
   )
   if (!approval) return null
+  // This card brings its own `data-protected`.
+  if (approval.list)
+    return (
+      <ScoreApprovalCard
+        approval={approval}
+        answering={{ posted, busy, error, decide }}
+        agentName={approval.agentId}
+        className="chat-approval"
+      />
+    )
   const current = posted && approval.delivery === 'none' ? posted : approval
   const owner = agents.find((agent) => agent.id === current.agentId)
   const outcome = approvalOutcome(current)

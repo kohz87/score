@@ -9,6 +9,7 @@ import {
 import type { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { listView } from './approval-list-view.ts'
 import { actionableHistoryId } from './ownership.ts'
 import { kanbanAttemptsEnabled } from './kanban-attempts.ts'
 import { taskOfRun } from './score-tasks/belongs.ts'
@@ -304,6 +305,7 @@ export function approvalView(
   const target = row.linked_to ? readApprovalRow(sqlite, row.linked_to) : undefined
   // A task Score keeps waits in Needs you while a card of its work is open (RT.R5-5).
   const ask = row.origin === 'score-agent' ? askOf(sqlite, row.id) : null
+  const list = row.origin === 'score-agent' ? listView(sqlite, row.id) : undefined
   const scoreTask = row.run_id && !row.kanban_task_id ? taskOfRun(sqlite, row.run_id) : null
   return ApprovalSchema.parse({
     id: row.id,
@@ -324,6 +326,7 @@ export function approvalView(
     // As it was asked, never the agent's settings of now.
     ...(row.place ? { sandbox: row.place, grant: row.grant_text || null } : {}),
     ...(ask ? { program: { name: ask.program, words: ask.words, hides: ask.hides } } : {}),
+    ...(list ? { list } : {}),
     ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,
     expiresAt: row.expires_at,

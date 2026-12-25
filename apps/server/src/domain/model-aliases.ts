@@ -26,3 +26,14 @@ export async function resolveAlias(
   if (found && !found.editable) throw new HttpError(409, 'conflict', CUSTOM_ALIAS_REASON)
   return found ? { model: found.model, provider: found.provider } : null
 }
+
+/** The model as typed, or what an alias of the agent stands for. */
+export async function modelFor(
+  port: Pick<EnginePort, 'readModelSettings'>,
+  agentId: string,
+  typed: string,
+): Promise<{ model: string; provider?: string }> {
+  const alias = await resolveAlias(port, agentId, typed)
+  if (!alias) return { model: typed }
+  return { model: alias.model, ...(alias.provider ? { provider: alias.provider } : {}) }
+}

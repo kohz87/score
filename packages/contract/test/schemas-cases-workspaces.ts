@@ -24,6 +24,19 @@ export const workspaceCases = [
   ],
   ['WorkspaceBaseRequestSchema', { base: '/work' }, { base: ' ' }],
   ['WorkspaceIdSchema', 'w1', ''],
+  [
+    'OutsideFolderSchema',
+    {
+      ...{ folder: '/work/feed', more: 0, working: false, seen: 'a1' },
+      files: [{ path: 'mail.txt', source: 'strangers', at: '2026-01-01', how: 'written' }],
+    },
+    {
+      ...{ folder: '/work/feed', more: 0, working: false, seen: 'a1' },
+      files: [{ path: 'mail.txt', source: 'person', at: '2026-01-01', how: 'written' }],
+    },
+  ],
+  ['OutsideFoldersSchema', { folders: [] }, { folders: [{ folder: '/work/feed' }] }],
+  ['ClearFolderRequestSchema', { folder: '/work/feed', seen: 'a1' }, { folder: '/work/feed' }],
   ['WorkspaceNameSchema', 'feed', ' '],
   ['WorkspaceInfoSchema', { root: '/w', available: true, reason: null }, { root: '/w' }],
   [

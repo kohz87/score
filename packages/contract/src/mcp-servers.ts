@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AnsweredQuestionSchema } from './approval-lists.ts'
 import { ConnectorProgramSchema } from './connector-program.ts'
 import { ConnectorSignInSchema } from './connector-sign-in.ts'
 import { McpServerIdSchema } from './mcp-server-id.ts'
@@ -56,6 +57,8 @@ export const McpServerSchema = z.object({
   /** The agents that may use it. */
   agentIds: z.array(AgentIdSchema),
   tools: z.array(McpToolSchema),
+  /** What its server asks and the person answered for good. Left out by an older server. */
+  answered: z.array(AnsweredQuestionSchema).optional(),
   /** Null: it takes no sign-in in the browser, as far as Score knows. Left out by an older server. */
   signIn: ConnectorSignInSchema.optional(),
   /** Left out: it has an address. */

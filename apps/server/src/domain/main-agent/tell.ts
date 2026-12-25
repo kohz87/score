@@ -4,6 +4,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { meetStrangers, type StrangerWords } from '../connector-sign-in/strangers.ts'
 import { reserveMessageRun } from '../message-runs-turns.ts'
+import { namesFor } from '../not-in-room.ts'
 import { joinsRooms } from '../room-agents.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
 import { wasRemoved } from '../score-tasks/ending.ts'
@@ -161,7 +162,7 @@ export function tellGiver(sqlite: DatabaseSync, from: Chain, now: string): Domai
         ...(outside === null ? [] : [outside]),
         FOOT,
       ].join('\n\n'),
-      agents: [first.agentId],
+      agents: namesFor(sqlite, first.agentId),
       retryNonce: `told:${news.map(({ taskId, line }) => `${taskId}:${line}`).join(',')}`,
     },
     now,

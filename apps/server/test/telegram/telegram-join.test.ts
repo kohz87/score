@@ -327,3 +327,21 @@ test('/stop with a name stops that agent; without one it says where work goes on
   telegram.write(ME, '/stop @helper')
   await said(joined, ({ text }) => text === 'Stopped what ran in #both for The helper.')
 }, 40_000)
+
+test('S6-2: from the phone too, an agent that isn’t in the room gets no turn, and the phone is told', async () => {
+  const { joined } = await ready()
+  await addAgent(joined, 'second')
+  const { id } = await joined.api<{ id: string }>('POST', '/api/rooms', {
+    ...{ name: 'small', leadAgentId: 'helper', members: ['helper'] },
+  })
+  await joined.api('PUT', ROOT, { roomId: id })
+  const asked = there(joined).write(ME, '@second look at this')
+  const told = await said(joined, ({ text }) => text.includes('isn’t in this room'))
+  expect(told.text).toContain('You can add them in Score.')
+  const message = await became(joined, asked)
+  expect(partsOf(message)).toMatchObject([
+    { kind: 'text', text: '@second look at this' },
+    { kind: 'notice', code: 'not_in_room', add: { agentId: 'second', state: 'open' } },
+  ])
+  expect(rowsOf(joined, "SELECT 1 FROM message_runs WHERE agent_id = 'second'")).toEqual([])
+})

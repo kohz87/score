@@ -146,6 +146,39 @@
   html[data-look='custom'] ul.score-approval-why[data-protected] > li {
     display: list-item !important;
   }
+  /* RT.R3-31: the list of a connector's calls: every line, its tick and what the server asks are there, whole. */
+  html[data-look='custom'] .score-approval-list[data-protected] {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+  html[data-look='custom'] .score-approval-list[data-protected] > li {
+    display: flex !important;
+    flex-direction: column !important;
+    font-size: 14px !important;
+    color: inherit !important;
+  }
+  html[data-look='custom'] .score-list-tick > input[data-protected] {
+    width: 18px !important;
+    height: 18px !important;
+    appearance: auto !important;
+  }
+  html[data-look='custom']
+    :is(
+      .score-list-words,
+      .score-list-what,
+      .score-list-who,
+      .score-list-when,
+      .score-list-argument,
+      .score-list-call,
+      .score-list-said,
+      .score-list-good
+    )[data-protected] {
+    max-height: none !important;
+    overflow: visible !important;
+    font-size: 14px !important;
+    color: inherit !important;
+  }
   /* The same trusted pair as the needs-you card, where the question stands in a message or beside a screen, and
      for taking an agent's desktop over. */
   html[data-look='custom']

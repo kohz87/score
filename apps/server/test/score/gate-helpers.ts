@@ -1,9 +1,15 @@
-import type { ApprovalChoice } from '@score/contract'
+import type { ApprovalChoice, ListAnswer } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../src/db/index.ts'
 import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
-import { actionable, approvalDraft, readApprovalRow } from '../../src/domain/approval-store.ts'
+import { pressList } from '../../src/domain/approval-lists.ts'
+import {
+  actionable,
+  approvalDraft,
+  approvalView,
+  readApprovalRow,
+} from '../../src/domain/approval-store.ts'
 import { writeBaseline } from '../../src/domain/team-rules.ts'
 import { getScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { enginePort, type ScoreEngine } from '../../src/engines/registry.ts'
@@ -124,7 +130,11 @@ export function gateOn(
     ask(run, 'shell', { command }, { step, ...(signal ? { signal } : {}) })
 
   /** The person answers, as the route does it; false when the card takes no answer. */
-  const decide = async (approvalId: string, choice: ApprovalChoice): Promise<boolean> => {
+  const decide = async (
+    approvalId: string,
+    choice: ApprovalChoice,
+    list: ListAnswer = {},
+  ): Promise<boolean> => {
     let taken = false
     await ingest.submit({
       source: 'test',
@@ -132,6 +142,7 @@ export function gateOn(
       apply({ sqlite, now }) {
         const row = readApprovalRow(sqlite, approvalId)!
         if (!actionable(sqlite, row, { now: clock.now() })) return []
+        pressList(sqlite, approvalView(sqlite, row, { now: clock.now() }), choice, list)
         taken = true
         sqlite
           .prepare(
@@ -147,10 +158,10 @@ export function gateOn(
   const cards = () =>
     rows(db, "SELECT * FROM approvals WHERE origin = 'score-agent' ORDER BY rowid")
   /** The person answers the newest card, and the answer is delivered. */
-  const answer = async (choice: ApprovalChoice) => {
+  const answer = async (choice: ApprovalChoice, list: ListAnswer = {}) => {
     await tick()
     const card = cards().at(-1)
-    const taken = card !== undefined && (await decide(String(card['id']), choice))
+    const taken = card !== undefined && (await decide(String(card['id']), choice, list))
     await outbox.runOnce()
     await tick()
     return taken

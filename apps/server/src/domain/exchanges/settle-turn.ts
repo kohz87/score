@@ -4,6 +4,7 @@ import { ExchangeActionSchema, type ExchangeAction, type MessagePart } from '@sc
 import { z } from 'zod'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import type { MessageRun } from '../message-runs.ts'
+import { mentionedOutsiders } from '../not-in-room.ts'
 import { parseMessage } from '../parse.ts'
 import { actionGroup, redactSettledActions, roomMembers, stageAction, turnById } from './actions.ts'
 import { parseScoreAction } from './action-block.ts'
@@ -242,6 +243,15 @@ export function settleExchangeTurn(
         text: `Mention, not a hand-off: ${mentioned.map((id) => `@${id}`).join(', ')} wasn't asked to do anything.`,
       })
   }
+  // Somebody outside the room, whatever else the turn did.
+  notices.push(
+    ...mentionedOutsiders(
+      sqlite,
+      mapping.room_id,
+      parseMessage(reply, mapping.agents).mentions.filter((id) => id !== me),
+      jobId,
+    ),
+  )
   // 4. What the person wrote during the last turn of the work: no other turn would read it.
   drafts.push(...unread())
   drafts.push(...updateJob(sqlite, jobId, { state: jobState(sqlite, jobId, mapping.turn_id) }, now))

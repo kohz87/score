@@ -2,6 +2,7 @@ import type { AgentSummary, Approval, ApprovalChoice, Job } from '@score/contrac
 import { useEffect, useId, useRef, useState, type MouseEvent } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { whereToAnswer } from '../../routes/chat/ApprovalCard.tsx'
+import type { ListPress } from '../../routes/chat/approval-list-model.ts'
 import { ScoreApprovalParts } from '../../routes/chat/ApprovalPlace.tsx'
 import {
   approvalKind,
@@ -24,7 +25,7 @@ export function ApprovalRequest({
   agents: AgentSummary[]
   /** Why the last answer didn't arrive. */
   error: string | null
-  onAnswer: (choice: ApprovalChoice, event?: { detail: number }) => void
+  onAnswer: (choice: ApprovalChoice, event?: { detail: number }, list?: ListPress) => void
 }) {
   const [more, setMore] = useState(false)
   const moreButton = useRef<HTMLButtonElement>(null)
@@ -74,7 +75,7 @@ export function ApprovalRequest({
           agentName={name}
           busy={false}
           error={error}
-          decide={(choice) => onAnswer(choice, { detail: presses.current })}
+          decide={(choice, list) => onAnswer(choice, { detail: presses.current }, list)}
           head={
             <div className="bold-request-head">
               {agent && <AgentGlyph agent={agent} size="xs" decorative mood="needs" />}

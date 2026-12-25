@@ -20,7 +20,7 @@ test('a coding agent stands in Reports with its tokens, at API prices and never 
       const access = { permission: 'read-only', acknowledgeReads: true }
       const made = { id, name: id, runtime: 'codex', model, style, ...access }
       expect(await api(page, 'coding-agents', made)).toMatchObject({ id })
-      const room = await openRoom(page, 'gauge')
+      const room = await openRoom(page, 'gauge', id)
       await say(room, `@${id} look around`)
       await expect(
         from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' }),

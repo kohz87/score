@@ -216,7 +216,10 @@ test('a request holds the bytes of a picture, or says that it is gone', () => {
     ...{ tools: [], maxOutputTokens: 100, effort: null, replay: null },
     signal: new AbortController().signal,
   } as unknown as ModelRequest
-  const adapter: Parameters<typeof toCallOptions>[1] = { efforts: [], options: () => ({}) }
+  const adapter: Parameters<typeof toCallOptions>[1] = {
+    kind: 'openai-compatible',
+    options: () => ({}),
+  }
   const prompt = (read: Parameters<typeof toCallOptions>[3]) =>
     toCallOptions(request, adapter, 'p', read).prompt.at(-1)
   expect(prompt((id) => (id === 'm0' ? { bytes: png, contentType: 'image/png' } : null))).toEqual({

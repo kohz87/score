@@ -48,7 +48,6 @@ export function anthropic(connection: Connection): KindAdapter {
     doneLine: false,
     model: (id, fetch) =>
       createAnthropic({ baseURL: baseUrl, apiKey: key, name: 'anthropic.messages', fetch })(id),
-    efforts: ['low', 'medium', 'high', 'xhigh', 'max'],
     // By default the package asks for arguments piece by piece, not checked by the vendor. Score only takes whole ones.
     options: (effort) => ({
       anthropic: { toolStreaming: false, ...(effort !== null && { effort }) },

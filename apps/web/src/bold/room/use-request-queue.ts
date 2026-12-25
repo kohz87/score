@@ -2,6 +2,7 @@ import type { Approval, ApprovalChoice } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { sendAnswer, useAnswers } from '../../routes/chat/approval-answers.ts'
+import { shownCalls, type ListPress } from '../../routes/chat/approval-list-model.ts'
 import { afterAnswer, moved, queueOf } from './approval-queue.ts'
 import { useFollows, useSettled } from './use-settled.ts'
 
@@ -52,10 +53,10 @@ export function useRequestQueue(waiting: readonly Approval[]) {
 
   const follows = useFollows(confirming ? 'all' : queue?.current.id)
 
-  const send = (approval: Approval, choice: ApprovalChoice) => {
+  const send = (approval: Approval, choice: ApprovalChoice, list?: ListPress) => {
     const wasCard = queue?.current.id === approval.id
     if (wasCard) setStepped(afterAnswer(waiting, approval.id))
-    void sendAnswer(client, approval.id, approval, choice).then((sent) => {
+    void sendAnswer(client, approval.id, approval, choice, list).then((sent) => {
       // It didn't arrive: the card comes back with the reason, also when the person had stepped on.
       if (!sent && wasCard) setStepped(approval.id)
     })
@@ -75,10 +76,15 @@ export function useRequestQueue(waiting: readonly Approval[]) {
     allowBatch: (event: { detail: number }) => {
       if (!settled(event)) return
       setAsked(null)
-      for (const approval of batch) send(approval, 'once')
+      for (const approval of batch) send(approval, 'once', shownCalls(approval))
     },
-    answer: (approval: Approval, choice: ApprovalChoice, event?: { detail: number }) => {
-      if (settled(event)) send(approval, choice)
+    answer: (
+      approval: Approval,
+      choice: ApprovalChoice,
+      event?: { detail: number },
+      list?: ListPress,
+    ) => {
+      if (settled(event)) send(approval, choice, list)
     },
     step: (id: string) => {
       setAsked(null)

@@ -88,6 +88,12 @@ export const TaskGaveOutSchema = z.object({
 })
 export type TaskGaveOut = z.infer<typeof TaskGaveOutSchema>
 
+/** The kinds of the word on a task's card; the last three only of a task Score keeps. */
+export const TASK_BADGES = [
+  ...(['changes_requested', 'starts_after', 'blocked', 'needs_you', 'triage'] as const),
+  ...(['stopped', 'waits_for_work', 'asks_giver'] as const),
+] as const
+
 /** Of a `TaskSummary`, only of a task Score keeps. */
 export const TASK_NEED_FIELDS = {
   /** The job its work is done in, once it has begun. */

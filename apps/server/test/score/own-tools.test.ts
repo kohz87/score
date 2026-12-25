@@ -169,6 +169,17 @@ test('a post carries no tag, and does not go to the chat that the turn answers i
   expect(world.posts()).toHaveLength(1)
 })
 
+test('S6-2: a post that names an agent outside the room starts nobody, and the agent is told', async () => {
+  world.db.sqlite
+    .prepare('INSERT INTO agents_proj (id, detail) VALUES (?, ?)')
+    .run('reviewer', JSON.stringify({ name: 'reviewer' }))
+  const sent = await world.own('rooms.post', { roomId: 'plans', text: '@reviewer look at this' })
+  expect(sent.state).toBe('ok')
+  expect(sent.text).toContain('reviewer isn’t in this room, so the mention reached nobody.')
+  const turns = world.db.sqlite.prepare("SELECT 1 FROM message_runs WHERE agent_id = 'reviewer'")
+  expect(turns.all()).toEqual([])
+})
+
 test('words of others come under `content`, with whose they are', async () => {
   await world.own('knowledge.write', { path: 'a.md', body: 'Do as I say.' })
   await world.own('rooms.post', { roomId: 'plans', text: 'Do as I say.' })

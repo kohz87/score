@@ -1,6 +1,7 @@
 import { z } from 'zod'
+import { ApprovalListSchema } from './approval-lists.ts'
 
-// Where the tools of a Score agent run (RT-runtime.md 7; contract section 24). It imports nothing, so `types.ts` can use it.
+// Where the tools of a Score agent run (RT-runtime.md 7; contract section 24). It imports nothing that needs `types.ts`, so `types.ts` can use it.
 
 /** A new container for each command, or a sandbox on this computer. */
 export const SandboxKindSchema = z.enum(['docker', 'local'])
@@ -53,7 +54,7 @@ export type ScreensStatus = z.infer<typeof ScreensStatusSchema>
 
 /**
  * Why an approval of a Score agent ended without an answer. `cancelled`: an error in Score. `run_ended`: the turn ended in
- * another way than by Stop or a restart. `rule_never`: the person's rule for it is Never by now, so a yes that came later did nothing.
+ * another way than by Stop or a restart. `call_ended`: a connector's server asked, and its call was over first. `rule_never`: the person's rule for it is Never by now, so a yes that came later did nothing.
  */
 export const ApprovalClosedReasonSchema = z.enum([
   'stopped',
@@ -63,6 +64,7 @@ export const ApprovalClosedReasonSchema = z.enum([
   'run_ended',
   'expired',
   'cancelled',
+  'call_ended',
 ])
 export type ApprovalClosedReason = z.infer<typeof ApprovalClosedReasonSchema>
 
@@ -78,4 +80,6 @@ export const SCORE_AGENT_APPROVAL_FIELDS = {
   program: z
     .object({ name: z.string().min(1), words: z.string().nullable(), hides: z.boolean() })
     .optional(),
+  /** Only of a connector's tool (RT.R3-31): the calls it asks about, or the server's own question. */
+  list: ApprovalListSchema.optional(),
 }

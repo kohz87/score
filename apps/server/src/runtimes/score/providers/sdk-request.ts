@@ -6,6 +6,7 @@ import type {
 import { redactKeys } from '../../../redact-keys.ts'
 import { modelName } from '../tools/names.ts'
 import { ModelError, type ModelPart, type ModelRequest } from '../types.ts'
+import { effortsOf } from './efforts.ts'
 import type { KindAdapter } from './kind.ts'
 import { belongsTo, stepsOf, type ReplyItem } from './sdk-replay.ts'
 
@@ -23,7 +24,7 @@ type Results = Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content
  */
 export function toCallOptions(
   req: Omit<ModelRequest, 'signal'>,
-  adapter: Pick<KindAdapter, 'efforts' | 'options'>,
+  adapter: Pick<KindAdapter, 'kind' | 'options'>,
   providerId: string,
   readPicture: ReadPicture = () => null,
 ): LanguageModelV4CallOptions {
@@ -49,7 +50,12 @@ export function toCallOptions(
     prompt.push({ role, content: assistantOf(parts, replayed.get(message)) })
   }
   if (asked.size > 0) throw new ModelError('bad_request')
-  const known = req.effort !== null && adapter.efforts.includes(req.effort)
+  // A level this model doesn't take is not sent: its vendor would refuse the request.
+  // `none` is no level but the wish for no thinking: OpenAI's adapter then doesn't ask for the thoughts either.
+  const known =
+    req.effort !== null &&
+    (effortsOf(adapter.kind, req.model).includes(req.effort) ||
+      (req.effort === 'none' && adapter.kind === 'openai'))
   return {
     prompt,
     maxOutputTokens: req.maxOutputTokens,

@@ -10,6 +10,7 @@ import { reopenJob } from '../exchanges/job-life.ts'
 import { createJob, updateJob } from '../exchanges/store.ts'
 import { defaultJobId } from '../job-sessions.ts'
 import { reserveMessageRun } from '../message-runs.ts'
+import { namesFor } from '../not-in-room.ts'
 import { turnRefusal } from '../room-agents.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
 import { storeMessage } from '../rooms.ts'
@@ -173,7 +174,7 @@ export function startWork(
         chainId: messageId,
         hop: 0,
         input: call.opening,
-        agents: [agentId],
+        agents: namesFor(sqlite, agentId),
         // Named on the turn, so the chat's own choice of model neither wins nor changes (`modelForTurn`).
         ...(call.model ? { model: call.model.model } : {}),
         ...(call.model?.provider ? { provider: call.model.provider } : {}),

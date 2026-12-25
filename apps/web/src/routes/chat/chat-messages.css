@@ -64,6 +64,9 @@
   max-width: 100%;
   overflow-wrap: anywhere;
 }
+.chat-not-in-room {
+  margin: 0;
+}
 .chat-tools {
   background: var(--chat-soft);
   color: var(--chat-secondary);

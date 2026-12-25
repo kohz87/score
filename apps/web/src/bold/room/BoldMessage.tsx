@@ -260,13 +260,15 @@ export function BoldMessage({
     } catch (failure) {
       setRetry('idle')
       setRetryError(
-        failure instanceof ApiError && failure.status === 409
-          ? another
-            ? 'This reply can’t be tried again right now.'
-            : 'This reply can’t be retried right now.'
-          : another
-            ? 'Couldn’t ask for another reply. Try again.'
-            : 'Couldn’t retry. Try again.',
+        failure instanceof ApiError && failure.code === 'not_in_room'
+          ? failure.message
+          : failure instanceof ApiError && failure.status === 409
+            ? another
+              ? 'This reply can’t be tried again right now.'
+              : 'This reply can’t be retried right now.'
+            : another
+              ? 'Couldn’t ask for another reply. Try again.'
+              : 'Couldn’t retry. Try again.',
       )
     }
   }

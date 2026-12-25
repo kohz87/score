@@ -55,7 +55,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'questions', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'questions',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
   onMentions(db, roomId)
 })

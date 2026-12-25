@@ -1,5 +1,6 @@
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
+import { programEfforts } from '../../engines/program.ts'
 import { infoOf } from './outcome-info.ts'
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -276,11 +277,13 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
       }
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
+      const effort = entry.effort ?? agent.effort
       const args = driver.buildArgs({
         workspace: checked.real,
         permission: agent.permission,
         model,
-        effort: entry.effort ?? agent.effort,
+        // A level that was set for another model may be one this model doesn't take.
+        effort: programEfforts(agent.runtime, model).find((level) => level === effort) ?? null,
         sessionId: resume,
         settingsPath: frozenPolicy?.policy.settings?.path ?? settingsPath,
         denyPaths: this.denyPaths(),

@@ -25,14 +25,25 @@ export const approvalKind = ({ title, sandbox }: Pick<Approval, 'title' | 'sandb
   (sandbox?.kind && BROWSERS[sandbox.kind]) ?? KINDS[title] ?? title
 
 /**
+ * The last line of a card with a list, when words from outside had reached the work: what asks may have been told to. Said as it
+ * was when it asked; what came later can't have asked for it.
+ */
+export const OUTSIDE_READ =
+  'Words from mail, the web or other people had reached this work when it asked.'
+
+/**
  * Every reason, one per line of the list. The server sends its title, then `… Warnings: one; two. …`; what doesn't look
  * like that stays whole, so no word of it is lost.
  */
 export function approvalReasons({ title, description }: Pick<Approval, 'title' | 'description'>) {
   const [first = '', ...rest] = description.split('\n')
-  const text = rest.length > 0 && first === title ? rest.join('\n') : description
+  // A reason of its own, or the one before it would no longer be known for what it is.
+  const marked = rest.at(-1) === OUTSIDE_READ
+  if (marked) rest.pop()
+  const text = rest.length > 0 && first === title ? rest.join('\n') : [first, ...rest].join('\n')
   const parts = /^(.*?)Warnings: (.*?)\.((?: It is stopped after [\d.]+ seconds\.)?)$/s.exec(text)
   const lines = parts ? [parts[1]!, ...parts[2]!.split('; '), parts[3]!] : [text]
+  if (marked) lines.push(OUTSIDE_READ)
   return lines.map((line) => line.trim()).filter((line) => line !== '')
 }
 
@@ -47,8 +58,11 @@ export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 export function placeLine({
   sandbox,
   program,
-}: Pick<Approval, 'sandbox' | 'program'>): string | null {
+  list,
+}: Pick<Approval, 'sandbox' | 'program' | 'list'>): string | null {
   if (!sandbox?.kind) return null
+  // A connector does its work itself, wherever the agent's own commands run (RT.R3-31).
+  if (list) return `Goes to the connector ${list.server}, outside the agent’s sandbox`
   // A coding program has none of the sandboxes of Score's own agents (RT.CC-11).
   if (program)
     return `Runs on this computer as you, outside any sandbox. Folder: ${sandbox.folder ?? 'none'}`

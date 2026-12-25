@@ -41,7 +41,7 @@ export function readAgent(sqlite: DatabaseSync, id: string): AgentDetail | null 
 export function readAgentNames(sqlite: DatabaseSync): { id: string; name: string }[] {
   return sqlite
     .prepare(
-      `SELECT id, json_extract(detail, '$.name') AS name FROM agents_proj
+      `SELECT id, COALESCE(json_extract(detail, '$.name'), id) AS name FROM agents_proj
        WHERE COALESCE(json_extract(detail, '$.lifecycle.state'), 'ready') NOT IN ('removed', 'deleting')
        ORDER BY id`,
     )

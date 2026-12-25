@@ -4,10 +4,16 @@ import { questionsQuery, roomQuestions } from '../../data/question-queries.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { orchestrationsQuery, useFence } from '../../routes/orchestrations/orchestration-queries.ts'
 import { workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
-import { approvalInRoom, approvalNeedsYou, needsYou, reportBackWaiting } from './room-model.ts'
+import {
+  approvalInRoom,
+  approvalNeedsYou,
+  asksBeside,
+  needsYou,
+  reportBackWaiting,
+} from './room-model.ts'
 import { roomExchangesQuery, teamRoomQuery } from './room-queries.ts'
 import { orchestrationNeedEntries, workflowNeedEntries } from './RunSafetyRequests.tsx'
-import { needsPerson, roomTasksQuery } from './task-queries.ts'
+import { roomTasksQuery } from './task-queries.ts'
 
 /** The one Needs-you total for a room, plus whether every source has answered its first read. */
 export function useRoomNeedsYouState({
@@ -51,7 +57,7 @@ export function useRoomNeedsYouState({
   )
   const orchestrationsState = useStreamQuery(orchestrationsQuery)
   const workflowsState = useStreamQuery(workflowRunsQuery)
-  const blockedTasks = (tasksState.data?.tasks ?? []).filter(needsPerson)
+  const blockedTasks = (tasksState.data?.tasks ?? []).filter(asksBeside(approvals))
   const reportBackCount = reportBackWaiting(effectiveJobs).length
   const exchanges = exchangesState.data ?? []
   const orchestrations = orchestrationsState.data ?? []

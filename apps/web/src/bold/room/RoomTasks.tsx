@@ -4,11 +4,12 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { agentNameColor } from '../bold-agents.ts'
 import { TaskNeed } from '../TaskNeed.tsx'
 import { PinCard } from './PinCards.tsx'
+import { asksBeside } from './room-model.ts'
 import {
-  needsPerson,
   roomTasksQuery,
   taskAction,
   taskBlockedReason,
@@ -151,7 +152,8 @@ export function RoomTaskRequests({
 }) {
   const definition = useMemo(() => roomTasksQuery(roomId, teamRoom, true), [roomId, teamRoom])
   const tasks = useStreamQuery(definition).data?.tasks ?? []
-  const blocked = tasks.filter(needsPerson)
+  const approvals = useApprovals().data ?? []
+  const blocked = tasks.filter(asksBeside(approvals))
   if (blocked.length === 0) return null
   return (
     <>

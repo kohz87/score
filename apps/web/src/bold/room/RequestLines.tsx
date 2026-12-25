@@ -2,7 +2,9 @@ import type { AgentSummary, Approval } from '@score/contract'
 import type { KnownRequest } from '../../routes/chat/approval-by-id.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { answeredAt, answerWords, foldWords, leavesLine, lineWords } from './approval-lines.ts'
-import { shortCommand } from './approval-queue.ts'
+import { ListResult } from '../../routes/chat/ApprovalList.tsx'
+import { tellsProgress } from '../../routes/chat/approval-list-model.ts'
+import { requestState, shortCommand } from './approval-queue.ts'
 import './request-lines.css'
 
 const when = (iso: string) =>
@@ -54,7 +56,7 @@ const UNSHOWN = {
 
 /**
  * RT.U1-20: what the requests of one place in the chat leave behind. One quiet line for a refused or ended one, one that
- * opens for several, nothing for an allowed one and nothing for one that still waits (its card is in the queue).
+ * opens for several, how far an allowed list is, nothing for any other allowed one and nothing for one that still waits (its card is in the queue).
  */
 export function RequestLines({
   requests,
@@ -66,10 +68,18 @@ export function RequestLines({
   const over = requests.filter(
     (item): item is Approval => typeof item !== 'string' && leavesLine(item),
   )
+  // An allowed list says how far it is, in the place where it was allowed.
+  const lists = requests.filter(
+    (item): item is Approval =>
+      typeof item !== 'string' && requestState(item) === 'allowed' && tellsProgress(item),
+  )
   const unshown = (['unread', 'gone', 'error'] as const).filter((why) => requests.includes(why))
   const [first] = over
   return (
     <>
+      {lists.map((approval) => (
+        <ListResult key={approval.id} approval={approval} />
+      ))}
       {first && (
         <details
           className="bold-request-note"

@@ -2,6 +2,7 @@ import type { AgentSummary, Approval, ApprovalChoice, Job, Message } from '@scor
 import { useEffect, useRef } from 'react'
 import { Link } from 'react-router'
 import { useAnswers, withAnswer } from '../routes/chat/approval-answers.ts'
+import type { ListPress } from '../routes/chat/approval-list-model.ts'
 import { ScoreApprovalParts } from '../routes/chat/ApprovalPlace.tsx'
 import { isScoreApproval } from '../routes/chat/score-approval-model.ts'
 import { clock } from '../routes/watch/watch-model.ts'
@@ -27,7 +28,7 @@ function ApprovalBar({
   jobs: Job[]
   messages: Message[]
   error: string | null
-  onAnswer: (choice: ApprovalChoice, event?: { detail: number }) => void
+  onAnswer: (choice: ApprovalChoice, event?: { detail: number }, list?: ListPress) => void
 }) {
   const name = agentDisplayName(agent)
   const retrying = approval.actionable && approval.delivery === 'failed'
@@ -40,7 +41,7 @@ function ApprovalBar({
           agentName={name}
           busy={false}
           error={error}
-          decide={onAnswer}
+          decide={(choice, list) => onAnswer(choice, undefined, list)}
         />
       </div>
     )
@@ -176,7 +177,9 @@ export function BoldScreenAsk({
               jobs={jobs}
               messages={messages}
               error={requests.errorOf(queue.current.id)}
-              onAnswer={(choice, event) => requests.answer(queue.current, choice, event)}
+              onAnswer={(choice, event, list) =>
+                requests.answer(queue.current, choice, event, list)
+              }
             />
           )}
           <QueueFoot queue={queue} requests={requests} agents={[agent]} />

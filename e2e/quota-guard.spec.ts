@@ -156,7 +156,7 @@ async function codingAgentPage(page: Page) {
   expect(created.ok()).toBe(true)
   expect(((await created.json()) as { quotaFloorPercent: number }).quotaFloorPercent).toBe(10)
   // One turn, so the fake CLI's session log gives the page a reading to draw (88% and 59% left).
-  const room = await openRoom(page, 'qg')
+  const room = await openRoom(page, 'qg', id)
   await say(room, `@${id} please add a greeting`)
   await expect(
     from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' }),

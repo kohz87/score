@@ -4,7 +4,7 @@ import { useAgentModel } from '../room/agent-model-query.ts'
 import { useAgentSubagents } from '../subagents/subagent-queries.ts'
 import { sayInChat } from './chat-notes.ts'
 import { EffortChoice } from './EffortControl.tsx'
-import { isAmberEffort, ownEffortLabel } from './effort-model.ts'
+import { hasEffort, isAmberEffort, ownEffortLabel } from './effort-model.ts'
 import { chatEffortOf, useAgentEfforts, useRoomEfforts } from './effort-queries.ts'
 import { useRunEffort } from './use-run-effort.ts'
 import { chosenLabel } from '../models/model-model.ts'
@@ -18,11 +18,13 @@ import './efforts.css'
  */
 export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; roomId: string }) {
   const current = chatEffortOf(useRoomEfforts(roomId).items, agent.id)
-  // Undefined until the read answers, and when it fails: its own then reads "unknown", never the model's default.
-  const own = useAgentEfforts(agent.id).data?.own
   const runEffort = useRunEffort(roomId, 'direct')
   const runModel = useRunModel(roomId, 'direct')
   const chatModel = chatModelOf(useRoomModels(roomId).items, agent.id)
+  // Undefined until the read answers, and when it fails: its own then reads "unknown", never the model's default.
+  const efforts = useAgentEfforts(agent.id, chatModel).data
+  const own = efforts?.own
+  const effortShown = hasEffort(efforts, current)
   const model = useAgentModel(agent.id)
   const name = agentDisplayName(agent)
   const ceiling = useAgentSubagents(agent.id).data
@@ -49,21 +51,23 @@ export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; room
           <small>its own: {model ?? '—'}</small>
         </span>
       </div>
-      <div className="bold-effort-row">
-        <span>Effort</span>
-        <span className="bold-effort-row-value">
-          {current ? (
-            <span
-              className={`bold-effort-level${isAmberEffort(current) ? ' bold-effort--max' : ''}`}
-            >
-              {current}
-            </span>
-          ) : (
-            <span>Its own</span>
-          )}
-          <small>its own: {ownEffortLabel(own)}</small>
-        </span>
-      </div>
+      {effortShown && (
+        <div className="bold-effort-row">
+          <span>Effort</span>
+          <span className="bold-effort-row-value">
+            {current ? (
+              <span
+                className={`bold-effort-level${isAmberEffort(current) ? ' bold-effort--max' : ''}`}
+              >
+                {current}
+              </span>
+            ) : (
+              <span>Its own</span>
+            )}
+            <small>its own: {ownEffortLabel(own)}</small>
+          </span>
+        </div>
+      )}
       <div className="bold-effort-row">
         <span>Subagents</span>
         <span>{subagentsText}</span>
@@ -78,23 +82,25 @@ export function DirectEffortBlock({ agent, roomId }: { agent: AgentSummary; room
           showWhenOwn
           placement="down"
           className="bold-effort-button"
-          label={`Change model or effort for ${name} in this chat`}
+          label={`Change model${effortShown ? ' or effort' : ''} for ${name} in this chat`}
         >
           Change model
         </EffortChoice>
-        <EffortChoice
-          agent={agent}
-          model={chatModel}
-          current={current}
-          runEffort={runEffort}
-          runModel={runModel}
-          showWhenOwn
-          placement="down"
-          className="bold-effort-button"
-          label={`Change effort for ${name} in this chat`}
-        >
-          Change effort
-        </EffortChoice>
+        {effortShown && (
+          <EffortChoice
+            agent={agent}
+            model={chatModel}
+            current={current}
+            runEffort={runEffort}
+            runModel={runModel}
+            showWhenOwn
+            placement="down"
+            className="bold-effort-button"
+            label={`Change effort for ${name} in this chat`}
+          >
+            Change effort
+          </EffortChoice>
+        )}
         {(current || chatModel) && (
           <button
             type="button"

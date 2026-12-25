@@ -1,7 +1,6 @@
 import type { AgentQuestion, Approval, CodeAsk, Exchange, Job, TaskSummary } from '@score/contract'
 import { questionNeedsYou } from '../../data/question-queries.ts'
-import { approvalNeedsYou, needsYou, reportBackWaiting } from '../room/room-model.ts'
-import { needsPerson } from '../room/task-queries.ts'
+import { approvalNeedsYou, asksBeside, needsYou, reportBackWaiting } from '../room/room-model.ts'
 import { runJob, type AskingRun } from './needs-runs.ts'
 
 /** The home of an item that names no chat while there is no team room. */
@@ -102,16 +101,9 @@ export function needsSections(input: NeedsInput): {
     const bucket = bucketOf(home(question.roomId ? [question.roomId] : []))
     if (put(bucket, `question:${question.id}`)) bucket.questions.push(question)
   }
-  // The server moves a task with a pending approval to `needs_you`. Unless Hermes itself blocked it, the approval is
-  // the whole wait: one card, not that and an "Unblock".
-  const approving = new Set(
-    input.approvals
-      .filter(approvalNeedsYou)
-      .flatMap((approval) => approval.refs)
-      .flatMap((ref) => (ref.kind === 'task' ? [ref.taskId] : [])),
-  )
+  const beside = asksBeside(input.approvals)
   for (const task of input.tasks) {
-    if (!needsPerson(task) || (task.hermesStatus !== 'blocked' && approving.has(task.id))) continue
+    if (!beside(task)) continue
     const bucket = bucketOf(home([task.askedIn, task.roomId].flatMap((id) => (id ? [id] : []))))
     if (put(bucket, `task:${task.id}`)) bucket.tasks.push(task)
   }

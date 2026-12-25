@@ -1,6 +1,15 @@
+import type { Approval } from '@score/contract'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { agents, jsonResponse, makeTask, renderInRoom } from './room-test-utils.tsx'
+import { mailRequest } from '../../routes/chat/mail-request-helpers.tsx'
+import { useRoomNeedsYouState } from './use-needs-you.ts'
+import {
+  agents,
+  disposeRoomTest,
+  jsonResponse,
+  makeTask,
+  renderInRoom,
+} from './room-test-utils.tsx'
 import { roomTasksQuery } from './task-queries.ts'
 import { approval, job, setupRoomRequestsTest, stubRoom } from './RoomRequests-helpers.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
@@ -77,6 +86,36 @@ test('a task whose time passed while Score was off says so there, and starts wit
       seen: expect.any(String) as string,
     })
   })
+})
+
+const Count = () => (
+  <output data-testid="total">
+    {useRoomNeedsYouState({ roomId: 'room-1', jobs: [job], teamRoom: true }).total}
+  </output>
+)
+
+test('a task that only waits for a card with a list is that one card, and one that is blocked as well stays its own', async () => {
+  const waits = mailRequest(1, { refs: [{ kind: 'room', roomId: 'room-1' }, { kind: 'task', taskId: 'task-1' }] }) // prettier-ignore
+  const asking = (approvals: Approval[], hermesStatus: string) => {
+    const task = makeTask({ hermesStatus, badge: null })
+    stubRoom(null, approval, Promise.resolve(), false, [task], approvals)
+    return renderInRoom(
+      <>
+        <RoomRequests
+          {...{ roomId: 'room-1', jobs: [job], agents, selectedJob: 'all', messages: [] }}
+        />
+        <Count />
+      </>,
+    )
+  }
+  const cards = () => screen.queryAllByRole('article', { name: /Blocked task/ }).length
+  asking([waits], 'running')
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('1'))
+  expect(cards()).toBe(0)
+  disposeRoomTest()
+  asking([waits], 'blocked')
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('2'))
+  expect(cards()).toBe(1)
 })
 
 test('a comment needs text, and the task leaves when the stream says it is no longer blocked', async () => {

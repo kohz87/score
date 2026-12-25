@@ -72,7 +72,11 @@ beforeEach(async () => {
         method: 'POST',
         url: '/api/rooms',
         headers,
-        payload: { name: 'docs', leadAgentId: 'lead' },
+        payload: {
+          name: 'docs',
+          leadAgentId: 'lead',
+          members: ['lead', 'builder', 'reviewer', 'designer'],
+        },
       })
     ).json(),
   ).id
@@ -232,4 +236,26 @@ test('at most 10 attachments, and unknown uploads are refused', async () => {
     (await send({ text: '@builder x', attachments: ids.map((mediaId) => ({ mediaId })) }))
       .statusCode,
   ).toBe(200)
+})
+
+test('a file goes along to an agent that is added after the message', async () => {
+  const run = vi.spyOn(engine, 'startRun')
+  db.sqlite.prepare(`UPDATE rooms SET members = '["lead"]' WHERE id = ?`).run(roomId)
+  const doc = await upload(pdf('one'), 'plan.pdf')
+  const sent = await send({
+    text: '@builder read this',
+    attachments: [{ mediaId: doc, name: 'plan.pdf' }],
+  })
+  const { id } = sent.json().message
+  expect(run).not.toHaveBeenCalled()
+  const added = await app.inject({
+    ...{ method: 'POST', url: `/api/rooms/${roomId}/messages/${id}/add`, headers },
+    payload: { agentId: 'builder' },
+  })
+  expect(added.statusCode).toBe(200)
+  const saved = `attachments/${day()}/plan.pdf`
+  expect(added.json().parts[1].saved).toEqual([{ agentId: 'builder', path: saved }])
+  expect(readFileSync(join(root, saved))).toEqual(pdf('one'))
+  await vi.waitFor(() => expect(run).toHaveBeenCalled())
+  expect(run.mock.calls[0]![0].input).toContain(`Attached: ${saved}`)
 })

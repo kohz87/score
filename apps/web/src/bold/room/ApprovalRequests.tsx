@@ -96,7 +96,9 @@ export function RoomApprovals({
               job={jobOf(queue.current)}
               agents={agents}
               error={requests.errorOf(queue.current.id)}
-              onAnswer={(choice, event) => requests.answer(queue.current, choice, event)}
+              onAnswer={(choice, event, list) =>
+                requests.answer(queue.current, choice, event, list)
+              }
             />
           )}
           {foot?.(queue.current.id)}

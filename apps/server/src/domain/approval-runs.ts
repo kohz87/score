@@ -5,6 +5,7 @@ import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redactBounded } from '../redact.ts'
 import { approvalMessage } from './message-runs.ts'
+import { endLists } from './approval-lists.ts'
 import { patchApproval, touchedApprovalIds, type ApprovalReadOptions } from './approval-store.ts'
 import { IdSchema } from './approval-schemas.ts'
 import { byRequest, replaySignals } from './approval-signals.ts'
@@ -106,8 +107,15 @@ function closeWaiting(
     | typeof OF_ITS_BROWSER
     | typeof OF_SHARED_BROWSER,
   value: string,
-  reason: 'run_ended' | 'expired' | 'cancelled' | typeof SETTINGS_CHANGED | typeof RULE_NEVER,
+  reason:
+    | 'run_ended'
+    | 'expired'
+    | 'cancelled'
+    | 'call_ended'
+    | typeof SETTINGS_CHANGED
+    | typeof RULE_NEVER,
   at: string,
+  also: () => void = () => undefined,
 ): DomainEventDraft[] {
   return mutate(sqlite, at, {}, () => {
     const waiting = sqlite
@@ -117,10 +125,11 @@ function closeWaiting(
       .all(value)
     for (const { id } of z.array(IdSchema).parse(waiting))
       patchApproval(sqlite, id, { closed_reason: reason, closed_at: at }, at)
+    also()
   })
 }
 export const closeRunApprovals = (sqlite: DatabaseSync, runId: string, at: string) =>
-  closeWaiting(sqlite, 'run_id = ?', runId, 'run_ended', at)
+  closeWaiting(sqlite, 'run_id = ?', runId, 'run_ended', at, () => endLists(sqlite, runId))
 export const expireApprovals = (sqlite: DatabaseSync, at: string) =>
   closeWaiting(sqlite, 'expires_at <= ?', at, 'expired', at)
 export const closeAgentApprovals = (sqlite: DatabaseSync, agentId: string, at: string) =>
@@ -135,6 +144,6 @@ export const closeSharedBrowserApprovals = (sqlite: DatabaseSync, at: string) =>
 export const closeApproval = (
   sqlite: DatabaseSync,
   id: string,
-  reason: 'expired' | 'cancelled' | typeof SETTINGS_CHANGED | typeof RULE_NEVER,
+  reason: 'expired' | 'cancelled' | 'call_ended' | typeof SETTINGS_CHANGED | typeof RULE_NEVER,
   at: string,
 ) => closeWaiting(sqlite, 'id = ?', id, reason, at)

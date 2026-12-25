@@ -4,7 +4,8 @@ import {
   CodingRuntimesResponseSchema,
   type CodingAgent,
 } from '@score/contract'
-import { useMutation, useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { agentEffortsKey } from '../../bold/efforts/effort-queries.ts'
 import { apiFetch } from '../../data/api.ts'
 
 export const codingRuntimesQuery = {
@@ -35,6 +36,7 @@ export function useCodingAgentState(agentId: string): {
 }
 
 export function useCodingPatch(coding: CodingAgent, onChanged: () => void, done: () => void) {
+  const client = useQueryClient()
   return useMutation({
     mutationFn: async (patch: Record<string, unknown>) =>
       CodingAgentSchema.parse(
@@ -44,6 +46,8 @@ export function useCodingPatch(coding: CodingAgent, onChanged: () => void, done:
         }),
       ),
     onSuccess: () => {
+      // Another model may take other levels.
+      void client.invalidateQueries({ queryKey: agentEffortsKey(coding.id) })
       onChanged()
       done()
     },

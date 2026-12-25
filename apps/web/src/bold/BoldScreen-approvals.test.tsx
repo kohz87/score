@@ -10,6 +10,7 @@ import {
   ScreenRoot,
 } from './BoldScreen-helpers.tsx'
 import { BoldScreenView } from './BoldScreen.tsx'
+import { mailRequest, NAMES, namesIn } from '../routes/chat/mail-request-helpers.tsx'
 
 test('shows the plain-step log, live screen, markers and the protected approval bar', () => {
   renderScreen()
@@ -88,6 +89,17 @@ test('the approval bar sends the same decision as the classic Watch card', async
   expect(url).toBe('/api/approvals/approval-ws/decision')
   expect(init.method).toBe('POST')
   expect(JSON.parse(String(init.body))).toEqual({ choice: 'once' })
+})
+
+test('a connector’s call beside the screen shows the mail’s names, and its yes says that they were shown', async () => {
+  const fetchMock = vi.fn(async () => Response.json(mailRequest(1)))
+  vi.stubGlobal('fetch', fetchMock)
+  renderScreen([mailRequest(1)])
+  expect(namesIn(screen.getByRole('group', { name: 'Approval needed' }))).toEqual(NAMES(1))
+  fireEvent.click(screen.getByRole('button', { name: 'Approve' }))
+  await waitFor(() => expect(fetchMock).toHaveBeenCalled())
+  const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+  expect(JSON.parse(String(init.body))).toEqual({ choice: 'once', ticked: [1] })
 })
 
 test('a request whose answer is on its way can’t be answered again, and the oldest other one is shown', () => {

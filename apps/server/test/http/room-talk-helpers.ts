@@ -59,6 +59,15 @@ export async function openTalk() {
     get db() {
       return state.db
     },
+    get port() {
+      return state.port
+    },
+    get ingest() {
+      return state.ingest
+    },
+    /** As somebody who isn't paired. */
+    stranger: (method: 'POST', url: string, payload: object) =>
+      state.app.inject({ method, url, payload, headers: { 'x-score-client': 'web' } }),
     async advance(ms: number) {
       await state.scheduler.advance(ms)
       await state.ingest.flushListeners()

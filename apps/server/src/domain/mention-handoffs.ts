@@ -1,9 +1,11 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { ACTION_NAMES, type ExchangePauseReason, type MessagePart } from '@score/contract'
 import { agentAdmits } from './agent-lifecycle.ts'
+import { roomMembers } from './exchanges/actions.ts'
 import { jobLimitFor } from './exchanges/budget.ts'
 import { rulesFor } from './main-agent/rules.ts'
 import { reserveMessageRun, type MessageRun } from './message-runs-turns.ts'
+import { mentionedOutsiders } from './not-in-room.ts'
 import { parseMessage } from './parse.ts'
 import { handoffTargets } from './routing.ts'
 
@@ -28,11 +30,14 @@ export function handOn(
 ): MessagePart[] {
   if (mapping.stop_requested_at != null) return []
   const { mentions } = parseMessage(text, mapping.agents)
+  const here = roomMembers(sqlite, mapping.room_id)
+  const outside = mentionedOutsiders(sqlite, mapping.room_id, mentions, mapping.job_id)
   for (const agentId of handoffTargets(mapping.agent_id, mentions)) {
-    if (!agentAdmits(sqlite, agentId)) continue
+    if (!here.includes(agentId) || !agentAdmits(sqlite, agentId)) continue
     const rule = rulesFor(sqlite, mapping.agent_id)?.give ?? 'do'
     if (rule !== 'do')
       return [
+        ...outside,
         {
           kind: 'text',
           text: `Not handed on to @${agentId}: your rule for “${ACTION_NAMES.give}” is “${rule === 'ask' ? 'Ask me' : 'Never'}”.`,
@@ -41,7 +46,10 @@ export function handOn(
     // Before each one: those queued a moment ago count too.
     const limit = mapping.job_id ? jobLimitFor(sqlite, mapping.job_id) : null
     if (limit)
-      return [{ kind: 'text', text: `Not handed on to @${agentId}: ${REACHED[limit] ?? limit}.` }]
+      return [
+        ...outside,
+        { kind: 'text', text: `Not handed on to @${agentId}: ${REACHED[limit] ?? limit}.` },
+      ]
     reserveMessageRun(
       sqlite,
       {
@@ -58,5 +66,5 @@ export function handOn(
       now,
     )
   }
-  return []
+  return outside
 }

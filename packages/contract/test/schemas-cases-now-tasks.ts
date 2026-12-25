@@ -263,6 +263,11 @@ export const nowTaskCases = [
     { kind: 'question', why: 'It has a question for you.', choices: ['Blue'] },
     { kind: 'question', choices: ['Blue'] },
   ],
+  [
+    'TaskGaveOutSchema',
+    { id: 'st_2', key: 'T-2', at: null, after: ['T-3'], asks: false, paused: false },
+    { id: 'st_2', key: 'T-2', at: 'tomorrow', after: [], asks: false, paused: false },
+  ],
   ['TaskSettingsSchema', { check: true }, {}],
   ['HandoffSchema', f.handoff, { ...f.handoff, to: { agentId: 'reviewer', blockId: '' } }],
   ['SystemStatusSchema', f.system, { ...f.system, agentIsolation: 'host' }],

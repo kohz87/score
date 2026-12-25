@@ -179,6 +179,17 @@ a pager (on a phone, swipe sideways); your pick is remembered on this device, an
 answers. A failed reply shows **Retry**, and its retry joins the same versions. A deleted message can be undone for a few
 seconds, and **Show deleted messages** (under the job filters, or in a chat's ⋯ menu) brings back what was deleted.
 
+**Naming somebody who isn't here.** Only an agent that is in the room answers there. When your message names another one, a
+quiet line under it says "reviewer isn't in this room" with **Add reviewer**: one press adds the agent and passes the message
+on to it. After **plan first** only the agent you asked to plan does so; another one you add joins and starts from the plan. In a
+chat with one agent nobody can be added: write to the other one in its own chat. When an agent names one from outside, nobody
+is started and that agent is told so.
+
+**Effort** (how long an agent thinks) can be chosen where its model has levels of it. A model without them shows no choice.
+A level you set for another model is kept for that one and isn't sent; where this model has other levels, the page says so.
+**Context** says how full an agent's memory of the chat is. For a model whose length nobody has told Score it says "not
+known"; you can type it yourself, see **Model providers** in [Settings](#settings).
+
 ### Room tools
 
 The **⋯** menu next to the room name depends on the room:
@@ -452,6 +463,9 @@ The gear opens Settings. Its sections, as listed on the left:
 - **Connections**: **Hermes** (whether it is reachable), **Model providers** (sign in, add a key, or add a local model with
   an optional key that goes to Hermes and is never kept in Score), messaging channels, **Your phone** and **Other apps**.
   Each connection can be removed after a confirm.
+  For an endpoint whose prices you type yourself, **Add a price** also takes the model's **context length** in tokens
+  (`128000` or `128k`). It is used only while neither the price list nor the endpoint itself says one. Score then also goes by it to summarise a
+  long chat before it is full, and to limit how long an answer may be (about a quarter of it at most).
   **Web search** lets Score's own agents search the web, whatever model they run on. There are four ways:
   - *Your connection to Anthropic or OpenAI*, with your key for it: about 1 cent for each search, plus the model, which is
     the cheapest of that connection unless you choose another. One question may take up to three searches. With one such
@@ -539,6 +553,27 @@ your password, is too long for one message, has a hidden part, or is a command t
 or a shell in a shell) is answered in Score. Telegram can read what goes through a bot. While Score is
 off, Telegram keeps your messages for a day; what is older than an hour asks **Still do this?** first, and a line says so when it ends without your yes after another day.
 **Disconnect** takes the token, the link and what waits to be sent out of Score.
+
+### When a connector asks
+
+An agent that uses a connector asks you first, unless you let the tool run by itself. Several calls of the same tool come on **one card**: "Move 9
+conversations to the trash", with a line for each. Take away the tick where something should stay, and press **Allow 9** (the number is that of the
+ticks) or **Refuse**. Subject, sender and date are what the connector told the agent; anything else that goes out stands under them, and **Show the call** shows
+all of it. Afterwards the same card counts:
+"7 of 9 done, 2 refused by Gmail", with the reason. Nothing is tried again by itself.
+
+- *It still asks one by one?* From the second card on there is **Allow this and the next ones like it in this answer**, for 25 more at most
+  that differ only in which mail or file they are about. It ends with the answer, with **Stop** and with the first error. It isn't there for tools that send, share, pay or delete for good.
+- *"Gmail asks":* some services ask you themselves before they do something. You get one card for the whole list, with their words and their
+  buttons; **What Gmail is sent** shows what goes back for each button. Tick **Next time, my Allow in Score answers this same question** and enter your security password, and from then on your press on
+  Score's card is enough, as long as the service asks word for word the same; only the subject, the sender or the date may be another. If it says
+  anything else, or a subject holds a quote mark, you are asked again. This works at a computer, not on a phone.
+- *Take that back?* Open the connector: **Questions you have answered for good** shows each one and your answer, with **Remove**;
+  **Show the exact text** has every letter that is compared. They also end when the tool changes or you sign in anew.
+- **Always** on such a card is kept at the service, not in Score. Only you can answer; without an answer it ends after an hour, as every approval.
+- Score never passes on a password, a key or a code that a service asks for this way, and opens no page for it. It says so.
+- In Telegram you only hear that something waits, and in which chat: lists, these questions, and every call with a subject or a sender are answered in Score,
+  where you see them. **Allow all** shows them too, for each call.
 
 ### Look
 

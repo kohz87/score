@@ -42,7 +42,7 @@ it('no such tool of Google’s is listed, shown to an agent or let through, also
   await w.back(addressOf(await w.google(['gmail.read', 'gmail.drafts'], CLIENT)))
   const { sqlite } = w.db
   const names = (await w.view('gmail'))!.tools.map(({ name }) => name)
-  expect(names).toEqual(['create_draft', 'get_thread', 'search_threads'])
+  expect(names).toEqual(['create_draft', 'get_thread', 'search_threads', 'trash_thread'])
   const inputSchema = { type: 'object' }
   const stored = usableTools([{ name: 'sendDraft', inputSchema }, { name: 'get_thread', inputSchema }], null) // prettier-ignore
   saveMcpTools(sqlite, 'gmail', stored, new Date(w.time.now).toISOString())
