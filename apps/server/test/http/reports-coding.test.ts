@@ -1,7 +1,11 @@
 import { AgentHistoryPageSchema, JourneySchema, ReportsSchema } from '@score/contract'
 import { expect, test } from 'vitest'
 import { reconcileAgents } from '../../src/domain/agents.ts'
-import { keepCodingTokens } from '../../src/domain/coding-tokens.ts'
+import {
+  addSearchTokens,
+  codingUseOfRuns,
+  keepCodingTokens,
+} from '../../src/domain/coding-tokens.ts'
 import { createPriceStore } from '../../src/domain/prices/store.ts'
 import { createTask } from '../../src/domain/score-tasks/store.ts'
 import { storeAgent, storeRun } from '../engines/engines-helpers.ts'
@@ -127,4 +131,35 @@ test('the context meter shows no tokens of a coding agent, whose program never s
   const context = (await request('GET', '/api/agents/coder/context')).json()
   // The cost is the session's.
   expect(context).toMatchObject({ tokens: null, costUsd: 0.5 })
+})
+
+test('what a Score agent searched through Codex counts there, apart from its own runs, prices and cache (RT.R3-30)', async () => {
+  storeRun(db, 'searched', 'scout', 'score')
+  storeRun(db, 'other', 'scout', 'score')
+  db.sqlite
+    .prepare("UPDATE runs SET status = 'completed', started_at = ?, ended_at = ?, cost_usd = 3")
+    .run(now(), now())
+  const said = { model: null, input: 1000, cached: 900, cacheWrite: 0, output: 10 }
+  addSearchTokens(db.sqlite, 'searched', said)
+  addSearchTokens(db.sqlite, 'searched', said)
+  // A run that is gone keeps nothing, and breaks nothing.
+  addSearchTokens(db.sqlite, 'gone', said)
+  const report = ReportsSchema.parse(
+    (await request('GET', '/api/reports?range=today&tz=UTC')).json(),
+  )
+  expect(report.codingAgents).toEqual({
+    usd: null,
+    rows: [
+      {
+        ...{ usd: null, agentId: 'scout', runtime: 'codex', runs: 1 },
+        ...{ tokensIn: 2000, tokensCached: 1800, tokensOut: 20 },
+      },
+    ],
+    noPrice: [{ model: null, runs: 1 }],
+  })
+  // Its own money and its engine stay as they are, and the share read from the cache isn't that of its own model.
+  const mine = report.byAgent.find(({ agentId }) => agentId === 'scout')
+  expect(mine).toMatchObject({ spendUsd: 6, runtime: 'score', runs: 2 })
+  expect(JSON.stringify(mine)).not.toContain('0.9')
+  expect(codingUseOfRuns(db.sqlite, ['searched'])).toEqual(new Map())
 })

@@ -40,7 +40,9 @@ export function SpendFigure({
       if (!used) return [billed]
       const gauge = { ...billed, key: `${row.agentId} coding`, usd: used.usd }
       const mine = { ...gauge, text: apiPriceText(used, money) }
-      return onlyCoding(row) ? [mine] : [billed, mine]
+      if (onlyCoding(row)) return [mine]
+      // Without a price it says nothing beside what was billed: the card "Coding agents" has its tokens.
+      return used.usd === null ? [billed] : [billed, mine]
     })
     .sort((a, b) => {
       if (a.usd === null) return b.usd === null ? 0 : 1

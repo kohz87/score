@@ -15,8 +15,9 @@ function plain(line: string): string | null {
   return PRINTABLE.test(text) ? text : null
 }
 
+const WITH_CHATGPT = 'Logged in using ChatGPT'
 const SIGNED_IN = new Set([
-  'Logged in using ChatGPT',
+  WITH_CHATGPT,
   'Logged in using access token',
   'Logged in using personal access token',
   'Logged in using workload identity',
@@ -26,19 +27,27 @@ const SIGNED_IN = new Set([
 /** With an API key the line ends in a part of the key, which is not looked at. */
 const SIGNED_IN_WITH_KEY = ['API key configured - ', 'Logged in using an API key - ']
 
+/** As what it says it is signed in; `other`: with a key or an access of another kind, for which no plan pays (RT.R3-30). */
+export type CodexAccount = 'chatgpt' | 'other' | 'signed_out' | 'unknown'
+
 /** Exit code and phrase have to agree; anything else is "couldn't check", never a guess. */
-export function signedInFrom(exitCode: number | null, output: string): CodingSignedIn {
+export function accountFrom(exitCode: number | null, output: string): CodexAccount {
   const lines = output
     .slice(0, 64 * 1024)
     .split('\n')
     .map(plain)
   if (exitCode === 1 && lines.includes('Not logged in')) return 'signed_out'
-  const signedIn = lines.some(
+  const said = lines.filter(
     (line) =>
       line !== null &&
       (SIGNED_IN.has(line) || SIGNED_IN_WITH_KEY.some((start) => line.startsWith(start))),
   )
-  return exitCode === 0 && signedIn ? 'signed_in' : 'unknown'
+  if (exitCode !== 0 || said.length === 0) return 'unknown'
+  return said.every((line) => line === WITH_CHATGPT) ? 'chatgpt' : 'other'
+}
+export function signedInFrom(exitCode: number | null, output: string): CodingSignedIn {
+  const account = accountFrom(exitCode, output)
+  return account === 'signed_out' || account === 'unknown' ? account : 'signed_in'
 }
 
 export interface DevicePrompt {

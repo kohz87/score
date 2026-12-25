@@ -8,6 +8,7 @@ import {
   type CodingRuntimeInfo,
   type CodingSignedIn,
 } from '@score/contract'
+import { accountFrom, type CodexAccount } from './codex-login-output.ts'
 import { DRIVERS, isAtLeast, isTestedVersion } from './drivers.ts'
 import { buildChildEnv } from './env.ts'
 import { resolveNativeExecutable, resolveOnPath } from './native-exec.ts'
@@ -155,6 +156,12 @@ export class CliLocator {
     }
     const answer = await this.ask(driver, question.args, signal)
     return answer ? question.read(answer.exitCode, answer.stdout, answer.stderr) : 'unknown'
+  }
+
+  /** As what Codex is signed in, for a search on the person's plan (RT.R3-30). Like `signedIn`, only the state leaves here. */
+  async codexAccount(signal?: AbortSignal): Promise<CodexAccount> {
+    const answer = await this.ask(DRIVERS.codex, DRIVERS.codex.signInStatus!.args, signal)
+    return answer ? accountFrom(answer.exitCode, `${answer.stdout}\n${answer.stderr}`) : 'unknown'
   }
 
   /** One short question that is never a prompt; null when the program can't be asked. */

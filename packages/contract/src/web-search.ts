@@ -1,10 +1,13 @@
 import { z } from 'zod'
 import { ModelNameSchema, ModelProviderIdSchema } from './model-providers.ts'
 
-// Web search for Score's own agents (RT.R3-13, RT.R3-14; contract section 24).
+// Web search for Score's own agents (RT.R3-13, RT.R3-14, RT.R3-30; contract section 24).
 
-/** Search services of the person's own. They are asked directly: no model reads the pages in between. */
-export const WebSearchServiceIdSchema = z.enum(['tavily', 'searxng'])
+/**
+ * Search services of the person's own. Tavily and SearXNG are asked directly: no model reads the pages in between. `chatgpt`
+ * is Codex on this computer, signed in with ChatGPT: it searches on the person's plan and sums up what it found.
+ */
+export const WebSearchServiceIdSchema = z.enum(['tavily', 'searxng', 'chatgpt'])
 export type WebSearchServiceId = z.infer<typeof WebSearchServiceIdSchema>
 
 /** `auto`: on with the one connection that can search, off with none or several. A service is never chosen by it. */
@@ -29,6 +32,21 @@ export const WebSearchConnectionSchema = z.object({
 })
 export type WebSearchConnection = z.infer<typeof WebSearchConnectionSchema>
 
+/** Whether Codex can search now: installed, new enough, one Score can hold to searching, and signed in with ChatGPT. */
+export const ChatgptSearchStateSchema = z.enum([
+  'ready',
+  'not_installed',
+  'too_old',
+  /** Score can't switch off everything else in this version, or can't start it itself. */
+  'cant_limit',
+  'signed_out',
+  /** With a key or an access of another kind: then a search could cost money. */
+  'other_sign_in',
+  /** It gave no answer that Score knows. */
+  'unknown',
+])
+export type ChatgptSearchState = z.infer<typeof ChatgptSearchStateSchema>
+
 /** What a search service has of the person. No answer holds the key itself. */
 export const WebSearchServicesSchema = z.object({
   tavily: z.object({
@@ -44,6 +62,7 @@ export const WebSearchServicesSchema = z.object({
     address: z.string().nullable(),
     local: z.boolean(),
   }),
+  chatgpt: z.object({ label: z.string(), cost: z.string(), state: ChatgptSearchStateSchema }),
 })
 export type WebSearchServices = z.infer<typeof WebSearchServicesSchema>
 

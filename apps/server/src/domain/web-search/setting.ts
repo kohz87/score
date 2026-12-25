@@ -3,16 +3,21 @@ import {
   type ModelProviderKind,
   type WebSearchChoice,
   type WebSearchConnection,
-  type WebSearchServiceId,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ProviderKeyRow } from '../../auth/provider-keys.ts'
 import { listProviderRows, type ModelProviderRow } from '../model-providers.ts'
 import { feeWords, searchFeeOf, serviceFeeWords } from '../prices/search-fee.ts'
-import { SERVICE_LABELS, serviceRow, type SearchServiceRow } from './services.ts'
+import {
+  CHATGPT_ROW,
+  SERVICE_LABELS,
+  serviceRow,
+  type SearchServiceId,
+  type SearchServiceRow,
+} from './services.ts'
 
-// What searches the web for Score's own agents (RT.R3-13, RT.R3-14), a connection to a model's provider or a search service:
-// what the person chose, and what that comes to now.
+// What searches the web for Score's own agents (RT.R3-13, RT.R3-14, RT.R3-30), a connection to a model's provider, a search
+// service or Codex: what the person chose, and what that comes to now.
 
 const KEY = 'webSearch.choice'
 /** The kinds whose adapter has a `search` (`providers/`); a test compares the two. */
@@ -53,6 +58,8 @@ export type SearchNow =
   | { on: true; by: 'model'; row: ModelProviderRow; model: string | null }
   /** No model is asked. */
   | { on: true; by: 'service'; row: SearchServiceRow }
+  /** Codex. Whether it can is asked when it searches: that takes a look at the program, which the database can't tell. */
+  | { on: true; by: 'program'; row: typeof CHATGPT_ROW }
   | { on: false; problem: string }
 
 /** Whoever searches now, for a person: its name, and what a search costs there. */
@@ -63,7 +70,7 @@ export const whoSearches = (now: Extract<SearchNow, { on: true }>): WebSearchCon
 
 const WHERE = 'in Settings, Connections'
 const off = (problem: string): SearchNow => ({ on: false, problem })
-const LACKS: Readonly<Record<WebSearchServiceId, string>> = {
+const LACKS: Readonly<Record<SearchServiceId, string>> = {
   tavily: 'has no usable key',
   searxng: 'has no address',
 }
@@ -72,7 +79,7 @@ const LACKS: Readonly<Record<WebSearchServiceId, string>> = {
 export function usableService(
   sqlite: DatabaseSync,
   hasKey: HasKey,
-  service: WebSearchServiceId,
+  service: SearchServiceId,
 ): SearchServiceRow | null {
   const row = serviceRow(sqlite, service)
   return row && (row.key === null || hasKey(row.key)) ? row : null
@@ -84,6 +91,7 @@ export function searchNow(sqlite: DatabaseSync, hasKey: HasKey): SearchNow {
   if (choice.use === 'off') return off(`Web search is off. A person can turn it on ${WHERE}.`)
   if (choice.use === 'service') {
     const { service } = choice
+    if (service === 'chatgpt') return { on: true, by: 'program', row: CHATGPT_ROW }
     const row = usableService(sqlite, hasKey, service)
     if (row) return { on: true, by: 'service', row }
     const why = `${SERVICE_LABELS[service]} was chosen for it and ${LACKS[service]}`

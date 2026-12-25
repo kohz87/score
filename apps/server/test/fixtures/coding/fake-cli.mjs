@@ -15,6 +15,7 @@ import {
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fakeCodexLogin } from './fake-codex-login.mjs'
+import { fakeFeatures, fakeSearch, isSearch } from './fake-codex-search.mjs'
 import { openAsks } from './fake-asks.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
@@ -24,7 +25,8 @@ const fixtureNames = { 'claude-code': 'claude', codex: 'codex' }
 if (args.includes('--version')) {
   const version = process.env.SCORE_CODING_FAKE_VERSION
   if (runtime === 'claude-code') console.log(`${version ?? '2.1.295'} (Claude Code)`)
-  else if (runtime === 'codex') console.log(`codex-cli ${version ?? '0.160.1'}`)
+  else if (runtime === 'codex')
+    console.log(`codex-cli ${process.env.SCORE_CODING_FAKE_CODEX_VERSION ?? version ?? '0.160.1'}`)
   else process.exit(127)
   process.exit(0)
 }
@@ -39,6 +41,7 @@ if (args.includes('--help')) {
 
 // RT.CX-1: `codex login status` and `codex login --device-auth`, made up. No address is called and nothing is signed in.
 if (runtime === 'codex' && args[0] === 'login') await fakeCodexLogin(args.slice(1))
+if (runtime === 'codex' && args[0] === 'features') fakeFeatures()
 
 // RT.CC-1: `claude auth status`, made up: the answer names an account, as the real one does, and nothing of it may show.
 // SCORE_CODING_FAKE_CLAUDE_LOGIN: in (default) | out | odd
@@ -60,6 +63,12 @@ if (runtime === 'claude-code' && args[0] === 'auth') {
 let prompt = ''
 process.stdin.setEncoding('utf8')
 for await (const chunk of process.stdin) prompt += chunk
+
+// RT.R3-30. It ends by itself, so that what it wrote is out.
+if (runtime === 'codex' && isSearch(args)) {
+  await fakeSearch(args, prompt)
+  process.exit()
+}
 
 // Claude Code reads the owner's instructions from a file (PLAN 8.8): remember what was in it and how it was protected.
 const appendedPath = args[args.indexOf('--append-system-prompt-file') + 1]

@@ -69,6 +69,8 @@ export interface SpawnOptions {
   env: Record<string, string>
   stdin: string
   parser: LineParser
+  /** What the program writes to stderr, as it comes and not redacted: to look at, never to keep or pass on. */
+  onStderr?(piece: string): void
   /** Called in order, one at a time; a rejection is the caller's to handle (the run goes on). */
   onEvent(event: CodingEvent): Promise<void>
   /**

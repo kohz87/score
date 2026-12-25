@@ -247,6 +247,7 @@ export function spawnCli(options: SpawnOptions): CliRun {
   child.stderr.on('data', (chunk: string) => {
     if (abandoned) return
     stderr.push(chunk)
+    options.onStderr?.(chunk)
   })
   child.stderr.on('error', () => streamLoss.add('read-error'))
   // The CLI may exit without reading all of stdin.

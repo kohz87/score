@@ -11,6 +11,7 @@ import { mcpServerRow, type McpSecrets } from './domain/mcp-servers/store.ts'
 import type { McpToolForModel } from './domain/mcp-servers/tools.ts'
 import { getScoreAgent } from './domain/score-agents/store.ts'
 import type { SearchModels } from './domain/web-search/models.ts'
+import type { ProgramSearch } from './domain/web-search/program.ts'
 import type { SearchNow } from './domain/web-search/setting.ts'
 import { MadeUpServices } from './fake/connector-services.ts'
 import type { Ingest } from './hub/ingest.ts'
@@ -104,6 +105,7 @@ export interface WebSearching {
   provider: ProviderFor
   models: SearchModels
   serviceFor: SearchServiceFor
+  program: ProgramSearch
 }
 
 export interface ScoreToolsDeps extends Omit<LiveSandboxDeps, 'db'> {
@@ -248,7 +250,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         search &&
         createWebSearch({
           ...{ db, clock, provider: search.provider, models: search.models, toolText: text },
-          serviceFor: search.serviceFor,
+          ...{ serviceFor: search.serviceFor, program: search.program },
           now: () => db.read(search.now),
         }),
       ownRunners: team.ownRunners,
