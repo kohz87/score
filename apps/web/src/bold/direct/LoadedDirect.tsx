@@ -5,7 +5,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { Composer } from '../../routes/chat/Composer.tsx'
-import { saveDraft } from '../../routes/chat/composer-model.ts'
+import { saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { setShowDeleted, useShowDeleted } from '../../routes/chat/deleted-toggle.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldAsideLink, boldChatLink, boldOneToOneLink } from '../bold-links.ts'
@@ -119,7 +119,7 @@ export function LoadedDirect({
   const runEffort = useEffortChat(room.id, 'direct', agents, say)
 
   function prefill(text: string) {
-    saveDraft(draftScope, text)
+    saveGivenDraft(draftScope, text)
     setComposerKey((value) => value + 1)
     requestAnimationFrame(() =>
       document.querySelector<HTMLTextAreaElement>('.bold-room-composer textarea')?.focus(),

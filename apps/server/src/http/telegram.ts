@@ -26,6 +26,7 @@ import {
   setSend,
   setTrouble,
 } from '../telegram/store.ts'
+import { setAgentsWrite, setWriter, writersOf } from '../telegram/tells.ts'
 import { switchApprovals } from '../telegram/waiting.ts'
 import { chatsOf, goesTo } from '../telegram/where.ts'
 import { requestIdempotency } from './idempotency.ts'
@@ -81,6 +82,7 @@ export function registerTelegramRoutes(
         goesTo: bot && goesTo(sqlite, bot),
         chats: bot ? chatsOf(sqlite) : [],
         ...{ send: bot?.send ?? 'answers', approvals: bot?.approvals ?? false },
+        ...{ agentsWrite: bot?.agentsWrite ?? true, writers: bot ? writersOf(sqlite) : [] },
         ...{ strangers: bot?.strangers ?? 0, queued: bot ? queued(sqlite) : 0 },
       })
     })
@@ -92,13 +94,15 @@ export function registerTelegramRoutes(
 
   app.get(ROOT, { onRequest, preHandler: paired }, setting)
   app.put(ROOT, mutation, async (request) => {
-    const { roomId, send } = PutTelegramRequestSchema.parse(request.body)
+    const { roomId, send, agentsWrite, writer } = PutTelegramRequestSchema.parse(request.body)
     connected()
     db.tx((sqlite) => {
       if (roomId && !chatsOf(sqlite).some((chat) => chat.roomId === roomId))
         throw new HttpError(404, 'not_found', 'Couldn’t find that chat.')
       if (roomId !== undefined) setRoom(sqlite, roomId)
       if (send) setSend(sqlite, send, now())
+      if (agentsWrite !== undefined) setAgentsWrite(sqlite, agentsWrite)
+      if (writer) setWriter(sqlite, writer)
     })
     service.changed()
     return setting()

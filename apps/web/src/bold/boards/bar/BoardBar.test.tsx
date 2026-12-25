@@ -47,6 +47,8 @@ test('an ask goes into the chat this board has with the agent, which is made onc
       body: {
         text: "On the board 'Release 2.4 plan' (`board-1`): Add the steps after launch",
         to: ['designer'],
+        // The page's own part: a board named after Telegram isn't the person asking for it (decision 231).
+        given: "On the board 'Release 2.4 plan' (`board-1`): ",
       },
     },
   ])

@@ -25,6 +25,7 @@ const none: TelegramSetting = {
     send: 'answers',
     approvals: false,
   },
+  ...{ agentsWrite: true, writers: [] },
   ...{ strangers: 0, queued: 0 },
 }
 const connected: TelegramSetting = {
@@ -151,7 +152,7 @@ test('where messages go and what comes back are one choice each', async () => {
 
 test('answering approvals there needs the password, turning it off doesn’t', async () => {
   const server = open(linked, { 'PUT settings/telegram/approvals': { approvals: true } })
-  const box = await screen.findByRole<HTMLInputElement>('switch')
+  const box = await screen.findByRole<HTMLInputElement>('switch', { name: /^Answer/ })
   fireEvent.click(box)
   // Not on before the server says so.
   expect(box.checked).toBe(false)
@@ -189,4 +190,29 @@ test('each trouble has its sentence; what Score tries by itself has no button', 
     expect(screen.getByText(/3 messages from others or from groups/)).toBeDefined()
     disposeRoomTest()
   }
+})
+
+test('agents may write to the person: a switch, and under it the agents that may', async () => {
+  const writers = [
+    { agentId: 'lead', name: 'Lead', may: true },
+    { agentId: 'builder', name: 'Builder', may: false },
+  ]
+  const server = open({ ...linked, writers }, { 'PUT settings/telegram': { agentsWrite: false } })
+  const lead = await screen.findByRole<HTMLInputElement>('checkbox', { name: 'Lead' })
+  const builder = screen.getByRole<HTMLInputElement>('checkbox', { name: 'Builder' })
+  expect([lead.checked, builder.checked]).toEqual([true, false])
+  const toggle = screen.getByRole<HTMLInputElement>('switch', { name: 'Agents may write to me' })
+  expect(toggle.checked).toBe(true)
+  // Whoever may write to the person is theirs to see: no custom look hides it.
+  expect(toggle.closest('[data-protected]')).not.toBeNull()
+  fireEvent.click(builder)
+  await waitFor(() =>
+    expect(last(server)?.body).toEqual({ writer: { agentId: 'builder', may: true } }),
+  )
+  await waitFor(() => expect(toggle.checked).toBe(false))
+  // Off: the list has nothing to say.
+  expect(screen.queryByRole('checkbox', { name: 'Lead' })).toBeNull()
+  await waitFor(() => expect(toggle.disabled).toBe(false))
+  fireEvent.click(toggle)
+  await waitFor(() => expect(last(server)?.body).toEqual({ agentsWrite: true }))
 })

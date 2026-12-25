@@ -193,7 +193,7 @@ type SubagentSummary = {
    `parentCallId` is trusted only when a part with that `callId` exists in the same reply; otherwise the part renders flat.
    `LogLine` (Flow's step log, §briefs) gains the same three optional fields on `kind: 'tool'` lines. */
 type MessagePart =
-  | { kind: 'text'; text: string; via?: 'mcp' | 'telegram'; strangers?: true } // strangers: words of others the person passed on (§32): they name no agent, and an edit of the message keeps them; via: posted by an agent through Score's MCP server (§13), tagged "via MCP"; or written by the person in Telegram (§32)
+  | { kind: 'text'; text: string; via?: 'mcp' | 'telegram'; strangers?: true; toTelegram?: 'waits' | 'sent' | 'ended' | 'unknown'; lostReply?: true } // lostReply: written in Telegram as a reply to a message Score no longer knows, so it went to the usual chat (§32); toTelegram: an agent wrote it to the person in Telegram, and how that went (§32); strangers: words of others the person passed on (§32): they name no agent, and an edit of the message keeps them; via: posted by an agent through Score's MCP server (§13), tagged "via MCP"; or written by the person in Telegram (§32)
   | { kind: 'plan'; lanes: { agentId: AgentId; blocks: LaneBlock[] }[]; briefId: string }
   | { kind: 'tools'; summary: string /* "Ran 6 commands and edited 2 files" */; runId: string }
   | {
@@ -998,6 +998,7 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   req: { text: string; to?: AgentId[] /* explicit "To" chips; @mentions in text are merged */
          planFirst?: boolean; model?: string /* one-shot /model */; attachments?: ({ mediaId: string; name?: string } | { workspace: { agentId: AgentId; path: string; root?: string /* root the file was picked from: a changed root is 409 workspace_changed */ } })[] /* ≤ 10 */
          home?: boolean /* written on Home (section 31) */
+         given?: string /* what of `text` the page wrote itself (an app's name, a card); the rest counts as typed by the person (§32) */
          edits?: MessageId /* edit and resend: the sender's own earlier message in this room */
          code?: CodeAboutRequest /* RT.U4-13: what the person had open in Code; section 30 */
          jobId?: JobId /* PLAN 11.1b: the job (thread) to post in; default: the room's default job, or the job of `edits` */ }
@@ -2493,6 +2494,7 @@ tool results with `isError` and text `<code>: <message>`.
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
 | `knowledge.tag` `{ path; add?; remove? }` | access + writes | As §11 `tag`: adds and takes away tags, nothing else in the note |
+| `person.tell` `{ text; files? }` | access + writes | Writes to the person in Telegram, for an agent other than the main one only when their own words in this work asked for it (§32) |
 | `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
 | `apps.list`, `apps.read` `{ app; page_from?; data_from? }` | access | The apps (id, name, version); one app: the page of the version that runs, its data as JSON text, what won’t work, and how an app is written (§29). An answer stays under 60 KB; `page_next` and `data_next` say where a longer one goes on. Keys are taken out |
 | `apps.set_data` `{ app; version; data }` | access + writes | Replaces the data whole: any JSON of at most 1 MB. Only for the agent that made the app and those that renew it (`403 not_your_app`). `version` is the one it was made for; when another one runs by now it goes in all the same, and the answer says so |
@@ -4298,12 +4300,13 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 ## 32. Telegram (RT.U5-2; schemas in `packages/contract/src/telegram.ts`)
 
 One bot of the person's own. Score asks Telegram for its messages; there is no public address and no webhook. Every route needs a paired
-browser, also the reading one, and there is no tool, hook, app question or MCP call for any of them.
+browser, also the reading one, and there is no tool, hook, app question or MCP call for any of them. The one thing an agent can do
+is `person.tell`, below.
 
 | Route | Needs | Body | Response |
 |---|---|---|---|
 | `GET /api/settings/telegram` | paired browser | | `TelegramSetting` |
-| `PUT /api/settings/telegram` | paired browser, Idempotency-Key | `PutTelegramRequest` `{ roomId?, send? }` | `TelegramSetting`; `404` for a chat that takes no message; `409 conflict` without a bot |
+| `PUT /api/settings/telegram` | paired browser, Idempotency-Key | `PutTelegramRequest` `{ roomId?, send?, agentsWrite?, writer?: { agentId, may } }` | `TelegramSetting`; `404` for a chat that takes no message or an agent that is gone; `409 conflict` without a bot |
 | `PUT /api/settings/telegram/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23): the bot's token | `TelegramSetting`; refusals as for a provider's key (§23); `400 bad_request` for what isn't a bot's token, `422 refused` when Telegram says so, `503 unreached` |
 | `DELETE /api/settings/telegram` | paired browser, Idempotency-Key, security password | `{ password }` | `TelegramSetting`: token, link and everything queued are gone |
 | `POST /api/settings/telegram/again` | paired browser, Idempotency-Key | | `TelegramSetting`: Score tries again after it stopped |
@@ -4314,7 +4317,7 @@ browser, also the reading one, and there is no tool, hook, app question or MCP c
 | `PUT /api/settings/telegram/approvals` | paired browser, Idempotency-Key; the security password to turn it on | `{ on: true, password }` or `{ on: false }` | `TelegramSetting`; `409 conflict` while nobody is linked |
 | `GET`, `POST /api/fake/telegram` | paired browser, fake mode only | what the made-up person does | what the bot sent |
 
-- `TelegramSetting` `{ bot, last4, keyLost, trouble, person, asks, codeUntil, bareStart, roomId, goesTo, chats, send, approvals, strangers, queued }`. The
+- `TelegramSetting` `{ bot, last4, keyLost, trouble, person, asks, codeUntil, bareStart, roomId, goesTo, chats, send, approvals, agentsWrite, writers, strangers, queued }`. The
   token itself is never in an answer. `trouble`: `webhook` (another program gets the bot's messages; Score leaves it alone), `refused` and
   `blocked` stop Score until `again`; with `unreached` it goes on trying. `asks`: who sent the code; nothing of theirs is read before the yes.
   `bareStart`: while a code counts, somebody pressed Start without the link; the bot stays silent and the card says what to do.
@@ -4328,5 +4331,18 @@ browser, also the reading one, and there is no tool, hook, app question or MCP c
   what doesn't fit whole into one message, needs the security password, or isn't shown whole on the card for any reason (`[redacted]`, letters
   without a look, a text that was cut); and a command unless Score reads it to its end and every program in it is a plain name that takes no
   other rights and starts no others unseen, and its text says what runs: not a file it wrote or fetched itself, a pipe, a variable or encoded text. Then a line says that something waits.
+- `person.tell` (decision 231; schema in `apps/server/src/mcp/handlers/tell.ts`): `{ text ≤ 8 KiB; files? ≤ 3 paths }` → `{ state, next }`, `state`
+  as in `toTelegram`; no other field is taken. It goes to the linked person, at most 1500 characters of it, and stands in the chat as a message
+  of the agent with `toTelegram`. Refusals: `409 not_linked`, `403 switched_off` (the switch, or not on the list), `403 not_asked` (no
+  words the person typed in this work ask for Telegram; never for the main agent), `403 said_no` (they typed that they don't want it there; for
+  every agent, until they ask again in that work), `409 no_turn`, `409 conflict` (a program that works in several chats), `409 paused`,
+  `429 rate_limited` (10 an hour, 30 a day, all agents), `400 bad_request` (a file it didn't make in this work, or whose
+  path looks like it holds a key: that path is stored nowhere). Deleting the message, or its chat, ends what waits.
+- What counts as typed is noted when a message, task, change request or repeating job is stored, with `given`, text that stood there before
+  and quoted lines left out. A pressed suggestion, an app's job, Hermes' copies and rows from before migration 0156 have no note: not asked.
+- A reply there to a message Score no longer knows (30 days for the bot's, 14 for the person's own) goes to the usual chat with `lostReply`,
+  and a line in Telegram names that chat.
+- `agentsWrite`: the switch, on by default. `writers`: every agent with `{ agentId, name, may }`; the main agent may unless the person says no.
+  Turning either off ends what waits. An answer in Telegram to such a message goes to the agent that wrote it, in that chat.
 - Turned off (`{ on: false }`), no question leaves any more: one that waits to be sent becomes the plain line, and those that stand there are
   written over, as far as Telegram lets that happen.

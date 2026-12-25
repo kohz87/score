@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { checkFilled } from './alignment-frame.ts'
 import { messageWith, streamOf } from './bold-chat-helpers.ts'
 import { withLock } from './locks.ts'
-import { openWorker, SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
+import { openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
 
 // Telegram in fake mode (RT.U5-2): the one at the other end is made up inside the server, and no network is used. The person
 // writes there by `/api/fake/telegram`. SCORE_TELEGRAM_SHOTS=<folder> takes the pictures, at more widths.
@@ -159,6 +159,46 @@ for (const { width, colorScheme } of looks)
     await expect(streamOf(page).getByRole('button', { name: 'Approve', exact: true })).toHaveCount(
       0,
     )
+  })
+
+for (const width of [390, 1440])
+  test(`asked in Score, an agent writes to the person there, at ${width}px`, async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width, height: 900 })
+    await page.emulateMedia({ colorScheme: 'dark' })
+    const shot = async (name: string) => {
+      if (shots) await page.screenshot({ path: `${shots}/${name}-${width}-dark.png` })
+    }
+    const name = `Worker ${(await openWorker(page)).slice(-4)}`
+    const chat = page.url()
+    await without(page)
+    await settings(page)
+    await addToken(page)
+    await link(page)
+    const before = (await there(page)).sent.at(-1)?.id ?? 0
+    // Not on the list yet: only the main agent is.
+    await page.goto(chat)
+    await send(page, 'Tell me [fake:telegram Too early]')
+    await expect(streamOf(page)).toContainText('You aren’t on the list', { timeout: 30_000 })
+    await settings(page)
+    const list = card(page).getByRole('group', { name: 'These agents' })
+    await list.getByLabel(name).click()
+    await expect(list.getByLabel(name)).toBeChecked()
+    await list.getByLabel(name).evaluate((el) => el.scrollIntoView({ block: 'center' }))
+    expect(await page.evaluate(checkFilled)).toEqual([])
+    await shot('9-writers')
+    await page.goto(chat)
+    await send(page, 'Tell me [fake:telegram The page is ready]')
+    expect((await got(page, /The page is ready/, before)).text).toMatch(new RegExp(`^${name}`))
+    const told = messageWith(page, 'The page is ready').filter({
+      has: page.locator('.chat-to-telegram'),
+    })
+    await expect(told.locator('.chat-to-telegram')).toHaveText('Sent to Telegram', {
+      timeout: 15_000,
+    })
+    await expect(streamOf(page)).toContainText('On its way to your phone: sent.')
+    expect((await there(page)).sent.some(({ text }) => text.includes('Too early'))).toBe(false)
+    await shot('10-told')
   })
 
 test('commands, a file, and what goes wrong is said on the card; disconnecting takes it all away', async ({
