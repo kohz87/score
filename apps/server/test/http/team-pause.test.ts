@@ -70,7 +70,13 @@ beforeEach(async () => {
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
   roomId = RoomSchema.parse(
-    (await post('/api/rooms', { name: 'briefs', leadAgentId: 'lead' })).json(),
+    (
+      await post('/api/rooms', {
+        name: 'briefs',
+        leadAgentId: 'lead',
+        members: ['lead', 'builder', 'reviewer', 'designer'],
+      })
+    ).json(),
   ).id
   onMentions(db, roomId)
 })

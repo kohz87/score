@@ -13,13 +13,18 @@ const MAKERS = {
   // The live story of fake mode gives its tasks as a person would.
   'fake/story.ts': ['port.createTask'],
   'http/plan-start.ts': ['port.createTask'],
+  // The `/assign` of a message that named somebody outside the room: its task is made once they are added (decision 233).
+  'http/rooms/add-mentioned.ts': ['port.createTask'],
   'http/rooms/post-message.ts': ['port.createRoutine', 'port.createTask'],
   'http/routines.ts': ['port.createRoutine', 'port.moveRoutine'],
   'http/tasks.ts': ['port.createTask'],
 }
 
 /** Where the type of `port` is said, when it isn't in the file itself. */
-const TYPED_IN = { 'http/rooms/post-message.ts': 'http/rooms/context.ts' }
+const TYPED_IN = {
+  'http/rooms/add-mentioned.ts': 'http/rooms/context.ts',
+  'http/rooms/post-message.ts': 'http/rooms/context.ts',
+}
 
 const sources = readdirSync(ROOT, { recursive: true, withFileTypes: true })
   .filter((entry) => entry.isFile() && entry.name.endsWith('.ts'))

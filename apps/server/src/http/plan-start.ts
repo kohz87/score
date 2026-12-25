@@ -3,6 +3,8 @@ import type { Message, PlanStartResponse } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
 import { emitBriefChange, linkTasks, readBriefRow } from '../domain/briefs.ts'
+import { roomMembers } from '../domain/exchanges/actions.ts'
+import { nameOf, takesMembers } from '../domain/not-in-room.ts'
 import { orderedPlanSteps } from '../domain/plan.ts'
 import { messageFromRow, storeMessage } from '../domain/rooms.ts'
 import { HttpError } from '../errors.ts'
@@ -57,6 +59,7 @@ export function createPlanStarter(deps: {
     const taskIds = [...run.task_ids]
     const brief = db.read((sqlite) => readBriefRow(sqlite, run.brief_id))
     if (!brief) throw new HttpError(404, 'not_found', 'Couldn’t find that run.')
+    const here = db.read((sqlite) => roomMembers(sqlite, run.room_id))
     for (const step of run.steps.slice(taskIds.length)) {
       // Pause may land between steps (or while one is made): no further tasks for a paused brief.
       if (db.read((sqlite) => readBriefRow(sqlite, run.brief_id))?.paused_at)
@@ -69,7 +72,7 @@ export function createPlanStarter(deps: {
         {
           title: step.title,
           assignee: step.agentId,
-          roomId: run.room_id,
+          ...(here.includes(step.agentId) ? { roomId: run.room_id } : {}),
           body: `Step ${step.index + 1} of the plan for: ${redact(brief.title)}`,
           ...(taskIds.length ? { dependsOn: [taskIds.at(-1)!] } : {}),
         },
@@ -164,6 +167,15 @@ export function createPlanStarter(deps: {
           // New tasks would run while the brief claims to be paused, and Pause only holds tasks that exist.
           if (brief.paused_at !== null)
             throw new HttpError(409, 'conflict', 'Resume the run before starting its plan.')
+          // A step for somebody who isn't here would wait in this room for ever. A one-to-one gives it to their own chat.
+          const here = roomMembers(sqlite, roomId)
+          const away = orderedPlanSteps(part).find(({ agentId }) => !here.includes(agentId))
+          if (away && takesMembers(sqlite, roomId))
+            throw new HttpError(
+              409,
+              'not_in_room',
+              `${nameOf(sqlite, away.agentId)} isn’t in this room. Add them, then start the plan.`,
+            )
           return { part, brief }
         })
         const steps = orderedPlanSteps(found.part)

@@ -122,21 +122,24 @@ const refuses =
     expect(answer.json().error.code).toBe(code)
     expect(answer.body).toContain(words(id))
   }
-/** The message is taken; the turn is refused before any engine is asked, and the reply in the room says why. */
+/** The message is taken; it gets no turn (S6-2), and the line under the message says why it can't be added either. */
 const says =
   (body: (id: string) => object): Way =>
   async (id) => {
     const answer = await call('POST', `/api/rooms/${plainRoom}/messages`, body(id))
     expect(answer.statusCode, answer.body).toBe(200)
-    const reply = h.db.sqlite
-      .prepare(
-        `SELECT m.parts, r.state FROM message_runs r JOIN messages m ON m.id = r.message_id
-         WHERE r.parent_message_id = ? AND r.agent_id = ?`,
-      )
-      .get(answer.json().message.id as string, id)
-    expect(reply).toMatchObject({
-      parts: expect.stringContaining(DIRECT(id)) as string,
-      state: 'failed',
+    const { message } = answer.json() as { message: { id: string; parts: object[] } }
+    expect(
+      h.rows(
+        'SELECT 1 FROM message_runs WHERE parent_message_id = ? AND agent_id = ?',
+        message.id,
+        id,
+      ),
+    ).toEqual([])
+    expect(message.parts.at(-1)).toEqual({
+      ...{ kind: 'notice', code: 'not_in_room' },
+      text: `${id} isn’t in this room. ${DIRECT(id)}`,
+      outside: [id],
     })
     expect(stub.refused).toEqual([])
   }
@@ -365,6 +368,10 @@ test('a mention that will be refused never takes the job from its holder', async
     const answer = await call('POST', `/api/rooms/${plainRoom}/messages`, { text, ...more })
     expect(answer.statusCode, answer.body).toBe(200)
   }
+  // In the room since before its engine lost rooms: one outside would get no turn at all (S6-2).
+  h.db.sqlite
+    .prepare('UPDATE rooms SET members = ? WHERE id = ?')
+    .run(JSON.stringify([...HERMES, ...SCORE]), plainRoom)
   await say('@score-a have a look')
   expect(holder()).toEqual([{ id: null }])
   await say('@builder build it')

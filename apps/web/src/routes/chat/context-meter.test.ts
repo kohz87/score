@@ -80,3 +80,10 @@ test('the slash menu offers /status only for a coding agent, with the quota desc
     'Show tokens, context and plan quota',
   )
 })
+
+test('S6-3: a context length nobody said is “not known”, never a dash or a number', () => {
+  const unknown = { ...full, contextLength: null }
+  expect(usageSummary('Builder', unknown)).toContain('Context length: not known')
+  expect(usageSummary('Builder', full)).not.toContain('not known')
+  expect(usageSummary('Builder', { ...unknown, tokens: null })).not.toContain('not known')
+})

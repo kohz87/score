@@ -26,7 +26,11 @@ beforeEach(async () => {
         },
       }),
   )
-  const made = await w.post('/api/rooms', { name: 'work', leadAgentId: 'lead' })
+  const made = await w.post('/api/rooms', {
+    name: 'work',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(made.json()).id
 })
 afterEach(async () => {

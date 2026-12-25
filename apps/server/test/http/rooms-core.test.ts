@@ -108,8 +108,8 @@ test('every room endpoint returns its contract shape and mutations emit once', a
     members: ['reviewer'],
   })
   const response = await post(`/api/rooms/${room.id}/messages`, {
-    text: '@builder /assign later',
-    to: ['builder', 'builder'],
+    text: '@reviewer /assign later',
+    to: ['reviewer', 'reviewer'],
     planFirst: true,
     model: 'demo-model',
     attachments: [],
@@ -117,12 +117,12 @@ test('every room endpoint returns its contract shape and mutations emit once', a
   expect(response.statusCode).toBe(200)
   const result = PostSchema.parse(response.json())
   expect(result).toMatchObject({
-    routedTo: ['builder'],
+    routedTo: ['reviewer'],
     command: null,
     message: {
       author: { kind: 'you' },
-      to: ['builder'],
-      parts: [{ kind: 'text', text: '@builder /assign later' }],
+      to: ['reviewer'],
+      parts: [{ kind: 'text', text: '@reviewer /assign later' }],
       streaming: false,
     },
   })

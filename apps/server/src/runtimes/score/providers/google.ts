@@ -53,7 +53,6 @@ export function google({ baseUrl, key }: Connection): KindAdapter {
     doneLine: false,
     model: (id, fetch) =>
       createGoogle({ baseURL: baseUrl, apiKey: key, name: 'google.generative-ai', fetch })(id),
-    efforts: ['minimal', 'low', 'medium', 'high'],
     options: (effort, model) => {
       const thinkingConfig = {
         ...(effort !== null && { thinkingLevel: effort }),

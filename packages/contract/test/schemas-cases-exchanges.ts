@@ -3,6 +3,13 @@ import { exchange, job, xtc } from './schemas-helpers.ts'
 
 // PLAN 11.1b: jobs, exchanges and agent actions.
 export const exchangeCases = [
+  ['NoticeCodeSchema', 'not_in_room', 'somewhere_else'],
+  ['AddMentionedRequestSchema', { agentId: 'reviewer' }, { agentId: 'reviewer', model: 'm' }],
+  [
+    'NotInRoomSchema',
+    { agentId: 'reviewer', state: 'open', model: 'm'.repeat(256), planner: 'lead' },
+    { agentId: 'reviewer', state: 'gone' },
+  ],
   ['ExchangeActionKindSchema', 'send_back', 'merge'],
   [
     'ExchangeActionSchema',

@@ -9,6 +9,7 @@ import { Markdown, type WorkspaceLinkContext } from './Markdown.tsx'
 import { useRoomFiles } from './message-files.ts'
 import { TypedPlaceContext, useTypedPlace } from './typed-code.ts'
 import { CodeFoldContext } from './use-code-fold.ts'
+import { NotInRoomLine } from './NotInRoomLine.tsx'
 import { PlanCard } from './PlanCard.tsx'
 import { SummaryCard } from './SummaryCard.tsx'
 import { ToolCard } from './MessageToolCard.tsx'
@@ -169,6 +170,8 @@ export function Part({
       if (approvalPointerIds?.has(part.approvalId)) return null
       return <ApprovalCard approvalId={part.approvalId} />
     case 'notice':
+      if (part.code === 'not_in_room')
+        return <NotInRoomLine {...{ part, message, agents, readOnly }} />
       return (
         <p className="chat-compact chat-notice" role="note">
           {part.text}

@@ -11,8 +11,6 @@ export interface KindAdapter {
   doneLine: boolean
   /** The package's model object, sending through `fetch`. */
   model(id: string, fetch: typeof globalThis.fetch): LanguageModelV4
-  /** The effort levels this kind knows; another one is not sent. */
-  efforts: readonly string[]
   /** Asks for the model's thinking too, where a kind sends it only on request: without it a long thought is a silence. */
   options(effort: string | null, model: string): SharedV4ProviderOptions | undefined
   /**

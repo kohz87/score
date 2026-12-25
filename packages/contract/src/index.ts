@@ -1,4 +1,5 @@
 export * from './types.ts'
+export * from './not-in-room.ts'
 export * from './offered-shapes.ts'
 export * from './stream.ts'
 export * from './typed-blocks.ts'

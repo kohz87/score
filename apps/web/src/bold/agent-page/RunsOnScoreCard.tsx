@@ -1,5 +1,4 @@
 import {
-  CHAT_EFFORT_LEVELS,
   ModelChoiceSchema,
   type AgentDetail,
   type AgentProfile,
@@ -9,6 +8,8 @@ import {
 } from '@score/contract'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
+import { hasEffort, keptEffortNote, sentEffort } from '../efforts/effort-model.ts'
+import { useAgentEfforts } from '../efforts/effort-queries.ts'
 import { useModelProviders } from '../providers/provider-queries.ts'
 import { EngineChange } from './EngineChange.tsx'
 import { PartRow } from '../parts/PartRow.tsx'
@@ -42,6 +43,9 @@ export function RunsOnScoreCard({
   )
   const [notice, setNotice] = useState('')
   const items = providers.data ?? []
+  const efforts = useAgentEfforts(profile.id).data
+  const effort = sentEffort(efforts, profile.effort)
+  const levels = efforts?.levels ?? (effort ? [effort] : [])
   const provider = items.find((item) => item.id === profile.model.providerId)
   const toggle = (row: Row) => {
     patch.reset()
@@ -92,33 +96,44 @@ export function RunsOnScoreCard({
           />
           {problem}
         </ModelRow>
-        <ModelRow
-          id="agent-model-effort"
-          label="Effort"
-          summary={profile.effort ?? 'The model’s default'}
-          action="Change"
-          actionLabel="Change the effort"
-          open={open === 'effort'}
-          onToggle={() => toggle('effort')}
-        >
-          <label className="bold-provider-model">
-            <span className="lab">Effort</span>
-            <select
-              className="field"
-              value={profile.effort ?? ''}
-              disabled={patch.isPending}
-              onChange={(event) => save({ effort: event.target.value || null })}
-            >
-              <option value="">The model’s default</option>
-              {CHAT_EFFORT_LEVELS.map((level) => (
-                <option key={level} value={level}>
-                  {level}
-                </option>
-              ))}
-            </select>
-          </label>
-          {problem}
-        </ModelRow>
+        {hasEffort(efforts) && (
+          <ModelRow
+            id="agent-model-effort"
+            label="Effort"
+            summary={
+              <>
+                {effort ?? 'The model’s default'}
+                {profile.effort && !effort && (
+                  <span className="small muted bold-row-note">
+                    {keptEffortNote(profile.effort)}
+                  </span>
+                )}
+              </>
+            }
+            action="Change"
+            actionLabel="Change the effort"
+            open={open === 'effort'}
+            onToggle={() => toggle('effort')}
+          >
+            <label className="bold-provider-model">
+              <span className="lab">Effort</span>
+              <select
+                className="field"
+                value={effort ?? ''}
+                disabled={patch.isPending}
+                onChange={(event) => save({ effort: event.target.value || null })}
+              >
+                <option value="">The model’s default</option>
+                {levels.map((level) => (
+                  <option key={level} value={level}>
+                    {level}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {problem}
+          </ModelRow>
+        )}
         <PartRow
           id="agent-model-fallback"
           label="Fallback models, tried in order"

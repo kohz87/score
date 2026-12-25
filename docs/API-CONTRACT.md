@@ -770,7 +770,19 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
   for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
   it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
-'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
+'action_not_sent' | 'no_lead' | 'not_in_room'; text; add?; outside? }` (a line from Score, never agent text).
+  - **Only who is in the room gets a turn** (decision 233). An agent a message names (`to` or `@name`) that isn't among the
+    room's members and lead is left out of `routedTo`; the message is stored with one `notice` part `not_in_room` for each, and a
+    message for outsiders alone starts nobody. Under a person's message in a group the part has `add: { agentId; state: 'open' |
+'added'; model?; planner? }`; every such part names whom it is about in `outside: AgentId[]`. In a one-to-one its own agent answers and nobody can be added. Under an agent's message
+    the part has no `add`; that agent is told in its next turn, of those who are still outside, and `rooms.post` answers with `notice`. `/assign` to an outsider
+    makes no task until it is added; in a one-to-one the task goes to that agent's own chat. `409 not_in_room` for a `plan/start`
+    with a step of an outsider (a one-to-one gives the step to that agent's own chat).
+  - **H** `POST /api/rooms/:roomId/messages/:messageId/add` `{ agentId }` → `Message`: adds the agent of an `open` line to the
+    room and passes the message on to it, with its attachments, `model` or `/assign` task. `planner` (a message with `planFirst`): who was asked to plan, the lead or
+    first agent addressed that is in the room, else the first one outside. That one plans; any other agent joins and gets no turn. Once: the line becomes
+    `added`, and asking again answers the same message and does nothing. Emits `room.upserted` and `message.updated`. `404` when the
+    message, or an open or added line of that agent, isn't there.
   - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
     (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
     takes every turn limit off, its exchanges' too. What had paused at a turn limit and may go on goes on at once.
@@ -941,7 +953,8 @@ conflict` for a room that isn't a one-to-one, or while a message is still being 
   again through the normal dispatch path (pause, approvals, attachments and the one-turn-per-agent queue apply). The
   original reply stays. `404` unknown; `409 conflict` when the message is not a retryable reply (no parent turn, parent
   deleted or not from the person), when that agent is still answering that message, or while the team, the agent or the
-  brief is paused. Idempotent per `Idempotency-Key`.
+  brief is paused; `409 not_in_room` when the agent isn't in the room any more: the person's message then has the line of
+  decision 233, once, and the sentence says what works from there (add it, or write to it in its own chat). Idempotent per `Idempotency-Key`.
   2.4.0: the body may be `{ another: true }` (**Try another**): the agent is asked for a different answer to the same
   message (it keeps its Hermes session, so it knows its earlier answer, and gets the room as it is now); an empty body
   is the plain Retry. Every reply written again for the same message carries `alternativeOf` (the first reply's id) on
@@ -982,7 +995,10 @@ null; number; count; hiddenCount; rewound; skipped; createdAt }`: `number` of `c
   edits (the correction itself was edited again). `404` unknown room or anchor.
 - **S** `GET /api/agents/:agentId/context` → `AgentContext` `{ model: string | null; tokens: { input; output } | null;
 costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of the agent's latest finished or running run
-  with usage and the model's context window when Hermes's model options carry one (else `null`). A coding agent's `tokens` is `null`: its program says what a turn or a
+  with usage and how much its model takes. For an agent of Score's own runtime that is, at the endpoint the run used: the price
+  list, else the provider's own model list as last fetched, else the length the person typed (§23). For a Hermes agent: Hermes's
+  model options. `null` when nobody said it (always for a coding program); the page says "not known". Only a Hermes agent needs
+  Hermes for this. A coding agent's `tokens` is `null`: its program says what a turn or a
   session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
@@ -3527,13 +3543,18 @@ An agent's reasoning effort for one chat. It wins over the agent's own setting i
 | --- | --- | --- | --- |
 | `GET /api/rooms/:roomId/efforts` | | | `ChatEffortsResponse` (`asOfSeq`, `items`): the agents set differently here; an agent not listed uses its own |
 | `PUT /api/rooms/:roomId/efforts/:agentId` | paired browser, Idempotency-Key | `{ effort: string \| null }` (null: back to its own) | `ChatEffortChange` (`effort` null: its own). `400` for setting a level for an agent not in the chat (going back to its own is always allowed) or a level it doesn't take (the message lists the levels). `404` for no such chat |
-| `GET /api/agents/:agentId/efforts` | | | `AgentEfforts`: `own` (null: the model's default), `levels` a chat can choose, and `chats` where it's set differently (`roomKind` says whether it opens as a direct chat or a group) |
+| `GET /api/agents/:agentId/efforts?roomId=` | | | `AgentEfforts`: `own` (what is sent where the chat sets nothing; null: the model's default, also when the level that was set is one the model doesn't take), `levels` a chat can choose, and `chats` where it's set differently (`roomKind` says whether it opens as a direct chat or a group) |
 
-- Levels: a Hermes agent `CHAT_EFFORT_LEVELS`; a coding agent its CLI's (`CODING_EFFORTS`).
+- Levels: what the agent's model takes; with `roomId`, the model that chat sets for it. An agent of Score's own runtime: the levels
+  its provider's kind has and the model takes (a model the vendor's list doesn't name keeps the kind's levels). A coding agent:
+  its CLI's (`CODING_EFFORTS`) less those its model, given by its full name, doesn't take. A Hermes agent: `CHAT_EFFORT_LEVELS`.
+  Empty: the model has no effort, and the page shows no choice of it.
+- A level that isn't among them is never sent, whoever set it (the agent, a chat, a recipe's step), to a provider or a program. A message that
+  asks for another model (`/model`) goes without the chat's level when that model doesn't take it; the chat keeps it.
 - Each turn runs at the chat's effort: Hermes gets it as the run's `model_options.reasoning_effort`, never as the agent's config; Claude Code and Codex as their effort flag for that turn.
 - `Message.effort`: the effort the chat asked for on that reply's turn. A model may run at the nearest level it supports.
 - Event `effort.changed` `{ roomId, agentId, effort, reason }`: `reason: model` when Score put it back because the agent no longer takes that level, `member` when the agent was taken out of the chat.
-- `GET /api/agents/:agentId/efforts` answers `503` when Hermes can't say the agent's own effort (null `own` always means the model's default).
+- `GET /api/agents/:agentId/efforts` answers `503` when Hermes can't say a Hermes agent's own effort; every other agent is answered without Hermes (null `own` always means the model's default).
 - A Hermes chat that continues a session started outside Score may run at the agent's own effort: Hermes routes such a turn without per-run options.
 - The composer handles `/effort` itself, as it does `/subagents`: `/effort`, `/effort <level>`, `/effort default`; in a group `@agent /effort <level>` or the agent the message is addressed to.
 
@@ -3642,7 +3663,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | `PUT /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` `{ key, password, acceptReaders }` | `ModelProvider` |
 | `DELETE /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `{ password }` | `ModelProvider` |
 | `GET /api/model-providers/:id/models` | | | `{ items: ProviderModel[] }` (at most 2000), asked of the provider; `502 provider_error` with a sentence |
-| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[], pictures? }`; `404` for no such provider |
+| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[], pictures?, contextTokens? }`; `404` for no such provider |
 | `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PutPersonPriceRequest` | `204`; `404` for no such provider |
 
 - `ModelProvider` `{ id, kind, label, baseUrl, local, pricing, key, keyProblem, inUseBy }`. `id`: lower-case words joined by `-`, at
@@ -3694,6 +3715,9 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 - `PersonPriceRequest` `{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }`, each 0 to 100,000. A cache price may be null:
   not known, so a call that uses it has no known cost. The `GET` gives the newest price a person entered for each model, by model
   name, also while the provider's `pricing` isn't `person`; empty when there is none.
+- `PutPersonPriceRequest.contextTokens?` (a whole number, 1,000 to 100,000,000, or null to take it back): how much the model takes, in
+  the person's word. Left out, what they said before stays. It counts only where neither the price list nor the provider's own list
+  says it, and then for everything a length is used for: how full a chat is, when it is summarised, and how long an answer may be. `PersonPricesResponse.contextTokens` `{ model, tokens }[]` names the models that have one.
 - `PutPersonPriceRequest` is the same with `pictures?`: whether the model takes pictures, in the person's word. Left out, what they said
   before stays. `PersonPricesResponse.pictures` names the models of `items` that take them; left out when none does. Without the person's
   word the price list's counts, and what isn't known counts as no (§27, `browser_look`).

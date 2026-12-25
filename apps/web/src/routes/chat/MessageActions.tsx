@@ -115,9 +115,11 @@ export function MessageActions({
     } catch (failure) {
       setRetry('idle')
       setError(
-        failure instanceof ApiError && failure.status === 409
-          ? 'Can’t retry right now: it is already being answered, or work is paused.'
-          : 'Couldn’t retry. Try again.',
+        failure instanceof ApiError && failure.code === 'not_in_room'
+          ? failure.message
+          : failure instanceof ApiError && failure.status === 409
+            ? 'Can’t retry right now: it is already being answered, or work is paused.'
+            : 'Couldn’t retry. Try again.',
       )
     }
   }

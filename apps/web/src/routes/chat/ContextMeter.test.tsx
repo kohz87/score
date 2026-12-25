@@ -109,7 +109,9 @@ test('the ring names the agent and the share used; colour is never the only sign
 test('an unknown window shows tokens only, without a percentage', async () => {
   reading = { ...base, window: null, parts: null }
   mount()
-  const ring = await screen.findByRole('button', { name: 'Builder context: 54k tokens' })
+  const ring = await screen.findByRole('button', {
+    name: 'Builder context: 54k tokens, context length not known',
+  })
   expect(ring.textContent).toBe('54k')
 })
 

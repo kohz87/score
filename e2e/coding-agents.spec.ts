@@ -94,7 +94,7 @@ test('add a coding agent, give it work in a room, stop one turn, see it in Usage
       }).toPass({ timeout: 15_000 })
 
       // The team room, an @mention, a streamed reply with tool cards.
-      const room = await openRoom(page, 'coding')
+      const room = await openRoom(page, 'coding', id)
       await say(room, `@${id} please add a greeting`)
       const reply = from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' })
       await expect(reply).toBeVisible({ timeout: 30_000 })
@@ -156,7 +156,7 @@ test('Codex: the meters come from the log of the run Score started, and say noth
       await page.goto(`/b/agents/${encodeURIComponent(id)}`)
       const card = page.locator('.bold-coding')
       await expect(card).toContainText('Codex reports its limits after its first reply')
-      const room = await openRoom(page, 'codex')
+      const room = await openRoom(page, 'codex', id)
       await say(room, `@${id} look around`)
       await expect(
         from(room, id).filter({ hasText: 'Updated notes.txt and added new.txt.' }),

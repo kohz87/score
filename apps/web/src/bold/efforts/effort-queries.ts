@@ -6,6 +6,7 @@ import {
   EffortWordSchema,
   type AgentEfforts,
   type AgentId,
+  type ChatModel,
   type ChatEffortsResponse,
 } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
@@ -76,20 +77,31 @@ export async function fetchRoomEfforts(roomId: string): Promise<ChatEffortsRespo
 
 export const agentEffortsKey = (agentId: string) => ['bold', 'agent-efforts', agentId] as const
 
-/** An agent's own effort, the levels a chat can take, and the chats it is set differently in. */
-export function agentEffortsQuery(agentId: AgentId | null) {
+/**
+ * An agent's own effort, the levels its model takes, and the chats it is set differently in. `chatModel`: the model a chat
+ * sets for it, whose levels are asked for then.
+ */
+export function agentEffortsQuery(agentId: AgentId | null, chatModel: ChatModel | null = null) {
   return {
-    queryKey: agentEffortsKey(agentId ?? ''),
+    queryKey: chatModel
+      ? [...agentEffortsKey(agentId ?? ''), chatModel.roomId, chatModel.provider, chatModel.model]
+      : agentEffortsKey(agentId ?? ''),
     enabled: Boolean(agentId),
     staleTime: 60_000,
     retry: false,
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<AgentEfforts> =>
-      AgentEffortsSchema.parse(await apiFetch(agentPath(agentId!), { signal })),
+      AgentEffortsSchema.parse(
+        await apiFetch(
+          agentPath(agentId!) +
+            (chatModel ? `?roomId=${encodeURIComponent(chatModel.roomId)}` : ''),
+          { signal },
+        ),
+      ),
   }
 }
 
-export function useAgentEfforts(agentId: AgentId | null) {
-  return useQuery(agentEffortsQuery(agentId))
+export function useAgentEfforts(agentId: AgentId | null, chatModel: ChatModel | null = null) {
+  return useQuery(agentEffortsQuery(agentId, chatModel))
 }
 
 /** Sets one agent's effort in a chat; null goes back to its own. Idempotent, so a retry is safe. */

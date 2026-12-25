@@ -4,7 +4,8 @@ import { EffortWordSchema } from './coding.ts'
 
 /**
  * Decision 178: an agent's effort for one chat (`/effort`, the context bar, Chat info). It wins over the agent's own
- * setting in that chat only. Score offers a Hermes agent these; a coding agent the levels of its CLI (`CODING_EFFORTS`).
+ * setting in that chat only. Score offers a Hermes agent these, its own agents those of
+ * them their model takes, and a coding agent the levels of its CLI (`CODING_EFFORTS`) that its model takes.
  */
 export const CHAT_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 
@@ -32,11 +33,13 @@ export type ChatEffortChange = z.infer<typeof ChatEffortChangeSchema>
 export const ChatEffortRequestSchema = z.object({ effort: EffortWordSchema.nullable() }).strict()
 export type ChatEffortRequest = z.infer<typeof ChatEffortRequestSchema>
 
-/** `GET /api/agents/:agentId/efforts`: its own effort, the levels a chat can choose, and where it's set differently. */
+/** `GET /api/agents/:agentId/efforts`: its own effort, the levels a chat can choose, and where it's set differently.
+ * `?roomId=`: the levels of the model it has in that chat. */
 export const AgentEffortsSchema = z.object({
   agentId: AgentIdSchema,
   /** Null: the model's own default. */
   own: z.string().nullable(),
+  /** Empty: its model has no effort, and no choice is shown. */
   levels: z.array(EffortWordSchema),
   chats: z.array(
     z.object({

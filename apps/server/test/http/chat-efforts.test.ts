@@ -81,7 +81,7 @@ test('a chat sets an agent’s effort, lists it, and goes back to its own', asyn
 test('a level the agent doesn’t take, or an agent not in the chat, is refused', async () => {
   const wrong = await put('builder', 'ultra')
   expect(wrong.statusCode).toBe(400)
-  expect(wrong.json().error.message).toContain('low, medium, high, xhigh, max')
+  expect(wrong.json().error.message).toContain('takes: low, medium, high.')
   expect((await put('designer', 'high')).statusCode).toBe(400)
   const nowhere = await app.inject({
     method: 'PUT',

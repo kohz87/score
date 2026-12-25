@@ -119,6 +119,7 @@ test('the settings that decide what is asked, and code behind a key, ask nobody'
 
 test('“Always” ends after 12 hours and says so; undoing the chat ends it too', async () => {
   await addAgent({ permission: 'workspace-write' })
+  await makeRoom()
   await say('@coder [fixture:askstwice] go')
   const [card] = await untilAsked()
   expect(card!.grant).toBe(
