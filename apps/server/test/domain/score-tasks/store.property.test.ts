@@ -6,6 +6,7 @@ import { migrate } from '../../../src/db/index.ts'
 import { taskAction } from '../../../src/domain/score-tasks/actions.ts'
 import { getTask, readTaskRow, type TaskRow } from '../../../src/domain/score-tasks/rows.ts'
 import { TASK_MOVES } from '../../../src/domain/score-tasks/states.ts'
+import { comeDue, dueTasks, startNow } from '../../../src/domain/score-tasks/start.ts'
 import {
   commentTask,
   createTask,
@@ -54,6 +55,17 @@ const op = fc.oneof(
   }),
   fc.record({ do: fc.constant('links' as const), i: index, parents: fc.uniqueArray(index) }),
   fc.record({ do: fc.constant('assign' as const), i: index, assignee: agent }),
+  // Decision 229: a time, other tasks by either rule, now, or by the person; and the time that comes.
+  fc.record({
+    do: fc.constant('when' as const),
+    i: index,
+    kind: fc.constantFrom('wait' as const, 'wait' as const, 'now' as const, 'myself' as const),
+    inSeconds: fc.option(fc.integer({ min: 1, max: 12 }), { nil: undefined }),
+    parents: fc.uniqueArray(index, { maxLength: 2 }),
+    rule: fc.constantFrom('done' as const, 'ended' as const),
+  }),
+  fc.record({ do: fc.constant('due' as const), late: fc.boolean() }),
+  fc.record({ do: fc.constant('now' as const), i: index }),
   fc.record({
     do: fc.constantFrom('unwant' as const, 'comment' as const, 'run' as const),
     i: index,
@@ -101,7 +113,12 @@ function check(sqlite: DatabaseSync, now: string, asked: ReadonlySet<string>): v
 
     if (row.wanted) expect(row.assignee).not.toBeNull()
     if (row.status === 'running') expect(row.assignee).not.toBeNull()
-    const waits = parents(row.id).some((id) => byId.get(id)!.completed_at === null)
+    const waits =
+      row.start_at !== null ||
+      parents(row.id).some(
+        (id) => byId.get(id)![row.start_rule === 'ended' ? 'ended_at' : 'completed_at'] === null,
+      )
+    if (row.start_at !== null) expect(['todo', 'scheduled', 'blocked']).toContain(row.status)
     if (row.status === 'ready') expect([row.wanted, waits]).toEqual([true, false])
     if (row.status === 'todo') expect(row.wanted && !waits).toBe(false)
     if (row.status === 'ready' || row.status === 'running') expect(asked.has(row.id)).toBe(true)
@@ -111,6 +128,9 @@ function check(sqlite: DatabaseSync, now: string, asked: ReadonlySet<string>): v
     expect(up.has(row.id), 'a circle').toBe(false)
   }
 }
+
+const after229 = (now: string, seconds: number) =>
+  new Date(Date.parse(now) + seconds * 1000).toISOString()
 
 function step(
   sqlite: DatabaseSync,
@@ -139,6 +159,12 @@ function step(
     return made
   }
   if (!ids.length) return undefined
+  if (o.do === 'due') {
+    // One after the other, as the runner does; each is a write of its own.
+    const time = after229(now, o.late ? 13 * 3600 : 0)
+    const [first] = dueTasks(sqlite, time)
+    return first === undefined ? undefined : { drafts: comeDue(sqlite, first, time) }
+  }
   const id = pick(o.i)
   switch (o.do) {
     case 'move': {
@@ -158,6 +184,21 @@ function step(
       return patchTask(sqlite, id, { dependsOn: o.parents.map(pick) }, now)
     case 'assign':
       return patchTask(sqlite, id, { assignee: o.assignee }, now)
+    case 'when': {
+      const after = o.parents.map(pick)
+      const time = o.inSeconds === undefined ? {} : { at: after229(now, o.inSeconds) }
+      const when =
+        o.kind === 'wait' ? { kind: o.kind, after, rule: o.rule, ...time } : { kind: o.kind }
+      const changed = patchTask(sqlite, id, { when }, now)
+      if (o.kind === 'myself') asked.delete(id)
+      else asked.add(id)
+      return changed
+    }
+    case 'now': {
+      const started = startNow(sqlite, id, now)
+      asked.add(id)
+      return started
+    }
     case 'unwant': {
       const skipped = unwantTask(sqlite, id, now)
       if (!readTaskRow(sqlite, id)!.wanted) asked.delete(id)

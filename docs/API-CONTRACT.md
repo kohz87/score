@@ -147,8 +147,23 @@ type TaskSummary = {
   progress: number | null /* 0..1 while working */
   elapsedSec: number | null
   note: string | null /* "after stream", "tomorrow", "queued", "Wants to install ws@8" */
-  updatedAt: string
+  start?: TaskStart /* how it starts (decision 229): only of a task Score keeps that hasn't begun; absent once it runs or is over */
+  began?: 'schedule' | 'outside' /* only of a task Score keeps: no person began it, but a time or something outside, or the task before it was begun so */
+  updatedAt: string /* later after every edit, also of two in one millisecond */
 }
+type TaskStart = {
+  wanted: boolean /* somebody started it: it goes by itself once nothing holds it */
+  at: string | null /* not before this time */
+  timezone: string | null /* the zone it was chosen in */
+  by: AgentId | 'you' | null /* who set the time or the tasks */
+  rule: 'done' | 'ended'
+  after: { id: string; key: string; state: 'open' | 'idle' | 'look' | 'stuck' }[] /* what it still waits for */
+  late: string | null /* it was due then, Score couldn't start it, and the person is asked */
+}
+type TaskWhen =
+  | { kind: 'now' }
+  | { kind: 'myself' }
+  | { kind: 'wait'; at?: string; timezone?: string; after?: string[] /* ≤ 20 */; rule?: 'done' | 'ended' } /* a time, tasks or both */
 type TaskStep = { id: string; text: string; done: boolean }
 type TaskActivity = { at: string; agentId: AgentId | 'you' | null; text: string }
 type TaskDetail = TaskSummary & {
@@ -1239,8 +1254,25 @@ Hermes' until they are copied. One without an agent is Score's.
   `Idempotency-Key` makes one task however often the request is sent, also after a server error or a crash; the same key with
   another body is `409`. If the task was made but its start failed: still `201`, with `startFailed: true`. `400` for a `roomId` that
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
-  agent that is removed or being set up; `422 unsupported` for a coding agent.
-- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
+  agent that is removed or being set up; `422 unsupported` for a coding agent. `when?: TaskWhen` says it in place of `start` and
+  `dependsOn` (`400` for both).
+- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee?; when?; seen? }`, at least one besides `seen` →
+  `TaskDetail`. `seen` is the task's `updatedAt` as the person read it: a Score task that was changed since isn't touched, `409
+  task_changed`; for one of Hermes' it is ignored.
+- **When a task starts** (decision 229; schemas in `task-start.ts`; only tasks Score keeps, `409` for one of Hermes'). `when` takes the place of
+  the choice before; `409 conflict` once the task has begun. `wait`: the server starts it at `at` or as soon as the last task of `after` is over,
+  whichever is later. `rule` `done` (the default) wants each of them done, `ended` any end: done, waiting for the person's look, or
+  gone wrong; a person's Stop is no end. `now` drops the time and the tasks that are still open and keeps `rule`; `myself` waits for `start`, which leaves
+  the time and the tasks as they are. `400` for a time that has passed or lies more than two years ahead, an unknown zone, or tasks that
+  would wait for each other. `422 not_on_schedules`: a time for a coding agent of a personal program without "May work on schedules",
+  also when such an agent is chosen for a task that has a time, or the task waits, over any number of others, for one that begins without the
+  person; after one that something outside Score began it is refused with that right too. It is checked only when `when` or `assignee` is sent.
+  - 12 hours after its time (or after the last task it waited for, if that is later) it no longer starts by itself, whatever kept it: Score
+    was off, a pause, no place free, a cap. The task is `blocked` with `start.late`, and `unblock` starts it.
+  - What begins at its time is unwatched work: the rules of schedules hold. Pauses, spending caps and quotas hold it like any other task.
+  - `began` goes along a chain: a task that goes on after others has the most careful one of theirs (`outside` before `schedule`) and its
+    own. The person's `start`, `start_now` or new `when` takes it away.
+  - An archived task that others wait for blocks them, with a note that says what to do.
 - **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from?; seen? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
   `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
   or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
@@ -1248,7 +1280,8 @@ Hermes' until they are copied. One without an agent is Score's.
   - Only for a task Score keeps (`409` for one of Hermes'): `reopen` (from `done`, `review` or `blocked` to `todo`; nobody has
     started it then), `restart` (from `done`: reopened and started at once) and `stop` (while `running`: the Stop of its job or
     its replies; it answers while the run may still write, and the task turns `blocked` when that has ended). `409` for every
-    other move of a running task. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
+    other move of a running task. `start_now`: starts one that hasn't begun without the time and the tasks it waits for; pressed twice
+    it is one start. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
     hasn't begun waits again, one that is running, ended or blocked stays as it is.
   - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
     ignore it.
@@ -2488,7 +2521,7 @@ tool results with `isError` and text `<code>: <message>`.
 | `rooms.post` `{ roomId; text ≤ 8 KiB }`                                  | access + writes | Stores an agent-authored message (`to: []`, text part `via: 'mcp'`, redacted) in a room the agent is a member of; it starts no run and `@mentions` are not routed. `404` for other rooms; `409` while the room is rewinding or the agent is not ready. → `{ messageId }` |
 | `tasks.list` `{ limit? ≤ 50 }`                                           | access          | Tasks where the agent is assignee or reviewer (`TaskSummary[]`)                                                                                                                                                                                                          |
 | `tasks.comment` `{ taskId; text ≤ 1500 }`                                | access + writes | A comment on such a task, text prefixed `[via MCP: <agentId>]`; a Score agent’s own call has no prefix. `404` for other tasks                                                                                                                                            |
-| `tasks.create` `{ title; body?; assignee?; dependsOn? }`                 | access + writes | A task that starts by itself once nothing it waits for is open; at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
+| `tasks.create` `{ title; body?; assignee?; dependsOn?; startAt?; startRule? }` | access + writes | A task that starts by itself once nothing it waits for is open and, with `startAt` (ISO with offset), not before that time (decision 229); at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
 | `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
@@ -4248,9 +4281,10 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
   to other agents, oldest first, the newest 50. The message and its answer stand in that agent's own direct chat; a deleted one isn't here.
 - **A message from Home** is `POST /api/rooms/:roomId/messages` with `home: true`, to the main agent's direct chat or to another agent's. It is
   `400 bad_request` in a room of several. Only the agent of that chat answers it, whoever else its words name.
-- **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId? }` in place of `tasks.create`, only in this chat
+- **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId?, startAt?, dependsOn?, startRule? }` in place of `tasks.create`, only in this chat
   and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
   agent, or in an open room for its lead or a named member. At most 10 for one message, and 20 an hour as for every agent. No MCP client has the tool.
+  A time or other tasks (decision 229) only hold it longer: what waits for the person still does, and it waits only for tasks the agent may know.
 - **What it may do by itself** (schemas in `action-rules.ts`). `ActionKind`: `read`, `draft`, `give`, `meeting`, `send`, `publish`, `delete`, `buy`.
   `ActionRule`: `do`, `ask`, `never`. Until the person says something else: `do` for the first three, `never` for `buy`, `ask` for the others. The
   rules belong to the agent, count wherever it works while it is the main agent, and go with it when it is removed.

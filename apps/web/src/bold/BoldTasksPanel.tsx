@@ -1,5 +1,5 @@
 import type { AgentSummary, TaskSummary } from '@score/contract'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { Link } from 'react-router'
 import { agentDisplayName } from './bold-agents.ts'
 import {
@@ -15,6 +15,7 @@ import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
 import { NeedsBlock } from './BoldTasksNeeds.tsx'
 import { agentOf, roomName, type Lookup } from './bold-tasks-page-model.ts'
+import { TaskStartSection } from './task-start/TaskStartSection.tsx'
 import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
 
@@ -73,6 +74,8 @@ export function TaskPanel({
   lookup,
   mover,
   words,
+  when: choosing,
+  onWhen,
   onClose,
   onArchived,
 }: {
@@ -83,18 +86,28 @@ export function TaskPanel({
   mover: TaskMover
   /** Opened to say what should change. */
   words: boolean
+  /** The person chooses when it starts. */
+  when: boolean
+  onWhen: (on: boolean) => void
   onClose: () => void
   onArchived: () => void
 }) {
   const detailQuery = useTaskDetail(task.id)
   const detail = detailQuery.data
+  // Changed since it was read, here or anywhere else: its words are read again.
+  const { refetch } = detailQuery
+  const read = detail?.updatedAt
+  useEffect(() => {
+    if (read !== undefined && read < task.updatedAt) void refetch()
+  }, [read, task.updatedAt, refetch])
   const [editing, setEditing] = useState(false)
   const agent = agentOf(lookup, task.assignee)
   const reviewer = agentOf(lookup, task.reviewer)
   const percent = progressPercent(task)
   const time = elapsedLabel(task)
   const chat = taskChat(task, lookup.agents)
-  const waitsFor = (detail?.dependsOn ?? []).flatMap((id) => {
+  // Of a task Score keeps "When it starts" says it.
+  const waitsFor = (task.start ? [] : (detail?.dependsOn ?? [])).flatMap((id) => {
     const other = tasks.find((item) => item.id === id)
     return other && other.column !== 'done' ? [other] : []
   })
@@ -171,7 +184,16 @@ export function TaskPanel({
           <span style={{ width: `${percent}%` }} />
         </span>
       )}
-      <NeedsBlock task={task} detail={detail} chat={chat} mover={mover} words={words} />
+      <NeedsBlock
+        {...{ task, detail, chat, mover, words }}
+        onWhen={task.start && !choosing ? () => onWhen(true) : undefined}
+      />
+      <TaskStartSection
+        {...{ task, detail, tasks }}
+        agents={lookup.agents}
+        editing={choosing}
+        onEditing={onWhen}
+      />
       <TaskMoves task={task} mover={mover} />
       <section className="bold-tb-section" aria-label="Steps">
         <h3>Steps</h3>
@@ -199,7 +221,14 @@ export function TaskPanel({
           return (
             <div className="bold-tb-comment" key={`${entry.at}-${index}`}>
               <span>
-                <strong>{who ? agentDisplayName(who) : 'You'}</strong> · {when(entry.at)}
+                <strong>
+                  {who
+                    ? agentDisplayName(who)
+                    : entry.agentId === null && task.by === 'score'
+                      ? 'Score'
+                      : 'You'}
+                </strong>{' '}
+                · {when(entry.at)}
               </span>
               <span>{entry.text}</span>
             </div>

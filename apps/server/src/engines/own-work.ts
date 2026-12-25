@@ -27,6 +27,7 @@ import {
 } from '../domain/repeating/store.ts'
 import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
 import { assertStillIn, taskAction } from '../domain/score-tasks/actions.ts'
+import { startsAlone } from '../domain/score-tasks/chain.ts'
 import { getTask, listTasks, readTaskRow } from '../domain/score-tasks/rows.ts'
 import { stopTask } from '../domain/score-tasks/stop.ts'
 import { createTask, patchTask } from '../domain/score-tasks/store.ts'
@@ -36,6 +37,7 @@ import { hermesTaskAction, type HermesPort } from '../hermes/index.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { capabilitiesOf, isRemovedAgent, runtimeOfAgent } from './engine-of.ts'
 import { engineLabel } from './labels.ts'
+import { assertStartsUnwatched } from './unwatched.ts'
 import type { EnginePort } from './port.ts'
 
 // The way in to Score's own tasks and repeating jobs (RT.R5-6). Everything that makes or changes one calls the port; the
@@ -306,7 +308,7 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (!task) throw noTask()
       return task
     },
-    async createTask({ reviewer, ...req }, key) {
+    async createTask({ reviewer, when, ...req }, key) {
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
         if (req.assignee !== undefined) assertTakesTasks(sqlite, req.assignee)
@@ -315,9 +317,13 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
         const origin = plan ? 'plan' : 'person'
         const made = createTask(
           sqlite,
-          { ...req, createdBy: 'you', origin, wanted: plan, key },
+          {
+            ...{ ...req, createdBy: 'you', origin, wanted: plan || when?.kind === 'wait', key },
+            ...(when?.kind === 'wait' ? { when } : {}),
+          },
           now,
         )
+        assertStartsUnwatched(sqlite, made.task.id)
         return { value: made.task, drafts: made.drafts }
       })
     },
@@ -330,14 +336,22 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
             'unsupported',
             'This task is kept by Hermes, so only a Hermes agent can do it. Make a new task for this agent.',
           )
-        return guarded.patchTask(id, req)
+        const { when, ...theirs } = req
+        delete theirs.seen
+        if (when !== undefined)
+          throw new HttpError(409, 'conflict', 'Hermes keeps this task, so Score can’t start it at a set time or after others.') // prettier-ignore
+        return guarded.patchTask(id, theirs)
       }
       const { reviewer, ...change } = req
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
         if (change.assignee !== undefined) assertTakesTasks(sqlite, change.assignee)
         const before = readTaskRow(sqlite, id)?.assignee
+        const was = startsAlone(sqlite, id)
         const { task, drafts } = patchTask(sqlite, id, change, now)
+        // Only a new choice is asked about: what stands stays editable when the right was taken back since.
+        if (change.when !== undefined || change.assignee !== undefined)
+          assertStartsUnwatched(sqlite, id, was)
         drafts.push(...(task.assignee === before ? refreshWaiting : forgetWaiting)(sqlite, id, now))
         return { value: task, drafts }
       })

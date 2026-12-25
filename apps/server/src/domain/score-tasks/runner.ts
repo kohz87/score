@@ -12,7 +12,9 @@ import { directChat } from '../work/direct-chat.ts'
 import { canStartQueued, startQueued, takeCall } from '../work/queue.ts'
 import { openingRun, workOpen } from './belongs.ts'
 import { REMOVED, settleTask, wasRemoved } from './ending.ts'
-import { needTask, nextReady, readTaskRow, runningIds, type TaskRow } from './rows.ts'
+import { needTask, nextReady, oldPictures, project, readTaskRow, runningIds, type TaskRow } from './rows.ts' // prettier-ignore
+import { lateTasks, takeLate } from './late.ts'
+import { comeDue, dueTasks } from './start.ts'
 import { moveTask } from './store.ts'
 import { callOf, isPaused, isWorking } from './task-work.ts'
 import { openingOf, refreshWaiting, titleOf, waitsIn } from './waiting.ts'
@@ -144,9 +146,11 @@ export interface TaskRunnerDeps {
   /** Starts the turns that were reserved. */
   dispatch(this: void): void
   onError(this: void, error: unknown): void
+  clock?: (() => number) | undefined
 }
 
-export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerDeps): TaskRunner {
+export function taskRunner(deps: TaskRunnerDeps): TaskRunner {
+  const { db, ingest, facts, dispatch, onError, clock = Date.now } = deps
   let flight: Promise<void> | undefined
   let again = false
   let closed = false
@@ -184,6 +188,20 @@ export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerD
   async function start(): Promise<void> {
     const now = facts()
     if (now.hold !== null) return
+    // Whose time came: ready from now on, like any other that nothing holds.
+    const time = new Date(clock()).toISOString()
+    await each(
+      db.read((sqlite) => dueTasks(sqlite, time)),
+      async (id) => {
+        await submit((sqlite, at) => comeDue(sqlite, id, at))
+      },
+    )
+    await each(
+      db.read((sqlite) => lateTasks(sqlite, time)),
+      async (id) => {
+        await submit((sqlite, at) => takeLate(sqlite, id, at))
+      },
+    )
     const before = db.read(newestTurn)
     // What came of work that the main agent gave out, before anything new starts.
     await each(db.read(chainsWithNews), async (chain) => {
@@ -224,7 +242,12 @@ export function taskRunner({ db, ingest, facts, dispatch, onError }: TaskRunnerD
       flight ??= Promise.resolve().then(passes)
       return flight
     },
-    recover: settle,
+    async recover() {
+      await settle()
+      await each(db.read(oldPictures), async (id) => {
+        await submit((sqlite, now) => [project(sqlite, id, now, true)])
+      })
+    },
     async close() {
       closed = true
       await flight

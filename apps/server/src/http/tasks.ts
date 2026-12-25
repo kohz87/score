@@ -136,12 +136,14 @@ export function registerTaskRoutes(
       .string()
       .regex(/^[\x21-\x7e]{1,256}$/)
       .parse(request.headers['idempotency-key'] ?? randomUUID())
-    const { start, ...fields } = req
-    let created = await port.createTask(fields, key)
+    const { start, when, ...fields } = req
+    // `now` and `myself` are what `start` says; only a wait is stored with the task.
+    const wait = when?.kind === 'wait' ? { when } : {}
+    let created = await port.createTask({ ...fields, ...wait }, key)
     // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
     // retry never makes a second task. A retry may find that it was started, or done, since the first time.
     let startFailed = false
-    if (start === 'now' && created.column === 'planned') {
+    if ((start === 'now' || when?.kind === 'now') && created.column === 'planned') {
       try {
         await port.taskAction(
           TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' }),

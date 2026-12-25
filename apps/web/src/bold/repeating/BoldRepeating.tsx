@@ -1,6 +1,7 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { Link, useLocation, useSearchParams } from 'react-router'
+import { carriedForm } from '../task-start/repeat-link.ts'
 import { ApiError } from '../../data/api.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useMediaQuery } from '../../data/use-media.ts'
@@ -48,6 +49,9 @@ export function BoldRepeatingPage() {
   // The agent page's Assigned links: ?agent={id} filters to that agent, ?new=1&agent={id} opens the new-job panel with
   // that agent assigned.
   const [params] = useSearchParams()
+  // "Repeat it…" of a task brings its words along.
+  const { state } = useLocation()
+  const [carried] = useState(() => carriedForm(state))
   const wanted = params.get('agent')
   const [filter, setFilter] = useState<RowFilter>(wanted)
   const [open, setOpen] = useState<Open>(null)
@@ -133,6 +137,7 @@ export function BoldRepeatingPage() {
       rooms={rooms}
       directs={directs}
       firstAgentId={firstAgentId}
+      first={wantsNew ? carried : undefined}
       now={now}
       onClose={close}
     />

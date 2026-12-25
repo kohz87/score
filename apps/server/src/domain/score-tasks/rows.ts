@@ -1,4 +1,11 @@
-import { AgentIdSchema, type TaskDetail, type TaskSummary } from '@score/contract'
+import {
+  AgentIdSchema,
+  TaskWaitRuleSchema,
+  type TaskDetail,
+  type TaskStart,
+  type TaskWaitRule,
+  type TaskSummary,
+} from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
@@ -34,10 +41,27 @@ const TaskRowSchema = z.object({
   updated_at: z.string(),
   started_at: z.string().nullable(),
   completed_at: z.string().nullable(),
+  /** Who began it; null: the person (`work/origin.ts`). */
+  began: z.enum(['schedule', 'outside']).nullable(),
+  /** A time still to come: until then it is as little ready as with a task it waits for (`start.ts`). */
+  start_at: z.string().nullable(),
+  start_zone: z.string().nullable(),
+  start_by: z.string().nullable(),
+  start_rule: TaskWaitRuleSchema,
+  /** Its time, once it came, until its agent begins (`late.ts`). */
+  due_at: z.string().nullable(),
+  late_at: z.string().nullable(),
+  ended_at: z.string().nullable(),
 })
 export type TaskRow = z.infer<typeof TaskRowSchema>
 
-const LinkRowSchema = z.object({ id: z.string(), n: z.int(), open: z.int() })
+const LinkRowSchema = z.object({
+  id: z.string(),
+  n: z.int(),
+  open: z.int(),
+  status: z.enum(TASK_STATES),
+  wanted: z.int().transform((value) => value === 1),
+})
 
 export function readTaskRow(sqlite: DatabaseSync, id: string): TaskRow | undefined {
   const row = sqlite.prepare('SELECT * FROM score_tasks WHERE id = ?').get(id)
@@ -77,15 +101,17 @@ export const runningIds = (sqlite: DatabaseSync): string[] =>
 export const runningTasks = (sqlite: DatabaseSync): TaskRow[] =>
   rowsWhere(sqlite, "status = 'running' ORDER BY n")
 
-// A task that was done stays done for the others when it is archived later: `completed_at` keeps that.
-export const parentsOf = (sqlite: DatabaseSync, id: string) =>
+// A task that was done, or ended, stays so for the others when it is archived later: `completed_at` and `ended_at` keep that.
+/** `rule`: as if the task waited by this one. */
+export const parentsOf = (sqlite: DatabaseSync, id: string, rule: TaskWaitRule | null = null) =>
   z.array(LinkRowSchema).parse(
     sqlite
       .prepare(
-        `SELECT t.id, t.n, t.completed_at IS NULL AS open FROM score_task_links l
-         JOIN score_tasks t ON t.id = l.depends_on WHERE l.task_id = ? ORDER BY t.n`,
+        `SELECT t.id, t.n, t.status, t.wanted, iif(coalesce(?2, c.start_rule) = 'ended', t.ended_at, t.completed_at) IS NULL AS open
+         FROM score_task_links l JOIN score_tasks t ON t.id = l.depends_on JOIN score_tasks c ON c.id = l.task_id
+         WHERE l.task_id = ?1 ORDER BY t.n`,
       )
-      .all(id),
+      .all(id, rule),
   )
 export const childrenOf = (sqlite: DatabaseSync, id: string): TaskRow[] =>
   z.array(TaskRowSchema).parse(
@@ -108,8 +134,26 @@ export const isAgentMade = (sqlite: DatabaseSync, id: string): boolean =>
        SELECT 1 FROM up LEFT JOIN score_tasks t ON t.id = up.id WHERE t.id IS NULL OR t.origin = 'agent' LIMIT 1`,
     )
     .get(id) !== undefined
+/** Something it waits for is still to come: a time, or the end of a task. */
 export const isOpen = (sqlite: DatabaseSync, id: string) =>
+  readTaskRow(sqlite, id)?.start_at != null ||
   parentsOf(sqlite, id).some((parent) => parent.open === 1)
+
+/** How a task stands for one that waits for it. */
+export const standing = ({
+  status,
+  wanted,
+}: Pick<TaskRow, 'status' | 'wanted'>): TaskStart['after'][number]['state'] => {
+  if (status === 'review') return 'look'
+  if (status === 'blocked' || status === 'archived') return 'stuck'
+  return wanted || !['todo', 'scheduled'].includes(status) ? 'open' : 'idle'
+}
+
+const startOf = (row: TaskRow, open: ReturnType<typeof parentsOf>): TaskStart => ({
+  ...{ wanted: row.wanted, at: row.start_at, timezone: row.start_zone, by: row.start_by },
+  ...{ rule: row.start_rule, late: row.late_at },
+  after: open.map((parent) => ({ id: parent.id, key: `T-${parent.n}`, state: standing(parent) })),
+})
 
 export const agentIdOf = (author: string) => (author === 'score' ? null : author)
 
@@ -159,6 +203,7 @@ function elapsedOf(sqlite: DatabaseSync, row: TaskRow, now: string): number | nu
 
 function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
   const parents = parentsOf(sqlite, row.id)
+  const open = parents.filter((parent) => parent.open === 1)
   const steps = parseSteps(row.body)
   return {
     id: row.id,
@@ -171,7 +216,7 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
     roomId: row.room_id,
     badge: badgeOf(
       row.status,
-      parents.filter((parent) => parent.open === 1).map((parent) => `T-${parent.n}`),
+      open.map((parent) => `T-${parent.n}`),
     ),
     progress:
       row.status === 'running' && steps.length
@@ -181,6 +226,10 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
     note: row.note,
     updatedAt: row.updated_at,
     by: 'score',
+    ...(['todo', 'ready', 'scheduled', 'blocked'].includes(row.status)
+      ? { start: startOf(row, open) }
+      : {}),
+    ...(row.began === null ? {} : { began: row.began }),
     body: row.body,
     createdBy: row.created_by,
     steps,
@@ -231,8 +280,27 @@ export function listTasks(
     .map(taskSummary)
 }
 
-export function project(sqlite: DatabaseSync, id: string, now: string): DomainEventDraft {
-  sqlite.prepare('UPDATE score_tasks SET revision = revision + 1 WHERE id = ?').run(id)
+/** Not begun, and their pictures were stored before they said how the task starts (decision 229). */
+export const oldPictures = (sqlite: DatabaseSync): string[] =>
+  sqlite
+    .prepare(
+      `SELECT t.id FROM score_tasks t JOIN task_projections p ON p.id = t.id
+       WHERE t.status IN ('todo', 'ready', 'scheduled', 'blocked') AND json_extract(p.detail, '$.start') IS NULL ORDER BY t.n`,
+    )
+    .all()
+    .map((row) => String(row['id']))
+
+/**
+ * The task's picture for the pages. `redraw`: the task itself is as it was and only what is said about another one changed; its
+ * revision stays, because one that went up means that somebody touched it (`hermes-copy/copied-work.ts`).
+ */
+export function project(
+  sqlite: DatabaseSync,
+  id: string,
+  now: string,
+  redraw = false,
+): DomainEventDraft {
+  if (!redraw) sqlite.prepare('UPDATE score_tasks SET revision = revision + 1 WHERE id = ?').run(id)
   const row = needTask(sqlite, id)
   const detail = detailOf(sqlite, row, now)
   if (!projectTask(sqlite, detail, row.revision, null))

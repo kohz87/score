@@ -168,7 +168,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   score_sessions: { agent_id: 'moves along' },
   score_skill_agents: { agent_id: 'moves along' }, // rests while its engine takes no skills
   score_task_activity: { author: 'history only' },
-  score_tasks: { assignee: 'checked', created_by: 'history only' },
+  score_tasks: { assignee: 'checked', created_by: 'history only', start_by: 'history only' },
   score_tool_runs: { allowed_by: 'no agent', args_digest: 'no agent' },
   session_cost_snapshots: { profile: 'hermes only' },
   session_successors: { agent_id: 'hermes only' },
