@@ -47,8 +47,11 @@ export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 export function placeLine({
   sandbox,
   program,
-}: Pick<Approval, 'sandbox' | 'program'>): string | null {
+  list,
+}: Pick<Approval, 'sandbox' | 'program' | 'list'>): string | null {
   if (!sandbox?.kind) return null
+  // A connector does its work itself, wherever the agent's own commands run (RT.R3-31).
+  if (list) return `Goes to the connector ${list.server}, outside the agent’s sandbox`
   // A coding program has none of the sandboxes of Score's own agents (RT.CC-11).
   if (program)
     return `Runs on this computer as you, outside any sandbox. Folder: ${sandbox.folder ?? 'none'}`

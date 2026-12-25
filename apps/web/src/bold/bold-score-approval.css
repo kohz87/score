@@ -13,9 +13,13 @@
 
 [data-ui='bold'] .score-approval-answers > button.btn {
   min-height: var(--btn-h);
-  padding: 0 var(--s4);
+  /* A long answer takes two lines on a phone; it never leaves the card. */
+  max-width: 100%;
+  height: auto;
+  padding: var(--s1) var(--s4);
   font-size: 14px;
   font-weight: 600;
+  white-space: normal;
   background: var(--need-btn);
   color: var(--need-btn-ink);
   box-shadow: inset 0 0 0 1px var(--need-btn-line);
@@ -26,6 +30,11 @@
   background: transparent;
   color: var(--ink);
   box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
+
+/* How far an allowed list is (RT.R3-31). */
+[data-ui='bold'] .score-list-result {
+  border-radius: calc(12px * var(--bold-r, 1));
 }
 
 /* A finger needs 44px. */

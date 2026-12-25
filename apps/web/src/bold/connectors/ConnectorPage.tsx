@@ -13,6 +13,7 @@ import {
   useRemoveConnector,
   useTestConnector,
 } from './connector-queries.ts'
+import { ConnectorAnswered } from './ConnectorAnswered.tsx'
 import { ConnectorForm } from './ConnectorForm.tsx'
 import { ConnectorTools } from './ConnectorTools.tsx'
 import { HERE, NETWORKS } from './program-model.ts'
@@ -157,7 +158,10 @@ export function ConnectorPage({
         />
       )}
       <div className="bold-connector-two">
-        <ConnectorTools server={server} />
+        <div className="bold-connector-left">
+          <ConnectorTools server={server} />
+          <ConnectorAnswered server={server} />
+        </div>
         <section className="card" aria-labelledby="connector-agents-title">
           <h3 id="connector-agents-title">Which agents may use it</h3>
           {agents?.length === 0 && (

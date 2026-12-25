@@ -1,4 +1,5 @@
 import type { ScoreDb } from '../db/index.ts'
+import type { McpAsk } from '../net/mcp-elicit.ts'
 import type { McpAnswer } from '../net/mcp-client.ts'
 import type { DiskGuard } from '../runtimes/score/sandbox/disk-guard.ts'
 import type { LocalUnits } from '../runtimes/score/sandbox/local-unit.ts'
@@ -47,6 +48,7 @@ export interface ProgramKeeper {
     tool: Parameters<Line['call']>[0],
     may: () => boolean,
     signal: AbortSignal,
+    ask?: McpAsk,
   ): Promise<ProgramAnswer>
   /** Asks a running one again for its tools, or starts it, which asks too. */
   list(id: string, signal: AbortSignal): Promise<void>

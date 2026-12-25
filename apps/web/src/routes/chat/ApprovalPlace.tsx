@@ -3,6 +3,16 @@ import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } fr
 import { approvalChip } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import {
+  listFacts,
+  needsItsCard,
+  otherReasons,
+  shownCalls,
+  unsentTicks,
+  type ListPress,
+} from './approval-list-model.ts'
+import { ListAnswers } from './ApprovalList.tsx'
+import { ListedCalls } from './ListedCall.tsx'
+import {
   approvalKind,
   approvalReasons,
   canApprove,
@@ -85,7 +95,7 @@ interface Answering {
   posted: Approval | null
   busy: boolean
   error: string | null
-  decide: (choice: ApprovalChoice) => unknown
+  decide: (choice: ApprovalChoice, list?: ListPress) => unknown
 }
 
 /** The one card of a Score agent's question: chat, a room, a screen and Watch draw this and give only its place. */
@@ -141,7 +151,7 @@ export function ScoreApprovalParts({
   head?: ReactNode
   busy: boolean
   error: string | null
-  decide: (choice: ApprovalChoice) => unknown
+  decide: (choice: ApprovalChoice, list?: ListPress) => unknown
 }) {
   const grantId = useId()
   const sending = busy || approval.delivery === 'intent' || approval.delivery === 'delivering'
@@ -149,14 +159,26 @@ export function ScoreApprovalParts({
   const retrying = approval.actionable && approval.delivery === 'failed'
   const waits = approval.actionable && (sending || retrying || chip === null)
   const place = placeLine(approval)
-  const reasons = approvalReasons(approval)
+  const { list } = approval
+  const reasons = list ? otherReasons(approvalReasons(approval)) : approvalReasons(approval)
   const grant = jobGrant(approval)
-  const until = waits ? waitsUntil(approval) : null
+  const until = waits && !list ? waitsUntil(approval) : null
+  // All of them are ticked: the person takes away what shouldn't be done, and the button says how many are left.
+  const [out, setOut] = useState<ReadonlySet<number>>(() => {
+    const kept = unsentTicks.get(approval.id)
+    return new Set(kept ? list?.calls.flatMap(({ n }) => (kept.includes(n) ? [] : [n])) : [])
+  })
+  // One whose call has ended meanwhile isn't asked about any more.
+  const ticked = new Set(
+    list?.calls.flatMap(({ n, state }) => (out.has(n) || state !== 'waiting' ? [] : [n])),
+  )
+  const ownAnswers = list !== undefined && (needsItsCard(approval) || list.next !== null)
   const answer = (choice: ApprovalChoice) => ({
     type: 'button' as const,
     'data-protected': 'any',
     disabled: sending,
-    onClick: () => void decide(choice),
+    onClick: () =>
+      void (list && choice !== 'deny' ? decide(choice, shownCalls(approval)) : decide(choice)),
   })
   return (
     <>
@@ -165,7 +187,20 @@ export function ScoreApprovalParts({
           <b>{agentName}</b> {waits ? 'needs you' : 'asked you'} · {approvalKind(approval)}
         </span>
       )}
-      {approval.command !== '' && (
+      {list && (
+        <ListedCalls
+          list={list}
+          ticked={waits && list.calls.length > 1 ? ticked : null}
+          disabled={sending}
+          onTick={(n, on) => {
+            const next = new Set(out)
+            if (on) next.delete(n)
+            else next.add(n)
+            setOut(next)
+          }}
+        />
+      )}
+      {!list && approval.command !== '' && (
         <WholeCall command={approval.command} opens={approval.program !== undefined} />
       )}
       {programFacts(approval).map((fact) => (
@@ -186,15 +221,25 @@ export function ScoreApprovalParts({
           </p>
         )
       )}
-      <p className="score-approval-place" data-protected="any" data-unknown={!place || undefined}>
-        {place ?? UNKNOWN_PLACE}
-      </p>
+      {list && (
+        <p className="score-approval-fact" data-protected="any">
+          {listFacts(list, waits ? approval.expiresAt : null)}
+        </p>
+      )}
+      {(!list || !place) && (
+        <p className="score-approval-place" data-protected="any" data-unknown={!place || undefined}>
+          {place ?? UNKNOWN_PLACE}
+        </p>
+      )}
       {until && (
         <p className="score-approval-until" data-protected="any">
           {until}
         </p>
       )}
-      {waits && (
+      {waits && list && ownAnswers && (
+        <ListAnswers {...{ approval, list, ticked, sending, decide }} />
+      )}
+      {waits && !ownAnswers && (
         <div className="score-approval-answers" data-protected="flex">
           {approval.choices.includes('once') && canApprove(approval) && (
             <button className="btn" {...answer('once')}>
@@ -213,7 +258,7 @@ export function ScoreApprovalParts({
           )}
         </div>
       )}
-      {waits && grant && (
+      {waits && grant && !ownAnswers && (
         <p className="score-approval-grant" data-protected="any" id={grantId}>
           Always for this job covers: {grant}
         </p>

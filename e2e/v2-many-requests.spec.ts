@@ -12,11 +12,16 @@ const FAILS = 'request-08'
 const ids = Array.from({ length: 10 }, (_, n) => `request-${String(n + 1).padStart(2, '0')}`)
 
 /** Ten that wait, each with its message, talk before and after them, and a server that keeps the answers. */
-async function open(page: Page, path = '/b?job=job-activity') {
+async function open(
+  page: Page,
+  path = '/b?job=job-activity',
+  over: (n: number) => Json = () => ({}),
+) {
   const requests: Json[] = ids.map((id, n) => ({
     ...approval(id, `May I run step ${n + 1}?`),
     command: command(n + 1),
     createdAt: at(20 + n),
+    ...over(n + 1),
   }))
   const sent: string[] = []
   let refuses = 1
@@ -90,6 +95,27 @@ const showing = (page: Page, n: number) =>
 /** Past the moment in which a press on a new card doesn't count. */
 const settle = (page: Page) => page.waitForTimeout(650)
 
+/** A call of a connector about one mail (RT.R3-31). */
+const mail = (n: number): Json => ({
+  ...{ origin: 'score-agent', title: 'Use trash_thread of Gmail', cwd: null },
+  command: `{ "threadId": "19b4c0de0000000${n}" }`,
+  description: 'Use trash_thread of Gmail\nThis tool of an outside server asks first.',
+  choices: ['once', 'session', 'deny'],
+  grant: 'every use of “trash_thread” of Gmail in this job',
+  sandbox: { kind: 'docker', network: false, folder: null },
+  list: {
+    ...{ asks: 'score', server: 'Gmail', tool: 'trash_thread', fields: [], next: null },
+    ...{ serverAsksToo: true, remember: null },
+    calls: [
+      {
+        ...{ n: 1, args: [], shown: '{}', said: null, listed: true, ticked: null },
+        ...{ state: 'waiting', note: null },
+        names: [{ what: `Winter sale ${n}`, who: 'Shop <news@shop.example>', when: '2026-12-23' }],
+      },
+    ],
+  },
+})
+
 for (const size of sizes) {
   test.describe(`${size.width}px`, () => {
     test.use({ viewport: size })
@@ -129,6 +155,27 @@ for (const size of sizes) {
       await expect(page.locator('.bold-request-note')).toHaveCount(0)
       // The focus went to the card in the same place, not to the page's start.
       await expect(page.locator('[data-pin-key]:focus-within, [data-pin-key]:focus')).toHaveCount(1)
+    })
+
+    test('“Allow all” shows the subject and the sender of every mail', async ({ page }) => {
+      const { sent } = await open(page, undefined, mail)
+      await settle(page)
+      await cards(page).getByRole('button', { name: 'Allow all 10…' }).click()
+      const items = cards(page).getByRole('list', { name: 'What you would allow' }).locator('> li')
+      await expect(items).toHaveCount(10)
+      for (const n of [1, 10]) {
+        const item = items.nth(n - 1)
+        await item.scrollIntoViewIfNeeded()
+        await expect(item.getByText(`Winter sale ${n}`, { exact: true })).toBeInViewport()
+        await expect(item.getByText('Shop <news@shop.example>')).toBeInViewport()
+      }
+      if (process.env.SCORE_ELICIT_OUT)
+        await cards(page).screenshot({
+          path: `${process.env.SCORE_ELICIT_OUT}/7-allow-all-${size.width}.png`,
+        })
+      await settle(page)
+      await cards(page).getByRole('button', { name: 'Allow these 10' }).click()
+      await expect.poll(() => sent.length).toBe(10)
     })
 
     test('stepping, the list, refusing and a failed answer', async ({ page }) => {

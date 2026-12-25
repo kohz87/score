@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useArrival } from '../../motion/Arrival.tsx'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { sendAnswer, useAnswers } from './approval-answers.ts'
+import type { ListPress } from './approval-list-model.ts'
 import { useRequests } from './approval-by-id.ts'
 import { agentsQuery } from './queries.ts'
 import { agentDisplayName } from '../../bold/bold-agents.ts'
@@ -48,7 +49,8 @@ export function useApprovalDecision(approvalId: string, shown?: Approval) {
     posted: answer?.state === 'answered' ? answer.result : null,
     busy: answer?.state === 'sending',
     error: answer?.state === 'failed' ? answer.reason : null,
-    decide: (choice: ApprovalChoice) => sendAnswer(client, approvalId, shown, choice),
+    decide: (choice: ApprovalChoice, list?: ListPress) =>
+      sendAnswer(client, approvalId, shown, choice, list),
   }
 }
 

@@ -69,6 +69,19 @@ export function useRemoveConnector() {
   })
 }
 
+export function useForgetAnswered() {
+  const client = useQueryClient()
+  const keep = useKeepConnector()
+  return useMutation({
+    mutationFn: async ({ id, question }: { id: string; question: string }) =>
+      McpServerSchema.parse(
+        await apiFetch(`${pathOf(id)}/answered/${encodeURIComponent(question)}`, send('DELETE')),
+      ),
+    onSuccess: keep,
+    onError: () => client.invalidateQueries({ queryKey: connectorsQuery.queryKey }),
+  })
+}
+
 // Plain functions, not mutations: React Query keeps what a mutation was called with, and a token or a password must not be
 // in any cache.
 export const addConnector = async (body: CreateMcpServerRequest): Promise<McpServer> =>
