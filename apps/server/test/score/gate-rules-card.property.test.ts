@@ -309,9 +309,8 @@ test('the card says what runs, where, and what a session covers', () => {
     arguments: { to: 'b', deep: [{ c: 1 }] },
   })
   expect(callText(mcp)).toContain('\n  "tool": "send"')
-  expect(cardText(mcp, docker, 'x', []).grant).toContain(
-    'send of the server example at https://tools.example/team-a, with',
-  )
+  // What a connector's tool may do for the job is said by the card of its list (`list-card.ts`).
+  expect(cardText(mcp, docker, 'x', []).grant).toBeNull()
   const browser = (desk: 'own' | 'shared'): CheckedCall => ({
     ...{ tool: 'browser', desk, site: 'https://a.example:443' },
     action: { do: 'click', ref: 'e1', target: 'button “Buy”' },

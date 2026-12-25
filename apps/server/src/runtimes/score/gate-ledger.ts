@@ -14,6 +14,7 @@ import {
   type OwnRight,
   type SearchSource,
 } from './gate-facts.ts'
+import { coversNext, listedCall, useNext, type ListedWanted } from './gate-lists.ts'
 import { callDigest, canonicalJson, placeOfCall, sha256 } from './tools/digest.ts'
 import { decide, type GateDecision } from './tools/gate-rules.ts'
 import { modelName } from './tools/names.ts'
@@ -40,7 +41,9 @@ export interface Sources {
   /** Left out: nobody can search the web. */
   search?: SearchSource | undefined
 }
-export type Seen = 'go' | 'pending' | 'refused' | 'expired' | 'changed' | 'never' | 'stopped'
+/** `left_out`: the person allowed the list without this one. */
+export type Seen =
+  'go' | 'pending' | 'refused' | 'left_out' | 'expired' | 'changed' | 'never' | 'stopped'
 
 /** Takes the run, the agent, the session and the job. */
 const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
@@ -115,16 +118,21 @@ export function look(
   if (row.closed_reason === RULE_NEVER) return 'never'
   const { digest, decision } = judge(sqlite, wanted, sources)
   if (row.status === 'approved' && decision.do === 'block' && decision.rule) return 'never'
-  return row.status === 'approved' &&
+  const listed = listedCall(sqlite, approvalId, wanted.requestId)
+  if (listed?.ticked === 0 && row.status === 'approved') return 'left_out'
+  // On a card with a list each call stands for itself; without one the row is the call.
+  const isThis = listed
+    ? listed.ticked === 1 && listed.digest === digest
+    : row.request_id === wanted.requestId && row.command_digest === digest
+  return isThis &&
+    row.status === 'approved' &&
     row.origin === 'score-agent' &&
     row.profile === wanted.agentId &&
     row.run_id === wanted.runId &&
-    row.request_id === wanted.requestId &&
     (row.decision_choice === 'once' || row.decision_choice === 'session') &&
     row.decision_by === 'you' &&
     row.closed_reason === null &&
     readDelivery(sqlite, approvalId)?.state === 'applied' &&
-    row.command_digest === digest &&
     decision.do !== 'block' &&
     decision.do !== 'error'
     ? 'go'
@@ -149,6 +157,11 @@ export interface Card {
   /** What the person had set when the card was made. */
   settings: string
 }
+/** One of "the next ones like it" of an earlier card. */
+export interface Next {
+  nextOf: string
+  call: ListedWanted
+}
 export type Start =
   { ok: true; digest: string } | { ok: false; seen: Exclude<Seen, 'go'>; text?: string }
 
@@ -159,16 +172,25 @@ export type Start =
 export function startTool(
   sqlite: DatabaseSync,
   wanted: Wanted,
-  card: Card | null,
+  card: Card | Next | null,
   sources: Sources,
   at: string,
 ): Start {
   let by: string
   let approvalId: string | null
-  if (card) {
+  if (card && 'nextOf' in card) {
+    const { decision } = judge(sqlite, wanted, sources)
+    const stays = decision.do === 'ask' && !wasAsked(sqlite, wanted)
+    if (!stays || coversNext(sqlite, wanted) !== card.nextOf) return { ok: false, seen: 'pending' }
+    useNext(sqlite, card.nextOf, card.call)
+    by = 'grant'
+    approvalId = card.nextOf
+  } else if (card) {
     const seen = look(sqlite, card.approvalId, wanted, sources)
     if (seen !== 'go') return { ok: false, seen }
-    by = 'approval'
+    // One "once" starts one tool, says 0119. Several of a list are told apart by their rows (0158).
+    by =
+      (listedCall(sqlite, card.approvalId, wanted.requestId)?.count ?? 1) > 1 ? 'grant' : 'approval'
     approvalId = card.approvalId
   } else {
     const { decision, approvalOf } = judge(sqlite, wanted, sources)
@@ -203,18 +225,26 @@ export function startTool(
       at,
       ...calledAs(wanted.checked),
     )
+  sqlite
+    .prepare(
+      "UPDATE approval_list_calls SET state = 'running' WHERE request_id = ? AND state = 'waiting'",
+    )
+    .run(wanted.requestId)
   // Marked before the command runs, so no word it brings can arrive without the mark.
   if (wanted.checked.tool === 'shell' && bringsWords(wanted.checked.command, wanted.place))
     noteWeb(sqlite, { jobId })
   // A change while the card waited ended the grants there were; this one would come to life after it.
   if (
     card &&
+    'grantKey' in card &&
     readApprovalRow(sqlite, card.approvalId)!.decision_choice === 'session' &&
     judge(sqlite, wanted, sources).settings === card.settings
   )
     sqlite
       .prepare(
-        `INSERT INTO score_grants (approval_id, agent_id, session_id, grant_key, created_at) VALUES (?, ?, ?, ?, ?)
+        `INSERT INTO score_grants (approval_id, agent_id, session_id, grant_key, created_at) SELECT ?1, ?2, ?3, ?4, ?5
+         -- Each call of a list comes here. A grant that was ended meanwhile stays ended.
+         WHERE NOT EXISTS (SELECT 1 FROM score_grants WHERE approval_id = ?1)
          ON CONFLICT (agent_id, session_id, grant_key) WHERE ended_at IS NULL DO NOTHING`,
       )
       .run(card.approvalId, wanted.agentId, wanted.sessionId, card.grantKey, at)
@@ -233,5 +263,8 @@ const calledAs = (call: CheckedCall): [string, string, string] | [null, null, nu
 
 const wasAsked = (sqlite: DatabaseSync, { agentId, runId, requestId }: Wanted): boolean =>
   sqlite
-    .prepare('SELECT 1 FROM approvals WHERE profile = ? AND session_key = ? AND request_id = ?')
+    .prepare(
+      `SELECT 1 FROM approvals WHERE profile = ?1 AND session_key = ?2 AND request_id = ?3
+       UNION ALL SELECT 1 FROM approval_list_calls WHERE request_id = ?3`,
+    )
     .get(agentId, runId, requestId) !== undefined

@@ -1,9 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { assertTakesTasks } from '../../engines/own-work.ts'
+import { assertStartsUnwatched } from '../../engines/unwatched.ts'
 import { HttpError } from '../../errors.ts'
 import { checkText } from '../../mcp/handlers/limits.ts'
-import { assertNotTooMany, BODY_BYTES, TITLE_BYTES } from '../../mcp/handlers/tasks.ts'
+import {
+  START_HELP,
+  START_INPUT,
+  startsWhen,
+  waitOf,
+  type StartInput,
+} from '../../mcp/handlers/start-input.ts'
+import { assertKnows, assertNotTooMany, BODY_BYTES, TITLE_BYTES } from '../../mcp/handlers/tasks.ts'
 import type { OwnTool } from '../../mcp/handlers/types.ts'
 import { assertAgentAdmits } from '../agent-lifecycle.ts'
 import { carryStrangers, outsideReached } from '../connector-sign-in/strangers.ts'
@@ -31,7 +39,7 @@ const NEXT: Readonly<Record<NonNullable<Held> | 'none', string>> = {
   ...{ none: STARTS, outside: WAITS, rule: WAITS_BY_RULE },
 }
 
-interface Work {
+interface Work extends StartInput {
   title: string
   body?: string | undefined
   agentId?: string | undefined
@@ -42,14 +50,16 @@ const give: OwnTool<Work> = {
   name: GIVE,
   writes: true,
   description:
-    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, but once this chat holds words from the web, mail or other text of strangers it waits until the person starts it, and so it does when they want to be asked; the answer says which. Put into `body` everything they need to know: they can’t read this chat.',
+    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, but once this chat holds words from the web, mail or other text of strangers it waits until the person starts it, and so it does when they want to be asked; the answer says which. Put into `body` everything they need to know: they can’t read this chat. ' +
+    START_HELP,
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
     body: z.string().max(BODY_BYTES).optional(),
     agentId: z.string().min(1).max(64).optional(),
     roomId: z.string().min(1).max(256).optional(),
+    ...START_INPUT,
   },
-  async run(caller, { title, body, agentId: named, roomId }, { ingest }) {
+  async run(caller, { title, body, agentId: named, roomId, ...start }, { ingest }) {
     checkText(title, TITLE_BYTES)
     if (body !== undefined) checkText(body, BODY_BYTES)
     const made: {
@@ -58,6 +68,7 @@ const give: OwnTool<Work> = {
       agentId: string
       roomId: string | null
       held: Held
+      startsWhen: string | null
     }[] = []
     await ingest.submit({
       source: 'task-actions',
@@ -95,6 +106,7 @@ const give: OwnTool<Work> = {
           throw refused('Couldn’t find that agent.')
         if (room && !room.members.includes(agentId)) throw refused(`${agentId} isn’t in that room.`)
         assertTakesTasks(sqlite, agentId)
+        for (const id of start.dependsOn ?? []) assertKnows(sqlite, caller.agentId, null, id)
         const held = outsideReached(sqlite, giver) ? 'outside' : rule === 'ask' ? 'rule' : null
         const { task, drafts } = createTask(
           sqlite,
@@ -106,22 +118,30 @@ const give: OwnTool<Work> = {
               createdBy: caller.agentId,
               origin: 'agent',
               wanted: held === null,
+              dependsOn: start.dependsOn,
             },
+            ...waitOf(start),
             ...(room ? { roomId: room.id } : {}),
           },
           now,
         )
+        assertStartsUnwatched(sqlite, task.id)
         notePassed(sqlite, task.id, giver, held)
         carryStrangers(sqlite, { runId: caller.runId }, { kind: 'task', id: task.id })
         made.push({
           ...{ id: task.id, key: task.key, agentId, roomId: room?.id ?? null },
           held,
+          startsWhen: startsWhen(task),
         })
         return [...drafts, homeChanged(sqlite)]
       },
     })
     const { held, ...task } = made[0]!
-    return { ...task, startsByItself: held === null, next: NEXT[held ?? 'none'] }
+    const next =
+      held === null && task.startsWhen !== null
+        ? `It starts by itself, ${task.startsWhen}. You get the result here in a later turn.`
+        : NEXT[held ?? 'none']
+    return { ...task, startsByItself: held === null, next }
   },
 }
 export const GIVE_TOOLS: readonly OwnTool[] = [give as OwnTool]

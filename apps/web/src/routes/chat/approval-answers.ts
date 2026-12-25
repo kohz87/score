@@ -7,6 +7,7 @@ import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import type { StreamSnapshot } from '../../data/resync.ts'
+import { unsentTicks, type ListPress } from './approval-list-model.ts'
 import { approvalsQuery } from './queries.ts'
 
 // RT.U1-20: the answers this tab has given. A card leaves the moment it is answered, so where its answer stands can't live
@@ -88,12 +89,14 @@ export async function sendAnswer(
   id: string,
   shown: Approval | undefined,
   choice: ApprovalChoice,
+  list: ListPress = {},
 ): Promise<Approval | null> {
   const store = storeOf(client)
   if (store.answers.get(id)?.state === 'sending') return null
   const bases = [...held(client, id), ...(shown ? [shown] : [])]
   put(store, id, { state: 'sending' })
   const settle = (result: Approval) => {
+    unsentTicks.delete(id)
     const answer: Answer = { state: 'answered', bases, result }
     put(store, id, answer)
     setTimeout(() => {
@@ -107,7 +110,7 @@ export async function sendAnswer(
         await apiFetch(`approvals/${encodeURIComponent(id)}/decision`, {
           method: 'POST',
           headers: { 'Idempotency-Key': newId() },
-          body: JSON.stringify({ choice }),
+          body: JSON.stringify({ choice, ...list }),
         }),
       ),
     )
@@ -116,6 +119,7 @@ export async function sendAnswer(
     const now = ApprovalSchema.safeParse(refused?.details).data
     // Answered in another tab or over meanwhile: it shows as it is now.
     if (now?.id === id && requestState(now) !== 'waiting') return settle(now)
+    if (list.ticked) unsentTicks.set(id, list.ticked)
     put(store, id, {
       state: 'failed',
       reason:

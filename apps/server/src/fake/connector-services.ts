@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { Duplex } from 'node:stream'
 import type { PinnedDeps } from '../net/pinned-client.ts'
 import { PinnedError } from '../net/pinned-error.ts'
+import { MadeUpGmail } from './connector-gmail.ts'
 
 // Made-up services that sign a person in (RT.R3-10), for fake mode and tests: two of nobody's and Google's by name. They live
 // in this process: no connection is opened. The page that asks the person is missing, so whoever plays the person makes the
@@ -33,6 +34,7 @@ const TOOLS: Record<string, [name: string, description: string, reads: boolean][
     ['search_threads', 'Finds conversations', true],
     ['get_thread', 'Reads one conversation', true],
     ['create_draft', 'Writes a draft', false],
+    ['trash_thread', 'Moves a conversation to the trash', false],
     ['send_message', 'Sends a mail', false],
     ['replyToThread', 'Answers a conversation', false],
     ['forward-message', 'Forwards a mail', false],
@@ -56,6 +58,8 @@ export interface SaidThere {
   status: number
   headers?: Record<string, string>
   body?: unknown
+  /** Instead of a body: an answer that stays open and is written as it goes. */
+  events?: (say: (message: unknown) => void, end: () => void) => void
 }
 interface Message {
   id?: number
@@ -132,13 +136,24 @@ class Line extends Duplex {
     if (!request) return
     this.#sent = ''
     queueMicrotask(() => {
-      if (!this.destroyed) this.push(written(this.#answer({ host: this.host, ...request })))
+      if (this.destroyed) return
+      const said = this.#answer({ host: this.host, ...request })
+      if (!said.events) return void this.push(written(said))
+      const send = (part: string | null) => {
+        if (!this.destroyed) this.push(part)
+      }
+      send('HTTP/1.1 200 Said\r\ncontent-type: text/event-stream\r\nconnection: close\r\n\r\n')
+      said.events(
+        (message) => send(`event: message\ndata: ${JSON.stringify(message)}\n\n`),
+        () => send(null),
+      )
     })
   }
 }
 
 export class MadeUpServices {
   readonly sent: SentThere[] = []
+  readonly gmail = new MadeUpGmail()
   /** Tests: says something else, or nothing special. */
   before: (sent: SentThere) => SaidThere | undefined = () => undefined
   /** Seconds. */
@@ -306,7 +321,8 @@ export class MadeUpServices {
     return this.#give(given, refresh, 1)
   }
 
-  #mcp({ host, method, headers, body }: SentThere): SaidThere {
+  #mcp(sent: SentThere): SaidThere {
+    const { host, method, headers, body } = sent
     const token = (headers['authorization'] ?? '').replace(/^Bearer /, '')
     const asked = method === 'POST' ? (JSON.parse(body) as Message) : null
     const known = this.access.get(token)
@@ -320,6 +336,8 @@ export class MadeUpServices {
         },
       }
     if (!asked) return { status: 200 }
+    const mail = host === GMAIL ? this.gmail.answer(sent) : null
+    if (mail) return mail
     const { id, params } = asked
     const reply = (result: unknown): SaidThere => ({
       status: 200,
@@ -331,7 +349,10 @@ export class MadeUpServices {
       return reply({
         tools: (TOOLS[host] ?? OWN_TOOLS).map(([name, description, readOnlyHint]) => ({
           ...{ name, description, annotations: { readOnlyHint } },
-          inputSchema: { type: 'object', properties: { q: { type: 'string' } } },
+          inputSchema: {
+            type: 'object',
+            properties: { [name === 'trash_thread' ? 'threadId' : 'q']: { type: 'string' } },
+          },
         })),
       })
     if (asked.method === 'tools/call')

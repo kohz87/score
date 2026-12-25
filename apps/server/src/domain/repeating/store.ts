@@ -26,7 +26,7 @@ import {
   type RepeatingRow,
 } from './rows.ts'
 import { isOn, TURNED_OFF } from './work.ts'
-import { openingOf, sourceOf } from './words.ts'
+import { hostZone, openingOf, sourceOf } from './words.ts'
 
 // Score's own repeating jobs as people make and change them (RT.R5-3). All writes need the caller's transaction.
 
@@ -152,8 +152,6 @@ function firstTime(
   return next.toISOString()
 }
 
-/** The computer's zone, for a job that names none. */
-export const hostZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
 const stored = (model: unknown) => (model ? JSON.stringify(model) : null)
 
 export function createRepeating(

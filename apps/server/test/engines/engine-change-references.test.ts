@@ -32,6 +32,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
   agents_proj: { id: 'changed', detail: 'changed' },
   // Who made the app and its versions, and whose folder its file was in, whatever runs that agent now.
   app_versions: { by_id: 'moves along' },
+  approval_list_calls: { args: 'history only' }, // what a call of a connector's tool was asked with
+  approval_lists: { remember: 'no agent' }, // whether a question was answered for good
   approval_signals: { profile: 'hermes only', payload: 'hermes only' },
   approvals: { profile: 'checked', decision_by: 'no agent', target_kind: 'no agent' },
   apps: {
@@ -168,7 +170,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   score_sessions: { agent_id: 'moves along' },
   score_skill_agents: { agent_id: 'moves along' }, // rests while its engine takes no skills
   score_task_activity: { author: 'history only' },
-  score_tasks: { assignee: 'checked', created_by: 'history only' },
+  score_tasks: { assignee: 'checked', created_by: 'history only', start_by: 'history only' },
   score_tool_runs: { allowed_by: 'no agent', args_digest: 'no agent' },
   session_cost_snapshots: { profile: 'hermes only' },
   session_successors: { agent_id: 'hermes only' },
@@ -239,7 +241,7 @@ test('every column with rows of Hermes agents only is sorted for a move from the
 
 /** Tables without a column that could hold an agent. */
 const NONE =
-  `app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
+  `answered_questions app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   coding_session_totals coding_tokens
   connector_program_runs connector_sign_in_servers connector_sign_ins
@@ -247,10 +249,10 @@ const NONE =
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_tags
-  mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility orc_checks
+  mcp_server_tools mcp_server_ways mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility orc_checks
   orc_generations orc_global orc_inquiries orc_votes passkeys plan_start_runs price_versions remote_sessions
   request_receipts rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted
-  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media outside_words task_rooms team_paused_briefs team_paused_tasks
+  routine_targets run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links search_services server_confirms sessions share_media outside_words task_rooms team_paused_briefs team_paused_tasks
   team_rules team_state telegram_asked telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages typed_words wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)

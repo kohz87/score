@@ -14,7 +14,10 @@ import { storeAgent, storeProfile, type Call } from './engines-helpers.ts'
 export const NOW = Date.parse('2026-12-23T08:00:00.000Z')
 
 /** Whether the engines take tasks and repeating jobs, in memory, and the way back. */
-export function engineTakesWork(engine: 'score' | 'codex', on: boolean): () => void {
+export function engineTakesWork(
+  engine: 'score' | 'codex' | 'claude-code',
+  on: boolean,
+): () => void {
   const own = ENGINE_CAPABILITIES[engine] as { tasks: boolean; schedules: boolean }
   const { tasks, schedules } = own
   Object.assign(own, { tasks: on, schedules: on })

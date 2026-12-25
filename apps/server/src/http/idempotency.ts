@@ -29,7 +29,7 @@ export function requestIdempotency(
    * the receipt can't be used to confirm a guess at the body. A retry after a restart is then a conflict, not a replay.
    */
   options: {
-    secretBody?: boolean
+    secretBody?: boolean | ((body: unknown) => boolean)
     /**
      * The handler can safely run again with the same key (it reconciles with the upstream's own idempotency): a
      * server error or a receipt left pending by a crash is dropped instead of replayed, so a retry can succeed.
@@ -50,7 +50,9 @@ export function requestIdempotency(
         .parse(header)
       const route = request.url.split('?', 1)[0]!
       const identity = JSON.stringify([key, route])
-      const hash = (options.secretBody ? createHmac('sha256', secret) : createHash('sha256'))
+      const { secretBody = false } = options
+      const holdsSecret = typeof secretBody === 'function' ? secretBody(request.body) : secretBody
+      const hash = (holdsSecret ? createHmac('sha256', secret) : createHash('sha256'))
         // Method and query are part of the request: `?agent=` picks the profile and `?dryRun=1` turns an apply into a
         // preview, so the same key and body with another query must not replay the first answer (audit 2026-10-08).
         .update(

@@ -262,6 +262,32 @@ archived or deleted since, the page says so and shows the board.
   as they are.
 - Tasks that Hermes keeps take only what Hermes' own board allows: a done one stays done.
 
+### When a task starts
+
+**New task** asks **When does it start?** You can change the answer in the task's details until it begins.
+
+| Choice | What happens |
+|---|---|
+| **Now** | Its agent begins as soon as it is free. |
+| **At a time** | A day and a time in your own time zone, or a short cut such as **Tomorrow 9:00**. |
+| **After other tasks** | It begins when all of them are done. Up to 20; find them by number or name. |
+| **I start it myself** | It waits in To do until you start it. |
+
+- A time and other tasks go together: "After T-12, not before Monday 9:00". The card says it beside a small clock, and the next one
+  due stands first.
+- Tick **Also when one went wrong or still waits for your look** if it should begin whatever came out, also before you looked.
+- Score starts it, not your browser: you can close the page. If something kept it at that time (Score was off, a pause, no
+  place free, a spending cap), it still begins within 12 hours. After that it stands in Needs you and asks "Start now?".
+- **Start now**, **Change time…** and **Take the time off** are in the card's menu and in the details. Dropping the card on Doing
+  starts it now, without the time or the tasks it waited for.
+- If a task it waits for is blocked, waits for your look or was never started, the card says which one. If that one is archived, the
+  waiting task goes to Needs you.
+- Nobody may be watching when it begins. What it asks waits in Needs you. An agent that works only while you ask it to can't get a
+  time until you allow **May work on schedules** on its page, under Access. The same goes for a task that waits for one that begins
+  without you. After work that something outside Score began, such an agent goes on only when you start it yourself.
+- **Repeat it…** takes the words, the agent and the chat to Workflows › Scheduled, for work that comes again.
+- If somebody changed the task in another window meanwhile, nothing is written over: you see both and save again.
+
 ## Runs and recipes
 
 ### Runs
@@ -499,6 +525,27 @@ your password, is too long for one message, has a hidden part, or is a command t
 or a shell in a shell) is answered in Score. Telegram can read what goes through a bot. While Score is
 off, Telegram keeps your messages for a day; what is older than an hour asks **Still do this?** first, and a line says so when it ends without your yes after another day.
 **Disconnect** takes the token, the link and what waits to be sent out of Score.
+
+### When a connector asks
+
+An agent that uses a connector asks you first, unless you let the tool run by itself. Several calls of the same tool come on **one card**: "Move 9
+conversations to the trash", with a line for each. Take away the tick where something should stay, and press **Allow 9** (the number is that of the
+ticks) or **Refuse**. Subject, sender and date are what the connector told the agent; anything else that goes out stands under them, and **Show the call** shows
+all of it. Afterwards the same card counts:
+"7 of 9 done, 2 refused by Gmail", with the reason. Nothing is tried again by itself.
+
+- *It still asks one by one?* From the second card on there is **Allow this and the next ones like it in this answer**, for 25 more at most
+  that differ only in which mail or file they are about. It ends with the answer, with **Stop** and with the first error. It isn't there for tools that send, share, pay or delete for good.
+- *"Gmail asks":* some services ask you themselves before they do something. You get one card for the whole list, with their words and their
+  buttons; **What Gmail is sent** shows what goes back for each button. Tick **Next time, my Allow in Score answers this same question** and enter your security password, and from then on your press on
+  Score's card is enough, as long as the service asks word for word the same; only the subject, the sender or the date may be another. If it says
+  anything else, or a subject holds a quote mark, you are asked again. This works at a computer, not on a phone.
+- *Take that back?* Open the connector: **Questions you have answered for good** shows each one and your answer, with **Remove**;
+  **Show the exact text** has every letter that is compared. They also end when the tool changes or you sign in anew.
+- **Always** on such a card is kept at the service, not in Score. Only you can answer; without an answer it ends after an hour, as every approval.
+- Score never passes on a password, a key or a code that a service asks for this way, and opens no page for it. It says so.
+- In Telegram you only hear that something waits, and in which chat: lists, these questions, and every call with a subject or a sender are answered in Score,
+  where you see them. **Allow all** shows them too, for each call.
 
 ### Look
 

@@ -9,6 +9,7 @@ import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
+import { TaskStartSchema } from './task-start.ts'
 
 export const AgentIdSchema = z.string().min(1)
 export type AgentId = z.infer<typeof AgentIdSchema>
@@ -176,6 +177,10 @@ export const TaskSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
   /** RT.R5: who keeps the task; absent means Hermes. */
   by: WorkKeeperSchema.optional(),
+  /** Only of a task Score keeps that hasn't begun: when it starts (task-start.ts). */
+  start: TaskStartSchema.optional(),
+  /** Only of a task Score keeps: a time or something from outside began it, not a person; what goes on after it neither. */
+  began: z.enum(['schedule', 'outside']).optional(),
 })
 export type TaskSummary = z.infer<typeof TaskSummarySchema>
 

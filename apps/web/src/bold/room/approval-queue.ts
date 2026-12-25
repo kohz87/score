@@ -1,4 +1,5 @@
 import type { Approval } from '@score/contract'
+import { needsItsCard } from '../../routes/chat/approval-list-model.ts'
 import { canApprove, isScoreApproval, jobGrant } from '../../routes/chat/score-approval-model.ts'
 
 // RT.U1-20: what a permission request draws in a chat. One whole card for one waiting request, a count and a list for
@@ -109,6 +110,8 @@ export function allowAll(waiting: readonly Approval[]): readonly Approval[] | nu
   const grant = jobGrant(first)
   const alike = (approval: Approval) =>
     isScoreApproval(approval) &&
+    // What has a list is read and ticked on its own card.
+    !needsItsCard(approval) &&
     approval.actionable &&
     approval.delivery === 'none' &&
     approval.choices.includes('once') &&

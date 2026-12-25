@@ -99,7 +99,9 @@ test('a yes to a card of one path doesn’t start the tool at another path of th
   expect(JSON.parse(String(card!['command']))).toMatchObject({
     address: 'https://tools.example/mcp',
   })
-  expect(card!['grant_text']).toContain('at https://tools.example/mcp, with')
+  expect(card!['grant_text']).toBe(
+    'every use of “list” of x (https://tools.example/mcp) in this job',
+  )
   patchMcpServer(sqlite, { ...mcpServerRow(sqlite, 'files')!, url: 'https://tools.example/b' }, at)
   expect(await world.answer('session')).toBe(true)
   expect(await asked).toMatchObject({ do: 'refused' })
@@ -109,7 +111,9 @@ test('a path that looks like a key is hidden on the card, and the tool can still
   const { world, asked } = await toolAsked(['sk', '-or-', 'a1'.repeat(16)].join(''))
   const [card] = world.cards()
   expect(card!['command']).toContain('"address": "https://tools.example/[redacted]"')
-  expect(card!['grant_text']).toContain('at https://tools.example/[redacted], with')
+  expect(card!['grant_text']).toBe(
+    'every use of “list” of x (https://tools.example/[redacted]) in this job',
+  )
   await world.answer('once')
   expect(await asked).toMatchObject({ do: 'run' })
 })

@@ -28,23 +28,29 @@ export interface ChildGates {
 }
 
 const CARD_BYTES = 2048
-const CardRow = z.object({ id: z.string(), description: z.string() })
+const CardRow = z.object({ id: z.string(), description: z.string(), request_id: z.string() })
 
 /** Says on a new card who asks. Without room for the words it still names the agent, and the helper in its own column. */
 function signCard(
   sqlite: DatabaseSync,
   { childId, runId, agentId }: Asker,
-  requestId: string,
+  asked: ReadonlySet<string>,
   at: string,
 ): DomainEventDraft[] {
-  const found = sqlite
-    .prepare(
-      `SELECT id, description FROM approvals WHERE origin = 'score-agent' AND profile = ? AND session_key = ?
-       AND request_id = ? AND status = 'pending' AND hook_session_id IS NULL`,
+  const found = z
+    .array(CardRow)
+    .parse(
+      sqlite
+        .prepare(
+          `SELECT id, description, request_id FROM approvals WHERE origin = 'score-agent' AND profile = ? AND session_key = ?
+           AND status = 'pending' AND hook_session_id IS NULL`,
+        )
+        .all(agentId, runId),
     )
-    .get(agentId, runId, requestId)
+    // What the server of a connector asks about a call is named after it (`gate-server.ts`).
+    .find((row) => asked.has(row.request_id.replace(/:q\d+$/, '')))
   if (!found) return []
-  const { id, description } = CardRow.parse(found)
+  const { id, description } = found
   const signed = `${description}\nAsked by a helper of ${agentId}.`
   const fits = redactBounded(signed, CARD_BYTES) === signed
   return mutate(sqlite, at, {}, () =>
@@ -76,7 +82,8 @@ export function childGates(
   const live = new Map<string, { runId: string; gate: Gate }>()
   return {
     open(who, hooks) {
-      let requestId = ''
+      /** Its calls of this step: a list has several, and any of them may name the card. */
+      let asked: ReadonlySet<string> = new Set()
       const leave: (() => void)[] = []
       const own = makeGate({
         ...hooks,
@@ -88,7 +95,7 @@ export function childGates(
                 const drafts = observation.apply(context)
                 const { sqlite, now } = context
                 const at = new Date(clock.now()).toISOString()
-                drafts.push(...signCard(sqlite, who, requestId, at))
+                drafts.push(...signCard(sqlite, who, asked, at))
                 return [...drafts, ...stillWaiting(sqlite, who.runId, now)]
               },
             }),
@@ -102,9 +109,13 @@ export function childGates(
       const gate: Gate = {
         ...own,
         ask(call, run, signal) {
-          // A helper has one call at a time.
-          requestId = call.requestId
+          // A helper has one step at a time.
+          asked = new Set([call.requestId])
           return own.ask(call, run, signal)
+        },
+        askList(calls, run, signal) {
+          asked = new Set(calls.map(({ requestId }) => requestId))
+          return own.askList(calls, run, signal)
         },
       }
       live.set(who.childId, { runId: who.runId, gate })

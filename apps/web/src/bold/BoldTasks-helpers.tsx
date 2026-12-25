@@ -215,7 +215,7 @@ export function mount(...entries: string[]) {
       </StreamContext>
     </QueryClientProvider>,
   )
-  return { ...view, router }
+  return { ...view, router, queries }
 }
 
 /** The card whose title is this task's. */

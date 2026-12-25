@@ -123,6 +123,10 @@ export const SHARED_BROWSER_LINK = '/b/screens/shared-browser'
 export const agentScreenSwitchLink = (agentId: string): string =>
   `/b/agents/${encodeURIComponent(agentId)}#agent-screen`
 
+/** What a coding agent may do, with "May work on schedules" (decision 229). */
+export const boldAgentAccessLink = (agentId: string): string =>
+  `/b/agents/${encodeURIComponent(agentId)}#agent-safety`
+
 /** 11.8b: the agent's Workspace tab (inside More), optionally on one file. */
 export function boldAgentWorkspaceLink(agentId: string, path?: string): string {
   const query = path ? `?path=${encodeURIComponent(path)}` : ''
