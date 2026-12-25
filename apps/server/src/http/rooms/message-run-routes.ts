@@ -3,6 +3,7 @@ import { RetryReplyRequestSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
+import { lineForRetry } from '../../domain/not-in-room.ts'
 import { retryReply } from '../../domain/message-runs.ts'
 import { HttpError } from '../../errors.ts'
 import type { RoomRouteDeps } from './context.ts'
@@ -28,10 +29,18 @@ export function registerMessageRunRoutes(app: FastifyInstance, deps: RoomRouteDe
       source: 'rooms',
       identity: randomUUID(),
       apply: ({ sqlite, now }) => {
+        const drafts = lineForRetry(sqlite, roomId, messageId, now)
+        if (drafts) return drafts
         replyId = retryReply(sqlite, roomId, messageId, nonce, now, body)
         return []
       },
     })
+    if (!replyId)
+      throw new HttpError(
+        409,
+        'not_in_room',
+        'This agent isn’t in this room any more. You can add it under your message.',
+      )
     routing.kick()
     return reply.code(202).send({ messageId: replyId })
   })

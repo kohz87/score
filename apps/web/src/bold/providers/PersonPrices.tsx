@@ -8,7 +8,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { providerProblem } from './provider-errors.ts'
 import { personPricesQuery, useSavePersonPrice } from './provider-queries.ts'
-import { typedUsd } from './providers-model.ts'
+import { typedTokens, typedUsd } from './providers-model.ts'
 
 const FIELDS = [
   ['inputUsd', 'Input'],
@@ -33,6 +33,8 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
   const [editing, setEditing] = useState<string | null>(null)
   const [notice, setNotice] = useState('')
   const takesPictures = (model: string) => prices.data?.pictures?.includes(model) === true
+  const tokensOf = (model: string) =>
+    prices.data?.contextTokens?.find((one) => one.model === model)?.tokens ?? null
   const close = (said: string) => {
     setEditing(null)
     setNotice(said)
@@ -54,6 +56,7 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
             provider={provider}
             price={price}
             takesPictures={takesPictures(price.model)}
+            contextTokens={tokensOf(price.model)}
             onClose={close}
           />
         ) : (
@@ -64,6 +67,8 @@ export function PersonPrices({ provider }: { provider: ModelProvider }) {
                 .map(([field, label]) => `${label} $${price[field]}`)
                 .join(' · ')}
               {takesPictures(price.model) && ' · takes pictures'}
+              {tokensOf(price.model) !== null &&
+                ` · context ${tokensOf(price.model)!.toLocaleString('en-US')} tokens`}
             </span>
             <button
               type="button"
@@ -104,16 +109,20 @@ function PriceForm({
   provider,
   price,
   takesPictures = false,
+  contextTokens = null,
   onClose,
 }: {
   provider: ModelProvider
   price?: PersonPriceRequest
   takesPictures?: boolean
+  contextTokens?: number | null
   onClose: (said: string) => void
 }) {
   const [draft, setDraft] = useState(price ? draftOf(price) : EMPTY)
   /** Null: the person said nothing about it here, so nothing about it is sent. */
   const [pictures, setPictures] = useState<boolean | null>(null)
+  const [context, setContext] = useState(contextTokens === null ? '' : String(contextTokens))
+  const tokens = typedTokens(context)
   const save = useSavePersonPrice(provider.id)
   const typed = Object.fromEntries(FIELDS.map(([field]) => [field, typedUsd(draft[field])]))
   const { inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = typed as Record<
@@ -127,10 +136,12 @@ function PriceForm({
     typeof inputUsd === 'number' &&
     typeof outputUsd === 'number' &&
     cacheReadUsd !== undefined &&
-    cacheWriteUsd !== undefined
+    cacheWriteUsd !== undefined &&
+    tokens !== undefined
       ? {
           ...{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd },
           ...(pictures === null ? {} : { pictures }),
+          ...(tokens === contextTokens ? {} : { contextTokens: tokens }),
         }
       : null
   function submit(event: FormEvent) {
@@ -162,6 +173,16 @@ function PriceForm({
           />
         </label>
       ))}
+      <label className="bold-price-model">
+        <span className="lab">Context length, in tokens</span>
+        <input
+          className="field"
+          inputMode="numeric"
+          placeholder="Not known"
+          value={context}
+          onChange={(event) => setContext(event.target.value)}
+        />
+      </label>
       <div className="bold-price-end">
         <label className="check small">
           <input
@@ -172,6 +193,9 @@ function PriceForm({
           This model takes pictures
         </label>
         {wrong && <p className="small muted">A price is a number from 0 to 100000.</p>}
+        {tokens === undefined && (
+          <p className="small muted">A context length is a whole number from 1000, like 128000.</p>
+        )}
         {save.error && <p role="alert">{providerProblem(save.error, 'price').text}</p>}
         <div className="row wrap">
           <button type="submit" className="btn sm primary" disabled={!body || save.isPending}>

@@ -18,6 +18,9 @@ export const compact = (value: number) =>
       ? `${(value / 1000).toFixed(value >= 10_000 ? 0 : 1)}k`
       : String(value)
 
+/** Said where nobody told Score how much the model takes. */
+export const LENGTH_NOT_KNOWN = 'context length not known'
+
 export function meterText(context: AgentContext): string | null {
   if (!context.tokens) return null
   const used = context.tokens.input + context.tokens.output
@@ -36,6 +39,7 @@ export function usageSummary(name: string, context: AgentContext): string {
       `Input ${context.tokens.input.toLocaleString()} · output ${context.tokens.output.toLocaleString()}`,
     )
   if (context.model) lines.push(`Model ${context.model}`)
+  if (context.tokens && !context.contextLength) lines.push('Context length: not known')
   return lines.join('\n')
 }
 

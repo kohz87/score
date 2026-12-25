@@ -5,6 +5,7 @@ import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
+import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
@@ -392,11 +393,13 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     text: z.string().max(16384),
   }),
   // A short line from Score about the message (PLAN 11.1b): a mention that handed nothing off, an agent action that was
-  // ignored or not sent. Never agent text.
+  // ignored or not sent, somebody named who isn't in the room (decision 233). Never agent text.
   z.object({
     kind: z.literal('notice'),
-    code: z.enum(['mention_not_handoff', 'action_ignored', 'action_not_sent', 'no_lead']),
+    code: NoticeCodeSchema,
     text: z.string().min(1).max(500),
+    /** Only `not_in_room` under the person's own message, in a room that takes members. */
+    add: NotInRoomSchema.optional(),
   }),
   z.object({
     kind: z.literal('review'),

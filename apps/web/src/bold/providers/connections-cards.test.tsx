@@ -197,3 +197,35 @@ test('whether a model takes pictures: shown, and sent only when the person says 
   expect(await screen.findByText('Saved the price of small-1.')).toBeDefined()
   expect(by('PUT')[1]!.body).toEqual({ ...price, model: 'small-1', pictures: true })
 })
+
+test('S6-3: a context length is typed beside the price, shown, and sent only when it changes', async () => {
+  const price = {
+    model: 'large-1',
+    inputUsd: 3,
+    outputUsd: 15,
+    cacheReadUsd: null,
+    cacheWriteUsd: null,
+  }
+  const { by } = serve({
+    'GET settings/prices': () => Response.json(status),
+    'GET model-providers': () => Response.json({ items: [provider()] }),
+    'GET model-providers/demo/prices': () =>
+      Response.json({ items: [price], contextTokens: [{ model: 'large-1', tokens: 32000 }] }),
+    'PUT model-providers/demo/prices': () => new Response(null, { status: 204 }),
+  })
+  renderInRoom(<PricesCard />)
+  expect(await screen.findByText(/context 32,000 tokens/)).toBeDefined()
+  const open = () => fireEvent.click(button('Change the price of large-1'))
+  open()
+  expect(field('Context length, in tokens').value).toBe('32000')
+  fireEvent.click(button('Save price'))
+  await screen.findByText('Saved the price of large-1.')
+  open()
+  change('Context length, in tokens', 'a lot')
+  expect(button('Save price').disabled).toBe(true)
+  expect(screen.getByText(/A context length is a whole number/)).toBeDefined()
+  change('Context length, in tokens', '128k')
+  fireEvent.click(button('Save price'))
+  await waitFor(() => expect(by('PUT')).toHaveLength(2))
+  expect(by('PUT').map((put) => put.body)).toEqual([price, { ...price, contextTokens: 128_000 }])
+})

@@ -3,6 +3,9 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
+import { readAgentNames } from '../../domain/agents.ts'
+import { mentionedOutsiders } from '../../domain/not-in-room.ts'
+import { parseMessage } from '../../domain/parse.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { rewindingRooms } from '../../domain/room-rewinding.ts'
@@ -123,7 +126,17 @@ const post: OwnTool<{ roomId: string; text: string }> = {
       release()
       throw error
     }
-    return { messageId: id }
+    const [outside] = db.read((sqlite) =>
+      mentionedOutsiders(
+        sqlite,
+        roomId,
+        parseMessage(
+          body,
+          readAgentNames(sqlite).map((agent) => agent.id),
+        ).mentions,
+      ),
+    )
+    return { messageId: id, ...(outside ? { notice: outside.text } : {}) }
   },
 }
 

@@ -8,6 +8,7 @@ import {
   putRoomEffort,
   agentEffortsKey,
 } from './effort-queries.ts'
+import { cachedChatModel } from '../models/model-queries.ts'
 import { ownEffortLabel } from './effort-model.ts'
 
 export type EffortSay = (text: string, action?: { label: string; run: () => void }) => void
@@ -44,7 +45,9 @@ export async function runEffortCommand({
 }): Promise<void> {
   const name = agentDisplayName(agent)
   // A failed read (the server's 503) leaves the levels unknown: `own` and `back to its own` still work, a level does not.
-  const efforts = await queryClient.fetchQuery(agentEffortsQuery(agent.id)).catch(() => null)
+  const efforts = await queryClient
+    .fetchQuery(agentEffortsQuery(agent.id, cachedChatModel(queryClient, roomId, agent.id)))
+    .catch(() => null)
   const levels = efforts?.levels ?? null
   const ownText = ownEffortLabel(efforts ? efforts.own : undefined)
   const current = chatEffortOf((await fetchRoomEfforts(roomId)).items, agent.id)

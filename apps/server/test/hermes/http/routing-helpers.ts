@@ -63,7 +63,11 @@ export async function startRoutingTest({ awaited = true } = {}): Promise<Routing
     method: 'POST',
     url: '/api/rooms',
     headers,
-    payload: { name: 'routing', leadAgentId: 'lead' },
+    payload: {
+      name: 'routing',
+      leadAgentId: 'lead',
+      members: ['lead', 'builder', 'reviewer', 'designer'],
+    },
   })
   const roomId = RoomSchema.parse(created.json()).id
   onMentions(db, roomId)

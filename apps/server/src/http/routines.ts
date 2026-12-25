@@ -22,6 +22,8 @@ import { requestIdempotency } from './idempotency.ts'
 import { withoutJobTexts } from './job-texts.ts'
 import { agentPausedAt, assertAgentAdmits } from '../domain/agent-lifecycle.ts'
 import { readAgentNames } from '../domain/agents.ts'
+import { getScoreAgent } from '../domain/score-agents/store.ts'
+import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { jobsOf } from '../domain/repeating/store.ts'
 import { teamPausedAt } from '../domain/team-pause.ts'
 import { HttpError } from '../errors.ts'
@@ -45,6 +47,9 @@ export const jobWithoutTexts = (one: RepeatingJob): RepeatingJob => ({
 })
 
 const KeySchema = z.string().regex(/^[\x21-\x7e]{1,256}$/)
+
+const noModel = () =>
+  new HttpError(409, 'conflict', 'Couldn’t read the agent’s model, so no job was kept.')
 
 export function registerRoutineRoutes(
   app: FastifyInstance,
@@ -174,9 +179,22 @@ export function registerRoutineRoutes(
       ? db.read((sqlite) => jobsOf(sqlite, agentId)).filter((one) => !one.model)
       : []
     if (!following.length) return []
+    const pin = keptModel(agentId) ?? (await hermesModel(agentId))
+    for (const { id } of following) await port.patchRoutine(id, { model: pin })
+    return following.map(({ id }) => id)
+  }
+  /** The model Score itself keeps for the agent; null for one Hermes runs. A coding program has no endpoint to name. */
+  function keptModel(agentId: string): { model: string; provider: string | null } | null {
+    if (!db) return null
+    const own = getScoreAgent(db.sqlite, agentId)
+    if (own) return { model: own.model.model, provider: own.model.providerId }
+    const program = getCodingAgent(db.sqlite, agentId)
+    if (program && !program.model) throw noModel()
+    return program?.model ? { model: program.model, provider: null } : null
+  }
+  async function hermesModel(agentId: string): Promise<{ model: string; provider: string | null }> {
     const agent = (await port.engines.listAgentDetails()).find(({ id }) => id === agentId)
-    if (!agent?.model)
-      throw new HttpError(409, 'conflict', 'Couldn’t read the agent’s model, so no job was kept.')
+    if (!agent?.model) throw noModel()
     const { id: model, via } = agent.model
     const offers = (await port.listModels(undefined, undefined, Infinity).catch(() => [])).filter(
       (one) => one.model === model,
@@ -184,9 +202,7 @@ export function registerRoutineRoutes(
     const offer =
       offers.find((one) => one.provider === via || one.providerLabel === via) ??
       (offers.length === 1 ? offers[0] : undefined)
-    const pin = { model, provider: offer?.provider || null }
-    for (const { id } of following) await port.patchRoutine(id, { model: pin })
-    return following.map(({ id }) => id)
+    return { model, provider: offer?.provider || null }
   }
   app.patch('/api/routines/:routineId', mutation, async (request) => {
     const { routineId } = RoutineParamsSchema.parse(request.params)

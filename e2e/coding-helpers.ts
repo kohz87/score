@@ -19,10 +19,10 @@ export async function api(page: Page, path: string, body: object): Promise<unkno
 
 /**
  * Makes a room of the test's own (specs run in parallel against one server, and the team room is shared), opens it and
- * returns it. A coding agent answers an @mention there, with its tool cards.
+ * returns it. `agents` are in it: a coding agent answers an @mention there, with its tool cards.
  */
-export async function openRoom(page: Page, tag: string): Promise<Locator> {
-  const room = await makeRoom(page, tag)
+export async function openRoom(page: Page, tag: string, ...agents: string[]): Promise<Locator> {
+  const room = await makeRoom(page, tag, ['lead', ...agents])
   await page.goto(`/b?room=${encodeURIComponent(room.id)}`)
   const main = page.locator('main')
   await expect(main.getByRole('combobox', { name: /^Message/ })).toBeVisible({ timeout: 20_000 })

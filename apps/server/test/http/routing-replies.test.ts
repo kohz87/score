@@ -1,6 +1,7 @@
 import { MessageSchema, type Message } from '@score/contract'
 import { expect, test, vi } from 'vitest'
 import { reserveMessageRun } from '../../src/domain/message-runs.ts'
+import { keepProviderWindows } from '../../src/domain/prices/provider-windows.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
 
 import { createRoutingHelpers, routingTestSuite, type RoutingTestState } from './routing-helpers.ts'
@@ -107,11 +108,9 @@ test('NT-15: a reply that completes while its Stop is on the way hands nothing o
 })
 
 test('the agent context reports the latest usage with the model window, null when unknown (PLAN 5.25)', async () => {
-  const listed = {
-    ...{ provider: 'demo', providerLabel: 'Demo', model: 'fake-large', contextLength: 128000 },
-    ...{ available: true, reason: null, free: true, price: null },
-  }
-  vi.spyOn(port, 'listModels').mockResolvedValue([listed])
+  // What the endpoint's own list says: Hermes knows nothing of an agent of Score.
+  const provider = { id: 'demo', origin: 'https://models.invalid' }
+  keepProviderWindows(db, provider, [{ model: 'fake-large', contextTokens: 128000 }])
   const empty = await app.inject({ url: '/api/agents/lead/context' })
   expect(empty.statusCode).toBe(200)
   expect(empty.json()).toMatchObject({ tokens: null, costUsd: null })

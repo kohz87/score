@@ -96,7 +96,7 @@ test('Copy, Edit (replaces, Cancel first) and Try another work from the action r
 test('the composer sends a message that gets a streamed reply, and an /assign that creates a task', async ({
   page,
 }) => {
-  const room = await makeRoom(page, 'cmp')
+  const room = await makeRoom(page, 'cmp', ['lead', 'builder'])
   await openBoldRoomById(page, room.id)
   const composer = composerOf(page)
   const text = `Please check the room context ${Date.now()}`

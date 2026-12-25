@@ -86,7 +86,7 @@ for (const { runtime, label, short, signedIn, ready, accepts, note } of PROGRAMS
             style: { color: '#19C39A', shape: 'hexagon' },
           })
 
-        const room = await openRoom(page, short)
+        const room = await openRoom(page, short, ...ids)
         const stop = (id: string) =>
           from(room, id).getByRole('button', { name: /^Stop reply from/ })
         for (const id of [one, two, three]) {

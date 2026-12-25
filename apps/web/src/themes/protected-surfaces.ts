@@ -226,6 +226,8 @@ export const protectedClasses = [
   'code-ask',
   'code-ask-answers',
   'code-ask-row',
+  // S6-2: an agent a message named isn’t in the room, and the button that adds it
+  'chat-not-in-room',
   // RT.U5-1: work the main agent gave out that waits for the person's Start
   'bold-home-ask',
   // RT.U5-1: what the main agent may do by itself

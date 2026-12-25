@@ -1,17 +1,61 @@
 import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { CODING_EFFORTS, CHAT_EFFORT_LEVELS } from '@score/contract'
+import { CODING_EFFORTS, CHAT_EFFORT_LEVELS, type CodingRuntime } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { effortsOf } from '../runtimes/score/providers/efforts.ts'
+import { providerRef } from './model-provider-ref.ts'
+import { getScoreAgent } from './score-agents/store.ts'
 
 // An agent's effort in one chat (decision 178). It wins over the agent's own setting in that chat and nowhere else.
 
+const ChosenSchema = z.object({ model: z.string(), provider: z.string().nullable() })
 const RowSchema = z.object({ room_id: z.string(), agent_id: z.string(), effort: z.string() })
 
-/** A Hermes agent: what Hermes takes and Score offers. A coding agent: what its CLI takes. */
-export function effortLevelsOf(sqlite: DatabaseSync, agentId: string): readonly string[] {
+/** Whose models a coding program runs, where its model has a full name; an alias (`opus`) is in no list. */
+const MODELS_OF: Partial<Record<CodingRuntime, 'anthropic' | 'openai'>> = {
+  'claude-code': 'anthropic',
+  codex: 'openai',
+}
+
+const programModel = (sqlite: DatabaseSync, agentId: string) =>
+  z
+    .object({ model: z.string().nullable() })
+    .optional()
+    .parse(sqlite.prepare('SELECT model FROM coding_agents WHERE id = ?').get(agentId))?.model
+
+/**
+ * What the agent's model takes: in this chat, where `roomId` is given and the chat has a model of its own for it. Empty
+ * when the model has no effort. A Hermes agent: what Hermes takes and Score offers.
+ */
+export function effortLevelsOf(
+  sqlite: DatabaseSync,
+  agentId: string,
+  roomId?: string,
+): readonly string[] {
+  const inChat =
+    roomId === undefined
+      ? undefined
+      : ChosenSchema.optional().parse(
+          sqlite
+            .prepare('SELECT model, provider FROM chat_models WHERE room_id = ? AND agent_id = ?')
+            .get(roomId, agentId),
+        )
   const runtime = runtimeOfAgent(sqlite, agentId)
-  return isCodingRuntime(runtime) ? (CODING_EFFORTS[runtime] ?? []) : CHAT_EFFORT_LEVELS
+  if (isCodingRuntime(runtime)) {
+    const levels = CODING_EFFORTS[runtime] ?? []
+    const model = inChat?.model ?? programModel(sqlite, agentId)
+    const vendor = MODELS_OF[runtime]
+    if (!model || !vendor) return levels
+    const taken = effortsOf(vendor, model)
+    return levels.filter((level) => taken.includes(level))
+  }
+  const own = getScoreAgent(sqlite, agentId)?.model
+  if (!own) return CHAT_EFFORT_LEVELS
+  const provider = providerRef(sqlite, inChat?.provider ?? own.providerId)
+  if (!provider) return CHAT_EFFORT_LEVELS
+  const taken = effortsOf(provider.kind, inChat?.model ?? own.model)
+  return CHAT_EFFORT_LEVELS.filter((level) => taken.includes(level))
 }
 
 export function isMember(sqlite: DatabaseSync, roomId: string, agentId: string): boolean {
@@ -118,7 +162,7 @@ export function effortForTurn(
       .run(turn.roomId, turn.agentId)
     return { effort: null, drafts: [changed(turn.roomId, turn.agentId, null, 'member')] }
   }
-  if (!effortLevelsOf(sqlite, turn.agentId).includes(row.effort)) {
+  if (!effortLevelsOf(sqlite, turn.agentId, turn.roomId).includes(row.effort)) {
     sqlite
       .prepare('DELETE FROM chat_efforts WHERE room_id = ? AND agent_id = ?')
       .run(turn.roomId, turn.agentId)

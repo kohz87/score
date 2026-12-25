@@ -2,6 +2,8 @@ import { CODING_EFFORTS, advisorChoicesFor, type CodingAgent } from '@score/cont
 import { useId, useState } from 'react'
 import { runtimeLabel } from '../../components/runtime-label.ts'
 import { EffortSelect } from '../../components/model-settings/EffortSelect.tsx'
+import { hasEffort } from '../../bold/efforts/effort-model.ts'
+import { useAgentEfforts } from '../../bold/efforts/effort-queries.ts'
 import { PartRow } from '../../bold/parts/PartRow.tsx'
 import { ModelPicker, useCodingModels } from './ModelPicker.tsx'
 import { useCodingPatch } from './coding-agent-queries.ts'
@@ -15,6 +17,7 @@ export function CodingModelCard({
   onChanged: () => void
 }) {
   const [editing, setEditing] = useState(false)
+  const efforts = useAgentEfforts(coding.id).data
   return (
     <section className="team-card" aria-labelledby="coding-model" data-protected="block">
       <h2 id="coding-model">Runs on</h2>
@@ -37,7 +40,7 @@ export function CodingModelCard({
                 ? `Set for this agent. ${runtimeLabel(coding.runtime) ?? coding.runtime} uses it for every turn.`
                 : 'The CLI picks its own model.'}
             </p>
-            {CODING_EFFORTS[coding.runtime] && (
+            {CODING_EFFORTS[coding.runtime] && hasEffort(efforts, coding.effort) && (
               <p className="small muted bold-row-note">Effort: {coding.effort ?? 'Default'}</p>
             )}
             {coding.runtime === 'claude-code' && (
@@ -79,6 +82,9 @@ function ModelEditor({
       : (runtimeLevels ?? [])
   }
   const levels = levelsFor(model)
+  const efforts = useAgentEfforts(coding.id).data
+  // What Score knows is of the saved model; another one typed here gets the program's own levels.
+  const takesEffort = model.trim() !== (coding.model ?? '') || hasEffort(efforts, effort)
   // A model that doesn't list the current level puts the choice back on Default: that level is never sent for it.
   const pickModel = (next: string) => {
     setModel(next)
@@ -106,7 +112,9 @@ function ModelEditor({
       }}
     >
       <ModelPicker runtime={coding.runtime} value={model} onChange={pickModel} />
-      {runtimeLevels && <EffortSelect value={effort} levels={levels} onChange={setEffort} />}
+      {runtimeLevels && takesEffort && (
+        <EffortSelect value={effort} levels={levels} onChange={setEffort} />
+      )}
       {coding.runtime === 'claude-code' && (
         <AdvisorSelect
           value={advisor}

@@ -23,3 +23,12 @@ export const ownEffortLabel = (own: string | null | undefined) =>
 /** The menu's note when the agent's levels could not be read: the choices that still work are named. */
 export const unlistedLevelsNote = (name: string) =>
   `Can’t list the levels ${name}’s model takes right now. Back to its own still works.`
+
+/**
+ * Whether the choice of an effort has a place: not where the model is known to have none. One that is set already stays in
+ * sight, so it can be taken away; so does a read that failed, whose menu says so.
+ */
+export const hasEffort = (
+  efforts: { levels: readonly string[] } | undefined,
+  set: string | null | undefined = null,
+): boolean => Boolean(set) || efforts === undefined || efforts.levels.length > 0

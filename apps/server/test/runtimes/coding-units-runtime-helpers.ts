@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { everybodyIn } from '../helpers/everybody-in.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -224,11 +225,10 @@ export async function addAgent(over: Record<string, unknown> = {}): Promise<Codi
 }
 let roomCount = 0
 export async function makeRoom(): Promise<string> {
-  const created = await request('POST', '/api/rooms', {
-    name: `code${++roomCount}`,
-    leadAgentId: 'lead',
-  })
+  const room = { name: `code${++roomCount}`, leadAgentId: 'lead' }
+  const created = await request('POST', '/api/rooms', room)
   roomId = RoomSchema.parse(created.json()).id
+  everybodyIn(db, roomId)
   onMentions(db, roomId)
   return roomId
 }

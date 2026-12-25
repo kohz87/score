@@ -40,7 +40,7 @@ export async function admittedMessageFor(testEnv: TranslateEnv) {
           name: '#chat',
           kind: 'room',
           leadAgentId: 'builder',
-          members: ['builder'],
+          members: ['builder', 'reviewer'],
           routing: 'mentions', // D3.2 @mention routing, kept for rooms still on mentions (orchestration runs)
         },
         now,

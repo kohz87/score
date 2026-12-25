@@ -252,12 +252,15 @@ export function createPriceStore(db: ScoreDb) {
       const { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd } = body
       const prices = { model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }
       const sha256 = hash(JSON.stringify({ provider: providerId, ...prices }))
-      const unlisted = { tierAboveTokens: null, contextTokens: null, held: false }
+      const unlisted = { tierAboveTokens: null, held: false }
       db.tx(() => {
-        const pictures = body.pictures ?? personRow(providerId, model)?.row.pictures
+        const before = personRow(providerId, model)?.row
+        const pictures = body.pictures ?? before?.pictures
+        const contextTokens =
+          body.contextTokens === undefined ? (before?.contextTokens ?? null) : body.contextTokens
         addRows(addVersion('person', sha256, at, null), [
           {
-            ...{ provider: providerId, ...prices, ...unlisted },
+            ...{ provider: providerId, ...prices, ...unlisted, contextTokens },
             ...(pictures === undefined ? {} : { pictures }),
           },
         ])
@@ -307,13 +310,22 @@ export function createPriceStore(db: ScoreDb) {
       return row === undefined ? null : RowSchema.parse(row).row
     },
 
-    /** How many tokens the model takes: by the price list, else by the provider's own list; null when neither says it. */
+    /** How many tokens the model takes, as a person typed it. */
+    typedWindow: (providerId: string, model: string): number | null =>
+      personRow(providerId, model)?.row.contextTokens ?? null,
+
+    /**
+     * How many tokens the model takes: by the price list, else by the provider's own list, else by the person's word; null when
+     * none says it. Never a guess: compaction counts on it.
+     */
     windowOf(providerId: string, model: string): number | null {
       const provider = providerRef(sqlite, providerId)
       if (!provider) return null
       const listName = priceListOf(provider)
       const listed = listName === null ? null : listRow(listName, model)?.row.contextTokens
-      return listed ?? providerWindow(sqlite, provider, model)
+      return (
+        listed ?? providerWindow(sqlite, provider, model) ?? this.typedWindow(providerId, model)
+      )
     },
 
     /** Whether the model takes pictures: the person's word first, then the list's. Not known is no. */

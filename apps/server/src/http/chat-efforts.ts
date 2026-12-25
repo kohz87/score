@@ -15,6 +15,7 @@ import {
   isMember,
   setChatEffort,
 } from '../domain/chat-efforts.ts'
+import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { HttpError } from '../errors.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { getCodingAgent } from '../runtimes/coding/store.ts'
@@ -24,6 +25,7 @@ import { snapshot } from '../hub/snapshot.ts'
 const RoomParams = z.object({ roomId: z.string().min(1).max(256) })
 const MemberParams = RoomParams.extend({ agentId: z.string().min(1).max(256) })
 const AgentParams = z.object({ agentId: z.string().min(1).max(256) })
+const AgentQuery = z.object({ roomId: z.string().min(1).max(256).optional() })
 
 /** Decision 178 (docs/API-CONTRACT.md §20): an agent's effort in one chat. */
 export function registerChatEffortRoutes(
@@ -53,7 +55,7 @@ export function registerChatEffortRoutes(
       throw new HttpError(400, 'bad_request', `${agentId} isn’t in this chat.`)
     const off = effort === null ? null : port.engines.offReason(agentId)
     if (off) throw new HttpError(422, 'unsupported', off)
-    const levels = db.read((sqlite) => effortLevelsOf(sqlite, agentId))
+    const levels = db.read((sqlite) => effortLevelsOf(sqlite, agentId, roomId))
     if (effort !== null && !levels.includes(effort))
       throw new HttpError(
         400,
@@ -72,24 +74,29 @@ export function registerChatEffortRoutes(
 
   app.get('/api/agents/:agentId/efforts', async (request) => {
     const { agentId } = AgentParams.parse(request.params)
-    const agent = (await port.engines.listAgents()).find((one) => one.id === agentId)
-    if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
-    const coding = db.read((sqlite) => getCodingAgent(sqlite, agentId))
-    // A Hermes agent's own effort comes from its config. Null means the model's default, so a read that fails says so
-    // rather than claiming it.
-    const own = coding
-      ? coding.effort
-      : await port
-          .readModelSettings(agentId)
-          .then((settings) => settings.effort)
-          .catch(() => {
-            throw new HttpError(503, 'hermes_unavailable', `Couldn’t read ${agentId}’s own effort.`)
-          })
+    const { roomId } = AgentQuery.parse(request.query)
+    const kept = db.read((sqlite) => ({
+      agent: getCodingAgent(sqlite, agentId) ?? getScoreAgent(sqlite, agentId),
+      levels: effortLevelsOf(sqlite, agentId, roomId),
+      chats: chatEffortsOfAgent(sqlite, agentId),
+    }))
     return AgentEffortsSchema.parse({
       agentId,
-      own,
-      levels: db.read((sqlite) => effortLevelsOf(sqlite, agentId)),
-      chats: db.read((sqlite) => chatEffortsOfAgent(sqlite, agentId)),
+      own: kept.agent ? kept.agent.effort : await hermesEffort(agentId),
+      levels: kept.levels,
+      chats: kept.chats,
     })
   })
+
+  /** Only for an agent Hermes runs: Score keeps the effort of every other one itself, and Hermes may be gone. */
+  async function hermesEffort(agentId: string): Promise<string | null> {
+    if (!(await port.engines.listAgents()).some((one) => one.id === agentId))
+      throw new HttpError(404, 'not_found', 'Couldn’t find that agent.')
+    // Null means the model's default, so a read that fails says so rather than claiming it.
+    try {
+      return (await port.readModelSettings(agentId)).effort
+    } catch {
+      throw new HttpError(503, 'hermes_unavailable', `Couldn’t read ${agentId}’s own effort.`)
+    }
+  }
 }

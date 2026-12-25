@@ -12,10 +12,10 @@ import {
   type RoutinesPinned,
 } from '@score/contract'
 import { useEffect } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
-import { defineStreamQuery } from '../../data/resync.ts'
+import { defineStreamQuery, type StreamSnapshot } from '../../data/resync.ts'
 import { useStream, useStreamQuery } from '../../data/query-client.ts'
 
 const roomPath = (roomId: string) => `rooms/${encodeURIComponent(roomId)}/models`
@@ -65,6 +65,18 @@ export function useRoomModels(roomId: string | null) {
 export function chatModelOf(items: ChatModel[], agentId: string): ChatModel | null {
   return items.find((item) => item.agentId === agentId) ?? null
 }
+
+/** The same from what the page has read already: null when it hasn't yet. */
+export const cachedChatModel = (
+  queryClient: QueryClient,
+  roomId: string,
+  agentId: string,
+): ChatModel | null =>
+  chatModelOf(
+    queryClient.getQueryData<StreamSnapshot<RoomModels>>(roomModelsQuery(roomId).key)?.data.items ??
+      [],
+    agentId,
+  )
 
 /** A one-off read, for a command that must act on the current value rather than what is on screen. */
 export async function fetchRoomModels(roomId: string): Promise<ChatModelsResponse> {

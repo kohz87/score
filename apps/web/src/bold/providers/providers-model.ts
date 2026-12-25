@@ -1,4 +1,5 @@
 import {
+  ContextTokensSchema,
   ModelProviderIdSchema,
   type CodingRuntimeInfo,
   type CreateModelProviderRequest,
@@ -192,6 +193,19 @@ export function heldLine(held: number): string | null {
   return held === 1
     ? '1 price was kept at its old value, because the new one looked wrong.'
     : `${held} prices were kept at their old value, because the new ones looked wrong.`
+}
+
+/** A context length as typed (`128000`, `128 000`, `128k`): null for an empty field, undefined for anything else. */
+export function typedTokens(text: string): number | null | undefined {
+  // A comma or a space counts only between thousands: `1,5k` is no 15000.
+  const trimmed = text
+    .trim()
+    .toLowerCase()
+    .replace(/^\d{1,3}(?:[ ,]\d{3})+$/, (grouped) => grouped.replace(/[ ,]/g, ''))
+  if (trimmed === '') return null
+  if (!/^\d+k?$/.test(trimmed)) return undefined
+  const tokens = trimmed.endsWith('k') ? Number(trimmed.slice(0, -1)) * 1000 : Number(trimmed)
+  return ContextTokensSchema.safeParse(tokens).data
 }
 
 /** USD per million tokens as typed: a number the server takes, null for an empty field, undefined for anything else. */

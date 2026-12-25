@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { everybodyIn } from '../helpers/everybody-in.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -200,6 +201,7 @@ export async function makeRoom(): Promise<string> {
     leadAgentId: 'lead',
   })
   roomId = RoomSchema.parse(created.json()).id
+  everybodyIn(db, roomId)
   onMentions(db, roomId)
   return roomId
 }

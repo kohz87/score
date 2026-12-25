@@ -261,3 +261,23 @@ test('This chat says Its own when the chat sets nothing', async () => {
   expect(screen.queryByRole('button', { name: /Back to its own/ })).toBeNull()
   expect(await screen.findByText('up to 3')).toBeTruthy()
 })
+
+test('S6-1: a model without levels has no choice of effort anywhere, unless one is still set', async () => {
+  stub([], efforts({ own: null, levels: [] }))
+  renderInRoom(<DirectEffortBlock agent={builder} roomId="room-1" />)
+  await waitFor(() => expect(screen.queryByRole('button', { name: /Change effort/ })).toBeNull())
+  expect(screen.queryByText('Effort')).toBeNull()
+  fireEvent.click(
+    screen.getByRole('button', { name: `Change model for ${builder.name} in this chat` }),
+  )
+  expect(await screen.findByRole('menu', { name: `Model for ${builder.name}` })).toBeTruthy()
+  expect(screen.queryByRole('menu', { name: `Effort for ${builder.name}` })).toBeNull()
+  disposeRoomTest()
+  stub(
+    [{ roomId: 'room-1', agentId: builder.id, effort: 'high' }],
+    efforts({ own: null, levels: [] }),
+  )
+  renderInRoom(<DirectEffortBlock agent={builder} roomId="room-1" />)
+  // Still to be taken away.
+  expect(await screen.findByRole('button', { name: /Change effort/ })).toBeTruthy()
+})

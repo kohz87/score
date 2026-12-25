@@ -72,7 +72,11 @@ beforeEach(async () => {
         method: 'POST',
         url: '/api/rooms',
         headers,
-        payload: { name: 'docs', leadAgentId: 'lead' },
+        payload: {
+          name: 'docs',
+          leadAgentId: 'lead',
+          members: ['lead', 'builder', 'reviewer', 'designer'],
+        },
       })
     ).json(),
   ).id

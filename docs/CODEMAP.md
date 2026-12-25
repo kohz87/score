@@ -1015,6 +1015,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
+- `apps/web/src/routes/chat/NotInRoomLine.tsx` — the line under a message that names an agent outside the room, with its “Add”.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/CodeAbout.tsx`, `apps/web/src/routes/chat/code-about.css` — under a message written in Code: the folder, the file and the lines that went along.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
@@ -1266,6 +1267,7 @@ likely to be the entry point for a change.
 - `apps/server/src/telegram/tells.ts` — what agents write to the person: the switch and the list, the limits, the text, how it went; `apps/server/src/domain/telling/` — `turn.ts` (did the person ask for it or refuse it), `typed.ts` (the note of what they typed, made where the row is stored), `words.ts` (a yes or a no in a text), `phone.ts` (what the tool sees of Telegram); `apps/server/src/mcp/handlers/tell.ts` — the tool `person.tell` (decision 231).
 - `apps/server/src/app-telegram.ts` — puts Telegram together: the service, its routes, and the made-up one in fake mode; `app-key-door.ts` is the key door with everything it needs.
 - `apps/server/src/http/telegram.ts` — the routes of the card (section 32).
+- `apps/server/src/http/rooms/add-mentioned.ts` — `POST …/messages/:id/add`: adds a named agent to the room and passes the message on, once.
 - `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
 - `apps/server/src/domain/approval-decision.ts` — `decideApproval`: one answer to an approval, from Score or from Telegram.
 - `apps/server/src/fake/telegram.ts`, `telegram-routes.ts` — a made-up Telegram inside the server, and the person at its other end.
@@ -1348,6 +1350,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
 - `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode; `fake-page.ts` is its page and its long code), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (whether a run may make another call under its job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
+- `apps/server/src/runtimes/score/providers/efforts.ts` — `effortsOf`: the levels of effort a model takes, for each kind of provider.
 - `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
 - `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, their size and their name table.
@@ -1792,6 +1795,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
 - `apps/server/src/domain/step-results.ts` — a step’s result: keys out, cut at 16 KB, its 500-byte preview, stored and read.
 - `apps/server/src/domain/message-runs-complete.ts` — reply completion, plans, summaries and exchange settlement.
+- `apps/server/src/domain/not-in-room.ts` — agents named in a room they aren't in: the lines, and what the naming agent is told.
 - `apps/server/src/domain/mention-handoffs.ts` — hand-offs of a reply in a room that routes by @mention.
 - `apps/server/src/domain/message-runs-context.ts` — room context input for a run.
 - `apps/server/src/domain/message-runs-failure.ts` — failed turn notices and exchange settlement.
@@ -2335,6 +2339,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `packages/contract/src/not-in-room.ts` — the codes of Score's lines under a message, and an agent named that isn't in the room (contract section 7).
 - `packages/contract/src/hermes-check.ts` — when "Hermes was updated" is said; one rule for the server's tests and the pages.
 - `packages/contract/src/` — shared zod schemas and types for every HTTP endpoint and stream event.
 

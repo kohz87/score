@@ -61,7 +61,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'team-like', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'team-like',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
   db.sqlite.prepare("UPDATE rooms SET routing = 'exchanges' WHERE id = ?").run(roomId)
 })
