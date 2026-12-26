@@ -2,7 +2,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ProgramTools } from '../../connector-programs/programs.ts'
 import type { ScoreDb } from '../../db/index.ts'
-import { isObject, listMcpTools, McpError } from '../../net/mcp-client.ts'
+import { isObject, listMcpTools, listWithoutGreeting, McpError } from '../../net/mcp-client.ts'
+import { headerParams } from '../../net/mcp-headers.ts'
 import type { PinnedDeps } from '../../net/pinned-client.ts'
 import { isHeldBack } from '../connector-sign-in/google.ts'
 import { typedKeys, type ConnectorKeys, type McpKey } from '../connector-sign-in/keys.ts'
@@ -11,11 +12,13 @@ import type { Clock } from '../../runtimes/score/types.ts'
 import { isProgram, mcpServerRow, type McpSecrets, type McpServerRow } from './store.ts'
 import {
   mcpToolsFor,
+  mcpToolsOf,
   saveMcpTools,
   usableTools,
   waitsForApproval,
   type McpToolForModel,
 } from './tools.ts'
+import { wayOf } from './ways.ts'
 
 // Asking a server for its tools: when a person tests it, and at the start of a turn when the last listing is old. The gate
 // compares what is stored, so a tool that changed at the server asks again only once it was listed again.
@@ -28,6 +31,17 @@ export const TURN_WAIT_MS = 3000
 export const RETRY_AFTER_MS = 60_000
 
 /**
+ * The servers whose last listing without a greeting failed in a way that may pass, with their address. In this process only: after
+ * a start one more listing is kept, nothing else.
+ */
+const failedOnce = new WeakMap<object, Map<string, string>>()
+function failuresOf(db: object): Map<string, string> {
+  const known = failedOnce.get(db) ?? new Map<string, string>()
+  failedOnce.set(db, known)
+  return known
+}
+
+/**
  * Lists the server and stores its tools. `stored` is false when it was changed or removed meanwhile: what was listed is
  * another server's then. Fails with a `McpError`.
  */
@@ -36,20 +50,55 @@ export async function listAndSave(
   row: McpServerRow,
   { target, secret }: McpKey,
 ): Promise<{ stored: boolean; leftOut: number }> {
-  const listed = await listMcpTools(target, new AbortController().signal, net)
+  const { signal } = new AbortController()
+  if (!wayOf(db.sqlite, row).stateless)
+    return saveListed({ db, now }, row, await listMcpTools(target, signal, net), secret)
+  const { tools, unsure } = await listWithoutGreeting(target, signal, net)
+  const failures = failuresOf(db)
+  // What it lists after a greeting can lack its wishes for headers, and then every tool would count as changed. One failure that
+  // may pass takes no permission away: the last listing stays. After two in a row the server is believed.
+  if (unsure && failures.get(row.id) !== row.url) {
+    const kept = db.read(
+      (sqlite) => isAsRead(sqlite, row) && mcpToolsOf(sqlite, row.id).some(({ gone }) => !gone),
+    )
+    if (kept) {
+      failures.set(row.id, row.url)
+      return { stored: true, leftOut: 0 }
+    }
+  }
+  return saveListed({ db, now }, row, tools, secret)
+}
+
+/** Nobody changed or removed it since the row was read. */
+function isAsRead(sqlite: DatabaseSync, row: McpServerRow): boolean {
+  const current = mcpServerRow(sqlite, row.id)
+  return current?.url === row.url && current.secretSealed === row.secretSealed
+}
+
+/** Stores what the server listed. */
+export function saveListed(
+  { db, now }: { db: Pick<ScoreDb, 'tx'>; now: () => string },
+  row: McpServerRow,
+  listed: readonly unknown[],
+  secret: string | null,
+): { stored: boolean; leftOut: number } {
   // A tool of Google's that sends mail isn't one of this connector's: it is neither stored nor counted.
   const offered = listed.filter(
     (tool) =>
       !(isObject(tool) && typeof tool['name'] === 'string' && isHeldBack(row.url, tool['name'])),
   )
-  const tools = usableTools(offered, secret)
-  const stored = db.tx((sqlite) => {
-    const current = mcpServerRow(sqlite, row.id)
-    if (current?.url !== row.url || current.secretSealed !== row.secretSealed) return false
+  const usable = usableTools(offered, secret)
+  const saved = db.tx((sqlite) => {
+    if (!isAsRead(sqlite, row)) return null
+    // One that names its headers in a way that isn't allowed can't be called without a greeting. After one nobody reads that.
+    const tools = wayOf(sqlite, row).stateless
+      ? usable.filter(({ schema }) => headerParams(JSON.parse(schema)) !== null)
+      : usable
     saveMcpTools(sqlite, row.id, tools, now())
-    return true
+    return tools
   })
-  return { stored, leftOut: offered.length - tools.length }
+  if (saved) failuresOf(db).delete(row.id)
+  return { stored: saved !== null, leftOut: offered.length - (saved ?? usable).length }
 }
 
 /** The same with the connector's own key. A sign-in whose time was over is renewed on the way. */

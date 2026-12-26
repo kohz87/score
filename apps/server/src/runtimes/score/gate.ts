@@ -4,6 +4,7 @@ import { meetRules } from '../../domain/connector-sign-in/outside-files.ts'
 import { readApprovalRow } from '../../domain/approval-store.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { mcpServerRow } from '../../domain/mcp-servers/store.ts'
+import { MCP_SAID } from '../../net/mcp-errors.ts'
 import { redact } from '../../redact.ts'
 import { mayCoverNext } from './actions/next-ones.ts'
 import { placeOfSearch } from './gate-facts.ts'
@@ -101,6 +102,7 @@ const REFUSED: Record<Exclude<Seen, 'go' | 'stopped'>, string> = {
   left_out: 'The person left this one out of the list. Leave it as it is.',
   expired: "Nobody answered within an hour, so this wasn't allowed.",
   changed: "The agent's settings changed.",
+  other_tool: MCP_SAID.changed,
   never:
     "The person's rule for this is Never by now. Don't try it another way. Say what you would have done, and leave it to them.",
   pending: UNCHECKED,

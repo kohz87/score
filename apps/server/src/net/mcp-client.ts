@@ -1,6 +1,7 @@
 import {
   answered,
   inputWanted,
+  isKnownResult,
   knowsNoStateless,
   MAX_ROUNDS,
   STATELESS_META,
@@ -11,13 +12,14 @@ import {
 } from './mcp-elicit.ts'
 import { Conversation, readable, type McpTarget, type Reply } from './mcp-conversation.ts'
 import { McpError, REFUSES, type McpErrorCode } from './mcp-errors.ts'
+import { headerParams, isHeaderMismatch } from './mcp-headers.ts'
 import { isObject, type Json } from './mcp-json.ts'
 import type { PinnedDeps } from './pinned-client.ts'
 
 // MCP over streamable http, the few messages Score needs (RT-runtime.md 7.5). Written by hand: the transport of the SDK opens
 // a listening stream after the greeting and asks again by itself when an answer breaks off. Here one call is one greeting,
-// one request and the end, nothing is sent twice, and what the server asks for is refused, but for one thing: a call may ask
-// the person something (`mcp-elicit.ts`). A server of the newer protocol gets no greeting, only the call.
+// one request and the end, and nothing that may have been done is sent twice. What the server asks for is refused, but for one
+// thing: a call may ask the person something (`mcp-elicit.ts`). A server of the newer protocol gets no greeting, only the call.
 
 export { GREETING, MCP_MAX_BYTES, versionIn } from './mcp-conversation.ts'
 export type { McpTarget, Reply } from './mcp-conversation.ts'
@@ -50,6 +52,11 @@ export interface Asking {
   stateless: boolean
   /** It says so now, or that it doesn't know that way. Told before anything else is sent. */
   learned(this: void, stateless: boolean): void
+  /**
+   * The server refused the headers of the call, which are made from the tool's schema, and here is what it lists now,
+   * unchecked. Answers with the schema of now, or null when the tool isn't the one that was allowed any more.
+   */
+  listed?(this: void, tools: unknown[]): unknown
   /** Goes on where a call stopped because its key was over. */
   from?: Pending | undefined
 }
@@ -97,7 +104,47 @@ export async function mcpChallenge(
   }
 }
 
-/** The tools as the server lists them, unchecked, at most 256. */
+const listStateless = (server: Conversation): Promise<unknown[]> =>
+  allTools((method, params) => server.ask(method, { ...params, _meta: STATELESS_META }))
+
+/** After these a greeting may still help. It changes nothing about a key, a limit or a server that is slow. */
+const TRY_GREETING: ReadonlySet<string> = new Set([
+  ...['bad_request', 'not_found', 'says_no', 'unreadable', 'denied', 'unreachable'],
+])
+
+/**
+ * The same of a server that said that it wants to be called without a greeting. It is asked for its tools in the same way, as
+ * it may say there only what it wants in headers. When it refuses that, it is greeted. `unsure`: it did not say that it
+ * doesn't know that way, so what it listed after a greeting may be another list than its own.
+ */
+export async function listWithoutGreeting(
+  target: McpTarget,
+  signal: AbortSignal,
+  net?: PinnedDeps,
+): Promise<{ tools: unknown[]; unsure: boolean }> {
+  const newer = new Conversation(target, MCP_LIST_MS, signal, net)
+  newer.withoutGreeting(0)
+  let first: McpError
+  try {
+    return { tools: await listStateless(newer), unsure: false }
+  } catch (caught) {
+    const error = readable(caught, signal)
+    if (!(error instanceof McpError && TRY_GREETING.has(error.code))) throw error
+    first = error
+  } finally {
+    newer.end()
+  }
+  try {
+    const tools = await listMcpTools(target, signal, net)
+    // Only a 400 says it. A 404 is what an old server answers, and also what a new one does while it is being changed.
+    return { tools, unsure: first.code !== 'bad_request' }
+  } catch (error) {
+    // That it takes no greeting is no news.
+    throw error instanceof McpError && error.code === 'not_mcp' ? first : error
+  }
+}
+
+/** The tools as the server lists them after a greeting, unchecked, at most 256. */
 export async function listMcpTools(
   target: McpTarget,
   signal: AbortSignal,
@@ -114,7 +161,8 @@ export async function listMcpTools(
   }
 }
 
-type Call = { name: string; args: Json }
+/** `schema`: of its arguments, as the server listed it. Some of them may have to stand in headers. */
+type Call = { name: string; args: Json; schema?: unknown }
 
 /** A refusal of 5xx may hide work that was done; any other is an answer to the call. */
 const refused = ({ error, status = 200 }: ErrorReply): McpAnswer =>
@@ -131,25 +179,48 @@ interface Sent {
 
 /**
  * The newer way: one request, and when the server asks, the same call again with the answer. The server said itself that the
- * first one did nothing yet. `null`: it doesn't know this way, and did nothing.
+ * first one did nothing yet. The same call goes out once more when the server refused its headers, which is before any work:
+ * then its tools are read again first. `null`: it doesn't know this way, and did nothing.
  */
 async function askedAgain(
   server: Conversation,
-  { name, args }: Call,
-  { ask, from }: Asking,
+  { name, args, schema }: Call,
+  { ask, from, listed }: Asking,
   signal: AbortSignal,
   sent: Sent,
 ): Promise<McpAnswer | null> {
-  server.withoutGreeting()
   let pending: Pending = from ?? { round: 0, params: {} }
+  server.withoutGreeting(pending.round)
+  let inHeaders = headerParams(schema)
+  let readAgain = false
   for (;;) {
     signal.throwIfAborted()
+    // Such a tool isn't one that a client may call.
+    if (!inHeaders) throw new McpError('changed', false)
     sent.open = true
     sent.pending = pending
     const params = { name, arguments: args, ...pending.params, _meta: STATELESS_META }
-    const reply = await server.ask('tools/call', params)
-    if (!('result' in reply))
-      return pending.round === 0 && knowsNoStateless(reply) ? null : refused(reply)
+    const reply = await server.ask('tools/call', params, inHeaders)
+    if (!('result' in reply)) {
+      if (!isHeaderMismatch(reply))
+        return pending.round === 0 && knowsNoStateless(reply) ? null : refused(reply)
+      sent.open = false
+      if (readAgain || !listed)
+        return { kind: 'failed', code: 'mismatch', maybeDone: false, said: reply.error }
+      readAgain = true
+      let now: unknown
+      try {
+        now = listed(await listStateless(server))
+      } catch (caught) {
+        const error = readable(caught, signal)
+        if (!(error instanceof McpError) || error.code === 'token') throw error
+        return { kind: 'failed', code: 'mismatch', maybeDone: false, said: reply.error }
+      }
+      if (now === null) throw new McpError('changed', false)
+      inHeaders = headerParams(now)
+      continue
+    }
+    if (!isKnownResult(reply.result)) throw new McpError('unreadable')
     const next = await afterResult(server, reply.result, pending.round, ask, signal, sent)
     if ('kind' in next) return next
     pending = next

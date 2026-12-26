@@ -4,8 +4,9 @@ import { changeLists } from '../../domain/approval-lists.ts'
 import { lookOf } from '../../domain/looking/looks.ts'
 import { answeredBefore, keepAnswered } from '../../domain/mcp-servers/answered.ts'
 import { mcpServerRow } from '../../domain/mcp-servers/store.ts'
+import { MCP_SAID } from '../../net/mcp-errors.ts'
 import { shownOn } from './gate-facts.ts'
-import { look, type Wanted } from './gate-ledger.ts'
+import { look, type Seen, type Wanted } from './gate-ledger.ts'
 import {
   answerOf,
   endNextAfter,
@@ -59,6 +60,12 @@ const NO_ANSWER = 'Nobody answered the question of the server within an hour, so
 const ITS_WORDS = 'The connector itself asks before it goes on. What it says are its own words.'
 
 const no = (why: string): ServerSaid => ({ answer: { action: 'decline' }, why })
+const WHY: Partial<Record<Seen, string>> = {
+  expired: NO_ANSWER,
+  left_out: LEFT_OUT,
+  other_tool: MCP_SAID.changed,
+}
+const notGo = (seen: Seen): ServerSaid => no(WHY[seen] ?? SAID_NO)
 const CANCEL: ServerSaid = { answer: { action: 'cancel' }, why: null }
 
 export function createServerGate(deps: WaitDeps, cards: Cards, running: Running): ServerGate {
@@ -109,13 +116,12 @@ export function createServerGate(deps: WaitDeps, cards: Cards, running: Running)
     const said = calls.map((call, at): ServerSaid => {
       // What is written down as said to the server has to go out.
       if (group[at]!.over.aborted) return CANCEL
-      if (seen[at] === 'expired') return no(NO_ANSWER)
-      if (seen[at] === 'left_out') return no(LEFT_OUT)
-      if (seen[at] !== 'go') return no(SAID_NO)
+      if (seen[at] !== 'go') return notGo(seen[at]!)
       try {
-        const given = db.durableTx((sqlite) => {
+        return db.durableTx((sqlite): ServerSaid => {
           // Once more, in the write that lets the yes out.
-          if (look(sqlite, approvalId, call, deps) !== 'go') return null
+          const now = look(sqlite, approvalId, call, deps)
+          if (now !== 'go') return notGo(now)
           const said = answerOf(sqlite, approvalId)
           if (said) {
             const { content: answer, remember } = said
@@ -125,9 +131,10 @@ export function createServerGate(deps: WaitDeps, cards: Cards, running: Running)
             recordConfirm(sqlite, { requestId: call.requestId, approvalId }, iso())
             noteCall(sqlite, call.requestId, 'running')
           }
-          return said?.content
+          return said
+            ? { answer: { action: 'accept', content: said.content }, why: null }
+            : no(SAID_NO)
         })
-        return given ? { answer: { action: 'accept', content: given }, why: null } : no(SAID_NO)
       } catch (error) {
         onError(error)
         return no(NOT_ASKED)

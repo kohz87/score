@@ -3798,6 +3798,11 @@ changing after the decision, with `approval.updated`. When words from outside ha
   with a changed tool, address, token or sign-in, and are in no export.
 - When the calls end before an answer, the card is closed with `call_ended`, and the run goes on.
 - What can't be shown as at most five such fields, asks for a password, key, token or code, or wants a page opened is declined without a card.
+- A server of MCP 2026-07-28 gets the headers that version asks for (`Mcp-Method`, `Mcp-Name`, and `Mcp-Param-*` from `x-mcp-header` in the tool's
+  schema), made from the message itself. If it refuses them, its tools are read again and the call goes out once more; after a second time its state is
+  `failed`, and `note` says that the server didn't accept how Score called it and that nothing was changed. A tool of such a server with an `x-mcp-header`
+  that the specification forbids is left out of the connector's `tools`.
+- When the tool of a card changed before the yes, nothing goes out, and the call's `note` is "This tool changed. Look at the tools again."
 
 **Where tools run**
 
@@ -3968,8 +3973,9 @@ changing after the decision, with `approval.updated`. When words from outside ha
   `url`, also on the same origin, sets every tool to `ask` and ends what was allowed for it.
 - `McpTool` `{ name, description, digest, level, changed, gone, saysReadOnly }`. `level`: `run` (without asking), `ask` (every tool at
   first) or `off`. `digest` stands for name, description and schema; when it changes, `run` goes back to `ask` and `changed` is true
-  until the person chooses again. A server is listed by `test`, and at the start of a turn when the last listing is older than five
-  minutes; one that doesn't answer in three seconds is left out of that turn. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.
+  until the person chooses again. `changed` is also true for a tool at `ask` that lost its answered questions (`answered`) that way. A server is listed by `test`, and at the start of a turn when the last listing is older than five
+  minutes; one that doesn't answer in three seconds is left out of that turn. A server of MCP 2026-07-28 that refuses this (not
+  with 401 or 429) is greeted instead; unless it said 400, the last listing stays the first time, and counts as new. `saysReadOnly` is the server's own word, shown and never trusted; null when it says nothing.
 
 ## 25. Memory, skills and long chats of Score agents (RT.R4; schemas in `packages/contract/src/agent-tabs.ts`, `compaction.ts` and `subagents.ts`; design docs/design/RT-runtime.md 3.1 and 8)
 
