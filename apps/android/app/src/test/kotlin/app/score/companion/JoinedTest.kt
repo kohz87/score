@@ -103,7 +103,7 @@ class JoinedTest {
         val message = Message("r", "builder", "2026-12-25T18:40:00Z", false, listOf(TextPart("All of it is moved. Good night.")))
         var inside by mutableStateOf(MadeUp.inside.copy(outcome = outcome("Nine folders are moved.", message)))
         compose.setContent { ScoreLook(true) { Places(inside, pressed, MadeUp.now, nav) } }
-        go { over(SheetKind.RESULT) }
+        go { task("t1") }
         compose.onNodeWithText("Nine folders are moved.").assertExists()
         compose.onNodeWithText("All of it is moved. Good night.").assertExists()
         compose.runOnIdle { inside = inside.copy(outcome = outcome("All of it is moved.", message)) }

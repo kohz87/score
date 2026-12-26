@@ -128,8 +128,8 @@ class BellTest {
         assertEquals(MadeUp.room, nav.chat)
         compose.runOnIdle { inside = inside.copy(cameFor = CameFor("done:t1", "done", About("task", "t1"), at)) }
         compose.waitForIdle()
-        assertEquals(SheetKind.RESULT, nav.sheet)
-        assertTrue("outcome t1" in pressed.all)
+        assertEquals(null to "t1", nav.sheet to nav.task)
+        assertEquals("t1", pressed.shown?.task)
     }
 
     @Test

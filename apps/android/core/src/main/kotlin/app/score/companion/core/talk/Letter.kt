@@ -1,6 +1,8 @@
 package app.score.companion.core.talk
 
 import app.score.companion.core.keep.CantRead
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskForm
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -42,6 +44,8 @@ data class Kept(
     val v: Int = 1, val letters: List<Letter> = emptyList(), val notes: List<Note> = emptyList(),
     /** Begun answers, by the id of the question. */
     val answers: Map<String, String> = emptyMap(),
+    /** New tasks, and the one that is being written. */
+    val tasks: List<NewTask> = emptyList(), val form: TaskForm? = null,
 ) {
     val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files)).mapTo(HashSet(), Enclosed::id)
     fun toBytes(): ByteArray = json.encodeToString(serializer(), this).encodeToByteArray()

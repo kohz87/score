@@ -182,7 +182,7 @@ class DecidingTest : MadeUpLive() {
         val model = start()
         assertEquals(listOf("approval:old"), phone.telling.down)
         model.show(app.score.companion.model.Shown(chat = app.score.companion.model.ChatKey("r")))
-        model.outcome("t")
+        model.show(app.score.companion.model.Shown(task = "t"))
         runCurrent()
         assertEquals(listOf("approval:old", "message:r", "done:t"), phone.telling.down)
     }

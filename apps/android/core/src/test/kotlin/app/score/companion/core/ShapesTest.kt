@@ -9,10 +9,10 @@ import app.score.companion.core.api.Messages
 import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.TaskDetail
-import app.score.companion.core.api.UnknownPart
-import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.Tasks
 import app.score.companion.core.api.TextPart
+import app.score.companion.core.api.UnknownPart
+import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.Waiting
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.api.scoreJson
@@ -70,7 +70,7 @@ class ShapesTest {
         for (old in listOf("", ""","need":null,"said":null""")) assertEquals(listOf(null, null, 0), read(old).let { listOf(it.need, it.said, it.gaveOut.size) })
         val waiting = scoreJson.decodeFromString<Waiting>("""{"items":[{"kind":"other","id":"start:t","chatId":null,"taskId":"t","text":"X","task":{"title":"Sum up","said":null,"need":$need}},{"kind":"other","id":"b","chatId":null,"taskId":null,"text":"Y"}]}""").items
         assertEquals(listOf("Sum up", null), waiting.map { (it as OtherWaiting).task?.title })
-        assertEquals("It is done.", scoreJson.decodeFromString<TaskDetail>("""{"id":"t","title":"x","agentId":null,"chatId":null,"doneAt":null,"result":null,"said":"It is done.","starting":{"parts":[{"kind":"song"}]}}""").said)
+        assertEquals("It is done.", scoreJson.decodeFromString<TaskDetail>("""{"id":"t","title":"x","agentId":null,"chatId":null,"doneAt":null,"result":null,"said":"It is done.","starting":{"parts":[{"kind":"song"}]},"moves":[{"action":"start","label":"Start","asks":"finger"}]}""").run { assertTrue(starting == null && isStartUnread); said })
     }
 
     @Test

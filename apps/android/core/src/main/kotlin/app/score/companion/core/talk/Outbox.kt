@@ -3,6 +3,9 @@ package app.score.companion.core.talk
 import app.score.companion.core.keep.CantRead
 import app.score.companion.core.keep.SealedFile
 import app.score.companion.core.keep.Vault
+import app.score.companion.core.task.Making
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskForm
 import java.io.IOException
 import java.security.GeneralSecurityException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -35,6 +38,12 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
     val notes: List<Note> get() = kept.notes
     val answers: Map<String, String> get() = kept.answers
 
+    private val _tasks = MutableStateFlow<List<NewTask>>(emptyList())
+    /** New tasks that Score doesn't have yet, the oldest first. */
+    val tasks: StateFlow<List<NewTask>> = _tasks.asStateFlow()
+    val form: TaskForm? get() = kept.form
+    val making = Making(this, now)
+
     /** Around each change, with its writing to the phone. Nothing is sent under it. */
     private val changing = Mutex()
     val sending = Sending(this, vault, now, io)
@@ -58,6 +67,7 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
     private fun show(new: Kept) {
         kept = new
         _letters.value = new.letters
+        _tasks.value = new.tasks
     }
 
     /** Out of the box and among those that wait, in one. Throws when the phone can't store it: then it isn't waiting, and its words are still in the box. */
@@ -98,15 +108,40 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
         }
     }
 
+    /** Off the page and among those that wait, in one. Throws when the phone can't store it. */
+    suspend fun addTask(task: NewTask) = change { it.copy(tasks = it.tasks + task, form = null) }
+
+    /** What stands on the page "New task". */
+    suspend fun keepForm(form: () -> TaskForm?) = change { it.copy(form = form()?.takeUnless(TaskForm::isEmpty)) }
+
+    /** Null: too late, Score may have it. */
+    suspend fun takeTask(key: String): NewTask? {
+        var taken: NewTask? = null
+        change { all ->
+            val one = all.tasks.find { it.key == key && (!it.mayHaveArrived || it.refused != null) } ?: return@change all
+            taken = one
+            all.copy(tasks = all.tasks - one)
+        }
+        return taken
+    }
+
+    internal suspend fun changeTask(key: String, what: (NewTask) -> NewTask): NewTask? {
+        change { all -> all.copy(tasks = all.tasks.map { if (it.key == key) what(it) else it }) }
+        return _tasks.value.find { it.key == key }
+    }
+
+    internal suspend fun arrived(letter: Letter) = arrived(letter.files) { it.copy(letters = it.letters.filterNot { one -> one.key == letter.key }) }
+    internal suspend fun taskArrived(task: NewTask) = arrived(emptyList()) { it.copy(tasks = it.tasks.filterNot { one -> one.key == task.key }) }
+
     /** Score has it. When the phone can't write that down it is still true: after another start it is sent again, and Score knows its key. */
-    internal suspend fun arrived(letter: Letter) = changing.withLock {
+    private suspend fun arrived(files: List<Enclosed>, without: (Kept) -> Kept) = changing.withLock {
         withContext(NonCancellable) {
-            show(kept.copy(letters = kept.letters.filterNot { it.key == letter.key }))
+            show(without(kept))
             isBehind = true
             try {
                 withContext(io) { file.write(kept.toBytes()) }
                 isBehind = false
-                withContext(io) { letter.files.forEach { vault.delete(it.id) } }
+                withContext(io) { files.forEach { vault.delete(it.id) } }
             } catch (_: IOException) {
                 Unit
             } catch (_: GeneralSecurityException) {

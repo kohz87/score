@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -86,7 +87,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "room" to { Nav(Tab.CHATS, MadeUp.room) }, "room-waits" to { Nav(Tab.CHATS, MadeUp.room) }, "room-asks" to { Nav(Tab.CHATS, ChatKey("r2")) },
             "chat-empty" to { Nav(Tab.CHATS, ChatKey("c-builder")) },
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
-            "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(sheet = SheetKind.RESULT) },
+            "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
         private val waits = MadeUp.inside.copy(
@@ -122,7 +123,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} dark={1} letters={2}")
-        fun all(): List<Array<Any>> = (stages.keys + places.keys).flatMap {
+        fun all(): List<Array<Any>> = (stages.keys + places.keys + taskScreens.keys).flatMap {
             listOf(arrayOf<Any>(it, true, 1f), arrayOf<Any>(it, false, 1f), arrayOf<Any>(it, true, 1.5f), arrayOf<Any>(it, false, 1.5f))
         }
     }
@@ -133,12 +134,14 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
                 ScoreLook(isDark) {
-                    val place = places[name]
-                    if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
+                    val (place, task) = places[name] to taskScreens[name]
+                    if (task != null) Box(Modifier.background(colors.ground)) { Places(task.inside, Pressed().also(task.pressed), MadeUp.now, remember(task.nav)) }
+                    else if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
                     else Box(Modifier.background(colors.ground)) { Places(insideOf(name), Pressed(), MadeUp.now, place()) }
                 }
             }
         }
+        taskScreens[name]?.go?.invoke(compose)
         // Drawn by the view itself: a copy of the window's frame is now and then taken before there is one.
         val picture = compose.runOnIdle {
             val view = compose.activity.window.decorView

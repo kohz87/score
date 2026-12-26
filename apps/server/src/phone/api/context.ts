@@ -1,10 +1,13 @@
 import type {
   AgentSummary,
+  AppTaskAction,
   Approval,
   ApprovalChoice,
   ListAnswer,
   MessagePart,
+  TaskColumn,
   TaskCreateRequestSchema,
+  TaskPatchRequest,
 } from '@score/contract'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
@@ -85,6 +88,8 @@ export interface AppApiDeps extends ShownElsewhere {
     key: string,
     still: Still,
   ): ReturnType<typeof newTask>
+  /** Why this agent can't be given a task now; null: it can. */
+  whyNoTasks(this: void, sqlite: DatabaseSync, agentId: string): string | null
   /** What its agent is told when it starts, as the page shows it. */
   openingFor: typeof openingFor
   /** `still` is asked in the very transaction that writes. */
@@ -92,10 +97,18 @@ export interface AppApiDeps extends ShownElsewhere {
     this: void,
     asked: {
       taskId: string
-      action: 'request_changes' | 'start' | 'start_now' | 'unblock'
+      action: AppTaskAction
       text?: string
       seen?: string
+      from?: TaskColumn
     },
+    still: (sqlite: DatabaseSync) => void,
+  ): Promise<unknown>
+  /** Who does it, when it starts, and whether the person looks first. */
+  editTask(
+    this: void,
+    taskId: string,
+    change: Pick<TaskPatchRequest, 'assignee' | 'when' | 'check' | 'seen'>,
     still: (sqlite: DatabaseSync) => void,
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */

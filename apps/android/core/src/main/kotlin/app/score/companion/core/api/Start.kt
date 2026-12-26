@@ -15,20 +15,31 @@ import kotlinx.serialization.Transient
 class Start(val wanted: Boolean, val at: String? = null, val rule: String = "done", val after: List<Before> = emptyList(), val late: String? = null) {
     /** A task it waits for. */
     @Serializable
-    class Before(val key: String)
+    class Before(val key: String, val id: String = "", val state: String = "open")
 
     @Transient
-    private val due: Instant? = at?.let(::instant)
+    private val time: Instant? = at?.let(::instant)
 
     @Transient
     private val wasDue: Instant? = late?.let(::instant)
 
     /** On its card, in the time of this phone; null: nothing holds it. The words of Score's own page (`start-words.ts`). */
     fun words(now: LocalDateTime, zone: ZoneId): String? {
-        val time = due?.let { timeWords(it, now, zone) }
+        val time = time?.let { timeWords(it, now, zone) }
         val keys = after.ifEmpty { null }?.let { "After ${keyList(it.map(Before::key))}" }?.let { if (rule == "ended") it + (if (after.size == 1) " ends" else " end") else it }
         val held = if (keys != null && time != null) "$keys, not before ${inSentence(time)}" else keys ?: time
         return if (wanted) held else listOfNotNull("You start it", held).joinToString(". ")
+    }
+
+    /** Its own time, while that is still to come. */
+    val due: Instant? get() = time
+
+    /** A task it waits for that doesn't go on by itself, and what the person can do: the words of Score's own page (`heldUp`). */
+    fun heldUp(): String? {
+        fun of(state: String) = after.find { it.state == state }?.let { lineOf(it.key, 20) }
+        of("stuck")?.let { return "$it needs you before this can start." }
+        of("look")?.let { return "$it waits for you to look at it first." }
+        return of("idle")?.let { "Nobody has started $it yet." }
     }
 
     /** Its time passed while Score couldn't start it, and the person is asked. */
@@ -37,7 +48,7 @@ class Start(val wanted: Boolean, val at: String? = null, val rule: String = "don
 }
 
 /** "T-12", "T-12 and T-14", "T-12, T-14 and 3 more". */
-private fun keyList(keys: List<String>): String {
+internal fun keyList(keys: List<String>): String {
     val all = keys.take(2).map { lineOf(it, 20) }
     return if (keys.size < 3) all.joinToString(" and ") else "${all.joinToString(", ")} and ${keys.size - 2} more"
 }
@@ -85,5 +96,5 @@ fun timeWords(at: Instant, now: LocalDateTime, zone: ZoneId): String {
     }
 }
 
-private fun inSentence(words: String): String =
+internal fun inSentence(words: String): String =
     if (words.startsWith("Today") || words.startsWith("Tomorrow") || words.startsWith("Yesterday")) words.replaceFirstChar(Char::lowercase) else words

@@ -98,6 +98,10 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/plain-names.ts',
     'domain/questions.ts',
     'domain/rooms.ts',
+    // Of the board they are only read here; it is written through `context.ts`.
+    'domain/score-tasks/belongs.ts',
+    'domain/score-tasks/check-default.ts',
+    'domain/score-tasks/rows.ts',
     'domain/tasks.ts',
     'domain/what-waits.ts',
     'domain/work/direct-chat.ts',

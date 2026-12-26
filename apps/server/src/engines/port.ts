@@ -94,7 +94,12 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
     typed?: Typed,
     also?: (sqlite: DatabaseSync) => void,
   ): Promise<TaskDetail>
-  patchTask(id: string, req: z.infer<typeof PatchTaskSchema>, typed?: Typed): Promise<TaskDetail>
+  patchTask(
+    id: string,
+    req: z.infer<typeof PatchTaskSchema>,
+    typed?: Typed,
+    also?: (sqlite: DatabaseSync) => void,
+  ): Promise<TaskDetail>
   /** Report inputs only Hermes has: reviewer send-backs and per-agent spend in [from, to] (epoch ms). */
   reportFacts(req: { from: number; to: number; agentIds: string[] }): Promise<ReportFacts>
   /**

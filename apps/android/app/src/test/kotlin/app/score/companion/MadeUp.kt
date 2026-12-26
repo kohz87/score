@@ -3,23 +3,28 @@ package app.score.companion
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.answer.digestOf
+import app.score.companion.core.answer.startDigestOf
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
 import app.score.companion.core.api.Chat
+import app.score.companion.core.api.Cost
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.FilePart
 import app.score.companion.core.api.GaveOut
+import app.score.companion.core.api.Happened
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.Move
 import app.score.companion.core.api.Need
 import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
-import app.score.companion.core.api.StepsPart
 import app.score.companion.core.api.Start
+import app.score.companion.core.api.StartCard
+import app.score.companion.core.api.StepsPart
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.TextPart
@@ -29,14 +34,19 @@ import app.score.companion.core.net.Place
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Talk
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskChange
+import app.score.companion.core.task.When
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.Draft
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
+import app.score.companion.model.Paper
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
+import app.score.companion.model.TaskBox
 import app.score.companion.ui.Presses
 import java.io.File
 import java.nio.file.Files
@@ -50,7 +60,7 @@ object MadeUp {
     private fun agent(id: String, role: String, color: String, shape: String, state: String = "idle") = Agent(id, id, role, color, shape, state, null)
     private fun chat(id: String, name: String, agentId: String? = null, members: List<String> = emptyList(), working: List<String> = emptyList(), last: Chat.Last? = null) =
         Chat(id, if (agentId == null) "room" else "agent", name, agentId, members, 0, working, false, last)
-    private fun task(title: String, column: String, agentId: String?, note: String?, start: Start? = null, need: Need? = null, said: String? = null, gaveOut: List<GaveOut> = emptyList()) =
+    fun task(title: String, column: String, agentId: String?, note: String?, start: Start? = null, need: Need? = null, said: String? = null, gaveOut: List<GaveOut> = emptyList()) =
         Task(title, "T-1", title, column, agentId, null, note, AT, start, need, said, gaveOut)
     private fun need(kind: String, words: String, why: String, choices: List<String>, vararg buttons: String) = Need(kind, words, why, choices, buttons.map { Need.Button(it, it) })
     /** Its four ways on, as the web has them. */
@@ -131,8 +141,45 @@ object MadeUp {
     ))
     /** The person named somebody who isn't there. */
     val outsider = Message("21", null, AT, false, listOf(TextPart("@designer does this look right?"), OtherPart("designer isn’t in this room.", OtherPart.Add("designer", "open"))))
-    fun waits(need: Need, said: String) = OtherWaiting("needs:${need.kind}", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need))
+    fun waits(need: Need, said: String, taskId: String? = null) = OtherWaiting("needs:${need.kind}", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need), taskId)
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
+
+    private val byPerson = listOf(Happened("2026-12-25T17:00:00Z", null, "You made it."), Happened("2026-12-25T17:01:00Z", "builder", "builder began."))
+    private fun moves(vararg all: Pair<String, String?>) = all.map { (action, asks) -> Move(action, LABELS.getValue(action), asks) }
+    private val LABELS = mapOf(
+        "start" to "Start", "start_now" to "Start now", "stop" to "Stop", "complete" to "Mark done", "answer" to "Answer", "leave" to "Leave it", "give" to "Give to another agent",
+        "request_changes" to "Ask for a change", "reopen" to "Reopen", "restart" to "Reopen and start", "archive" to "Archive",
+    )
+    val planned = TaskDetail(
+        "t4", "Dark mode on phones", "builder", null, null, null, key = "T-4", column = "todo", changedAt = AT, start = Start(true, "2026-12-26T09:00:00Z"),
+        text = "The colours of the start page are too bright at night.", history = byPerson.take(1), moves = moves("start_now" to null, "complete" to null, "archive" to "sure"), edits = listOf("who", "when", "check"),
+    )
+    val doing = TaskDetail(
+        "t3", "Write the release notes", "builder", "c-builder", null, null, key = "T-3", column = "doing", changedAt = AT, history = byPerson, moves = moves("stop" to "sure"), edits = listOf("check"), tookSec = 95,
+    )
+    val asking = TaskDetail(
+        "t2", "Compare three hosting plans", "builder", "c-builder", null, null, key = "T-2", column = "needs_you", changedAt = AT,
+        need = need("question", "Asks you", "Which of the two plans?", listOf("The cheap one", "The fast one")), text = "Price, speed and where the computers stand.", history = byPerson,
+        moves = moves("answer" to "words", "give" to "agent", "leave" to null, "archive" to "sure"), edits = listOf("who", "check"), check = true, tookSec = 340, cost = Cost(0.04),
+    )
+    val finished = finishedAs("t5")
+    fun finishedAs(id: String) = TaskDetail(
+        id, "Compare three hosting plans", "builder", "c-builder", "2026-12-25T18:40:00Z",
+        Message("r", "builder", AT, false, listOf(TextPart("The table has all three.\n\n| Plan | Price |\n|---|---|\n| One | $12 |\n| Three | $7 |"), FilePart(1, "plans.png", true, 90_000), FilePart(2, "plans.html", false, 4_100), FilePart(3, "plans.pdf", false, 412_000)), "c-builder"),
+        "The third plan is the cheapest.", "T-5", "done", null, AT, resultNew = true, text = "Price, speed and where the computers stand.", history = byPerson,
+        moves = moves("request_changes" to "words", "reopen" to null, "restart" to null, "archive" to "sure"), tookSec = 840, cost = Cost(0.12, estimated = true),
+    )
+    /** Work with words from outside in it, in so many pieces. */
+    fun starting(pieces: Int): TaskDetail {
+        fun card(digest: String) = StartCard(
+            "t6", "T-6", "Sum up the mails", "builder", "builder", null, AT, "start", "An agent read something from outside before giving this, so you are asked first.", "2026-12-26T09:00:00Z", null, "done", emptyList(), listOf("notes"),
+            List(pieces) { n -> StartCard.Part(if (n == 0) "title" else "note", if (n == 0) null else "From T-3 · reviewer · Read them", if (n == 0) "This is task T-6. " else "", if (n == 0) "Sum up the mails" else "Mail $n says that the meeting moves to Friday.", n > 0, n > 0) }, digest,
+        )
+        return TaskDetail(
+            "t6", "Sum up the mails", "builder", null, null, null, starting = card(startDigestOf(card(""))), key = "T-6", column = "needs_you", changedAt = AT,
+            need = need("start", "Waits for you", "An agent gave this out.", emptyList()), moves = moves("start" to "finger", "start_now" to "finger", "leave" to null, "archive" to "sure"), edits = listOf("who", "check"),
+        )
+    }
 }
 
 /** Writes down what was pressed. */
@@ -156,7 +203,6 @@ class Pressed : Presses {
     override fun stop(chatId: String, messageId: String) = said("stop $chatId $messageId")
     override fun add(chatId: String, messageId: String, agentId: String) = said("add $chatId $messageId $agentId")
     override fun answer(question: Question, chosen: List<String>) = said("answer ${question.id} $chosen")
-    override fun outcome(taskId: String?) = said("outcome $taskId")
     val replies = mutableMapOf<String, TextFieldState>()
     override fun reply(questionId: String) = replies.getOrPut(questionId, ::TextFieldState)
     val held = mutableListOf<FileAt>()
@@ -165,6 +211,19 @@ class Pressed : Presses {
     override fun shot(file: FileAt) = picture
     override fun load(file: FileAt) = said("load ${file.name}")
     override fun save(file: FileAt) = said("save ${file.name}")
+    var paper: Paper? = null
+    override fun paper(file: FileAt) = paper?.takeIf { it.file == file }
+    override fun read(file: FileAt) = said("read ${file.name}")
+    override fun act(task: TaskDetail, action: String, text: String?) = said("$action ${task.id} as of ${task.changedAt}${text?.let { ": $it" }.orEmpty()}")
+    override fun edit(task: TaskDetail, change: TaskChange) = said("edit ${task.id} ${change.agentId} ${change.begins?.kind} ${change.check}")
+    override fun opened(task: TaskDetail) = said("opened ${task.id}")
+    val sawStart = mutableListOf<Pair<String, Int>>()
+    override fun sawStart(taskId: String, piece: Int) { sawStart += taskId to piece }
+    override fun start(taskId: String, now: Boolean) = said("start $taskId${if (now) " now" else ""}")
+    override val newTask = TaskBox()
+    override fun create() = said("create ${newTask.title.text}")
+    override fun yes(task: NewTask, begins: When?) = said("yes ${task.title} ${begins?.kind}")
+    override fun takeBack(task: NewTask) = said("take back ${task.title}")
     override fun browse(address: String) = said("browse $address")
 
     /** Without what the screens do by themselves. */

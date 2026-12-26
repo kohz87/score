@@ -285,10 +285,10 @@ class ChatPressingTest {
     fun `the result on Home opens, and closes with back`() {
         show()
         press("What made search slow")
-        assertEquals("outcome t1", last())
+        compose.runOnIdle { assertEquals("t1", pressed.shown?.task) }
         back()
         compose.runOnIdle {
-            assertEquals("outcome null", last())
+            assertEquals(null, pressed.shown?.task)
             assertEquals(null, nav.sheet)
         }
     }

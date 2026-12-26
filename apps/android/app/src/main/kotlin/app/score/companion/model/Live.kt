@@ -30,6 +30,9 @@ private const val ODD = "Score said something this app doesn’t understand. An 
 /** Chats that are kept in memory besides those on the screen. */
 private const val MOST_TALKS = 8
 
+/** The task whose page is open, among what is read. */
+private data object OpenTask
+
 /** What only the whole model knows. */
 interface LiveOwner {
     /** Settings that were read, unless some were changed meanwhile. */
@@ -54,6 +57,7 @@ class Live(
     private val staleTalks = mutableSetOf<ChatKey>()
     private val readLast = mutableMapOf<Any, ComparableTimeMark>()
     private var everything = true
+    private var isTaskStale = false
 
     /** Messages of another conversation in the same chat: their words aren't shown here, and reading again wouldn't bring them. */
     private val elsewhere = mutableSetOf<Pair<ChatKey, String>>()
@@ -70,7 +74,17 @@ class Live(
     fun show(what: Shown) {
         shown = what
         what.chat?.let { if (it !in state.value.talks) staleTalks += it }
+        if (what.task != state.value.outcome?.taskId) {
+            state.update { it.copy(outcome = what.task?.let(Outcome::Reading), starting = null) }
+            isTaskStale = what.task != null
+        }
         wake.trySend(Unit)
+    }
+
+    /** The person did something to the task that is open. */
+    fun touchTask() {
+        isTaskStale = true
+        touch(null, Part.TASKS, Part.WAITING, Part.HOME)
     }
 
     /** The person did something that changes this. */
@@ -146,7 +160,8 @@ class Live(
         shown.at == At.CHATS -> setOf(Part.CHATS)
         shown.at == At.TASKS -> setOf(Part.TASKS)
         else -> emptySet()
-    }
+        // What it could wait for.
+    } + if (shown.task != null) setOf(Part.TASKS) else emptySet()
 
     private fun neededTalk(): ChatKey? = shown.chat ?: state.value.mainChat?.takeIf { shown.at == At.HOME }
 
@@ -158,24 +173,44 @@ class Live(
         else -> 1_000
     }.milliseconds
 
-    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }) + needed().filter { it in stale }).map { what ->
+    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }, OpenTask.takeIf { isTaskStale && shown.task != null }) + needed().filter { it in stale }).map { what ->
         what to (readLast[what]?.let { gapOf(what) - it.elapsedNow() } ?: Duration.ZERO).coerceAtLeast(Duration.ZERO)
     }
 
     private fun next(): Duration? = due().minOfOrNull { it.second }
 
     private suspend fun some(): Told.Trouble? {
-        for ((what, wait) in due()) if (wait == Duration.ZERO) (if (what is ChatKey) talk(what) else part(what as Part))?.let { return it }
+        for ((what, wait) in due()) if (wait == Duration.ZERO) when (what) {
+            is ChatKey -> talk(what)
+            OpenTask -> task()
+            else -> part(what as Part)
+        }?.let { return it }
         return null
+    }
+
+    /** The one that is open. That Score doesn't have it is said there, and is no trouble of the connection. */
+    private suspend fun task(): Told.Trouble? {
+        val id = shown.task ?: return null
+        isTaskStale = false
+        readLast[OpenTask] = time.markNow()
+        return when (val told = reading.api.task(id)) {
+            is Told.Good -> null.also { state.update { it.withTask(told.value) } }
+            is Told.Trouble -> {
+                state.update { if (it.outcome?.taskId != id || it.outcome is Outcome.There && told !is Told.Refused) it else it.copy(outcome = Outcome.Not(id, sentenceOf(told))) }
+                told.takeUnless { it is Told.Refused }?.also { isTaskStale = true }
+            }
+        }
     }
 
     private suspend fun part(part: Part): Told.Trouble? {
         // Before the question: what changes while Score answers makes it old again.
         stale -= part
         readLast[part] = time.markNow()
+        // Made before the question, so the answer has them, or they are gone again.
+        val made = if (part == Part.TASKS) state.value.made.keys else emptySet()
         return when (val told = reading.one(part)) {
             is Told.Good -> null.also {
-                state.update(told.value)
+                state.update { told.value(it).run { copy(made = this.made - made) } }
                 if (part == Part.WAITING) owner.waitingRead(state.value)
             }
             is Told.Trouble -> told.also { stale += part }
@@ -221,7 +256,7 @@ class Live(
             is Told.Refused, Told.NotUnderstood -> odd = device as Told.Trouble
             is Told.Trouble -> return device
         }
-        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } }
+        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } } + { task() }
         for (step in steps) when (val trouble = step()) {
             null -> Unit
             is Told.Refused, Told.NotUnderstood -> odd = trouble
@@ -280,7 +315,10 @@ class Live(
                 "chats" -> stale += Part.CHATS
                 "waiting" -> stale += setOf(Part.WAITING, Part.HOME)
                 // What a task needs of the person stands among what waits.
-                "task" -> stale += setOf(Part.TASKS, Part.WAITING, Part.HOME)
+                "task" -> {
+                    stale += setOf(Part.TASKS, Part.WAITING, Part.HOME)
+                    if (news.id == null || news.id == shown.task) isTaskStale = true
+                }
                 "agent" -> stale += setOf(Part.AGENTS, Part.HOME)
                 "home" -> stale += Part.HOME
             }

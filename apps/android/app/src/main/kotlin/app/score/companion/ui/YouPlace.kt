@@ -158,7 +158,8 @@ fun lossOf(inside: Inside): String? = when {
     // On the screen that can't read the link nobody has looked yet.
     inside.cantReadLetters || inside.connection == Connection.Connecting && inside.readAt == null && inside.letters.isEmpty() ->
         "Messages may wait on this phone that weren’t sent yet; it can’t read them now. They would be lost."
-    inside.letters.isEmpty() -> null
+    inside.letters.isEmpty() && inside.kept.isEmpty() -> null
+    inside.kept.isNotEmpty() -> "${listOf(things(inside.letters.size, "message", "messages"), things(inside.kept.size, "new task", "new tasks")).drop(if (inside.letters.isEmpty()) 1 else 0).joinToString(" and ")} on this phone aren’t in Score yet. They would be lost."
     inside.letters.size == 1 -> "1 message waits to be sent. It would be lost."
     else -> "${inside.letters.size} messages wait to be sent. They would be lost."
 }

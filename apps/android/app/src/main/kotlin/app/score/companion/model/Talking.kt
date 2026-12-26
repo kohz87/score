@@ -77,15 +77,4 @@ class Talking(
             }
         }
     }
-
-    fun outcome(taskId: String?) {
-        state.update { it.copy(outcome = taskId?.let(Outcome::Reading)) }
-        if (taskId != null) scope.launch {
-            val now = when (val told = reading.api.task(taskId)) {
-                is Told.Good -> Outcome.There(taskId, told.value)
-                is Told.Trouble -> Outcome.Not(taskId, sentenceOf(told))
-            }
-            state.update { if (it.outcome?.taskId == taskId) it.copy(outcome = now) else it }
-        }
-    }
 }

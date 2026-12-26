@@ -4,17 +4,23 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
+import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskChange
+import app.score.companion.core.task.When
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Draft
 import app.score.companion.model.FileAt
+import app.score.companion.model.Paper
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
+import app.score.companion.model.TaskBox
 
 /** What a press on the screen can do. The screens know the model by this alone. */
-interface Presses : ChatPresses {
+interface Presses : ChatPresses, TaskPresses {
     fun scanned(text: String): Boolean
     fun cancelLinking()
     fun unlock()
@@ -61,9 +67,6 @@ interface ChatPresses {
     fun add(chatId: String, messageId: String, agentId: String)
     fun answer(question: Question, chosen: List<String>)
 
-    /** What came of a task; null: its sheet is closed. */
-    fun outcome(taskId: String?)
-
     /** The box for an answer in the person's own words. */
     fun reply(questionId: String): TextFieldState
 
@@ -75,6 +78,33 @@ interface ChatPresses {
     fun load(file: FileAt)
     fun save(file: FileAt)
 
+    /** As text. Null: it wasn't asked for. */
+    fun paper(file: FileAt): Paper?
+    fun read(file: FileAt)
+
     /** Leaves the app, after the person has read where to. */
     fun browse(address: String)
+}
+
+/** On the board, and on the pages of a task. `task`: as it stood on the screen when it was pressed. */
+interface TaskPresses {
+    fun act(task: TaskDetail, action: String, text: String? = null)
+    fun edit(task: TaskDetail, change: TaskChange)
+
+    /** The result stands on the screen. */
+    fun opened(task: TaskDetail)
+
+    /** The end of this piece of the card of its Start stood on the screen. */
+    fun sawStart(taskId: String, piece: Int)
+
+    /** With the finger. `now`: without the time or the tasks it waits for. */
+    fun start(taskId: String, now: Boolean)
+
+    /** The page "New task". */
+    val newTask: TaskBox
+    fun create()
+
+    /** One that this phone still keeps: the person's new yes, or back on the page. */
+    fun yes(task: NewTask, begins: When?)
+    fun takeBack(task: NewTask)
 }

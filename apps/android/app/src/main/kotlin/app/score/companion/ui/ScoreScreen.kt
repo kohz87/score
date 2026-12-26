@@ -26,9 +26,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
+import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskChange
+import app.score.companion.core.task.When
 import app.score.companion.files.Pickers
 import app.score.companion.files.taken
 import app.score.companion.model.AppModel
@@ -38,6 +42,7 @@ import app.score.companion.model.Inside
 import app.score.companion.model.Shown
 import app.score.companion.model.Stage
 import java.time.LocalDateTime
+import java.time.ZoneId
 
 @Composable
 fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
@@ -75,13 +80,23 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun stop(chatId: String, messageId: String) = model.talking?.stop(chatId, messageId) ?: Unit
         override fun add(chatId: String, messageId: String, agentId: String) = model.talking?.add(chatId, messageId, agentId) ?: Unit
         override fun answer(question: Question, chosen: List<String>) = model.talking?.answer(question, chosen) ?: Unit
-        override fun outcome(taskId: String?) = model.outcome(taskId)
         override fun reply(questionId: String) = model.writing.boxes.reply(questionId)
         override fun hold(file: FileAt) = model.files.hold(file)
         override fun release(file: FileAt) = model.files.release(file)
         override fun shot(file: FileAt) = model.files.shot(file)
         override fun load(file: FileAt) = model.files.load(file)
         override fun save(file: FileAt) = pickers.save(file)
+        override fun paper(file: FileAt) = model.files.paper?.takeIf { it.file == file }
+        override fun read(file: FileAt) = model.files.read(file)
+        override fun act(task: TaskDetail, action: String, text: String?) = model.acting?.press(task, action, text) ?: Unit
+        override fun edit(task: TaskDetail, change: TaskChange) = model.acting?.edit(task, change) ?: Unit
+        override fun opened(task: TaskDetail) = model.acting?.opened(task) ?: Unit
+        override fun sawStart(taskId: String, piece: Int) = model.acting?.saw(taskId, piece) ?: Unit
+        override fun start(taskId: String, now: Boolean) = model.acting?.start(taskId, now) ?: Unit
+        override val newTask get() = model.writing.tasks.box
+        override fun create() = model.create()
+        override fun yes(task: NewTask, begins: When?) = model.writing.tasks.again(task, begins)
+        override fun takeBack(task: NewTask) = model.writing.tasks.takeBack(task, ZoneId.systemDefault())
         override fun browse(address: String) {
             if (!context.browse(address)) model.say("This phone has no browser for it.")
         }

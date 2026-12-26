@@ -12,6 +12,7 @@ import { fileRoutes } from './files.ts'
 import { doorRoutes } from './routes.ts'
 import { streamRoute } from './stream.ts'
 import { startRoute } from './start-tasks.ts'
+import { taskActRoutes } from './task-acts.ts'
 import { taskRoutes } from './tasks.ts'
 import { waitingRoutes } from './waiting.ts'
 
@@ -22,7 +23,16 @@ const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosnif
 const BUILD = z.string().regex(/^\d{1,9}$/).transform(Number) // prettier-ignore
 
 const PARTS: readonly Part[] = [
-  ...[deviceRoutes, chatRoutes, waitingRoutes, taskRoutes, startRoute, fileRoutes, streamRoute],
+  ...[
+    deviceRoutes,
+    chatRoutes,
+    waitingRoutes,
+    taskRoutes,
+    taskActRoutes,
+    startRoute,
+    fileRoutes,
+    streamRoute,
+  ],
 ]
 
 export async function buildAppApi(

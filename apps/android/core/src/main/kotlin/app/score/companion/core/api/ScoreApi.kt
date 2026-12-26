@@ -1,6 +1,7 @@
 package app.score.companion.core.api
 
 import app.score.companion.core.Base64Url
+import app.score.companion.core.answer.StartYes
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.net.Ask
 import app.score.companion.core.net.Door
@@ -8,14 +9,15 @@ import app.score.companion.core.net.Mark
 import app.score.companion.core.net.Outgoing
 import app.score.companion.core.net.Told
 import app.score.companion.core.talk.POCKET_BEAT_SECONDS
+import app.score.companion.core.task.NewTask
+import app.score.companion.core.task.TaskChange
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The part of docs/APP-API.md that the app uses. Later parts add their routes here: tasks (A4). Files have a
- * door of their own, so that a large one holds up nothing else.
+ * The part of docs/APP-API.md that the app uses. Files have a door of their own, so that a large one holds up nothing else.
  */
 class ScoreApi(private val door: Door, private val files: Door = door) {
     suspend fun hello(): Told<Hello> = when (val told = get<Hello>("/hello")) {
@@ -72,6 +74,32 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
 
     /** Lets nothing happen, so it needs no finger. */
     suspend fun refuse(approvalId: String): Told<Unit> = post("/waiting/approvals/${segment(approvalId)}", jsonOf("choice" to JsonPrimitive("refuse")))
+
+    /** A task written on this phone. The caller keeps `ask`, as with a message. */
+    fun making(task: NewTask) = Ask("POST", "$ROOT/tasks", scoreJson.encodeToString(NewTaskRequest.serializer(), task.toRequest()))
+
+    /** One press on a task that stood on the screen as of `seen`. The same key again is the same press. */
+    suspend fun act(taskId: String, key: String, action: String, seen: String, text: String? = null): Told<Sent> =
+        send(Ask("POST", "$ROOT/tasks/${segment(taskId)}/act", scoreJson.encodeToString(ActRequest.serializer(), ActRequest(key, action, seen, text))))
+
+    /** Who does it, when it starts, whether the person looks first: all of it, or nothing. */
+    suspend fun edit(taskId: String, key: String, seen: String, change: TaskChange): Told<Sent> = send(
+        Ask(
+            "POST", "$ROOT/tasks/${segment(taskId)}/edit",
+            scoreJson.encodeToString(EditRequest.serializer(), EditRequest(key, seen, change.agentId, change.begins, change.check)),
+        ),
+    )
+
+    /** With the signature of the key that needs the finger or the PIN. */
+    suspend fun start(yes: StartYes, signature: ByteArray): Told<Started> = door.ask(
+        Ask(
+            "POST", "$ROOT/tasks/start",
+            scoreJson.encodeToString(StartRequest.serializer(), StartRequest(listOf(StartRequest.Signed(yes.taskId, yes.digest)), yes.now, Base64Url.of(signature))),
+        ),
+    ) { scoreJson.decodeFromString(it) }
+
+    /** A file of its result, whichever chat that was written in. */
+    suspend fun taskFile(taskId: String, n: Int): Told<ByteArray> = files.fetch(Ask("GET", "$ROOT/tasks/${segment(taskId)}/files/$n", wantsFile = true))
 
     suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
     fun uploading(name: String, type: String?, file: Outgoing) =

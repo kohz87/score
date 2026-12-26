@@ -42,7 +42,8 @@ import app.score.companion.model.Inside
 import app.score.companion.model.sentenceOf
 
 /** What the messages of one chat need besides themselves. */
-class ChatWorld(val chatId: String, val inside: Inside, val presses: ChatPresses, val nav: Nav) {
+/** `taskId`: they are the result of this task, and its files are asked for by it. */
+class ChatWorld(val chatId: String, val inside: Inside, val presses: ChatPresses, val nav: Nav, val taskId: String? = null) {
     val link: (String) -> Unit = { nav.over(SheetKind.LINK, it) }
 }
 
@@ -71,13 +72,13 @@ fun Said(row: PieceRow, world: ChatWorld, modifier: Modifier = Modifier) = Box(m
 
 @Composable
 fun Shown(piece: Piece, message: Message, world: ChatWorld) {
-    fun at(file: FilePart) = FileAt(world.chatId, message.id, file)
+    fun at(file: FilePart) = FileAt(world.chatId, message.id, file, world.taskId)
     when (piece) {
         is Piece.Words -> ByOthers(piece.fromOthers) { Words(piece.blocks, world.link) }
         is Piece.Plain -> ByOthers(piece.fromOthers) { SelectionContainer { Text(piece.text, style = Type.body) } }
         is Piece.Steps -> Steps(message.id, piece.part)
         is Piece.Pictures -> Pictures(piece.files.map(::at), piece.isAlone, world)
-        is Piece.Document -> FileRow(at(piece.file), piece.file.size, world.presses)
+        is Piece.Document -> FileRow(at(piece.file), piece.file.size, world)
         is Piece.Approval -> if (world.inside.waiting.any { it.id == piece.id }) Asked(world) else Quiet("Asked for your yes. It was answered.")
         is Piece.Note -> Quiet(piece.words)
         is Piece.Outside -> Outside(piece, message, world)

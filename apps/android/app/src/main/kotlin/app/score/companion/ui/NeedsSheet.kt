@@ -2,6 +2,7 @@ package app.score.companion.ui
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
@@ -41,17 +42,17 @@ fun byChat(items: List<WaitingItem>, inside: Inside): List<Pair<String?, List<Wa
 
 /** What waits, and its answers. While it is open nothing in it changes places, so that no press lands on another card. */
 @Composable
-fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onClose: () -> Unit) {
+fun NeedsSheet(inside: Inside, presses: Presses, nav: Nav) {
     var order by remember { mutableStateOf(emptyList<String>()) }
     val all = inside.waiting.associateBy(::noticeIdOf)
     val now = keptOrder(order, newestFirst(inside.waiting).map(::noticeIdOf))
     if (now != order) order = now
     val scroll = rememberScrollState()
-    Sheet(if (all.isEmpty()) "Nothing needs you" else "Needs you", onClose, scroll) {
+    Sheet(if (all.isEmpty()) "Nothing needs you" else "Needs you", nav::close, scroll) {
         val sections = byChat(now.mapNotNull(all::get), inside)
         for ((chat, items) in sections) {
             if (sections.size > 1 || chat != null) Section(chat ?: "Other")
-            for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, onChat, modifier) } }
+            for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, nav, modifier) } }
         }
     }
 }
@@ -69,7 +70,7 @@ private fun CameHere(id: String, inside: Inside, presses: Presses, scroll: Scrol
 }
 
 @Composable
-private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, modifier: Modifier) = Box(modifier) {
+private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, nav: Nav, modifier: Modifier) = Box(modifier) {
     when (item) {
         is Question -> QuestionCard(item, inside, presses)
         is Approval -> ApprovalCard(item, inside, presses)
@@ -80,13 +81,15 @@ private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, onChat: (
             val under = other?.task?.let { listOfNotNull(lineOf(it.title), it.said).joinToString("\n") }?.let { textOf(it, 600) }
             if (!under.isNullOrEmpty()) Text(under, Modifier.padding(top = 6.dp), color = colors.soft, style = Type.muted)
             other?.task?.need?.let { Choices(it) }
-            Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
-            item.chatId?.let { chat -> Button("Open the chat", { onChat(ChatKey(chat)) }, Modifier.padding(top = 12.dp)) }
+            val task = other?.taskId
+            if (task == null) Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
+            else Button("Open the task", { nav.task(task) }, Modifier.fillMaxWidth().padding(top = 12.dp), ButtonLook.YOU)
+            item.chatId?.let { chat -> Button("Open the chat", { nav.chat(ChatKey(chat)) }, Modifier.fillMaxWidth().padding(top = 10.dp)) }
         }
     }
 }
 
-/** What its agent offers as an answer, and what the person can do: the labels of the web's buttons. They are pressed there until part A4. */
+/** What its agent offers as an answer, and what the person can do: the labels of the web's buttons. They are pressed on the page of the task. */
 @Composable
 private fun Choices(need: Need) {
     val (answers, ways) = listOf(need.choices, need.buttons.map { it.label }).map { all -> all.joinToString(" · ") { lineOf(it, 200) } }

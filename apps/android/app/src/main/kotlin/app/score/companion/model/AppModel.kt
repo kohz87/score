@@ -24,6 +24,7 @@ import app.score.companion.core.told.Ledger
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
+import java.time.ZoneId
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineDispatcher
@@ -61,9 +62,11 @@ class AppModel(
     private var live: Live? = null
     var talking: Talking? = null
         private set
-    val writing = Writing(phone, _inside, viewModelScope, io, ::say) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
+    val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
     var deciding: Deciding? = null
+        private set
+    var acting: Acting? = null
         private set
     private var shown = Shown()
     private var isVisible = false
@@ -112,10 +115,11 @@ class AppModel(
         val live = Live(new, _inside, this, phone::now, phone.time).also { live = it }
         talking = Talking(new, live, _inside, viewModelScope, ::say, writing.boxes::answered)
         deciding = Deciding(new, live, _inside, viewModelScope, phone, ::say)
+        acting = Acting(new, live, _inside, viewModelScope, phone, ::say, writing.boxes::answered)
         files.reading = new
         _hidesDetails.value = kept.hideDetails
         _inside.value = Inside(
-            lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value,
+            lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value, kept = phone.outbox.tasks.value,
             way = kept.way, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
         )
         phone.telling.follow(kept.way)
@@ -163,16 +167,12 @@ class AppModel(
         shown = what
         live?.show(what)
         what.chat?.let { chat -> told { it.about.what == "chat" && it.about.id == chat.chatId } }
+        what.task?.let { id -> told { it.about.what == "task" && it.about.id == id } }
     }
 
     /** The person sees these now, so their notifications go. */
     private fun told(isIt: (Ledger.Entry) -> Boolean) {
         viewModelScope.launch { phone.telling.step { it.seen { one -> one.kind != Ledger.WAITS && isIt(one) } } }
-    }
-
-    fun outcome(taskId: String?) {
-        talking?.outcome(taskId)
-        if (taskId != null) told { it.about.what == "task" && it.about.id == taskId }
     }
 
     fun arrived() = phone.telling.arrived()
@@ -394,6 +394,7 @@ class AppModel(
         live = null
         talking = null
         deciding = null
+        acting = null
         shown = Shown()
         files.forget()
         _inside.value = Inside()
@@ -408,6 +409,10 @@ class AppModel(
 
     fun send(key: ChatKey, isHome: Boolean) {
         viewModelScope.launch { writing.send(key, isHome) }
+    }
+
+    fun create() {
+        viewModelScope.launch { writing.tasks.create(ZoneId.systemDefault()) }
     }
 
     /** One sentence at the bottom of the screen, for a while. */

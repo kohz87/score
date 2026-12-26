@@ -49,7 +49,7 @@ class Deciding(
         val fresh = state.value.approval(id) ?: return@once say(ANSWERED)
         if (fresh.digest != yes.digest) return@once say("This changed since you read it. Look at it again.")
         when (val signed = phone.approve(card.title, yes.bytes(phoneId))) {
-            is Signed.Not -> say(notSigned(signed.failure))
+            is Signed.Not -> say(notSigned(signed.failure, "Nothing was approved."))
             is Signed.Good -> {
                 // The person has just shown who they are.
                 phone.lock.opened()
@@ -102,8 +102,9 @@ class Deciding(
     }
 }
 
-private fun notSigned(failure: Failure) = when (failure.why) {
-    Why.FINGER_LOCKED -> "The fingerprint reader is locked after too many tries. Lock the phone and unlock it with your PIN. Nothing was approved."
-    Why.FINGER_KEY -> "This phone’s key for approvals doesn’t work any more. Unlink the phone under You and link it again. Nothing was approved."
-    else -> "Nothing was approved."
+/** `end`: what didn't happen. */
+internal fun notSigned(failure: Failure, end: String) = when (failure.why) {
+    Why.FINGER_LOCKED -> "The fingerprint reader is locked after too many tries. Lock the phone and unlock it with your PIN. $end"
+    Why.FINGER_KEY -> "This phone’s key for approvals doesn’t work any more. Unlink the phone under You and link it again. $end"
+    else -> end
 }

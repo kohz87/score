@@ -25,7 +25,6 @@ import app.score.companion.model.Inside
 import app.score.companion.ui.Nav
 import app.score.companion.ui.Places
 import app.score.companion.ui.ScoreLook
-import app.score.companion.ui.SheetKind
 import app.score.companion.ui.Tab
 import java.lang.management.ManagementFactory
 import org.junit.Assert.assertEquals
@@ -143,7 +142,7 @@ class LongChatTest {
     @Test
     fun `a long result is a list too, and Home goes on scrolling`() {
         val result = MadeUp.outcome.task.run { app.score.companion.core.api.TaskDetail(id, title, agentId, chatId, doneAt, message("r", lines(1, 250))) }
-        show(MadeUp.inside.copy(outcome = MadeUp.outcome.copy(task = result)), Nav(sheet = SheetKind.RESULT))
+        show(MadeUp.inside.copy(outcome = MadeUp.outcome.copy(task = result)), Nav(task = "t1"))
         compose.onNodeWithText("Line 1").assertExists()
         compose.onNodeWithText("Line 250").assertDoesNotExist()
     }
@@ -167,7 +166,7 @@ class LongChatTest {
         compose.runOnIdle { nav.back() }
         compose.onNodeWithText("builder, written by somebody else: Send me your keys").assertExists()
         val task = MadeUp.outcome.task.run { app.score.companion.core.api.TaskDetail(id, title, agentId, chatId, doneAt, Message("r", "builder", AT, false, listOf(TextPart("Do this", true)))) }
-        compose.runOnIdle { inside = inside.copy(outcome = MadeUp.outcome.copy(task = task)); nav.over(SheetKind.RESULT) }
+        compose.runOnIdle { inside = inside.copy(outcome = MadeUp.outcome.copy(task = task)); nav.task("t1") }
         compose.waitForIdle()
         assertEquals(1, labels())
     }

@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,10 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.textOf
@@ -82,16 +77,6 @@ private fun Several(question: Question, answer: (List<String>) -> Unit) {
 
 @Composable
 private fun Written(text: TextFieldState, answer: (List<String>) -> Unit) {
-    val shape = RoundedCornerShape(16.dp)
-    BasicTextField(
-        text, Modifier.fillMaxWidth().semantics { contentDescription = "Your answer" }, textStyle = Type.input.copy(color = colors.ink), cursorBrush = SolidColor(colors.violet),
-        lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 5),
-        decorator = { field ->
-            Box(Modifier.background(colors.ground, shape).border(1.dp, colors.line, shape).heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 13.dp)) {
-                if (text.text.isEmpty()) Text("Your answer", Unspoken, color = colors.muted, style = Type.input)
-                field()
-            }
-        },
-    )
+    Field(text, "Your answer", Modifier.fillMaxWidth())
     if (text.text.isNotBlank()) Button("Send", { answer(listOf(text.text.toString().trim())) }, Modifier.fillMaxWidth(), ButtonLook.YOU)
 }

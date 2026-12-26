@@ -108,10 +108,7 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
         for (one in all) when (one) {
             is OnHome.Words -> items(rows[one.message.id].orEmpty(), { it.key }) { Said(it, world) }
             is OnHome.Result -> item("result ${one.result.taskId}") {
-                Finished(one.result) {
-                    presses.outcome(one.result.taskId)
-                    nav.over(SheetKind.RESULT)
-                }
+                Finished(one.result) { nav.task(one.result.taskId) }
             }
         }
         items(waiting, { "letter ${it.key}" }) { OnTheWay(it, world) }

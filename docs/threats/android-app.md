@@ -1,6 +1,6 @@
 # Threats: the Android app
 
-Decision 234, parts A1 to A3. The other half, what a stranger or a linked phone can do at Score's door, is in `app-door.md`. Tests are in `apps/android/`: `PromisesTest` reads the finished manifest of the release and
+Decision 234, parts A1 to A4. The other half, what a stranger or a linked phone can do at Score's door, is in `app-door.md`. Tests are in `apps/android/`: `PromisesTest` reads the finished manifest of the release and
 every line of the app's own code; the others run it. **What only a real phone can show is marked "phone".**
 
 **What has to hold:** whoever has a copy of the app's files has nothing. Whoever has the unlocked phone can read, and can't approve without the owner's finger, face or PIN. No other app gets a word out of it or a press into it.
@@ -22,6 +22,9 @@ every line of the app's own code; the others run it. **What only a real phone ca
 | **A press on a notification by somebody else** | No yes is there: it opens the card, behind the app's lock. "Refuse" and a ready answer do nothing on a locked phone, by Android's rule from 12 on and by the app's own always. What a notification carries is an id, can't be changed, and leads to parts that no other app can start | `ToldTest`, `PromisesTest` |
 | **A yes to something that wasn't seen** | The digest is made from what is on the screen. The yes opens only when the end of every piece was there; a card with hidden signs, one that this app can't show whole, or one that changed can't be approved. Android's question names the card | `CardTest`, `DecidingTest` (any order), `BellTest`, `AnswerTest` (real door) |
 | **An answer twice, late, or by itself** | Score takes one answer. Nothing waits on the phone: without a network it is not given | `DecidingTest`, `ToldTest` |
+| **A task made or started twice, late, or by an old press** | One key for all tries of a new task and of a press, and the state that was on the screen. Nothing pressed waits for a network. A new task carries the moment until which the yes counts; Score makes nothing after it | `MakingTest` (any order), `ActingTest`, `TasksTest` (real door, a wire that breaks) |
+| **A Start of work that wasn't read** | As for a yes: made from what is on the screen, every piece to its end, read anew before the finger is asked | `StartYesTest`, `ActingTest`, `TaskPressingTest`, `TasksTest` (real door) |
+| **An HTML file that a task made** | Shown as the letters in it, never run. The app has no WebView, opens no file with another app and offers none to others | `TaskPressingTest`, `PromisesTest` |
 | **The recent apps, screenshots** | While "hide details" is on, and until the app knows, there is no picture of any screen in the recent apps. On Android 10 to 12 that also stops screenshots | `WindowTest`; phone |
 | **A copied or changed app** | Android takes an update only with the same signature. A false app under another name has to be linked by the owner. Score can't tell a real one: that would need Google's check or Android's key attestation, and there is no field for the latter yet | open |
 | **The phone can't read its own store for a while** (Keystore, disk) | "Couldn't be read" is a state of its own: nothing is deleted or written over, no new key is made, the app says so and tries again | `KeepTest`, `OutboxTest`, `WritingTest` |
@@ -35,8 +38,8 @@ every line of the app's own code; the others run it. **What only a real phone ca
 | **A library that turns bad** | Few, pinned, every file compared with its SHA-256 at each build. Gradle's own is the published one; the others are those of the first fetch | the build stops |
 | **An answer made to break the app** | Size, kind and shape are checked first. Each message has a budget of blocks, cells, signs, lines, marks and depth; the rest is "This goes on. Open Score to read the rest." Only what is seen is drawn | `ShapesTest`, `DoorTest`, `MarkdownTest`, `LongChatTest` |
 
-**A stolen, unlocked phone.** *Can:* read what the notifications show, and refuse or give a ready answer from them, when "hide details" is off. While the app isn't locked either: read all that the app shows, write to agents, answer their questions, refuse, change what may interrupt.
-An agent acts on what is written to it, within its own rights. *Can't:* approve anything without the owner's finger, face or PIN, or get into an app that is locked. **Whoever knows the PIN can approve,** as they can open the phone and add a finger. Remove the phone in Score: all of it ends at once.
+**A stolen, unlocked phone.** *Can:* read what the notifications show, and refuse or give a ready answer from them, when "hide details" is off. While the app isn't locked either: read all that the app shows, write to agents, answer their questions, refuse, give, start, stop and archive tasks, change what may interrupt.
+An agent acts on what is written to it, within its own rights. *Can't:* approve anything, or start work that holds words from outside, without the owner's finger, face or PIN, or get into an app that is locked. **Whoever knows the PIN can approve,** as they can open the phone and add a finger. Remove the phone in Score: all of it ends at once.
 
 **What is left.**
 - **Words in the drawer when Android ends the app** while the phone is unlocked, "hide details" is off and Android is set to show everything on the lock screen: they stay until the app starts again, by itself mostly within 15 minutes. Android's own setting "hide sensitive content" covers them.

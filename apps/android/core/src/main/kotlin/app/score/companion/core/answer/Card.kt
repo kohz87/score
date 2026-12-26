@@ -7,11 +7,11 @@ import app.score.companion.core.link.sha256
 
 // What the finger says yes to. The other side of this file is apps/server/src/phone/proofs.ts.
 
-private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
-private fun canonicalOf(purpose: String, fields: List<String>) = canonical(purpose, *fields.map(String::encodeToByteArray).toTypedArray())
+internal fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+internal fun canonicalOf(purpose: String, fields: List<String>) = canonical(purpose, *fields.map(String::encodeToByteArray).toTypedArray())
 
 /** Not there, or there: an empty text is something else than none. */
-private fun maybe(text: String?) = if (text == null) "0" else "1$text"
+internal fun maybe(text: String?) = if (text == null) "0" else "1$text"
 
 /** Made from what stands on the screen, never from the digest that came with it. */
 fun digestOf(card: Approval): String {

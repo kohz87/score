@@ -35,7 +35,7 @@ import java.time.DateTimeException
 import java.time.Instant
 
 /** The words of others as they are, for the finger says yes to all of them. With a disguise in them no yes is possible, and they are shown without it. */
-private fun whole(text: String) = if (hasDisguise(text)) textOf(text, 20_000) else text
+internal fun whole(text: String) = if (hasDisguise(text)) textOf(text, 20_000) else text
 
 private val Code = Type.under.copy(fontFamily = FontFamily.Monospace)
 
@@ -97,15 +97,17 @@ fun ApprovalCard(card: Approval, inside: Inside, presses: Presses, modifier: Mod
 }
 
 @Composable
-private fun Raised(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
+internal fun Raised(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) = Column(
     modifier.fillMaxWidth().background(colors.raised, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp), Arrangement.spacedBy(4.dp), content = content,
 )
 
 /** The end of a piece, which counts when the screen shows it. What a sheet has scrolled away has no place in the window. */
 @Composable
-private fun End(card: Approval, piece: Int, review: Review, presses: Presses) = Box(
-    Modifier.fillMaxWidth().height(1.dp).onGloballyPositioned { if (piece !in review.seen && it.boundsInWindow().height > 0) presses.saw(card.id, piece) },
-)
+private fun End(card: Approval, piece: Int, review: Review, presses: Presses) = End(piece in review.seen) { presses.saw(card.id, piece) }
+
+@Composable
+internal fun End(isSeen: Boolean, onSeen: () -> Unit) =
+    Box(Modifier.fillMaxWidth().height(1.dp).onGloballyPositioned { if (!isSeen && it.boundsInWindow().height > 0) onSeen() })
 
 /** One call. What it is about, and what a server asks, are words of others: each stands in a place of its own. */
 @Composable

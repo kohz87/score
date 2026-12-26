@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -28,8 +28,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -77,7 +83,7 @@ fun RowScope.TwoLines(title: String, under: String?, titleColor: Color = colors.
     if (under != null) Text(under, color = colors.muted, style = Type.muted, maxLines = if (oneLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }
 
-enum class Tone { PLAIN, YOU, OK }
+enum class Tone { PLAIN, YOU, OK, NEW }
 
 /** `.ch` */
 @Composable
@@ -86,6 +92,7 @@ fun Chip(text: String, tone: Tone = Tone.PLAIN) {
         Tone.PLAIN -> colors.raised to colors.soft
         Tone.YOU -> colors.youGround to colors.youInk
         Tone.OK -> colors.okGround to colors.ok
+        Tone.NEW -> colors.violetGround to colors.violetInk
     }
     // As much room as the mock-up gives, and more with larger letters. Measured by the chip's own letters: Android makes large
     // sizes grow less than small ones, so 190.sp itself hardly grows.
@@ -183,3 +190,17 @@ fun Details(code: String?, modifier: Modifier = Modifier) {
 @Composable
 fun MiddleTitle(text: String) =
     Text(text, Modifier.padding(top = 14.dp).semantics { heading() }, style = Type.hero, textAlign = TextAlign.Center)
+
+/** The card of `Card`, over several lines of a list: each draws its part of it. */
+@Composable
+internal fun Modifier.partOfCard(isFirst: Boolean, isLast: Boolean): Modifier {
+    val (ground, line) = colors.card to colors.line
+    return fillMaxWidth().clipToBounds().drawBehind {
+        val (round, wide) = CornerRadius(20.dp.toPx()) to 1.dp.toPx()
+        // Drawn on beyond the edges, which cut it off.
+        val top = if (isFirst) 0f else -2 * round.y
+        val high = size.height - top + if (isLast) 0f else 2 * round.y
+        drawRoundRect(ground, Offset(0f, top), Size(size.width, high), round)
+        drawRoundRect(line, Offset(wide / 2, top + wide / 2), Size(size.width - wide, high - wide), round, Stroke(wide))
+    }
+}

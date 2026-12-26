@@ -106,3 +106,39 @@ export const AppStartedSchema = z.object({
   ),
 })
 export type AppStarted = z.infer<typeof AppStartedSchema>
+
+/** What the person can do with a task besides its Start: the web's own moves. `give`: to another agent, by `/edit`. */
+export const APP_TASK_MOVES = [
+  ...(['start', 'start_now', 'stop', 'unblock', 'complete', 'leave', 'answer'] as const),
+  ...(['request_changes', 'give', 'reopen', 'restart', 'archive'] as const),
+] as const
+export type AppTaskMove = (typeof APP_TASK_MOVES)[number]
+export const AppMoveSchema = z.object({
+  action: z.enum(APP_TASK_MOVES),
+  label: z.string(),
+  /** What comes first. `finger`: it is read whole and signed (`POST /tasks/start`); `sure`: a question; null: nothing. */
+  asks: z.enum(['words', 'agent', 'sure', 'finger']).nullable(),
+})
+export type AppMove = z.infer<typeof AppMoveSchema>
+
+/** Of `GET /tasks/:taskId`; an older Score sends none of it. */
+export const APP_TASK_FACTS = {
+  /** What is possible now, the first one first. Anything else is refused. */
+  moves: z.array(AppMoveSchema).optional(),
+  /** What can be changed about it now: who does it, when it starts, whether the person looks first. */
+  edits: z.array(z.enum(['who', 'when', 'check'])).optional(),
+  /** Why something about it is done on the web only, in a sentence; null: nothing is. */
+  onlyInScore: z.string().nullable().optional(),
+  check: z.boolean().optional(),
+  /** How long its last try took. Null: it never began. */
+  tookSec: z.int().nonnegative().nullable().optional(),
+  /** What its last try cost. `usd` null: nobody knows; `atLeast`: some of it is missing. Null: no work was done. */
+  cost: z
+    .object({
+      usd: z.number().nonnegative().nullable(),
+      estimated: z.boolean(),
+      atLeast: z.boolean(),
+    })
+    .nullable()
+    .optional(),
+}

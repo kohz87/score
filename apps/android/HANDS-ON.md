@@ -100,6 +100,19 @@ Steps 39 to 53 are new. Was the phone linked with an earlier trial app? Unlink i
 52. Set quiet hours to now. *You see:* it comes without a sound.
 53. Swipe the app away in the list of recent apps, with **At once**. Let an agent ask. *You see:* it still comes. Some makers end apps for good then; tell us the model.
 
+## Tasks
+
+54. Open **Tasks**, press **New task**, write what needs doing, choose an agent and **Now**, then **Create task**. *You see:* it is on the board within seconds, then in Doing, then in Done or Needs you.
+55. Press the microphone beside the first box and speak; press the one beside the second box and go on speaking. *You see:* the words go to the box whose microphone you pressed last. **(phone only)**
+56. Choose **At a time** and pick a day and a time in Android's own windows. *You see:* the sentence below says it in your phone's time. **(phone only)**
+57. Switch the network off, write a task with **Now** and create it. *You see:* "Not sent yet". Close the app, open it, switch the network on. *You see:* it is made, once. **(phone only)**
+58. Switch the network off, write a task for a time in five minutes, and wait six. *You see:* at the top of the board the app asks you; nothing starts by itself, also when the network is back. Press **Start now**.
+59. Open a finished task. *You see:* its words, files, what it cost and how long it took; "New" is gone when you come back. Press an HTML file: you see its letters, not a page. Save it and look for it in the folder you chose. **(phone only)**
+60. Press **Ask for a change**, say what, and send. *You see:* the same agent goes on. Then **Stop** one that works: it asks first, and the task is back in To do.
+61. Let an agent read a web page and give out a task from it. *You see:* it waits for your Start. The button opens when you have scrolled to the end; after your finger it begins. **(phone only)**
+62. Press the notification of a finished task. *You see:* after your finger its result, not only the board. **(phone only)**
+63. Scroll a board with many tasks quickly. *You see:* it doesn't stutter. **(phone only)**
+
 ## With TalkBack **(phone only)**
 
 36. Switch on TalkBack in the phone's settings and swipe through Home and a room. *You see and hear:* every button says what it does, and an open sheet hides what lies under it. In the bell it reads each mail of a list as one, with its tick, and "disabled" for a yes that isn't open yet.

@@ -1,7 +1,7 @@
 # The Android app
 
 `apps/android`, a Gradle build of its own. How to build it: `apps/android/README.md`. What it may ask Score: `docs/APP-API.md`. Threats: `docs/threats/android-app.md`. Decision 234.
-Parts A1 (link, unlock, four places, settings of this phone, unlink), A2 (Home, chats and rooms: reading, writing, files, speaking) and A3 (the bell, approvals, notifications).
+Parts A1 (link, unlock, four places, settings of this phone, unlink), A2 (Home, chats and rooms: reading, writing, files, speaking), A3 (the bell, approvals, notifications) and A4 (tasks and results).
 
 ## Two modules
 
@@ -25,7 +25,7 @@ The home address that worked last comes first. When a connection ends, or the ap
 There are three doors, so that none waits for another: one asks, one hears the stream, one carries files. A phone in the pocket has one more that only hears, and a button of a notification makes one for itself. Score lets one phone have twelve.
 
 A request that got no answer is asked again over a new connection and at the next address, so it may reach Score twice. Settings, unlink, read marks and Stop may. A message carries the API's own key against doing it twice; a question
-takes one answer, and Score refuses a second. An approval has no key: Score takes one answer to it, and a lost one is looked up ("Saying yes"). **A4 must send the key.**
+takes one answer, and Score refuses a second. An approval has no key: Score takes one answer to it, and a lost one is looked up ("Saying yes"). New tasks and every press on a task carry a key too.
 
 **Off the screen nothing runs but what the person chose** under "How this phone is told", and until they choose, nothing. Besides: what was pressed just before has ten seconds to arrive, a file the person is saving may finish, and linking that is cut off tells Score so.
 
@@ -70,6 +70,29 @@ away. What waited before the first connection is in the bell and doesn't ring.
 
 **What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. The words are put in when the phone is unlocked and taken out when its screen goes dark; "Now and then" can't hear that, so it never shows them. One sound for what comes within five seconds, none in quiet hours or while
 the person looks at Score. Each kind has a channel, so the phone's settings can silence it too.
+
+## Tasks (`core/task/`, `model/Acting.kt`, `model/NewTasks.kt`, `ui/TasksPlace.kt`, `ui/TaskPage.kt`)
+
+**Score decides what can be done.** The page of a task shows the `moves` and `edits` that Score sends, with Score's words, and nothing else. A press names the state that was on the screen (`seen`); if the task moved on, Score does nothing and the page is read anew.
+Each press has a key and keeps it until Score answered, so pressed again after a lost answer it still counts once. These keys are in memory only: if the app ends just then, only a comment could be written twice; every other press is refused for a task that has moved on. **Nothing of it is kept for later:** without a network it isn't done, and the app says so. Words that were typed for it stay in their box, sealed like a draft.
+
+**A Start of work with words from outside** is signed. Every piece of the card counts as read when its end was on the screen; before Android asks for the finger the card is read anew, and another one is refused. The buttons say when it would begin.
+
+**A new task is made once** (`Making`). It is stored sealed with its key and waits beside the messages; the board shows it as "Not sent yet". It is asked for again with the same key until Score answers.
+
+**Never late without a new yes.** One that would begin by itself carries the moment until which the yes counts:
+
+| it begins | the yes counts until |
+|---|---|
+| now, or after others | 12 hours after it was given (decision 229) |
+| at a time | that time |
+| "I start it myself" | always: nothing begins |
+
+After that the phone asks at the top of the board: "Start now" (for one after others: "Start after them"), "Another time", "Take back". It asks also when there is no network. If the task may have reached Score already, the phone can't know, so it asks Score with the same key: Score finds it, or refuses it as
+too late and makes nothing. A phone whose clock is wrong by more than 12 hours is told "too late" for what should begin now; that is the safe side.
+
+**The result** is drawn as messages are, HTML never. A text or HTML file opens as the letters in it (its first 5,000 lines), pictures in the app, and everything goes to where the person says by Android's own picker. The app hands no file to another app by itself: that would need a provider that others can read.
+A result is "New" until its page was open here or on the web.
 
 ## A message on its way (`talk/Outbox.kt`, `talk/Sending.kt`)
 
@@ -137,15 +160,15 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 
 ## Seams for the next parts
 
-- **A4 Tasks:** its buttons join `Waits` in `ui/NeedsSheet.kt`; a Start is signed by `Phone.approve` with bytes of its own. Replace `TasksPlace`. When a task starts is read and said (`core/api/Start.kt`); a new task sends `when`.
-  What a task needs, its ways on, what it gave out and what a finished one brought are shown in the web's words (decision 230); their buttons are still pressed on the web. Start has its route,
-  `POST /tasks/start`, signed like an approval, with a worked example in `apps/server/test/fixtures/phone/start.json`; the app doesn't read `starting` yet.
+- **A5 Sharing into Score:** a third kind of thing that waits joins `Outbox` and `Sending` as new tasks did (`core/task/Making.kt`).
+- What a newer Score offers that this app doesn't know (a move that asks something new, a Start card with a new field) is not shown as a button; the page says that it is for the web.
 
 ## Different from the mock-up, on purpose
 
-No "Type the address instead" (Score can't link without the code), no "New task" yet, no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
-One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result opens as a sheet with its words and files, without
-the mock-up's figures. Code is in the phone's own font.
+No "Type the address instead" (Score can't link without the code), no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
+On the board: a sign to search beside the bell. A new task has a second box for more words, "I want to check the result" for "Tell me when it is done" (the latter is a wish of the whole phone, under You), and "At a time" and "After other tasks" for one ready time and one ready task. A file is saved, not shared.
+One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result has its words and files, without
+the mock-up's figures and without "Checked by reviewer": the API has neither. Code is in the phone's own font.
 In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Trash 2"; each call as it is sent stands under its names. A notification has "Look and approve" for "Approve", and no words on a locked phone. New are the row "How this phone is told" and the card on Home that asks for it once.
 
 ## Tests, and what they can't show

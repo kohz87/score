@@ -22,6 +22,13 @@ import okio.BufferedSink
 /** How much of the files of a message has gone. */
 data class OnItsWay(val gone: Long = 0, val all: Long = 0)
 
+/** Nothing is wrong with what was sent: later it may go. */
+val PASSING = setOf("internal", "busy")
+
+/** Score remembers a key for 180 days. After that the same would count as something new. */
+internal val TOO_OLD_MS = TimeUnit.DAYS.toMillis(150)
+internal val CANT_STORE = Told.Refused("cant_store", "This phone couldn’t store what is on its way, so it wasn’t sent. Is it full?")
+
 /** What came of taking a message back. `UNKNOWN`: only Score could say whether it has it, and it wasn't reached. */
 enum class Back { DONE, TOO_LATE, UNKNOWN }
 
@@ -186,15 +193,9 @@ class Sending internal constructor(private val outbox: Outbox, private val vault
     }
 
     private companion object {
-        /** Nothing is wrong with the message: later it may go. */
-        val PASSING = setOf("internal", "busy")
         const val LOOKED_AT = 50
         const val MOST_SLOW = 2
-
-        /** Score remembers a key for 180 days. After that the same message would count as a new one. */
-        val TOO_OLD_MS = TimeUnit.DAYS.toMillis(150)
         fun lost(file: Enclosed) = Told.Refused("lost", "This phone can’t read “${file.name}” any more, so this wasn’t sent. Take it back and add the file again.")
         fun tooSlow(file: Enclosed) = Told.Refused("slow", "“${file.name}” took too long over this connection, so this wasn’t sent. Try again on a faster one.")
-        val CANT_STORE = Told.Refused("cant_store", "This phone couldn’t store what is on its way, so it wasn’t sent. Is it full?")
     }
 }

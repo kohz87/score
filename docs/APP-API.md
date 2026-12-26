@@ -1,6 +1,6 @@
 # The API of the Score app (`/app/v1`)
 
-For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts` and `phone-tasks.ts`; their names stand below.
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`, `phone-tasks.ts` and `phone-task-acts.ts`; their names stand below.
 `apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
 `apps/server/test/fixtures/phone/proofs.json` and `start.json` have worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
 
@@ -36,6 +36,7 @@ Every request carries `x-score-app: <build number>`. Every answer is JSON, but f
 | 403 `only_in_score`, `not_signed` | an approval or a command that can't be given here; the signature is wrong |
 | 404 `not_found` | it isn't there (any more) |
 | 409 `changed`, `conflict`, `key_used`, `only_in_score` | read again, then ask the person again |
+| 409 `too_late` | a new task that waited too long: nothing was made. Ask the person when it should start |
 | 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
 | 426 `app_too_old` | show the message; every route but `/hello` answers this |
 | 429 `busy` | three files are on their way; try again in a moment |
@@ -75,7 +76,7 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 |---|---|---|
 | `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `seq` and `epoch` for the stream |
 | `GET /home` | | `AppHomeSchema`: the chat of the main agent, how much waits and works, and `results`: up to three tasks finished within the last day, by title |
-| `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now |
+| `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now, and `noTasks`: why it can't be given a task, null when it can |
 | `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms; `last`: the last words as one line of up to 160 letters, or a file's name, with who said it and when, and `fromOthers` when some of the words are somebody else’s, whoever sent them: the app says so in the row; null in an empty chat. Only what `GET /chats/:chatId/messages` says too |
 | `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
 | `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
@@ -86,11 +87,14 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `GET /waiting` | | `AppWaitingSchema`: approvals, questions, and lines for what only Score can answer |
 | `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
 | `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
-| `GET /tasks` | | `AppTasksSchema`: the board, in four columns |
-| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
+| `GET /tasks` | | `AppTasksSchema`: the board, in four columns, and `check`: what Settings says about looking at results |
+| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when, check?, notAfter? }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
 | `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result, and `starting`: what a Start signs |
 | `POST /tasks/start` | `AppStartRequestSchema` `{ tasks: [{ id, digest }], now, signature }` | `AppStartedSchema`: for each of them `started`, `changed`, `moved_on` or `refused`, with a sentence |
 | `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
+| `POST /tasks/:taskId/act` | `AppActRequestSchema` `{ key, action, seen, text? }` | `AppSentSchema` |
+| `POST /tasks/:taskId/edit` | `AppEditRequestSchema` `{ key, seen, agentId?, when?, check? }`: all of it at once or nothing | `AppSentSchema` |
+| `GET /tasks/:taskId/files/:n` | | the bytes of the file part with this `n` of its `result`, whichever chat it was done in |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
 | `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
@@ -114,14 +118,23 @@ phone's own time; `wanted: false`: the person starts it; `after`: the tasks it w
 `buttons`, each with the web's own label; null: nothing. Go by `words` and `label`: an unknown `kind` or `action` belongs to a newer Score. `column` is the place on the web's board.
 `said` is the line on its card; in `GET /tasks/:taskId` of a done task it is what its agent wrote about the work. `gaveOut`: the work it gave out and waits for; say what holds
 each in the phone's own time ("Waits for T-7, which needs you."). `gift`: tasks with the same one were given out in one turn. An item `other` of `GET /waiting` about a task has its
-`taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered. The other buttons are pressed on the web; `start` and, of a missed one, `unblock` are the next section.
+`taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered.
+
+**What can be done with a task.** `moves` of `GET /tasks/:taskId` is the whole list, the first one first, each with the web's own label; anything else is refused. `asks` says what comes first:
+`words` (send them as `text`), `agent` (`give` is an edit with `agentId` and `when: { kind: "now" }`), `sure` (a question), `finger` (see "Starting work"; any other way is 403 `not_signed`), or null.
+`edits` says what can be changed: `who`, `when`, `check`. `onlyInScore`: a sentence why the rest is done on the web: a task that Hermes keeps, and one that an agent made with words from outside that nobody has read yet.
+`seen` is the `changedAt` on the screen: of a task that moved on since nothing is changed (409 `changed`). Two actions are possible at any time and look at no `seen`: `comment`, and `opened`, which says that the result was seen.
+A `stop` is for the try that ran at `seen`, for no later one. `tookSec` and `cost` are of the last try: `cost.usd` null means that nobody knows, `atLeast` that some of it is missing.
 
 **Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
 
 **Sending once.** The phone makes a `key` for each thing it sends (16 to 64 letters, digits, `-` or `_`; a UUID is fine), keeps it with the text, and sends
 the same again until it has an answer. `again: true` means that it had arrived before. A key with another body is 409 `key_used`. Score
-remembers a key for 180 days. A change of a task has no key: `seen` does the same.
+remembers a key for 180 days. `POST /tasks/:taskId/change` has no key: `seen` does the same.
+
+**Never late.** A new task with `notAfter` isn't made after that moment, and one whose time `at` has passed isn't either: 409 `too_late`. A task that had arrived before is found by its key all the same, so the phone may
+always send the same again and never has to judge by itself.
 
 ## Approving
 

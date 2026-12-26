@@ -45,13 +45,17 @@ export const deviceRoutes: Part = (app, deps) => {
     })
     return AppHomeSchema.parse({ asOfSeq, ...data, working })
   })
-  app.get('/agents', async () =>
-    AppAgentsSchema.parse({
-      items: (await deps.agents()).map(({ style, status, activity, ...agent }) => ({
-        ...{ ...agent, ...style, state: status, doing: activity },
-      })),
-    }),
-  )
+  app.get('/agents', async () => {
+    const agents = await deps.agents()
+    return db.read((sqlite) =>
+      AppAgentsSchema.parse({
+        items: agents.map(({ style, status, activity, ...agent }) => ({
+          ...{ ...agent, ...style, state: status, doing: activity },
+          noTasks: deps.whyNoTasks(sqlite, agent.id),
+        })),
+      }),
+    )
+  })
 
   app.get('/device', (request) => {
     const phone = phoneIn(request)

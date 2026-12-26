@@ -2,7 +2,7 @@
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
-// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything). It ends with the connection.
+// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything). It ends with the connection.
 import { connect } from 'node:net'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
@@ -69,6 +69,17 @@ test('a door for the app', async () => {
       await givenBy(score, lead.id, id)
       return { id }
     },
+    async worker() {
+      return { id: (await addWorker(score)).id }
+    },
+    asked: async () => ({ id: asksStart(score, { assignee: (await addWorker(score)).id }) }),
+    tasks: async () => ({
+      tasks: rowsOf(
+        score,
+        `SELECT t.id, t.title, t.status, (SELECT count(*) FROM jobs j WHERE json_extract(j.source, '$.triggerId') = t.id) AS begun
+         FROM score_tasks t ORDER BY t.rowid`,
+      ),
+    }),
     async finished(words) {
       const { id } = await score.api('POST', '/api/tasks', { title: 'Compare the plans' })
       await score.api('POST', `/api/tasks/${id}/actions`, {

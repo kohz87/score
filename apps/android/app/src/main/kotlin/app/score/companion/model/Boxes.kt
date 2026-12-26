@@ -19,6 +19,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+/** The box of words for a task: what `action` sends. */
+fun boxOf(taskId: String, action: String) = "$OF_TASK$taskId $action"
+private const val OF_TASK = "task "
+
 /** What Score takes in one message. */
 const val MOST_FILES = 10
 const val LARGEST_FILE = 25L * 1024 * 1024
@@ -93,10 +97,13 @@ class Boxes(
                 // Answered elsewhere, or withdrawn: as soon as Score was read.
                 val asked = now.waiting.mapTo(HashSet()) { it.id }.takeIf { now.readAt != null }
                 drafts.map { (key, draft) -> Note(key.chatId, key.topicId, draft.text.text.toString(), draft.files.toList()) } to
-                    replies.filter { (id, text) -> text.text.isNotBlank() && (asked == null || id in asked) }.mapValues { it.value.text.toString() }
+                    replies.filter { (id, text) -> text.text.isNotBlank() && if (id.startsWith(OF_TASK)) now.has(id) else asked == null || id in asked }.mapValues { it.value.text.toString() }
             }
         }?.let(say)
     }
+
+    /** Words for a task stay as long as it is on the board, or nobody knows. */
+    private fun Inside.has(box: String) = tasks?.any { box.startsWith("$OF_TASK${it.id} ") } ?: true
 
     fun answered(questionId: String) {
         replies.remove(questionId)

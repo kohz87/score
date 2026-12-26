@@ -32,7 +32,7 @@ class Reading(private val door: Door, private val now: () -> Instant, val stream
             { copy(waiting = all.items, waitingAt = at, waitingSeq = all.asOfSeq, reviews = Review.all(all.items.filterIsInstance<Approval>(), reviews)) }
         }
         Part.CHATS -> api.chats().then { all -> { copy(chats = all.items) } }
-        Part.TASKS -> api.tasks().then { all -> { copy(tasks = all.items) } }
+        Part.TASKS -> api.tasks().then { all -> { copy(tasks = all.items, check = all.check) } }
     }
 
     private fun <T> Told<T>.then(change: (T) -> Inside.() -> Inside): Told<Inside.() -> Inside> = when (this) {

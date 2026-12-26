@@ -150,6 +150,9 @@ export const phoneCases = [
   ],
   ['AppNewTaskRequestSchema', { key, title: 'Plan', when: { kind: 'wait', at } }, { key, title: 'Plan', start: 'now', when: { kind: 'now' } }], // prettier-ignore
   ['AppChangeRequestSchema', { text: 'Shorter', seen: at }, { text: 'Shorter' }],
+  ['AppMoveSchema', { action: 'stop', label: 'Stop', asks: 'sure' }, { action: 'explode', label: 'Go', asks: null }], // prettier-ignore
+  ['AppActRequestSchema', { key, action: 'answer', text: 'Blue', seen: at }, { key, action: 'answer', seen: at }], // prettier-ignore
+  ['AppEditRequestSchema', { key, agentId: 'builder', seen: at }, { key, seen: at }],
   ['AppUploadSchema', { id: uuid, name: 'a.txt', size: 1, type: 'text/plain' }, { id: uuid, name: 'a.txt', size: 0, type: 'text/plain' }], // prettier-ignore
   ['AppDeviceSchema', { id: uuid, name: 'My phone', linkedAt: at, approves: true, settings }, { id: uuid }], // prettier-ignore
   ['AppChangedSchema', { what: 'chat', id: 'garden' }, { what: 'settings', id: null }],

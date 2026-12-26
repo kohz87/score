@@ -18,7 +18,7 @@ internal val scoreJson = Json { ignoreUnknownKeys = true }
 
 /** "." and ".." would climb in a path. */
 internal fun id(text: String) = require(text.length in 1..256 && text != "." && text != "..") { "id" }
-private fun count(n: Int) = require(n >= 0) { "count" }
+internal fun count(n: Int) = require(n >= 0) { "count" }
 internal fun <T> most(list: List<T>, n: Int) = require(list.size <= n) { "too many" }
 internal fun instant(text: String): Instant = try {
     Instant.parse(text)
@@ -28,7 +28,7 @@ internal fun instant(text: String): Instant = try {
 private val UUID = Regex("[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}")
 private val TIME = Regex("(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 private val COLOUR = Regex("#[0-9a-fA-F]{6}")
-private const val MOST = 5_000
+internal const val MOST = 5_000
 
 @Serializable
 class Hello(val api: Int, val update: String? = null, val phone: Phone, val seq: Long = 0, val epoch: String = "") {
@@ -58,7 +58,11 @@ class Home(val main: Main?, val waiting: Int, val working: Int, val results: Lis
 }
 
 @Serializable
-class Agent(val id: String, val name: String, val role: String, val color: String, val shape: String, val state: String, val doing: String?) {
+class Agent(
+    val id: String, val name: String, val role: String, val color: String, val shape: String, val state: String, val doing: String?,
+    /** Why it can't be given a task now; null: it can, or an older Score doesn't say. */
+    val noTasks: String? = null,
+) {
     init {
         id(id)
         require(COLOUR.matches(color)) { "colour" }
@@ -85,46 +89,6 @@ class Chat(
 
 @Serializable
 class Chats(val items: List<Chat>, val asOfSeq: Long = 0) { init { most(items, MOST) } }
-
-@Serializable
-class Task(
-    val id: String, val key: String, val title: String, val column: String,
-    val agentId: String?, val chatId: String?, val note: String?, val changedAt: String,
-    /** Only while it hasn't begun. */
-    val start: Start? = null,
-    /** What it needs from the person; null: nothing. */
-    val need: Need? = null,
-    /** What its card says beyond its place. */
-    val said: String? = null,
-    /** The work it gave out and waits for. */
-    val gaveOut: List<GaveOut> = emptyList(),
-) {
-    init { id(id) }
-
-    @Transient
-    val changed: Instant = instant(changedAt)
-}
-
-@Serializable
-class Tasks(val items: List<Task>) { init { most(items, MOST) } }
-
-/** `kind` and `action` may be of a newer Score: `words` and `label` say them, so none has to be known here. */
-@Serializable
-class Need(val kind: String, val words: String = "", val why: String = "", val choices: List<String> = emptyList(), val buttons: List<Button> = emptyList()) {
-    init { most(choices, 100); most(buttons, 100) }
-
-    @Serializable
-    class Button(val action: String, val label: String)
-}
-
-/** As far as this part of the app shows it: what came of it. `said`: what its agent wrote about it, or that it wrote nothing. */
-@Serializable
-class TaskDetail(val id: String, val title: String, val agentId: String?, val chatId: String?, val doneAt: String?, val result: Message?, val said: String? = null) {
-    init { id(id) }
-
-    @Transient
-    val done: Instant? = doneAt?.let(::instant)
-}
 
 @Serializable
 class Message(
@@ -225,7 +189,11 @@ class Question(
 
 /** Only Score's own pages can answer it. */
 @Serializable
-class OtherWaiting(override val id: String, val text: String, override val chatId: String?, val task: About? = null) : WaitingItem {
+class OtherWaiting(
+    override val id: String, val text: String, override val chatId: String?, val task: About? = null,
+    /** Of a task: what opens it. */
+    val taskId: String? = null,
+) : WaitingItem {
     init { id(id) }
 
     /** The task that waits. */
@@ -275,8 +243,9 @@ internal class SendRequest(
     val files: List<String> = emptyList(), val topicId: String? = null, val home: Boolean = false,
 )
 
+/** `notStarted`: the new task is there and couldn't be started. */
 @Serializable
-class Sent(val id: String, val again: Boolean) { init { id(id) } }
+class Sent(val id: String, val again: Boolean, val notStarted: Boolean = false) { init { id(id) } }
 
 @Serializable
 class Upload(val id: String) { init { require(UUID.matches(id)) { "file id" } } }
