@@ -3,6 +3,9 @@ package app.score.companion.core.talk
 import app.score.companion.core.keep.CantRead
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskForm
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -32,6 +35,17 @@ data class Letter(
     /** What another app gave: its words, empty when it gave only `files`. Null: all of this is the person's own. */
     val shared: String? = null,
 )
+
+/**
+ * The id that Score gives the message of this key (docs/APP-API.md, "Sending"). By its words it can't be known: the same may have been written
+ * before, and all that is shared without a word says "Look at this."
+ */
+fun messageIdOf(phoneId: String, key: String): String {
+    val hash = MessageDigest.getInstance("SHA-256").digest("phone-send $phoneId $key".encodeToByteArray())
+    hash[6] = (hash[6].toInt() and 0x0f or 0x80).toByte()
+    hash[8] = (hash[8].toInt() and 0x3f or 0x80).toByte()
+    return ByteBuffer.wrap(hash).run { UUID(long, long) }.toString()
+}
 
 /** What stands in the box of a chat and isn't sent. */
 @Serializable

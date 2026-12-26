@@ -57,20 +57,20 @@ fun UpdateSheet(inside: Inside, presses: Presses, onClose: () -> Unit) = Sheet("
 /** The steps from Score to Android's own installer. The app itself installs nothing, and has no right to. */
 @Composable
 fun NewerApp(newest: Newest, getting: Getting?, presses: Presses, modifier: Modifier = Modifier) = Column(modifier) {
-    val isSaved = getting == Getting.Saved
     val words = when (getting) {
         null, is Getting.Not -> "Your Score has version ${newest.version} for this phone, ${sizeOf(newest.size)}. This one is ${BuildConfig.VERSION_NAME}. Your link and your settings stay."
         Getting.Coming -> "Getting it from your Score…"
-        Getting.Ready -> "It is here, whole, and from whoever made this app. Save it on the phone, for example under Downloads."
+        is Getting.Ready -> "It is here, whole, and from whoever made this app. Save it on the phone, for example under Downloads."
         Getting.Saved -> "Saved. Now open the phone’s Files app, find “${fileNameOf(newest)}” and press it. Android asks before it installs; the first time it also asks whether the Files app may do that."
     }
     Card(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         if (getting is Getting.Not) Text(getting.sentence, Modifier.padding(bottom = 8.dp), color = colors.bad, style = Type.body)
         Text(words, style = Type.body)
     }
-    if (!isSaved) Button(
-        if (getting == Getting.Ready) "Save it on the phone" else "Get it from Score", { if (getting == Getting.Ready) presses.saveApp(newest) else presses.getApp(newest) },
-        Modifier.fillMaxWidth().padding(top = 14.dp), ButtonLook.INK, isOn = getting != Getting.Coming,
+    val isHere = getting?.file != null
+    Button(
+        if (isHere) "Save it on the phone" else if (getting == Getting.Saved) "Get it again" else "Get it from Score", { if (isHere) presses.saveApp(newest) else presses.getApp(newest) },
+        Modifier.fillMaxWidth().padding(top = 14.dp), if (getting == Getting.Saved) ButtonLook.PLAIN else ButtonLook.INK, isOn = getting != Getting.Coming,
     )
 }
 

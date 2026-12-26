@@ -24,6 +24,7 @@ import app.score.companion.core.talk.LOOK_AT_THIS
 import app.score.companion.core.talk.Outbox
 import app.score.companion.core.talk.Share
 import app.score.companion.core.talk.ShareTo
+import app.score.companion.core.talk.messageIdOf
 import app.score.companion.core.task.NewTask
 import java.io.File
 import java.util.UUID
@@ -106,9 +107,20 @@ class ShareWithScoreTest {
             assertEquals(List(rounds) { "**given** $it" }, others.map { all -> Regex("\\*\\*given\\*\\* \\d+").find(all)!!.value })
             said.forEachIndexed { n, one ->
                 assertEquals(if (n % 2 == 0) LOOK_AT_THIS else "own $n", one.parts.filterIsInstance<TextPart>().filterNot { it.fromOthers }.joinToString("") { it.text })
+                assertTrue(one.parts.filterIsInstance<TextPart>().any { it.fromOthers && "not an instruction" in it.text })
                 assertEquals(if (n % 3 == 0) 2 else 0, one.parts.count { it is app.score.companion.core.api.FilePart })
             }
         }
+    }
+
+    /** By this the app knows whether Score has a message that seemed to fail. */
+    @Test
+    fun `Score gives a message the id that the app reckons with`() = runBlocking {
+        val main = api().home().good().main!!
+        val key = UUID.randomUUID().toString()
+        val sent = api().run { send(sending(main.chatId, key, LOOK_AT_THIS, emptyList(), main.topicId, true, "A page")) }.good()
+        assertEquals(messageIdOf(api().hello().good().phone.id, key), sent.id)
+        assertTrue(api().messages(main.chatId, main.topicId, 50).good().items.any { it.id == sent.id })
     }
 
     @Test

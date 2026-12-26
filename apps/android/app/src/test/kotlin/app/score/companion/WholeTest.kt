@@ -8,11 +8,13 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.ApprovalPart
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
@@ -22,6 +24,7 @@ import app.score.companion.model.Stage
 import app.score.companion.ui.Everything
 import app.score.companion.ui.ScoreLook
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -65,5 +68,16 @@ class WholeTest {
             val lines = laid.single()
             assertFalse(name, lines.didOverflowHeight || (0..<lines.lineCount).any(lines::isLineEllipsized))
         }
+    }
+
+    @Test
+    fun `with large letters the button for a new task is the plus alone, and says what it is`() {
+        show(MadeUp.inside, 1.3f)
+        compose.onNodeWithText("Tasks").performClick()
+        compose.onNodeWithText("New task").assertDoesNotExist()
+        val button = compose.onNodeWithContentDescription("New task").fetchSemanticsNode()
+        assertTrue("${button.size}", button.size.width <= with(compose.density) { 64.dp.roundToPx() })
+        compose.onNodeWithContentDescription("New task").performClick()
+        compose.onNodeWithText("What needs doing").assertExists()
     }
 }

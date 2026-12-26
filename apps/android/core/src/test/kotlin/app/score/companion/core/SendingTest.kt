@@ -13,8 +13,10 @@ import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
 import app.score.companion.core.talk.Back
 import app.score.companion.core.talk.Enclosed
+import app.score.companion.core.talk.LOOK_AT_THIS
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Outbox
+import app.score.companion.core.talk.messageIdOf
 import app.score.companion.core.talk.nextOf
 import java.io.File
 import java.util.UUID
@@ -111,6 +113,35 @@ class SendingTest {
         assertEquals(listOf("made"), made())
         assertTrue(waits().isEmpty())
     }
+
+    @Test
+    fun `an older message with the same words doesn't make a held one look sent`() = runBlocking {
+        val before = listOf(
+            letter("a", LOOK_AT_THIS).copy(shared = "One page"), letter("a", LOOK_AT_THIS, encloses()).copy(shared = ""), letter("a", "ok"),
+        )
+        for (one in before) outbox.add(one)
+        assertNull(outbox.goes(api))
+        assertEquals(3, made().size)
+        val same = listOf(
+            letter("a", LOOK_AT_THIS).copy(shared = "Another page"), letter("a", LOOK_AT_THIS).copy(shared = "One page"),
+            letter("a", LOOK_AT_THIS, encloses()).copy(shared = ""), letter("a", "ok"),
+        )
+        for (one in same) {
+            outbox.add(one)
+            score.says = { if (it.method == "POST" && it.path.endsWith("/messages")) score.error(500, "internal") else null }
+            outbox.goes(api)
+            assertEquals(setOf(one.key), sending.held.value.keys)
+            assertEquals(Back.DONE, sending.takeBack(one.key, api, ::back))
+            outbox.share.value?.let { outbox.dropShare(it.id) }
+        }
+        score.says = { null }
+        outbox.goes(api)
+        assertEquals(3, made().size)
+    }
+
+    @Test
+    fun `the id of a message is made as Score makes it`() =
+        assertEquals("64ecca8e-6c1d-80e1-b71b-dacd9dfa815c", messageIdOf("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "0a1b2c3d-0000-4000-8000-000000000001"))
 
     @Test
     fun `a damaged file and a file that is too slow hold up nobody, and say why`() = runBlocking {

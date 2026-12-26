@@ -46,7 +46,7 @@ interface Phone {
     val telling: Telling get() = Silent
 
     /** Whether this file is this very app, with that build number and signed by whoever signed this one. Where nobody can say it, it isn't. */
-    fun isOwnApp(file: ByteArray, build: Int): Boolean = false
+    fun looksAt(file: ByteArray, build: Int): Looked = Looked.Strange
 
     /** The link and the keys. What waits to be sent goes by `outbox.forget()`. */
     fun forget()

@@ -23,7 +23,7 @@ import app.score.companion.core.told.LedgerStore
 import app.score.companion.keys.Finger
 import app.score.companion.keys.KeystoreSealer
 import app.score.companion.keys.PhoneKeys
-import app.score.companion.keys.isOwnApp
+import app.score.companion.keys.looksAt
 import app.score.companion.model.Phone
 import app.score.companion.told.PhoneTelling
 import java.io.File
@@ -95,7 +95,7 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         return keys.makeIdentity() to keys.makeApproval()?.let(::Second)
     }
 
-    override fun isOwnApp(file: ByteArray, build: Int) = app.isOwnApp(file, build)
+    override fun looksAt(file: ByteArray, build: Int) = app.looksAt(file, build)
 
     override fun forget() {
         // One that fails doesn't keep the others.

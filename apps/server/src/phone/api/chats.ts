@@ -10,7 +10,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { markStrangers, STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
+import { STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
 import {
   decodeMessageCursor,
   markRoomRead,
@@ -126,11 +126,10 @@ export const chatRoutes: Part = (app, deps) => {
         {
           // Typed on this phone, so it can ask an agent to write to them (decision 231).
           ...{ id, still, typed: {} },
-          ...(shared?.text.trim() ? { strangers: `${STRANGERS_SAID}\n\n${shared.text}` } : {}),
+          // Files alone are words of others too, and stand below this.
+          ...(shared ? { strangers: [STRANGERS_SAID, shared.text].filter((one) => one.trim()).join('\n\n') } : {}), // prettier-ignore
           also(sqlite, message, now) {
             still(sqlite)
-            // Its files alone are words of others too.
-            if (shared && message.jobId) markStrangers(sqlite, { kind: 'job', id: message.jobId })
             keep(sqlite, id, now)
           },
         },

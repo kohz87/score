@@ -1,7 +1,6 @@
 package app.score.companion.core.talk
 
 import app.score.companion.core.api.ScoreApi
-import app.score.companion.core.api.TextPart
 import app.score.companion.core.keep.Vault
 import app.score.companion.core.net.Ask
 import app.score.companion.core.net.Outgoing
@@ -178,8 +177,9 @@ class Sending internal constructor(private val outbox: Outbox, private val vault
         return sending.withLock {
             val letter = outbox.letters.value.find { it.key == key } ?: return Back.TOO_LATE
             if (_held.value[key] !is Told.Refused) return Back.TOO_LATE
-            val page = (api?.messages(letter.chatId, letter.topicId, LOOKED_AT) as? Told.Good)?.value ?: return Back.UNKNOWN
-            if (page.items.any { it.agentId == null && it.parts.any { part -> part is TextPart && part.text == letter.text } }) return Back.TOO_LATE
+            val phoneId = (api?.hello() as? Told.Good)?.value?.phone?.id ?: return Back.UNKNOWN
+            val page = (api.messages(letter.chatId, letter.topicId, LOOKED_AT) as? Told.Good)?.value ?: return Back.UNKNOWN
+            if (page.items.any { it.id == messageIdOf(phoneId, key) }) return Back.TOO_LATE
             if (page.before != null && page.items.last().written.toEpochMilli() > letter.at) return Back.UNKNOWN
             (if (outbox.takeBack(key, true, into) == null) Back.TOO_LATE else Back.DONE).also { forget(key) }
         }

@@ -24,6 +24,7 @@ import app.score.companion.ui.fileNameOf
 class Pickers(private val activity: ComponentActivity, private val model: AppModel) {
     private var chat: ChatKey? = null
     private var file: FileAt? = null
+    private var app: Newest? = null
 
     private val photos = activity.registerForActivityResult(PickMultipleVisualMedia(MOST_FILES)) { got(it) { n, uri -> activity.contentResolver.photo(uri, n + 1) } }
     private val files = activity.registerForActivityResult(OpenMultipleDocuments()) { got(it) { _, uri -> activity.contentResolver.file(uri) } }
@@ -33,7 +34,8 @@ class Pickers(private val activity: ComponentActivity, private val model: AppMod
     }
 
     private val saveApp = activity.registerForActivityResult(CreateDocument("application/vnd.android.package-archive")) { uri ->
-        if (uri != null) model.updating.save { activity.contentResolver.openOutputStream(uri) }
+        val newest = app.also { app = null }
+        if (uri != null) model.updating.save(newest) { activity.contentResolver.openOutputStream(uri) }
     }
 
     fun photos(key: ChatKey) {
@@ -52,7 +54,10 @@ class Pickers(private val activity: ComponentActivity, private val model: AppMod
         saved.open(nameOf(from.name))
     }
 
-    fun save(newest: Newest) = saveApp.open(fileNameOf(newest))
+    fun save(newest: Newest) {
+        app = newest
+        saveApp.open(fileNameOf(newest))
+    }
 
     private fun got(all: List<Uri>, picked: (Int, Uri) -> Picked) {
         val key = chat.also { chat = null }

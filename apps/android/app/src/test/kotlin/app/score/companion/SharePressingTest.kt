@@ -203,10 +203,15 @@ class SharePressingTest {
         press("Get it from Score")
         compose.runOnIdle { inside = inside.copy(getting = Getting.Coming) }
         compose.onNodeWithText("Get it from Score").assertIsNotEnabled()
-        compose.runOnIdle { inside = inside.copy(getting = Getting.Ready) }
+        compose.runOnIdle { inside = inside.copy(getting = Getting.Ready(ByteArray(1))) }
         press("Save it on the phone")
         compose.runOnIdle { inside = inside.copy(getting = Getting.Saved) }
         compose.onNode(hasText("“Score-0.2.0.apk”", substring = true)).assertExists()
+        assertEquals(listOf("get 9", "save app 9"), said.takeLast(2))
+        press("Get it again")
+        compose.runOnIdle { inside = inside.copy(getting = Getting.Not("No room.", ByteArray(1))) }
+        stands("No room.")
+        press("Save it on the phone")
         assertEquals(listOf("get 9", "save app 9"), said.takeLast(2))
     }
 

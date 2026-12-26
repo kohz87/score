@@ -27,6 +27,7 @@ import app.score.companion.model.AppModel
 import app.score.companion.model.CameFor
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Doors
+import app.score.companion.model.Looked
 import app.score.companion.model.Phone
 import app.score.companion.model.Reading
 import app.score.companion.model.TellState
@@ -90,8 +91,8 @@ abstract class MadeUpLive {
         var asks: suspend () -> Signed? = { null }
         override suspend fun approve(title: String, bytes: ByteArray): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes }
         override val telling = MadeUpTelling()
-        var isOwn: (ByteArray, Int) -> Boolean = { _, _ -> false }
-        override fun isOwnApp(file: ByteArray, build: Int) = isOwn(file, build)
+        var looks: (ByteArray, Int) -> Looked = { _, _ -> Looked.Strange }
+        override fun looksAt(file: ByteArray, build: Int) = looks(file, build)
         override fun forget() { record = null }
     }
 

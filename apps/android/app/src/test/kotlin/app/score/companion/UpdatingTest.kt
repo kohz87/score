@@ -1,19 +1,23 @@
 package app.score.companion
 
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager.GET_SIGNATURES
+import android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
 import android.content.pm.Signature
 import android.content.pm.SigningInfo
 import app.score.companion.core.AppBuild
 import app.score.companion.core.net.Attempt
-import app.score.companion.keys.isNext
-import app.score.companion.keys.isOwnApp
+import app.score.companion.keys.lookedAt
+import app.score.companion.keys.looksAt
 import app.score.companion.model.Getting
+import app.score.companion.model.Looked
 import app.score.companion.model.Stage
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -42,7 +46,7 @@ class UpdatingTest : MadeUpLive() {
     @Test
     fun `it is shown when it is newer, comes at a press, and is saved whole`() = test {
         says = { if (it.path.endsWith("/hello")) hello() else if (it.path.endsWith("/update")) gives(file) else null }
-        phone.isOwn = { bytes, build -> bytes.contentEquals(file) && build == next }
+        phone.looks = { bytes, build -> if (bytes.contentEquals(file) && build == next) Looked.Own else Looked.Strange }
         val model = start()
         val newest = checkNotNull(model.inside.value.newest)
         asksOf(60_000)
@@ -52,12 +56,12 @@ class UpdatingTest : MadeUpLive() {
         model.updating.get(newest)
         runCurrent()
         assertEquals(1, asked.count { it.second.endsWith("/update") })
-        assertEquals(Getting.Ready, model.inside.value.getting)
-        model.updating.save { throw IOException("full") }
+        assertTrue(model.inside.value.getting is Getting.Ready)
+        model.updating.save(newest) { throw IOException("full") }
         runCurrent()
         assertTrue(model.inside.value.getting is Getting.Not)
         val to = ByteArrayOutputStream()
-        model.updating.save { to }
+        model.updating.save(newest) { to }
         runCurrent()
         assertEquals(Getting.Saved, model.inside.value.getting)
         assertArrayEquals(file, to.toByteArray())
@@ -67,7 +71,7 @@ class UpdatingTest : MadeUpLive() {
     fun `another file, and one that isn't this app's, are thrown away and can't be saved`() = test {
         var bytes = file.copyOf().also { it[9] = 1 }
         says = { if (it.path.endsWith("/hello")) hello() else if (it.path.endsWith("/update")) gives(bytes) else null }
-        phone.isOwn = { _, _ -> true }
+        phone.looks = { _, _ -> Looked.Own }
         val model = start()
         val newest = checkNotNull(model.inside.value.newest)
         fun refused() {
@@ -75,13 +79,13 @@ class UpdatingTest : MadeUpLive() {
             clock.scheduler.runCurrent()
             assertTrue(model.inside.value.getting is Getting.Not)
             var opened = 0
-            model.updating.save { opened += 1; ByteArrayOutputStream() }
+            model.updating.save(newest) { opened += 1; ByteArrayOutputStream() }
             clock.scheduler.runCurrent()
             assertEquals(0, opened)
         }
         refused()
         bytes = file
-        phone.isOwn = { _, _ -> false }
+        phone.looks = { _, _ -> Looked.Strange }
         refused()
     }
 
@@ -94,12 +98,12 @@ class UpdatingTest : MadeUpLive() {
     @Test
     fun `an app that is too old still finds the newer one`() = test {
         says = { if (it.path.endsWith("/hello")) hello(update = "\"This app is too old for your Score. Update the app, then try again.\"") else if (it.path.endsWith("/update")) gives(file) else Attempt.Answer(426, true, """{"error":{"code":"too_old","message":"x"}}""") }
-        phone.isOwn = { _, _ -> true }
+        phone.looks = { _, _ -> Looked.Own }
         val model = start()
         assertTrue(model.stage.value is Stage.TooOld)
         model.updating.get(checkNotNull(model.inside.value.newest))
         runCurrent()
-        assertEquals(Getting.Ready, model.inside.value.getting)
+        assertTrue(model.inside.value.getting is Getting.Ready)
     }
 
     @Test
@@ -140,20 +144,135 @@ class UpdatingTest : MadeUpLive() {
     @Test
     fun `only this app, with the number that Score said, a higher one, and signed by the same`() {
         val own = app("app.score.companion", 1, "aa")
-        assertTrue(isNext(own, app("app.score.companion", 2, "aa"), 2))
+        assertEquals(Looked.Own, lookedAt(own, app("app.score.companion", 2, "aa"), 2))
         for ((why, other) in mapOf(
-            "another name" to app("app.score.companian", 2, "aa"), "another number" to app("app.score.companion", 3, "aa"),
-            "another key" to app("app.score.companion", 2, "bb"), "one more key" to app("app.score.companion", 2, "aa", "bb"), "no key" to app("app.score.companion", 2),
+            "another name" to app("app.score.companian", 2, "aa"), "another key" to app("app.score.companion", 2, "bb"),
+            "one more key" to app("app.score.companion", 2, "aa", "bb"), "no key" to app("app.score.companion", 2),
             "nothing said of keys" to app("app.score.companion", 2, "aa").apply { signingInfo = null },
-        )) assertFalse(why, isNext(own, other, 2))
-        assertFalse("the same number", isNext(own, app("app.score.companion", 1, "aa"), 1))
-        assertFalse("no key on either", isNext(app("app.score.companion", 1), app("app.score.companion", 2), 2))
+            // Whose it is counts before its number.
+            "another key and number" to app("app.score.companion", 3, "bb"),
+        )) assertEquals(why, Looked.Strange, lookedAt(own, other, 2))
+        assertEquals("another number", Looked.Numbered(3), lookedAt(own, app("app.score.companion", 3, "aa"), 2))
+        assertEquals("the same number", Looked.Numbered(1), lookedAt(own, app("app.score.companion", 1, "aa"), 1))
+        assertEquals("no key on either", Looked.Strange, lookedAt(app("app.score.companion", 1), app("app.score.companion", 2), 2))
+        // Of several all, whatever their order.
+        val both = app("app.score.companion", 1, "aa", "bb")
+        assertEquals(Looked.Own, lookedAt(both, app("app.score.companion", 2, "bb", "aa"), 2))
+        for (some in listOf(arrayOf("aa"), arrayOf("aa", "cc"))) assertEquals(Looked.Strange, lookedAt(both, app("app.score.companion", 2, *some), 2))
+    }
+
+    /** What `getPackageArchiveInfo` of each Android needs before it looks for the signer (AOSP; 17 read in its own code, 16 unknown and taken for the worst). */
+    @Suppress("DEPRECATION")
+    private val asks: Map<Int, (Int) -> Boolean> = run {
+        val old = { flags: Int -> flags and GET_SIGNATURES != 0 }
+        val either = { flags: Int -> flags and (GET_SIGNATURES or GET_SIGNING_CERTIFICATES) != 0 }
+        mapOf(29 to old, 30 to either, 31 to either, 32 to either, 33 to old, 34 to either, 35 to either, 36 to old, 37 to either)
+    }
+
+    @Test
+    fun `on every Android that the app runs on, a newer app of the same hands is known, and one of others isn't`() {
+        val context = RuntimeEnvironment.getApplication()
+        val name = context.packageName
+        val own = checkNotNull(shadowOf(context.packageManager).getInternalMutablePackageInfo(name))
+        own.signingInfo = app(name, 1, "aa").signingInfo
+        own.longVersionCode = 1
+        assertEquals((context.applicationInfo.minSdkVersion.takeIf { it > 1 } ?: 29)..37, asks.keys.min()..asks.keys.max())
+        for ((android, looks) in asks) for ((signer, want) in listOf("aa" to Looked.Own, "bb" to Looked.Strange)) {
+            val said = context.looksAt(file, 2) { path, flags ->
+                assertArrayEquals(file, File(path).readBytes())
+                // It says who signed only when it looked, and in the new place only when that was asked for.
+                app(name, 2, signer).apply { if (!looks(flags) || flags and GET_SIGNING_CERTIFICATES == 0) signingInfo = null }
+            }
+            assertEquals("Android with API $android, signed by $signer", want, said)
+        }
     }
 
     @Test
     fun `what Android can't read is none, and nothing of it stays on the disk`() {
         val context = RuntimeEnvironment.getApplication()
-        assertFalse(context.isOwnApp(file, next))
+        assertEquals(Looked.Strange, context.looksAt(file, next))
         assertTrue(context.noBackupFilesDir.walk().none(File::isFile))
+    }
+
+    @Test
+    fun `when Score has another app meanwhile, that one begins anew and is never saved under the other's name`() = test {
+        var build = next
+        says = { if (it.path.endsWith("/hello")) hello(build) else if (it.path.endsWith("/update")) gives(file) else null }
+        phone.looks = { _, _ -> Looked.Own }
+        val model = start()
+        fun newest() = checkNotNull(model.inside.value.newest)
+        fun reads() { model.leftScreen(); clock.scheduler.advanceTimeBy(20_000); model.cameToScreen(); clock.scheduler.runCurrent() }
+        val first = newest()
+        model.updating.get(first)
+        runCurrent()
+        // The same again changes nothing.
+        reads()
+        assertTrue(model.inside.value.getting is Getting.Ready)
+        build += 1
+        reads()
+        assertEquals(build to null, newest().build to model.inside.value.getting)
+        // Android's picker was open for the first one.
+        var opened = 0
+        model.updating.save(first) { opened += 1; ByteArrayOutputStream() }
+        runCurrent()
+        assertTrue(opened == 0 && model.inside.value.getting is Getting.Not)
+        model.updating.get(newest())
+        runCurrent()
+        val to = ByteArrayOutputStream()
+        model.updating.save(newest()) { to }
+        runCurrent()
+        assertEquals(Getting.Saved to file.size, model.inside.value.getting to to.size())
+        // Once saved it can be got again, and so can the one after it.
+        model.updating.get(newest())
+        runCurrent()
+        assertTrue(model.inside.value.getting is Getting.Ready)
+        build += 1
+        reads()
+        assertNull(model.inside.value.getting)
+    }
+
+    @Test
+    fun `one that is still on its way when Score has another says nothing of that one, and doesn't hold it up`() = test {
+        var build = next
+        val waits = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var updates = 0
+        says = {
+            if (it.path.endsWith("/hello")) hello(build)
+            else if (it.path.endsWith("/update")) { if (++updates == 1) waits.await(); gives(file) } else null
+        }
+        phone.looks = { _, _ -> Looked.Own }
+        val model = start()
+        val first = checkNotNull(model.inside.value.newest)
+        model.updating.get(first)
+        runCurrent()
+        assertEquals(Getting.Coming, model.inside.value.getting)
+        build += 1
+        model.leftScreen()
+        advanceTimeBy(20_000)
+        model.cameToScreen()
+        runCurrent()
+        assertNull(model.inside.value.getting)
+        // A press that was meant for the first.
+        model.updating.get(first)
+        runCurrent()
+        assertEquals(1 to null, updates to model.inside.value.getting)
+        model.updating.get(checkNotNull(model.inside.value.newest))
+        runCurrent()
+        assertTrue(updates == 2 && model.inside.value.getting is Getting.Ready)
+        waits.complete(Unit)
+        runCurrent()
+        assertTrue(model.inside.value.getting is Getting.Ready)
+    }
+
+    @Test
+    fun `a wrong number in the file's name is called that, and not a stranger's app`() = test {
+        says = { if (it.path.endsWith("/hello")) hello() else if (it.path.endsWith("/update")) gives(file) else null }
+        phone.looks = { _, _ -> Looked.Numbered(7) }
+        val model = start()
+        model.updating.get(checkNotNull(model.inside.value.newest))
+        runCurrent()
+        val said = (model.inside.value.getting as Getting.Not).sentence
+        assertTrue(said, "number $next in its name" in said && "has number 7" in said && "score-0.2.0-7.apk" in said && "whoever made" !in said)
+        assertNull(model.inside.value.getting?.file)
     }
 }

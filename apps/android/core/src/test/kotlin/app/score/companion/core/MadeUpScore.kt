@@ -5,6 +5,7 @@ import app.score.companion.core.net.Attempt
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Road
 import app.score.companion.core.net.Why
+import app.score.companion.core.talk.messageIdOf
 import java.time.Instant
 import java.util.UUID
 import kotlin.random.Random
@@ -20,7 +21,7 @@ class Died : Error()
 
 /** What Score does by docs/APP-API.md: a key makes one message, and a key with another body is refused. `random`: what breaks on the way. */
 class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Road {
-    class Made(val chat: String, val text: String, val files: List<String>, val at: Long, val shared: String? = null)
+    class Made(val id: String, val chat: String, val text: String, val files: List<String>, val at: Long, val shared: String? = null)
 
     val made = mutableListOf<Made>()
     val files = mutableMapOf<String, ByteArray>()
@@ -44,6 +45,7 @@ class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Ro
         ask.mayHaveArrived = true
         (says(ask) ?: breaks(true))?.let { return it }
         val answer = when {
+            ask.path.endsWith("/hello") -> """{"api":1,"phone":{"id":"$PHONE","name":"x","approves":true}}"""
             ask.method == "GET" -> messages(ask.path.split('/')[4])
             ask.path.endsWith("/files") -> {
                 val id = UUID.randomUUID().toString()
@@ -59,8 +61,8 @@ class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Ro
                 val brought = body["files"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
                 if (before == null && brought.any { it !in files }) return error(400, "bad_request")
                 if (before == null) {
-                    keys[key] = ask.json to "m${made.size}"
-                    made += Made(ask.path.split('/')[4], body["text"]!!.jsonPrimitive.content, brought, now(), body["shared"]?.jsonObject?.get("text")?.jsonPrimitive?.content)
+                    keys[key] = ask.json to messageIdOf(PHONE, key)
+                    made += Made(messageIdOf(PHONE, key), ask.path.split('/')[4], body["text"]!!.jsonPrimitive.content, brought, now(), body["shared"]?.jsonObject?.get("text")?.jsonPrimitive?.content)
                 }
                 """{"id":"${keys.getValue(key).second}","again":${before != null}}"""
             }
@@ -69,13 +71,15 @@ class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Ro
     }
 
     private fun messages(chat: String): String {
-        val all = made.withIndex().filter { it.value.chat == chat }.reversed().take(50)
-        val items = all.joinToString(",") { (n, one) ->
-            """{"id":"m$n","agentId":null,"at":"${Instant.ofEpochMilli(one.at)}","writing":false,"parts":[{"kind":"text","text":${JsonPrimitive(one.text)}}]}"""
+        val all = made.filter { it.chat == chat }.reversed().take(50)
+        val items = all.joinToString(",") { one ->
+            """{"id":"${one.id}","agentId":null,"at":"${Instant.ofEpochMilli(one.at)}","writing":false,"parts":[{"kind":"text","text":${JsonPrimitive(one.text)}}]}"""
         }
         return """{"items":[$items],"before":null,"asOfSeq":1}"""
     }
 
     fun error(status: Int, code: String) = Attempt.Answer(status, true, """{"error":{"code":"$code","message":"No."}}""")
     override fun close() = Unit
+
+    private companion object { const val PHONE = "5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77" }
 }

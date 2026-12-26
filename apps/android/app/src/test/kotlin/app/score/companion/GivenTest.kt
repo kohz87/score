@@ -185,6 +185,62 @@ class GivenTest {
         val first = phone.share
         assertNull(shadowOf(shares(intent, Bundle())).nextStartedActivity)
         assertEquals(first, phone.share)
+        // It may have been in the middle, and nobody else knows.
+        assertEquals("Android stopped this before Score had it. Share it again.", ShadowToast.getTextOfLatestToast())
+    }
+
+    /** Hands over an address and never the bytes, until `goes`. */
+    private fun silent(name: String, asked: CountDownLatch, goes: CountDownLatch): Intent {
+        val uri = Uri.parse("content://others/$name.txt")
+        shadowOf(app.contentResolver).registerInputStreamSupplier(uri) { asked.countDown(); goes.await(); "late".byteInputStream() }
+        return Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_STREAM, uri)
+    }
+
+    private fun toast(ofLast: ShareIn): String? {
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(61))
+        assertTrue(ofLast.isFinishing)
+        return ShadowToast.getTextOfLatestToast()
+    }
+
+    @Test
+    @Config(application = Linked::class)
+    fun `any number of shares that never answer leave Score its threads, and end after a minute with a sentence`() {
+        val phone = Kept()
+        (app as Linked).made = phone
+        val (asked, goes) = CountDownLatch(1) to CountDownLatch(1)
+        try {
+            val first = Robolectric.buildActivity(ShareIn::class.java, silent("0", asked, goes)).setup().get()
+            assertTrue(asked.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertFalse(first.isFinishing)
+            assertEquals(ShareIn.NOT_HANDED_OVER, toast(first))
+            val others = List(80) { n -> Robolectric.buildActivity(ShareIn::class.java, silent("${n + 1}", asked, goes)).setup().get() }
+            // What the rest of Score does: its store, its files, its connections.
+            val done = CountDownLatch(20)
+            repeat(20) { CoroutineScope(Dispatchers.IO).launch { done.countDown() } }
+            assertTrue(done.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            assertEquals(ShareIn.HELD_UP, toast(others.last()))
+            assertTrue(others.all { it.isFinishing })
+        } finally {
+            goes.countDown()
+        }
+        assertNull(phone.share)
+        // They let go, and the next one is taken.
+        assertEquals(MainActivity::class.java.name, shadowOf(shares(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, "After it"))).nextStartedActivity.component!!.className)
+        assertEquals("After it" to emptySet<String>(), phone.share!!.text to phone.files)
+    }
+
+    @Test
+    @Config(application = Linked::class)
+    fun `when Android ends it in the middle, the rest doesn't come after all`() {
+        val phone = Kept()
+        (app as Linked).made = phone
+        val (asked, goes) = CountDownLatch(1) to CountDownLatch(1)
+        val window = Robolectric.buildActivity(ShareIn::class.java, silent("cut", asked, goes)).setup()
+        assertTrue(asked.await(10, java.util.concurrent.TimeUnit.SECONDS))
+        window.pause().stop().destroy()
+        goes.countDown()
+        Thread.sleep(300)
+        assertEquals(null to emptySet<String>(), phone.share to phone.files)
     }
 
     class Linked : CompanionApp() {
