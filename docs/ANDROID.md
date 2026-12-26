@@ -106,7 +106,7 @@ A result is "New" until its page was open here or on the web.
 4. Score's yes takes it off the phone. A no stays visible with Score's sentence: "Try again" or "Take back". What was written after it in the same chat waits.
 
 **Chats don't wait for each other.** Files and messages go two ways side by side, and of each chat only the first goes. A message with trouble of its own (a damaged file, one that was too slow twice, an error of Score at it) says why and offers "Try again" and
-"Take back"; only its own chat waits. After an error of Score the chat is looked at before the message is taken back, for it may have been made.
+"Take back"; only its own chat waits. After an error of Score the chat is looked at before the message is taken back, for it may have been made; it is known by its id, which comes from its key (`messageIdOf`), and not by its words, which may have been said before.
 
 **What the phone can't read now** (`CantRead`), be it the link or the outbox, is not the same as nothing there. Then nothing is deleted, written over or taken in, no new key is made, the app says so and tries again. Only the person can give it up, with "Link again"
 or Unlink, and both say first what would be lost.
@@ -119,8 +119,9 @@ Another app may let this one read what it shares only for a moment. So `ShareIn`
 The person chooses the main agent, an agent, a room or a new task, and may add words. Only their press sends it. "Send" can't be pressed for 0.7 seconds after a new thing came, for another app can put one there under the finger.
 
 - **What is taken:** text and links, pictures (painted anew), PDF, Word (docx), Excel (xlsx) and text files, by their first bytes and their name. Up to ten files, 25 MB each. Words that don't fit beside a message (16 KB) go as a text file. The rest is named in one sentence. An address that is this app's own, or that is no `content:` address, isn't read.
+- **An app that doesn't answer** has a minute; then the person reads that it didn't hand the thing over. It keeps the thread that asked it, so all shares together have four of their own (`ShareIn`), and the rest of Score never waits for them. When Android stops the copying in the middle, the app says "Share it again".
 - **One thing at a time.** A new one takes the place of one that wasn't sent. It outlives the app's end and goes with Unlink; closing the sheet deletes it.
-- **Sending** is that of any message ("A message on its way"): one key, sealed, once. The other app's words travel in a field of their own, `shared`, so that agents get them as words of somebody else.
+- **Sending** is that of any message ("A message on its way"): one key, sealed, once. The other app's words travel in a field of their own, `shared`, so that agents get them as words of somebody else. With files Score says the same above them, also when there are no words: long words come as a file too.
 - **A new task** takes words only and starts nothing: it waits for the signed Start under all of its words.
 - **No chats in Android's own share list,** though Android offers it: their names would stand outside the lock.
 
@@ -128,7 +129,7 @@ The person chooses the main agent, an agent, a room or a new task, and may add w
 
 The owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
 
-At a press the app gets the file over its pinned connection, compares size and SHA-256, and then package, build number and signer with its own. Only a file that passes can be saved, where the person says by Android's picker. They open it in the phone's Files app, where Android asks, and checks the signer once more.
+At a press the app gets the file over its pinned connection, compares size and SHA-256, and then package, build number and signer with its own. **The signer:** Android is asked in the old way and in the new one, for Android 10 and 13 look at the signature only then. All that sign the file now must be those that sign the running app. A file with a wrong number in its name is refused with its right name. What came belongs to the one app that Score named; when Score has another, it is begun anew. Only a file that passes can be saved, where the person says by Android's picker. They open it in the phone's Files app, where Android asks, and checks the signer once more.
 
 **Why saved and not opened.** To open the installer itself the app would need `REQUEST_INSTALL_PACKAGES` and a provider that hands files to others. That right would let whoever takes over the app ask for any other app to be installed. Saving costs the person two presses, once in a while, and the app keeps neither. The browser can't fetch it: the door speaks only to a linked key.
 **What is left:** between saving and opening, an app with the right to all files could change the file. For an update Android then refuses it, for the signer is another.

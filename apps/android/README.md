@@ -30,6 +30,16 @@ apps/android/gradlew -p apps/android :app:assembleDebug
 The first time this fetches Gradle and the libraries, a few minutes. After that it works without the network; add `--offline` to be sure.
 The app is then at `apps/android/app/build/outputs/apk/debug/app-debug.apk`. It is large (about 18 MB) and carries a test signature: good for trying, not for keeping. How to get it onto the phone is in [HANDS-ON.md](HANDS-ON.md).
 
+**A newer app to try** what happens then: the same command with a higher number. The phone takes it only from the same computer, for the test signature is that computer's own, and never in the place of the app to keep:
+
+```bash
+apps/android/gradlew -p apps/android :app:assembleDebug -Pscore.build=3 -Pscore.version=0.2.1
+mkdir -p ~/.score/android-app
+cp apps/android/app/build/outputs/apk/debug/app-debug.apk ~/.score/android-app/score-0.2.1-3.apk
+```
+
+`~/.score` is Score's own folder; if Score was started with another `SCORE_HOME`, take that one.
+
 ## Make the app to keep
 
 Android only updates an app that has the same signature as before. So make **one** key, once, and keep it for ever: whoever has it can make
@@ -74,11 +84,11 @@ Bring Score itself up to date first: an older one doesn't take what is shared fr
      apps/android/app/build/outputs/apk/release/app-release.apk
    ```
 
-3. Copy it into the folder `android-app` in Score's own folder (`~/.score`, or where `SCORE_HOME` says), named with its version and build number:
+3. Copy it into the folder `android-app` in Score's own folder (`~/.score`, or where `SCORE_HOME` says), named with its version and its build number, which has to be the app's own (else the phone refuses it and says so):
 
    ```bash
    mkdir -p ~/.score/android-app
-   cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.1.1-2.apk
+   cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.2.1-3.apk
    ```
 
 The app then says "A newer Score app is ready" under You and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.

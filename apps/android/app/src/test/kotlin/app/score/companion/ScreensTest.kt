@@ -43,6 +43,7 @@ import app.score.companion.model.LinkStep
 import app.score.companion.model.Stage
 import app.score.companion.model.TellState
 import app.score.companion.model.linkingEnded
+import app.score.companion.model.misnamed
 import app.score.companion.ui.CALM_MS
 import app.score.companion.ui.Everything
 import app.score.companion.ui.Nav
@@ -71,7 +72,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     companion object {
         private val later = Instant.parse("2026-12-25T19:43:00Z")
         private fun inside(connection: Connection) = MadeUp.inside.copy(connection = connection)
-        private val newest = Newest(9, "0.2.0", 5_200_000, "a".repeat(64))
+        private val newest = Newest(9, "0.3.0", 5_200_000, "a".repeat(64))
         private val stages: Map<String, Pair<Stage, Inside>> = mapOf(
             "link" to (Stage.Linking(LinkStep.Ready()) to Inside()),
             "link-trouble" to (Stage.Linking(LinkStep.Ready(linkingEnded(Failure(Why.CODE_OVER)))) to Inside()),
@@ -101,7 +102,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
             "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
             "share" to { Nav() }, "share-files" to { Nav() }, "share-sent" to { Nav(sheet = SheetKind.SHARE) }, "share-waits" to { Nav(sheet = SheetKind.SHARE) },
-            "me-newer" to { Nav(Tab.YOU) }, "me-end" to { Nav(Tab.YOU) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
+            "me-newer" to { Nav(Tab.YOU) }, "me-end" to { Nav(Tab.YOU) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-ready" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-misnamed" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
         private val waits = MadeUp.inside.copy(
@@ -122,6 +123,8 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "share-waits" -> waits.copy(sharedTo = SharedTo("k", ShareTo("c-lead", "t", true), "lead"), letters = listOf(Letter("k", "c-lead", "Look at this.", 1, shared = "x")))
             "me-newer", "update" -> MadeUp.inside.copy(newest = newest)
             "bell-newer" -> MadeUp.inside.copy(newest = newest, waiting = emptyList(), home = MadeUp.inside.home!!.run { Home(main, 0, working, results) })
+            "update-ready" -> MadeUp.inside.copy(newest = newest, getting = Getting.Ready(ByteArray(1)))
+            "update-misnamed" -> MadeUp.inside.copy(newest = newest, getting = Getting.Not(misnamed(newest, 7)))
             "update-saved" -> MadeUp.inside.copy(newest = newest, getting = Getting.Saved)
             "room-waits" -> waits
             "unlink", "link-again" -> waits

@@ -13,10 +13,10 @@ Settings; and Score's security password. If the computer has a firewall, it must
 
 ## Put the app on the phone
 
-The file is `apps/android/app/build/outputs/apk/debug/app-debug.apk`, in the folder that Score was built in. Take one of the two ways, and no mail, chat or cloud.
+The file is `score-trial.apk` as in [HANDS-ON.md](HANDS-ON.md), or, if you build it yourself (README), `apps/android/app/build/outputs/apk/debug/app-debug.apk` in the folder that Score was built in. Take one of the two ways, and no mail, chat or cloud.
 
 **1a. By USB cable.** Connect the phone. Pull down from the top of its screen, press the message about USB and choose **File transfer**. The phone is now in the computer's file
-manager: copy the file into its folder **Download**. On the phone open the app **Files**, then **Downloads**, and press `app-debug.apk`.
+manager: copy the file into its folder **Download**. On the phone open the app **Files**, then **Downloads**, and press it.
 
 **1b. From Score, at home.** Only if you already use Score in the phone's browser. On the computer copy the file into the folder of one of your projects or agents. In the phone's browser
 open Score, **More**, then **Code**; press the name of the folder at the top and choose yours, press the file, then **Download**. Open it from the browser's downloads. Delete the copy afterwards.
@@ -130,17 +130,17 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 65. Send one to an agent and one to a room. *You see in Score:* your word on top, and the shared text below it as words of somebody else.
 66. Share while the app is locked, and also just after a restart of the phone. *You see:* nothing of Score's chats before the unlock.
 67. Share a video, an app (APK) or a ZIP file. *You see:* Score isn't in Android's list, or a sentence that says it doesn't take that. Share twelve pictures. *You see:* ten, and a sentence about the others.
-68. Share a large file from a cloud app that has to fetch it first. *You see:* a turning wheel, then the file; or after a minute, that nothing was taken.
+68. Share a large file from a cloud app that has to fetch it first. *You see:* a turning wheel, then the file; or after a minute, that the other app didn't hand it over.
 69. Share something, don't send it, share another thing. *You see:* only the second; "Send" rests for a moment.
 70. Network off, share a page, send it. *You see:* "On its way to …". Swipe the app away, network on, open it. *You see in Score:* it is there once.
 71. Share a text, **New task**, **Go on to the task**. *You see:* its words marked as those of another app, and no time to choose. Create it: it waits for your Start under all of its words.
 
 ## A newer app **(phone only)**
 
-72. Raise `score.build` to 2 and `score.version` to 0.1.1 in `gradle.properties`, make the trial app again on the same computer, and copy it to `android-app/score-0.1.1-2.apk` in Score's folder. Open the app anew. *You see:* one line under You, and one behind the bell that is gone the next time. The bell's number doesn't count it.
+72. Put the newer trial app into Score's folder as in step 32 of HANDS-ON.md, or make one yourself (README, "A newer app to try"). Open the app anew. *You see:* one line under You, and one behind the bell that is gone the next time. The bell's number doesn't count it.
 73. Get it, save it, open it in Files. *You see:* Android's question, then the new version under You; the link, drafts and settings are still there.
-74. Put in its place the same app signed by another key (made on another computer), as build 3. *You see:* the app says that it isn't from whoever made it, and offers nothing to save.
-75. Take the files away again and put `gradle.properties` back.
+74. Put beside it one signed by another key (made on another computer), with a still higher number. *You see:* the app says that it isn't from whoever made it, and offers nothing to save. Do the same on a phone with Android 10 or 13, if you have one: there Android reads signatures in its own way.
+75. Give a file a number in its name that isn't its own. *You see:* the app says which number it has. Take the files away again.
 76. Open **Licences** and read three of them. Turn the phone. *You see:* the page scrolls without stuttering.
 
 ## Two phones, two places

@@ -232,6 +232,47 @@ class UpdatingTest : MadeUpLive() {
     }
 
     @Test
+    fun `whatever Score has next and whenever, what is saved is the app whose name was shown`() = repeat(80) { round ->
+        val random = kotlin.random.Random(20261226L + round)
+        test {
+            var build = next
+            fun fileOf(build: Int) = ByteArray(500) { (it * build).toByte() }
+            says = { ask ->
+                val now = build
+                when {
+                    ask.path.endsWith("/hello") -> ok("""{"api":1,"update":null,"phone":{"id":"$id","name":"x","approves":true},"seq":$seq,"epoch":"e","newest":{"build":$now,"version":"0.2.$now","size":500,"sha256":"${sha(fileOf(now))}"}}""")
+                    ask.path.endsWith("/update") -> { kotlinx.coroutines.delay(random.nextLong(3_000)); gives(fileOf(now)) }
+                    else -> null
+                }
+            }
+            phone.looks = { bytes, said -> if (bytes.contentEquals(fileOf(said))) Looked.Own else Looked.Strange }
+            val model = start()
+            // What the person saw when they pressed: the screen may be behind.
+            var shown = checkNotNull(model.inside.value.newest)
+            var saved = 0
+            repeat(30) {
+                when (random.nextInt(5)) {
+                    0 -> build = next + random.nextInt(3)
+                    1 -> { model.leftScreen(); advanceTimeBy(11_000); model.cameToScreen() }
+                    2 -> shown = checkNotNull(model.inside.value.newest)
+                    3 -> model.updating.get(shown)
+                    else -> {
+                        val (name, to) = shown to ByteArrayOutputStream()
+                        model.updating.save(name) { to }
+                        runCurrent()
+                        if (to.size() > 0) { saved += 1; assertArrayEquals("Round $round", fileOf(name.build), to.toByteArray()) }
+                    }
+                }
+                advanceTimeBy(random.nextLong(2_500))
+                runCurrent()
+            }
+            all += saved
+        }
+        if (round == 79) assertTrue("$all", all > 40)
+    }
+    private var all = 0
+
+    @Test
     fun `one that is still on its way when Score has another says nothing of that one, and doesn't hold it up`() = test {
         var build = next
         val waits = kotlinx.coroutines.CompletableDeferred<Unit>()

@@ -9,8 +9,12 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-1. Connect the phone by USB, choose **File transfer** on it, and copy `apps/android/app/build/outputs/apk/debug/app-debug.apk` from Score's folder into the phone's **Download**.
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**. *An app named Score is there.* **(phone)**
+The app lies ready on the computer with Score: `/home/raven/oaktree/Scratch/Score-app/score-trial.apk`, version 0.2.0. Nothing has to be built.
+
+1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp raven@ADDRESS:/home/raven/oaktree/Scratch/Score-app/score-trial.apk .` (ADDRESS: what you use for `ssh` to the computer with Score).
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You it says version 0.2.0.* **(phone)**
+
+Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You before step 3, so that it is linked anew and approving takes your PIN too.
 
 ## Link
 
@@ -60,16 +64,25 @@ and while you link, one more port that changes each time.
 
 ## Look and read
 
-28. Switch the phone to dark, then to its largest letters, and go through Home, Chats, Tasks and You. *All can be read, nothing covers anything.* **(phone)**
+28. Switch the phone to dark, then to its largest letters, and go through Home, Chats, Tasks and You. *All can be read. Only the round + of Tasks lies over the board, and the last card can be scrolled out from under it.* **(phone)**
 29. Turn the phone on its side and back while you write. *Your words stay.* **(phone)**
 30. If there is a microphone in the box: press it and speak. *Your words stand in the box, and nothing is sent.* **(phone)**
 31. Only if Score can be reached from outside: Wi-Fi off, mobile data on. *You see: "Away from home", and the same chats.* **(phone)**
 
 ## A newer app
 
-32. Ask your builder for a newer app in Score's folder `android-app` (README, "Bring a newer app to the phone"). Close the app and open it. *"A newer Score app is ready" stands under You and behind the bell.*
+A second app lies ready for this, version 0.2.1. It differs from the first only in its number.
+
+32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You and behind the bell.*
+
+    ```bash
+    SCORE_FOLDER=~/.score
+    mkdir -p "$SCORE_FOLDER/android-app"
+    cp /home/raven/oaktree/Scratch/Score-plan-2026-12-21/P0/android-a5-newer.apk "$SCORE_FOLDER/android-app/score-0.2.1-3.apk"
+    ```
+
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
-34. Open it in Files. *Android asks whether to update Score. After that you are still linked.* **(phone)**
+34. Open `Score-0.2.1.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You it says version 0.2.1.* **(phone)**
 35. Under **You** press **Licences**, and one of the names. *Its licence stands there.*
 
 ## The end

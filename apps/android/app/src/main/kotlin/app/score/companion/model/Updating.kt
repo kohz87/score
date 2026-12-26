@@ -38,7 +38,7 @@ fun Inside.withNewest(said: Newest?): Inside = said?.takeIf(Newest::isNewer).let
 private const val ANOTHER = "What came isn’t the app that Score spoke of, so it was thrown away. Try again in a moment."
 private const val STRANGE = "This file isn’t from whoever made this app, so it was thrown away. Don’t install it from anywhere else either; look at the file in Score’s folder."
 private const val GONE = "This app isn’t here any more. Please get it again."
-private fun misnamed(newest: Newest, build: Long) =
+internal fun misnamed(newest: Newest, build: Long) =
     "The file in Score’s folder says number ${newest.build} in its name, but the app in it has number $build. It was thrown away. Give the file its right name: score-${newest.version}-$build.apk."
 
 /**

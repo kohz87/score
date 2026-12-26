@@ -116,11 +116,17 @@ class ShareWithScoreTest {
     /** By this the app knows whether Score has a message that seemed to fail. */
     @Test
     fun `Score gives a message the id that the app reckons with`() = runBlocking {
-        val main = api().home().good().main!!
-        val key = UUID.randomUUID().toString()
-        val sent = api().run { send(sending(main.chatId, key, LOOK_AT_THIS, emptyList(), main.topicId, true, "A page")) }.good()
-        assertEquals(messageIdOf(api().hello().good().phone.id, key), sent.id)
-        assertTrue(api().messages(main.chatId, main.topicId, 50).good().items.any { it.id == sent.id })
+        // Not the chat that the first test counts.
+        val worker = score.tell("worker").jsonObject["id"]!!.jsonPrimitive.content
+        val chatId = api().chats().good().items.first { it.agentId == worker }.id
+        val phoneId = api().hello().good().phone.id
+        val random = Random(20261227)
+        repeat(20) {
+            val key = if (it == 0) UUID.randomUUID().toString() else String(CharArray(16 + random.nextInt(49)) { "azAZ09-_"[random.nextInt(8)] })
+            val sent = api().run { send(sending(chatId, key, LOOK_AT_THIS, emptyList(), null, false, "A page")) }.good()
+            assertEquals(messageIdOf(phoneId, key), sent.id)
+            assertTrue(api().messages(chatId, null, 50).good().items.any { one -> one.id == sent.id })
+        }
     }
 
     @Test

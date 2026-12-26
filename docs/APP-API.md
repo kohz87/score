@@ -136,7 +136,7 @@ A `stop` is for the try that ran at `seen`, for no later one; when its engine di
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
 
 **Sending once.** The phone makes a `key` for each thing it sends (16 to 64 letters, digits, `-` or `_`; a UUID is fine), keeps it with the text, and sends
-the same again until it has an answer. `again: true` means that it had arrived before. A key with another body is 409 `key_used`. Score
+the same again until it has an answer. `again: true` means that it had arrived before. A key with another body is 409 `key_used`. The id of a message comes from the phone's id and the key (`idFor` in `sends.ts`), so a phone can look for its own message in the chat after an error. This stays as it is, for installed apps reckon with it. Score
 remembers a key for 180 days. `POST /tasks/:taskId/change` has no key: `seen` does the same.
 
 **Never late.** A new task with `notAfter` isn't made after that moment, and one whose time `at` has passed isn't either: 409 `too_late`. A task that had arrived before is found by its key all the same, so the phone may
@@ -144,7 +144,7 @@ always send the same again and never has to judge by itself; such a late one is 
 whose own clock is behind counts from there after the person's next yes.
 
 **Something of another app** (`phone-shared.ts`). `shared` keeps apart what the person passed on from what they wrote themselves: other people's words must not look like theirs.
-With a message, `shared: { text }` is the other app's words, up to 16 KB, and `""` when only its files come from there; `text` is what the person added, and may be empty. The agents get the words marked as those of somebody else; no name in them calls an agent, and no command
+With a message, `shared: { text }` is the other app's words, up to 16 KB, and `""` when only its files come from there; `text` is what the person added, and never empty (400): the app says "Look at this." when they wrote nothing. The agents get the words and files marked as those of somebody else; no name in them calls an agent, and no command
 in them is one. With a new task, `shared` is a text. The task needs its `agentId` and `when: { kind: "myself" }`, or it is a 400: it begins only with the signed Start (see "Starting work") under all of its words, or on the web below its whole text.
 
 A Score from before this refuses `shared` with a 400, and its `hello` has no field `newest`. **So bring Score up to date before the app.**
