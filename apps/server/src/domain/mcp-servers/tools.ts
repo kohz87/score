@@ -81,7 +81,8 @@ export function usableTools(listed: readonly unknown[], secret: string | null): 
 
 /**
  * Stores what the server lists now. A tool that changed asks again; one the person switched off stays off, or a server could
- * switch it on by changing a word. One that isn't listed any more is marked and keeps what was said about it.
+ * switch it on by changing a word. One that isn't listed any more is marked and keeps what was said about it. Marked as changed
+ * is one that loses something the person gave it: that it ran by itself, or a question answered for good (dropped by 0158).
  */
 export function saveMcpTools(
   sqlite: DatabaseSync,
@@ -94,7 +95,10 @@ export function saveMcpTools(
      VALUES (:serverId, :name, :description, :schema, :digest, :hint, :now)
      ON CONFLICT (server_id, name) DO UPDATE SET
        level = CASE WHEN level = 'run' AND digest <> excluded.digest THEN 'ask' ELSE level END,
-       changed_at = CASE WHEN level = 'run' AND digest <> excluded.digest THEN excluded.seen_at ELSE changed_at END,
+       changed_at = CASE WHEN digest <> excluded.digest AND (level = 'run' OR (level = 'ask' AND EXISTS (
+           SELECT 1 FROM answered_questions q
+           WHERE q.server_id = mcp_server_tools.server_id AND q.tool_name = mcp_server_tools.name)))
+         THEN excluded.seen_at ELSE changed_at END,
        description = excluded.description, input_schema = excluded.input_schema, digest = excluded.digest,
        read_only_hint = excluded.read_only_hint, seen_at = excluded.seen_at, gone_at = NULL`,
   )

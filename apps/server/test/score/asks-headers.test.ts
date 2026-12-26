@@ -139,15 +139,30 @@ test('the tool changed meanwhile: nothing goes out that the person didn’t allo
 })
 
 test('no other refusal is tried again', async () => {
-  for (const [code, message] of [[-32001, 'Request timed out'], [-32602, 'Header mismatch']] as const) {
+  const stopped = 'Import stopped at row 11: CSV header mismatch (10 rows were written)'
+  for (const [code, message, status] of [
+    ...[[-32001, 'Request timed out', 400], [-32602, 'Header mismatch', 400]] as const,
+    // The older number means other things too, and then something may be done there.
+    ...[[-32001, stopped, 400], [-32001, stopped, 200], [-32001, 'Header mismatch', 200]] as const,
+  ]) {
     const w = await asksWorld({ level: 'run' })
     knowsTheWay(w)
     w.services.before = (sent) =>
-      methodOf(sent) === 'tools/call' ? mismatch(sent, code, message) : undefined
+      methodOf(sent) === 'tools/call' ? { ...mismatch(sent, code, message), status } : undefined
     await w.trash(1)
     expect(newer(w)).toHaveLength(1)
     expect(w.results.get('r:1:1')!.text).toContain(message)
+    expect(w.results.get('r:1:1')!.text).not.toContain('Nothing was changed')
   }
+}) // prettier-ignore
+
+test('431, the headers are too large: nothing was done there, and that is said', async () => {
+  const w = await asksWorld({ level: 'run' })
+  knowsTheWay(w)
+  w.services.before = (sent) => (methodOf(sent) === 'tools/call' ? { status: 431 } : undefined)
+  await w.trash(1)
+  expect(newer(w)).toHaveLength(1)
+  expect(w.results.get('r:1:1')).toMatchObject({ state: 'error', text: 'The server refused the request.' })
 }) // prettier-ignore
 
 test('a server that is called without a greeting is asked for its tools so too, and greeted when it doesn’t know that', async () => {

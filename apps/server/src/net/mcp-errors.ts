@@ -66,7 +66,9 @@ export class McpError extends Error {
 }
 
 /** With these a server refuses before it does anything. After any other the work may be done: a proxy can answer 408 late. */
-export const REFUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 405, 413, 415, 429])
+export const REFUSES: ReadonlySet<number> = new Set([
+  ...[400, 401, 403, 404, 405, 413, 415, 429, 431],
+])
 
 export function checkStatus(status: number): void {
   if (status >= 200 && status < 300) return

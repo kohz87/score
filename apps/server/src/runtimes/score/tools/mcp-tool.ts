@@ -86,6 +86,8 @@ export function createMcpTool(parts: McpToolParts): ToolRunner {
           learnWay(db, server, { asks: true }, new Date().toISOString())
       })
       let pending: Pending | undefined
+      /** The call began without asking, so it ends when that is taken back. */
+      let byItself = false
       const cleanOf = (words: string, hidden: readonly (string | null)[]) =>
         toolText(Buffer.from(withoutMcpSecrets(words, hidden)))
       const outside = (text: string, hidden: readonly (string | null)[]) =>
@@ -154,6 +156,8 @@ export function createMcpTool(parts: McpToolParts): ToolRunner {
         if (level === 'sign_in') return error(MCP_SAID.sign_in)
         if (level === 'off' || level === 'unknown' || row?.secretSealed !== server.secretSealed)
           return error(CHANGED)
+        if (byItself && level !== 'run') return error(CHANGED)
+        byItself = level === 'run'
         // With a sign-in or without: what it answers is text of others. A program on this computer reads mail and files too.
         noteStrangers(db.sqlite, { runId: allowed.runId })
         const now = () => new Date().toISOString()
@@ -165,7 +169,8 @@ export function createMcpTool(parts: McpToolParts): ToolRunner {
           listed: (tools) => {
             const { stored } = saveListed({ db, now }, server, tools, secret)
             // As before the call: the person may have changed something, and the tool may be another one.
-            const may = ['run', 'ask'].includes(mcpLevel(db.sqlite, allowed.agentId, call))
+            const level = mcpLevel(db.sqlite, allowed.agentId, call)
+            const may = level === 'run' || (level === 'ask' && !byItself)
             return stored && may ? mcpToolSchema(db.sqlite, call) : null
           },
           from: pending,

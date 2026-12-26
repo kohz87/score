@@ -18,6 +18,8 @@ Rules: decision 228, `docs/invariants/v2-runtime.md` R3-31a to s. Contract: sect
   arguments that the tool's schema marks with `x-mcp-header`. Score keeps the schema as listed, so the marks are there; a server that leaves them out
   of a greeted listing is asked again without a greeting at the next turn, once Score knows that it speaks that way, or right after it refused the
   headers. No press of a person is needed for that, but a schema that changed is another tool: one that ran by itself asks again.
+  A listing that fails without a greeting is tried with one. A 400 says that the server doesn't know the way; a 404 or 5xx may pass, so the last
+  listing stays once, and the second in a row is believed.
 - **One card.** The calls of one tool in one step go to the gate together (`tool-step.ts`, `Gate.askList`). They run one after the other in the
   model's order, also around calls of other tools, so that a server that slows down or stops isn't hit by all of them. Names come from what this
   run read from this very server (`known-items.ts`); what they don't stand for is shown as the argument it is.

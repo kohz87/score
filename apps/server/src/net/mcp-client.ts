@@ -107,33 +107,49 @@ export async function mcpChallenge(
 const listStateless = (server: Conversation): Promise<unknown[]> =>
   allTools((method, params) => server.ask(method, { ...params, _meta: STATELESS_META }))
 
-/** What a server says that doesn't know the way without a greeting. */
-const OTHER_WAY: ReadonlySet<string> = new Set([
-  ...['bad_request', 'not_found', 'says_no', 'unreadable'],
+/** After these a greeting may still help. It changes nothing about a key, a limit or a server that is slow. */
+const TRY_GREETING: ReadonlySet<string> = new Set([
+  ...['bad_request', 'not_found', 'says_no', 'unreadable', 'denied', 'unreachable'],
 ])
 
 /**
- * The tools as the server lists them, unchecked, at most 256. `stateless`: it said that it wants to be called without a
- * greeting. It is asked for its tools in the same way, as it may say there only what it wants in headers.
+ * The same of a server that said that it wants to be called without a greeting. It is asked for its tools in the same way, as
+ * it may say there only what it wants in headers. When it refuses that, it is greeted. `unsure`: it did not say that it
+ * doesn't know that way, so what it listed after a greeting may be another list than its own.
  */
+export async function listWithoutGreeting(
+  target: McpTarget,
+  signal: AbortSignal,
+  net?: PinnedDeps,
+): Promise<{ tools: unknown[]; unsure: boolean }> {
+  const newer = new Conversation(target, MCP_LIST_MS, signal, net)
+  newer.withoutGreeting(0)
+  let first: McpError
+  try {
+    return { tools: await listStateless(newer), unsure: false }
+  } catch (caught) {
+    const error = readable(caught, signal)
+    if (!(error instanceof McpError && TRY_GREETING.has(error.code))) throw error
+    first = error
+  } finally {
+    newer.end()
+  }
+  try {
+    const tools = await listMcpTools(target, signal, net)
+    // Only a 400 says it. A 404 is what an old server answers, and also what a new one does while it is being changed.
+    return { tools, unsure: first.code !== 'bad_request' }
+  } catch (error) {
+    // That it takes no greeting is no news.
+    throw error instanceof McpError && error.code === 'not_mcp' ? first : error
+  }
+}
+
+/** The tools as the server lists them after a greeting, unchecked, at most 256. */
 export async function listMcpTools(
   target: McpTarget,
   signal: AbortSignal,
   net?: PinnedDeps,
-  stateless = false,
 ): Promise<unknown[]> {
-  if (stateless) {
-    const newer = new Conversation(target, MCP_LIST_MS, signal, net)
-    newer.withoutGreeting(0)
-    try {
-      return await listStateless(newer)
-    } catch (caught) {
-      const error = readable(caught, signal)
-      if (!(error instanceof McpError && OTHER_WAY.has(error.code))) throw error
-    } finally {
-      newer.end()
-    }
-  }
   const server = new Conversation(target, MCP_LIST_MS, signal, net)
   try {
     await server.greet()

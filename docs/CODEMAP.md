@@ -1449,6 +1449,7 @@ likely to be the entry point for a change.
 - `apps/server/src/net/mcp-conversation.ts` — one talk with an MCP server: greeting, requests, what it asks back; `mcp-elicit.ts` — both ways in which a server asks the person; `mcp-budget.ts` — its time, which stands still while a person reads; `mcp-errors.ts` — how it fails, in sentences; `mcp-json.ts` — small helpers.
 - `apps/server/src/net/mcp-headers.ts` — the headers that a server of 2026-07-28 wants beside each message, made from the message; which arguments a schema wants there.
 - `apps/server/src/domain/mcp-servers/answered.ts` — the questions of connectors that a person answered for good: keep, find, list, remove.
+- `apps/server/src/domain/mcp-servers/listing.ts` — asking a server for its tools: by a test, at a turn's start; what stays when a listing fails once.
 - `apps/server/src/domain/mcp-servers/ways.ts` — which way a server asks, learned from its own words.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
 - `apps/server/src/runtimes/score/tools/server-question.ts` — a server's question as plain words and simple fields, or why it is declined; `answered-question.ts` — a question kept for good, and whether a later one is the same letter for letter (decision 228, pure); `mcp-answer.ts` — a server's result as text; `known-items.ts` — subjects and names this run read from a server; `list-card.ts` — the title and whole text of a list card.

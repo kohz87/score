@@ -236,7 +236,7 @@ test('events are found however the bytes are cut', async () => {
 
 test('after the call only a status that refuses it says that nothing was done; any other may hide a done one', async () => {
   const w = await withServer()
-  const refuses = [400, 401, 403, 404, 405, 413, 415, 429]
+  const refuses = [400, 401, 403, 404, 405, 413, 415, 429, 431]
   // Not sent again, and not called an error: the model would do the same thing a second time.
   for (let status = 300; status < 600; status += 1) {
     w.server.asked.length = 0

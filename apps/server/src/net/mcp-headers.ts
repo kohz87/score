@@ -105,8 +105,19 @@ export function mirrored(body: string, params: readonly HeaderParam[]): Record<s
 const MISMATCH = -32020
 const OLDER_MISMATCH = -32001
 
-/** The server refused a request for its headers, so it did nothing. The older number has other meanings elsewhere. */
-export const isHeaderMismatch = (said: { error: string; code?: number; status?: number }) =>
-  (said.status ?? 400) === 400 &&
-  (said.code === MISMATCH ||
-    (said.code === OLDER_MISMATCH && /header[\s_-]*mismatch/i.test(said.error)))
+/**
+ * The server refused a request for its headers, so it did nothing. The older number has other meanings elsewhere, also after
+ * some of the work: it counts only with the status of a refusal, and when its text begins with these words.
+ */
+export const isHeaderMismatch = ({
+  error,
+  code,
+  status,
+}: {
+  error: string
+  code?: number
+  status?: number
+}) =>
+  code === MISMATCH
+    ? (status ?? 400) === 400
+    : code === OLDER_MISMATCH && status === 400 && /^header[\s_-]?mismatch/i.test(error)
