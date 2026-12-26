@@ -67,7 +67,7 @@ export const taskActRoutes: Part = (app, deps) => {
     const strict = action !== 'stop'
     const look = (sqlite: DatabaseSync) => {
       const task = readTask(sqlite, taskId, clock())
-      if (!isScoreTask(taskId)) throw new HttpError(403, 'only_in_score', ON_THE_WEB.hermes)
+      if (!isScoreTask(taskId)) throw new HttpError(403, 'only_in_score', ON_THE_WEB.kept)
       // These say something and move nothing, so nothing that happened meanwhile stands against them.
       if (action === 'comment' || action === 'opened') return
       if (action === 'stop' && (readTaskRow(sqlite, taskId)?.started_at ?? '') > seen)
@@ -102,7 +102,7 @@ export const taskActRoutes: Part = (app, deps) => {
         ...(check === undefined ? [] : (['check'] as const)),
       ]
       if (wants.every((one) => edits.includes(one))) return
-      if (onlyInScore === ON_THE_WEB.hermes) throw new HttpError(403, 'only_in_score', onlyInScore)
+      if (onlyInScore === ON_THE_WEB.kept) throw new HttpError(403, 'only_in_score', onlyInScore)
       if (when && !edits.includes('when') && task.need) throw new HttpError(403, 'not_signed', SIGN)
       if (when && onlyInScore) throw new HttpError(403, 'only_in_score', onlyInScore)
       throw new HttpError(409, 'conflict', NOT_NOW)
