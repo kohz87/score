@@ -1,5 +1,6 @@
 import { join } from 'node:path'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { openSteps } from './bold-chat-helpers.ts'
 import { api, from, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
 import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
@@ -106,7 +107,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           await expect(reply).toContainText('done · 2 steps · 2 failed', { timeout: 30_000 })
           await expect(cardsOf(room)).toHaveCount(0)
           await expect(reply).not.toContainText('It was allowed.')
-          await reply.getByRole('button', { name: /2 steps/ }).click()
+          await openSteps(reply.getByRole('button', { name: /2 steps/ }))
           // The person can read why, not only that it failed.
           await reply.locator('summary', { hasText: 'settings.json' }).click()
           await expect(reply).toContainText('Score keeps this from every agent')

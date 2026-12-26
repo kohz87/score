@@ -64,6 +64,7 @@ export function BoldTeamRoom({
   const [sharing, setSharing] = useState<{ room: Room; job?: Job } | null>(null)
   const [deleting, setDeleting] = useState<Room | null>(null)
   const previousPhoneJob = useRef<string | null>(null)
+  const phoneChatShown = useRef(false)
   const phoneRoom = phone && current !== null
   const requestedPhoneJobId = params.get('job')
   const requestedPhoneJob =
@@ -87,7 +88,9 @@ export function BoldTeamRoom({
     if (!phone || !phoneJobId) return
     const frame = requestAnimationFrame(() => {
       // The chat can finish loading after the person has opened its menu or begun to write: the focus stays with them.
-      if (!isPersonBusy()) document.querySelector<HTMLElement>('[data-phone-chat-title]')?.focus()
+      if (!isPersonBusy(!phoneChatShown.current))
+        document.querySelector<HTMLElement>('[data-phone-chat-title]')?.focus()
+      phoneChatShown.current = true
     })
     return () => cancelAnimationFrame(frame)
   }, [phone, phoneJobId])

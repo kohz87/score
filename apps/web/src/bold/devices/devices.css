@@ -11,6 +11,11 @@
   line-height: 1.55;
 }
 
+/* As near to the title as on the other pages. */
+[data-ui='bold'] .bold-devices > h2 + p {
+  margin-top: calc(-1 * var(--s4));
+}
+
 [data-ui='bold'] .bold-devices .row > .grow {
   flex-basis: 260px;
   min-width: 0;
@@ -24,7 +29,7 @@
 }
 
 [data-ui='bold'] .bold-devices-address {
-  padding-top: var(--s4);
+  padding-block: var(--s4) var(--s1);
   border-top: 1px solid var(--line);
 }
 
@@ -59,6 +64,8 @@
   display: flex;
   flex-direction: column;
   gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
 }
 
 [data-ui='bold'] .bold-devices-router h4 {
@@ -71,8 +78,15 @@
   flex-direction: column;
   gap: var(--s2);
   margin: 0;
-  padding-left: 20px;
+  padding: 0;
   line-height: 1.55;
+  list-style: none;
+}
+
+/* The numbers stand on the card's line, the words beside them. */
+[data-ui='bold'] .bold-devices-router li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
 }
 
 [data-ui='bold'] .bold-devices-phones {

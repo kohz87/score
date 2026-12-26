@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { streamOf } from './bold-chat-helpers.ts'
+import { openSteps, streamOf } from './bold-chat-helpers.ts'
 import { withLock } from './locks.ts'
 import { makeWorker, openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
 
@@ -121,9 +121,7 @@ for (const width of [1440, 390])
 
 /** Unfolds the steps of the n-th reply, when they are folded. */
 async function openRun(page: Page, n: number) {
-  const head = streamOf(page).locator('.chat-step-head').nth(n)
-  await expect(head).toBeVisible({ timeout: 15_000 })
-  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await openSteps(streamOf(page).locator('.chat-step-head').nth(n))
 }
 
 test('an agent has its own switch, and without it no such tool', async ({ page }) => {

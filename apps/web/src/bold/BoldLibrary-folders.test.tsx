@@ -140,6 +140,42 @@ test('3.14.5: a folder with notes in it can be renamed and deleted from Files', 
   ).toBe(true)
 })
 
+test('while a folder goes to the Inbox the open note isn’t called gone; a note that really went is', async () => {
+  mount('Decisions/Event cursors.md')
+  await screen.findByLabelText('Contents of Decisions/Event cursors.md')
+  const answer = vi.mocked(fetch).getMockImplementation()!
+  let done = () => {}
+  const held = new Promise<void>((resolve) => (done = resolve))
+  // The notes are moved already, the rest of the work goes on.
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const response = await answer(input, init)
+    if (init?.method === 'DELETE' && String(input).includes('/folders/')) await held
+    return response
+  })
+  const gone = () => screen.queryByText(/no longer there/)
+  const refused = async () => {
+    const key = ['knowledge', 'note', 'Decisions/Event cursors.md']
+    await waitFor(() => expect(libraryState.client!.getQueryState(key)?.status).toBe('error'))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+  }
+  fireEvent.click(await screen.findByRole('button', { name: 'Folder actions for Decisions' }))
+  fireEvent.click(await screen.findByRole('menuitem', { name: /^Delete, and move its 2 notes/ }))
+  const dialog = await screen.findByRole('dialog', { name: 'Delete the folder Decisions?' })
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Delete folder, keep the notes' }))
+  await within(dialog).findByRole('button', { name: 'Deleting…' })
+  // As the server's event about each moved note does.
+  void libraryState.client!.invalidateQueries({ queryKey: ['knowledge', 'note'] })
+  await refused()
+  expect(gone()).toBeNull()
+  done()
+  expect(await screen.findByLabelText('Contents of Inbox/Event cursors.md')).toBeDefined()
+  expect(gone()).toBeNull()
+  // Somebody else deletes the open note.
+  libraryState.entries = libraryState.entries.filter(({ path }) => !path.startsWith('Inbox/'))
+  void libraryState.client!.invalidateQueries({ queryKey: ['knowledge', 'note'] })
+  await waitFor(() => expect(gone()).not.toBeNull())
+})
+
 test('3.27.1: the Knowledge page no longer lists who can read it', async () => {
   mount()
   await treeRow('Source')

@@ -11,7 +11,7 @@ export function DevicesPage() {
   const devices = useQuery(devicesQuery)
   return (
     <div className="bold-devices">
-      <h2>Devices</h2>
+      <h2 id="settings-devices">Devices</h2>
       <p className="muted">
         For the Score app on your phone. The web version never needs any of this.
       </p>

@@ -36,6 +36,24 @@ export function chatsOf(sqlite: DatabaseSync): TelegramSetting['chats'] {
     })
 }
 
+/** As many of these chats, still in their order: those with the newest message, a new chat by when it was made. */
+export function lastUsed<Chat extends { roomId: string }>(
+  sqlite: DatabaseSync,
+  chats: readonly Chat[],
+  most: number,
+): Chat[] {
+  const newest = sqlite
+    .prepare(
+      `SELECT id FROM rooms ORDER BY COALESCE(
+         (SELECT MAX(created_at) FROM messages WHERE room_id = rooms.id), created_at) DESC, id`,
+    )
+    .all()
+    .map(({ id }) => String(id))
+  const there = new Set(chats.map(({ roomId }) => roomId))
+  const kept = new Set(newest.filter((id) => there.has(id)).slice(0, most))
+  return chats.filter(({ roomId }) => kept.has(roomId))
+}
+
 /** The main agent's chat is the one Home shows, also after a new one was begun there. */
 function placeIn(sqlite: DatabaseSync, roomId: string): { roomId: string; jobId: string | null } {
   const main = mainAgent(sqlite)

@@ -12,6 +12,8 @@ const sections = [
   { id: 'notifications', label: 'Notifications', heading: 'Notifications' },
   { id: 'look', label: 'Look', heading: 'Look' },
   { id: 'security', label: 'Remote access and security', heading: 'Remote access and security' },
+  // The phones with the Score app (decision 232).
+  { id: 'devices', label: 'Devices', heading: 'Devices' },
   // RT.R3-16 added it.
   { id: 'computer', label: 'Computer', heading: 'Computer' },
   // Advanced is there only while an agent is on Hermes (advanced-config.spec.ts).

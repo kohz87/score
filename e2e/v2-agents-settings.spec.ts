@@ -79,6 +79,7 @@ for (const scheme of ['dark', 'light'] as const) {
           'notifications',
           'look',
           'security',
+          'devices',
           'advanced',
           'system',
         ]) {
@@ -92,7 +93,7 @@ for (const scheme of ['dark', 'light'] as const) {
         await open(page, '/b/settings/connections', 'Settings')
         const list = page.getByRole('navigation', { name: 'Settings' })
         const buttons = list.getByRole('button')
-        await expect(buttons).toHaveCount(9)
+        await expect(buttons).toHaveCount(10)
         await buttons.first().focus()
         for (const [index, id] of ['workspaces', 'tools', 'rules'].entries()) {
           await page.keyboard.press('Tab')

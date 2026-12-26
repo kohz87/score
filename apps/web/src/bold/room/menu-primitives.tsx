@@ -52,13 +52,16 @@ export function useMenu(
   return close
 }
 
-/** Whether the person has a menu open or is writing: something that comes late must not take the focus from them. */
-export function isPersonBusy(): boolean {
+/**
+ * Whether the person has a menu open or is writing: something that comes late must not take the focus from them.
+ * While the first chat of a page still loads, nothing but the person puts the focus in a field: an empty one counts too.
+ */
+export function isPersonBusy(firstLoad = false): boolean {
   if (document.querySelector('[role="menu"], [role="listbox"]')) return true
   const field = document.activeElement
   return (
     (field instanceof HTMLTextAreaElement || field instanceof HTMLInputElement) &&
-    field.value !== ''
+    (firstLoad || field.value !== '')
   )
 }
 

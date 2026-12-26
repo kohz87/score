@@ -16,7 +16,7 @@ import {
   type KnowledgeTagsRequest,
   KnowledgeFolderMoveResponseSchema,
 } from '@score/contract'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream } from '../../data/query-client.ts'
@@ -159,6 +159,10 @@ export function knowledgeFailure(error: unknown, action: string): string {
   return `Couldn’t ${action}. Try again.`
 }
 
+const movingKey = [...knowledgeKey, 'moving']
+/** Notes are on their way to another folder: until that is done, the open one may be gone from its old place. */
+export const useNotesMoving = () => useIsMutating({ mutationKey: movingKey }) > 0
+
 export function useKnowledgeActions() {
   const queryClient = useQueryClient()
   const refresh = () => queryClient.invalidateQueries({ queryKey: knowledgeKey })
@@ -174,6 +178,7 @@ export function useKnowledgeActions() {
         ),
     }),
     move: useMutation({
+      mutationKey: movingKey,
       mutationFn: async (req: { from: string; to: string; updateLinks: boolean }) =>
         KnowledgeMoveResponseSchema.parse(
           await apiFetch('knowledge/move', { method: 'POST', body: JSON.stringify(req) }),
@@ -199,6 +204,7 @@ export function useKnowledgeActions() {
     }),
     /** The folder goes; what was in it goes to the Inbox. */
     folderToInbox: useMutation({
+      mutationKey: movingKey,
       mutationFn: async (path: string) =>
         KnowledgeFolderToInboxResponseSchema.parse(
           await apiFetch(`knowledge/folders/${notePath(path)}?to=inbox`, { method: 'DELETE' }),
@@ -221,6 +227,7 @@ export function useKnowledgeActions() {
       onSuccess: refresh,
     }),
     moveFolder: useMutation({
+      mutationKey: movingKey,
       mutationFn: async (req: { from: string; to: string; updateLinks: boolean }) =>
         KnowledgeFolderMoveResponseSchema.parse(
           await apiFetch('knowledge/folders/move', { method: 'POST', body: JSON.stringify(req) }),

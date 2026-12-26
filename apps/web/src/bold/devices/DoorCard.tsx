@@ -148,16 +148,25 @@ function Router({ door: { port, outside, home } }: { door: Door }) {
       <h4>To reach Score away from home</h4>
       <ol>
         <li>
-          In your router, forward this one port to this computer{here}: TCP {from}
-          {from === port ? '' : ` outside to ${port} here`}. This computer needs a fixed address for
-          that, which most routers can give it (“DHCP reservation”).
+          <span aria-hidden>1.</span>
+          <span>
+            In your router, forward this one port to this computer{here}: TCP {from}
+            {from === port ? '' : ` outside to ${port} here`}. This computer needs a fixed address
+            for that, which most routers can give it (“DHCP reservation”).
+          </span>
         </li>
         <li>
-          Never forward {others.join(', ')} or any other port of Score: those are not made for the
-          open internet.
+          <span aria-hidden>2.</span>
+          <span>
+            Never forward {others.join(', ')} or any other port of Score: those are not made for the
+            open internet.
+          </span>
         </li>
         <li>
-          Type the address your home has outside under “Outside address”, before you link a phone.
+          <span aria-hidden>3.</span>
+          <span>
+            Type the address your home has outside under “Outside address”, before you link a phone.
+          </span>
         </li>
       </ol>
       <p className="small muted">

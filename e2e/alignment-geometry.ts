@@ -45,8 +45,10 @@ declare global {
 }
 
 export function installGeometry(exceptions: Exception[]) {
+  // Fields and quiet boxes are 4 to 5% darker or lighter than their card: from there on it is a ground that people see.
   const clear = (colour: string) =>
-    colour === 'transparent' || /[,/] ?0(\.0\d*)?\)$/.test(colour.replace(/^rgb\(.*/, 'solid'))
+    colour === 'transparent' ||
+    /[,/] ?0(\.0([0-3]\d*)?)?\)$/.test(colour.replace(/^rgb\(.*/, 'solid'))
   const styles = new Map<Element, CSSStyleDeclaration>()
   const style = (el: Element) => {
     let found = styles.get(el)
