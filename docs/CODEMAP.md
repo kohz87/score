@@ -1337,6 +1337,7 @@ likely to be the entry point for a change.
 - `apps/server/src/fake/example-agents.ts` — the four example agents.
 - `apps/server/src/fake/connector-services.ts` — made-up services that sign people in to connectors, Google's by name; the whole network of fake mode's connectors, and of their tests.
 - `apps/server/src/fake/connector-gmail.ts` — a Gmail with fifteen mails that asks before it moves one to the trash, in both ways.
+- `apps/server/src/fake/mcp-header-rules.ts` — what a made-up server of 2026-07-28 checks in the headers; shares no code with `net/mcp-headers.ts`.
 - `apps/server/src/fake/report-history.ts` — thirty made-up days of work, for Reports.
 - `apps/server/src/fake/team.ts` — the team on Score’s own engine: the made-up provider with its price, the agents.
 - `apps/server/src/fake/members.ts` — what one agent of the team is made of, and making it.
@@ -1446,6 +1447,7 @@ likely to be the entry point for a change.
 - `apps/server/src/net/oauth-fetch.ts` — `oauthFetch`: the only way to a sign-in service, through `pinnedRequest`; `oauth-client.ts` — finds the service, registers Score, makes the page's address, trades codes, renews and revokes tokens (the MCP SDK's functions with that fetch).
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
 - `apps/server/src/net/mcp-conversation.ts` — one talk with an MCP server: greeting, requests, what it asks back; `mcp-elicit.ts` — both ways in which a server asks the person; `mcp-budget.ts` — its time, which stands still while a person reads; `mcp-errors.ts` — how it fails, in sentences; `mcp-json.ts` — small helpers.
+- `apps/server/src/net/mcp-headers.ts` — the headers that a server of 2026-07-28 wants beside each message, made from the message; which arguments a schema wants there.
 - `apps/server/src/domain/mcp-servers/answered.ts` — the questions of connectors that a person answered for good: keep, find, list, remove.
 - `apps/server/src/domain/mcp-servers/ways.ts` — which way a server asks, learned from its own words.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.

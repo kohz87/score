@@ -3,14 +3,9 @@ import {
   SUPPORTED_PROTOCOL_VERSIONS,
 } from '@modelcontextprotocol/sdk/types.js'
 import { Budget } from './mcp-budget.ts'
-import {
-  CAN_ASK,
-  MAX_ROUNDS,
-  STATELESS_VERSION,
-  type ErrorReply,
-  type McpAsk,
-} from './mcp-elicit.ts'
+import { CAN_ASK, CLIENT, MAX_ROUNDS, type ErrorReply, type McpAsk } from './mcp-elicit.ts'
 import { checkStatus, McpError } from './mcp-errors.ts'
+import { mirrored, type HeaderParam } from './mcp-headers.ts'
 import { isObject, type Json } from './mcp-json.ts'
 import {
   PinnedError,
@@ -77,7 +72,7 @@ export const GREETING: Json = {
   protocolVersion: LATEST_PROTOCOL_VERSION,
   // Only a question to the person, as a form. Whether and by whom it is answered is decided at each one.
   capabilities: CAN_ASK,
-  clientInfo: { name: 'Score', version: '1' },
+  clientInfo: CLIENT,
 }
 
 /** The version a server chose in its answer to the greeting. */
@@ -118,6 +113,8 @@ export class Conversation {
   #session: string | null = null
   #version: string | null = null
   #id = 0
+  /** Protocol 2026-07-28: no greeting, no session, and each request says all of it. */
+  #stateless = false
   #askedBack = 0
   #questions = 0
   #asking = false
@@ -141,7 +138,13 @@ export class Conversation {
   }
 
   /** `left` null: the budget's own clock ends it, which stands still while a person is asked. */
-  #request(method: 'POST' | 'DELETE', left: number | null, signal: AbortSignal, body?: string) {
+  #request(
+    method: 'POST' | 'DELETE',
+    left: number | null,
+    signal: AbortSignal,
+    body?: string,
+    beside: Readonly<Record<string, string>> = {},
+  ) {
     const { origin, path, local, signIn } = this.#target
     const most = left ?? LONGEST_MS
     return pinnedRequest(
@@ -167,6 +170,8 @@ export class Conversation {
               }),
           ...(this.#session === null ? {} : { 'mcp-session-id': this.#session }),
           ...(this.#version === null ? {} : { 'mcp-protocol-version': this.#version }),
+          ...beside,
+          // Last, so that nothing takes its place.
           ...signIn,
         },
         ...(body === undefined ? {} : { body }),
@@ -176,10 +181,12 @@ export class Conversation {
     )
   }
 
-  async #post(message: Json): Promise<PinnedResponse> {
+  async #post(message: Json, params: readonly HeaderParam[] = []): Promise<PinnedResponse> {
     // Not sent, so nothing was done.
     if (this.budget.left() <= 0) throw new McpError('timeout', false)
-    return this.#request('POST', null, this.#signal, JSON.stringify({ jsonrpc: '2.0', ...message }))
+    const body = JSON.stringify({ jsonrpc: '2.0', ...message })
+    const beside = this.#stateless ? mirrored(body, params) : {}
+    return this.#request('POST', null, this.#signal, body, beside)
   }
 
   async #tell(message: Json): Promise<void> {
@@ -194,6 +201,8 @@ export class Conversation {
     for (const message of Array.isArray(sent) ? sent : [sent]) {
       if (!isObject(message)) continue
       if ('method' in message) {
+        // There a server has no requests of its own, and a client sends no answers.
+        if (this.#stateless) continue
         const theirs = message['id']
         if (typeof theirs !== 'string' && typeof theirs !== 'number') continue
         this.#askedBack += 1
@@ -238,10 +247,11 @@ export class Conversation {
       .catch(() => {})
   }
 
-  async ask(method: string, params: Json): Promise<Reply> {
+  /** `inHeaders`: the arguments that this server wants in headers too. */
+  async ask(method: string, params: Json, inHeaders: readonly HeaderParam[] = []): Promise<Reply> {
     const id = (this.#id += 1)
     this.#calling = method === 'tools/call'
-    const { status, headers, body } = await this.#post({ id, method, params })
+    const { status, headers, body } = await this.#post({ id, method, params }, inHeaders)
     try {
       if (status === 401) this.asks = headers
       const refusal = await this.#refusal(method, id, { status, headers, body })
@@ -283,9 +293,13 @@ export class Conversation {
     return text === null || text.length > ERROR_MAX_BYTES ? null : errorIn(text, id, status)
   }
 
-  /** Every request says itself what a greeting would have said. */
-  withoutGreeting(): void {
-    this.#version = STATELESS_VERSION
+  /**
+   * Every request says itself what a greeting would have said. `round`: of the call that goes on here. The same call with an
+   * answer needs another number than the first time, also when a new talk goes on with it.
+   */
+  withoutGreeting(round: number): void {
+    this.#stateless = true
+    this.#id = round * 100
   }
 
   async greet(): Promise<void> {

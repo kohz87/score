@@ -3,6 +3,7 @@ import { Duplex } from 'node:stream'
 import type { PinnedDeps } from '../net/pinned-client.ts'
 import { PinnedError } from '../net/pinned-error.ts'
 import { MadeUpGmail } from './connector-gmail.ts'
+import { headerFault } from './mcp-header-rules.ts'
 
 // Made-up services that sign a person in (RT.R3-10), for fake mode and tests: two of nobody's and Google's by name. They live
 // in this process: no connection is opened. The page that asks the person is missing, so whoever plays the person makes the
@@ -45,6 +46,14 @@ const TOOLS: Record<string, [name: string, description: string, reads: boolean][
   ],
 }
 const OWN_TOOLS: (typeof TOOLS)[string] = [['find_ticket', 'Finds a ticket', true]]
+/** Whether Google wants an argument in a header nobody knows; here one does, so that the way is walked. */
+const schemaOf = (name: string) => ({
+  type: 'object',
+  properties:
+    name === 'trash_thread'
+      ? { threadId: { type: 'string', 'x-mcp-header': 'Thread-Id' } }
+      : { q: { type: 'string' } },
+})
 
 export interface SentThere {
   host: string
@@ -156,6 +165,8 @@ export class MadeUpServices {
   readonly gmail = new MadeUpGmail()
   /** Tests: says something else, or nothing special. */
   before: (sent: SentThere) => SaidThere | undefined = () => undefined
+  /** Tests: a tool wants something else. */
+  schemaOf: (tool: string) => object = schemaOf
   /** Seconds. */
   lasts = 3600
   /** Whether each refresh token works once and is replaced. */
@@ -336,6 +347,8 @@ export class MadeUpServices {
         },
       }
     if (!asked) return { status: 200 }
+    const fault = headerFault({ headers, message: JSON.parse(body) }, this.schemaOf)
+    if (fault) return { status: 400, body: { jsonrpc: '2.0', id: asked.id, error: fault } }
     const mail = host === GMAIL ? this.gmail.answer(sent) : null
     if (mail) return mail
     const { id, params } = asked
@@ -349,10 +362,7 @@ export class MadeUpServices {
       return reply({
         tools: (TOOLS[host] ?? OWN_TOOLS).map(([name, description, readOnlyHint]) => ({
           ...{ name, description, annotations: { readOnlyHint } },
-          inputSchema: {
-            type: 'object',
-            properties: { [name === 'trash_thread' ? 'threadId' : 'q']: { type: 'string' } },
-          },
+          inputSchema: this.schemaOf(name),
         })),
       })
     if (asked.method === 'tools/call')

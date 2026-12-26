@@ -3,6 +3,7 @@ import { z } from 'zod'
 import type { ProgramTools } from '../../connector-programs/programs.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import { isObject, listMcpTools, McpError } from '../../net/mcp-client.ts'
+import { headerParams } from '../../net/mcp-headers.ts'
 import type { PinnedDeps } from '../../net/pinned-client.ts'
 import { isHeldBack } from '../connector-sign-in/google.ts'
 import { typedKeys, type ConnectorKeys, type McpKey } from '../connector-sign-in/keys.ts'
@@ -16,6 +17,7 @@ import {
   waitsForApproval,
   type McpToolForModel,
 } from './tools.ts'
+import { wayOf } from './ways.ts'
 
 // Asking a server for its tools: when a person tests it, and at the start of a turn when the last listing is old. The gate
 // compares what is stored, so a tool that changed at the server asks again only once it was listed again.
@@ -36,13 +38,27 @@ export async function listAndSave(
   row: McpServerRow,
   { target, secret }: McpKey,
 ): Promise<{ stored: boolean; leftOut: number }> {
-  const listed = await listMcpTools(target, new AbortController().signal, net)
+  const { stateless } = wayOf(db.sqlite, row)
+  const listed = await listMcpTools(target, new AbortController().signal, net, stateless)
+  return saveListed({ db, now }, row, listed, secret)
+}
+
+/** Stores what the server listed. */
+export function saveListed(
+  { db, now }: { db: Pick<ScoreDb, 'tx'>; now: () => string },
+  row: McpServerRow,
+  listed: readonly unknown[],
+  secret: string | null,
+): { stored: boolean; leftOut: number } {
   // A tool of Google's that sends mail isn't one of this connector's: it is neither stored nor counted.
   const offered = listed.filter(
     (tool) =>
       !(isObject(tool) && typeof tool['name'] === 'string' && isHeldBack(row.url, tool['name'])),
   )
-  const tools = usableTools(offered, secret)
+  // One that names its headers in a way that isn't allowed can't be called over http (2026-07-28).
+  const tools = usableTools(offered, secret).filter(
+    ({ schema }) => headerParams(JSON.parse(schema)) !== null,
+  )
   const stored = db.tx((sqlite) => {
     const current = mcpServerRow(sqlite, row.id)
     if (current?.url !== row.url || current.secretSealed !== row.secretSealed) return false

@@ -20,6 +20,8 @@ export type McpErrorCode =
   | 'too_many'
   | 'says_no'
   | 'questions'
+  | 'mismatch'
+  | 'changed'
 
 export const MCP_SAID: Record<McpErrorCode, string> = {
   address:
@@ -46,6 +48,8 @@ export const MCP_SAID: Record<McpErrorCode, string> = {
   too_many: 'The server says that it got too many requests. Try again in a while.',
   says_no: 'The server refused the request.',
   questions: 'The server went on asking, so Score stopped answering. Nothing more was sent.',
+  mismatch: 'The server didn’t accept how Score called it. Nothing was changed.',
+  changed: 'This tool changed. Look at the tools again.',
 }
 
 /** A code only, or a sentence of Score's own: no word of the server and no address. */

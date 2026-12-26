@@ -194,6 +194,19 @@ export function mcpLevel(
   return signIn === null || signIn === 'signed_in' ? level : 'sign_in'
 }
 
+/** The schema of the tool with this digest, as its server listed it; null: it is another one by now. */
+export function mcpToolSchema(
+  sqlite: DatabaseSync,
+  call: Pick<Extract<CheckedCall, { tool: 'mcp' }>, 'serverId' | 'name' | 'toolDigest'>,
+): unknown {
+  const row = sqlite
+    .prepare(
+      'SELECT input_schema AS schema FROM mcp_server_tools WHERE server_id = ? AND name = ? AND digest = ? AND gone_at IS NULL',
+    )
+    .get(call.serverId, call.name, call.toolDigest)
+  return row === undefined ? null : JSON.parse(String(row['schema']))
+}
+
 /** What the server says of the tool: whether it only reads. Null: nothing. */
 export function saysReadOnly(
   sqlite: DatabaseSync,

@@ -3794,6 +3794,10 @@ changing after the decision, with `approval.updated`. When words from outside ha
   with a changed tool, address, token or sign-in, and are in no export.
 - When the calls end before an answer, the card is closed with `call_ended`, and the run goes on.
 - What can't be shown as at most five such fields, asks for a password, key, token or code, or wants a page opened is declined without a card.
+- A server of MCP 2026-07-28 gets the headers that version asks for (`Mcp-Method`, `Mcp-Name`, and `Mcp-Param-*` from `x-mcp-header` in the tool's
+  schema), made from the message itself. If it refuses them, its tools are read again and the call goes out once more; after a second time its state is
+  `failed`, and `note` says that the server didn't accept how Score called it and that nothing was changed. A tool with an `x-mcp-header` that the
+  specification forbids is left out of the connector's `tools`.
 
 **Where tools run**
 

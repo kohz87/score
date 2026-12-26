@@ -198,3 +198,19 @@ test('the key runs out after the answer: the renewed one goes on with it, and no
     inputResponses: { q: YES },
   })
 })
+
+test('without a greeting no answer goes to a request of the server, and an unknown kind of result counts as none', async () => {
+  const server = new MadeUpServer()
+  server.say = (asked) =>
+    events(
+      { jsonrpc: '2.0', id: 'theirs', method: 'ping' },
+      { jsonrpc: '2.0', id: 'more', method: 'elicitation/create', params: QUESTION },
+      { jsonrpc: '2.0', id: asked.message['id'], result: { resultType: 'complete', content: [] } },
+    )
+  const first = await callOn(server, { stateless: true })
+  expect([first.answer.kind, first.asked, server.asked.length]).toEqual(['result', 0, 1])
+  server.say = (asked) =>
+    json({ jsonrpc: '2.0', id: asked.message['id'], result: { resultType: 'later', content: [] } })
+  const { answer } = await callOn(server, { stateless: true })
+  expect(answer).toMatchObject({ kind: 'failed', code: 'unreadable', maybeDone: true })
+})
