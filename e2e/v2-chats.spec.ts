@@ -186,6 +186,33 @@ for (const scheme of ['dark', 'light'] as const) {
       await noSideScroll(page)
     })
 
+    test('390px: topics that load late leave the focus on the button the person is on', async ({
+      page,
+    }) => {
+      const room = await chatWithMessages(page)
+      let letIn = () => undefined as void
+      const held = new Promise<void>((resolve) => (letIn = resolve))
+      const jobs = (url: URL) => url.pathname === `/api/rooms/${room.id}/jobs`
+      await page.route(jobs, async (route) => {
+        await held
+        await route.continue()
+      })
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(`/b?room=${room.id}`)
+      const results = page.getByRole('button', { name: 'Results', exact: true })
+      await results.focus()
+      await page.keyboard.press('Enter')
+      await expect(page.getByRole('complementary', { name: 'Side panel' })).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(results).toBeFocused()
+      const read = page.waitForResponse((response) => jobs(new URL(response.url())))
+      letIn()
+      await read
+      // Long enough for the page to draw the topics, which is when it used to take the focus.
+      await page.waitForTimeout(500)
+      await expect(results).toBeFocused()
+    })
+
     test('390px: `/b` opens the default room, with the picker in the head and no chips', async ({
       page,
     }) => {

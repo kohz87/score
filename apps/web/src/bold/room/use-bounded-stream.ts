@@ -5,15 +5,12 @@ import { useStreamQueryRefetch } from '../../data/query-client.ts'
 import { PAGE_KEEP, PAGE_TRIM, edgeOf, placeOf, trimPage } from '../../routes/chat/page-bound.ts'
 import type { MessagePageData } from '../../routes/chat/queries.ts'
 import { roomChatMessagesQuery } from './chat-page-queries.ts'
-import { FOLLOW_SLACK } from './follow-end.ts'
+import { keepsEnd } from './follow-end.ts'
 import { keepPlace } from './kept-place.ts'
 import type { PageState } from './room-message-pages.tsx'
 
 /** This close to the top, what a trim gave back is read again. */
 const NEAR_TOP = 300
-
-const atEnd = (scroller: HTMLElement) =>
-  scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < FOLLOW_SLACK
 
 /**
  * NT-7: an open chat holds a bounded number of messages. Only at its end does it give the oldest back, so nobody loses
@@ -60,7 +57,7 @@ export function useBoundedStream({
       keepPlace(roomId, (ref) => {
         const scroller = scrollerOf()
         if (!scroller || leaving.current) return null
-        if (!seeking && atEnd(scroller) && !scroller.querySelector('.bold-edit')) return null
+        if (!seeking && keepsEnd(scroller) && !scroller.querySelector('.bold-edit')) return null
         const data = queryClient.getQueryData<StreamSnapshot<MessagePageData>>(
           roomChatMessagesQuery(roomId, ref).key,
         )?.data
@@ -87,7 +84,7 @@ export function useBoundedStream({
       const scroller = scrollerOf()
       // Text being edited stays where it is, whatever else happens.
       if (!scroller || scroller.querySelector('.bold-edit')) return
-      if (!sentLater && !atEnd(scroller)) return
+      if (!sentLater && !keepsEnd(scroller)) return
       if (later) {
         showNewest()
         return
@@ -100,11 +97,18 @@ export function useBoundedStream({
     }
     // After the stream followed what just came in; a timer, because a hidden tab gets no frames.
     const timer = setTimeout(settle, 50)
+    // The stream learns from the same scroll whether its reader is at the end, and may be told after this.
+    let scrolled: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      clearTimeout(scrolled)
+      scrolled = setTimeout(settle)
+    }
     const scroller = scrollerOf()
-    scroller?.addEventListener('scroll', settle, { passive: true })
+    scroller?.addEventListener('scroll', onScroll, { passive: true })
     return () => {
       clearTimeout(timer)
-      scroller?.removeEventListener('scroll', settle)
+      clearTimeout(scrolled)
+      scroller?.removeEventListener('scroll', onScroll)
     }
   }, [
     count,
@@ -123,7 +127,7 @@ export function useBoundedStream({
     const scroller = scrollerOf()
     if (!scroller || !trimmed || seeking || !loadEarlier) return
     const onScroll = () => {
-      if (scroller.scrollTop < NEAR_TOP && !atEnd(scroller)) loadEarlier()
+      if (scroller.scrollTop < NEAR_TOP && !keepsEnd(scroller)) loadEarlier()
     }
     scroller.addEventListener('scroll', onScroll, { passive: true })
     return () => scroller.removeEventListener('scroll', onScroll)

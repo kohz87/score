@@ -27,7 +27,7 @@ export function checksFromPreflight(
   )
     return [{ key: 'preflight', status: 'fail', text: describeCreateError(error) }]
   if (failed || !checks)
-    return [{ key: 'preflight', status: 'fail', text: 'The checks could not be read' }]
+    return [{ key: 'preflight', status: 'fail', text: 'The checks could not be read', again: true }]
   return checks.map((check) => ({
     key: check.id,
     status: check.status === 'ok' ? 'ok' : 'fail',

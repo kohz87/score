@@ -27,6 +27,7 @@ import {
   StartJobResult,
   StartJobScheduled,
 } from './BoldStartJobParts.tsx'
+import { CheckAgain } from './CheckAgain.tsx'
 import { ReloadMcp } from './ReloadMcp.tsx'
 import { BusyDialog } from './room/BusyDialog.tsx'
 import type { Result, StartJobOptions } from './start-job-types.ts'
@@ -270,8 +271,16 @@ function AuthSection({
 }
 
 function Checklist({ view, children }: { view: StartJobView; children: ReactNode }) {
+  const lost = [view.workflow, view.workflowPreflight, view.orchestrationPreflight].filter(
+    (read) => read.isError,
+  )
   return (
-    <section className="inner start-checks" aria-label="Before it starts" data-protected="block">
+    <section
+      className="inner start-checks"
+      aria-label="Before it starts"
+      data-protected="block"
+      tabIndex={-1}
+    >
       <span className="lab">Before it starts</span>
       <ChecklistRows
         checks={view.checks}
@@ -283,6 +292,12 @@ function Checklist({ view, children }: { view: StartJobView; children: ReactNode
               onReloaded={() => void view.orchestrationPreflight.refetch()}
             />
           ) : undefined
+        }
+        again={
+          <CheckAgain
+            busy={lost.some((read) => read.isFetching)}
+            again={() => lost.forEach((read) => void read.refetch())}
+          />
         }
       />
       {children}

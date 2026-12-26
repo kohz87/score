@@ -1,8 +1,11 @@
 import type { Message } from '@score/contract'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
 import { expect, test, vi } from 'vitest'
 import type { StreamClient } from '../../data/stream.ts'
 import { PAGE_HOLD, PAGE_KEEP, PAGE_TRIM } from '../../routes/chat/page-bound.ts'
+import { askPlace } from '../../routes/chat/hold-place.ts'
+import { useFollowEnd } from './follow-end.ts'
 import { jobs, setupRoomMessageStreamTest, stubLiveStream } from './RoomMessageStream-helpers.tsx'
 import { RoomMessageStream } from './RoomMessageStream.tsx'
 import { jsonResponse, makeMessage, renderInRoom } from './room-test-utils.tsx'
@@ -17,6 +20,16 @@ const nth = (n: number, over: Partial<Message> = {}) =>
     createdAt: new Date(Date.UTC(2026, 0, 1) + n * 1000).toISOString(),
     ...over,
   })
+
+/** The scroller of the page: it knows whether its reader is to be kept at the end. */
+function Scroller({ children }: { children: ReactNode }) {
+  const ref = useFollowEnd('room-1', false)
+  return (
+    <div ref={ref} className="stream" data-testid="scroller">
+      {children}
+    </div>
+  )
+}
 
 /** A chat with `count` messages behind a made-up server that pages as the real one does. */
 function chat(count: number) {
@@ -35,12 +48,12 @@ function chat(count: number) {
     return Promise.resolve(jsonResponse({ asOfSeq: server.length, items, nextCursor, jobId: null }))
   })
   const view = renderInRoom(
-    <div className="stream" data-testid="scroller">
+    <Scroller>
       <RoomMessageStream
         {...{ roomId: 'room-1', jobs, agents: [], showDeleted: false, seek: null }}
         onSeeked={() => undefined}
       />
-    </div>,
+    </Scroller>,
     ['/b?room=room-1'],
     live.stream as unknown as StreamClient,
   )
@@ -112,4 +125,39 @@ test('NT-7: the button shows the newest ones too, and text being edited keeps ev
   fireEvent.click(screen.getByRole('button', { name: 'Show newer messages' }))
   await waitFor(() => expect(shown().at(-1)).toBe(server.length - 1))
   expect(vi.mocked(fetch)).toHaveBeenCalled()
+})
+
+/** Folded from further up: the end is 47 px below, and nobody went there. */
+function fold(scroller: HTMLElement) {
+  scroller.scrollTop = 9_453
+  askPlace(scroller, scroller)
+}
+const settled = () => act(() => new Promise((resolve) => setTimeout(resolve, 80)))
+
+test('a fold that ends near the end lets nothing go and moves nobody; going there by hand shows the newest', async () => {
+  const { arrive, shown, scrollTo, scroller, server } = chat(50)
+  await waitFor(() => expect(shown()).toHaveLength(50))
+  scrollTo(4_000)
+  await arrive(PAGE_HOLD + 100)
+  fold(scroller)
+  await settled()
+  expect(scroller.scrollTop).toBe(9_453)
+  expect(shown()).toHaveLength(PAGE_HOLD)
+  expect(shown()[0]).toBe(0)
+  // One scroll of their own, not quite to the end.
+  scrollTo(9_470)
+  await waitFor(() => expect(shown().at(-1)).toBe(server.length - 1))
+  expect(shown()).toHaveLength(50)
+})
+
+test('after a fold near the end the older messages on the screen stay, too many or not', async () => {
+  const { arrive, shown, scrollTo, scroller } = chat(50)
+  await waitFor(() => expect(shown()).toHaveLength(50))
+  scrollTo(4_000)
+  await arrive(PAGE_TRIM)
+  fold(scroller)
+  await settled()
+  expect(shown()).toHaveLength(PAGE_TRIM + 50)
+  scrollTo(9_470)
+  await waitFor(() => expect(shown()).toHaveLength(PAGE_KEEP))
 })

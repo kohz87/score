@@ -3,6 +3,7 @@ import { ORCH_ACKNOWLEDGEMENT_TEXT } from '../packages/contract/src/index.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { fixtureNow } from './now-fixture.ts'
 import { orchestrationFixtures } from './orchestration-fixtures.ts'
+import { api, removeCodingAgent } from './coding-helpers.ts'
 import { holdLockPerTest } from './locks.ts'
 import { makeTeam } from './one-job-helpers.ts'
 import { pair } from './pair.ts'
@@ -126,6 +127,36 @@ test('a coding agent the computer can’t run as a service is refused in plain w
   )
   await dialog.getByRole('checkbox', { name: /Score controls the work it starts/ }).check()
   await expect(dialog.getByRole('button', { name: 'Start the job' })).toBeDisabled()
+})
+
+test('an agent that is removed while the dialog is open doesn’t keep the job from starting', async ({
+  page,
+  context,
+}) => {
+  const id = `leaves-${Date.now().toString(36)}`
+  await pair(page)
+  await api(page, 'coding-agents', {
+    ...{ id, name: id, role: 'Worker', runtime: 'codex', acknowledgeReads: true },
+    style: { color: '#4C8DFF', shape: 'hexagon' },
+  })
+  const other = await context.newPage()
+  try {
+    const team = await makeTeam(page, 'Leaves')
+    await page.goto(`/b?room=${team.id}&start=job`)
+    const dialog = page.getByRole('dialog', { name: 'Start a job' })
+    await dialog.getByLabel('What should the team do?').fill('Add a changelog page to the site')
+    await dialog.getByRole('checkbox', { name: /Score controls the work it starts/ }).check()
+    const picker = dialog.getByRole('group', { name: 'Agents allowed' })
+    await expect(picker.getByRole('checkbox', { name: id })).toBeChecked()
+    // The person's own list from here on, with the agent in it.
+    await picker.getByRole('checkbox', { name: 'designer' }).uncheck()
+    await removeCodingAgent(other, id)
+    await expect(picker.getByText(id)).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Start the job' })).toBeEnabled()
+    await expect(dialog.getByRole('region', { name: 'Before it starts' })).not.toContainText(id)
+  } finally {
+    await removeCodingAgent(other, id)
+  }
 })
 
 test('the start dialog explains what a coding agent can read and asks for one acknowledgement', async ({
