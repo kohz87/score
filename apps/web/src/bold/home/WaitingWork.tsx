@@ -1,5 +1,4 @@
 import type { AgentSummary, TaskSummary } from '@score/contract'
-import { useQuery } from '@tanstack/react-query'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
@@ -7,9 +6,11 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { roomsQuery } from '../../routes/chat/queries.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldTaskLink } from '../bold-links.ts'
+import { CleanChat } from '../CleanChat.tsx'
 import { unseen } from '../code/code-words.ts'
-import { readTask, taskDetailKey } from '../room/task-queries.ts'
-import { waitSentence } from '../task-start/start-words.ts'
+import { OpeningText, useOpening } from '../OpeningText.tsx'
+import { NeedFolders } from '../OutsideFolders.tsx'
+import { startButtons, waitSentence } from '../task-start/start-words.ts'
 import { useMinute } from '../task-start/use-minute.ts'
 import { useStartWork } from './use-start-work.ts'
 import './waiting-work.css'
@@ -34,16 +35,12 @@ export function WaitingWork({
 }) {
   const ids = useId()
   const now = useMinute()
-  const [open, setOpen] = useState(false)
+  // What asks for a Start shows its whole text at once; what the person put back they know.
+  const [open, setOpen] = useState(task.need?.kind === 'start')
   // The version whose text the person last had before them.
   const [read, setRead] = useState<string | null>(null)
   const { start, busy, error } = useStartWork(task, say, () => setOpen(true))
-  const detail = useQuery({
-    queryKey: [...taskDetailKey(task.id), task.updatedAt],
-    queryFn: ({ signal }) => readTask(task.id, signal),
-    enabled: open,
-    retry: false,
-  })
+  const detail = useOpening(task, open)
   const whole = open ? detail.data : undefined
   if (whole && whole.updatedAt !== read) setRead(whole.updatedAt)
   const rooms = useStreamQuery(roomsQuery).data?.rooms
@@ -75,30 +72,28 @@ export function WaitingWork({
       </p>
       {held && (
         <p className="bold-home-quiet">
-          {byRule
-            ? 'Your rules say to ask you before work is given out.'
-            : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
+          {task.need
+            ? task.need.why
+            : byRule
+              ? 'Your rules say to ask you before work is given out.'
+              : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
         </p>
       )}
+      <NeedFolders folders={task.need?.folders} />
       {then && (
         <p className="bold-home-quiet">
           After you press Start it begins by itself: {then.charAt(0).toLowerCase() + then.slice(1)}.
         </p>
       )}
       {open && (
-        <div
-          className="bold-home-ask-words"
+        <OpeningText
+          detail={detail}
+          title={(whole ?? task).title}
+          agents={agents}
           id={`${ids}-words`}
-          role="region"
-          aria-label={`All that ${name} gets`}
-          tabIndex={0}
-        >
-          {whole
-            ? unseen(whole.body.trim() || 'Only the title. There is no more text.')
-            : detail.isError
-              ? 'Couldn’t load the text. Fold it and open it again.'
-              : 'Loading the text…'}
-        </div>
+          label={`All that ${name} gets`}
+          failed="Couldn’t load the text. Hide it and show it again."
+        />
       )}
       {error && (
         <p className="bold-home-ask-error" role="alert">
@@ -106,18 +101,26 @@ export function WaitingWork({
         </p>
       )}
       <div className="bold-home-ask-do">
-        <button
-          type="button"
-          className="btn primary"
-          aria-label={`Start “${title}”`}
-          // Open but not read yet: nobody starts a text they can't see.
-          disabled={busy || (open && !whole)}
-          onClick={() =>
-            void start(whole?.updatedAt ?? read ?? task.updatedAt).then((ok) => ok && onStarted())
-          }
-        >
-          {busy ? 'Starting…' : 'Start'}
-        </button>
+        {startButtons(task, now).map(({ action, label }, index) => (
+          <button
+            key={action}
+            type="button"
+            className={index === 0 ? 'btn primary' : 'btn ghost'}
+            aria-label={`${label} “${title}”`}
+            // Open but not read yet: nobody starts a text they can't see.
+            disabled={busy || (open && !whole)}
+            onClick={() =>
+              void start(whole?.updatedAt ?? read ?? task.updatedAt, action).then(
+                (ok) => ok && onStarted(),
+              )
+            }
+          >
+            {busy && index === 0 ? 'Starting…' : label}
+          </button>
+        ))}
+        {task.need?.newChatWith && (
+          <CleanChat onHome agentId={task.need.newChatWith} disabled={busy} />
+        )}
         <button
           type="button"
           className="btn ghost"

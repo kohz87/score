@@ -8,6 +8,7 @@ import { problem } from './agent-more/MoreCard.tsx'
 import { agentDisplayName, onTeam } from './bold-agents.ts'
 import { CommitAuthorCard } from './code/CommitAuthorCard.tsx'
 import { directOnlyNote, isDirectOnly } from './direct-only.ts'
+import { OutsideFoldersCard } from './OutsideFolders.tsx'
 import { RemoveConfirm } from './RemoveConfirm.tsx'
 import {
   createSharedWorkspace,
@@ -323,6 +324,7 @@ export function BoldWorkspaces({
         {team.some((agent) => !isCoding(agent)) &&
           ' A Hermes agent has one folder: use “Use as its folder” to switch it.'}
       </p>
+      <OutsideFoldersCard />
       <CommitAuthorCard />
     </div>
   )

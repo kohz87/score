@@ -1,4 +1,4 @@
-import type { AppApproval, Approval } from '@score/contract'
+import { OUTSIDE_READ, type AppApproval, type Approval } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
 import { approvalCard } from '../../src/phone/api/card.ts'
 import { cardDigest } from '../../src/phone/proofs.ts'
@@ -141,3 +141,15 @@ test('what the phone can’t show whole of a list is answered in Score', async (
   }
   for (const [name, over] of Object.entries(cases)) expect(make(over), name).toMatch(/in Score/)
 }, 60_000)
+
+test('words from outside had reached the work: its card says so on the phone, and that is signed too', async () => {
+  // It looks through the mails before it asks, and those are words of others.
+  const { mine: card, press, phone, sent } = await world('ask', 'Clean up [fake:trash 1]')
+  expect(card.lines).toContain(OUTSIDE_READ)
+  expect(card.onlyInScore).toBeNull()
+  // A card without the line is another card.
+  const without = { ...card, lines: card.lines.filter((line) => line !== OUTSIDE_READ) }
+  expect((await press(card, phone.approve(without, [1]))).status).toBe(409)
+  expect(sent()).toEqual([])
+  expect((await press(card, phone.approve(card, [1]))).status).toBe(202)
+})

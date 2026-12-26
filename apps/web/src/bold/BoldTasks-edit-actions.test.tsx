@@ -112,7 +112,7 @@ test('a task Score itself is working on offers only moves that stop the work fir
     within(moves)
       .getAllByRole('button')
       .map((button) => button.textContent),
-  ).toEqual(['Stop, back to To do', 'Stop', 'Stop and mark done'])
+  ).toEqual(['Stop', 'Stop and mark done'])
   expect(panel.textContent).toContain('Score: running')
   fireEvent.click(within(moves).getByRole('button', { name: 'Stop and mark done' }))
   const dialog = screen.getByRole('dialog', { name: 'Stop the work' })

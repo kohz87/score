@@ -14,7 +14,7 @@ import { HttpError } from '../../errors.ts'
 import type { AnswerQuestion } from '../../http/questions.ts'
 import type { postMessage, WrittenElsewhere } from '../../http/rooms/post-message.ts'
 import type { MessageBody } from '../../http/rooms/route-schemas.ts'
-import type { newTask } from '../../http/tasks.ts'
+import type { newTask, openingFor } from '../../http/tasks.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { MediaStore } from '../../media/store.ts'
 import type { Guest } from '../listener.ts'
@@ -43,7 +43,7 @@ export interface ShownElsewhere {
 
 /**
  * What the app's API needs of Score: the very functions that Score's pages use, so the same rules count (decision 232). Approvals,
- * new tasks and what is asked of a task go through this seam only; what they learn next is joined here.
+ * new tasks and what is asked of a task go through this seam only.
  */
 export interface AppApiDeps extends ShownElsewhere {
   db: ScoreDb
@@ -85,10 +85,18 @@ export interface AppApiDeps extends ShownElsewhere {
     key: string,
     still: Still,
   ): ReturnType<typeof newTask>
-  changeTask(
+  /** What its agent is told when it starts, as the page shows it. */
+  openingFor: typeof openingFor
+  /** `still` is asked in the very transaction that writes. */
+  actOnTask(
     this: void,
-    asked: { taskId: string; action: 'request_changes' | 'restart'; text: string; seen: string },
-    still: Still,
+    asked: {
+      taskId: string
+      action: 'request_changes' | 'start' | 'start_now' | 'unblock'
+      text?: string
+      seen?: string
+    },
+    still: (sqlite: DatabaseSync) => void,
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */
   readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>

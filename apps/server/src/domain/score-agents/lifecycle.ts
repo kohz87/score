@@ -10,6 +10,7 @@ import { noteRemoved } from '../hermes-copy/leave.ts'
 import { turnOffJobsOf } from '../repeating/store.ts'
 import { removeLooking } from '../looking/settings.ts'
 import { removeRules } from '../main-agent/rules.ts'
+import { removeAnyway } from '../main-agent/start-anyway.ts'
 import { removeAllTicks } from '../skills/store.ts'
 import { syncTeamRoomMembers } from '../team-room.ts'
 import { leaveFolder } from '../../knowledge/memory/places.ts'
@@ -47,6 +48,7 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       deleteRowsOf(sqlite, agentId)
       removeAllTicks(sqlite, agentId)
       removeRules(sqlite, agentId)
+      removeAnyway(sqlite, agentId)
       removeLooking(sqlite, agentId)
       turnOffJobsOf(sqlite, agentId, 'This agent was removed.', now)
       // Also the row it kept from another engine, and its MCP access.

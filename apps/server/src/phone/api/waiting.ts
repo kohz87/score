@@ -20,6 +20,7 @@ import type { Phone } from '../store.ts'
 import { approvalCard } from './card.ts'
 import { asked, phoneIn, stillAllowed, type AppApiDeps, type Part } from './context.ts'
 import { shownChat } from './shown-chats.ts'
+import { needIdOf, tasksThatWait, taskView, whatOf } from './task-view.ts'
 
 // What waits for the person, and their answers (decision 232). An approval counts only with a signature of the phone's second key over
 // the card as it is at that moment, and of a list also over what is ticked (decision 228).
@@ -52,7 +53,8 @@ export function waitingOf(
   deps: WaitingDeps,
   phone: Phone | null,
 ): AppWaiting['items'] {
-  const answered = ['approval', 'question', 'done']
+  // Those above, and the tasks, which are asked by the rule of the board and the bell: an old one of Hermes' waits too.
+  const elsewhere = ['approval', 'question', 'done', 'start', 'blocked', 'review']
   return [
     ...approvalsOf(sqlite, deps).map((one) => approvalCard(sqlite, one, phone?.approvalKey != null, deps)), // prettier-ignore
     ...listQuestions(sqlite, { status: 'pending' })
@@ -69,12 +71,24 @@ export function waitingOf(
         many: question.multiSelect,
       })),
     ...waitingRows(sqlite, '')
-      .filter(({ what }) => !answered.includes(what))
+      .filter(({ what }) => !elsewhere.includes(what))
       .slice(0, MOST)
       .map((row) => ({
         ...{ kind: 'other' as const, id: row.origin, chatId: shownChat(sqlite, row.room_id) },
-        ...{ taskId: row.what === 'blocked' ? row.id : null, text: lineOf(sqlite, row) },
+        ...{ taskId: null, text: lineOf(sqlite, row) },
       })),
+    ...tasksThatWait(sqlite, deps.clock())
+      .slice(0, MOST)
+      .map((task) => {
+        const [what, chat] = [whatOf(task), task.askedIn ?? task.roomId]
+        const { title, said = null, need = null } = taskView(sqlite, task)
+        const row = { what, agent_id: task.assignee, room_id: chat, title: null }
+        return {
+          ...{ kind: 'other' as const, id: needIdOf(task), chatId: shownChat(sqlite, chat) },
+          ...{ taskId: task.id, text: lineOf(sqlite, row) },
+          task: { title, said, need },
+        }
+      }),
   ]
 }
 

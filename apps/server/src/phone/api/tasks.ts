@@ -4,11 +4,12 @@ import {
   AppSentSchema,
   AppTaskDetailSchema,
   AppTasksSchema,
+  NEED_BUTTONS,
+  NOTHING_WRITTEN,
   TaskCreateRequestSchema,
-  type AppTask,
   type AppTaskDetail,
-  type TaskColumn,
   type TaskDetail,
+  type TaskNeedKind,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -19,35 +20,21 @@ import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
 import { asked, phoneIn, stillAllowed, type Part, type ShownElsewhere } from './context.ts'
 import { Sends } from './sends.ts'
-import { shownChat } from './shown-chats.ts'
+import { startCard } from './start-card.ts'
+import { taskView } from './task-view.ts'
 import { messageView } from './views.ts'
 
-// The board of the app (decision 232). Four columns, and only what the domain says today: when a task starts (decision 229) stands in
-// `start`; what it needs of the person is joined in `taskView` and `CHANGES`.
+// The board of the app (decision 232), and what the person does there. Where a task stands and what it needs is in `task-view.ts`.
 
-const COLUMNS: Record<TaskColumn, AppTask['column']> = {
-  ...{ planned: 'todo', working: 'doing', in_review: 'needs_you', needs_you: 'needs_you' },
-  done: 'done',
-}
 const DONE_SHOWN = 50
-/** In these states the person can say what should change, and with which move of the task. */
-const CHANGES: Readonly<Record<string, 'request_changes' | 'restart'>> = {
-  ...{ review: 'request_changes', done: 'restart' },
-}
-const changeOf = ({ id, hermesStatus, assignee }: TaskDetail) =>
-  isScoreTask(id) && assignee !== null ? CHANGES[hermesStatus] : undefined
-
-const taskView = (sqlite: DatabaseSync, task: TaskDetail): AppTask => ({
-  ...{ id: task.id, key: task.key, title: task.title, column: COLUMNS[task.column] },
-  ...{
-    agentId: task.assignee,
-    chatId: shownChat(sqlite, task.roomId),
-    // A task that was put aside keeps its time, and doesn't start at it.
-    note: task.hermesStatus === 'scheduled' ? 'Paused' : (task.badge?.label ?? null),
-  },
-  ...(task.start ? { start: task.start } : {}),
-  changedAt: task.updatedAt,
-})
+/** Its agent's work is over, well or not: what it wrote last is the result. */
+const ENDED: ReadonlySet<TaskNeedKind> = new Set(['question', 'partly', 'couldnt', 'failed', 'unclear', 'check']) // prettier-ignore
+const isDone = ({ hermesStatus }: TaskDetail) => hermesStatus === 'done'
+/** The person can say what should change, as on the page. */
+const canChange = (task: TaskDetail) =>
+  isScoreTask(task.id) &&
+  task.assignee !== null &&
+  (isDone(task) || Boolean(task.need && NEED_BUTTONS[task.need.kind].includes('request_changes')))
 
 /** The reply that ended the task's work. */
 function resultOf(
@@ -56,7 +43,7 @@ function resultOf(
   shown: Pick<ShownElsewhere, 'filesIn'>,
 ): AppTaskDetail['result'] {
   const run = task.runIds.at(-1)
-  if (run === undefined || !changeOf(task)) return null
+  if (run === undefined || !(isDone(task) || (task.need && ENDED.has(task.need.kind)))) return null
   const row = sqlite
     .prepare(
       `SELECT m.* FROM message_runs t JOIN messages m ON m.id = t.message_id
@@ -90,12 +77,16 @@ export const taskRoutes: Part = (app, deps) => {
   })
   app.get('/tasks/:taskId', (request) => {
     const { taskId } = asked(Params, request.params)
+    const approves = phoneIn(request).approvalKey !== null
     return db.read((sqlite) => {
       const task = readTask(sqlite, taskId, clock())
+      const [view, result] = [taskView(sqlite, task), resultOf(sqlite, task, deps)]
       return AppTaskDetailSchema.parse({
-        ...{ ...taskView(sqlite, task), text: task.body, history: task.activity.slice(0, 100) },
-        ...{ doneAt: task.completedAt ?? null, result: resultOf(sqlite, task, deps) },
-        canChange: changeOf(task) !== undefined,
+        ...{ ...view, text: task.body, history: task.activity.slice(0, 100) },
+        said: isDone(task) ? task.note?.trim() || (result ? null : NOTHING_WRITTEN) : view.said,
+        ...{ doneAt: task.completedAt ?? null, result },
+        canChange: canChange(task),
+        starting: startCard(sqlite, task, approves, deps),
       })
     })
   })
@@ -129,10 +120,9 @@ export const taskRoutes: Part = (app, deps) => {
   app.post('/tasks/:taskId/change', async (request, reply) => {
     const { taskId } = asked(Params, request.params)
     const { text, seen } = asked(AppChangeRequestSchema, request.body)
-    const action = changeOf(db.read((sqlite) => readTask(sqlite, taskId, clock())))
-    if (!action)
+    if (!canChange(db.read((sqlite) => readTask(sqlite, taskId, clock()))))
       throw new HttpError(409, 'conflict', 'This task can’t take a change now. Open it in Score.')
-    await deps.changeTask({ taskId, action, text, seen }, stillAllowed(request))
+    await deps.actOnTask({ taskId, action: 'request_changes', text, seen }, stillAllowed(request))
     return reply.code(204).send()
   })
 }

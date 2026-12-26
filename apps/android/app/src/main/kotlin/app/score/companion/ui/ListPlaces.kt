@@ -39,7 +39,9 @@ import app.score.companion.core.api.Question
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.WaitingItem
+import app.score.companion.core.api.gaveOutWords
 import app.score.companion.core.api.lineOf
+import app.score.companion.core.api.textOf
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
 import java.time.Instant
@@ -162,6 +164,11 @@ private fun TaskCard(task: Task, agent: Agent?, now: LocalDateTime) = Card(Modif
     val zone = ZoneId.systemDefault()
     val whenWords = if (task.column == "todo") task.start?.words(now, zone) else task.start?.lateWords(now, zone)
     if (whenWords != null) Quiet(whenWords)
+    // One that was missed says it with the time of this phone.
+    val said = task.said?.takeIf { whenWords == null }?.let { textOf(it, 300) }
+    if (!said.isNullOrEmpty()) Text(said, color = colors.soft, style = Type.muted, maxLines = 4, overflow = TextOverflow.Ellipsis)
+    val gaveOut = gaveOutWords(task.gaveOut, now, zone)
+    if (gaveOut != null) Quiet(gaveOut)
     // Beside each other as in the mock-up; with large letters the chip has a line of its own.
     FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Row(Modifier.padding(end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -172,7 +179,7 @@ private fun TaskCard(task: Task, agent: Agent?, now: LocalDateTime) = Card(Modif
             )
         }
         // What it waits for stands above already.
-        val note = task.note?.takeUnless { task.start != null && it.startsWith("Starts after") }?.let(::lineOf)
+        val note = task.note?.takeUnless { gaveOut != null || task.start != null && it.startsWith("Starts after") }?.let(::lineOf)
         when (task.column) {
             "needs_you" -> Chip(note ?: "Needs you", Tone.YOU)
             "done" -> Chip(note ?: "Done", Tone.OK)

@@ -99,13 +99,6 @@
   box-shadow: inset 0 0 0 1px currentColor;
 }
 
-[data-ui='bold'] .bold-tb-needs-block .bold-tb-changes {
-  min-height: 64px;
-  border: 1px solid var(--hi-sub);
-  background: transparent;
-  color: inherit;
-}
-
 [data-ui='bold'] .bold-tb-actions {
   display: flex;
   gap: var(--s2);
@@ -309,4 +302,52 @@
   margin: 0;
   color: var(--muted);
   font-size: 13px;
+}
+
+/* RT.U5-6: what came out of a done task. */
+[data-ui='bold'] .bold-tb-result-text {
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--field);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-tb-result-files {
+  margin: 0;
+  padding: 0 0 0 var(--s4);
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-tb-result a {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+[data-ui='bold'] .bold-tb-result-chat {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-tb-check {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: 44px;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-tb-check input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
 }

@@ -19,6 +19,7 @@ export const APP_ROUTES = [
   'POST /waiting/questions/:questionId',
   'GET /tasks',
   'POST /tasks',
+  'POST /tasks/start',
   'GET /tasks/:taskId',
   'POST /tasks/:taskId/change',
   'POST /files',

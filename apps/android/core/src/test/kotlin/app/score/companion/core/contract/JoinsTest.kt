@@ -2,7 +2,9 @@ package app.score.companion.core.contract
 
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.OtherPart
+import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.ScoreApi
+import app.score.companion.core.api.gaveOutWords
 import app.score.companion.core.link.Linker
 import app.score.companion.core.link.Scanned
 import app.score.companion.core.link.readLinkCode
@@ -75,6 +77,25 @@ class JoinsTest {
         assertEquals(false, line().add?.isOpen)
         assertTrue("designer" in api.chats().good().items.first { it.id == room }.members)
         assertTrue(api.add(room, sent.id, "reviewer") is Told.Refused)
+    }
+
+    @Test
+    fun `a task that asks for its Start says why, whose work it holds up, and what a finished one brought`() = runBlocking {
+        val id = idOf("gives")
+        val task = api.tasks().good().items.first { it.id == id }
+        assertEquals(listOf("needs_you", "Waits for you"), listOf(task.column, task.note))
+        assertEquals(listOf("start", "Waits for you"), task.need?.run { listOf(kind, words) })
+        assertEquals(listOf("Start", "Leave it"), task.need?.buttons?.map { it.label })
+        assertEquals(task.need?.why, task.said)
+        val line = api.waiting().good().items.filterIsInstance<OtherWaiting>().single { it.id == "start:$id" }
+        assertEquals(task.title, line.task?.title)
+        assertEquals(listOf("Start", "Leave it"), line.task?.need?.buttons?.map { it.label })
+        val parent = api.tasks().good().items.single { it.gaveOut.isNotEmpty() }
+        val zone = ZoneId.of("UTC")
+        assertEquals("doing", parent.column)
+        assertEquals("Waits for ${task.key}, which needs you.", gaveOutWords(parent.gaveOut, LocalDateTime.now(zone), zone))
+        assertEquals("Plan B is cheaper.", api.task(idOf("finished Plan B is cheaper.")).good().said)
+        assertEquals("It is done. Nothing was written about it.", api.task(idOf("finished")).good().said)
     }
 
     @Test

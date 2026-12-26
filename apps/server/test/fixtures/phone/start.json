@@ -1,0 +1,60 @@
+{
+  "card": {
+    "id": "st_0b8f",
+    "key": "T-6",
+    "title": "Sum up the mails",
+    "agentId": "builder",
+    "agentName": "Builder",
+    "chatName": null,
+    "changedAt": "2026-12-26T10:00:00.000Z",
+    "kind": "start",
+    "why": "An agent read something from outside before giving this, so you are asked first.",
+    "at": "2026-12-27T08:00:00.000Z",
+    "late": null,
+    "rule": "done",
+    "after": ["T-3"],
+    "folders": ["notes"],
+    "parts": [
+      {
+        "kind": "title",
+        "from": null,
+        "lead": "This is task T-6. ",
+        "text": "Sum up the mails",
+        "quoted": false,
+        "outside": true
+      },
+      {
+        "kind": "note",
+        "from": "From T-3 · Reviewer · Read them",
+        "lead": "",
+        "text": "Nine mails, in “Café”",
+        "quoted": true,
+        "outside": true
+      },
+      {
+        "kind": "comment",
+        "from": "You wrote",
+        "lead": "",
+        "text": "Only the unread ones",
+        "quoted": false,
+        "outside": false
+      }
+    ]
+  },
+  "digest": "a7946fed50a02ac55a71d5d7a960f7a18c7d4300ce5affa3ee716398e29437fc",
+  "phoneId": "5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77",
+  "now": false,
+  "tasks": [
+    {
+      "id": "st_0b8f",
+      "digest": "a7946fed50a02ac55a71d5d7a960f7a18c7d4300ce5affa3ee716398e29437fc"
+    },
+    {
+      "id": "st_77aa",
+      "digest": "abababababababababababababababababababababababababababababababab"
+    }
+  ],
+  "startBytes": "0000001473636f7265207374617274207461736b732076310000002435623166336234362d353564652d346135332d386430612d326630663763306639613737000000013000000001320000000773745f3062386600000040613739343666656435306130326163353561373164356437613936306637613138633764343330306365356166666133656537313633393865323934333766630000000773745f373761610000004061626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162616261626162",
+  "approvalKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE7bfrl78zi4SRJP8UBh3w4jxFX4vBczVmY5t7qFSIGSxfO6ubTlYX0b5bBbH8wgmpUd3RWOndrzLzvr_-3BMFeQ",
+  "signature": "MEUCIGscD6ckkWyX7jSrpN_pED7kArX9ChwAGzGhuKJ4y3c5AiEAmGgsKiJxDPmeWO2bwSBiIu2NVgIGS5som6gj2OE06H8"
+}

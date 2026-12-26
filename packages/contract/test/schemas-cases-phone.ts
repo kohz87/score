@@ -71,6 +71,16 @@ const task = {
 }
 const password = 'made-up'
 
+const need = {
+  ...{ kind: 'start', words: 'Waits for you', why: 'You want to be asked.', choices: [] },
+  buttons: [{ action: 'start', label: 'Start' }],
+}
+const starting = {
+  ...{ id: 't1', key: 'T-1', title: 'Plan', agentId: 'builder', agentName: 'Builder' },
+  ...{ chatName: null, changedAt: at, kind: 'start', why: 'You want to be asked.', at: null },
+  ...{ late: null, rule: 'done', after: [], folders: [], digest, onlyInScore: null },
+  parts: [{ kind: 'text', from: null, lead: '', text: 'All of it', quoted: false, outside: true }],
+}
 export const phoneCases = [
   ['OutsideHostSchema', 'home.example.org', 'https://home.example.org'],
   ['PhoneSettingsSchema', settings, { ...settings, quiet: { ...quiet, from: '24:00' } }],
@@ -126,9 +136,16 @@ export const phoneCases = [
   ['AppAnswerRequestSchema', { answer: 'A' }, { answer: '' }],
   ['AppTaskSchema', task, { ...task, column: 'review' }],
   ['AppTasksSchema', { asOfSeq: 1, items: [task] }, { items: [task] }],
+  ['AppTaskNeedSchema', need, { ...need, kind: 'weather' }],
+  ['AppWaitingTaskSchema', { title: 'Plan', said: null, need }, { title: 'Plan' }],
+  ['AppStartCardSchema', starting, { ...starting, kind: 'question' }],
+  ['AppStartRequestSchema', { tasks: [{ id: 't1', digest }], now: false, signature }, { tasks: [{ id: 't1', digest }, { id: 't1', digest }], now: false, signature }], // prettier-ignore
+  ['AppStartedSchema', { tasks: [{ id: 't1', state: 'started', message: null }] }, { tasks: [{ id: 't1', state: 'maybe', message: null }] }], // prettier-ignore
+  ['PhoneDigestSchema', digest, 'short'],
+  ['PhoneSignatureSchema', signature, 'short'],
   [
     'AppTaskDetailSchema',
-    { ...task, text: '', history: [], doneAt: null, result: null, canChange: false },
+    { ...task, text: '', history: [], doneAt: null, result: null, canChange: false, starting },
     task,
   ],
   ['AppNewTaskRequestSchema', { key, title: 'Plan', when: { kind: 'wait', at } }, { key, title: 'Plan', start: 'now', when: { kind: 'now' } }], // prettier-ignore

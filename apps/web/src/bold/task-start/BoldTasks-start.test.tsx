@@ -127,6 +127,7 @@ test('one that was due while Score was off asks in Needs you: start now, or choo
       ...{ by: 'score', column: 'needs_you', hermesStatus: 'blocked', note: 'It was due.' },
       ...{ badge: { kind: 'blocked', label: 'Blocked' } },
       start: start({ late: '2026-12-24T09:00:00.000Z' }),
+      need: { kind: 'late', why: 'Its time passed, and Score couldn’t start it then.', choices: [] }, // prettier-ignore
     }),
   )
   mount('/b/tasks/t1')
@@ -134,8 +135,13 @@ test('one that was due while Score was off asks in Needs you: start now, or choo
   expect(block.getByText('It was due yesterday 9:00. Score couldn’t start it then. Start now?')).toBeTruthy() // prettier-ignore
   fireEvent.click(block.getByRole('button', { name: 'Choose when…' }))
   expect(screen.getByRole('form', { name: 'When it starts' })).toBeTruthy()
-  fireEvent.click(block.getByRole('button', { name: 'Start now' }))
-  await waitFor(() => expect(sent()).toEqual([{ action: 'unblock' }]))
+  // The whole text stands there before the press, and only that text is started.
+  expect(block.getByRole('region', { name: /^All that .+ gets$/ })).toBeTruthy()
+  const now = () => block.getByRole<HTMLButtonElement>('button', { name: 'Start now' })
+  await waitFor(() => expect(now().disabled).toBe(false))
+  fireEvent.click(now())
+  const seen = (state.details['t1'] as { updatedAt: string }).updatedAt
+  await waitFor(() => expect(sent()).toEqual([{ action: 'unblock', from: 'needs_you', seen }]))
 })
 
 test('a card of a late task says so in the person’s own time, and what Score wrote is not theirs', async () => {
@@ -144,6 +150,7 @@ test('a card of a late task says so in the person’s own time, and what Score w
     task('t1', {
       ...{ by: 'score', column: 'needs_you', hermesStatus: 'blocked', note: said },
       start: start({ late: '2026-12-24T09:00:00.000Z' }),
+      need: { kind: 'late', why: 'Its time passed, and Score couldn’t start it then.', choices: [] }, // prettier-ignore
     }),
   )
   const line = { at: '2026-12-25T09:00:00.000Z', text: said }
@@ -157,7 +164,7 @@ test('a card of a late task says so in the person’s own time, and what Score w
   mount()
   const late = within(await screen.findByRole('article', { name: /.+/ }))
   expect(late.getByText(/^It was due yesterday 9:00\./)).toBeTruthy()
-  fireEvent.click(late.getByRole('button', { name: 'Review and decide' }))
+  fireEvent.click(late.getByRole('button', { name: 'T1 Task t1' }))
   const comments = within(await screen.findByRole('region', { name: 'Comments' }))
   await waitFor(() => expect(comments.getAllByText(said)).toHaveLength(2))
   expect([...document.querySelectorAll('.bold-tb-comment strong')].map((one) => one.textContent)).toEqual(['Score', 'You']) // prettier-ignore

@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { markCall } from '../../domain/connector-sign-in/outside-files.ts'
 import { noteWeb, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
@@ -233,6 +234,7 @@ export function startTool(
   // Marked before the command runs, so no word it brings can arrive without the mark.
   if (wanted.checked.tool === 'shell' && bringsWords(wanted.checked.command, wanted.place))
     noteWeb(sqlite, { jobId })
+  markCall(sqlite, jobId, wanted.checked, wanted.place, mayWrite(wanted))
   // A change while the card waited ended the grants there were; this one would come to life after it.
   if (
     card &&
@@ -250,6 +252,11 @@ export function startTool(
       .run(card.approvalId, wanted.agentId, wanted.sessionId, card.grantKey, at)
   return { ok: true, digest }
 }
+
+/** Whether a command may leave something in its folder: one that only reads doesn't. */
+const mayWrite = ({ checked, place }: Wanted): boolean =>
+  checked.tool !== 'shell' ||
+  sortCall(checked, place, { outside: true }).kinds.some((kind) => kind !== 'read')
 
 /** What a report-back is confirmed by (`reportBackOf`): the tool's two names and what it was given, wherever it ran. */
 const calledAs = (call: CheckedCall): [string, string, string] | [null, null, null] =>

@@ -5,6 +5,7 @@ import {
   LinkCodeSchema,
   LINK_PATH,
   type AppApproval,
+  type AppStartCard,
   type LinkCode,
 } from '@score/contract'
 import { generateKeyPairSync, sign, type KeyObject } from 'node:crypto'
@@ -20,6 +21,8 @@ import {
   phoneProof,
   sameBytes,
   scoreProof,
+  startBytes,
+  startDigest,
   type Linking,
 } from '../../src/phone/proofs.ts'
 
@@ -141,6 +144,12 @@ export class MadeUpPhone {
     const approved = { phoneId: this.id, approvalId: card.id, digest, ticked }
     const signature = this.#finger(approvalBytes(approved))
     return { choice: 'approve' as const, digest, signature, ...(ticked ? { ticked } : {}) }
+  }
+  /** Start for these cards, as they stand on its screen. */
+  start(cards: readonly AppStartCard[], now = false) {
+    const tasks = cards.map((card) => ({ id: card.id, digest: startDigest(card) }))
+    const signature = this.#finger(startBytes({ phoneId: this.id, now, tasks }))
+    return { tasks, now, signature }
   }
   #finger(bytes: Buffer): string {
     const { privateKey } = this.approval

@@ -38,7 +38,7 @@ const CODING_WORKER: Readonly<EngineCapabilities> = {
   memory: false,
   skills: false,
   subagents: false,
-  tasks: false,
+  tasks: true,
   schedules: false,
   outside: false,
   screen: false,

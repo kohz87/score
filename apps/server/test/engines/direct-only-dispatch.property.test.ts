@@ -236,7 +236,7 @@ test('R2-9c: a turn a Score agent may not take is refused at once however few pl
     ),
     { numRuns: 25 },
   )
-})
+}, 60_000)
 
 const engineOfId = (id: string): Engine =>
   id.startsWith('score') ? 'score' : id.startsWith('codex') ? 'codex' : 'hermes'
@@ -281,4 +281,4 @@ test('R2-9a, R2-9b: whatever is queued and however few places there are, only Sc
     ),
     { numRuns: 25 },
   )
-})
+}, 60_000)

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
+import app.score.companion.core.api.Need
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.lineOf
@@ -36,7 +37,7 @@ fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onCl
         Card(Modifier.padding(bottom = 12.dp).then(if (list == null) Modifier.semantics(mergeDescendants = true) { } else Modifier), waits = true) {
             val (agentId, title, under) = when (item) {
                 is Approval -> Triple(item.agentId, lineOf(item.title), textOf((listOf(item.command) + item.lines).filter(String::isNotBlank).joinToString("\n"), 600))
-                is OtherWaiting -> Triple(null, lineOf(item.text), null)
+                is OtherWaiting -> Triple(null, lineOf(item.text), item.task?.let { listOfNotNull(lineOf(it.title), it.said).joinToString("\n") }?.let { textOf(it, 600) })
                 else -> Triple(null, "Something new waits", null)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -46,11 +47,20 @@ fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onCl
             }
             if (!under.isNullOrEmpty()) Text(under, Modifier.padding(top = 6.dp), color = colors.soft, style = Type.muted)
             if (list != null) ListedCalls(list)
+            (item as? OtherWaiting)?.task?.need?.let { Choices(it) }
             Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
             val chatId = item.chatId
             if (chatId != null) Button("Open the chat", { onChat(ChatKey(chatId)) }, Modifier.padding(top = 12.dp))
         }
     }
+}
+
+/** What its agent offers as an answer, and what the person can do: the labels of the web's buttons. They are pressed there until part A4. */
+@Composable
+private fun Choices(need: Need) {
+    val (answers, ways) = listOf(need.choices, need.buttons.map { it.label }).map { all -> all.joinToString(" · ") { lineOf(it, 200) } }
+    if (answers.isNotEmpty()) Text("It offers: $answers", Modifier.padding(top = 6.dp), style = Type.muted)
+    if (ways.isNotEmpty()) Text("You can choose: $ways", Modifier.padding(top = 6.dp), style = Type.muted)
 }
 
 /** Every call of the card. What it is about, and what a server asks, are words of others: each stands in a place of its own. */

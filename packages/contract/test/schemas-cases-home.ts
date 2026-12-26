@@ -40,5 +40,10 @@ export const homeCases = [
     { agentId: 'lead', kind: 'send', rule: 'do', password: 'p' },
     { agentId: 'lead', kind: 'send', rule: 'do', verified: true },
   ],
+  [
+    'PutStartAnywayRequestSchema',
+    { giver: 'lead', agentId: 'builder', on: true, password: 'p' },
+    { giver: 'lead', agentId: 'builder', on: true, verified: true },
+  ],
   ['HomeChangedSchema', { main: 'lead' }, { main: 'lead', extra: 1 }],
 ] as const

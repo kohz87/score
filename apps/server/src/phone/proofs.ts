@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual, verify } from 'node:crypto'
-import type { AppApproval, AppCalls } from '@score/contract'
+import type { AppApproval, AppCalls, AppStartCard, AppStartRequest } from '@score/contract'
 import { readSpki } from './keys.ts'
 
 // What Score and a phone prove to each other above TLS (decision 232). node:crypto does the cryptography; here is only which bytes go
@@ -109,3 +109,30 @@ export const approvalBytes = ({ phoneId, approvalId, digest, ticked }: Approved)
     : canonical('score approve v1', [phoneId, approvalId, digest])
 export const approvalSigned = (key: Uint8Array, approved: Approved, signature: string) =>
   signed(key, approvalBytes(approved), signature)
+
+/** All that a card with a Start shows, in the order in which it shows it: how many there are stands before each list. */
+export const startDigest = (card: Omit<AppStartCard, 'digest' | 'onlyInScore'>): string => {
+  const { after, folders, parts } = card
+  return createHash('sha256')
+    .update(
+      canonical('score start card v1', [
+        ...[card.id, card.key, card.title, card.agentId, card.agentName, maybe(card.chatName)],
+        ...[card.changedAt, card.kind, card.why, maybe(card.at), maybe(card.late), card.rule],
+        ...[String(after.length), ...after, String(folders.length), ...folders],
+        String(parts.length),
+        ...parts.flatMap(({ kind, from, lead, text, quoted, outside }) => [
+          ...[kind, maybe(from), lead, text, quoted ? '1' : '0', outside ? '1' : '0'],
+        ]),
+      ]),
+    )
+    .digest('hex')
+}
+/** What the finger says yes to: these cards and no other, and whether at once. */
+export type ToStart = Pick<AppStartRequest, 'tasks' | 'now'> & { phoneId: string }
+export const startBytes = ({ phoneId, now, tasks }: ToStart) =>
+  canonical('score start tasks v1', [
+    ...[phoneId, now ? '1' : '0', String(tasks.length)],
+    ...tasks.flatMap(({ id, digest }) => [id, digest]),
+  ])
+export const startSigned = (key: Uint8Array, asked: ToStart, signature: string) =>
+  signed(key, startBytes(asked), signature)

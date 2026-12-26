@@ -59,7 +59,7 @@ test.each(['builder', 'reviewer'])('New task, edit, comment and archive for %s',
 })
 
 test('for an agent without tasks each way in says why, and makes nothing', async () => {
-  const told = 'Codex agents can only take room work for now, not tasks.'
+  const told = 'Codex agents can’t take tasks in this version of Score.'
   const refused = await w.post('/api/tasks', { title: 'Look', assignee: 'designer' })
   expect([refused.statusCode, refused.json().error.message]).toEqual([422, told])
   const assigned = await w.post(`/api/rooms/${roomId}/messages`, {
@@ -253,4 +253,19 @@ test('a refused pin while Hermes’ jobs can’t be read says that there may be 
     502,
     { notPinned: [], unreadable: true },
   ])
+})
+
+test('RT.U5-6, 7d: “I want to check the result” is off by default, follows the setting, and a task’s own choice wins', async () => {
+  const made = async (more: object = {}) => {
+    const { id } = (
+      await w.post('/api/tasks', { title: 'Look', assignee: 'reviewer', ...more })
+    ).json() as { id: string }
+    return (await w.get(`/api/tasks/${id}`)).json().check as boolean
+  }
+  expect((await w.get('/api/settings/tasks')).json()).toEqual({ check: false })
+  expect([await made(), await made({ check: true })]).toEqual([false, true])
+  expect((await w.send('PUT', '/api/settings/tasks', { check: true })).json()).toEqual({
+    check: true,
+  })
+  expect([await made(), await made({ check: false })]).toEqual([true, false])
 })

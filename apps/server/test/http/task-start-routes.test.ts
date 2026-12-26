@@ -60,3 +60,20 @@ test('an edit says what the person had read, and Start now is one start', async 
   const said = (await w.get(url)).json().activity.map((one: { text: string }) => one.text)
   expect(said.filter((text: string) => text.startsWith('Started'))).toHaveLength(1)
 })
+
+test('U5-6r: the details have all that its agent will be told, until it is started', async () => {
+  const { id } = (await make({ body: 'All of it.', when: { kind: 'myself' } })).json()
+  const url = `/api/tasks/${id}`
+  await w.post(`${url}/actions`, { action: 'comment', text: 'And quickly.' })
+  const read = (await w.get(url)).json()
+  const parts = read.opening.map((one: { kind: string; lead: string; text: string }) => [one.kind, one.lead + one.text]) // prettier-ignore
+  expect(parts.slice(0, 3)).toEqual([
+    ['title', 'Look'],
+    ['text', 'All of it.'],
+    ['comment', 'The person wrote on the task:\n\nAnd quickly.'],
+  ])
+  expect(parts.at(-1)).toEqual(['score', expect.stringMatching(/^This is task T-\d+\./)])
+  expect(read.opening.some((one: { outside: boolean }) => one.outside)).toBe(false)
+  await w.post(`${url}/actions`, { action: 'complete' })
+  expect((await w.get(url)).json()).not.toHaveProperty('opening')
+})

@@ -1,4 +1,4 @@
-import type { Reports, TaskSummary } from '@score/contract'
+import { ENGINE_CAPABILITIES, type Reports, type TaskSummary } from '@score/contract'
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { agentFigures } from './agent-figures.ts'
@@ -26,9 +26,16 @@ test('a figure without data is left out, never 0; a counted 0 is shown', () => {
 
 test('an engine that takes no tasks has no task figure', () => {
   const reviewer = { id: 'reviewer', engine: 'codex', runtime: 'codex' } as const
-  expect(agentFigures(reviewer, tasks, [row('reviewer', 0, 4)])).toEqual([
-    { label: 'runs · 7d', value: 4 },
-  ])
+  // Every engine of today takes tasks (RT.U5-6), so one that can't is made up here.
+  const codex = ENGINE_CAPABILITIES.codex as { tasks: boolean }
+  codex.tasks = false
+  try {
+    expect(agentFigures(reviewer, tasks, [row('reviewer', 0, 4)])).toEqual([
+      { label: 'runs · 7d', value: 4 },
+    ])
+  } finally {
+    codex.tasks = true
+  }
 })
 
 test('for any lists: a figure is there exactly when it was counted, and is that count', () => {
@@ -50,7 +57,7 @@ test('for any lists: a figure is there exactly when it was counted, and is that 
             report && [report as Reports['byAgent'][number]],
           ).map((figure) => [figure.label, figure.value]),
         )
-        const takesTasks = engine === 'hermes' || engine === 'score'
+        const takesTasks = engine !== null && ENGINE_CAPABILITIES[engine].tasks
         const mine = report?.agentId === 'builder' ? report : undefined
         expect(shown['open tasks']).toBe(
           takesTasks ? list?.filter(({ to, done }) => to === 'builder' && !done).length : undefined,

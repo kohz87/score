@@ -23,6 +23,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.score.companion.core.api.Message
+import app.score.companion.core.api.TaskDetail
+import app.score.companion.core.api.TextPart
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.words.addressOf
 import app.score.companion.model.ChatKey
@@ -97,12 +100,20 @@ fun LinkSheet(address: String, presses: ChatPresses, onClose: () -> Unit) = Shee
     }
 }
 
+/** What its agent wrote about the work stands first; its last message has the rest, unless it says the same. */
+private fun resultOf(task: TaskDetail): Message? {
+    val (said, message) = task.said?.trim().orEmpty() to task.result
+    if (said.isEmpty() || message?.parts.orEmpty().any { it is TextPart && said in it.text }) return message
+    val first = listOf(TextPart(said))
+    return message?.run { Message(id, agentId, at, writing, first + parts, chatId) } ?: Message("said", task.agentId ?: "score", task.doneAt ?: return null, false, first)
+}
+
 /** What came of a task: the words of its result and its files, as in its chat. */
 @Composable
 fun ResultSheet(inside: Inside, presses: ChatPresses, nav: Nav) {
     val close = { presses.outcome(null); nav.close() }
     val task = (inside.outcome as? Outcome.There)?.task
-    val result = task?.result
+    val result = remember(task) { task?.let(::resultOf) }
     val world = ChatWorld(result?.chatId ?: task?.chatId.orEmpty(), inside, presses, nav)
     val pieces = remember(result) { result?.let { piecesOf(it, showsPictures = false) }.orEmpty().flatMap { if (it is Piece.Own) it.pieces else listOf(it) } }
         // Where the chat is unknown, its files can't be asked for.

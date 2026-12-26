@@ -26,13 +26,7 @@ class Start(val wanted: Boolean, val at: String? = null, val rule: String = "don
     /** On its card, in the time of this phone; null: nothing holds it. The words of Score's own page (`start-words.ts`). */
     fun words(now: LocalDateTime, zone: ZoneId): String? {
         val time = due?.let { timeWords(it, now, zone) }
-        val first = after.take(if (after.size > 2) 2 else 1).joinToString(", ") { lineOf(it.key, 20) }
-        val keys = when (after.size) {
-            0 -> null
-            1 -> "After $first"
-            2 -> "After $first and ${lineOf(after[1].key, 20)}"
-            else -> "After $first and ${after.size - 2} more"
-        }?.let { if (rule == "ended") it + (if (after.size == 1) " ends" else " end") else it }
+        val keys = after.ifEmpty { null }?.let { "After ${keyList(it.map(Before::key))}" }?.let { if (rule == "ended") it + (if (after.size == 1) " ends" else " end") else it }
         val held = if (keys != null && time != null) "$keys, not before ${inSentence(time)}" else keys ?: time
         return if (wanted) held else listOfNotNull("You start it", held).joinToString(". ")
     }
@@ -40,6 +34,35 @@ class Start(val wanted: Boolean, val at: String? = null, val rule: String = "don
     /** Its time passed while Score couldn't start it, and the person is asked. */
     fun lateWords(now: LocalDateTime, zone: ZoneId): String? =
         wasDue?.let { "It was due ${inSentence(timeWords(it, now, zone))}. Score couldn’t start it then." }
+}
+
+/** "T-12", "T-12 and T-14", "T-12, T-14 and 3 more". */
+private fun keyList(keys: List<String>): String {
+    val all = keys.take(2).map { lineOf(it, 20) }
+    return if (keys.size < 3) all.joinToString(" and ") else "${all.joinToString(", ")} and ${keys.size - 2} more"
+}
+
+/** Work that a task gave out and waits for, and what holds that: decision 230. */
+@Serializable
+class GaveOut(val key: String, val at: String? = null, val after: List<String> = emptyList(), val asks: Boolean = false, val paused: Boolean = false) {
+    @Transient
+    private val due: Instant? = at?.let(::instant)
+
+    internal fun words(now: LocalDateTime, zone: ZoneId): String {
+        val name = lineOf(key, 20)
+        if (asks) return "$name, which needs you"
+        if (paused) return "$name, which is paused"
+        val time = due?.takeIf { it > now.atZone(zone).toInstant() }?.let { inSentence(timeWords(it, now, zone)) }
+        if (after.isNotEmpty()) return "$name, which starts after ${keyList(after)}" + if (time == null) "" else ", not before $time"
+        return if (time == null) name else "$name, which starts $time"
+    }
+}
+
+/** "Waits for T-12, which starts tomorrow 9:00." Null: it waits for none. The words of Score's own page (`gaveOutWords`). */
+fun gaveOutWords(all: List<GaveOut>, now: LocalDateTime, zone: ZoneId): String? {
+    if (all.isEmpty()) return null
+    val more = if (all.size > 2) ", and ${all.size - 2} more" else ""
+    return "Waits for ${all.take(2).joinToString(", and for ") { it.words(now, zone) }}$more."
 }
 
 private val DAYS = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)

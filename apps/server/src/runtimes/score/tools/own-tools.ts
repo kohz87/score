@@ -3,11 +3,14 @@ import { z } from 'zod'
 import { GIVE_TOOLS } from '../../../domain/main-agent/give.ts'
 import { mainAgent } from '../../../domain/main-agent/main.ts'
 import { homeTurn } from '../../../domain/main-agent/passed.ts'
-import { GIVE } from '../../../domain/main-agent/team-text.ts'
+import { GIVEN_TOOLS, isAsked } from '../../../domain/main-agent/given-tools.ts'
+import { ANSWER, ASK_START, GIVE } from '../../../domain/main-agent/team-text.ts'
+import { FINISH } from '../../../domain/score-tasks/opening.ts'
 import { taskOfRun } from '../../../domain/score-tasks/belongs.ts'
 import { readTaskRow } from '../../../domain/score-tasks/rows.ts'
 import { TASK_END_TOOLS } from '../../../domain/score-tasks/tools.ts'
 import { mayTell } from '../../../domain/telling/turn.ts'
+import { actsInProcess } from '../../../engines/engine-of.ts'
 import { HttpError } from '../../../errors.ts'
 import { mcpAccessState } from '../../../mcp/access.ts'
 import { APP_TOOLS } from '../../../mcp/handlers/apps.ts'
@@ -43,14 +46,18 @@ export interface OwnCaller {
 const OFFERED: ReadonlyMap<string, OwnTool> = new Map(
   [
     ...[...ROOM_TOOLS, ...TASK_TOOLS, ...TASK_MAKE_TOOLS, ...TASK_END_TOOLS],
-    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS, ...GIVE_TOOLS, ...TELL_TOOLS],
+    ...[...KNOWLEDGE_TOOLS, ...BOARD_TOOLS, ...APP_TOOLS, ...GIVE_TOOLS, ...GIVEN_TOOLS],
+    ...TELL_TOOLS,
   ].map((tool) => [tool.name, tool]),
 )
 const CREATE = TASK_MAKE_TOOLS[0]!.name
-/** What these parts can serve to Score's own agents: `tasks.give` is in no list of the MCP server. */
+/** They come with being the main agent, with having given work out, or with the person's list for Telegram, and need no switch. */
+const NO_SWITCH: ReadonlySet<string> = new Set([GIVE, ANSWER, ASK_START, TELL])
+/** What these parts can serve to Score's own agents: those three are in no list of the MCP server. */
 export const servedTools = (handlers: HandlerDeps): readonly OwnTool[] => [
   ...ownTools(handlers),
   ...GIVE_TOOLS,
+  ...GIVEN_TOOLS,
 ]
 /** Only for a turn that works on a task of its agent. */
 const ENDS_A_TASK: ReadonlySet<string> = new Set(TASK_END_TOOLS.map(({ name }) => name))
@@ -91,6 +98,10 @@ const NOT_WHOLE =
   'You can’t see all of this note: it is too long, or a key was taken out of it. So you can’t replace it. Write a new note instead.'
 const SAME_CHAT = 'Your reply already goes to this chat.'
 
+/** The agent ends a task with Score's own tools. One of Hermes' may have them over MCP, under a name only its client knows. */
+export const hasTaskTools = (sqlite: DatabaseSync, agentId: string): boolean =>
+  actsInProcess(sqlite, agentId) && ownRight(sqlite, agentId, FINISH) === 'allowed'
+
 /**
  * The agent's right to one of Score's own tools, for the gate's facts; null when a Score agent has no such tool. Asking the
  * person needs no switch: it changes nothing.
@@ -100,7 +111,9 @@ export function ownRight(sqlite: DatabaseSync, agentId: string, name: string): G
   // The person's list in Settings is its switch, and the tool says why not.
   if (name === TELL) return 'allowed'
   // It comes with being the main agent, and with nothing else. In which turn, `tasks.give` looks at itself.
-  if (name === GIVE) return mainAgent(sqlite)?.agentId === agentId ? 'allowed' : 'not_allowed'
+  if (name === ANSWER) return isAsked(sqlite, agentId) ? 'allowed' : 'not_allowed'
+  if (name === GIVE || name === ASK_START)
+    return mainAgent(sqlite)?.agentId === agentId ? 'allowed' : 'not_allowed'
   const tool = OFFERED.get(name)
   if (!tool) return null
   const { enabled, writesEnabled } = mcpAccessState(sqlite, agentId)
@@ -118,7 +131,7 @@ export function ownToolSpecs(
     [...OFFERED.values(), ASK_PERSON]
       .filter(({ name }) => onTask || !ENDS_A_TASK.has(name))
       // One way to make a task: `tasks.create` waits for the person, who has just asked for it here.
-      .filter(({ name }) => name !== (gives ? CREATE : GIVE))
+      .filter(({ name }) => name !== (gives ? CREATE : GIVE) && (gives || name !== ASK_START))
       .filter(({ name }) => name !== TELL || mayTell(sqlite, { agentId, runId }))
       .filter(({ name }) => ownRight(sqlite, agentId, name) === 'allowed')
       .map(({ name, description, input }) => ({
@@ -221,8 +234,7 @@ export function createOwnTools({
       const caller: Caller = { agentId, via: 'engine', runId, reply, assertOpen }
       try {
         // The person may have turned a switch since the gate looked; a write looks once more in its own transaction.
-        if (tool.name !== GIVE && tool.name !== TELL)
-          assertSwitches(handlers.access.get(agentId), tool.writes)
+        if (!NO_SWITCH.has(tool.name)) assertSwitches(handlers.access.get(agentId), tool.writes)
         if (tool.name === 'knowledge.write' && typeof checked.args['expectedEtag'] === 'string') {
           const { path } = checked.args as { path: string }
           // Asked for the note as it is now; when it changed since the agent read it, the etag says so.

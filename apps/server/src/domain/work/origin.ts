@@ -24,7 +24,13 @@ function opened(sqlite: DatabaseSync, messageId: string): WorkOrigin | null {
   if (sqlite.prepare('SELECT 1 FROM apps WHERE refresh_run_id = ?').get(messageId)) return 'outside'
   const fire = sqlite.prepare('SELECT pressed FROM score_fires WHERE message_id = ?').get(messageId)
   if (fire !== undefined) return ofFire(fire)
-  const task = sqlite.prepare('SELECT began FROM score_tasks WHERE message_id = ?').get(messageId)
+  // Also the opening of an earlier try: the job goes on, and Score wrote that message too.
+  const task = sqlite
+    .prepare(
+      `SELECT began FROM score_tasks WHERE message_id = ?1
+         OR id = (SELECT task_id FROM task_openings WHERE message_id = ?1)`,
+    )
+    .get(messageId)
   return task === undefined ? null : ofTask(task)
 }
 

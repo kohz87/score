@@ -10,6 +10,7 @@ import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 import type { MadeUpPhone } from './made-up-phone.ts'
+import { asksStart, cardOf } from './start-helpers.ts'
 
 // Invariant A0-10 for every route that changes something: the person removes the phone at any moment after its request was let in, and
 // from that moment on nothing more is written for it. The moments are all those at which the request turns to the database.
@@ -132,11 +133,22 @@ const WALKS: Record<Changing, Walk> = {
     // `wanted`: somebody pressed Start.
     trace: ({ score }) => rowsOf(score, "SELECT id, wanted FROM score_tasks WHERE title = 'For the walk'"), // prettier-ignore
   },
+  'POST /tasks/start': {
+    goesOn: true,
+    async prepare({ score, phone, worker }) {
+      const card = await cardOf(phone, asksStart(score, { assignee: worker }))
+      return { path: '/tasks/start', body: phone.start([card]) }
+    },
+    trace: ({ score }, { body }) => {
+      const { tasks } = body as { tasks: { id: string }[] }
+      return rowsOf(score, 'SELECT wanted, asks_start FROM score_tasks WHERE id = ?', tasks[0]!.id)
+    },
+  },
   'POST /tasks/:taskId/change': {
     goesOn: true,
     async prepare({ score, phone, worker }) {
       const { id } = await phone.good('POST', '/tasks', { key: randomUUID(), title: 'To change', agentId: worker, start: 'now' }) // prettier-ignore
-      await until(() => count(score, "score_tasks WHERE id = ? AND status IN ('review', 'done')", id)) // prettier-ignore
+      await until(() => count(score, "score_tasks WHERE id = ? AND status IN ('review', 'blocked', 'done')", id)) // prettier-ignore
       await wait(100)
       const { items } = AppTasksSchema.parse(await phone.good('GET', '/tasks'))
       const { changedAt } = items.find((task) => task.id === id)!

@@ -1,11 +1,11 @@
 import { TasksSnapshotSchema, TaskSummarySchema, type TaskSummary } from '@score/contract'
 import { apiFetch } from '../../data/api.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
-import { blockedTask } from '../room/task-queries.ts'
+import { needsPerson } from '../room/task-queries.ts'
 
 /**
- * Only the tasks that wait on the person: every page reads this, so never the whole board. A blocked task is always in
- * the `needs_you` column, so the server's filter leaves none out. The key sits under `bold,tasks` so an answered task
+ * Only the tasks that wait on the person: every page reads this, so never the whole board. The server's
+ * filter has the same rule as `needsPerson`. The key sits under `bold,tasks` so an answered task
  * refreshes it.
  */
 export const needsTasksQuery = defineStreamQuery<TaskSummary[]>({
@@ -19,6 +19,6 @@ export const needsTasksQuery = defineStreamQuery<TaskSummary[]>({
     if (event.type !== 'task.upserted') return data
     const task = TaskSummarySchema.parse(event.data)
     const rest = data.filter((item) => item.id !== task.id)
-    return blockedTask(task) ? [...rest, task] : rest
+    return needsPerson(task) ? [...rest, task] : rest
   },
 })

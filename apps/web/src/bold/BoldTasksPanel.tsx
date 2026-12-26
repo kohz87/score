@@ -11,11 +11,15 @@ import {
   taskChat,
 } from './bold-tasks-model.ts'
 import { useTaskDetail } from './room/task-queries.ts'
+import { unseen } from './code/code-words.ts'
+import { TaskResult } from './BoldTaskResult.tsx'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
 import { NeedsBlock } from './BoldTasksNeeds.tsx'
 import { agentOf, roomName, type Lookup } from './bold-tasks-page-model.ts'
+import { gaveOutWords } from './task-start/start-words.ts'
 import { TaskStartSection } from './task-start/TaskStartSection.tsx'
+import { useMinute } from './task-start/use-minute.ts'
 import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
 
@@ -43,13 +47,16 @@ function CommentBox({ task, agent }: { task: TaskSummary; agent: AgentSummary | 
           value={text}
           maxLength={2000}
           disabled={post.busy}
-          placeholder="Say what to change or check"
+          placeholder="Something to know"
           onChange={(event) => setText(event.target.value)}
         />
         <button type="submit" className="btn sm ghost" disabled={post.busy || !text.trim()}>
           Comment
         </button>
       </span>
+      {task.by === 'score' && (
+        <span className="bold-tb-empty">A comment alone starts nothing.</span>
+      )}
       {post.sent && !post.error && <span role="status">Sent</span>}
       {post.error && (
         <span className="bold-request-error" role="alert">
@@ -106,6 +113,7 @@ export function TaskPanel({
   const percent = progressPercent(task)
   const time = elapsedLabel(task)
   const chat = taskChat(task, lookup.agents)
+  const gave = gaveOutWords(task, useMinute())
   // Of a task Score keeps "When it starts" says it.
   const waitsFor = (task.start ? [] : (detail?.dependsOn ?? [])).flatMap((id) => {
     const other = tasks.find((item) => item.id === id)
@@ -130,7 +138,7 @@ export function TaskPanel({
         <TaskEditForm detail={detail} agents={lookup.agents} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <h2>{task.title}</h2>
+          <h2>{unseen(task.title)}</h2>
           <span className="bold-tb-actions">
             <button
               type="button"
@@ -142,6 +150,9 @@ export function TaskPanel({
             </button>
           </span>
         </>
+      )}
+      {task.by === 'score' && task.column === 'done' && (
+        <TaskResult task={task} agents={lookup.agents} chat={chat} />
       )}
       <dl className="bold-tb-facts">
         <dt>Room</dt>
@@ -184,8 +195,10 @@ export function TaskPanel({
           <span style={{ width: `${percent}%` }} />
         </span>
       )}
+      {gave && <p className="bold-ts-line">{gave}</p>}
       <NeedsBlock
-        {...{ task, detail, chat, mover, words }}
+        {...{ task, detail, chat, words }}
+        agents={lookup.agents}
         onWhen={task.start && !choosing ? () => onWhen(true) : undefined}
       />
       <TaskStartSection

@@ -1,8 +1,8 @@
 # The API of the Score app (`/app/v1`)
 
-For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`; their names stand below.
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts` and `phone-tasks.ts`; their names stand below.
 `apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
-`apps/server/test/fixtures/phone/proofs.json` has worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
+`apps/server/test/fixtures/phone/proofs.json` and `start.json` have worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
 
 Shapes here are a promise to installed apps: fields are added, never taken away and never given another meaning. An app
 ignores fields and event names it doesn't know. An item of `GET /waiting` with an unknown `kind` is shown as "Open Score for this".
@@ -88,7 +88,8 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
 | `GET /tasks` | | `AppTasksSchema`: the board, in four columns |
 | `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
-| `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result |
+| `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result, and `starting`: what a Start signs |
+| `POST /tasks/start` | `AppStartRequestSchema` `{ tasks: [{ id, digest }], now, signature }` | `AppStartedSchema`: for each of them `started`, `changed`, `moved_on` or `refused`, with a sentence |
 | `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
@@ -108,6 +109,12 @@ A message that an agent wrote to the person in Telegram ends with a line that sa
 **When a task starts** (decision 229). `when` is `{ kind: "now" }`, `{ kind: "myself" }` or `{ kind: "wait", at?, timezone?, after?, rule? }`, `TaskWhenSchema`, with the checks of
 Score's own page. Say either `when` or `start`, never both. A task that hasn't begun has `start`, `TaskStartSchema`: `at` is a moment in UTC, so show it in the
 phone's own time; `wanted: false`: the person starts it; `after`: the tasks it waits for; `late`: it was due then, and the person is asked. `note` is "Paused" for one that was put aside: it doesn't start at its time.
+
+**What a task needs** (decision 230). `need` says why a task waits for the person: `words` in short, `why` as a sentence, `choices` (answers its agent offers) and
+`buttons`, each with the web's own label; null: nothing. Go by `words` and `label`: an unknown `kind` or `action` belongs to a newer Score. `column` is the place on the web's board.
+`said` is the line on its card; in `GET /tasks/:taskId` of a done task it is what its agent wrote about the work. `gaveOut`: the work it gave out and waits for; say what holds
+each in the phone's own time ("Waits for T-7, which needs you."). `gift`: tasks with the same one were given out in one turn. An item `other` of `GET /waiting` about a task has its
+`taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered. The other buttons are pressed on the web; `start` and, of a missed one, `unblock` are the next section.
 
 **Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
@@ -148,6 +155,21 @@ signature. A server's question that Score could keep an answer to, or that asks 
 `listCard`, `listDigest`, `ticked` and `callsBytes` in `proofs.json` are an example.
 
 409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. A phone always approves **once**; "always" is only on the web.
+
+## Starting work
+
+Work that asks for the person's Start (`need.kind` is `start`, or `late` for a time that was missed) has `starting` in `GET /tasks/:taskId`, `AppStartCardSchema`: every word its agent will
+get. Show **all** of it: the title, for whom it is and in which room, `why`, the folders, when it starts and after which tasks, and each of `parts`: `from` above it (whose words they are), then `lead` and `text`.
+`outside: true`: say "May hold words from outside". `quoted`: the agent gets each line behind "> ". Parts of `kind` `score` are Score's own instructions and may be folded. When `onlyInScore` is a sentence, show that instead of Start.
+
+1. Make each digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score start card v1`, id, key, title, agentId, agentName, chatName, changedAt, kind, why, at, late, rule,
+   the number of `after`, each of them, the number of `folders`, each of them, the number of `parts`, for each `kind`, `from`, `lead`, `text`, "1" when `quoted` or "0", "1" when `outside` or "0").
+   `chatName`, `at`, `late` and `from` are "0" for null, or "1" with the text right behind it. Numbers are decimal text.
+2. Sign canonical(`score start tasks v1`, the phone's id, "1" when `now` or "0", the number of tasks, for each its id and digest) with the approval key. Only what is ticked goes in, up to 30. `now`: without the time or the tasks it waits for.
+3. `POST /tasks/start` with the same tasks in the same order.
+
+Score makes each card again in the transaction that starts it. `changed`: some word of it is another one now; read it again and ask again, never sign by yourself. `moved_on`: it doesn't wait for a Start any more, also
+because this very request came before. One that isn't started holds up no other. A wrong signature is 403 `not_signed` and starts nothing. `start.json` is an example.
 
 ## The stream
 

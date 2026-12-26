@@ -19,18 +19,17 @@ async function finished(w: TaskWorld, change: Parameters<TaskWorld['create']>[0]
   w.say(turn!, 'finish', 'Here it is.')
   w.end(turn!)
   await w.wake()
-  expect(w.status(id)).toBe('review')
+  expect(w.status(id)).toBe('done')
   return id
 }
 
 test('done, opened again: it waits, nobody has started it, and its history stands', async () => {
   const w = taskWorld()
   const id = await finished(w)
-  w.act(id, 'complete')
   w.act(id, 'reopen')
   await w.wake()
   expect(w.task(id)).toMatchObject({ status: 'todo', wanted: false, tries: 1, completed_at: null })
-  expect(lines(w, id).slice(-3)).toEqual(['Here it is.', 'Marked done', 'Reopened'])
+  expect(lines(w, id).slice(-3)).toEqual(['Work began', 'Here it is.', 'Reopened'])
   w.act(id, 'complete')
   w.act(id, 'restart')
   await w.wake()
@@ -70,7 +69,6 @@ test('words that come with “Run again” reach the agent too, and the board’
         .prepare("SELECT parts FROM messages WHERE author_kind = 'you' ORDER BY rowid DESC LIMIT 1")
         .get()!['parts'],
     )
-  w.act(id, 'complete')
   w.act(id, 'restart', 'Only of last month.')
   await w.wake()
   expect(opened()).toContain('Only of last month.')
@@ -101,7 +99,7 @@ test('Stop in a group chat and in a Direct chat: talk beside the task goes on, t
     expect(w.status(id)).toBe('running')
     w.end(turn!, 'cancelled', 'stopped')
     await w.wake()
-    expect(w.task(id)).toMatchObject({ status: 'blocked', note: 'You stopped this.' })
+    expect(w.task(id)).toMatchObject({ status: 'todo', note: 'You stopped this.' })
     const other = w.db.sqlite.prepare('SELECT state FROM message_runs WHERE chain_id = ?').get(talk)
     expect(other).toEqual({ state: 'pending' })
     expect(() => w.db.tx((sqlite) => stopTask(sqlite, id, w.tick()))).toThrow(/Nobody is working/)
@@ -115,7 +113,7 @@ test('a turn that hadn’t begun is stopped too, and the task ends', async () =>
   await w.wake()
   expect(w.db.tx((sqlite) => stopTask(sqlite, id, w.tick())).running).toEqual([])
   await w.wake()
-  expect(w.task(id)).toMatchObject({ status: 'blocked', note: 'You stopped this.' })
+  expect(w.task(id)).toMatchObject({ status: 'todo', note: 'You stopped this.' })
   await w.close()
 })
 

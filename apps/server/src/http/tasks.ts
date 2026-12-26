@@ -10,7 +10,9 @@ import {
   TaskColumnSchema,
   TaskCreateRequestSchema,
   TaskPatchRequestSchema,
+  TaskSettingsSchema,
   type TaskColumn,
+  type TaskOpening,
   type TaskSummary,
 } from '@score/contract'
 import {
@@ -19,6 +21,11 @@ import {
   taskWithApproval,
   taskSummary,
 } from '../domain/tasks.ts'
+import { checksByDefault, setChecksByDefault } from '../domain/score-tasks/check-default.ts'
+import { readTaskRow } from '../domain/score-tasks/rows.ts'
+import { hasBegun } from '../domain/score-tasks/start.ts'
+import { openingToRead } from '../domain/score-tasks/waiting.ts'
+import { hasTaskTools } from '../runtimes/score/tools/own-tools.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { withRunLinks } from '../domain/legacy-links.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -75,6 +82,13 @@ export async function newTask(
     }
   }
   return { created, startFailed }
+}
+/** What its agent will be told, for whoever is about to start it. */
+export function openingFor(sqlite: DatabaseSync, taskId: string): { opening?: TaskOpening } {
+  const row = readTaskRow(sqlite, taskId)
+  if (!row || hasBegun(row)) return {}
+  const tools = row.assignee !== null && hasTaskTools(sqlite, row.assignee)
+  return { opening: openingToRead(sqlite, row, tools) }
 }
 
 export function registerTaskRoutes(
@@ -138,6 +152,15 @@ export function registerTaskRoutes(
     for (const task of read.data) columns[task.column].push(task)
     return { asOfSeq: read.asOfSeq, columns, ...(unreadable ? { unreadable } : {}) }
   })
+  if (db) {
+    const settings = () => ({ check: db.read(checksByDefault) })
+    app.get('/api/settings/tasks', async () => settings())
+    app.put('/api/settings/tasks', { preHandler: [humanGuard(app.pairing)] }, async (request) => {
+      const { check } = TaskSettingsSchema.parse(request.body)
+      db.tx((sqlite) => setChecksByDefault(sqlite, check))
+      return settings()
+    })
+  }
   app.get('/api/tasks/:taskId', async (request) => {
     const { taskId } = ParamsSchema.parse(request.params)
     const task = await port.getTask(taskId)
@@ -154,7 +177,11 @@ export function registerTaskRoutes(
             )
             .get(taskId) as { brief_id: string } | undefined
           const linked = withRunLinks(sqlite, detail)
-          return brief ? { ...linked, briefId: brief.brief_id } : linked
+          return {
+            ...linked,
+            ...(brief ? { briefId: brief.brief_id } : {}),
+            ...openingFor(sqlite, taskId),
+          }
         })
       : task
   })

@@ -32,7 +32,7 @@ test('a task from the phone: made once, done, its result, and a change that its 
   expect(one.id).toBe(two.id)
   expect([one.again, two.again].sort()).toEqual([false, true])
   expect(rowsOf(score, "SELECT 1 FROM score_tasks WHERE title = 'Look at the numbers'")).toHaveLength(1) // prettier-ignore
-  await until(() => rowsOf(score, "SELECT 1 FROM score_tasks WHERE id = ? AND status IN ('review', 'done')", one.id).length > 0) // prettier-ignore
+  await until(() => rowsOf(score, "SELECT 1 FROM score_tasks WHERE id = ? AND status IN ('review', 'blocked', 'done')", one.id).length > 0) // prettier-ignore
   const read = async () => AppTaskDetailSchema.parse(await phone.good('GET', `/tasks/${one.id}`))
   const task = await read()
   expect(task).toMatchObject({ title: 'Look at the numbers', agentId, canChange: true })

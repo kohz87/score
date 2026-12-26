@@ -69,7 +69,8 @@ export function TaskStartSection({
         </p>
       )}
       <span className="bold-tb-actions">
-        {waits && (
+        {/* What asks for a Start has its buttons above, below all that its agent gets. */}
+        {waits && task.need?.kind !== 'start' && (
           <button
             type="button"
             className="btn sm"

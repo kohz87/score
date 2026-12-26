@@ -106,6 +106,8 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 - **A3 The bell:** questions are answered (`ui/Asking.kt`); approvals only show, and say "Answer it in Score on the web". Their answers go through `ApprovalKey.sign`, which exists and asks for the finger; the digest of the card is still to be written, with the vectors of
   `apps/server/test/fixtures/phone/proofs.json`: one for a plain card, one for a card with calls and its ticks (`ui/NeedsSheet.kt` draws these already). `kind: "told"` is a notice that an agent wrote to the person.
 - **A4 Tasks:** replace `TasksPlace`. When a task starts is read and said (`core/api/Start.kt`); a new task sends `when`.
+  What a task needs, its ways on, what it gave out and what a finished one brought are shown in the web's words (decision 230); their buttons are still pressed on the web. Start has its route,
+  `POST /tasks/start`, signed like an approval, with a worked example in `apps/server/test/fixtures/phone/start.json`; the app doesn't read `starting` yet.
 
 ## Different from the mock-up, on purpose
 

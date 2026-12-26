@@ -103,6 +103,7 @@ if (log)
     })}\n`,
   )
 
+const taskWord = [...prompt.matchAll(/\[task:([^\]"\\]+)\]/g)].at(-1)?.[1]
 const name = /\[fixture:([a-z-]+)\]/.exec(prompt)?.[1] ?? 'basic'
 // A resumed turn may have its own fixture (`<name>-resumed`): lets tests make a resume fail.
 const resumed = args.includes('--resume') || args.includes('resume')
@@ -180,6 +181,8 @@ for (const line of lines) {
     process.stdout.write(
       `${line
         .replace(/\{\{PAD:(\d+)\}\}/g, (_, count) => 'v'.repeat(Number(count)))
+        // RT.U5-6: `[task:DONE]` in the prompt is the line that ends a task; the last one counts, none leaves it out.
+        .replaceAll('{{TASK}}', () => (taskWord ? `\\n\\nTASK ${taskWord}` : ''))
         .replaceAll('{{HOME}}', () => process.env.HOME ?? '')
         .replaceAll('{{RECEIVED}}', () => JSON.stringify(received || 'none').slice(1, -1))}\n`,
     )

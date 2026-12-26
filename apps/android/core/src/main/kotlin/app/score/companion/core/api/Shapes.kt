@@ -92,6 +92,12 @@ class Task(
     val agentId: String?, val chatId: String?, val note: String?, val changedAt: String,
     /** Only while it hasn't begun. */
     val start: Start? = null,
+    /** What it needs from the person; null: nothing. */
+    val need: Need? = null,
+    /** What its card says beyond its place. */
+    val said: String? = null,
+    /** The work it gave out and waits for. */
+    val gaveOut: List<GaveOut> = emptyList(),
 ) {
     init { id(id) }
 
@@ -102,9 +108,18 @@ class Task(
 @Serializable
 class Tasks(val items: List<Task>) { init { most(items, MOST) } }
 
-/** As far as this part of the app shows it: what came of it. */
+/** `kind` and `action` may be of a newer Score: `words` and `label` say them, so none has to be known here. */
 @Serializable
-class TaskDetail(val id: String, val title: String, val agentId: String?, val chatId: String?, val doneAt: String?, val result: Message?) {
+class Need(val kind: String, val words: String = "", val why: String = "", val choices: List<String> = emptyList(), val buttons: List<Button> = emptyList()) {
+    init { most(choices, 100); most(buttons, 100) }
+
+    @Serializable
+    class Button(val action: String, val label: String)
+}
+
+/** As far as this part of the app shows it: what came of it. `said`: what its agent wrote about it, or that it wrote nothing. */
+@Serializable
+class TaskDetail(val id: String, val title: String, val agentId: String?, val chatId: String?, val doneAt: String?, val result: Message?, val said: String? = null) {
     init { id(id) }
 
     @Transient
@@ -203,7 +218,13 @@ class Question(
 
 /** Only Score's own pages can answer it. */
 @Serializable
-class OtherWaiting(override val id: String, val text: String, override val chatId: String?) : WaitingItem { init { id(id) } }
+class OtherWaiting(override val id: String, val text: String, override val chatId: String?, val task: About? = null) : WaitingItem {
+    init { id(id) }
+
+    /** The task that waits. */
+    @Serializable
+    class About(val title: String, val said: String? = null, val need: Need? = null)
+}
 
 /** This app is too old to know the kind: "Open Score for this". */
 @Serializable

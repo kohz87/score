@@ -5,6 +5,8 @@ import {
   type ExchangeOption,
   type Job,
   type Room,
+  type TaskSummary,
+  taskNeedsPerson,
 } from '@score/contract'
 import { requestState } from './approval-queue.ts'
 
@@ -23,6 +25,21 @@ export function jobStateLabel(job: Job): string {
  */
 export const approvalNeedsYou = (approval: Approval): boolean =>
   requestState(approval) === 'waiting'
+
+/**
+ * Whether the person has this task to answer beside its approvals. The server puts one with an open approval into `needs_you`;
+ * unless it needs something itself, the approval is the whole wait: one card and one in every count, not that and an "Unblock".
+ */
+export function asksBeside(approvals: readonly Approval[]): (task: TaskSummary) => boolean {
+  const approving = new Set(
+    approvals
+      .filter(approvalNeedsYou)
+      .flatMap((approval) => approval.refs)
+      .flatMap((ref) => (ref.kind === 'task' ? [ref.taskId] : [])),
+  )
+  return (task) =>
+    taskNeedsPerson(task) && (task.hermesStatus === 'blocked' || !approving.has(task.id))
+}
 
 const PAUSE_TITLE: Record<string, string> = {
   exchange_budget: 'The exchange used its turns without agreeing',

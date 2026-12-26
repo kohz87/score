@@ -21,15 +21,32 @@ you" means a decision of yours is open for that agent. Click an agent to talk to
 **Home.** Open **Home** in the rail and choose your main agent: one agent that Score runs itself. From then on Score opens there,
 in your one ongoing chat with it. Ask for anything: it does it, or gives the work to another agent or a room. A card under its
 answer shows how that work stands, and the result comes back into the chat. Once that chat holds words
-from the web, mail or other people, work it gives out says **Waits for you**: read it and press **Start**. To reach another agent
+from the web, mail or other people, a line above it says since when, and work it gives out asks you first: a card shows the whole
+text with **Start**, here, in the bell and on the board. With a time still to come it offers that time and **Start now**. **Start several** lists them
+with their whole text and a tick each. When files in a folder brought such words, the card names the folder: **Look at the files** shows what is known
+of each, and **This folder is fine** says that they count as yours from now on. It starts nothing. **Settings › Workspaces** lists all such folders;
+one whose files are gone is clean by itself. The card shows all that the agent will be told: the task's text, and what earlier tasks and comments left for it, each with whose it is ("From T-5 · builder").
+**May hold words from outside** stands above a text that may. **Show all** opens a long one, and **Score's own instructions** what Score itself tells every agent. All that one answer gave out is one card, with a tick for each task. To reach another agent
 yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
 it. The ⋯ menu changes the main agent, or has none.
+
+**Keep a chat clean** and its work starts without asking. Words from the web, mail or other people stay in the chat they came into, so:
+
+- Begin a **New chat** (in the line above the chat, beside **Start** on a card elsewhere, or in the ⋯ menu) when you go on to something else. In it work starts by itself again.
+  What waits in the old chat goes on waiting.
+- Let another agent read the web or mail, in a chat of its own, and keep the chat that hands out work free of it. A result that comes back brings the mark along.
+- Write down yourself what you need from a page or a mail instead of having the chat read it: your own words never count as from outside.
+- For agents you trust with it, tick them under **After reading mail or the web** in **Settings › Rules**.
 
 **What it may do** on Home opens **Settings › Rules**. For each kind of action choose **Do it**, **Ask me** or **Never**: reading, drafts,
 giving work out, meetings, sending, publishing, deleting, buying. A rule can only make it stricter: what is refused or asks you without it
 still does. **Do it** for anything that reaches others or can't be undone takes your security password. Money and passwords stay with you.
 In a sandbox its tests, builds and installs run without a question. Once the chat holds words from the web, mail or other people they ask,
 and **for this job** then covers that program. When Score can't tell what an action does, it asks each time.
+
+Under **After reading mail or the web** you can tick agents whose work starts anyway. That takes your password, because an order hidden in a
+mail could then set them to work. Agents with full access, or that may send, buy, publish or delete without asking, can't be ticked, and
+a tick ends when that agent is allowed to do more.
 
 **Look around by itself**, on the same page, lets your main agent read by itself every 1, 3 or 6 hours and suggest what you may want to do. It is
 off until you turn it on, and says first what it will read, how often, and what it may cost a day. It only reads: your tasks and rooms, and if you
@@ -248,6 +265,25 @@ used; `/compress` compacts it and `/usage` shows tokens and cost.
 screen hold it for a moment first. While you hold it, each column says what happens there or why it doesn't take the card. Escape
 puts it back. The card's own menu and **Move it** in its details offer the same moves.
 
+**Who does it** can be any agent, also one on Claude Code or Codex; one that can't take work now says why. Those two use your own plan, so
+they only work on what you began: a task that a schedule, an app or an agent by itself made for them waits for your **Start**.
+
+**How a task ends.** Done as asked, it goes to **Done** by itself. **New result** stands on it until you open it, and the result comes first
+in its details, with files and links. You don't have to press anything. It comes to **Needs you** only when it needs you, and says for what:
+
+- *A question:* pick an answer or write one. When another agent gave the task, that agent is asked first if it can know.
+- *Partly done, couldn't do it, broke off, can't go on:* **Try again**, **Give to another agent** or **Leave it**.
+- *Unclear end:* its agent never said whether it is done. Score doesn't guess: **Looks good** or **Ask for a change**.
+- *Waits for you:* another agent made the task and Score wants your **Start** first; the card says why and shows all that the agent will be told.
+
+A task that gave work out stands in Doing until that work is over, also while that work needs you; its card says which task it waits for. When you
+archive or stop that work, it is told so. A result goes back to whoever gave the work: into the same room, once. In a closed job it goes on in the room's
+own thread; when the agent has left the room, the room gets a line with the result and nobody a turn. One message gives out at most 10 tasks; the agent is told when that is reached, and results always come back.
+
+**Ask for a change** on a done task lets its agent go on where it stopped. A comment alone starts nothing. **I want to check the result**, in New
+task and under **Edit**, makes a done task wait in Needs you for **Looks good**; the default is in **Settings › Rules**. Finished tasks from
+before this change stay until you decide; **Close finished ones** closes all that are listed.
+
 An open task has an address of its own, so Back closes it, a reload keeps it open, and you can keep its link. If the task was
 archived or deleted since, the page says so and shows the board.
 
@@ -255,11 +291,11 @@ archived or deleted since, the page says so and shows the board.
 |---|---|
 | **To do** | A done, finished or blocked task goes back and waits. Nothing starts until you start it. |
 | **Doing** | Starts it, or lets a blocked one go on. It stands there once its agent begins. A finished task asks what should change; a done one is reopened and started. |
-| **Needs you** | Blocks a task that hasn't been done, until you unblock it. |
+| **Needs you** | Blocks a task that hasn't begun, until you say go on. |
 | **Done** | Marks it done, whether or not anybody worked on it. |
 
 - A task that is being worked on asks first: **Stop and move** ends the work, waits until it has really ended and then moves the
-  card. If you close the page before that, the task stands in Needs you. If the work finished first, nothing is moved.
+  card. If you close the page before that, the task stands in To do. If the work finished first, nothing is moved.
 - A task that waits for your answer isn't moved. Open it and decide.
 - Reopening keeps the task's history. Tasks that wait for it and haven't begun wait again; those that have begun or ended stay
   as they are.

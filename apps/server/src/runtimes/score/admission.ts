@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { agentAdmits } from '../../domain/agent-lifecycle.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
+import { meetMemory } from '../../domain/connector-sign-in/outside-files.ts'
 import { sessionFor } from '../../domain/job-sessions.ts'
 import { attachRunMessage } from '../../domain/message-runs.ts'
 import type { ReadMemory } from '../../knowledge/memory/agent-memory.ts'
@@ -171,6 +172,7 @@ export function admitTurn(
     .run(ref.runId, ref.agentId, ref.turnId, ref.sessionId, spec.targets[0]!.model, now, now)
   if (!changes) return []
   upsertSession(sqlite, { ...ref, roomId, jobId }, now)
+  meetMemory(sqlite, jobId, ref.agentId)
   addEntry(sqlite, { ...ref, role: 'user', text: spec.input }, now)
   return [runDraft(sqlite, ref.runId), ...attachRunMessage(sqlite, ref.turnId, ref.runId, now)]
 }

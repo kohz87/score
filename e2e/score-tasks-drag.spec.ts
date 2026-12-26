@@ -66,7 +66,7 @@ test('every column to every other column, with a mouse', async ({ page }) => {
   const lands: Record<Place, RegExp> = {
     todo: /^todo$/,
     // It may have finished by the time it is asked.
-    doing: /^(ready|running|review)$/,
+    doing: /^(ready|running|blocked)$/,
     needs_you: /^blocked$/,
     done: /^done$/,
   }
@@ -76,28 +76,31 @@ test('every column to every other column, with a mouse', async ({ page }) => {
       const title = `${from} to ${to} ${agent.slice(-5)}`
       const id = await stands(page, agent, from, title)
       await hold(page, title, to)
-      const takes = !(from === 'done' && to === 'needs_you')
+      const takes = !((from === 'done' || from === 'doing') && to === 'needs_you')
       await expect(column(page, to)).toHaveAttribute('data-drop', takes ? 'over' : 'no')
       await page.mouse.up()
-      if (from === 'doing') {
+      if (from === 'doing' && takes) {
         const dialog = page.getByRole('dialog', { name: 'Stop the work' })
         await expect(dialog).toContainText(`move it to ${NAMES[to]}?`)
         await dialog.getByRole('button', { name: 'Stop and move' }).click()
       }
       if (takes) await reaches(page, id, lands[to])
       else {
-        await expect(card(page, title).getByRole('status')).toContainText('Reopen it first')
-        expect(await statusOf(page, id)).toBe('done')
+        await expect(card(page, title).getByRole('status')).toContainText(
+          from === 'done' ? 'Reopen it first' : 'goes there by itself',
+        )
+        expect(await statusOf(page, id)).toMatch(from === 'done' ? /^done$/ : /^(running|blocked)$/)
       }
       // No drag ever opened the details.
       await expect(page.getByRole('dialog')).toHaveCount(0)
-      if (to === 'doing') await reaches(page, id, 'review')
+      // Its model says nothing of how it went.
+      if (to === 'doing' || !takes) await reaches(page, id, /^(blocked|done)$/)
       await act(page, id, 'archive')
       await expect(card(page, title)).toHaveCount(0)
     }
 })
 
-test('Escape puts the card back; Keep working leaves the work alone; a finished one asks what to change', async ({
+test('Escape puts the card back; Keep working leaves the work alone; an unclear end asks what to change', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -119,14 +122,12 @@ test('Escape puts the card back; Keep working leaves the work alone; a finished 
   await page.mouse.up()
   await page.getByRole('button', { name: 'Keep working' }).click()
   await expect(inColumn(page, 'doing', 'Goes on')).toBeVisible()
-  await reaches(page, busy, 'review')
+  await reaches(page, busy, 'blocked')
 
   await expect(inColumn(page, 'needs_you', 'Goes on')).toBeVisible()
-  await hold(page, 'Goes on', 'doing')
-  await expect(column(page, 'doing')).toContainText('Say what to change')
-  await page.mouse.up()
+  await page.getByRole('button', { name: 'Ask for a change: Goes on' }).click()
   await expect(page.getByLabel(/^What should change/)).toBeFocused()
-  expect(await statusOf(page, busy)).toBe('review')
+  expect(await statusOf(page, busy)).toBe('blocked')
 })
 
 test('two windows: what the other one moved first stays, and the card says why', async ({

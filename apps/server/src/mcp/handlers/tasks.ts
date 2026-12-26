@@ -2,13 +2,15 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
-import { carryStrangers, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
+import { carryStrangers } from '../../domain/connector-sign-in/strangers.ts'
+import { taskOfJob } from '../../domain/main-agent/giver.ts'
+import { mayStart, nextOf, type Decided } from '../../domain/main-agent/may-start.ts'
+import { assertNotFull, notePassed } from '../../domain/main-agent/passed.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
 import { roomMembers } from '../../domain/exchanges/actions.ts'
-import { readTaskRow } from '../../domain/score-tasks/rows.ts'
+import { project, readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { createTask } from '../../domain/score-tasks/store.ts'
 import { projectedTasks, taskSummary } from '../../domain/tasks.ts'
-import { workOrigin } from '../../domain/work/origin.ts'
 import { assertTakesTasks } from '../../engines/own-work.ts'
 import { assertStartsUnwatched } from '../../engines/unwatched.ts'
 import { HttpError } from '../../errors.ts'
@@ -58,6 +60,8 @@ const comment: OwnTool<{ taskId: string; text: string }> = {
     if (!mine) throw new HttpError(404, 'not_found', 'Couldn’t find that task.')
     const release = access.reservePost(agentId, 'tasks.comment')
     try {
+      // The task's next opening has it: marked before it is written, so that it never stands there without its mark.
+      db.tx((sqlite) => carryStrangers(sqlite, reachedBy(caller), { kind: 'task', id: taskId }))
       // Hermes records the comment's author as Score, so the tag says an agent wrote it.
       await port.taskAction({
         taskId,
@@ -83,6 +87,7 @@ const TurnSchema = z.object({
   roomId: z.string(),
   role: z.string(),
   leads: z.literal([0, 1]).transform((value) => value === 1),
+  messageId: z.string(),
   chainId: z.string(),
   jobId: z.string().nullable(),
 })
@@ -97,7 +102,7 @@ function turnOf(sqlite: DatabaseSync, caller: Caller): Turn | null {
   const runId = caller.via === 'engine' ? caller.runId : null
   const turns = sqlite
     .prepare(
-      `SELECT m.room_id AS roomId, m.chain_id AS chainId, m.job_id AS jobId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
+      `SELECT m.room_id AS roomId, m.message_id AS messageId, m.chain_id AS chainId, m.job_id AS jobId, r.role, r.role != 'direct' AND r.lead_agent_id IS m.agent_id AND EXISTS (
            SELECT 1 FROM jobs j WHERE j.id = m.job_id AND j.is_default = 0 AND j.deleted_at IS NULL
              AND j.state IN ('open', 'working', 'waiting_on_you')) AS leads
        FROM message_runs m JOIN rooms r ON r.id = m.room_id
@@ -150,7 +155,7 @@ const create: OwnTool<NewAgentTask> = {
   name: 'tasks.create',
   writes: true,
   description:
-    'Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. ' +
+    'Make a Score task for yourself or for another agent. One for an agent starts by itself when the person began the work you are doing; else, and after words from the web, mail or other text of strangers, it waits until they start it. The answer says which, and its result comes back to you in a later turn. ' +
     START_HELP,
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
@@ -163,8 +168,13 @@ const create: OwnTool<NewAgentTask> = {
     const { agentId } = caller
     checkText(title, TITLE_BYTES)
     if (body !== undefined) checkText(body, BODY_BYTES)
-    const made: { id: string; key: string; startsByItself: boolean; startsWhen: string | null }[] =
-      []
+    const made: {
+      id: string
+      key: string
+      startsByItself: boolean
+      startsWhen: string | null
+      next: string
+    }[] = []
     await ingest.submit({
       source: 'task-actions',
       identity: randomUUID(),
@@ -190,28 +200,46 @@ const create: OwnTool<NewAgentTask> = {
         const rule = rules?.give ?? 'do'
         if (rule === 'never')
           throw new HttpError(403, 'rule_never', 'The person’s rule is that you give out no work.')
-        // After words from outside its work waits for the person here too, as with `tasks.give`: they may be what asks for it.
-        const held = rule !== 'do' || (rules !== null && outsideReached(sqlite, reachedBy(caller)))
-        const wanted = here && turn.leads && assignee !== undefined && !held
-        const from = wanted ? workOrigin(sqlite, turn) : 'person'
+        const leads = here && turn.leads
+        // What is done in the same room everybody there sees. All else comes back to the turn that gave it.
+        const onTask = turn?.jobId != null && taskOfJob(sqlite, turn.jobId)?.open === true
+        const back = onTask || turn?.role === 'direct' || !here ? turn : null
+        const giver =
+          back?.jobId != null && assignee !== undefined
+            ? { ...back, jobId: back.jobId, agentId }
+            : null
+        if (giver) assertNotFull(sqlite, giver.chainId)
+        const begins: Partial<Decided> =
+          assignee === undefined
+            ? {}
+            : turn === null
+              ? { asksStart: 'origin' }
+              : mayStart(sqlite, { from: agentId, to: assignee, turn, who: reachedBy(caller), leads: leads && !onTask, after: dependsOn }) // prettier-ignore
+        const { asksStart } = begins
+        const wanted = assignee !== undefined && asksStart === undefined
         const { task, drafts } = createTask(
           sqlite,
           {
             ...{ title, body, assignee, dependsOn, createdBy: agentId, origin: 'agent', wanted },
             ...waitOf(start),
             ...(here ? { roomId: turn.roomId } : {}),
-            ...(from === 'person' ? {} : { began: from }),
+            ...begins,
           },
           now,
         )
         assertStartsUnwatched(sqlite, task.id)
+        if (giver) notePassed(sqlite, task.id, giver, asksStart)
         carryStrangers(sqlite, reachedBy(caller), { kind: 'task', id: task.id })
-        made.push({
-          id: task.id,
-          key: task.key,
-          startsByItself: wanted,
-          startsWhen: startsWhen(task),
-        })
+        const when = startsWhen(task)
+        const next =
+          assignee === undefined
+            ? 'Nobody does it yet: the person gives it to somebody.'
+            : asksStart || giver
+              ? nextOf(asksStart, when)
+              : `It starts by itself${when === null ? '' : `, ${when}`}.`
+        made.push({ id: task.id, key: task.key, startsByItself: wanted, startsWhen: when, next })
+        // Once more, now that it is known where it was given: its card stands in that chat too.
+        if (giver && asksStart) drafts.push(project(sqlite, task.id, now))
         return drafts
       },
     })

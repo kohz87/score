@@ -120,7 +120,10 @@ function player(w: TaskWorld) {
       const early = w.db.sqlite
         .prepare(
           `SELECT 1 FROM score_task_links l JOIN score_tasks t ON t.id = l.depends_on
-           WHERE l.task_id = ? AND t.completed_at IS NULL`,
+           WHERE l.task_id = ?1 AND t.completed_at IS NULL
+             -- Sent back by the person after this one had begun, it was done then.
+             AND NOT EXISTS (SELECT 1 FROM score_task_activity WHERE task_id = t.id AND kind = 'request_changes'
+               AND at > (SELECT max(at) FROM score_task_activity WHERE task_id = ?1 AND kind = 'begin'))`,
         )
         .get(task.id)
       expect(early, 'a dependant started early').toBeUndefined()

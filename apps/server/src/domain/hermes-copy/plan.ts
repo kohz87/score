@@ -247,7 +247,7 @@ export function planCopy(found: Found, to: HermesCopyTarget, have: Have): CopyPl
     const why = running
       ? 'This task is running in Hermes.'
       : coding
-        ? 'Codex has no tasks.'
+        ? 'Tasks don’t move to a Codex agent. Give it one on the board.'
         : task.assignee === null && !have.last
           ? 'It is nobody’s. The last agent that moves can take it along.'
           : task.assignee !== null && !mine

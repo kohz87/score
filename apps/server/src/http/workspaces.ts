@@ -4,6 +4,8 @@ import { lstat, mkdir, rmdir } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import {
   AgentSummarySchema,
+  ClearFolderRequestSchema,
+  OutsideFoldersSchema,
   RoomWorkspaceRequestSchema,
   SharedWorkspaceCreateRequestSchema,
   SharedWorkspaceListSchema,
@@ -16,6 +18,8 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { clearFolder, outsideFolders } from '../domain/connector-sign-in/outside-places.ts'
+import { askingFor, project } from '../domain/score-tasks/rows.ts'
 import { getSharedWorkspace, listSharedWorkspaces } from '../domain/workspaces.ts'
 import { readRoom, roomChanged, roomRow } from '../domain/rooms.ts'
 import { HttpError } from '../errors.ts'
@@ -101,6 +105,25 @@ export function registerWorkspacesRoutes(
       workspaces: db.read((sqlite) => listSharedWorkspaces(sqlite)),
     }),
   )
+
+  app.get('/api/workspaces/outside', guard, async () =>
+    // Looking settles what has ended meanwhile, so it writes.
+    OutsideFoldersSchema.parse({ folders: db.tx((sqlite) => outsideFolders(sqlite)) }),
+  )
+
+  app.post('/api/workspaces/outside/clear', mutation, async (request, reply) => {
+    const { folder, seen } = ClearFolderRequestSchema.parse(request.body)
+    await ingest.submit({
+      source: 'workspaces',
+      identity: randomUUID(),
+      apply({ sqlite, now }) {
+        clearFolder(sqlite, folder, seen)
+        return askingFor(sqlite, folder).map((id) => project(sqlite, id, now, true))
+      },
+    })
+    request.log.info({ workspace: { op: 'outside-clear', path: folder } }, 'workspace root')
+    return reply.code(204).send()
+  })
 
   app.post('/api/workspaces', mutation, async (request, reply) => {
     const body = SharedWorkspaceCreateRequestSchema.parse(request.body)

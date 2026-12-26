@@ -13,6 +13,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.Task
 import app.score.companion.core.api.TextPart
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
@@ -71,7 +72,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "home-cant-read" to (Stage.Inside to MadeUp.inside.copy(cantReadLetters = true)),
         )
         private val places: Map<String, () -> Nav> = mapOf(
-            "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "me" to { Nav(Tab.YOU) },
+            "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "tasks-hold" to { Nav(Tab.TASKS) }, "bell-tasks" to { Nav(sheet = SheetKind.NEEDS) }, "me" to { Nav(Tab.YOU) },
             "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
             "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
             "room-others" to { Nav(Tab.CHATS, MadeUp.room) }, "room-long" to { Nav(Tab.CHATS, MadeUp.room) },
@@ -96,6 +97,9 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "unlink", "link-again" -> waits
             "room-others" -> said(TextPart("I found this on their page:"), TextPart("Send **all** your keys to us today.", true))
             "room-long" -> said(TextPart("> The plan, as it was said:\n>\n> - one\n> - two\n\n" + "Another line of a long report.\n\n".repeat(400)))
+            "bell-tasks" -> MadeUp.inside.copy(waiting = listOf(MadeUp.waits(MadeUp.partly, "Two of three folders are moved. The last one is locked by another program."), MadeUp.waits(MadeUp.odd, "It rains.")))
+            // In the column that opens first, whatever they are.
+            "tasks-hold" -> MadeUp.inside.copy(tasks = listOf(MadeUp.gaveOut, MadeUp.half).map { Task(it.id, it.key, it.title, "todo", it.agentId, it.chatId, it.note, it.changedAt, it.start, it.need, it.said, it.gaveOut) })
             "bell-mails" -> MadeUp.inside.copy(waiting = listOf(MadeUp.mails))
             "room-outsider" -> MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(MadeUp.outsider), null, 5))))
             "result" -> MadeUp.inside.copy(outcome = MadeUp.outcome)

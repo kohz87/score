@@ -18,12 +18,15 @@ import { RoomMessageStream } from '../room/RoomMessageStream.tsx'
 import { RoomRequests } from '../room/RoomRequests.tsx'
 import { allTasksQuery } from '../room/task-queries.ts'
 import type { SystemLine } from '../room/topic-divider.tsx'
+import { byGift, giftKey, GiftTasks, inSeveralGifts } from '../GiftTasks.tsx'
+import { SeveralTasks } from '../SeveralTasks.tsx'
 import { HomeHead } from './HomeHead.tsx'
 import { reaches, reachFrom, workByReply } from './home-model.ts'
 import { useAnswers, type Home } from './home-queries.ts'
 import { HomeSide } from './HomeSide.tsx'
 import { HomeTo } from './HomeTo.tsx'
 import { useLooking } from './looking-queries.ts'
+import { OutsideLine } from './OutsideLine.tsx'
 import { SentItem } from './SentItem.tsx'
 import { useBriefFirst } from './use-brief-first.ts'
 import { useBrief } from './use-brief.tsx'
@@ -104,6 +107,7 @@ export function HomeChat({
               {looking.problem}
             </p>
           )}
+          {home.outside && <OutsideLine outside={home.outside} />}
           <RoomRequests roomId={room.id} jobs={jobs} agents={agents} selectedJob="all" />
           <div className="stream" ref={streamRef}>
             <RoomMessageStream
@@ -120,14 +124,32 @@ export function HomeChat({
                 const given = work.get(message.id)
                 return given
                   ? {
-                      below: given.map((task) => (
-                        <WorkCard
-                          key={task.id}
-                          {...{ task, agents, say }}
-                          held={held.has(task.id)}
-                          byRule={held.get(task.id) === true}
-                        />
-                      )),
+                      below: (
+                        <>
+                          {byGift(given).map((group) =>
+                            group.length > 1 ? (
+                              <GiftTasks
+                                key={giftKey(group)}
+                                tasks={group}
+                                agents={agents}
+                                onHome
+                              />
+                            ) : (
+                              group.map((task) => (
+                                <WorkCard
+                                  key={task.id}
+                                  {...{ task, agents, say }}
+                                  held={held.has(task.id)}
+                                  byRule={held.get(task.id) === true}
+                                />
+                              ))
+                            ),
+                          )}
+                          {inSeveralGifts(given) && (
+                            <SeveralTasks kind="start" tasks={given} agents={agents} />
+                          )}
+                        </>
+                      ),
                     }
                   : undefined
               }}

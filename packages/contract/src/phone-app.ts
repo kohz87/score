@@ -3,6 +3,8 @@ import { AgentStyleSchema, AgentIdSchema } from './types.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { AgentQuestionAnswerSchema } from './questions.ts'
 import { PhoneSettingsSchema } from './devices.ts'
+import { AppStartCardSchema, AppTaskNeedSchema, AppWaitingTaskSchema, PhoneDigestSchema, PhoneSignatureSchema } from './phone-tasks.ts' // prettier-ignore
+import { TaskGaveOutSchema } from './task-needs.ts'
 import { TaskStartSchema, TaskWhenSchema } from './task-start.ts'
 
 // The API of the app (decision 232, docs/APP-API.md). Small and its own, so that Score's pages can change without breaking a
@@ -207,7 +209,7 @@ export const AppApprovalSchema = z.object({
   /** A card of a connector's calls: drawn in place of `command`, which is empty then, and ticked one by one. */
   list: AppCallsSchema.optional(),
   /** SHA-256 of the canonical bytes of the card (docs/APP-API.md). */
-  digest: z.string().regex(/^[a-f0-9]{64}$/),
+  digest: PhoneDigestSchema,
   /** Why Approve isn't offered on the phone; null: it is. "Refuse" always is. */
   onlyInScore: z.string().nullable(),
 })
@@ -233,6 +235,7 @@ export const AppOtherWaitingSchema = z.object({
   chatId: id.nullable(),
   taskId: id.nullable(),
   text: z.string(),
+  task: AppWaitingTaskSchema.optional(),
 })
 export const AppWaitingSchema = z.object({
   asOfSeq: z.int().nonnegative(),
@@ -254,8 +257,7 @@ export const AppDecideRequestSchema = z.discriminatedUnion('choice', [
         .max(64)
         .refine((all) => all.every((n, at) => at === 0 || n > all[at - 1]!))
         .optional(),
-      /** ECDSA P-256 with SHA-256, as DER in base64url, by the key that needs the fingerprint. */
-      signature: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/),
+      signature: PhoneSignatureSchema,
     })
     .strict(),
   z.object({ choice: z.literal('refuse') }).strict(),
@@ -272,11 +274,22 @@ export const AppTaskSchema = z.object({
   column: z.enum(['todo', 'doing', 'needs_you', 'done']),
   agentId: AgentIdSchema.nullable(),
   chatId: id.nullable(),
-  /** One short line: "Starts after T-3", "Blocked". */
+  /** One short line: "Starts after T-3", "Has a question". */
   note: z.string().nullable(),
   /** Of one that hasn't begun: what it waits for, a time too (decision 229). The app says it in the phone's own time. */
   start: TaskStartSchema.optional(),
   changedAt: at,
+  // An older Score doesn't send these (decision 230).
+  /** What it needs from the person; null: nothing. */
+  need: AppTaskNeedSchema.nullable().optional(),
+  /** What its card says beyond its place: why it waits, or what its agent asks or found out. */
+  said: z.string().nullable().optional(),
+  /** Its own turns are over and it waits for work it gave out: that work, and what holds each of it. */
+  gaveOut: z.array(TaskGaveOutSchema).optional(),
+  /** Done, and nobody has opened its result yet. */
+  resultNew: z.boolean().optional(),
+  /** Tasks with the same one were given out in one turn: one card, to be started together. */
+  gift: z.string().optional(),
 })
 export type AppTask = z.infer<typeof AppTaskSchema>
 export const AppTasksSchema = z.object({
@@ -294,6 +307,8 @@ export const AppTaskDetailSchema = AppTaskSchema.extend({
   result: AppMessageSchema.nullable(),
   /** "Ask for a change" is possible now. */
   canChange: z.boolean(),
+  /** With `need` “start” or “late”: all that its agent gets. Null: it waits for no Start, or only Score can show it. */
+  starting: AppStartCardSchema.nullable().optional(),
 })
 export type AppTaskDetail = z.infer<typeof AppTaskDetailSchema>
 const text = z
@@ -405,7 +420,7 @@ export const AppLinkRequestSchema = z
     approval: z
       .object({
         key: PublicKeySchema,
-        signature: AppDecideRequestSchema.options[0].shape.signature,
+        signature: PhoneSignatureSchema,
       })
       .strict()
       .nullable(),

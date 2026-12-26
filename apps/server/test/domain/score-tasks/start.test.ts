@@ -63,12 +63,20 @@ test('a time and other tasks: it goes when both are there, in either order, and 
   }
 })
 
-test('“ended” takes any end but a Stop of the person; “done” only a good one', () => {
+test('“ended” takes any end, but no question and no “couldn’t” until the person leaves it; “done” only a good one', () => {
   const ends: [string, (id: string) => void, { done: string; ended: string }][] = [
-    ['failed', (id) => (run(id), move(id, 'fail', 3, { text: 'It broke.', author: 'builder' })), { done: 'todo', ended: 'ready' }], // prettier-ignore
+    ['failed', (id) => (run(id), move(id, 'fail', 3, { text: 'It broke.', author: 'builder', need: 'failed' })), { done: 'todo', ended: 'ready' }], // prettier-ignore
+    ['asks', (id) => (run(id), move(id, 'fail', 3, { text: 'Which?', author: 'builder', need: 'question' })), { done: 'todo', ended: 'todo' }], // prettier-ignore
+    ['couldn’t', (id) => (run(id), move(id, 'fail', 3, { text: 'No.', author: 'builder', need: 'couldnt' })), { done: 'todo', ended: 'todo' }], // prettier-ignore
+    ['asks, then left', (id) => (run(id), move(id, 'fail', 3, { author: 'builder', need: 'question' }), move(id, 'leave', 4)), { done: 'todo', ended: 'ready' }], // prettier-ignore
+    ['couldn’t, then left', (id) => (run(id), move(id, 'fail', 3, { author: 'builder', need: 'couldnt' }), move(id, 'leave', 4)), { done: 'todo', ended: 'ready' }], // prettier-ignore
     ['handed in', (id) => (run(id), move(id, 'finish', 3)), { done: 'todo', ended: 'ready' }],
     ['done', (id) => move(id, 'complete'), { done: 'ready', ended: 'ready' }],
-    ['stopped', (id) => (run(id), move(id, 'fail', 3, { author: 'you' })), { done: 'todo', ended: 'todo' }], // prettier-ignore
+    [
+      'stopped',
+      (id) => (run(id), move(id, 'stop', 3, { author: 'you' })),
+      { done: 'todo', ended: 'ready' },
+    ],
     ['couldn’t start', (id) => (move(id, 'start'), move(id, 'block', 3, { text: 'No key.' })), { done: 'todo', ended: 'todo' }], // prettier-ignore
   ]
   for (const [what, end, leads] of ends)

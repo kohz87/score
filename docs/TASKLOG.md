@@ -2712,3 +2712,24 @@ programs: stand-ins come first on the PATH, and a run that starts one is red. Th
 **Decision 204.** *Claude Code and Antigravity are on as long as they are installed, like Codex* (owner, 2026-12-24: "shouldn't it be just like
 codex, enabled as long it's available?"). Changes "off at first" of 200 and 201; every other rule of 200 to 202 holds. A home without a stored switch has
 them on; one that says off, or that can't be read, is off. Off needs no password, on again does.
+
+## 2026-12-25 - RT.U5-6: Claude Code and Codex agents take tasks, work that is given out runs, and a task ends as what it is
+
+**Built** (decision 230, changes 223 and 225; migration 0159). Every engine takes tasks. A task from the board has a context of its own; words from
+outside follow what that work has read. Work given out in a clean context that a person began starts by itself, else it asks with a card. A task
+ends as done, partly, couldn’t, question, failed or unclear, and only a real need asks the person. Programs without Score’s tools end with a
+`TASK …` line; without one the end is unclear, never done.
+
+**Found and fixed while building:** bug list U5-6a to U5-6g.
+
+**Old tests changed because the rule changed:** a plain success is `done` instead of `review` (r5-join, tasks-at-work, fake-startup); `tasks.finish` needs an
+outcome (own-tools, mcp-listing and its recording); a task in a Direct chat has a job of its own (start-work, work-kinds); an engine without tasks is
+made up now, as there is none (engine-change-blockers, own-work-routes, agent-figures); `tasks.create` also starts outside a job that its agent leads
+(tasks-create, R5-6d).
+
+**Measured** with 10,000 tasks: whether given work may start 0.69 ms (median), the next task to start 0.03 ms, what waits for the person 0.20 ms.
+Lines: 1,923 added and 897 removed in 139 files, and 3,492 in 41 new files.
+
+**Review:** three blockers, six more findings and twenty guards without a test, all fixed (bug list U5-6h to U5-6p); fix round and join with v2 of 2026-12-26: the
+migration is 0159 (0158 belongs to the connector branch, here a stand-in), folder marks are for each file and can be cleared, one rule counts what waits
+for the person, and a property test runs over the joined rules of 229, 230 and 231.

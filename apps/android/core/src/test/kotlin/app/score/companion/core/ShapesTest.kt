@@ -7,6 +7,8 @@ import app.score.companion.core.api.Hello
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.OtherPart
+import app.score.companion.core.api.OtherWaiting
+import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.UnknownPart
 import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.Tasks
@@ -55,6 +57,20 @@ class ShapesTest {
         assertEquals(listOf(null, true, false, false), listOf("", "open", "added", "something new").map { state -> if (state.isEmpty()) line("")?.isOpen else line(""","add":{"agentId":"x","state":"$state"}""")?.isOpen })
         val start = """"start":{"wanted":true,"at":"2026-12-27T01:00:00.000Z","timezone":"UTC","by":"you","rule":"done","after":[{"id":"a","key":"T-2","state":"open"}],"late":null}"""
         assertEquals("T-2", scoreJson.decodeFromString<Tasks>("""{"items":[${task.dropLast(1)},$start}]}""").items[0].start?.after?.single()?.key)
+    }
+
+    @Test
+    fun `what a task needs is read, also of a kind and with a button that this app doesn't know, and an older Score says nothing of it`() {
+        fun read(more: String) = scoreJson.decodeFromString<Tasks>("""{"items":[${task.dropLast(1)}$more}]}""").items[0]
+        val need = """{"kind":"weather","words":"Waits for sun","why":"It rains.","choices":["Wait"],"buttons":[{"action":"dance","label":"Dance"},{"action":"leave","label":"Leave it","more":1}]}"""
+        val now = read(""","need":$need,"said":"It rains.","gaveOut":[{"id":"a","key":"T-7","at":null,"after":[],"asks":true,"paused":false}],"resultNew":false,"gift":"g","colour":7""")
+        assertEquals(listOf("weather", "Waits for sun", "It rains."), now.need?.run { listOf(kind, words, why) })
+        assertEquals(listOf("Dance", "Leave it"), now.need?.buttons?.map { it.label })
+        assertEquals(listOf("It rains.", "T-7", true), listOf(now.said, now.gaveOut.single().key, now.gaveOut.single().asks))
+        for (old in listOf("", ""","need":null,"said":null""")) assertEquals(listOf(null, null, 0), read(old).let { listOf(it.need, it.said, it.gaveOut.size) })
+        val waiting = scoreJson.decodeFromString<Waiting>("""{"items":[{"kind":"other","id":"start:t","chatId":null,"taskId":"t","text":"X","task":{"title":"Sum up","said":null,"need":$need}},{"kind":"other","id":"b","chatId":null,"taskId":null,"text":"Y"}]}""").items
+        assertEquals(listOf("Sum up", null), waiting.map { (it as OtherWaiting).task?.title })
+        assertEquals("It is done.", scoreJson.decodeFromString<TaskDetail>("""{"id":"t","title":"x","agentId":null,"chatId":null,"doneAt":null,"result":null,"said":"It is done.","starting":{"parts":[{"kind":"song"}]}}""").said)
     }
 
     @Test

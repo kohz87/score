@@ -8,10 +8,13 @@ import app.score.companion.core.api.Calls
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.FilePart
+import app.score.companion.core.api.GaveOut
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.Need
 import app.score.companion.core.api.OtherPart
+import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.StepsPart
@@ -45,7 +48,15 @@ object MadeUp {
     private fun agent(id: String, role: String, color: String, shape: String, state: String = "idle") = Agent(id, id, role, color, shape, state, null)
     private fun chat(id: String, name: String, agentId: String? = null, members: List<String> = emptyList(), working: List<String> = emptyList(), last: Chat.Last? = null) =
         Chat(id, if (agentId == null) "room" else "agent", name, agentId, members, 0, working, false, last)
-    private fun task(title: String, column: String, agentId: String?, note: String?, start: Start? = null) = Task(title, "T-1", title, column, agentId, null, note, AT, start)
+    private fun task(title: String, column: String, agentId: String?, note: String?, start: Start? = null, need: Need? = null, said: String? = null, gaveOut: List<GaveOut> = emptyList()) =
+        Task(title, "T-1", title, column, agentId, null, note, AT, start, need, said, gaveOut)
+    private fun need(kind: String, words: String, why: String, choices: List<String>, vararg buttons: String) = Need(kind, words, why, choices, buttons.map { Need.Button(it, it) })
+    /** Its four ways on, as the web has them. */
+    val partly = need("partly", "Partly done", "Only a part of it is done.", emptyList(), "Try again", "Ask for a change", "Give to another agent", "Leave it")
+    /** Of a Score that is newer than this app. */
+    val odd = need("weather", "Waits for sun", "It rains.", listOf("Wait", "Take a coat"), "Dance")
+    val gaveOut = task("Plan the move", "doing", "lead", "Waits for work it gave out", gaveOut = listOf(GaveOut("T-7", asks = true)))
+    val half = task("Move the notes", "needs_you", "builder", "Partly done", need = partly, said = "Two of three folders are moved.")
 
     val main = ChatKey("c-lead", "t")
     val room = ChatKey("r1")
@@ -112,6 +123,7 @@ object MadeUp {
     )
     /** The person named somebody who isn't there. */
     val outsider = Message("21", null, AT, false, listOf(TextPart("@designer does this look right?"), OtherPart("designer isn’t in this room.", OtherPart.Add("designer", "open"))))
+    fun waits(need: Need, said: String) = OtherWaiting("needs:x", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need))
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 }
 

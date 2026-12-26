@@ -1,13 +1,17 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { parentsOf } from './rows.ts'
+import { asksAfterOutside } from '../main-agent/may-start.ts'
+import { needTask, parentsOf } from './rows.ts'
 
 // Who began a chain of tasks (decision 229). What began its first task began all of it, however long it is: a task that goes on
 // by itself after one that a schedule or something outside began is no more the person's own work than that one.
 
-/** From the tasks before it, the most careful one, once the last of them is over. Its time, if it came, counts from now. */
-export function carryStart(sqlite: DatabaseSync, id: string, now: string): void {
-  if (parentsOf(sqlite, id).some((parent) => parent.open === 1)) return
+/**
+ * From the tasks before it, the most careful one, once the last of them is over. Its time, if it came, counts from now. True: words
+ * from outside stand in what they left, and an agent planned this one, so it asks for the person's Start now (decision 230).
+ */
+export function carryStart(sqlite: DatabaseSync, id: string, now: string): boolean {
+  if (parentsOf(sqlite, id).some((parent) => parent.open === 1)) return false
   sqlite
     .prepare(
       `UPDATE score_tasks SET due_at = iif(due_at IS NULL, NULL, ?2), began = (
@@ -16,6 +20,19 @@ export function carryStart(sqlite: DatabaseSync, id: string, now: string): void 
          ORDER BY t.began = 'outside' DESC LIMIT 1) WHERE id = ?1`,
     )
     .run(id, now)
+  return asksForStart(sqlite, id, now)
+}
+
+/** Only the last part of it, for a task that is ready already: a comment may have brought such words since. */
+export function asksForStart(sqlite: DatabaseSync, id: string, now: string): boolean {
+  if (!asksAfterOutside(sqlite, needTask(sqlite, id))) return false
+  sqlite
+    .prepare(
+      `UPDATE score_tasks SET wanted = 0, asks_start = 'outside', due_at = NULL, updated_at = ?,
+         status = iif(status = 'ready', 'todo', status) WHERE id = ?`,
+    )
+    .run(now, id)
+  return true
 }
 
 const StartSchema = z.object({ n: z.int(), how: z.enum(['schedule', 'outside']) })

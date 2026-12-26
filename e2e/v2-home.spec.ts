@@ -19,15 +19,15 @@ test('with the mouse: choose the main agent, pass work on, and its result comes 
   await nav(page).getByRole('button', { name: 'Home', exact: true }).click()
   await page.getByRole('button', { name: 'Choose lead' }).click()
   await expect(page.getByRole('heading', { name: 'lead', level: 1 })).toBeVisible()
-  await box(page).fill('Collect examples. [fake:give reviewer Queue examples]')
+  await box(page).fill('Collect examples. [fake:give reviewer Queue examples | task finish]')
   await page.getByRole('button', { name: /^Send/ }).click()
   await expect(card(page)).toBeVisible()
-  await expect(card(page)).toContainText('In review', { timeout: 30_000 })
+  await expect(card(page)).toContainText('Done', { timeout: 30_000 })
   await expect(back(page)).toHaveCount(1, { timeout: 30_000 })
   // Opened again, Score begins here, and nothing is told a second time.
   await page.goto('/')
   await expect(page).toHaveURL(/\/b\/home$/)
-  await expect(card(page)).toContainText('In review')
+  await expect(card(page)).toContainText('Done')
   await expect(back(page)).toHaveCount(1)
   await card(page).click()
   await expect(page).toHaveURL(/with=reviewer/)
@@ -81,12 +81,14 @@ test('Rules with the mouse: "Ask me" makes given work wait for the person, "Neve
     await nav(page).getByRole('button', { name: 'Home', exact: true }).click()
   }
   await set('Ask me')
-  await box(page).fill('[fake:give reviewer Count the boats]')
+  await box(page).fill('[fake:give reviewer Count the boats | task finish]')
   await page.getByRole('button', { name: /^Send/ }).click()
   const ask = waiting(page, 'Count the boats')
-  await expect(ask).toContainText('Your rules say to ask you', { timeout: 30_000 })
+  await expect(ask).toContainText('You want to be asked before work is given out.', {
+    timeout: 30_000,
+  })
   await ask.getByRole('button', { name: /^Start / }).click()
-  await expect(work(page, 'Count the boats')).toContainText('In review', { timeout: 30_000 })
+  await expect(work(page, 'Count the boats')).toContainText('Done', { timeout: 30_000 })
   await set('Never')
   await box(page).fill('[fake:give reviewer Paint the boats]')
   await page.getByRole('button', { name: /^Send/ }).click()
@@ -162,23 +164,24 @@ test('after a search, work waits for the person: read and started with the keybo
   await page.keyboard.press('Enter')
   const ask = waiting(page, 'Tide examples')
   await expect(ask).toContainText('For reviewer', { timeout: 30_000 })
-  // It waits over a reload, and the bell has no second entry for it.
+  // The bell has it too, and it waits over a reload.
+  await expect(nav(page).getByRole('button', { name: /^Needs you/ })).not.toHaveAccessibleName(
+    bell!,
+  )
   await page.reload()
   await expect(ask).toBeVisible()
   await expect(work(page, 'Tide examples')).toHaveCount(0)
-  await expect(nav(page).getByRole('button', { name: /^Needs you/ })).toHaveAccessibleName(bell!)
   const second = await page.context().newPage()
   await second.goto('/b/home')
   await expect(waiting(second, 'Tide examples')).toBeVisible()
-  await ask.getByRole('button', { name: 'Show the text' }).focus()
-  await page.keyboard.press('Enter')
+  // The whole text stands there without a press.
   await expect(ask.getByRole('region', { name: 'All that reviewer gets' })).toContainText(
     'Collect six of them.',
   )
   await ask.getByRole('button', { name: /^Start / }).focus()
   await page.keyboard.press('Enter')
   for (const window of [page, second]) {
-    await expect(work(window, 'Tide examples')).toContainText('In review', { timeout: 30_000 })
+    await expect(work(window, 'Tide examples')).toContainText('Unclear end', { timeout: 30_000 })
     await expect(waiting(window, 'Tide examples')).toHaveCount(0)
     await expect(window.getByText(/^It came back: Tide examples/)).toHaveCount(1, {
       timeout: 30_000,
@@ -194,16 +197,16 @@ test('on a phone the waiting work is started with a finger, and one that is gone
   test.setTimeout(120_000)
   const page = await open(browser, '/b/home', true)
   for (const title of ['Harbour maps', 'Old charts']) {
-    await box(page).fill(`[fake:give reviewer ${title}]`)
+    await box(page).fill(`[fake:give reviewer ${title} | task finish]`)
     await page.getByRole('button', { name: /^Send/ }).tap()
     await expect(waiting(page, title)).toBeVisible({ timeout: 30_000 })
   }
   const ask = waiting(page, 'Harbour maps')
   const start = ask.getByRole('button', { name: /^Start / })
-  for (const target of [start, ask.getByRole('button', { name: 'Show the text' })])
+  for (const target of [start, ask.getByRole('button', { name: 'Hide the text' })])
     expect((await target.boundingBox())!.height).toBeGreaterThanOrEqual(44)
   await start.tap()
-  await expect(work(page, 'Harbour maps')).toContainText('In review', { timeout: 30_000 })
+  await expect(work(page, 'Harbour maps')).toContainText('Done', { timeout: 30_000 })
   // Put away elsewhere at the moment they press.
   const old = waiting(page, 'Old charts')
   const id = await old.getAttribute('data-task')

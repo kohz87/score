@@ -32,7 +32,8 @@ class LiveTest : MadeUpLive() {
         model.show(Shown(At.CHATS, ChatKey("r")))
         asksOf(10_000)
         event("changed", """{"what":"task","id":"x"}""")
-        assertEquals(listOf("GET /home"), asksOf(10_000))
+        // What it needs of the person stands in the bell, wherever they are.
+        assertEquals(setOf("GET /home", "GET /waiting"), asksOf(10_000).toSet())
         model.show(Shown(At.TASKS))
         assertTrue("GET /tasks" in asksOf(10_000))
         model.leftScreen()

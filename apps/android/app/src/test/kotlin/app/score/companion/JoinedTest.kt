@@ -1,6 +1,9 @@
 package app.score.companion
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
@@ -11,6 +14,8 @@ import androidx.compose.ui.test.performClick
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.OtherPart
+import app.score.companion.core.api.TaskDetail
+import app.score.companion.core.api.TextPart
 import app.score.companion.core.talk.Talk
 import app.score.companion.model.Inside
 import app.score.companion.ui.Nav
@@ -72,6 +77,40 @@ class JoinedTest {
         compose.onNodeWithText("Starts after", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Needs you 2").performClick()
         compose.onNodeWithText("It was due yesterday 9:00. Score couldn’t start it then.", substring = true).assertExists()
+    }
+
+    @Test
+    fun `a task says what it needs, and what holds the work it waits for`() {
+        show(MadeUp.inside.copy(tasks = listOf(MadeUp.gaveOut, MadeUp.half)))
+        compose.onNode(hasText("Tasks") and isSelectable()).performClick()
+        compose.onNodeWithText("Doing 1").performClick()
+        compose.onNodeWithText("Waits for T-7, which needs you.", substring = true).assertExists()
+        compose.onNodeWithText("Waits for work it gave out", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Needs you 1").performClick()
+        compose.onNode(hasText("Partly done") and hasText("Two of three folders are moved.")).assertExists()
+    }
+
+    @Test
+    fun `what waits shows all that can be done about it, also for a kind this app doesn't know`() {
+        show(MadeUp.inside.copy(waiting = listOf(MadeUp.waits(MadeUp.partly, "Two of three folders are moved."), MadeUp.waits(MadeUp.odd, "It rains."))))
+        go { over(SheetKind.NEEDS) }
+        compose.onNode(hasText("Move the notes\nTwo of three folders are moved.") and hasText("You can choose: Try again · Ask for a change · Give to another agent · Leave it")).assertExists()
+        compose.onNode(hasText("It offers: Wait · Take a coat") and hasText("You can choose: Dance") and hasText("Answer it in Score on the web.")).assertExists()
+    }
+
+    @Test
+    fun `a result says first what its agent wrote about the work, once, or that it wrote nothing`() {
+        fun outcome(said: String?, result: Message?) = MadeUp.outcome.copy(task = MadeUp.outcome.task.run { TaskDetail(id, title, agentId, chatId, doneAt, result, said) })
+        val message = Message("r", "builder", "2026-12-25T18:40:00Z", false, listOf(TextPart("All of it is moved. Good night.")))
+        var inside by mutableStateOf(MadeUp.inside.copy(outcome = outcome("Nine folders are moved.", message)))
+        compose.setContent { ScoreLook(true) { Places(inside, pressed, MadeUp.now, nav) } }
+        go { over(SheetKind.RESULT) }
+        compose.onNodeWithText("Nine folders are moved.").assertExists()
+        compose.onNodeWithText("All of it is moved. Good night.").assertExists()
+        compose.runOnIdle { inside = inside.copy(outcome = outcome("All of it is moved.", message)) }
+        compose.onAllNodesWithText("All of it is moved", substring = true).assertCountEquals(1)
+        compose.runOnIdle { inside = inside.copy(outcome = outcome("It is done. Nothing was written about it.", null)) }
+        compose.onNodeWithText("It is done. Nothing was written about it.").assertExists()
     }
 
     @Test

@@ -274,7 +274,8 @@ class Live(
                 }
                 "chats" -> stale += Part.CHATS
                 "waiting" -> stale += setOf(Part.WAITING, Part.HOME)
-                "task" -> stale += setOf(Part.TASKS, Part.HOME)
+                // What a task needs of the person stands among what waits.
+                "task" -> stale += setOf(Part.TASKS, Part.WAITING, Part.HOME)
                 "agent" -> stale += setOf(Part.AGENTS, Part.HOME)
                 "home" -> stale += Part.HOME
             }

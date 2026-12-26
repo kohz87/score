@@ -31,6 +31,9 @@ export const TASK_MOVES = [
   'unpark',
   'depend',
   'free',
+  'stop',
+  'answer',
+  'leave',
 ] as const
 export type TaskMove = (typeof TASK_MOVES)[number]
 
@@ -39,6 +42,8 @@ export interface TaskFacts {
   open: boolean
   /** Somebody started it. */
   wanted: boolean
+  /** Only with `finish`: whether its agent said that it is done as asked, and the person didn't want to look first. */
+  ends?: 'done' | 'check' | 'needs' | undefined
 }
 
 /** Moves by which somebody asks for the work: the task is wanted from then on, even while it waits for others. */
@@ -47,6 +52,7 @@ export const STARTS: ReadonlySet<TaskMove> = new Set([
   'unblock',
   'request_changes',
   'restart',
+  'answer',
 ])
 
 type Next = TaskState | null | ((facts: TaskFacts) => TaskState | null)
@@ -54,6 +60,9 @@ type Next = TaskState | null | ((facts: TaskFacts) => TaskState | null)
 /** Ready only when it is wanted and nothing is open: a pause also parks tasks nobody has started. */
 const waiting: Next = ({ open, wanted }) => (wanted && !open ? 'ready' : 'todo')
 const started: Next = ({ open }) => (open ? 'todo' : 'ready')
+/** What isn't said clearly is never a success: then a person looks. */
+const ended: Next = ({ ends }) =>
+  ends === 'done' ? 'done' : ends === 'check' ? 'review' : 'blocked'
 
 const none: Record<TaskMove, null> = {
   start: null,
@@ -72,6 +81,9 @@ const none: Record<TaskMove, null> = {
   unpark: null,
   depend: null,
   free: null,
+  stop: null,
+  answer: null,
+  leave: null,
 }
 /** What a person may do with any task that isn't being worked on, done or archived. */
 const byHand = { block: 'blocked', request_review: 'review', complete: 'done' } as const
@@ -79,7 +91,15 @@ const put = { ...none, ...byHand, archive: 'archived' } as const
 
 // A state that stays the same is an answer; null is a refusal.
 const TABLE: Record<TaskState, Record<TaskMove, Next>> = {
-  todo: { ...put, start: started, park: 'scheduled', depend: waiting, free: waiting },
+  // `leave`: it asked for a Start and doesn't any more.
+  todo: {
+    ...put,
+    start: started,
+    park: 'scheduled',
+    depend: waiting,
+    free: waiting,
+    leave: 'todo',
+  },
   ready: {
     ...put,
     // Starting it twice is no mistake: a create that was sent again starts its task again too.
@@ -96,8 +116,10 @@ const TABLE: Record<TaskState, Record<TaskMove, Next>> = {
     unpark: waiting,
     depend: 'scheduled',
     free: 'scheduled',
+    leave: 'scheduled',
   },
-  running: { ...none, finish: 'review', fail: 'blocked' },
+  // Stopped by the person: that needs nothing from them, so it goes back to To do and waits for a new Start.
+  running: { ...none, finish: ended, fail: 'blocked', stop: 'todo' },
   review: {
     ...put,
     request_review: null,
@@ -110,12 +132,18 @@ const TABLE: Record<TaskState, Record<TaskMove, Next>> = {
     ...put,
     block: null,
     unblock: started,
+    request_changes: started,
+    answer: started,
+    leave: 'todo',
     reopen: 'todo',
     depend: 'blocked',
     free: 'blocked',
   },
-  // Two moves of their own, so that a create or a start that is sent again never runs done work twice.
-  done: { ...none, archive: 'archived', reopen: 'todo', restart: started },
+  // Moves of their own, so that a create or a start that is sent again never runs done work twice.
+  done: {
+    ...{ ...none, archive: 'archived', reopen: 'todo' },
+    ...{ restart: started, request_changes: started },
+  },
   archived: none,
 }
 
@@ -158,6 +186,7 @@ export function refusal(from: TaskState, move: TaskMove): string {
   if (move === 'restart') return 'This task isn’t done.'
   if (move === 'reopen') return 'This task is in To do already.'
   if (move === 'unblock') return 'This task isn’t blocked.'
+  if (move === 'answer') return 'This task asks nothing any more.'
   if (move === 'park') return 'This task isn’t waiting to start.'
   if (from === 'blocked')
     return move === 'block'
@@ -167,6 +196,9 @@ export function refusal(from: TaskState, move: TaskMove): string {
     return 'This task waits for you to look at it.'
   return 'That isn’t possible for this task right now.'
 }
+
+/** The person ended the work: no end that needs anything from them. */
+export const STOPPED = 'You stopped this.'
 
 /** What the activity says of each move. */
 export const SAYS: Record<TaskMove, string> = {
@@ -186,6 +218,9 @@ export const SAYS: Record<TaskMove, string> = {
   unpark: 'Resumed',
   depend: 'Waits for another task',
   free: 'Nothing it waits for is open',
+  stop: 'Stopped',
+  answer: 'Answered',
+  leave: 'Left for now',
 }
 /** What the task's activity says of a move nobody added words to. */
 export const saidOf = (from: TaskState, move: TaskMove): string =>

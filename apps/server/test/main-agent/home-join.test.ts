@@ -140,7 +140,7 @@ test('after a search what is given out waits for Start: one version, once, on tw
   expect(await task()).toMatchObject({ hermesStatus: 'todo' })
   const press = (seen: string) =>
     joined.request('POST', `/api/tasks/${card!.taskId}/actions`, {
-      ...{ action: 'start', from: 'planned', seen },
+      ...{ action: 'start', from: 'needs_you', seen },
     })
   // Somebody changed it after it was read: nobody starts what they haven't seen.
   await joined.api('PATCH', `/api/tasks/${card!.taskId}`, { body: 'Look at the log too.' })

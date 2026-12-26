@@ -1,6 +1,8 @@
 import {
+  TASK_NEED_WORDS,
   TaskDetailSchema,
   TasksSnapshotSchema,
+  taskNeedsPerson,
   TaskSummarySchema,
   type TaskColumn,
   type TaskCreateRequest,
@@ -26,6 +28,8 @@ function flatten(columns: Record<TaskColumn, TaskSummary[]>): TaskSummary[] {
  * needs-you read asks for every blocked task and keeps this room's plus (in the team room) the unassigned ones here.
  */
 export function roomTasksQuery(roomId: string, includeUnassigned: boolean, needsYou = false) {
+  const belongs = (task: TaskSummary) =>
+    task.roomId === roomId || task.askedIn === roomId || (includeUnassigned && task.roomId === null)
   return defineStreamQuery<RoomTasks>({
     key: ['bold', 'tasks', roomId, includeUnassigned, needsYou],
     async fetch(signal) {
@@ -35,9 +39,7 @@ export function roomTasksQuery(roomId: string, includeUnassigned: boolean, needs
         asOfSeq: response.asOfSeq,
         data: {
           asOfSeq: response.asOfSeq,
-          tasks: flatten(response.columns).filter(
-            (task) => task.roomId === roomId || (includeUnassigned && task.roomId === null),
-          ),
+          tasks: flatten(response.columns).filter(belongs),
         },
       }
     },
@@ -45,15 +47,12 @@ export function roomTasksQuery(roomId: string, includeUnassigned: boolean, needs
     reduce(data, event) {
       if (event.type !== 'task.upserted') return data
       const task = TaskSummarySchema.parse(event.data)
-      const belongs =
-        (task.roomId === roomId || (includeUnassigned && task.roomId === null)) &&
-        (!needsYou || blockedTask(task))
+      const shown = belongs(task) && (!needsYou || needsPerson(task))
       return {
         ...data,
-        tasks: [
-          ...data.tasks.filter((item) => item.id !== task.id),
-          ...(belongs ? [task] : []),
-        ].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id)),
+        tasks: [...data.tasks.filter((item) => item.id !== task.id), ...(shown ? [task] : [])].sort(
+          (a, b) => b.updatedAt.localeCompare(a.updatedAt) || a.id.localeCompare(b.id),
+        ),
       }
     },
   })
@@ -151,11 +150,14 @@ export function useTaskRefresh() {
   }
 }
 
-export function blockedTask(task: TaskSummary): boolean {
-  return task.column === 'needs_you' || task.badge?.kind === 'blocked'
-}
+export { blockedTask, isFinished } from '@score/contract'
+
+/** It waits for the person: a card in the bell, in its chat and in Needs you. */
+export const needsPerson = taskNeedsPerson
 
 export function taskStateLabel(task: TaskSummary): string {
+  if (task.need) return TASK_NEED_WORDS[task.need.kind]
+  if (task.badge?.kind === 'stopped') return 'Stopped'
   if (task.badge?.kind === 'blocked' || task.column === 'needs_you') return 'Blocked'
   if (task.column === 'in_review') return 'In review'
   if (task.column === 'planned') return 'Planned'

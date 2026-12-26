@@ -49,6 +49,10 @@ export const server = {
   /** What `/api/home/rules` keeps, and the password it takes. */
   rules: DEFAULT_ACTION_RULES as ActionRules,
   rulesFail: false,
+  /** Whose work starts also after words from outside. */
+  anyway: [] as { agentId: string; on: boolean; problem: string | null }[],
+  /** Whether results are looked at first, when a task doesn't say it. */
+  check: false,
   password: 'right' as string | null,
   posts: [] as Post[],
   /** Answers the next posts with this status instead. */
@@ -56,6 +60,8 @@ export const server = {
   tasks: [] as object[],
   /** What `GET /api/tasks/t1` says; null: it isn't there. */
   detail: null as object | null,
+  /** Of the other tasks. */
+  details: {} as Record<string, object>,
   /** What the task's actions answer, in turn; after that they work. */
   actions: [] as { status: number; message: string }[],
   directs: [] as object[],
@@ -97,7 +103,10 @@ function answer(path: string, init?: RequestInit): object | null {
   if (path === '/api/home/rules') {
     if (server.rulesFail) throw new Error('Not reachable')
     const agentId = server.home.main?.agentId
-    return { asOfSeq: seq, main: agentId ? { agentId, rules: server.rules } : null }
+    return {
+      asOfSeq: seq,
+      main: agentId ? { agentId, rules: server.rules, startAnyway: server.anyway } : null,
+    }
   }
   if (path === '/api/home/main') {
     const { agentId } = JSON.parse(String(init?.body)) as { agentId: string | null }
@@ -119,6 +128,8 @@ function answer(path: string, init?: RequestInit): object | null {
       nextCursor: null,
     }
   if (path === '/api/tasks/t1') return server.detail
+  const id = /^\/api\/tasks\/([^/]+)$/.exec(path)?.[1]
+  if (id && server.details[id]) return server.details[id]
   if (path === '/api/tasks')
     return {
       asOfSeq: seq,
@@ -129,6 +140,33 @@ function answer(path: string, init?: RequestInit): object | null {
   return null
 }
 
+/** RT.U5-6: a clean chat, the ticks for work after words from outside, and the default for looking at results. */
+function answerTaskEnds(path: string, init?: RequestInit): Response | null {
+  if (init?.method !== 'POST' && init?.method !== 'PUT')
+    return path === '/api/settings/tasks' ? Response.json({ check: server.check }) : null
+  const body = JSON.parse(String(init.body ?? '{}')) as Record<string, unknown>
+  if (!['/api/home/new-chat', '/api/home/start-anyway', '/api/settings/tasks'].includes(path))
+    return null
+  server.posts.push({ path, key: null, body })
+  if (path === '/api/home/new-chat') {
+    server.home = { ...server.home, outside: null, passed: [] }
+    return Response.json({ ...server.home, asOfSeq: seq })
+  }
+  if (path === '/api/settings/tasks') {
+    server.check = body['check'] === true
+    return Response.json({ check: server.check })
+  }
+  if (body['on'] && body['password'] !== server.password)
+    return Response.json(
+      { error: { code: 'wrong_password', message: 'Look again.' } },
+      { status: 403 },
+    )
+  server.anyway = server.anyway.map((one) =>
+    one.agentId === body['agentId'] ? { ...one, on: body['on'] === true } : one,
+  )
+  return Response.json(answer('/api/home/rules'))
+}
+
 const disposers: (() => void)[] = []
 beforeEach(() => {
   window.localStorage.clear()
@@ -136,9 +174,11 @@ beforeEach(() => {
   Object.assign(server, { home: mainIs('lead'), posts: [], refuse: 0, tasks: [], homeAfter: null })
   Object.assign(server, {
     detail: null,
+    details: {},
     actions: [],
     rules: DEFAULT_ACTION_RULES,
     rulesFail: false,
+    ...{ anyway: [], check: false },
   })
   freshLooking()
   server.directs = ['lead', 'builder'].map(direct)
@@ -183,7 +223,9 @@ beforeEach(() => {
         server.rules = { ...server.rules, [body.kind]: body.rule }
         return Promise.resolve(Response.json(answer(path)))
       }
-      if (path === '/api/tasks/t1/actions') {
+      const more = answerTaskEnds(path, init)
+      if (more) return Promise.resolve(more)
+      if (/^\/api\/tasks\/[^/]+\/actions$/.test(path)) {
         const body = JSON.parse(String(init?.body)) as Record<string, unknown>
         server.posts.push({ path, key: new Headers(init?.headers).get('Idempotency-Key'), body })
         const no = server.actions.shift()

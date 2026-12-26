@@ -1,6 +1,7 @@
 import { CostKindSchema, RuntimeSchema, storedEngine } from './run-kinds.ts'
 import { SCORE_AGENT_APPROVAL_FIELDS } from './sandbox.ts'
 import { z } from 'zod'
+import { TASK_BADGES, TASK_NEED_FIELDS, TaskOpeningSchema } from './task-needs.ts'
 import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
@@ -167,7 +168,7 @@ export const TaskSummarySchema = z.object({
   roomId: z.string().min(1).nullable(),
   badge: z
     .object({
-      kind: z.enum(['changes_requested', 'starts_after', 'blocked', 'needs_you', 'triage']),
+      kind: z.enum(TASK_BADGES),
       label: z.string(),
     })
     .nullable(),
@@ -177,6 +178,7 @@ export const TaskSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
   /** RT.R5: who keeps the task; absent means Hermes. */
   by: WorkKeeperSchema.optional(),
+  ...TASK_NEED_FIELDS,
   /** Only of a task Score keeps that hasn't begun: when it starts (task-start.ts). */
   start: TaskStartSchema.optional(),
   /** Only of a task Score keeps: a time or something from outside began it, not a person; what goes on after it neither. */
@@ -199,7 +201,7 @@ export const TaskActivitySchema = z.object({
 export type TaskActivity = z.infer<typeof TaskActivitySchema>
 
 export const TaskDetailSchema = TaskSummarySchema.extend({
-  body: z.string(),
+  ...{ body: z.string(), opening: TaskOpeningSchema.optional() }, // `opening`: only before it has begun
   createdBy: z.string(),
   steps: z.array(TaskStepSchema),
   activity: z.array(TaskActivitySchema),

@@ -11,6 +11,7 @@ import { deviceRoutes } from './device.ts'
 import { fileRoutes } from './files.ts'
 import { doorRoutes } from './routes.ts'
 import { streamRoute } from './stream.ts'
+import { startRoute } from './start-tasks.ts'
 import { taskRoutes } from './tasks.ts'
 import { waitingRoutes } from './waiting.ts'
 
@@ -20,7 +21,7 @@ import { waitingRoutes } from './waiting.ts'
 const BUILD = z.string().regex(/^\d{1,9}$/).transform(Number) // prettier-ignore
 
 const PARTS: readonly Part[] = [
-  ...[deviceRoutes, chatRoutes, waitingRoutes, taskRoutes, fileRoutes, streamRoute],
+  ...[deviceRoutes, chatRoutes, waitingRoutes, taskRoutes, startRoute, fileRoutes, streamRoute],
 ]
 
 export async function buildAppApi(

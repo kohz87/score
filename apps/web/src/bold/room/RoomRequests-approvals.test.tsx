@@ -132,3 +132,18 @@ test('an approval answered outside Score says where to answer it', async () => {
   await screen.findByText('Answer it in the chat app the agent asked in.')
   expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull()
 })
+
+test('U5-6g: a permission card says which task it is for, also where the chat’s messages aren’t loaded, as in the bell', async () => {
+  const task = {
+    ...{ id: 'st_5', key: 'T-5', title: 'Fix the build', column: 'needs_you' as const },
+    ...{ hermesStatus: 'running', assignee: 'builder', reviewer: null, roomId: 'room-1' },
+    ...{ badge: null, progress: null, elapsedSec: null, note: null, by: 'score' as const },
+    updatedAt: '2026-10-24T09:03:00.000Z',
+  }
+  const asked = { ...approval, refs: [{ kind: 'task' as const, taskId: task.id }] }
+  stubRoom(null, approval, Promise.resolve(), false, [task], [asked])
+  renderInRoom(
+    <RoomRequests roomId="room-1" jobs={[job]} agents={[]} selectedJob="all" messages={[]} />,
+  )
+  expect(await screen.findByText('Task T-5: Fix the build')).toBeTruthy()
+})

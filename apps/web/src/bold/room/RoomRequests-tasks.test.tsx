@@ -1,6 +1,15 @@
+import type { Approval } from '@score/contract'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { expect, test } from 'vitest'
-import { agents, jsonResponse, makeTask, renderInRoom } from './room-test-utils.tsx'
+import { mailRequest } from '../../routes/chat/mail-request-helpers.tsx'
+import { useRoomNeedsYouState } from './use-needs-you.ts'
+import {
+  agents,
+  disposeRoomTest,
+  jsonResponse,
+  makeTask,
+  renderInRoom,
+} from './room-test-utils.tsx'
 import { roomTasksQuery } from './task-queries.ts'
 import { approval, job, setupRoomRequestsTest, stubRoom } from './RoomRequests-helpers.tsx'
 import { RoomRequests } from './RoomRequests.tsx'
@@ -53,21 +62,60 @@ test('a task whose time passed while Score was off says so there, and starts wit
     rule: 'done' as const,
     after: [],
   }
-  const task = makeTask({ start: { ...start, late } })
+  const task = makeTask({
+    start: { ...start, late },
+    need: { kind: 'late', why: 'Its time passed.', choices: [] },
+  })
   const fetchMock = stubRoom(null, approval, Promise.resolve(), false, [task])
   renderInRoom(
     <RoomRequests roomId="room-1" jobs={[job]} agents={agents} selectedJob="all" messages={[]} />,
   )
   const card = await screen.findByRole('article', {
-    name: `Needs you: Blocked task: ${task.title}`,
+    name: `Needs you: Its time passed: ${task.title}`,
   })
   expect(card.textContent).toMatch(/It was due .+Start now\?/)
   expect(within(card).queryByRole('button', { name: 'Unblock' })).toBeNull()
-  fireEvent.click(within(card).getByRole('button', { name: 'Start now' }))
+  // Its whole text stands above the button, and only that text is started.
+  const now = () => within(card).getByRole<HTMLButtonElement>('button', { name: 'Start now' })
+  await waitFor(() => expect(now().disabled).toBe(false))
+  fireEvent.click(now())
   await waitFor(() => {
     const sent = fetchMock.mock.calls.find(([url]) => String(url) === '/api/tasks/task-1/actions')
-    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({ action: 'unblock' })
+    expect(JSON.parse(String(sent?.[1]?.body))).toEqual({
+      ...{ action: 'unblock', from: 'needs_you' },
+      seen: expect.any(String) as string,
+    })
   })
+})
+
+const Count = () => (
+  <output data-testid="total">
+    {useRoomNeedsYouState({ roomId: 'room-1', jobs: [job], teamRoom: true }).total}
+  </output>
+)
+
+test('a task that only waits for a card with a list is that one card, and one that is blocked as well stays its own', async () => {
+  const waits = mailRequest(1, { refs: [{ kind: 'room', roomId: 'room-1' }, { kind: 'task', taskId: 'task-1' }] }) // prettier-ignore
+  const asking = (approvals: Approval[], hermesStatus: string) => {
+    const task = makeTask({ hermesStatus, badge: null })
+    stubRoom(null, approval, Promise.resolve(), false, [task], approvals)
+    return renderInRoom(
+      <>
+        <RoomRequests
+          {...{ roomId: 'room-1', jobs: [job], agents, selectedJob: 'all', messages: [] }}
+        />
+        <Count />
+      </>,
+    )
+  }
+  const cards = () => screen.queryAllByRole('article', { name: /Blocked task/ }).length
+  asking([waits], 'running')
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('1'))
+  expect(cards()).toBe(0)
+  disposeRoomTest()
+  asking([waits], 'blocked')
+  await waitFor(() => expect(screen.getByTestId('total').textContent).toBe('2'))
+  expect(cards()).toBe(1)
 })
 
 test('a comment needs text, and the task leaves when the stream says it is no longer blocked', async () => {

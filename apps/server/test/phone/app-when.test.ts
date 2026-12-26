@@ -53,7 +53,7 @@ test('“now” starts it, “myself” leaves it, and the same request twice ma
   expect(one.id).toBe(two.id)
   const wanted = (id: string) => rowsOf(score, 'SELECT wanted FROM score_tasks WHERE id = ?', id)[0]!['wanted'] // prettier-ignore
   expect([wanted(own.id), wanted(one.id)]).toEqual([0, 1])
-  await until(() => rowsOf(score, "SELECT 1 FROM score_tasks WHERE id = ? AND status IN ('review', 'done')", one.id).length > 0) // prettier-ignore
+  await until(() => rowsOf(score, "SELECT 1 FROM score_tasks WHERE id = ? AND status IN ('review', 'blocked', 'done')", one.id).length > 0) // prettier-ignore
 })
 
 test('what the page refuses the phone is refused too, in the same words', async () => {

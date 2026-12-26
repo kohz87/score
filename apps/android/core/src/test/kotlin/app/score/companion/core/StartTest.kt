@@ -1,6 +1,8 @@
 package app.score.companion.core
 
+import app.score.companion.core.api.GaveOut
 import app.score.companion.core.api.Start
+import app.score.companion.core.api.gaveOutWords
 import app.score.companion.core.api.timeWords
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -45,6 +47,25 @@ class StartTest {
         assertEquals("It was due yesterday 9:00. Score couldn’t start it then.", Start(true, late = at(now.minusDays(1).withHour(9)).toString()).lateWords(now, zone))
         assertNull(Start(true).lateWords(now, zone))
         assertThrows(IllegalArgumentException::class.java) { Start(true, "tomorrow") }
+    }
+
+    @Test
+    fun `what a task waits for that it gave out`() {
+        val nine = at(now.plusDays(1).withHour(9)).toString()
+        val said = mapOf(
+            listOf(GaveOut("T-7", asks = true)) to "Waits for T-7, which needs you.",
+            listOf(GaveOut("T-7")) to "Waits for T-7.",
+            listOf(GaveOut("T-7", paused = true)) to "Waits for T-7, which is paused.",
+            listOf(GaveOut("T-7", at = nine)) to "Waits for T-7, which starts tomorrow 9:00.",
+            // It was due, and is about to begin.
+            listOf(GaveOut("T-7", at = at(now.minusDays(1)).toString())) to "Waits for T-7.",
+            listOf(GaveOut("T-7", after = listOf("T-3", "T-4", "T-5"))) to "Waits for T-7, which starts after T-3, T-4 and 1 more.",
+            listOf(GaveOut("T-7", at = nine, after = listOf("T-3"))) to "Waits for T-7, which starts after T-3, not before tomorrow 9:00.",
+            listOf(GaveOut("T-7"), GaveOut("T-8", asks = true)) to "Waits for T-7, and for T-8, which needs you.",
+            listOf(GaveOut("T-7"), GaveOut("T-8"), GaveOut("T-9"), GaveOut("T-10")) to "Waits for T-7, and for T-8, and 2 more.",
+        )
+        for ((all, words) in said) assertEquals(words, gaveOutWords(all, now, zone))
+        assertNull(gaveOutWords(emptyList(), now, zone))
     }
 
     @Test

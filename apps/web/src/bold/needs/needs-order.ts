@@ -27,7 +27,8 @@ export function keptOrder(
 export function useKeptOrder(items: readonly Waiting[], hold: boolean): string[] {
   const [order, setOrder] = useState<string[]>([])
   const next = keptOrder(order, items, hold)
-  if (next.join('\u0000') === order.join('\u0000')) return order
+  // The length too: what belongs to no chat has an empty id.
+  if (next.length === order.length && next.every((id, at) => id === order[at])) return order
   setOrder(next)
   return next
 }

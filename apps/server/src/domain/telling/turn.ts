@@ -47,7 +47,13 @@ const OwnerRow = z.object({ id: z.string(), title: z.string(), body: z.string() 
 /** Of the task or the repeating job that this message began. */
 function saidForWork(sqlite: DatabaseSync, messageId: string): { said: Said[]; from: string[] } {
   const task = OwnerRow.optional().parse(
-    sqlite.prepare('SELECT id, title, body FROM score_tasks WHERE message_id = ?').get(messageId),
+    // Also by the opening of an earlier try: what came of work it gave out then is told under that one.
+    sqlite
+      .prepare(
+        `SELECT id, title, body FROM score_tasks WHERE message_id = ?1
+           OR id = (SELECT task_id FROM task_openings WHERE message_id = ?1) LIMIT 1`,
+      )
+      .get(messageId),
   )
   const jobs = z.array(OwnerRow).parse(
     sqlite

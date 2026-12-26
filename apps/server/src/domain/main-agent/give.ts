@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { assertTakesTasks } from '../../engines/own-work.ts'
 import { assertStartsUnwatched } from '../../engines/unwatched.ts'
 import { HttpError } from '../../errors.ts'
 import { checkText } from '../../mcp/handlers/limits.ts'
@@ -14,30 +13,25 @@ import {
 import { assertKnows, assertNotTooMany, BODY_BYTES, TITLE_BYTES } from '../../mcp/handlers/tasks.ts'
 import type { OwnTool } from '../../mcp/handlers/types.ts'
 import { assertAgentAdmits } from '../agent-lifecycle.ts'
-import { carryStrangers, outsideReached } from '../connector-sign-in/strangers.ts'
+import { carryStrangers } from '../connector-sign-in/strangers.ts'
+import type { AsksStart } from '../score-tasks/needs.ts'
+import { project } from '../score-tasks/rows.ts'
 import { createTask } from '../score-tasks/store.ts'
 import { homeChanged } from './main.ts'
-import { homeTurn, notePassed, PASSED_PER_MESSAGE, passedFor, type Held } from './passed.ts'
+import { mayStart, nextOf } from './may-start.ts'
+import { assertNotFull, homeTurn, notePassed } from './passed.ts'
+import { canTake, hasCard, noteRefusal, reasonFor } from './refused-gives.ts'
 import { rulesFor } from './rules.ts'
 import { GIVE, openRooms } from './team-text.ts'
 
-// `tasks.give`: the main agent passes work on. It makes a task as any other, which starts by itself because the person asked for
-// it. Once words of the web or of strangers are in the chat they may be what asks, so it waits for the person, whatever their rule
-// for giving work out says; and it waits when that rule is to ask. The right comes with being the main agent, so no switch is needed, and nobody else has the tool, no MCP client either.
+// `tasks.give`: the main agent passes work on, from its chat with the person or from a task of its own. It makes a task as any
+// other; whether it starts by itself says `may-start.ts`, and what waits has a card with its whole text and a Start. The right
+// comes with being the main agent, so no switch is needed, and nobody else has the tool, no MCP client either.
 
 const refused = (message: string) => new HttpError(400, 'bad_request', message)
 
-const STARTS = 'It starts by itself. You get the result here in a later turn.'
-const WAITS =
-  'It has NOT started. It waits for the person, because this chat holds words from the web, mail or other text of strangers. They read it on its card here and press Start. Tell them so in a sentence, and don’t say that it runs. Once they start it you get the result here in a later turn.'
-
-const WAITS_BY_RULE =
-  'It has NOT started. The person wants to be asked before you give work out. They read it on its card here and press Start. Tell them so in a sentence, and don’t say that it runs. Once they start it you get the result here in a later turn.'
 const NEVER =
   'The person’s rule is that you never give work to other agents. Do it yourself, or say what you would have given to whom.'
-const NEXT: Readonly<Record<NonNullable<Held> | 'none', string>> = {
-  ...{ none: STARTS, outside: WAITS, rule: WAITS_BY_RULE },
-}
 
 interface Work extends StartInput {
   title: string
@@ -50,7 +44,7 @@ const give: OwnTool<Work> = {
   name: GIVE,
   writes: true,
   description:
-    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, but once this chat holds words from the web, mail or other text of strangers it waits until the person starts it, and so it does when they want to be asked; the answer says which. Put into `body` everything they need to know: they can’t read this chat. ' +
+    'Give work to another agent, or to a room: to its lead, or to the member you name. The result comes back to you in this chat. It starts by itself, or waits until the person starts it; the answer says which. Put into `body` everything they need to know: they can’t read this chat. ' +
     START_HELP,
   input: {
     title: z.string().trim().min(1).max(TITLE_BYTES),
@@ -67,9 +61,10 @@ const give: OwnTool<Work> = {
       key: string
       agentId: string
       roomId: string | null
-      held: Held
+      asks: AsksStart | undefined
       startsWhen: string | null
     }[] = []
+    let refusal: string | undefined
     await ingest.submit({
       source: 'task-actions',
       identity: randomUUID(),
@@ -84,12 +79,7 @@ const give: OwnTool<Work> = {
         const rule = rulesFor(sqlite, caller.agentId)?.give
         if (rule === undefined || rule === 'never') throw new HttpError(403, 'rule_never', NEVER)
         assertAgentAdmits(sqlite, caller.agentId)
-        if (passedFor(sqlite, giver.chainId) >= PASSED_PER_MESSAGE)
-          throw new HttpError(
-            429,
-            'rate_limited',
-            `You gave out ${PASSED_PER_MESSAGE} tasks for this message, and that is the limit. Tell the person what is left, and ask whether to go on.`,
-          )
+        assertNotFull(sqlite, giver.chainId)
         assertNotTooMany(sqlite, caller.agentId, now)
         const room = roomId === undefined ? null : openRooms(sqlite).find(({ id }) => id === roomId)
         if (room === undefined) throw refused('Couldn’t find that room.')
@@ -105,9 +95,21 @@ const give: OwnTool<Work> = {
         if (!sqlite.prepare('SELECT 1 FROM agents_proj WHERE id = ?').get(agentId))
           throw refused('Couldn’t find that agent.')
         if (room && !room.members.includes(agentId)) throw refused(`${agentId} isn’t in that room.`)
-        assertTakesTasks(sqlite, agentId)
         for (const id of start.dependsOn ?? []) assertKnows(sqlite, caller.agentId, null, id)
-        const held = outsideReached(sqlite, giver) ? 'outside' : rule === 'ask' ? 'rule' : null
+        const refusing = { chainId: giver.chainId, giver: caller.agentId, to: agentId, title, body }
+        // The person has a card for this very work already and says who does it.
+        refusal = hasCard(sqlite, refusing)
+        if (refusal !== undefined) return []
+        if (!canTake(sqlite, agentId)) {
+          const who = { runId: caller.runId }
+          const noted = noteRefusal(sqlite, refusing, who, reasonFor(sqlite, agentId), now)
+          refusal = noted.text
+          return noted.drafts
+        }
+        const { asksStart: asks, ...chain } = mayStart(sqlite, {
+          ...{ from: caller.agentId, to: agentId, turn: giver, leads: false },
+          ...{ who: { runId: caller.runId }, after: start.dependsOn },
+        })
         const { task, drafts } = createTask(
           sqlite,
           {
@@ -117,8 +119,9 @@ const give: OwnTool<Work> = {
               assignee: agentId,
               createdBy: caller.agentId,
               origin: 'agent',
-              wanted: held === null,
+              wanted: asks === undefined,
               dependsOn: start.dependsOn,
+              ...{ asksStart: asks, ...chain },
             },
             ...waitOf(start),
             ...(room ? { roomId: room.id } : {}),
@@ -126,22 +129,21 @@ const give: OwnTool<Work> = {
           now,
         )
         assertStartsUnwatched(sqlite, task.id)
-        notePassed(sqlite, task.id, giver, held)
+        notePassed(sqlite, task.id, giver, asks)
         carryStrangers(sqlite, { runId: caller.runId }, { kind: 'task', id: task.id })
         made.push({
           ...{ id: task.id, key: task.key, agentId, roomId: room?.id ?? null },
-          held,
+          asks,
           startsWhen: startsWhen(task),
         })
-        return [...drafts, homeChanged(sqlite)]
+        // Once more, now that it is known where it was given: a card that waits stands in that chat too.
+        const shown = asks ? [project(sqlite, task.id, now)] : []
+        return [...drafts, ...shown, homeChanged(sqlite)]
       },
     })
-    const { held, ...task } = made[0]!
-    const next =
-      held === null && task.startsWhen !== null
-        ? `It starts by itself, ${task.startsWhen}. You get the result here in a later turn.`
-        : NEXT[held ?? 'none']
-    return { ...task, startsByItself: held === null, next }
+    if (refusal !== undefined) throw new HttpError(422, 'cannot_take', refusal)
+    const { asks, ...task } = made[0]!
+    return { ...task, startsByItself: asks === undefined, next: nextOf(asks, task.startsWhen) }
   },
 }
 export const GIVE_TOOLS: readonly OwnTool[] = [give as OwnTool]

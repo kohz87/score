@@ -58,7 +58,7 @@ test('Start starts the version that was read and no other, and once', async () =
               w.db.tx((tx) =>
                 taskAction(
                   tx,
-                  { taskId: made.id, action: 'start', from: 'planned', seen: at },
+                  { taskId: made.id, action: 'start', from: 'needs_you', seen: at },
                   now,
                 ),
               )

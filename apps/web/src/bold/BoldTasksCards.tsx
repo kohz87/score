@@ -1,10 +1,12 @@
-import type { AgentSummary, TaskSummary } from '@score/contract'
+import { needButton, type AgentSummary, type TaskSummary } from '@score/contract'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../components/AgentGlyph.tsx'
 import { agentDisplayName, agentNameColor } from './bold-agents.ts'
 import {
   BOARD_PLACES,
+  buttonMove,
+  cardButtons,
   cardLine,
   DONE_LIMIT,
   elapsedLabel,
@@ -17,9 +19,16 @@ import {
   type BoardPlace,
 } from './bold-tasks-model.ts'
 import { agentOf, type Lookup } from './bold-tasks-page-model.ts'
+import { SeveralTasks } from './SeveralTasks.tsx'
 import { ClockIcon } from './task-start/ClockIcon.tsx'
 import { withoutTime } from './task-start/start-form.ts'
-import { cardStart, heldUp, lateWords, waitsForAnything } from './task-start/start-words.ts'
+import {
+  cardStart,
+  gaveOutWords,
+  heldUp,
+  lateWords,
+  waitsForAnything,
+} from './task-start/start-words.ts'
 import { useMinute } from './task-start/use-minute.ts'
 import { useStartChange, type StartChange } from './task-start/use-start-change.ts'
 import type { BoardDrag } from './use-board-drag.ts'
@@ -38,8 +47,9 @@ export function AgentTag({ agent }: { agent: AgentSummary | undefined }) {
 /** The one chip of a card: "In review" (shown in Doing), else the task's badge. "Needs you" is the column's own name. */
 function TaskChip({ task }: { task: TaskSummary }) {
   const { badge } = task
+  if (task.resultNew) return <span className="bold-tb-badge">New result</span>
   // Score's badge of a blocked task says only "Blocked", which its column says too; the card's line says why.
-  if (badge?.kind === 'blocked' && cardLine(task)) return null
+  if (badge?.kind === 'blocked' && (task.need || cardLine(task))) return null
   // Said on a line of its own.
   if (badge?.kind === 'starts_after' && task.start) return null
   if (badge && badge.kind !== 'needs_you')
@@ -130,7 +140,7 @@ function TaskCard({
   const movable = taskMoves(task).some((move) => move.to)
   const chat = taskChat(task, lookup.agents)
   const late = lateWords(task, now)
-  const line = late ?? cardLine(task)
+  const line = late ?? (cardLine(task) || gaveOutWords(task, now))
   const starts = cardStart(task, now)
   // A sentence of its own; "You start it" stands beside the agent's name.
   const waits = starts !== null && waitsForAnything(task)
@@ -182,7 +192,20 @@ function TaskCard({
         </p>
       )}
       <div className="bold-tb-card-foot">
-        {needs && (!movable || isFinished(task) || late) && !busy && (
+        {needs &&
+          !busy &&
+          cardButtons(task).map((button, index) => (
+            <button
+              key={button}
+              type="button"
+              className={index === 0 ? 'btn sm bold-tb-decide' : 'btn sm ghost'}
+              aria-label={`${needButton(task.need!.kind, button)}: ${task.title}`}
+              onClick={() => mover.choose(task, buttonMove(task, button)!)}
+            >
+              {needButton(task.need!.kind, button)}
+            </button>
+          ))}
+        {needs && !task.need && !movable && !busy && (
           <button type="button" className="btn sm bold-tb-decide" onClick={onPick}>
             Review and decide
           </button>
@@ -274,6 +297,10 @@ export function Column({
         </p>
       )}
       {tasks.length === 0 && <p className="bold-tb-nothing">{none}</p>}
+      {id === 'needs_you' &&
+        (['start', 'complete'] as const).map((kind) => (
+          <SeveralTasks key={kind} {...{ kind, tasks }} agents={lookup.agents} />
+        ))}
       {shown.map((task) => (
         <TaskCard
           key={task.id}

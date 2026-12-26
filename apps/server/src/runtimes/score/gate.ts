@@ -1,5 +1,6 @@
 import type { ApprovalChoice } from '@score/contract'
 import { insertScoreApproval } from '../../domain/approval-writes.ts'
+import { meetRules } from '../../domain/connector-sign-in/outside-files.ts'
 import { readApprovalRow } from '../../domain/approval-store.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { mcpServerRow } from '../../domain/mcp-servers/store.ts'
@@ -302,6 +303,8 @@ export function createGate(deps: GateDeps): Gate {
         if (now.decision.do !== 'run') throw new Error(REFUSED.pending)
         return now.digest!
       })
+      // Before they are read, as with every other file.
+      db.tx((sqlite) => meetRules(sqlite, jobId, place.folder))
       return allow({ call: RULES_CALL, place, digest, requestId, runId, agentId })
     },
     answered({ approvalId, runId, requestId, choice }) {

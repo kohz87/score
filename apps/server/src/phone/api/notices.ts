@@ -1,5 +1,6 @@
 import {
   AppNoticeSchema,
+  taskNeedsPerson,
   type AppNotice,
   type PhoneSettings,
   type StreamEvent,
@@ -10,8 +11,10 @@ import { chatName, nameOf } from '../../domain/plain-names.ts'
 import { readQuestionRow } from '../../domain/questions.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { readProjectedTask } from '../../domain/tasks.ts'
+import { isOldReview, saidOf } from '../../domain/what-waits.ts'
 import type { DeepReadonly } from '../../hub/ingest.ts'
 import { isQuiet } from './quiet.ts'
+import { needIdOf, whatOf } from './task-view.ts'
 
 // Which event is a notification for this phone (decision 232). Made from the event and from what stands now: a phone that comes back
 // after a day isn't told of a question that was answered meanwhile. The same thing always has the same id, so a phone shows it once.
@@ -52,15 +55,22 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       const task = readProjectedTask(sqlite, id)
       // Told of what it is now, once for each time it came to that.
       if (!task || task.hermesStatus !== event.data.hermesStatus) return null
+      if (task.need?.kind !== event.data.need?.kind) return null
       const at = task.completedAt ?? task.updatedAt
       const about = { what: 'task' as const, id }
       const who = nameOf(sqlite, task.assignee)
       if (task.hermesStatus === 'done')
         return { ...{ id: `done:${id}:${at}`, kind: 'done', about }, title: `${who} is done`, text: task.title } // prettier-ignore
-      if (task.hermesStatus !== 'blocked' && task.hermesStatus !== 'review') return null
+      // What waits is what the board and the bell count. An approval on it has a notice of its own, and isn't in this picture.
+      if (
+        task.hermesStatus === 'archived' ||
+        !taskNeedsPerson(task) ||
+        isOldReview(sqlite, task.id)
+      )
+        return null
       return {
-        ...{ id: `needs:${id}:${task.updatedAt}`, kind: 'waits', about, text: task.title },
-        title: `A task of ${who} waits for you`,
+        ...{ id: needIdOf(task), kind: 'waits', about, text: task.title },
+        title: saidOf(whatOf(task), who),
       }
     }
     case 'message.created':

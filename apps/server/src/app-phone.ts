@@ -15,7 +15,7 @@ import type { RoomRouteDeps } from './http/rooms/context.ts'
 import { addMentioned } from './http/rooms/add-mentioned.ts'
 import { postMessage } from './http/rooms/post-message.ts'
 import { stopMessage } from './http/rooms/stop-message.ts'
-import { newTask } from './http/tasks.ts'
+import { newTask, openingFor } from './http/tasks.ts'
 import type { MediaStore } from './media/store.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
@@ -62,7 +62,8 @@ export function registerPhones(
     },
     answer: deps.answerQuestion,
     newTask: (req, key, still) => newTask(port, db, req, key, still),
-    changeTask: (asked, still) => port.taskAction(asked, {}, still),
+    openingFor,
+    actOnTask: (asked, still) => port.taskAction(asked, {}, still),
   }
   let api: Promise<FastifyInstance> | undefined
   const door = createDoor({

@@ -6,7 +6,7 @@ import {
   type ActionRule,
   type ActionRules,
 } from '@score/contract'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { SettingRow } from '../SettingRow.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
@@ -19,7 +19,7 @@ const CHOICES: readonly [ActionRule, string][] = [
   ['never', 'Never'],
 ]
 const HINTS: Partial<Record<ActionKind, string>> = {
-  give: 'After words from outside it waits for you anyway',
+  give: 'After words from outside it still waits for you, except for the agents you tick below',
 }
 
 /** What the main agent may do by itself, kind by kind. A choice counts at once; what reaches others takes the password first. */
@@ -28,12 +28,15 @@ export function MainAgentRules({
   name,
   rules,
   onChanged,
+  afterOutside,
 }: {
   agentId: string
   name: string
   rules: ActionRules
   /** Reads the rules again. */
   onChanged: () => Promise<void>
+  /** Whose work starts also after words from outside. */
+  afterOutside?: ReactNode
 }) {
   const form = useSecretForm('This agent is gone. It was removed somewhere else.')
   /** The kind whose password is asked for. */
@@ -155,6 +158,7 @@ export function MainAgentRules({
           {about === kind && <SettingRefusal problem={form.problem} />}
         </div>
       ))}
+      {afterOutside}
       <div className="bold-main-rule">
         <SettingRow name="Move money, change passwords">
           <span className="chip">Only you</span>
