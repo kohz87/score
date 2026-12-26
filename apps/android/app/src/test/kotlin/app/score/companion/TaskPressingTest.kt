@@ -182,14 +182,14 @@ class TaskPressingTest {
     @Test
     fun `work that waits for a Start is read to its end before the finger is asked`() {
         open(MadeUp.starting(40))
-        assertTrue(pressed.sawStart.any { it.second == 0 })
-        assertTrue("only what was on the screen counts", pressed.sawStart.none { it.second == 40 })
+        assertTrue(pressed.sawStart.any { it.second.piece == 0 })
+        assertTrue("only what was on the screen counts", pressed.sawStart.none { it.second.piece == 40 })
         val card = MadeUp.starting(40).starting!!
         list.performScrollToNode(hasText("Start now"))
         compose.onNodeWithText("Start now").assertIsNotEnabled()
         for (n in 0 until 44) list.performScrollToIndex(n)
-        assertEquals((0..40).toSet(), pressed.sawStart.map { it.second }.toSet())
-        compose.runOnIdle { inside = (0..40).fold(inside) { all, n -> all.copy(starting = all.starting!!.saw(n)) } }
+        assertEquals((0..40).toSet(), pressed.sawStart.map { it.second.piece }.toSet())
+        compose.runOnIdle { inside = pressed.sawStart.fold(inside) { all, (_, now) -> all.copy(starting = all.starting!!.saw(now)) } }
         reach("Start now")
         assertEquals("start ${card.id} now", last())
         // What is signed is started by its own button alone.
@@ -220,7 +220,7 @@ class TaskPressingTest {
 
     @Test
     fun `the bell leads to the task where everything can be pressed`() {
-        val item = OtherWaiting("needs:t2", "T-2 asks you something", null, OtherWaiting.About("Compare", null, MadeUp.asking.need), "t2")
+        val item = OtherWaiting("needs:t2", "T-2 asks you something", null, OtherWaiting.About("Compare", null, MadeUp.asking.need), taskId = "t2")
         show(MadeUp.inside.copy(waiting = listOf(item)))
         compose.runOnIdle { nav.over(SheetKind.NEEDS) }
         compose.onNodeWithText("Answer it in Score on the web.").assertDoesNotExist()

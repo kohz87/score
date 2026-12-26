@@ -1,5 +1,6 @@
 package app.score.companion.core
 
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.answer.digestOf
@@ -147,7 +148,7 @@ class CardTest {
                     }
                     else -> {
                         val piece = random.nextInt(-1, 10)
-                        reviews = reviews + ("a" to review.saw(piece))
+                        reviews = reviews + ("a" to review.saw(Glimpse(card.digest, piece, 0, 100, 300, 100, 20)))
                         if (piece in 0..<Review.piecesOf(card)) read += piece
                     }
                 }

@@ -24,6 +24,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
@@ -60,7 +61,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun unlink() = model.unlink()
         override fun tellBy(way: Way) = model.tellBy(way)
         override fun lookAtRights() = model.lookAtRights()
-        override fun saw(approvalId: String, piece: Int) = model.deciding?.saw(approvalId, piece) ?: Unit
+        override fun saw(approvalId: String, now: Glimpse) = model.deciding?.saw(approvalId, now) ?: Unit
         override fun tick(approvalId: String, n: Int, on: Boolean) = model.deciding?.tick(approvalId, n, on) ?: Unit
         override fun approve(approvalId: String) = model.deciding?.approve(approvalId) ?: Unit
         override fun refuse(approvalId: String) = model.deciding?.refuse(approvalId) ?: Unit
@@ -91,7 +92,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun act(task: TaskDetail, action: String, text: String?) = model.acting?.press(task, action, text) ?: Unit
         override fun edit(task: TaskDetail, change: TaskChange) = model.acting?.edit(task, change) ?: Unit
         override fun opened(task: TaskDetail) = model.acting?.opened(task) ?: Unit
-        override fun sawStart(taskId: String, piece: Int) = model.acting?.saw(taskId, piece) ?: Unit
+        override fun sawStart(taskId: String, now: Glimpse) = model.acting?.saw(taskId, now) ?: Unit
         override fun start(taskId: String, now: Boolean) = model.acting?.start(taskId, now) ?: Unit
         override val newTask get() = model.writing.tasks.box
         override fun create() = model.create()

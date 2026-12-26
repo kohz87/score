@@ -190,7 +190,12 @@ class Question(
 /** Only Score's own pages can answer it. */
 @Serializable
 class OtherWaiting(
-    override val id: String, val text: String, override val chatId: String?, val task: About? = null,
+    override val id: String,
+    val text: String,
+    override val chatId: String?,
+    val task: About? = null,
+    /** What to do, and where in Score. */
+    val where: String? = null,
     /** Of a task: what opens it. */
     val taskId: String? = null,
 ) : WaitingItem {

@@ -82,7 +82,7 @@ fun TaskPage(id: String, inside: Inside, presses: Presses, nav: Nav, now: LocalD
         val isBusy = id in inside.answering
         // A start card says itself what it is about.
         if (task.need != null && task.starting == null) item("need") { NeedCard(task, presses, isBusy) }
-        task.starting?.let { startCard(it, inside, presses, isBusy, now) }
+        task.starting?.let { startCard(it, inside, presses, isBusy, nav.sheet != null, now) }
         if (task.isStartUnread) item("unread") { Quiet("This phone can’t show what its agent would get. Read it and start it in Score on the web.", Modifier.padding(bottom = 12.dp)) }
         if (pieces.isNotEmpty() || task.done != null) result(task, result, pieces, world)
         item("moves") { Moves(task, presses, nav, isBusy) }

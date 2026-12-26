@@ -52,14 +52,14 @@ class StayService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         try {
-            startForeground(AndroidShade.LINE_ID, telling.shade.line(false))
+            startForeground(AndroidShade.LINE_ID, telling.line())
         } catch (_: IllegalStateException) {
             // Android 12 and later may refuse a start that no person caused. The job looks from time to time, and tries this again.
             stopSelf()
             return START_NOT_STICKY
         }
         planCheck(this)
-        telling.stay(telling.shade::showLine, ::stopSelf)
+        telling.stay(::stopSelf)
         return START_STICKY
     }
 

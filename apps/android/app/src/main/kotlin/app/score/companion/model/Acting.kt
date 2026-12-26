@@ -1,5 +1,6 @@
 package app.score.companion.model
 
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.StartYes
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.link.Signed
@@ -72,8 +73,8 @@ class Acting(
 
     // The Start that is signed
 
-    fun saw(taskId: String, piece: Int) = state.update { all ->
-        val now = all.starting?.takeIf { it.taskId == taskId }?.saw(piece)
+    fun saw(taskId: String, seen: Glimpse) = state.update { all ->
+        val now = all.starting?.takeIf { it.taskId == taskId }?.saw(seen)
         if (now == null || now == all.starting) all else all.copy(starting = now)
     }
 

@@ -43,13 +43,17 @@ fun whyNotStarted(card: StartCard): String? = when {
 }
 
 /**
- * How far the person has read one card: the head, then each part. As with an approval, a yes comes out of it only when every piece of the
- * very card stood on the screen to its end, and a card that changed is read anew.
+ * How far the person has read one card: the head, then each part. As with an approval (`Review.kt`), a yes comes out of it only when every
+ * line of the very card stood on the screen, in whatever order, and a card that changed is read anew.
  */
-data class StartReview(val taskId: String, val digest: String, val pieces: Int, val seen: Set<Int> = emptySet(), val isChanged: Boolean = false) {
-    val isRead: Boolean get() = seen.size == pieces
+data class StartReview(val taskId: String, val digest: String, val pieces: Int, val read: Map<Int, Read> = emptyMap(), val isChanged: Boolean = false) {
+    val isRead: Boolean get() = read.isWhole(pieces)
 
-    fun saw(piece: Int): StartReview = if (piece !in 0..<pieces || piece in seen) this else copy(seen = seen + piece)
+    fun saw(now: Glimpse): StartReview {
+        if (now.digest != digest || now.piece !in 0..<pieces) return this
+        val after = read.and(now)
+        return if (after === read) this else copy(read = after)
+    }
 
     /** Null: this can't be started now. */
     fun yes(card: StartCard, now: Boolean): StartYes? =

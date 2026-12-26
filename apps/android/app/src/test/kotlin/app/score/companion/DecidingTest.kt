@@ -40,7 +40,7 @@ class DecidingTest : MadeUpLive() {
         says = { if ("/approvals/" in it.path) ok("""{"state":"approved"}""").also { waits = emptyList() } else null }
         return start()
     }
-    private fun AppModel.readAll(card: Approval) = repeat(1 + (card.list?.calls?.size ?: 0)) { deciding!!.saw(card.id, it) }
+    private fun AppModel.readAll(card: Approval) = repeat(1 + (card.list?.calls?.size ?: 0)) { deciding!!.saw(card.id, whole(card, it)) }
 
     @Test
     fun `read to the end, one yes is signed over the card and sent, and it is gone at once`() = test {
@@ -72,7 +72,10 @@ class DecidingTest : MadeUpLive() {
         assertEquals("This changed since you read it. Look at it again.", model.says)
         // The new one isn't read, and the old reading counts for nothing.
         assertTrue(model.inside.value.reviews.getValue("a").run { isChanged && !isRead })
+        // Nor does what the screen still tells of the old one.
         model.readAll(card())
+        assertTrue(model.inside.value.reviews.getValue("a").read.isEmpty())
+        model.readAll(card(command = "rm -rf build"))
         waits = emptyList()
         model.deciding!!.approve("a")
         runCurrent()
@@ -161,7 +164,7 @@ class DecidingTest : MadeUpLive() {
             repeat(40) {
                 val shown = model.inside.value.approval("a")
                 when (random.nextInt(9)) {
-                    0, 1, 2, 3 -> random.nextInt(4).let { n -> if (shown != null && n <= (shown.list?.calls?.size ?: 0)) { seen += shown.digest to n; model.deciding!!.saw("a", n) } }
+                    0, 1, 2, 3 -> random.nextInt(4).let { n -> if (shown != null && n <= (shown.list?.calls?.size ?: 0)) { seen += shown.digest to n; model.deciding!!.saw("a", whole(shown, n)) } }
                     4 -> model.deciding!!.tick("a", random.nextInt(4), random.nextBoolean())
                     5 -> { real = if (random.nextInt(3) == 0) null else new(); waits = listOfNotNull(real?.let(::json)); if (random.nextBoolean()) event("changed", """{"what":"waiting","id":null}""") }
                     6 -> isThere = random.nextInt(4) > 0

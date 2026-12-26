@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.os.Build
 import android.os.Bundle
+import android.view.MotionEvent
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.addCallback
@@ -84,6 +85,14 @@ class MainActivity : ComponentActivity() {
     private fun guardFromOthers() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) window.setHideOverlayWindows(true)
         window.decorView.filterTouchesWhenObscured = true
+    }
+
+    /** Before Android 12 other windows can't be kept away, and Android itself stops only a finger that lands on one, not one beside it that covers what is said yes to. */
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        val isCovered = event.flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || !isCovered) return super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) model.say("Another app shows something over Score. Close that, then press again.")
+        return true
     }
 
     /** The picture in the list of recent apps. Before Android 13 only screenshots as a whole can be switched off. */

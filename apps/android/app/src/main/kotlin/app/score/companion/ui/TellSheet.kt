@@ -67,9 +67,9 @@ private fun Hint(words: String, button: String, onClick: () -> Unit) = Card(Modi
 @Composable
 fun TellCard(presses: Presses, onChoose: () -> Unit) = Card(Modifier.padding(bottom = 12.dp)) {
     Text("Should this phone tell you when something needs you?", style = Type.card)
-    Text("You choose how. Until then nothing runs while you don’t look.", Modifier.padding(top = 4.dp), color = colors.muted, style = Type.muted)
+    Text("You choose how, and can change it under You at any time. Until then nothing runs while you don’t look.", Modifier.padding(top = 4.dp), color = colors.muted, style = Type.muted)
     Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
-        Button("Not now", { presses.tellBy(Way.NOT) }, Modifier.weight(1f))
+        Button("No", { presses.tellBy(Way.NOT) }, Modifier.weight(1f))
         Button("Choose", onChoose, Modifier.weight(1f), ButtonLook.INK)
     }
 }

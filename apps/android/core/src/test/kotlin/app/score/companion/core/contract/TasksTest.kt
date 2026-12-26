@@ -2,6 +2,7 @@ package app.score.companion.core.contract
 
 import app.score.companion.core.SoftApproval
 import app.score.companion.core.SoftSealer
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.StartReview
 import app.score.companion.core.answer.StartYes
 import app.score.companion.core.answer.startDigestOf
@@ -146,7 +147,7 @@ class TasksTest {
         assertEquals("not_signed", refusal(press(task, "start")))
         val phone = api.hello().good().phone.id
         suspend fun signed(yes: StartYes) = (finger.sign(yes.bytes(phone)) as Signed.Good).signature
-        val yes = checkNotNull((0..card.parts.size).fold(StartReview.of(card), StartReview::saw).yes(card, false))
+        val yes = checkNotNull((0..card.parts.size).fold(StartReview.of(card)) { review, n -> review.saw(Glimpse(card.digest, n, 0, 100, 300, 100, 20)) }.yes(card, false))
         assertEquals("not_signed", refusal(api.start(yes, signed(StartYes(id, yes.digest, true)))))
         val other = StartYes(id, "0".repeat(64), false)
         assertEquals("changed", api.start(other, signed(other)).good().tasks.single().state)

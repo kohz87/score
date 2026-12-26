@@ -2,6 +2,7 @@ package app.score.companion.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
@@ -34,8 +35,8 @@ interface Presses : ChatPresses, TaskPresses {
     /** They come back from a question or a page of Android. */
     fun lookAtRights()
 
-    /** The end of this piece of an approval stood on the screen. */
-    fun saw(approvalId: String, piece: Int)
+    /** What the screen shows of a piece of an approval now. */
+    fun saw(approvalId: String, now: Glimpse)
     fun tick(approvalId: String, n: Int, on: Boolean)
     fun approve(approvalId: String)
     fun refuse(approvalId: String)
@@ -94,8 +95,8 @@ interface TaskPresses {
     /** The result stands on the screen. */
     fun opened(task: TaskDetail)
 
-    /** The end of this piece of the card of its Start stood on the screen. */
-    fun sawStart(taskId: String, piece: Int)
+    /** What the screen shows of a piece of the card of its Start now. */
+    fun sawStart(taskId: String, now: Glimpse)
 
     /** With the finger. `now`: without the time or the tasks it waits for. */
     fun start(taskId: String, now: Boolean)

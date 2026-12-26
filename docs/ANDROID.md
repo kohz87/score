@@ -68,7 +68,11 @@ Why `specialUse`: `dataSync` ends after six hours a day and may not start after 
 **Nothing twice, nothing for ever.** `Ledger` keeps, sealed, which ids were told and up to which number of Score's log; never a word. It is written before something is shown, and what is over is taken down before that is written. `standing` says what still waits, so an answer given anywhere takes the notification
 away. What waited before the first connection is in the bell and doesn't ring.
 
-**What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. The words are put in when the phone is unlocked and taken out when its screen goes dark; "Now and then" can't hear that, so it never shows them. One sound for what comes within five seconds, none in quiet hours or while
+**What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. Of what was cut, by Score or by the phone, only "Open to read it all". The words are put in when the phone is unlocked. When its screen goes dark everything with words is cancelled, and plain ones come back one by one (`Slowly.kt`): Android drops changes above five a second and would leave the words there. "Now and then" can't hear that, so it never shows them. Nothing goes to a watch.
+
+**How many.** Android takes 50 of one app and says nothing of the rest. Up to 40 stand there one by one; beyond that one line says "60 things wait in Score", and `Ledger` keeps the others as held, not as told. They come up when there is room.
+
+**How it sounds.** One sound for what comes within five seconds, none in quiet hours or while
 the person looks at Score. Each kind has a channel, so the phone's settings can silence it too.
 
 ## Tasks (`core/task/`, `model/Acting.kt`, `model/NewTasks.kt`, `ui/TasksPlace.kt`, `ui/TaskPage.kt`)
@@ -76,7 +80,7 @@ the person looks at Score. Each kind has a channel, so the phone's settings can 
 **Score decides what can be done.** The page of a task shows the `moves` and `edits` that Score sends, with Score's words, and nothing else. A press names the state that was on the screen (`seen`); if the task moved on, Score does nothing and the page is read anew.
 Each press has a key and keeps it until Score answered, so pressed again after a lost answer it still counts once. These keys are in memory only: if the app ends just then, only a comment could be written twice; every other press is refused for a task that has moved on. **Nothing of it is kept for later:** without a network it isn't done, and the app says so. Words that were typed for it stay in their box, sealed like a draft.
 
-**A Start of work with words from outside** is signed. Every piece of the card counts as read when its end was on the screen; before Android asks for the finger the card is read anew, and another one is refused. The buttons say when it would begin.
+**A Start of work with words from outside** is signed. As with an approval, a piece of the card counts as read when every line of it was on the screen, and nothing counts under an open sheet; before Android asks for the finger the card is read anew, and another one is refused. The buttons say when it would begin.
 
 **A new task is made once** (`Making`). It is stored sealed with its key and waits beside the messages; the board shows it as "Not sent yet". It is asked for again with the same key until Score answers.
 

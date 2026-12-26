@@ -163,14 +163,7 @@ export function approvalPointerSet(approvals: Approval[], roomId: string): Set<s
   return new Set(roomApprovals(approvals, roomId).map((approval) => approval.id))
 }
 
-/** Jobs whose finished result waits on the person to send it back. A closed job asks nothing until it is reopened. */
-export function reportBackWaiting(jobs: readonly Job[]): Job[] {
-  return jobs.filter(
-    (job) =>
-      job.state !== 'closed' &&
-      (job.reportBack?.state === 'needs_ok' || job.reportBack?.state === 'not_confirmed'),
-  )
-}
+export { reportBackWaiting } from '@score/contract'
 
 /** The first team room (every ready agent, always on). A chosen team has `everyone: false`; a server that omits it sent the first. */
 export function isEveryoneRoom(room: Pick<Room, 'role' | 'everyone'>): boolean {

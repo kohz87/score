@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.digestOf
 import app.score.companion.core.answer.startDigestOf
 import app.score.companion.core.api.Agent
@@ -182,6 +183,10 @@ object MadeUp {
     }
 }
 
+/** All of a piece at once, as a small one stands on the screen. */
+fun whole(card: Approval, piece: Int) = whole(card.digest, piece)
+fun whole(digest: String, piece: Int) = Glimpse(digest, piece, 0, 100, 300, 100, 20)
+
 /** Writes down what was pressed. */
 class Pressed : Presses {
     val all = mutableListOf<String>()
@@ -217,8 +222,8 @@ class Pressed : Presses {
     override fun act(task: TaskDetail, action: String, text: String?) = said("$action ${task.id} as of ${task.changedAt}${text?.let { ": $it" }.orEmpty()}")
     override fun edit(task: TaskDetail, change: TaskChange) = said("edit ${task.id} ${change.agentId} ${change.begins?.kind} ${change.check}")
     override fun opened(task: TaskDetail) = said("opened ${task.id}")
-    val sawStart = mutableListOf<Pair<String, Int>>()
-    override fun sawStart(taskId: String, piece: Int) { sawStart += taskId to piece }
+    val sawStart = mutableListOf<Pair<String, Glimpse>>()
+    override fun sawStart(taskId: String, now: Glimpse) { sawStart += taskId to now }
     override fun start(taskId: String, now: Boolean) = said("start $taskId${if (now) " now" else ""}")
     override val newTask = TaskBox()
     override fun create() = said("create ${newTask.title.text}")
@@ -240,8 +245,8 @@ class Pressed : Presses {
     override fun tellBy(way: Way) { all += "tell $way" }
     override fun lookAtRights() { all += "rights" }
     /** By the person's eye, not by a finger. */
-    val saw = mutableListOf<Pair<String, Int>>()
-    override fun saw(approvalId: String, piece: Int) { saw += approvalId to piece }
+    val saw = mutableListOf<Pair<String, Glimpse>>()
+    override fun saw(approvalId: String, now: Glimpse) { saw += approvalId to now }
     override fun tick(approvalId: String, n: Int, on: Boolean) { all += "tick $approvalId $n $on" }
     override fun approve(approvalId: String) { all += "approve $approvalId" }
     override fun refuse(approvalId: String) { all += "refuse $approvalId" }

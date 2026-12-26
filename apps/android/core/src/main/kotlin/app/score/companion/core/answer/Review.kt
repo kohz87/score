@@ -3,23 +3,59 @@ package app.score.companion.core.answer
 import app.score.companion.core.api.Approval
 
 /**
- * How far the person has read one card, and what they have ticked. A yes comes out of it only when every piece of the very card that is
- * answered was on the screen to its end. It holds for one digest: a card that changed is read anew.
+ * What the screen showed of one piece of a card at one moment, in the pixels of that piece as it was laid out then: from `top` to `bottom`
+ * of its `height`. Nothing of it on the screen: the two are the same. `line`: no line in it is taller.
+ */
+data class Glimpse(val digest: String, val piece: Int, val top: Int, val bottom: Int, val width: Int, val height: Int, val line: Int)
+
+/**
+ * What was seen of a piece since it was laid out like this. Two stretches become one only where they share the height of a line: each line
+ * then stood whole in one of them, and none counts that was only ever there in two halves.
+ */
+data class Read(val width: Int, val height: Int, val stretches: List<Pair<Int, Int>> = emptyList()) {
+    val isWhole: Boolean get() = stretches.any { (top, bottom) -> top == 0 && bottom == height }
+
+    fun and(now: Glimpse): Read {
+        if (isWhole || now.bottom <= now.top || stretches.any { (top, bottom) -> top <= now.top && bottom >= now.bottom }) return this
+        val (joined, apart) = stretches.partition { (top, bottom) ->
+            (top >= now.top && bottom <= now.bottom) || minOf(bottom, now.bottom) - maxOf(top, now.top) >= now.line
+        }
+        return copy(stretches = apart + (minOf(now.top, joined.minOfOrNull { it.first } ?: now.top) to maxOf(now.bottom, joined.maxOfOrNull { it.second } ?: now.bottom)))
+    }
+}
+
+/** With what the screen shows now. A piece that is laid out otherwise than before (the phone was turned, the letters grew) is read anew. */
+internal fun Map<Int, Read>.and(now: Glimpse): Map<Int, Read> {
+    val before = this[now.piece]
+    val after = (before?.takeIf { it.width == now.width && it.height == now.height } ?: Read(now.width, now.height)).and(now)
+    return if (after == before) this else this + (now.piece to after)
+}
+
+/** Of so many pieces every line stood on the screen. */
+internal fun Map<Int, Read>.isWhole(pieces: Int): Boolean = (0..<pieces).all { this[it]?.isWhole == true }
+
+/**
+ * How far the person has read one card, and what they have ticked. A yes comes out of it only when all of the very card that is answered
+ * was on the screen, from the first line to the last, in whatever order. It holds for one digest: a card that changed is read anew.
  */
 data class Review(
     val id: String,
     val digest: String,
     /** The pieces: first the head with the command and the lines, then each call, and last what a server is told. */
     val pieces: Int,
-    val seen: Set<Int> = emptySet(),
+    val read: Map<Int, Read> = emptyMap(),
     /** The calls that wait, all ticked at first, as on the web. */
     val ticked: Set<Int> = emptySet(),
     /** It is another card than the one the person had begun to read. */
     val isChanged: Boolean = false,
 ) {
-    val isRead: Boolean get() = seen.size == pieces
+    val isRead: Boolean get() = read.isWhole(pieces)
 
-    fun saw(piece: Int): Review = if (piece !in 0..<pieces || piece in seen) this else copy(seen = seen + piece)
+    fun saw(now: Glimpse): Review {
+        if (now.digest != digest || now.piece !in 0..<pieces) return this
+        val after = read.and(now)
+        return if (after === read) this else copy(read = after)
+    }
 
     fun tick(card: Approval, n: Int, on: Boolean): Review =
         if (card.id != id || card.digest != digest || card.list?.calls?.any { it.n == n && it.open } != true) this

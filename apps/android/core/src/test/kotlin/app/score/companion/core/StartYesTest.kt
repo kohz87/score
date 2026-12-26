@@ -1,5 +1,6 @@
 package app.score.companion.core
 
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.StartReview
 import app.score.companion.core.answer.StartYes
 import app.score.companion.core.answer.startDigestOf
@@ -31,7 +32,8 @@ class StartYesTest {
     private val fields = JsonObject(example.getValue("card").jsonObject + ("digest" to example.getValue("digest")))
     private fun text(name: String) = example.getValue(name).jsonPrimitive.content
     private fun card(of: JsonObject = fields) = scoreJson.decodeFromJsonElement<StartCard>(of)
-    private fun read(card: StartCard) = (0..card.parts.size).fold(StartReview.of(card), StartReview::saw)
+    private fun whole(card: StartCard, piece: Int) = Glimpse(card.digest, piece, 0, 100, 300, 100, 20)
+    private fun read(card: StartCard) = (0..card.parts.size).fold(StartReview.of(card)) { review, n -> review.saw(whole(card, n)) }
 
     @Test
     fun `both sides mean the same card`() {
@@ -84,7 +86,10 @@ class StartYesTest {
         for (piece in card.parts.size downTo 0) {
             assertFalse(review.isRead)
             assertNull(review.yes(card, true))
-            review = review.saw(piece).saw(piece).saw(99).saw(-1)
+            // Its end alone, all of another card, and pieces that aren't there.
+            review = review.saw(Glimpse(card.digest, piece, 40, 100, 300, 100, 20)).saw(Glimpse("other", piece, 0, 100, 300, 100, 20))
+            assertFalse(review.isRead)
+            review = review.saw(whole(card, piece)).saw(whole(card, piece)).saw(whole(card, 99)).saw(whole(card, -1))
         }
         assertEquals(true, review.yes(card, true)?.now)
         // The same card again keeps what was read; another one of the task starts anew and says so.

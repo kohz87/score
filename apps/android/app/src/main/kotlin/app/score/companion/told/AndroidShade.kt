@@ -31,14 +31,20 @@ internal enum class Kind(val label: String, val importance: Int) {
     }
 }
 
-/** Android's drawer of notifications. What stands in it is known by the id that Score gave it. */
-class AndroidShade(private val context: Context) : Shade {
+/** Android's drawer of notifications. What stands in it is known by the id that Score gave it. `awake`: keeps the phone awake for so many milliseconds. */
+class AndroidShade(private val context: Context, private val awake: (Long) -> Unit = {}) : Shade {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
 
-    /** The words, in memory only and as long as this process lives; the drawer itself is Android's. */
-    private val words = LinkedHashMap<String, Ring>()
+    /** One in the drawer: what it says, in memory only and as long as this process lives, since when, and whether its words stand there now. */
+    private class Stands(val ring: Ring, val since: Long, var hasWords: Boolean)
+    private val known = LinkedHashMap<String, Stands>()
+    /** What only the title is left of: Android had ended the app that put it there. */
+    private val strangers = HashMap<String, String>()
+    /** Cancelled a moment ago; Android's list may still have them. */
+    private val gone = HashSet<String>()
+    private val slowly = Slowly(this)
     private var lastSound: Long? = null
 
     /** The person looks at the app itself. */
@@ -51,20 +57,29 @@ class AndroidShade(private val context: Context) : Shade {
 
     init {
         manager.createNotificationChannels(Kind.entries.map { NotificationChannel(it.name, it.label, it.importance).apply { lockscreenVisibility = Notification.VISIBILITY_PRIVATE } })
-        dressStrangers()
+        undressStrangers()
     }
 
     /** Unlocked, with the screen on, and somebody hears when that ends: a phone locks itself some seconds after its screen went dark. */
     val isOpen get() = isWatched && power.isInteractive && !keyguard.isDeviceLocked
+
+    /** Those in the drawer, and those that come back to it in a moment. */
+    private fun there(): Set<String> {
+        val all = manager.activeNotifications.filter { it.id == ID }.mapNotNullTo(HashSet()) { it.tag }
+        gone.retainAll(all)
+        return all - gone + slowly.waiting
+    }
+
+    override val room: Int @Synchronized get() = MOST - there().size
 
     @Synchronized
     override fun show(rings: List<Ring>) {
         for (ring in rings) {
             // Whoever looks at Score sees what is finished and what is written there.
             if (isLooking && ring.kind != Ledger.WAITS) continue
-            words[ring.id] = ring
-            if (words.size > MOST) words.remove(words.keys.first())
-            post(ring, isOpen, hasSound = !ring.isQuiet && !isLooking && isTimeForSound())
+            slowly.remove(ring.id)
+            known[ring.id] = Stands(ring, System.currentTimeMillis(), false)
+            post(ring.id, hasSound = !ring.isQuiet && !isLooking && isTimeForSound())
         }
     }
 
@@ -76,52 +91,102 @@ class AndroidShade(private val context: Context) : Shade {
 
     @Synchronized
     override fun takeDown(ids: List<String>) = ids.forEach {
-        words -= it
-        manager.cancel(it, ID)
+        known -= it
+        strangers -= it
+        slowly.remove(it)
+        cancel(it)
     }
 
-    /** The phone was locked or unlocked: the same notifications, with other words. One that the person wiped away stays away. */
+    private fun cancel(id: String) {
+        gone += id
+        manager.cancel(id, ID)
+    }
+
+    @Synchronized
+    override fun count(all: Int, isLoud: Boolean) {
+        if (all == 0) return manager.cancel(COUNT_ID)
+        val hasSound = isLoud && !isLooking && isTimeForSound()
+        val builder = plain(Kind.WAITS).setContentTitle("$all things wait in Score").setContentText("This phone can’t show them one by one. Open Score.")
+            .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, OpenCard::class.java).setIdentifier("count"), PendingIntent.FLAG_IMMUTABLE))
+            .setOnlyAlertOnce(!hasSound).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_REMINDER)
+        manager.notify(COUNT_ID, (if (hasSound) builder else builder.silent("count")).build())
+    }
+
+    /**
+     * The phone was locked or unlocked. Locked, everything with words goes at once, for a change could be dropped and leave them there; it comes
+     * back without them, one by one. Unlocked, the words come back the same way. One that the person wiped away stays away.
+     */
     @Synchronized
     fun dress(isOpen: Boolean) {
-        val there = manager.activeNotifications.mapNotNullTo(HashSet()) { it.tag }
-        words.keys.retainAll(there)
-        for (ring in words.values) if (ring.notice?.text != null) post(ring, isOpen, hasSound = false)
+        val there = there()
+        known.keys.retainAll(there)
+        for ((id, one) in known) {
+            if (one.ring.notice?.text == null || id in slowly.waiting || one.hasWords == isOpen) continue
+            if (!isOpen) cancel(id)
+            // One that still stands there may be wiped away before its turn comes.
+            later(id) { if (!isOpen || manager.activeNotifications.any { it.tag == id }) post(id, hasSound = false) }
+        }
+    }
+
+    private fun later(id: String, go: () -> Unit) {
+        slowly.put(id, go)
+        awake((slowly.waiting.size + 1) * Slowly.PAUSE_MS)
     }
 
     /** Android ended this process while words stood in the drawer. Nobody knows them any more, and nobody would take them away when the phone is locked. */
-    private fun dressStrangers() = manager.activeNotifications.filter { it.id == ID && it.notification.extras.getCharSequence(Notification.EXTRA_TEXT) != null }.forEach {
+    private fun undressStrangers() = manager.activeNotifications.filter { it.id == ID && it.notification.extras.getCharSequence(Notification.EXTRA_TEXT) != null }.forEach {
         // Made anew: Android's way back to a builder keeps the buttons.
         val old = it.notification
-        manager.notify(
-            it.tag, ID,
-            Notification.Builder(context, old.channelId).setSmallIcon(R.drawable.ic_notice).setContentTitle(old.extras.getCharSequence(Notification.EXTRA_TITLE))
-                .setContentIntent(old.contentIntent).setOnlyAlertOnce(true).setAutoCancel(old.flags and Notification.FLAG_AUTO_CANCEL != 0).setVisibility(old.visibility).build(),
-        )
+        val title = old.extras.getCharSequence(Notification.EXTRA_TITLE).toString()
+        val new = plain(old.channelId).setContentTitle(title).setWhen(old.`when`).setContentIntent(old.contentIntent)
+            .setOnlyAlertOnce(true).setAutoCancel(old.flags and Notification.FLAG_AUTO_CANCEL != 0).setVisibility(old.visibility).silent(it.tag).build()
+        strangers[it.tag] = title
+        cancel(it.tag)
+        later(it.tag) { put(it.tag, new) }
     }
 
-    /** What came of a button: a sentence in place of the words. */
+    /** What came of a button: a sentence in place of the words, also on one that this process didn't put there. */
     @Synchronized
-    fun say(id: String, sentence: String) {
-        val ring = words[id] ?: return
-        manager.notify(id, ID, builderOf(ring, wordsOf(ring, isOpen).copy(text = sentence), hasSound = false).build())
+    internal fun say(to: Carried, sentence: String) {
+        slowly.remove(to.id)
+        val one = known[to.id]
+        val ring = one?.ring ?: Ring(to.id, to.about, to.kind, null, true)
+        val said = wordsOf(ring, isOpen).let { it.copy(title = strangers[to.id] ?: it.title, text = sentence) }
+        one?.hasWords = isOpen
+        put(to.id, builderOf(ring, said, since = one?.since, hasSound = false).build())
     }
 
-    private fun post(ring: Ring, isOpen: Boolean, hasSound: Boolean) =
-        manager.notify(ring.id, ID, builderOf(ring, wordsOf(ring, isOpen), hasSound).build())
+    private fun post(id: String, hasSound: Boolean) {
+        val one = known[id] ?: return
+        val said = wordsOf(one.ring, isOpen)
+        one.hasWords = said.text != null
+        put(id, builderOf(one.ring, said, one.since, hasSound).build())
+    }
 
-    private fun builderOf(ring: Ring, said: NoticeWords, hasSound: Boolean): Notification.Builder {
+    private fun put(id: String, new: Notification) {
+        gone -= id
+        manager.notify(id, ID, new)
+    }
+
+    /** Nothing of Score goes on to a watch: there nobody takes the words away. */
+    private fun plain(kind: Kind) = plain(kind.name)
+    private fun plain(channel: String) = Notification.Builder(context, channel).setSmallIcon(R.drawable.ic_notice).setLocalOnly(true)
+
+    /** Android has no word for "without a sound" on a channel that has one: a member of a group that leaves the sound to its head. */
+    private fun Notification.Builder.silent(id: String) = setGroup(id).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+
+    private fun builderOf(ring: Ring, said: NoticeWords, since: Long?, hasSound: Boolean): Notification.Builder {
         val kind = if (ring.isQuiet) Kind.QUIET else Kind.of(ring.kind)
-        val builder = Notification.Builder(context, kind.name).setSmallIcon(R.drawable.ic_notice).setContentTitle(said.title)
+        val builder = plain(kind).setContentTitle(said.title).setWhen(since ?: System.currentTimeMillis())
             .setContentIntent(opens(ring)).setOnlyAlertOnce(true).setAutoCancel(ring.kind != Ledger.WAITS)
             .setCategory(if (ring.kind == Ledger.WAITS) Notification.CATEGORY_REMINDER else Notification.CATEGORY_STATUS)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             // For a locked phone that shows notifications without what is private in them.
-            .setPublicVersion(Notification.Builder(context, kind.name).setSmallIcon(R.drawable.ic_notice).setContentTitle(wordsOf(ring, false).title).build())
-        // Android has no word for "without a sound" on a channel that has one: a member of a group that leaves the sound to its head.
-        if (!hasSound) builder.setGroup(ring.id).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+            .setPublicVersion(plain(kind).setContentTitle(wordsOf(ring, false).title).build())
+        if (!hasSound) builder.silent(ring.id)
         said.text?.let { builder.setContentText(it).setStyle(Notification.BigTextStyle().bigText(it)) }
         for (press in said.presses) builder.addAction(
-            Notification.Action.Builder(null, press.label, if (press == Press.Look) opens(ring) else answers(ring, press))
+            Notification.Action.Builder(null, press.label, if (press.opens) opens(ring) else answers(ring, press))
                 .apply { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setAuthenticationRequired(true) }.build(),
         )
         return builder
@@ -141,7 +206,7 @@ class AndroidShade(private val context: Context) : Shade {
         Intent(context, part).setIdentifier(name).putExtra(NOTICE, ring.id).putExtra(KIND, ring.kind).putExtra(WHAT, ring.about.what).putExtra(ABOUT, ring.about.id)
 
     /** The quiet line of the connection. */
-    fun line(isThere: Boolean): Notification = Notification.Builder(context, Kind.LINE.name).setSmallIcon(R.drawable.ic_notice)
+    fun line(isThere: Boolean): Notification = plain(Kind.LINE)
         .setContentTitle(if (isThere) "Score can reach this phone" else "Score isn’t reached now")
         .setContentText(if (isThere) "Change this under You in Score." else "It tries again by itself.")
         .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, OpenCard::class.java).setIdentifier("line"), PendingIntent.FLAG_IMMUTABLE))
@@ -153,7 +218,9 @@ class AndroidShade(private val context: Context) : Shade {
     companion object {
         const val LINE_ID = 2
         private const val ID = 1
-        private const val MOST = 100
+        private const val COUNT_ID = 3
+        /** Android takes 50 of one app and says nothing of the rest. Besides these there are the line, the number, and one that comes meanwhile. */
+        private const val MOST = 40
         private const val BURST_MS = 5_000L
         private const val NOTICE = "notice"
         private const val KIND = "kind"

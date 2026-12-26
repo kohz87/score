@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.app.job.JobScheduler
 import android.content.Context
 import android.content.Intent
+import android.os.Looper
 import app.score.companion.core.api.About
 import app.score.companion.core.api.Notice
 import app.score.companion.core.keep.Way
@@ -54,13 +55,16 @@ class ToldTest {
     private val manager get() = context.getSystemService(NotificationManager::class.java)
     private val keyguard get() = shadowOf(context.getSystemService(KeyguardManager::class.java))
 
-    private fun ring(id: String = "approval:a", kind: String = "waits", what: String = "approval", text: String? = "git push origin", isQuiet: Boolean = false, answers: List<String> = emptyList()) =
-        Ring(id, About(what, id.substringAfter(':')), kind, Notice(id, kind, "builder asks for your OK", text, About(what, id.substringAfter(':')), isQuiet, answers), isQuiet)
+    private fun ring(id: String = "approval:a", kind: String = "waits", what: String = "approval", text: String? = "git push origin", isQuiet: Boolean = false, answers: List<String> = emptyList(), cut: Boolean = false) =
+        Ring(id, About(what, id.substringAfter(':')), kind, Notice(id, kind, "builder asks for your OK", text, About(what, id.substringAfter(':')), isQuiet, answers, cut), isQuiet)
     private fun shade() = AndroidShade(context).apply { isWatched = true }
     private fun there(id: String): Notification? = manager.activeNotifications.find { it.tag == id }?.notification
     private val Notification.title get() = extras.getCharSequence(Notification.EXTRA_TITLE).toString()
     private val Notification.text get() = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()
     private val Notification.buttons get() = actions.orEmpty().map { it.title.toString() }
+
+    /** What changes in the drawer changes one by one. */
+    private fun pass() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5))
 
     @Before
     fun unlocked() { keyguard.setIsDeviceLocked(false) }
@@ -98,14 +102,38 @@ class ToldTest {
     }
 
     @Test
+    fun `of what was cut nothing is answered there, only opened and read`() {
+        val yesNo = listOf("Yes", "No")
+        val asked = "Shall I tidy the folder of the old customer? " + "It has many files. ".repeat(6) + "…"
+        fun presses(ring: Ring) = wordsOf(ring, true).presses.map { it.label }
+        assertEquals(listOf("Open to read it all"), presses(ring("question:q", what = "question", text = asked, answers = yesNo, cut = true)))
+        assertEquals(listOf("Open to read it all"), presses(ring(text = "git push origin …", cut = true)))
+        // Also when it is the phone that leaves something out: too long for it, a hidden sign, or an answer that it can't show or has no room for.
+        val end = " This also deletes the contract for good."
+        for (text in listOf("x".repeat(400) + end, "Delete\u202E it?")) assertEquals(text, listOf("Open to read it all"), presses(ring("question:q", what = "question", text = text, answers = yesNo)))
+        for (answers in listOf(listOf("Yes", "N\u200Bo"), listOf("1", "2", "3", "4"))) assertEquals(listOf("Open to read it all"), presses(ring("question:q", what = "question", answers = answers)))
+        assertEquals(yesNo, presses(ring("question:q", what = "question", answers = yesNo)))
+        // What nobody answers there has no button for it.
+        assertEquals(emptyList<String>(), presses(ring("done:x", "done", "task", cut = true)))
+        shade().show(listOf(ring("question:q", what = "question", text = asked, answers = yesNo, cut = true)))
+        there("question:q")!!.actions.single().run { assertTrue(actionIntent.isActivity && isAuthenticationRequired) }
+    }
+
+    @Test
     fun `locking takes the words away and unlocking brings them back`() {
         val shade = shade()
         shade.show(listOf(ring()))
         assertEquals("git push origin", there("approval:a")!!.text)
+        keyguard.setIsDeviceLocked(true)
         shade.dress(false)
+        // At once it is gone with its words, and a moment later it stands there without them.
+        assertNull(there("approval:a"))
+        pass()
         assertNull(there("approval:a")!!.text)
         assertEquals(emptyList<String>(), there("approval:a")!!.buttons)
+        keyguard.setIsDeviceLocked(false)
         shade.dress(true)
+        pass()
         assertEquals("git push origin", there("approval:a")!!.text)
         keyguard.setIsDeviceLocked(true)
         shade.show(listOf(ring("approval:b")))
@@ -113,6 +141,7 @@ class ToldTest {
         // Wiped away by the person, it doesn't come back with the next unlocking.
         manager.cancel("approval:a", 1)
         shade.dress(true)
+        pass()
         assertNull(there("approval:a"))
     }
 
@@ -127,6 +156,8 @@ class ToldTest {
         shade().show(listOf(ring()))
         assertNotNull(there("approval:a")!!.text)
         AndroidShade(context)
+        assertNull(there("approval:a"))
+        pass()
         there("approval:a")!!.run {
             assertNull(text)
             assertEquals(emptyList<String>(), buttons)

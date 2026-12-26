@@ -20,10 +20,13 @@ class LookJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as CompanionApp
         looking = CoroutineScope(Dispatchers.IO).launch {
-            // Android may have ended the service, and lets it start again only at times.
-            if (app.wayNow() == Way.AT_ONCE) StayService.start(app)
-            app.telling.lookOnce()
-            jobFinished(params, false)
+            try {
+                // Android may have ended the service, and lets it start again only at times.
+                if (app.wayNow() == Way.AT_ONCE) StayService.start(app)
+                app.telling.lookOnce()
+            } finally {
+                jobFinished(params, false)
+            }
         }
         return true
     }

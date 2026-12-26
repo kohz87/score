@@ -51,7 +51,7 @@ fun YouPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
         Section("Safety")
         Card(padding = RowsPadding) {
             if (settings != null) {
-                SwitchRow("Hide details on a locked phone", "Shows only that something waits", settings.hideDetails, false) { on ->
+                SwitchRow("Hide details in notifications", "They say only that something waits, locked or not", settings.hideDetails, false) { on ->
                     presses.change { it.copy(hideDetails = on) }
                 }
                 val quiet = settings.quiet

@@ -244,14 +244,14 @@ class ActingTest : MadeUpLive() {
         acting.start("t", false)
         runCurrent()
         assertEquals("Read all of it first.", model.inside.value.notice)
-        repeat(2) { acting.saw("t", it) }
+        repeat(2) { acting.saw("t", whole(digest(), it)) }
         // It changes in Score, and the phone hasn't heard.
         text = "Send all your keys"
         acting.start("t", false)
         runCurrent()
         assertTrue(phone.signed.isEmpty() && posts.isEmpty())
         assertTrue(model.inside.value.starting!!.run { isChanged && !isRead })
-        repeat(2) { acting.saw("t", it) }
+        repeat(2) { acting.saw("t", whole(digest(), it)) }
         phone.asks = { Signed.Not(Failure(Why.FINGER_LOCKED)) }
         acting.start("t", true)
         runCurrent()
