@@ -75,7 +75,9 @@ test('column, need, choices and what waits are the same on the phone and on the 
       )
       expect(phone.said ?? '').toBe(cardLine(web))
       const needs = taskNeedsPerson(web)
-      expect(waiting.map(needIdOf)).toEqual(needs ? [needIdOf(web)] : [])
+      expect(waiting.map((one) => needIdOf(sqlite, one))).toEqual(
+        needs ? [needIdOf(sqlite, web)] : [],
+      )
       // Whatever waits stands under “Needs you”, says so in words, and nothing else does.
       expect(phone.column === 'needs_you').toBe(needs)
       if (needs) expect(phone.note).toBeTruthy()

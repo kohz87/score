@@ -20,6 +20,10 @@ import { needIdOf, whatOf } from './task-view.ts'
 // after a day isn't told of a question that was answered meanwhile. The same thing always has the same id, so a phone shows it once.
 
 const TEXT_MAX = 160
+/** A task that is done changes later too: its result is opened, or another one is made to wait for it. That is no news. */
+const NEWS_MS = 60_000
+const isNews = (event: DeepReadonly<StreamEvent>, completedAt: string | null | undefined) =>
+  !completedAt || Date.parse(event.ts) - Date.parse(completedAt) <= NEWS_MS
 const short = (text: string) => {
   const line = text.replace(/\s+/g, ' ').trim()
   return line.length <= TEXT_MAX ? line : `${line.slice(0, TEXT_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…` // prettier-ignore
@@ -60,7 +64,7 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       const about = { what: 'task' as const, id }
       const who = nameOf(sqlite, task.assignee)
       if (task.hermesStatus === 'done')
-        return { ...{ id: `done:${id}:${at}`, kind: 'done', about }, title: `${who} is done`, text: task.title } // prettier-ignore
+        return !isNews(event, task.completedAt) ? null : { ...{ id: `done:${id}:${at}`, kind: 'done', about }, title: `${who} is done`, text: task.title } // prettier-ignore
       // What waits is what the board and the bell count. An approval on it has a notice of its own, and isn't in this picture.
       if (
         task.hermesStatus === 'archived' ||
@@ -69,7 +73,7 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       )
         return null
       return {
-        ...{ id: needIdOf(task), kind: 'waits', about, text: task.title },
+        ...{ id: needIdOf(sqlite, task), kind: 'waits', about, text: task.title },
         title: saidOf(whatOf(task), who),
       }
     }

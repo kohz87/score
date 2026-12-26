@@ -4,11 +4,20 @@ import { once } from 'node:events'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { pair } from './pair.ts'
 import { shellNav } from './shell.ts'
 
 const PASSWORD = 'correct horse battery'
+
+/** A worker that became active while the first page was still loading doesn't take that page over; it has each one after it. */
+async function underWorker(page: Page) {
+  await page.evaluate(async () => void (await navigator.serviceWorker.ready))
+  await page.reload()
+  await expect
+    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
+    .toBe(true)
+}
 
 test('the app is installable: manifest and icons are served, the worker is registered and never caches private data', async ({
   page,
@@ -27,12 +36,9 @@ test('the app is installable: manifest and icons are served, the worker is regis
   await expect(shellNav(page)).toBeVisible()
   const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope)
   expect(scope).toBe(new URL('/', page.url()).href)
-  // Wait for the worker to control the page, then check what it has stored: shell files only.
-  await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-    .toBe(true)
-  await page.reload()
+  await underWorker(page)
   await expect(shellNav(page)).toBeVisible()
+  // Shell files only.
   const cached = await page.evaluate(async () => {
     const urls: string[] = []
     for (const name of await caches.keys())
@@ -51,10 +57,7 @@ test('when Score cannot be reached the app shows the offline page and recovers o
 }) => {
   await pair(page)
   await page.goto('/b?open=1')
-  await page.evaluate(async () => navigator.serviceWorker.ready)
-  await expect
-    .poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null))
-    .toBe(true)
+  await underWorker(page)
   await context.setOffline(true)
   await page.goto('/b?open=1').catch(() => {})
   await expect(page.getByRole('heading', { name: /Score can.t be reached/ })).toBeVisible()

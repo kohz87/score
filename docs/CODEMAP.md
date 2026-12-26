@@ -1495,6 +1495,7 @@ likely to be the entry point for a change.
 - `apps/server/test/score/tools-join*.ts`, `tools-live*.ts`, `tools-start.property.test.ts`, `tools-keys.property.test.ts` — the tools as joined: a fake server, a made-up Docker, a start after a crash, the key search.
 - `apps/server/test/score/how-tasks-end.property.test.ts` — every end of every engine lands in one place; `coding-tasks.test.ts` — tasks on Claude Code and Codex, whole server with stand-in programs.
 - `apps/server/test/score/without-hermes.test.ts` — a whole live server without a Hermes: a card asked, allowed and run, the first agent's team room, the stored "default" gone.
+- `apps/server/test/score/words-reach*.test.ts`, `words-helpers.ts` — words said on a task reach its agent once, in any order of presses.
 - `apps/server/src/runtimes/score/tools/ask-person.ts` — a question to the person, and the wait.
 - `apps/server/src/runtimes/score/tools/lost-place.ts` — the error that ends a turn which got no place to work again.
 - `apps/server/src/runtimes/score/tools/memory-tools.ts` — `remember`, `forget` and `recall`.

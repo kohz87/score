@@ -12,7 +12,7 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { projectedTasks } from '../../domain/tasks.ts'
-import type { WaitingRow } from '../../domain/what-waits.ts'
+import { waitOf, type WaitingRow } from '../../domain/what-waits.ts'
 import { shownChat } from './shown-chats.ts'
 
 // A task as the app shows it (decisions 230 and 232). Its place, its need and what can be done about it come from the contract, as
@@ -66,6 +66,11 @@ export const tasksThatWait = (sqlite: DatabaseSync, now: number): TaskDetail[] =
 /** Which sentence of `what-waits.ts` says it, as in Telegram and in the brief. */
 export const whatOf = ({ need, hermesStatus }: TaskSummary): WaitingRow['what'] =>
   need?.kind === 'start' ? 'start' : hermesStatus === 'review' ? 'review' : 'blocked'
-/** The same for the same wait. Its Start is asked for once, however often its text changes. */
-export const needIdOf = ({ id, need, updatedAt }: TaskSummary): string =>
-  need?.kind === 'start' ? `start:${id}` : `needs:${id}:${updatedAt}`
+/**
+ * The same for the same wait. Its Start is asked for once, however often its text changes. Of a task that Hermes keeps nothing says
+ * when it came to wait, so there each change counts.
+ */
+export const needIdOf = (sqlite: DatabaseSync, { id, need, by, updatedAt }: TaskSummary): string =>
+  need?.kind === 'start'
+    ? `start:${id}`
+    : `needs:${id}:${by === 'score' ? (waitOf(sqlite, id) ?? 0) : updatedAt}`

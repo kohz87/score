@@ -39,7 +39,7 @@ Every request carries `x-score-app: <build number>`. Every answer is JSON, but f
 | 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
 | 426 `app_too_old` | show the message; every route but `/hello` answers this |
 | 429 `busy` | three files are on their way; try again in a moment |
-| 500 `internal` | try again later |
+| 500 `internal`, 503 `closing` | try again later |
 
 ## Linking
 

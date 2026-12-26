@@ -17,6 +17,9 @@ test('a phone rings for every task that comes to need the person, in the words o
     w.db.tx((tx) => {
       const now = w.tick()
       tx.prepare("UPDATE score_tasks SET status = ?, asks_start = ?, need = ?, asks_giver = ?, updated_at = ?, completed_at = iif(?1 = 'done', ?5, NULL), wanted = 0 WHERE id = ?").run(status, asks, need, giver, now, id) // prettier-ignore
+      // As the moves themselves do.
+      if (need !== null)
+        tx.prepare("INSERT INTO score_task_activity (task_id, n, at, author, kind, text) SELECT ?1, max(n) + 1, ?2, 'score', 'fail', '' FROM score_task_activity WHERE task_id = ?1").run(id, now) // prettier-ignore
       project(tx, id, now)
     })
   const event = (): StreamEvent => ({ seq: 1, ts: w.tick(), type: 'task.upserted', data: getTask(sqlite, id, w.tick())! }) // prettier-ignore

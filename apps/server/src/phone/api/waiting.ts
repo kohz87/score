@@ -84,7 +84,11 @@ export function waitingOf(
         const { title, said = null, need = null } = taskView(sqlite, task)
         const row = { what, agent_id: task.assignee, room_id: chat, title: null }
         return {
-          ...{ kind: 'other' as const, id: needIdOf(task), chatId: shownChat(sqlite, chat) },
+          ...{
+            kind: 'other' as const,
+            id: needIdOf(sqlite, task),
+            chatId: shownChat(sqlite, chat),
+          },
           ...{ taskId: task.id, text: lineOf(sqlite, row) },
           task: { title, said, need },
         }

@@ -29,6 +29,18 @@ const RUN =
   '(SELECT COALESCE(max(w.workflow_name), o.title) FROM wf_runs w WHERE w.orchestration_id = o.id)'
 
 /**
+ * SQL: the line of its activity with which a task Score keeps came to wait for the person. One wait has one, whatever is written on
+ * the task or changed in it meanwhile, and the next wait has another.
+ */
+const waitBegan = (id: string): string =>
+  `(SELECT max(n) FROM score_task_activity WHERE task_id = ${id} AND kind IN ('finish', 'fail', 'block', 'request_review', 'late'))`
+/** Null: it never came to wait, or Hermes keeps it. */
+export const waitOf = (sqlite: DatabaseSync, taskId: string): number | null =>
+  z
+    .object({ n: z.int().nullable() })
+    .parse(sqlite.prepare(`SELECT ${waitBegan('?1')} AS n`).get(taskId)).n
+
+/**
  * `?1`: since when. `mine`, as SQL: whether it waits in a chain that the reader began, of a turn `t` (NULL without one) and of
  * the job `j` whose exchange `e` paused.
  */
@@ -66,7 +78,7 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
     ([
       what,
       needs,
-    ]) => `SELECT id, '${what}:' || id${what === 'start' ? '' : " || ':' || coalesce(completed_at, revision)"},
+    ]) => `SELECT id, '${what}:' || id${what === 'start' ? '' : ` || ':' || coalesce(${waitBegan('score_tasks.id')}, 0)`},
     assignee, '${what}', NULL, room_id, NULL, 0, ${what === 'review' ? 'need IS NULL' : '0'}
   FROM score_tasks WHERE updated_at >= ?1 AND ${needs}`,
   ).join(' UNION ALL ')}`
