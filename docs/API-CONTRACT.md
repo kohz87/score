@@ -117,6 +117,7 @@ type Approval = {
   sandbox?: { kind: 'docker' | 'local' | null; network: boolean; folder: string | null } /* score-agent: where it would run; kind null: not known */
   grant?: string | null /* score-agent: what 'session' would cover, in words; without it 'session' isn't offered */
   program?: { name: string; words: string | null; hides: boolean } /* score-agent: the coding program that asks (§24) */
+  list?: ApprovalList /* score-agent: a connector's tool: its calls, or its server's own question (§24, "A connector asks") */
   createdAt: string
   expiresAt: string | null
   decision: {
@@ -147,8 +148,23 @@ type TaskSummary = {
   progress: number | null /* 0..1 while working */
   elapsedSec: number | null
   note: string | null /* "after stream", "tomorrow", "queued", "Wants to install ws@8" */
-  updatedAt: string
+  start?: TaskStart /* how it starts (decision 229): only of a task Score keeps that hasn't begun; absent once it runs or is over */
+  began?: 'schedule' | 'outside' /* only of a task Score keeps: no person began it, but a time or something outside, or the task before it was begun so */
+  updatedAt: string /* later after every edit, also of two in one millisecond */
 }
+type TaskStart = {
+  wanted: boolean /* somebody started it: it goes by itself once nothing holds it */
+  at: string | null /* not before this time */
+  timezone: string | null /* the zone it was chosen in */
+  by: AgentId | 'you' | null /* who set the time or the tasks */
+  rule: 'done' | 'ended'
+  after: { id: string; key: string; state: 'open' | 'idle' | 'look' | 'stuck' }[] /* what it still waits for */
+  late: string | null /* it was due then, Score couldn't start it, and the person is asked */
+}
+type TaskWhen =
+  | { kind: 'now' }
+  | { kind: 'myself' }
+  | { kind: 'wait'; at?: string; timezone?: string; after?: string[] /* ≤ 20 */; rule?: 'done' | 'ended' } /* a time, tasks or both */
 type TaskStep = { id: string; text: string; done: boolean }
 type TaskActivity = { at: string; agentId: AgentId | 'you' | null; text: string }
 type TaskDetail = TaskSummary & {
@@ -193,7 +209,7 @@ type SubagentSummary = {
    `parentCallId` is trusted only when a part with that `callId` exists in the same reply; otherwise the part renders flat.
    `LogLine` (Flow's step log, §briefs) gains the same three optional fields on `kind: 'tool'` lines. */
 type MessagePart =
-  | { kind: 'text'; text: string; via?: 'mcp' | 'telegram'; strangers?: true } // strangers: words of others the person passed on (§32): they name no agent, and an edit of the message keeps them; via: posted by an agent through Score's MCP server (§13), tagged "via MCP"; or written by the person in Telegram (§32)
+  | { kind: 'text'; text: string; via?: 'mcp' | 'telegram'; strangers?: true; toTelegram?: 'waits' | 'sent' | 'ended' | 'unknown'; lostReply?: true } // lostReply: written in Telegram as a reply to a message Score no longer knows, so it went to the usual chat (§32); toTelegram: an agent wrote it to the person in Telegram, and how that went (§32); strangers: words of others the person passed on (§32): they name no agent, and an edit of the message keeps them; via: posted by an agent through Score's MCP server (§13), tagged "via MCP"; or written by the person in Telegram (§32)
   | { kind: 'plan'; lanes: { agentId: AgentId; blocks: LaneBlock[] }[]; briefId: string }
   | { kind: 'tools'; summary: string /* "Ran 6 commands and edited 2 files" */; runId: string }
   | {
@@ -754,7 +770,19 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
   for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
   it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
-'action_not_sent' | 'no_lead'; text }` (a line from Score, never agent text).
+'action_not_sent' | 'no_lead' | 'not_in_room'; text; add?; outside? }` (a line from Score, never agent text).
+  - **Only who is in the room gets a turn** (decision 233). An agent a message names (`to` or `@name`) that isn't among the
+    room's members and lead is left out of `routedTo`; the message is stored with one `notice` part `not_in_room` for each, and a
+    message for outsiders alone starts nobody. Under a person's message in a group the part has `add: { agentId; state: 'open' |
+'added'; model?; planner? }`; every such part names whom it is about in `outside: AgentId[]`. In a one-to-one its own agent answers and nobody can be added. Under an agent's message
+    the part has no `add`; that agent is told in its next turn, of those who are still outside, and `rooms.post` answers with `notice`. `/assign` to an outsider
+    makes no task until it is added; in a one-to-one the task goes to that agent's own chat. `409 not_in_room` for a `plan/start`
+    with a step of an outsider (a one-to-one gives the step to that agent's own chat).
+  - **H** `POST /api/rooms/:roomId/messages/:messageId/add` `{ agentId }` → `Message`: adds the agent of an `open` line to the
+    room and passes the message on to it, with its attachments, `model` or `/assign` task. `planner` (a message with `planFirst`): who was asked to plan, the lead or
+    first agent addressed that is in the room, else the first one outside. That one plans; any other agent joins and gets no turn. Once: the line becomes
+    `added`, and asking again answers the same message and does nothing. Emits `room.upserted` and `message.updated`. `404` when the
+    message, or an open or added line of that agent, isn't there.
   - **H** `PATCH /api/jobs/:jobId { title? (1–200); jobTurnLimit? (1–1000, or null) }` → `Job` (at least one). `jobTurnLimit`
     (decision 197; the room's own thread too): the turns agents may start **from now on** before the job pauses; `null`
     takes every turn limit off, its exchanges' too. What had paused at a turn limit and may go on goes on at once.
@@ -925,7 +953,8 @@ conflict` for a room that isn't a one-to-one, or while a message is still being 
   again through the normal dispatch path (pause, approvals, attachments and the one-turn-per-agent queue apply). The
   original reply stays. `404` unknown; `409 conflict` when the message is not a retryable reply (no parent turn, parent
   deleted or not from the person), when that agent is still answering that message, or while the team, the agent or the
-  brief is paused. Idempotent per `Idempotency-Key`.
+  brief is paused; `409 not_in_room` when the agent isn't in the room any more: the person's message then has the line of
+  decision 233, once, and the sentence says what works from there (add it, or write to it in its own chat). Idempotent per `Idempotency-Key`.
   2.4.0: the body may be `{ another: true }` (**Try another**): the agent is asked for a different answer to the same
   message (it keeps its Hermes session, so it knows its earlier answer, and gets the room as it is now); an empty body
   is the plain Retry. Every reply written again for the same message carries `alternativeOf` (the first reply's id) on
@@ -966,7 +995,10 @@ null; number; count; hiddenCount; rewound; skipped; createdAt }`: `number` of `c
   edits (the correction itself was edited again). `404` unknown room or anchor.
 - **S** `GET /api/agents/:agentId/context` → `AgentContext` `{ model: string | null; tokens: { input; output } | null;
 costUsd: number | null; contextLength: number | null }` (PLAN 5.25): usage of the agent's latest finished or running run
-  with usage and the model's context window when Hermes's model options carry one (else `null`). A coding agent's `tokens` is `null`: its program says what a turn or a
+  with usage and how much its model takes. For an agent of Score's own runtime that is, at the endpoint the run used: the price
+  list, else the provider's own model list as last fetched, else the length the person typed (§23). For a Hermes agent: Hermes's
+  model options. `null` when nobody said it (always for a coding program); the page says "not known". Only a Hermes agent needs
+  Hermes for this. A coding agent's `tokens` is `null`: its program says what a turn or a
   session used in all, never how full its context is; its `costUsd` is the total of its session. `404` unknown agent.
 - **S** `GET /api/agents/:agentId/sessions/:sessionId/context` → `SessionContext` + `asOfSeq` (a stream-query snapshot) `{ window: number | null; used: number | null;
 measuredAt: string | null; model: string | null; source: ReadingSource | null; parts: { kind; label; tokens }[] | null;
@@ -998,6 +1030,7 @@ orchestration_owned` for a session in a room an orchestration or workflow run ow
   req: { text: string; to?: AgentId[] /* explicit "To" chips; @mentions in text are merged */
          planFirst?: boolean; model?: string /* one-shot /model */; attachments?: ({ mediaId: string; name?: string } | { workspace: { agentId: AgentId; path: string; root?: string /* root the file was picked from: a changed root is 409 workspace_changed */ } })[] /* ≤ 10 */
          home?: boolean /* written on Home (section 31) */
+         given?: string /* what of `text` the page wrote itself (an app's name, a card); the rest counts as typed by the person (§32) */
          edits?: MessageId /* edit and resend: the sender's own earlier message in this room */
          code?: CodeAboutRequest /* RT.U4-13: what the person had open in Code; section 30 */
          jobId?: JobId /* PLAN 11.1b: the job (thread) to post in; default: the room's default job, or the job of `edits` */ }
@@ -1196,7 +1229,8 @@ title; startedAt; messageCount; busy; roomId }`, newest first, at most 200 per a
 - **S** `GET /api/approvals?status=pending|all&agent=&cursor=` → `{ asOfSeq; items: Approval[]; nextCursor }`
 - **S** `GET /api/approvals/:approvalId` → `Approval` (`404 not_found`). Same view as a list item, for approvals beyond
   the first page; the card reads it by id and then follows `approval.updated`.
-- **H** `POST /api/approvals/:approvalId/decision` `{ choice: ApprovalChoice; note?: string }` → `202 Approval`
+- **H** `POST /api/approvals/:approvalId/decision` `{ choice: ApprovalChoice; note?: string; ticked?: number[]; next?: boolean; answer?: ServerAnswer }` → `202 Approval`
+  (the last three only for a card with a `list`, §24; a list of more than one without `ticked` is `400 validation_error`)
   with `delivery: 'intent'|'delivering'`; the outcome arrives as `approval.updated`.
   `409 conflict` (current `Approval` in `details`) if already decided or `actionable: false`.
   `403 feature_disabled` when the compatibility gate disables that origin.
@@ -1239,8 +1273,25 @@ Hermes' until they are copied. One without an agent is Score's.
   `Idempotency-Key` makes one task however often the request is sent, also after a server error or a crash; the same key with
   another body is `409`. If the task was made but its start failed: still `201`, with `startFailed: true`. `400` for a `roomId` that
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
-  agent that is removed or being set up; `422 unsupported` for a coding agent.
-- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee? }`, at least one → `TaskDetail`.
+  agent that is removed or being set up; `422 unsupported` for a coding agent. `when?: TaskWhen` says it in place of `start` and
+  `dependsOn` (`400` for both).
+- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee?; when?; seen? }`, at least one besides `seen` →
+  `TaskDetail`. `seen` is the task's `updatedAt` as the person read it: a Score task that was changed since isn't touched, `409
+  task_changed`; for one of Hermes' it is ignored.
+- **When a task starts** (decision 229; schemas in `task-start.ts`; only tasks Score keeps, `409` for one of Hermes'). `when` takes the place of
+  the choice before; `409 conflict` once the task has begun. `wait`: the server starts it at `at` or as soon as the last task of `after` is over,
+  whichever is later. `rule` `done` (the default) wants each of them done, `ended` any end: done, waiting for the person's look, or
+  gone wrong; a person's Stop is no end. `now` drops the time and the tasks that are still open and keeps `rule`; `myself` waits for `start`, which leaves
+  the time and the tasks as they are. `400` for a time that has passed or lies more than two years ahead, an unknown zone, or tasks that
+  would wait for each other. `422 not_on_schedules`: a time for a coding agent of a personal program without "May work on schedules",
+  also when such an agent is chosen for a task that has a time, or the task waits, over any number of others, for one that begins without the
+  person; after one that something outside Score began it is refused with that right too. It is checked only when `when` or `assignee` is sent.
+  - 12 hours after its time (or after the last task it waited for, if that is later) it no longer starts by itself, whatever kept it: Score
+    was off, a pause, no place free, a cap. The task is `blocked` with `start.late`, and `unblock` starts it.
+  - What begins at its time is unwatched work: the rules of schedules hold. Pauses, spending caps and quotas hold it like any other task.
+  - `began` goes along a chain: a task that goes on after others has the most careful one of theirs (`outside` before `schedule`) and its
+    own. The person's `start`, `start_now` or new `when` takes it away.
+  - An archived task that others wait for blocks them, with a note that says what to do.
 - **H** `POST /api/tasks/:taskId/actions` `{ action; text?; from?; seen? }` → `200 { taskId; action; hermesStatus }`. `action`: `start`, `block`,
   `schedule`, `unblock`, `request_review`, `request_changes`, `complete`, `archive` (how a task is removed: there is no hard delete)
   or `comment` (needs `text`). `text` is at most 2,000 characters. `409 conflict` when the task's state doesn't allow it, `501
@@ -1248,7 +1299,8 @@ Hermes' until they are copied. One without an agent is Score's.
   - Only for a task Score keeps (`409` for one of Hermes'): `reopen` (from `done`, `review` or `blocked` to `todo`; nobody has
     started it then), `restart` (from `done`: reopened and started at once) and `stop` (while `running`: the Stop of its job or
     its replies; it answers while the run may still write, and the task turns `blocked` when that has ended). `409` for every
-    other move of a running task. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
+    other move of a running task. `start_now`: starts one that hasn't begun without the time and the tasks it waits for; pressed twice
+    it is one start. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
     hasn't begun waits again, one that is running, ended or blocked stays as it is.
   - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
     ignore it.
@@ -2488,11 +2540,12 @@ tool results with `isError` and text `<code>: <message>`.
 | `rooms.post` `{ roomId; text ≤ 8 KiB }`                                  | access + writes | Stores an agent-authored message (`to: []`, text part `via: 'mcp'`, redacted) in a room the agent is a member of; it starts no run and `@mentions` are not routed. `404` for other rooms; `409` while the room is rewinding or the agent is not ready. → `{ messageId }` |
 | `tasks.list` `{ limit? ≤ 50 }`                                           | access          | Tasks where the agent is assignee or reviewer (`TaskSummary[]`)                                                                                                                                                                                                          |
 | `tasks.comment` `{ taskId; text ≤ 1500 }`                                | access + writes | A comment on such a task, text prefixed `[via MCP: <agentId>]`; a Score agent’s own call has no prefix. `404` for other tasks                                                                                                                                            |
-| `tasks.create` `{ title; body?; assignee?; dependsOn? }`                 | access + writes | A task that starts by itself once nothing it waits for is open; at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
+| `tasks.create` `{ title; body?; assignee?; dependsOn?; startAt?; startRule? }` | access + writes | A task that starts by itself once nothing it waits for is open and, with `startAt` (ISO with offset), not before that time (decision 229); at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
 | `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
 | `knowledge.tag` `{ path; add?; remove? }` | access + writes | As §11 `tag`: adds and takes away tags, nothing else in the note |
+| `person.tell` `{ text; files? }` | access + writes | Writes to the person in Telegram, for an agent other than the main one only when their own words in this work asked for it (§32) |
 | `boards.list`, `boards.read` `{ board }` | access | The boards (id, name, number of items); one board: its cards from top to bottom with id, place, size, author and text, then its connections (§28). An answer stays under 60 KB and says how much was left out |
 | `apps.list`, `apps.read` `{ app; page_from?; data_from? }` | access | The apps (id, name, version); one app: the page of the version that runs, its data as JSON text, what won’t work, and how an app is written (§29). An answer stays under 60 KB; `page_next` and `data_next` say where a longer one goes on. Keys are taken out |
 | `apps.set_data` `{ app; version; data }` | access + writes | Replaces the data whole: any JSON of at most 1 MB. Only for the agent that made the app and those that renew it (`403 not_your_app`). `version` is the one it was made for; when another one runs by now it goes in all the same, and the answer says so |
@@ -3490,13 +3543,18 @@ An agent's reasoning effort for one chat. It wins over the agent's own setting i
 | --- | --- | --- | --- |
 | `GET /api/rooms/:roomId/efforts` | | | `ChatEffortsResponse` (`asOfSeq`, `items`): the agents set differently here; an agent not listed uses its own |
 | `PUT /api/rooms/:roomId/efforts/:agentId` | paired browser, Idempotency-Key | `{ effort: string \| null }` (null: back to its own) | `ChatEffortChange` (`effort` null: its own). `400` for setting a level for an agent not in the chat (going back to its own is always allowed) or a level it doesn't take (the message lists the levels). `404` for no such chat |
-| `GET /api/agents/:agentId/efforts` | | | `AgentEfforts`: `own` (null: the model's default), `levels` a chat can choose, and `chats` where it's set differently (`roomKind` says whether it opens as a direct chat or a group) |
+| `GET /api/agents/:agentId/efforts?roomId=` | | | `AgentEfforts`: `own` (what is sent where the chat sets nothing; null: the model's default, also when the level that was set is one the model doesn't take), `levels` a chat can choose, and `chats` where it's set differently (`roomKind` says whether it opens as a direct chat or a group) |
 
-- Levels: a Hermes agent `CHAT_EFFORT_LEVELS`; a coding agent its CLI's (`CODING_EFFORTS`).
+- Levels: what the agent's model takes; with `roomId`, the model that chat sets for it. An agent of Score's own runtime: the levels
+  its provider's kind has and the model takes (a model the vendor's list doesn't name keeps the kind's levels). A coding agent:
+  its CLI's (`CODING_EFFORTS`) less those its model, given by its full name, doesn't take. A Hermes agent: `CHAT_EFFORT_LEVELS`.
+  Empty: the model has no effort, and the page shows no choice of it.
+- A level that isn't among them is never sent, whoever set it (the agent, a chat, a recipe's step), to a provider or a program. A message that
+  asks for another model (`/model`) goes without the chat's level when that model doesn't take it; the chat keeps it.
 - Each turn runs at the chat's effort: Hermes gets it as the run's `model_options.reasoning_effort`, never as the agent's config; Claude Code and Codex as their effort flag for that turn.
 - `Message.effort`: the effort the chat asked for on that reply's turn. A model may run at the nearest level it supports.
 - Event `effort.changed` `{ roomId, agentId, effort, reason }`: `reason: model` when Score put it back because the agent no longer takes that level, `member` when the agent was taken out of the chat.
-- `GET /api/agents/:agentId/efforts` answers `503` when Hermes can't say the agent's own effort (null `own` always means the model's default).
+- `GET /api/agents/:agentId/efforts` answers `503` when Hermes can't say a Hermes agent's own effort; every other agent is answered without Hermes (null `own` always means the model's default).
 - A Hermes chat that continues a session started outside Score may run at the agent's own effort: Hermes routes such a turn without per-run options.
 - The composer handles `/effort` itself, as it does `/subagents`: `/effort`, `/effort <level>`, `/effort default`; in a group `@agent /effort <level>` or the agent the message is addressed to.
 
@@ -3605,7 +3663,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 | `PUT /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` `{ key, password, acceptReaders }` | `ModelProvider` |
 | `DELETE /api/model-providers/:id/key` | paired browser, Idempotency-Key, security password | `{ password }` | `ModelProvider` |
 | `GET /api/model-providers/:id/models` | | | `{ items: ProviderModel[] }` (at most 2000), asked of the provider; `502 provider_error` with a sentence |
-| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[], pictures? }`; `404` for no such provider |
+| `GET /api/model-providers/:id/prices` | | | `PersonPricesResponse` `{ items: PersonPriceRequest[], pictures?, contextTokens? }`; `404` for no such provider |
 | `PUT /api/model-providers/:id/prices` | paired browser, Idempotency-Key | `PutPersonPriceRequest` | `204`; `404` for no such provider |
 
 - `ModelProvider` `{ id, kind, label, baseUrl, local, pricing, key, keyProblem, inUseBy }`. `id`: lower-case words joined by `-`, at
@@ -3657,6 +3715,9 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 - `PersonPriceRequest` `{ model, inputUsd, outputUsd, cacheReadUsd, cacheWriteUsd }`, each 0 to 100,000. A cache price may be null:
   not known, so a call that uses it has no known cost. The `GET` gives the newest price a person entered for each model, by model
   name, also while the provider's `pricing` isn't `person`; empty when there is none.
+- `PutPersonPriceRequest.contextTokens?` (a whole number, 1,000 to 100,000,000, or null to take it back): how much the model takes, in
+  the person's word. Left out, what they said before stays. It counts only where neither the price list nor the provider's own list
+  says it, and then for everything a length is used for: how full a chat is, when it is summarised, and how long an answer may be. `PersonPricesResponse.contextTokens` `{ model, tokens }[]` names the models that have one.
 - `PutPersonPriceRequest` is the same with `pictures?`: whether the model takes pictures, in the person's word. Left out, what they said
   before stays. `PersonPricesResponse.pictures` names the models of `items` that take them; left out when none does. Without the person's
   word the price list's counts, and what isn't known counts as no (§27, `browser_look`).
@@ -3669,7 +3730,7 @@ answers in Direct chats, works in rooms, takes job steps and leads jobs (RT.R3).
 **Approvals.** A tool that needs a person's word is an `Approval` (§6) with origin `score-agent`: same routes, same events. It
 always has `sandbox`, `grant` and `expiresAt`, as they were when it asked, and offers `once`, `session` and `deny`. `command` is the whole call: one that can't be shown
 completely never becomes an approval. One that ended without an answer has `closedReason`: `stopped` (the agent was), `restarted`
-(Score was), `settings_changed`, `rule_never` (the main agent’s rule for it is Never by now, §31: a yes on its way then counts for nothing,
+(Score was), `settings_changed`, `call_ended` (the connector's call it was about ended first), `rule_never` (the main agent’s rule for it is Never by now, §31: a yes on its way then counts for nothing,
 and `delivery` is `not_pending`), `run_ended` (the turn ended in another way), `expired` or `cancelled` (an error in Score). It is
 absent while the approval waits, once it was answered, and for every other origin. `sandbox.folder` is null for an agent without a folder.
 
@@ -3678,6 +3739,29 @@ the agent described it; not Score's words) and `hides` (something that looks lik
 runs). It runs on this computer as the person, outside any sandbox; `sandbox` is `{ kind: 'local', network: true, folder }`. Changing the agent's
 level or folder closes it (`settings_changed`) and ends its grants. A grant also ends with its job, when messages of its chat are undone, and
 after 12 hours at the latest. Where the command may run files that the agent can change, `choices` has no `session` and `grant` is null.
+
+**A connector asks** (RT.R3-31, decision 228; `packages/contract/src/approval-lists.ts`). The approval of a connector's tool has `list`:
+`{ asks; server; tool; calls; fields; next; serverAsksToo; remember }`. `asks: 'score'`: Score's own question about the calls that the agent made
+together; `asks: 'server'`: the question of the connector's server, about calls it already got. Each of `calls` has its number `n`,
+`names` (`{ what; who; when }[]`: what a person recognises each thing by, in words of the server that this run read before, untrusted; draw each
+part in a place of its own), `args` (`{ name; value }[]`: every argument that `names` doesn't stand for), `shown` (the whole call), `said` (the server's question, plain text, untrusted; null: none yet), `listed` (false: it came under "the next ones"),
+`ticked`, `state` (`waiting`, `running`, `done`, `refused` by the server, `failed`, `unknown`, `left_out`) and `note` (why not). It goes on
+changing after the decision, with `approval.updated`.
+- A yes needs `ticked`, the `n` of what may be done (a list of one may leave it out only where its call has no `names`; else `400 validation_error`: draw the names, then send it); the others are `left_out` and never sent. A no is for all.
+  Only calls that still wait can be ticked. `session` needs every tick (`400 validation_error`).
+- `next: true` with `once` only where `list.next` is a number: up to that many more calls of the same tool in this run that differ only in the one
+  thing they are about.
+- `asks: 'server'`: `choices` are `once` and `deny`, `grant` is null, and a yes needs `answer`, which must fit `fields` exactly (`choice`,
+  `yes_no`, `text`, `number`; an option with `always` covers what comes later and is kept at the server). `once` here means "send this answer".
+- `list.remember` is `{ open }` where this question can be answered for good, and else null; `open` names the places that may differ next time
+  (`what`, `who`, `when`, with a number from the second thing on), never an argument. A yes with `remember: true` and `password` (the security
+  password) keeps it: only with the one-time answer (`ALLOW_ONCE`), else `400`; `403 forbidden` from a phone. From then on a `once` or `session` on Score's own card
+  answers the same question, letter for letter, for the calls ticked there.
+- `McpServer.answered` lists them: `{ id; tool; words; answer; at }[]`, `words` as lines of text and `{ open }` places, untrusted.
+  `DELETE /api/mcp-servers/:id/answered/:question` (paired browser) removes one and answers with the `McpServer`; `404` when it is gone. They also end
+  with a changed tool, address, token or sign-in, and are in no export.
+- When the calls end before an answer, the card is closed with `call_ended`, and the run goes on.
+- What can't be shown as at most five such fields, asks for a password, key, token or code, or wants a page opened is declined without a card.
 
 **Where tools run**
 
@@ -4248,9 +4332,10 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
   to other agents, oldest first, the newest 50. The message and its answer stand in that agent's own direct chat; a deleted one isn't here.
 - **A message from Home** is `POST /api/rooms/:roomId/messages` with `home: true`, to the main agent's direct chat or to another agent's. It is
   `400 bad_request` in a room of several. Only the agent of that chat answers it, whoever else its words name.
-- **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId? }` in place of `tasks.create`, only in this chat
+- **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId?, startAt?, dependsOn?, startRule? }` in place of `tasks.create`, only in this chat
   and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
   agent, or in an open room for its lead or a named member. At most 10 for one message, and 20 an hour as for every agent. No MCP client has the tool.
+  A time or other tasks (decision 229) only hold it longer: what waits for the person still does, and it waits only for tasks the agent may know.
 - **What it may do by itself** (schemas in `action-rules.ts`). `ActionKind`: `read`, `draft`, `give`, `meeting`, `send`, `publish`, `delete`, `buy`.
   `ActionRule`: `do`, `ask`, `never`. Until the person says something else: `do` for the first three, `never` for `buy`, `ask` for the others. The
   rules belong to the agent, count wherever it works while it is the main agent, and go with it when it is removed.
@@ -4298,12 +4383,13 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 ## 32. Telegram (RT.U5-2; schemas in `packages/contract/src/telegram.ts`)
 
 One bot of the person's own. Score asks Telegram for its messages; there is no public address and no webhook. Every route needs a paired
-browser, also the reading one, and there is no tool, hook, app question or MCP call for any of them.
+browser, also the reading one, and there is no tool, hook, app question or MCP call for any of them. The one thing an agent can do
+is `person.tell`, below.
 
 | Route | Needs | Body | Response |
 |---|---|---|---|
 | `GET /api/settings/telegram` | paired browser | | `TelegramSetting` |
-| `PUT /api/settings/telegram` | paired browser, Idempotency-Key | `PutTelegramRequest` `{ roomId?, send? }` | `TelegramSetting`; `404` for a chat that takes no message; `409 conflict` without a bot |
+| `PUT /api/settings/telegram` | paired browser, Idempotency-Key | `PutTelegramRequest` `{ roomId?, send?, agentsWrite?, writer?: { agentId, may } }` | `TelegramSetting`; `404` for a chat that takes no message or an agent that is gone; `409 conflict` without a bot |
 | `PUT /api/settings/telegram/key` | paired browser, Idempotency-Key, security password | `PutModelKeyRequest` (§23): the bot's token | `TelegramSetting`; refusals as for a provider's key (§23); `400 bad_request` for what isn't a bot's token, `422 refused` when Telegram says so, `503 unreached` |
 | `DELETE /api/settings/telegram` | paired browser, Idempotency-Key, security password | `{ password }` | `TelegramSetting`: token, link and everything queued are gone |
 | `POST /api/settings/telegram/again` | paired browser, Idempotency-Key | | `TelegramSetting`: Score tries again after it stopped |
@@ -4314,7 +4400,7 @@ browser, also the reading one, and there is no tool, hook, app question or MCP c
 | `PUT /api/settings/telegram/approvals` | paired browser, Idempotency-Key; the security password to turn it on | `{ on: true, password }` or `{ on: false }` | `TelegramSetting`; `409 conflict` while nobody is linked |
 | `GET`, `POST /api/fake/telegram` | paired browser, fake mode only | what the made-up person does | what the bot sent |
 
-- `TelegramSetting` `{ bot, last4, keyLost, trouble, person, asks, codeUntil, bareStart, roomId, goesTo, chats, send, approvals, strangers, queued }`. The
+- `TelegramSetting` `{ bot, last4, keyLost, trouble, person, asks, codeUntil, bareStart, roomId, goesTo, chats, send, approvals, agentsWrite, writers, strangers, queued }`. The
   token itself is never in an answer. `trouble`: `webhook` (another program gets the bot's messages; Score leaves it alone), `refused` and
   `blocked` stop Score until `again`; with `unreached` it goes on trying. `asks`: who sent the code; nothing of theirs is read before the yes.
   `bareStart`: while a code counts, somebody pressed Start without the link; the bot stays silent and the card says what to do.
@@ -4328,6 +4414,19 @@ browser, also the reading one, and there is no tool, hook, app question or MCP c
   what doesn't fit whole into one message, needs the security password, or isn't shown whole on the card for any reason (`[redacted]`, letters
   without a look, a text that was cut); and a command unless Score reads it to its end and every program in it is a plain name that takes no
   other rights and starts no others unseen, and its text says what runs: not a file it wrote or fetched itself, a pipe, a variable or encoded text. Then a line says that something waits.
+- `person.tell` (decision 231; schema in `apps/server/src/mcp/handlers/tell.ts`): `{ text ≤ 8 KiB; files? ≤ 3 paths }` → `{ state, next }`, `state`
+  as in `toTelegram`; no other field is taken. It goes to the linked person, at most 1500 characters of it, and stands in the chat as a message
+  of the agent with `toTelegram`. Refusals: `409 not_linked`, `403 switched_off` (the switch, or not on the list), `403 not_asked` (no
+  words the person typed in this work ask for Telegram; never for the main agent), `403 said_no` (they typed that they don't want it there; for
+  every agent, until they ask again in that work), `409 no_turn`, `409 conflict` (a program that works in several chats), `409 paused`,
+  `429 rate_limited` (10 an hour, 30 a day, all agents), `400 bad_request` (a file it didn't make in this work, or whose
+  path looks like it holds a key: that path is stored nowhere). Deleting the message, or its chat, ends what waits.
+- What counts as typed is noted when a message, task, change request or repeating job is stored, with `given`, text that stood there before
+  and quoted lines left out. A pressed suggestion, an app's job, Hermes' copies and rows from before migration 0156 have no note: not asked.
+- A reply there to a message Score no longer knows (30 days for the bot's, 14 for the person's own) goes to the usual chat with `lostReply`,
+  and a line in Telegram names that chat.
+- `agentsWrite`: the switch, on by default. `writers`: every agent with `{ agentId, name, may }`; the main agent may unless the person says no.
+  Turning either off ends what waits. An answer in Telegram to such a message goes to the agent that wrote it, in that chat.
 - Turned off (`{ on: false }`), no question leaves any more: one that waits to be sent becomes the plain line, and those that stand there are
   written over, as far as Telegram lets that happen.
 
@@ -4356,5 +4455,7 @@ question or MCP call has any of them, and no linked phone.
 - The page has to go on reading while the code is shown: 20 seconds without a `GET` end it.
 - `LinkedPhone` `{ id, name, linkedAt, lastSeenAt, lastPlace, here, approves }`. `lastPlace` is `home` or `outside`; no address is kept.
 - What a phone does goes through the functions of the routes above: a message as `POST /api/rooms/:id/messages`, an approval as `POST /api/approvals/:id` with `once`
-  or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions.
+  or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions, "Add" as `POST /api/rooms/:roomId/messages/:messageId/add`.
+- An approval with `list` needs `ticked` from a phone too, and never takes `remember`, `next` or a password there. A server's question gets its yes for this once
+  as `answer`, and only where `remember` is null; any other is refused with `403 only_in_score`.
 - `restart` of a task takes words from now on in the same way as `request_changes`: its agent is told them.

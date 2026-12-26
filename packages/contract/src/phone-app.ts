@@ -3,6 +3,7 @@ import { AgentStyleSchema, AgentIdSchema } from './types.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { AgentQuestionAnswerSchema } from './questions.ts'
 import { PhoneSettingsSchema } from './devices.ts'
+import { TaskStartSchema, TaskWhenSchema } from './task-start.ts'
 
 // The API of the app (decision 232, docs/APP-API.md). Small and its own, so that Score's pages can change without breaking a
 // phone. Every shape here is a promise to installed apps: add fields, never take one away or change what it means.
@@ -96,8 +97,14 @@ export const AppPartSchema = z.discriminatedUnion('kind', [
   }),
   /** It waits, or waited, for the person: see `GET /waiting`. */
   z.object({ kind: z.literal('approval'), id }),
-  /** Something that only Score's pages show. */
-  z.object({ kind: z.literal('other'), text: z.string() }),
+  /**
+   * Something that only Score's pages show. `add`: it says that this agent isn't in the room; while it is `open` the person can
+   * add it with `POST …/add` (decision 233).
+   */
+  z.object({
+    ...{ kind: z.literal('other'), text: z.string() },
+    add: z.object({ agentId: AgentIdSchema, state: z.enum(['open', 'added']) }).optional(),
+  }),
 ])
 export type AppPart = z.infer<typeof AppPartSchema>
 export const AppMessageSchema = z.object({
@@ -152,6 +159,37 @@ export const AppSentSchema = z.object({
 })
 export type AppSent = z.infer<typeof AppSentSchema>
 export const AppReadRequestSchema = z.object({ messageId: id }).strict()
+export const AppAddRequestSchema = z.object({ agentId: AgentIdSchema }).strict()
+
+/** The calls of a connector's card, each to be drawn whole (decision 228). Every word of it can be somebody else's. */
+export const AppCallsSchema = z.object({
+  /** Whose question it is: Score's own, or the connector's server's. */
+  asks: z.enum(['score', 'server']),
+  server: z.string(),
+  tool: z.string(),
+  calls: z
+    .array(
+      z.object({
+        n: z.int().positive(),
+        /** It can be ticked; false: it was cut off meanwhile. */
+        open: z.boolean(),
+        /** What the person recognises each thing by: a mail's subject, its sender, its date. */
+        names: z.array(
+          z.object({ what: z.string(), who: z.string().nullable(), when: z.string().nullable() }),
+        ),
+        /** Every argument that `names` doesn't stand for. */
+        args: z.array(z.object({ name: z.string(), value: z.string() })),
+        /** The whole of what goes out. */
+        shown: z.string(),
+        /** What the server asks about it, word for word; null: nothing. */
+        said: z.string().nullable(),
+      }),
+    )
+    .min(1),
+  /** Of a server's question: the one answer that a phone can give, a yes for this once. Null: Score asks, or it has none. */
+  yes: z.object({ question: z.string(), answer: z.string(), sends: z.string() }).nullable(),
+})
+export type AppCalls = z.infer<typeof AppCallsSchema>
 
 /** Everything that is signed when the person approves. The app shows all of it, and signs exactly what it showed. */
 export const AppApprovalSchema = z.object({
@@ -166,6 +204,8 @@ export const AppApprovalSchema = z.object({
   command: z.string(),
   /** Under it, in this order. */
   lines: z.array(z.string()),
+  /** A card of a connector's calls: drawn in place of `command`, which is empty then, and ticked one by one. */
+  list: AppCallsSchema.optional(),
   /** SHA-256 of the canonical bytes of the card (docs/APP-API.md). */
   digest: z.string().regex(/^[a-f0-9]{64}$/),
   /** Why Approve isn't offered on the phone; null: it is. "Refuse" always is. */
@@ -207,6 +247,13 @@ export const AppDecideRequestSchema = z.discriminatedUnion('choice', [
     .object({
       choice: z.literal('approve'),
       digest: AppApprovalSchema.shape.digest,
+      /** Of a card with a `list`, which takes no yes without it: the `n` of what may be done, from the smallest up. It is signed too. */
+      ticked: z
+        .array(z.int().positive())
+        .min(1)
+        .max(64)
+        .refine((all) => all.every((n, at) => at === 0 || n > all[at - 1]!))
+        .optional(),
       /** ECDSA P-256 with SHA-256, as DER in base64url, by the key that needs the fingerprint. */
       signature: z.string().regex(/^[A-Za-z0-9_-]{80,100}$/),
     })
@@ -227,6 +274,8 @@ export const AppTaskSchema = z.object({
   chatId: id.nullable(),
   /** One short line: "Starts after T-3", "Blocked". */
   note: z.string().nullable(),
+  /** Of one that hasn't begun: what it waits for, a time too (decision 229). The app says it in the phone's own time. */
+  start: TaskStartSchema.optional(),
   changedAt: at,
 })
 export type AppTask = z.infer<typeof AppTaskSchema>
@@ -263,11 +312,18 @@ export const AppNewTaskRequestSchema = z
       .optional(),
     agentId: AgentIdSchema.max(64).optional(),
     /** `now`: it goes straight to work; `later`: the person starts it. */
-    start: z.enum(['now', 'later']),
+    start: z.enum(['now', 'later']).optional(),
     /** The tasks it waits for. */
     after: z.array(id).max(20).optional(),
+    /** In place of `start` and `after`, as on Score's page: now, at a time, after others, or when the person starts it. */
+    when: TaskWhenSchema.optional(),
   })
   .strict()
+  .refine(
+    ({ start, after, when }) =>
+      when === undefined ? start !== undefined : start === undefined && after === undefined,
+    'Say once when it starts.',
+  )
 export type AppNewTaskRequest = z.infer<typeof AppNewTaskRequestSchema>
 export const AppChangeRequestSchema = z
   .object({
@@ -307,7 +363,8 @@ export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.str
 export const AppNoticeSchema = z.object({
   /** The same notice has the same id, also after a resume. */
   id,
-  kind: z.enum(['waits', 'done', 'message']),
+  /** `told`: an agent wrote to the person because they asked for it (decision 231). It has no switch of its own. */
+  kind: z.enum(['waits', 'done', 'message', 'told']),
   title: z.string(),
   /** Null: the person hides details. */
   text: z.string().nullable(),

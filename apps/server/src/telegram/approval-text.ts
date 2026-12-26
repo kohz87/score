@@ -3,6 +3,8 @@ import {
   approvalKind,
   approvalReasons,
   canApprove,
+  listFacts,
+  otherReasons,
   placeLine,
   programFacts,
   type Approval,
@@ -32,8 +34,12 @@ const WAITS_MAX = 80
  */
 const OTHER =
   /^(?:(?:Read|Write|Change) a file|Search the (?:files|web)|Open a web page|Use a tool of an outside server|Use one of Score's tools)$/
-const isCommand = ({ title, sandbox }: Approval) =>
-  !OTHER.test(title) && sandbox?.kind !== 'desk' && sandbox?.kind !== 'shared-desk'
+const isCommand = ({ title, sandbox, list }: Approval) =>
+  !OTHER.test(title) &&
+  // A connector's tool, whatever its card calls it.
+  list === undefined &&
+  sandbox?.kind !== 'desk' &&
+  sandbox?.kind !== 'shared-desk'
 
 /** What Telegram would make a link of: addresses, @names, /words, #words, numbers of telephones. */
 const LINKISH = /[/@#$]|\S[.:]\S|\d[\d\s()-]{5,}\d/
@@ -53,6 +59,12 @@ export function answeredOnPhone(approval: Approval): string[] | null {
   const { command, program, choices, title } = approval
   if (approval.origin !== 'score-agent' || !canApprove(approval)) return null
   if (!choices.includes('once') || !choices.includes('deny')) return null
+  // Several calls are ticked one by one, and a server's question has choices of its own (RT.R3-31). Names, such as a subject and
+  // a sender, are words of others that this message doesn't show; without them a press may not answer (decision 228).
+  if (approval.list) {
+    const { asks, calls } = approval.list
+    if (asks === 'server' || calls.length > 1 || calls[0]!.names.length > 0) return null
+  }
   if (program?.hides || title.length >= TITLE_MAX) return null
   if ((program?.words?.length ?? 0) >= WORDS_MAX) return null
   // The text of a coding program is kept whole elsewhere.
@@ -64,6 +76,23 @@ export function answeredOnPhone(approval: Approval): string[] | null {
     ...programFacts(approval),
     ...(reasons.length > 1 ? reasons.map((reason) => `• ${reason}`) : reasons),
     placeLine(approval)!,
+  ]
+}
+/**
+ * The same for a connector's card in Score's app, which draws every call with its names and says in its yes which ones it showed
+ * (decision 228): what stands under them. Null: something was cut on the way here, or nobody knows where it goes.
+ */
+export function callsOnPhone(approval: Approval): string[] | null {
+  const { list, choices, title, description } = approval
+  if (!list || approval.origin !== 'score-agent' || !canApprove(approval)) return null
+  if (!choices.includes('once') || !choices.includes('deny') || title.length >= TITLE_MAX)
+    return null
+  if (Buffer.byteLength(description) >= ROW_MAX_BYTES) return null
+  if (list.calls.some(({ shown }) => namesRights(shown))) return null
+  const reasons = otherReasons(approvalReasons(approval))
+  return [
+    ...(reasons.length > 1 ? reasons.map((reason) => `• ${reason}`) : reasons),
+    listFacts(list, null),
   ]
 }
 /** Every sign has a look of its own, and nothing was taken out. */

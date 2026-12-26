@@ -1,7 +1,7 @@
 import type { StreamEvent } from '@score/contract'
 import { expect, test } from 'vitest'
 import { createScenario, scenarioDuration } from '../../src/hermes/fake/scenario.ts'
-import { schedulerStart } from './fake-scheduler.ts'
+import { schedulerStart } from '../helpers/fake-scheduler.ts'
 import {
   eventsFor,
   installFakeHooks,

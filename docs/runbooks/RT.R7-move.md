@@ -2,7 +2,7 @@
 
 For the owner and the lead, together. The lead types nothing into `~/.hermes` without a yes to that line. `<id>` is the name of the
 agent's profile in Hermes, `<job>` the id of a job there; the page "Move to Score" shows both filled in, with a button that copies them.
-A test compares the Hermes commands here with the ones Score shows (`apps/server/test/hermes-copy/runbook.test.ts`).
+A test compares the Hermes commands here with the ones Score shows (`apps/server/test/hermes/copy/runbook.test.ts`).
 
 Score writes nothing to Hermes. Whatever has to change there is a command in this file, and each has one that undoes it.
 

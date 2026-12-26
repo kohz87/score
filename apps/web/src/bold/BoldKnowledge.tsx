@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { useStreamQuery } from '../data/query-client.ts'
-import { loadDraft, saveDraft } from '../routes/chat/composer-model.ts'
+import { loadDraft, saveGivenDraft } from '../routes/chat/composer-model.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { teamRoomQuery } from './room/room-queries.ts'
 import { isNotePath } from '../routes/knowledge/knowledge-files.ts'
@@ -37,9 +37,10 @@ export function BoldKnowledgePage() {
           : `Please read the Knowledge file ${path}.`
         // A draft already in the composer stays; the sentence goes on a new line after it.
         const draft = loadDraft(teamRoom.id)
-        saveDraft(
+        saveGivenDraft(
           teamRoom.id,
           draft.trim() === '' ? `${sentence} ` : `${draft.trimEnd()}\n${sentence} `,
+          sentence,
         )
         void navigate('/b')
       }

@@ -1,17 +1,43 @@
-import { isCodingRuntime, runtimeOfAgent } from '../engines/engine-of.ts'
+import { programEfforts, programOf } from '../engines/program.ts'
 import type { DatabaseSync } from 'node:sqlite'
-import { CODING_EFFORTS, CHAT_EFFORT_LEVELS } from '@score/contract'
+import { CHAT_EFFORT_LEVELS } from '@score/contract'
 import { z } from 'zod'
 import type { DomainEventDraft } from '../hub/ingest.ts'
+import { effortsOf } from '../runtimes/score/providers/efforts.ts'
+import { providerRef } from './model-provider-ref.ts'
+import { getScoreAgent } from './score-agents/store.ts'
 
 // An agent's effort in one chat (decision 178). It wins over the agent's own setting in that chat and nowhere else.
 
+const ChosenSchema = z.object({ model: z.string(), provider: z.string().nullable() })
 const RowSchema = z.object({ room_id: z.string(), agent_id: z.string(), effort: z.string() })
 
-/** A Hermes agent: what Hermes takes and Score offers. A coding agent: what its CLI takes. */
-export function effortLevelsOf(sqlite: DatabaseSync, agentId: string): readonly string[] {
-  const runtime = runtimeOfAgent(sqlite, agentId)
-  return isCodingRuntime(runtime) ? (CODING_EFFORTS[runtime] ?? []) : CHAT_EFFORT_LEVELS
+/**
+ * What the agent's model takes: `asked`, else in this chat, where `roomId` is given and the chat has a model of its own for
+ * it. Empty when the model has no effort. A Hermes agent: what Hermes takes and Score offers.
+ */
+export function effortLevelsOf(
+  sqlite: DatabaseSync,
+  agentId: string,
+  roomId?: string,
+  asked?: z.infer<typeof ChosenSchema>,
+): readonly string[] {
+  const chosen =
+    asked || roomId === undefined
+      ? asked
+      : ChosenSchema.optional().parse(
+          sqlite
+            .prepare('SELECT model, provider FROM chat_models WHERE room_id = ? AND agent_id = ?')
+            .get(roomId, agentId),
+        )
+  const program = programOf(sqlite, agentId)
+  if (program) return programEfforts(program.runtime, chosen?.model ?? program.model)
+  const own = getScoreAgent(sqlite, agentId)?.model
+  if (!own) return CHAT_EFFORT_LEVELS
+  const provider = providerRef(sqlite, chosen?.provider ?? own.providerId)
+  if (!provider) return CHAT_EFFORT_LEVELS
+  const taken = effortsOf(provider.kind, chosen?.model ?? own.model)
+  return CHAT_EFFORT_LEVELS.filter((level) => taken.includes(level))
 }
 
 export function isMember(sqlite: DatabaseSync, roomId: string, agentId: string): boolean {
@@ -118,12 +144,20 @@ export function effortForTurn(
       .run(turn.roomId, turn.agentId)
     return { effort: null, drafts: [changed(turn.roomId, turn.agentId, null, 'member')] }
   }
-  if (!effortLevelsOf(sqlite, turn.agentId).includes(row.effort)) {
+  if (!effortLevelsOf(sqlite, turn.agentId, turn.roomId).includes(row.effort)) {
     sqlite
       .prepare('DELETE FROM chat_efforts WHERE room_id = ? AND agent_id = ?')
       .run(turn.roomId, turn.agentId)
     return { effort: null, drafts: [changed(turn.roomId, turn.agentId, null, 'model')] }
   }
+  // This one message may ask for another model (`/model`): what that one doesn't take is not sent, and not said of the reply.
+  const asked = ChosenSchema.optional().parse(
+    sqlite
+      .prepare('SELECT model, provider FROM message_runs WHERE turn_id = ? AND model IS NOT NULL')
+      .get(turn.turnId),
+  )
+  if (asked && !effortLevelsOf(sqlite, turn.agentId, turn.roomId, asked).includes(row.effort))
+    return { effort: null, drafts: [] }
   sqlite
     .prepare('UPDATE message_runs SET effort = ? WHERE turn_id = ?')
     .run(row.effort, turn.turnId)

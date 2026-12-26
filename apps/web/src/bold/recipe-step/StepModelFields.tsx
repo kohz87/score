@@ -1,4 +1,5 @@
 import type { AgentSummary } from '@score/contract'
+import { hasEffort } from '../efforts/effort-model.ts'
 import { useAgentEfforts } from '../efforts/effort-queries.ts'
 import { useModelChoices } from '../models/use-model-choices.ts'
 import type { AgentNode, Commit } from '../../routes/workflows/node-inspector-types.ts'
@@ -23,7 +24,8 @@ export function StepModelFields({
 }) {
   const agent = agents.find((item) => item.id === node.agentId)
   const choices = useModelChoices(agent, '')
-  const levels = useAgentEfforts(agent?.id ?? null).data?.levels ?? []
+  const efforts = useAgentEfforts(agent?.id ?? null).data
+  const levels = efforts?.levels ?? []
   const current = pinValue(node.model)
   const listed = [...choices.aliases, ...choices.models].some(
     (choice) => pinValue({ model: choice.value, provider: choice.provider ?? null }) === current,
@@ -62,29 +64,31 @@ export function StepModelFields({
           {group(choices.coding ? choices.programGroup : 'Models it can use', choices.models)}
         </select>
       </label>
-      <label className="orch-field">
-        <span>Effort</span>
-        <select
-          value={node.effort ?? ''}
-          disabled={!agent}
-          onChange={(event) =>
-            commit(
-              setStepPin(draft, node.id, { effort: event.target.value || undefined }),
-              `effort:${node.id}`,
-            )
-          }
-        >
-          <option value="">Its own</option>
-          {node.effort && !levels.includes(node.effort) && (
-            <option value={node.effort}>{node.effort}</option>
-          )}
-          {levels.map((level) => (
-            <option key={level} value={level}>
-              {level}
-            </option>
-          ))}
-        </select>
-      </label>
+      {(node.model || hasEffort(efforts, node.effort)) && (
+        <label className="orch-field">
+          <span>Effort</span>
+          <select
+            value={node.effort ?? ''}
+            disabled={!agent}
+            onChange={(event) =>
+              commit(
+                setStepPin(draft, node.id, { effort: event.target.value || undefined }),
+                `effort:${node.id}`,
+              )
+            }
+          >
+            <option value="">Its own</option>
+            {node.effort && !levels.includes(node.effort) && (
+              <option value={node.effort}>{node.effort}</option>
+            )}
+            {levels.map((level) => (
+              <option key={level} value={level}>
+                {level}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
     </div>
   )
 }

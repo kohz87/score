@@ -157,6 +157,7 @@ export function buildApp({
       db,
       ingest,
       outbox: approvalsOutbox,
+      security: () => securityPassword,
       disabled: () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
       ...(clock ? { clock } : {}),
     })

@@ -1,6 +1,7 @@
 package app.score.companion
 
 import app.score.companion.core.api.Question
+import app.score.companion.core.net.Attempt
 import app.score.companion.model.At
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
@@ -111,6 +112,21 @@ class LiveTest : MadeUpLive() {
         repeat(3) { model.talking!!.seen("c", "m1") }
         runCurrent()
         assertEquals(1, asked.count { it.second.endsWith("/read") })
+        model.leftScreen()
+    }
+
+    @Test
+    fun `an agent is added once, however fast the finger is, and what went wrong is said`() = test {
+        val model = start()
+        repeat(3) { model.talking!!.add("c", "m1", "designer") }
+        val asks = asksOf(10_000)
+        assertEquals(1, asks.count { it == "POST /chats/c/messages/m1/add" })
+        assertTrue("$asks", "GET /chats/c/messages" in asks)
+        says = { ask -> if (ask.path.endsWith("/add")) Attempt.Answer(409, true, """{"error":{"code":"conflict","message":"Nobody can be added to this chat."}}""") else null }
+        model.talking!!.add("c", "m1", "designer")
+        asksOf(1_000)
+        assertEquals("Nobody can be added to this chat.", model.inside.value.notice)
+        assertTrue(model.inside.value.adding.isEmpty())
         model.leftScreen()
     }
 }

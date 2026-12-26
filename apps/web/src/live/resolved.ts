@@ -35,6 +35,7 @@ const CLOSED: Record<Exclude<ApprovalClosedReason, 'expired'>, string> = {
   rule_never: 'Your rule for this is “Never” now, so it wasn’t done.',
   run_ended: 'The agent’s turn ended before you answered, so nothing was run.',
   cancelled: 'Something went wrong in Score, so this was closed and nothing was run.',
+  call_ended: 'The connector’s call ended before you answered, so no answer was sent.',
 }
 
 /** The end of a Score agent's question. Without a reason from the server, every cause there is stands here. */

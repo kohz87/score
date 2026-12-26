@@ -84,6 +84,18 @@ const WALKS: Record<Changing, Walk> = {
     },
     trace: ({ score, chatId }) => rowsOf(score, 'SELECT * FROM rooms WHERE id = ?', chatId),
   },
+  'POST /chats/:chatId/messages/:messageId/add': {
+    async prepare({ score, phone }) {
+      const room = await score.api<{ id: string }>('POST', '/api/rooms', { name: 'walk', members: ['lead', 'builder'] }) // prettier-ignore
+      const file = await phone.good('POST', '/files?name=walk-add.txt', Buffer.from('For the walk'))
+      const { id } = await phone.good('POST', `/chats/${room.id}/messages`, { key: randomUUID(), text: 'Come @designer', files: [file.id] }) // prettier-ignore
+      return { path: `/chats/${room.id}/messages/${id}/add`, body: { agentId: 'designer' } }
+    },
+    trace: ({ score }, { path }) => [
+      rowsOf(score, 'SELECT members FROM rooms WHERE id = ?', idIn(path, 2)),
+      count(score, "message_runs WHERE room_id = ? AND agent_id = 'designer'", idIn(path, 2)),
+    ],
+  },
   'POST /waiting/approvals/:approvalId': {
     goesOn: true,
     async prepare({ score, phone, chatId, worker }) {

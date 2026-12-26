@@ -52,7 +52,7 @@ test('edit a coding agent’s personality, then the fake CLI reports that it rec
     await expect(page.getByText('Lead builder').first()).toBeVisible()
 
     // A turn: the fake CLI echoes the block it was handed.
-    const room = await openRoom(page, 'persona')
+    const room = await openRoom(page, 'persona', id)
     await say(room, `@${id} [fixture:echo] who are you`)
     const reply = from(room, id).filter({ hasText: 'Received instructions:' })
     await expect(reply).toBeVisible({ timeout: 30_000 })

@@ -1,5 +1,6 @@
-import type { AgentSummary, Approval } from '@score/contract'
+import { listFacts, type AgentSummary, type Approval } from '@score/contract'
 import { useEffect, useRef } from 'react'
+import { NameWords } from '../../routes/chat/ListedCall.tsx'
 import { approvalReasons, placeLine, programFacts } from '../../routes/chat/score-approval-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 
@@ -32,6 +33,9 @@ export function AllowAll({
       >
         {requests.map((approval) => (
           <li key={approval.id}>
+            {approval.list?.calls.map((call) => (
+              <NameWords key={call.n} call={call} />
+            ))}
             <code>{approval.command}</code>
             {programFacts(approval).map((fact) => (
               <span key={fact}>{fact}</span>
@@ -39,7 +43,7 @@ export function AllowAll({
             {approvalReasons(approval).map((reason, index) => (
               <span key={index}>{reason}</span>
             ))}
-            <span>{placeLine(approval)}</span>
+            <span>{approval.list ? listFacts(approval.list, null) : placeLine(approval)}</span>
           </li>
         ))}
       </ol>

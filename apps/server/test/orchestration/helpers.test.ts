@@ -2,7 +2,7 @@
 import type { OrchReceipt } from '@score/contract'
 import { afterEach, expect, test } from 'vitest'
 import { readChoice } from '../../src/domain/orchestration/helpers.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 let h: Harness
@@ -25,11 +25,10 @@ let splitMode = false
 const reply = (req: { agentId: string; input: string }) => {
   if (req.input.includes('You are a voting helper')) {
     // Split: the two helpers disagree (the answers alternate between them).
-    return { text: splitMode && req.agentId === 'designer' ? '1' : '2', tools: [] }
+    return splitMode && req.agentId === 'designer' ? '1' : '2'
   }
-  if (req.input.includes('You are a scan helper'))
-    return { text: 'Stack: TypeScript, pnpm.', tools: [] }
-  return { text: 'The step is done.', tools: [] }
+  if (req.input.includes('You are a scan helper')) return 'Stack: TypeScript, pnpm.'
+  return 'The step is done.'
 }
 const steps = (id: string) => h.orch.snapshot(id).orchestration.stepsList
 

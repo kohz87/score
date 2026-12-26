@@ -57,7 +57,8 @@ export type WorkLook = { mark: 'busy' | 'done' | 'stopped' | 'waiting'; word: st
  * main agent gave out has no other way to stand there, since else it starts by itself.
  */
 export const startsByPerson = (task: TaskSummary): boolean =>
-  task.hermesStatus === 'todo' && task.badge?.kind !== 'starts_after'
+  task.hermesStatus === 'todo' &&
+  (task.start ? !task.start.wanted : task.badge?.kind !== 'starts_after')
 
 /** What a card says about the work it stands for, in the words of the Tasks page. */
 export function workLook(task: TaskSummary): WorkLook {

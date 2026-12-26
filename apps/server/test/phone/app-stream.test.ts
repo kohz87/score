@@ -1,12 +1,5 @@
-import {
-  APP_ROOT,
-  AppChatsSchema,
-  AppNoticeSchema,
-  FIRST_PHONE_SETTINGS,
-  type AppNotice,
-} from '@score/contract'
+import { AppChatsSchema, FIRST_PHONE_SETTINGS } from '@score/contract'
 import { randomUUID } from 'node:crypto'
-import { request } from 'node:http'
 import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
 import { isQuiet } from '../../src/phone/api/quiet.ts'
@@ -14,54 +7,14 @@ import { addAgent, rowsOf, say, stop, start, until, type Joined } from '../score
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 import type { MadeUpPhone } from './made-up-phone.ts'
+import { atEnd, endStreams, listen, notices, type Frame } from './stream-helpers.ts'
 
-const ends: (() => void)[] = []
-afterEach(() => ends.splice(0).forEach((end) => end()))
+afterEach(endStreams)
 
-interface Frame {
-  id: number | null
-  event: string
-  data: any // eslint-disable-line @typescript-eslint/no-explicit-any -- of every event
-}
-/** Listens as the app does: `last` is the number it keeps, and it goes on from there. */
-async function listen(phone: MadeUpPhone, query = '') {
-  const frames: Frame[] = []
-  const at = { last: null as number | null, over: false }
-  const socket = await phone.connect(phone.door!.port, phone.door!.key)
-  const asked = request({
-    ...{ createConnection: () => socket, path: `${APP_ROOT}/stream${query}`, host: 'score' },
-    headers: { 'x-score-app': '1' },
-  })
-  asked.on('error', () => (at.over = true))
-  asked.on('response', (response) => {
-    let text = ''
-    response.setEncoding('utf8')
-    response.on('data', (part: string) => {
-      text += part
-      for (let end; (end = text.indexOf('\n\n')) >= 0; text = text.slice(end + 2)) {
-        const lines = text.slice(0, end).split('\n')
-        const field = (name: string) => lines.find((line) => line.startsWith(`${name}: `))?.slice(name.length + 2) // prettier-ignore
-        const id = field('id') === undefined ? null : Number(field('id'))
-        if (id !== null) at.last = id
-        const data = field('data')
-        if (data !== undefined) frames.push({ id, event: field('event')!, data: JSON.parse(data) })
-      }
-    })
-    response.on('close', () => (at.over = true))
-  })
-  asked.end()
-  const end = () => void socket.destroy()
-  ends.push(end)
-  await until(() => frames.length > 0)
-  const { epoch, seq } = frames[0]!.data as { epoch: string; seq: number }
-  return { frames, at, end, epoch, seq }
-}
-const notices = (frames: Frame[]): AppNotice[] =>
-  frames.flatMap(({ event, data }) => (event === 'notice' ? [AppNoticeSchema.parse(data)] : []))
 async function linked(joined?: Joined) {
   const { score } = await withDoor(joined)
   const phone = await linkPhone(score)
-  ends.push(() => phone.leave())
+  atEnd(() => phone.leave())
   return { score, phone }
 }
 // The made-up team of fake mode goes about its own work meanwhile, and on a busy computer in the middle of a test. Its tasks are

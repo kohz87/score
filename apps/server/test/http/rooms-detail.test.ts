@@ -13,6 +13,7 @@ let dir: RoomsTestState['dir']
 let db: RoomsTestState['db']
 let ingest: RoomsTestState['ingest']
 let port: RoomsTestState['port']
+let engine: RoomsTestState['engine']
 let scheduler: RoomsTestState['scheduler']
 let app: RoomsTestState['app']
 let headers: RoomsTestState['headers']
@@ -40,6 +41,12 @@ const testState: RoomsTestState = {
   },
   set port(value) {
     port = value
+  },
+  get engine() {
+    return engine
+  },
+  set engine(value) {
+    engine = value
   },
   get scheduler() {
     return scheduler

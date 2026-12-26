@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { lateBefore } from './score-tasks/start.ts'
 import { MessageRunSchema, type MessageRun } from './message-runs.ts'
 import { FROM_TRIGGER_SQL } from './work/holds-line.ts'
 
@@ -15,8 +16,11 @@ const lineOf = (turn: string) => `EXISTS (SELECT 1 FROM jobs j JOIN rooms r ON r
 /** What a person wrote goes before what agents wait for (RT.U3-17), then the oldest. */
 const ORDER = (turn: string) => `(${turn}.hop > 0 OR ${turn}.purpose IS NOT NULL)`
 
-/** The turns that may start now, the person's first: one per (room, agent) and line, none that is paused or held. */
-export function queuedTurns(sqlite: DatabaseSync): MessageRun[] {
+/**
+ * The turns that may start now, the person's first: one per (room, agent) and line, none that is paused or held, and none that
+ * would begin a task whose time was missed by too much (`score-tasks/late.ts` takes that one back).
+ */
+export function queuedTurns(sqlite: DatabaseSync, now = new Date().toISOString()): MessageRun[] {
   return z.array(MessageRunSchema).parse(
     sqlite
       .prepare(
@@ -39,8 +43,10 @@ export function queuedTurns(sqlite: DatabaseSync): MessageRun[] {
             AND NOT EXISTS (
               SELECT 1 FROM briefs held WHERE held.id = earlier.chain_id AND held.paused_at IS NOT NULL
             )
+        ) AND NOT EXISTS (
+          SELECT 1 FROM score_tasks late WHERE late.message_id = q.chain_id AND q.parent_message_id = q.chain_id AND late.due_at < ?
         ) ORDER BY ${ORDER('q')}, q.created_at, q.rowid`,
       )
-      .all(),
+      .all(lateBefore(now)),
   )
 }

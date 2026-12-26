@@ -1,10 +1,10 @@
 import { stageAction, turnById } from '../../src/domain/exchanges/actions.ts'
 import { buildApp } from '../../src/app.ts'
-import { appendRunMessage } from '../../src/domain/message-runs.ts'
 import { loadConfig } from '../../src/config.ts'
 import { HttpError } from '../../src/errors.ts'
 import type { ExchangeAction } from '@score/contract'
 import { awaitTurns } from '../helpers/await-turns.ts'
+import type { Played } from '../helpers/scripted-lead.ts'
 import { startRoutingTest, stopRoutingTest, type RoutingTestState } from './routing-helpers.ts'
 
 // A room whose agents work until the test lets them end: the real routes and dispatcher, the made-up clock (RT.U3-17).
@@ -14,6 +14,7 @@ export interface Working {
   agentId: string
   turnId: string
   runId: string
+  end(played: Played): void
 }
 export interface Started {
   roomId: string
@@ -23,24 +24,18 @@ export interface Started {
 }
 
 export async function openTalk() {
-  let state: RoutingTestState = await startRoutingTest()
   const working = new Map<string, Working>()
+  let state: RoutingTestState = await startRoutingTest({
+    play: (turn) => new Promise((end) => working.set(turn.turnId, { ...turn, end })),
+  })
   /** Every turn an engine was asked to start, in order; one that it refused included. */
   const started: Started[] = []
   /** Turns whose engine couldn't be reached at first: what they tell it is fixed since. */
   const missed = new Set<string>()
   /** What the next starts run into: refused for good, or an engine that can't be reached now. */
   const trouble: ('refused' | 'away')[] = []
-  state.port.runHook = (run) => {
-    working.set(run.turnId, run)
-    return Promise.resolve({ hold: true })
-  }
-  /** What the made-up port does when a run of its own ends. */
-  const ending = state.port as unknown as {
-    transitionRun(runId: string, status: 'completed' | 'failed'): Promise<void>
-  }
-  const startRun = state.port.startRun.bind(state.port)
-  state.port.startRun = (request) => {
+  const startRun = state.engine.startRun.bind(state.engine)
+  state.engine.startRun = (request) => {
     const next = trouble.shift()
     if (next === 'away') {
       missed.add(request.turnId!)
@@ -64,6 +59,15 @@ export async function openTalk() {
     get db() {
       return state.db
     },
+    get port() {
+      return state.port
+    },
+    get ingest() {
+      return state.ingest
+    },
+    /** As somebody who isn't paired. */
+    stranger: (method: 'POST', url: string, payload: object) =>
+      state.app.inject({ method, url, payload, headers: { 'x-score-client': 'web' } }),
     async advance(ms: number) {
       await state.scheduler.advance(ms)
       await state.ingest.flushListeners()
@@ -108,11 +112,10 @@ export async function openTalk() {
         ),
       )
       working.delete(one.turnId)
-      await state.ingest.submit({
-        ...{ source: 'fake', identity: `said:${one.runId}` },
-        apply: ({ sqlite, now }) => appendRunMessage(sqlite, one.runId, how.text ?? 'Done.', now),
-      })
-      await ending.transitionRun(one.runId, how.fail ? 'failed' : 'completed')
+      const text = how.text ?? 'Done.'
+      one.end(how.fail ? { fail: true, text } : { text })
+      // What it says takes its time.
+      await talk.advance(1000 + text.length * 10)
       // Its end starts the next turn, and that one begins a moment later.
       await talk.advance(0)
       await talk.advance(300)

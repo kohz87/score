@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, expect, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { everybodyIn } from '../helpers/everybody-in.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -12,7 +13,6 @@ import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { spawnCli } from '../../src/runtimes/coding/process.ts'
@@ -20,6 +20,8 @@ import { CodingRuntime, type CodingRuntimeDeps } from '../../src/runtimes/coding
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
 import { FAKE_CLI } from './coding-fixtures.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // Every test here spawns real child processes (a version probe per agent and per turn, then the CLI itself). Alone that
 // is ~1-2 s, but in the full parallel run on 4 cores node start-up alone takes seconds, and the two-agent Reports test
@@ -31,7 +33,7 @@ export let workspace: string
 export let log: string
 export let db: ScoreDb
 export let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 export let coding: CodingRuntime
 export let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -49,7 +51,15 @@ export const spawned: number[] = []
 let readSpawnExtra: () => Partial<Parameters<typeof spawnCli>[0]> = () => ({})
 export let launches = 0
 
-export function setupCodingRuntime(getSpawnExtra?: () => Partial<Parameters<typeof spawnCli>[0]>) {
+/** Score's team, without the finished tasks of the example month: a test counts its own work. */
+const quietTeam = (parts: { db: ScoreDb; ingest: Ingest }) =>
+  scoreTeam({ ...parts, port: { reportFacts: () => Promise.resolve({ tasks: [], spendUsd: {} }) } })
+
+export function setupCodingRuntime(
+  getSpawnExtra?: () => Partial<Parameters<typeof spawnCli>[0]>,
+  /** The agents beside the coding ones. */
+  team: (parts: { db: ScoreDb; ingest: Ingest }) => { port: EnginePort } = quietTeam,
+) {
   readSpawnExtra = getSpawnExtra ?? (() => ({}))
   vi.setConfig({ testTimeout: 30_000 })
 
@@ -65,7 +75,7 @@ export function setupCodingRuntime(getSpawnExtra?: () => Partial<Parameters<type
     db = openDatabase(join(dir, 'score.db'))
     migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
     ingest = createIngest(db)
-    port = new FakePort(1, { db }, false)
+    port = team({ db, ingest }).port
     await port.start(ingest)
     await boot()
   })
@@ -191,6 +201,7 @@ export async function makeRoom(): Promise<string> {
     leadAgentId: 'lead',
   })
   roomId = RoomSchema.parse(created.json()).id
+  everybodyIn(db, roomId)
   onMentions(db, roomId)
   return roomId
 }
@@ -201,7 +212,9 @@ export async function say(text: string) {
 }
 export const runs = () =>
   db.sqlite
-    .prepare("SELECT * FROM runs WHERE runtime != 'hermes' ORDER BY started_at, rowid")
+    .prepare(
+      "SELECT * FROM runs WHERE runtime NOT IN ('hermes', 'score') ORDER BY started_at, rowid",
+    )
     .all() as {
     id: string
     status: string

@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, vi } from 'vitest'
 import { buildApp } from '../../src/app.ts'
+import { everybodyIn } from '../helpers/everybody-in.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
@@ -14,8 +15,7 @@ import { CodingJournal } from '../../src/domain/orchestration/coding-journal.ts'
 import { codingProjection } from '../../src/domain/orchestration/coding-checkpoint.ts'
 import { ExecutionJournal } from '../../src/domain/orchestration/journal.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
-import { enginePort } from '../../src/engines/registry.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
+import { enginePort, type EnginePort } from '../../src/engines/registry.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { processStart } from '../../src/runtimes/coding/proc.ts'
@@ -27,6 +27,7 @@ import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { FakeSystemd } from '../helpers/fake-systemd.ts'
 import { FAKE_CLI } from './coding-fixtures.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // 7.7a part 3: the real CodingRuntime on the unit backend, with the real supervisor and Score socket and a fake
 // systemd boundary (test/helpers/fake-systemd.ts). Nothing here starts a real unit.
@@ -42,7 +43,7 @@ export let namespace: string
 export let runtimeDir: string
 export let db: ScoreDb
 export let ingest: Ingest
-export let port: FakePort
+export let port: EnginePort
 export let fake: FakeSystemd
 export let journal: ExecutionJournal
 export let coding: CodingRuntime
@@ -182,7 +183,7 @@ export async function beforeEachHarness() {
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   journal = new ExecutionJournal(namespace, INSTALLATION)
   ingest = createIngest(db)
-  port = new FakePort(1, { db }, false)
+  port = scoreTeam({ db, ingest }).port
   await port.start(ingest)
   await boot()
 }
@@ -224,11 +225,10 @@ export async function addAgent(over: Record<string, unknown> = {}): Promise<Codi
 }
 let roomCount = 0
 export async function makeRoom(): Promise<string> {
-  const created = await request('POST', '/api/rooms', {
-    name: `code${++roomCount}`,
-    leadAgentId: 'lead',
-  })
+  const room = { name: `code${++roomCount}`, leadAgentId: 'lead' }
+  const created = await request('POST', '/api/rooms', room)
   roomId = RoomSchema.parse(created.json()).id
+  everybodyIn(db, roomId)
   onMentions(db, roomId)
   return roomId
 }
@@ -247,7 +247,7 @@ interface RunRow {
 }
 export const runs = () =>
   db.sqlite
-    .prepare("SELECT * FROM runs WHERE runtime != 'hermes' ORDER BY started_at, rowid")
+    .prepare("SELECT * FROM runs WHERE runtime NOT IN ('hermes','score') ORDER BY started_at,rowid")
     .all() as unknown as RunRow[]
 export async function finished(count = 1) {
   await vi.waitFor(

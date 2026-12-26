@@ -102,6 +102,8 @@ data class Inside(
     val sent: Map<String, Letter> = emptyMap(),
     /** Questions whose answer is on its way. */
     val answering: Set<String> = emptySet(),
+    /** Agents that are being added to a room, by their message. */
+    val adding: Set<Pair<String, String>> = emptySet(),
     val outcome: Outcome? = null,
     val lockAfterMinutes: Int = 5,
     /** False: this phone has no screen lock, so the app can't ask for one. */

@@ -3,7 +3,7 @@ import { randomUUID, sign } from 'node:crypto'
 import { afterEach, expect, test } from 'vitest'
 import { approvalCard } from '../../src/phone/api/card.ts'
 import { approvalBytes, cardDigest } from '../../src/phone/proofs.ts'
-import { answeredOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
+import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
@@ -50,7 +50,9 @@ test('nothing but that signature approves', async () => {
   const stranger = newKey()
   const { digest } = card
   const signedBy = (key: typeof stranger, id = phone.id, of = card.id) =>
-    sign('sha256', approvalBytes(id, of, digest), key.privateKey).toString('base64url')
+    sign('sha256', approvalBytes({ phoneId: id, approvalId: of, digest }), key.privateKey).toString(
+      'base64url',
+    )
   const path = `/waiting/approvals/${card.id}`
   const bad: [number, object][] = [
     [400, { choice: 'approve' }],
@@ -93,10 +95,10 @@ test('what the phone can’t show whole, or doesn’t know, is answered in Score
   const read = () => score.api<Parameters<typeof approvalCard>[1]>('GET', `/api/approvals/${card.id}`) // prettier-ignore
   const approval = await read()
   const make = (change: object, approves = true) =>
-    score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, ...change }, approves, { answeredOnPhone, showsAll })) // prettier-ignore
+    score.server.db.read((sqlite) => approvalCard(sqlite, { ...approval, ...change }, approves, { answeredOnPhone, callsOnPhone, showsAll })) // prettier-ignore
   expect(make({}).onlyInScore).toBeNull()
   const changes: Record<string, object> = {
-    'a field of the time after this app': { list: [{ id: 'a', ticked: true }] },
+    'a field of the time after this app': { lease: { id: 'a' } },
     'not of one of Score’s agents': { origin: 'gateway' },
     'not to be answered now': { actionable: false },
     'only for good': { choices: ['always', 'deny'] },

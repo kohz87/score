@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { AgentIdSchema } from './types.ts'
 
 // RT.U5-2: the card "Telegram" in Settings › Connections (contract section 32).
 
@@ -36,6 +37,10 @@ export const TelegramSettingSchema = z.object({
   chats: z.array(z.object({ roomId: z.string(), name: z.string(), agent: z.boolean() })),
   send: TelegramSendSchema,
   approvals: z.boolean(),
+  /** Whether agents may write to the person because they asked for it (decision 231). */
+  agentsWrite: z.boolean(),
+  /** Every agent of the team, and whether it is one of those. At first that is the main agent alone. */
+  writers: z.array(z.object({ agentId: z.string(), name: z.string(), may: z.boolean() })),
   /** Messages from anybody else or from groups. They were not read. */
   strangers: z.int().nonnegative(),
   /** Messages that wait to be dealt with or sent. */
@@ -47,6 +52,8 @@ export const PutTelegramRequestSchema = z
   .object({
     roomId: z.string().min(1).max(256).nullable().optional(),
     send: TelegramSendSchema.optional(),
+    agentsWrite: z.boolean().optional(),
+    writer: z.object({ agentId: AgentIdSchema, may: z.boolean() }).strict().optional(),
   })
   .strict()
 export type PutTelegramRequest = z.infer<typeof PutTelegramRequestSchema>
@@ -68,3 +75,11 @@ export const TelegramApprovalsRequestSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal(false) }).strict(),
 ])
 export type TelegramApprovalsRequest = z.infer<typeof TelegramApprovalsRequestSchema>
+
+/** What an agent also wrote to the person's Telegram (decision 231). Nothing leaves without this beside it. */
+export const TO_TELEGRAM = {
+  waits: 'Waits for Telegram',
+  sent: 'Sent to Telegram',
+  ended: 'Not sent to Telegram',
+  unknown: 'May not have reached Telegram',
+} as const

@@ -20,8 +20,9 @@ import type { BusyStart } from './BusyDialog.tsx'
 import { useStartJob, type StartJobOptions } from '../BoldStartJob.tsx'
 import { setRoomWorkspace, useSharedWorkspaces } from '../workspaces-queries.ts'
 import { agentSubagentsQuery, putJobSubagents } from '../subagents/subagent-queries.ts'
-import { agentEffortsKey, agentEffortsQuery } from '../efforts/effort-queries.ts'
+import { agentEffortsQuery } from '../efforts/effort-queries.ts'
 import { runEffortCommand } from '../efforts/effort-command.ts'
+import { cachedChatModel, chatModelOf, useRoomModels } from '../models/model-queries.ts'
 import { effortMenuItems } from '../efforts/effort-menu.ts'
 import { runModelCommand } from '../models/model-command.ts'
 import { useModelPalette } from '../models/use-model-palette.ts'
@@ -368,15 +369,19 @@ export async function runTopicCommand(
 /** The `/effort` palette for whoever the message goes to; nothing when that isn't one agent (or it has no efforts yet). */
 function effortMenuFor(
   queryClient: QueryClient,
-  ctx: Pick<TopicCommandContext, 'agents'>,
+  ctx: Pick<TopicCommandContext, 'agents' | 'room'>,
   addressee: string | null,
 ) {
   const agent = ctx.agents.find((item) => item.id === addressee)
   if (!addressee || !agent) return []
-  const efforts = queryClient.getQueryData<AgentEfforts>(agentEffortsKey(addressee))
-  const failed = queryClient.getQueryState(agentEffortsKey(addressee))?.status === 'error'
+  const { queryKey } = agentEffortsQuery(
+    addressee,
+    cachedChatModel(queryClient, ctx.room.id, addressee),
+  )
+  const efforts = queryClient.getQueryData<AgentEfforts>(queryKey)
+  const failed = queryClient.getQueryState(queryKey)?.status === 'error'
   const items = effortMenuItems(efforts, agentDisplayName(agent), failed)
-  return items.length ? [...items, MODEL_STUB] : items
+  return efforts || failed ? [...items, MODEL_STUB] : items
 }
 
 /** On a bare `/` the palette says `/model` exists; typing it swaps this row for the real choices. */
@@ -401,7 +406,10 @@ export function useTopicCommands(
   const startJob = useStartJob()
   const turnedOff = useTurnedOffReasons(ctx.agents)
   // The efforts of every member are read ahead, so the `/effort` palette has its levels when the person types.
-  useQueries({ queries: ctx.room.members.map((id) => agentEffortsQuery(id)) })
+  const models = useRoomModels(ctx.room.id).items
+  useQueries({
+    queries: ctx.room.members.map((id) => agentEffortsQuery(id, chatModelOf(models, id))),
+  })
   // An older room offers `/effort` only (both forms, typed and in the palette); its other words are sent as before.
   const effortOnly = isOlderRoom(ctx.room)
   return {

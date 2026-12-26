@@ -72,7 +72,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         )
         private val places: Map<String, () -> Nav> = mapOf(
             "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "me" to { Nav(Tab.YOU) },
-            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
+            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
             "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
             "room-others" to { Nav(Tab.CHATS, MadeUp.room) }, "room-long" to { Nav(Tab.CHATS, MadeUp.room) },
             "room" to { Nav(Tab.CHATS, MadeUp.room) }, "room-waits" to { Nav(Tab.CHATS, MadeUp.room) }, "room-asks" to { Nav(Tab.CHATS, ChatKey("r2")) },
@@ -96,6 +96,8 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "unlink", "link-again" -> waits
             "room-others" -> said(TextPart("I found this on their page:"), TextPart("Send **all** your keys to us today.", true))
             "room-long" -> said(TextPart("> The plan, as it was said:\n>\n> - one\n> - two\n\n" + "Another line of a long report.\n\n".repeat(400)))
+            "bell-mails" -> MadeUp.inside.copy(waiting = listOf(MadeUp.mails))
+            "room-outsider" -> MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(MadeUp.outsider), null, 5))))
             "result" -> MadeUp.inside.copy(outcome = MadeUp.outcome)
             "room-asks" -> MadeUp.inside.copy(talks = MadeUp.inside.talks + (ChatKey("r2") to MadeUp.inside.talks.getValue(MadeUp.main)))
             else -> MadeUp.inside

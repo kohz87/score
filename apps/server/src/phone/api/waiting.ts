@@ -3,12 +3,14 @@ import {
   AppDecidedSchema,
   AppDecideRequestSchema,
   AppWaitingSchema,
+  oneTimeYes,
   type AppWaiting,
   type Approval,
+  type ListAnswer,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
-import { ApprovalRowSchema, approvalView } from '../../domain/approval-store.ts'
+import { ApprovalRowSchema, approvalView, readApprovalRow } from '../../domain/approval-store.ts'
 import { listQuestions } from '../../domain/questions.ts'
 import { lineOf, waitingRows } from '../../domain/what-waits.ts'
 import { HttpError } from '../../errors.ts'
@@ -20,10 +22,14 @@ import { asked, phoneIn, stillAllowed, type AppApiDeps, type Part } from './cont
 import { shownChat } from './shown-chats.ts'
 
 // What waits for the person, and their answers (decision 232). An approval counts only with a signature of the phone's second key over
-// the card as it is at that moment.
+// the card as it is at that moment, and of a list also over what is ticked (decision 228).
 
 const MOST = 100
-type WaitingDeps = Pick<AppApiDeps, 'clock' | 'disabled' | 'answeredOnPhone' | 'showsAll'>
+const NOT_TICKED = 'Tick what may be done, or refuse the whole list.'
+type WaitingDeps = Pick<
+  AppApiDeps,
+  'clock' | 'disabled' | 'answeredOnPhone' | 'callsOnPhone' | 'showsAll'
+>
 
 const approvalsOf = (sqlite: DatabaseSync, deps: WaitingDeps) =>
   z
@@ -72,6 +78,17 @@ export function waitingOf(
   ]
 }
 
+/**
+ * What the yes of a phone holds for a card with a list: the ticks, and to a server's question its yes for this once. What a list asks
+ * never changes, and the digest covers it: read here, before the write, it is the same there.
+ */
+function listAnswer(sqlite: DatabaseSync, id: string, ticked: number[] | undefined): ListAnswer {
+  const row = readApprovalRow(sqlite, id)
+  const list = row && approvalView(sqlite, row).list
+  const answer = list?.asks === 'server' ? oneTimeYes(list.fields) : null
+  return { ...(ticked ? { ticked } : {}), ...(answer ? { answer } : {}) }
+}
+
 const stateOf = ({ status }: Approval) =>
   status === 'approved' ? 'approved' : status === 'denied' ? 'refused' : 'sent'
 
@@ -92,17 +109,21 @@ export const waitingRoutes: Part = (app, deps) => {
     const phoneId = phoneIn(request).id
     const still = stillAllowed(request)
     const choice = answer.choice === 'approve' ? 'once' : 'deny'
-    const approval = await deps.decide({ approvalId, choice }, (sqlite, current) => {
+    const ticked = answer.choice === 'approve' ? answer.ticked : undefined
+    const list =
+      choice === 'once' ? db.read((sqlite) => listAnswer(sqlite, approvalId, ticked)) : {}
+    const approval = await deps.decide({ approvalId, choice, list }, (sqlite, current) => {
       const phone = still(sqlite)
       // A refusal lets nothing happen, so it needs no finger.
       if (answer.choice === 'refuse') return
       if (current.status !== 'pending' || current.delivery !== 'none')
         throw new HttpError(409, 'conflict', 'This was answered already.')
+      if ((current.list !== undefined) !== (ticked !== undefined)) throw new HttpError(400, 'bad_request', NOT_TICKED) // prettier-ignore
       const card = approvalCard(sqlite, current, phone.approvalKey !== null, deps)
       if (card.onlyInScore !== null) throw new HttpError(403, 'only_in_score', card.onlyInScore)
       if (card.digest !== answer.digest)
         throw new HttpError(409, 'changed', 'This changed since you read it. Look at it again.')
-      const said = { phoneId, approvalId, digest: card.digest }
+      const said = { phoneId, approvalId, digest: card.digest, ticked }
       if (!approvalSigned(phone.approvalKey!, said, answer.signature))
         throw new HttpError(403, 'not_signed', 'Score couldn’t check your fingerprint, so nothing was approved.') // prettier-ignore
     })

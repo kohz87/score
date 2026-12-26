@@ -1,159 +1,57 @@
 import {
-  LATEST_PROTOCOL_VERSION,
-  SUPPORTED_PROTOCOL_VERSIONS,
-} from '@modelcontextprotocol/sdk/types.js'
-import {
-  PinnedError,
-  pinnedRequest,
-  type PinnedDeps,
-  type PinnedResponse,
-} from './pinned-client.ts'
-import { sseData } from './sse-data.ts'
+  answered,
+  inputWanted,
+  knowsNoStateless,
+  MAX_ROUNDS,
+  STATELESS_META,
+  wantsForm,
+  type ErrorReply,
+  type McpAsk,
+  type Pending,
+} from './mcp-elicit.ts'
+import { Conversation, readable, type McpTarget, type Reply } from './mcp-conversation.ts'
+import { McpError, REFUSES, type McpErrorCode } from './mcp-errors.ts'
+import { isObject, type Json } from './mcp-json.ts'
+import type { PinnedDeps } from './pinned-client.ts'
 
 // MCP over streamable http, the few messages Score needs (RT-runtime.md 7.5). Written by hand: the transport of the SDK opens
 // a listening stream after the greeting and asks again by itself when an answer breaks off. Here one call is one greeting,
-// one request and the end, nothing is sent twice, and what the server asks for is refused.
+// one request and the end, nothing is sent twice, and what the server asks for is refused, but for one thing: a call may ask
+// the person something (`mcp-elicit.ts`). A server of the newer protocol gets no greeting, only the call.
 
-export const MCP_MAX_BYTES = 5_000_000
+export { GREETING, MCP_MAX_BYTES, versionIn } from './mcp-conversation.ts'
+export type { McpTarget, Reply } from './mcp-conversation.ts'
+export * from './mcp-errors.ts'
+export { isObject } from './mcp-json.ts'
+
 export const MCP_MAX_TOOLS = 256
 export const MCP_LIST_MS = 15_000
 export const MCP_CALL_MS = 60_000
-const CONNECT_MS = 10_000
-const END_MS = 5_000
 const MAX_PAGES = 20
 const MAX_CURSOR = 4096
-/** A server that asks for more than this in one call isn't waiting for answers. */
-const MAX_ASKED_BACK = 32
-
-export type McpErrorCode =
-  | 'address'
-  | 'unreachable'
-  | 'timeout'
-  | 'token'
-  | 'denied'
-  | 'sign_in'
-  | 'client'
-  | 'renewal'
-  | 'wider'
-  | 'google'
-  | 'redirect'
-  | 'not_mcp'
-  | 'unreadable'
-  | 'program'
-
-export const MCP_SAID: Record<McpErrorCode, string> = {
-  address:
-    "Score doesn't open addresses inside this computer or its network. Mark the server as local if it is yours.",
-  unreachable: "Score couldn't reach the server.",
-  timeout: 'The server took too long to answer.',
-  token: "The server didn't accept the token.",
-  denied: "The server doesn't allow this with the token or sign-in it was given.",
-  sign_in:
-    'Sign in again: a person does that on the Connectors page. Until then this tool does nothing.',
-  client:
-    'The service refused the client ID or its secret. A person enters them again on the Connectors page.',
-  renewal: 'The service refused to renew the sign-in. A person can look on the Connectors page.',
-  wider: 'Google gave more than a person allowed, so Score didn’t use it.',
-  google:
-    'Google’s server refused the sign-in. The likely cause: “Use this client for an AI-powered agent” is off for the client at Google.',
-  redirect: 'The server points somewhere else, so Score stopped.',
-  not_mcp: "This isn't an MCP server.",
-  unreadable: "The server's answer couldn't be read.",
-  program: 'The program of this connector isn’t running.',
-}
-
-/** A code only, or a sentence of Score's own: no word of the server and no address. */
-export class McpError extends Error {
-  override readonly name = 'McpError'
-  readonly code: McpErrorCode
-  /** False: the server said no, or never got the request. Then a tool didn't run. */
-  readonly maybeDone: boolean
-  constructor(code: McpErrorCode, maybeDone = true, said = MCP_SAID[code]) {
-    super(said)
-    this.code = code
-    this.maybeDone = maybeDone
-  }
-}
-
-/** Where to call. All of it comes from one read of the row, so the secret and the address belong together. */
-export interface McpTarget {
-  /** Scheme, host and port: what the secret was given for. */
-  origin: string
-  path: string
-  local: boolean
-  /** The secret, in the header it goes into; empty without one. */
-  signIn: Readonly<Record<string, string>>
-}
 
 export type McpAnswer =
   | { kind: 'result'; result: unknown }
   /** The server's own words, for the model only. */
   | { kind: 'refused'; message: string }
-  | { kind: 'failed'; code: McpErrorCode | 'stopped'; maybeDone: boolean }
+  /** `said`: the server's own words, where it isn't known what they are worth. `pending`: the server waits for the answer it didn't get; the same call may go on from there with another key. */
+  | {
+      kind: 'failed'
+      code: McpErrorCode | 'stopped'
+      maybeDone: boolean
+      pending?: Pending
+      said?: string
+    }
 
-type Json = Record<string, unknown>
-export type Reply = { result: unknown } | { error: string }
-
-export const isObject = (value: unknown): value is Json =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-function fromPinned(error: PinnedError): McpError {
-  switch (error.code) {
-    case 'address':
-    case 'other_origin':
-      return new McpError('address', false)
-    // The greeting failed, so nothing was sent.
-    case 'tls':
-      return new McpError('unreachable', false)
-    case 'network':
-      return new McpError('unreachable')
-    case 'timeout':
-      return new McpError('timeout')
-    case 'too_large':
-      return new McpError('unreadable')
-  }
-}
-
-/** With these a server refuses before it does anything. After any other the work may be done: a proxy can answer 408 late. */
-const REFUSES: ReadonlySet<number> = new Set([400, 401, 403, 404, 405, 413, 415, 429])
-
-function checkStatus(status: number): void {
-  if (status >= 200 && status < 300) return
-  const maybeDone = !REFUSES.has(status)
-  if (status >= 300 && status < 400) throw new McpError('redirect', maybeDone)
-  if (status === 401) throw new McpError('token', maybeDone)
-  if (status === 403) throw new McpError('denied', maybeDone)
-  throw new McpError(status >= 500 ? 'unreachable' : 'unreadable', maybeDone)
-}
-
-function parse(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    throw new McpError('unreadable')
-  }
-}
-
-async function readText(body: ReadableStream<Uint8Array>): Promise<string> {
-  const pieces: Uint8Array[] = []
-  for await (const piece of body) pieces.push(piece)
-  return Buffer.concat(pieces).toString('utf8')
-}
-
-export const GREETING: Json = {
-  protocolVersion: LATEST_PROTOCOL_VERSION,
-  // None: a server may ask for nothing.
-  capabilities: {},
-  clientInfo: { name: 'Score', version: '1' },
-}
-
-/** The version a server chose in its answer to the greeting. */
-export function versionIn(reply: Reply): string {
-  if ('error' in reply) throw new McpError('unreadable')
-  const version = isObject(reply.result) ? reply.result['protocolVersion'] : undefined
-  if (typeof version !== 'string') throw new McpError('not_mcp')
-  if (!SUPPORTED_PROTOCOL_VERSIONS.includes(version)) throw new McpError('unreadable')
-  return version
+/** How a call may ask the person, and how its server wants to be spoken to. */
+export interface Asking {
+  ask: McpAsk
+  /** The server said earlier that it wants the newer way. */
+  stateless: boolean
+  /** It says so now, or that it doesn't know that way. Told before anything else is sent. */
+  learned(this: void, stateless: boolean): void
+  /** Goes on where a call stopped because its key was over. */
+  from?: Pending | undefined
 }
 
 /** All pages of a server's list of tools, unchecked, at most 256. */
@@ -173,158 +71,6 @@ export async function allTools(
     cursor = next
   }
   return tools
-}
-
-class Conversation {
-  readonly #target: McpTarget
-  readonly #net: PinnedDeps | undefined
-  readonly #own = new AbortController()
-  readonly #signal: AbortSignal
-  readonly #until: number
-  #session: string | null = null
-  #version: string | null = null
-  #id = 0
-  #askedBack = 0
-  /** The head of its 401, when it wants to know who comes. */
-  asks: Headers | null = null
-
-  constructor(target: McpTarget, ms: number, signal: AbortSignal, net: PinnedDeps | undefined) {
-    this.#target = target
-    this.#net = net
-    this.#signal = AbortSignal.any([signal, this.#own.signal])
-    this.#until = performance.now() + ms
-  }
-
-  #request(method: 'POST' | 'DELETE', left: number, signal: AbortSignal, body?: string) {
-    const { origin, path, local, signIn } = this.#target
-    return pinnedRequest(
-      {
-        allow: local ? 'typed_local' : 'public',
-        origin,
-        maxBytes: MCP_MAX_BYTES,
-        connectMs: Math.min(CONNECT_MS, left),
-        firstByteMs: left,
-        idleMs: left,
-        totalMs: left,
-      },
-      {
-        method,
-        path,
-        headers: {
-          'user-agent': 'Score',
-          ...(body === undefined
-            ? {}
-            : {
-                accept: 'application/json, text/event-stream',
-                'content-type': 'application/json',
-              }),
-          ...(this.#session === null ? {} : { 'mcp-session-id': this.#session }),
-          ...(this.#version === null ? {} : { 'mcp-protocol-version': this.#version }),
-          ...signIn,
-        },
-        ...(body === undefined ? {} : { body }),
-      },
-      signal,
-      this.#net,
-    )
-  }
-
-  async #post(message: Json): Promise<PinnedResponse> {
-    const left = this.#until - performance.now()
-    // Not sent, so nothing was done.
-    if (left <= 0) throw new McpError('timeout', false)
-    return this.#request('POST', left, this.#signal, JSON.stringify({ jsonrpc: '2.0', ...message }))
-  }
-
-  async #tell(message: Json): Promise<void> {
-    const { status, headers, body } = await this.#post(message)
-    if (status === 401) this.asks = headers
-    await body.cancel()
-    checkStatus(status)
-  }
-
-  /** The answer to request `id` in what the server sent. A request of the server's own is refused, all else is passed over. */
-  #answerIn(sent: unknown, id: number): Reply | null {
-    for (const message of Array.isArray(sent) ? sent : [sent]) {
-      if (!isObject(message)) continue
-      if ('method' in message) {
-        const theirs = message['id']
-        if (typeof theirs !== 'string' && typeof theirs !== 'number') continue
-        this.#askedBack += 1
-        if (this.#askedBack > MAX_ASKED_BACK) throw new McpError('unreadable')
-        const said =
-          message['method'] === 'ping'
-            ? { result: {} }
-            : { error: { code: -32601, message: 'Not supported' } }
-        // Nobody waits for this: the answer to Score's own request is what counts.
-        this.#tell({ id: theirs, ...said }).catch(() => {})
-      } else if (message['id'] === id) {
-        if ('result' in message) return { result: message['result'] }
-        const error = message['error']
-        if (isObject(error)) {
-          const text = error['message']
-          return { error: typeof text === 'string' ? text : '' }
-        }
-      }
-    }
-    return null
-  }
-
-  async ask(method: string, params: Json): Promise<Reply> {
-    const id = (this.#id += 1)
-    const { status, headers, body } = await this.#post({ id, method, params })
-    try {
-      if (status === 401) this.asks = headers
-      checkStatus(status)
-      if (method === 'initialize') {
-        const session = headers.get('mcp-session-id')
-        if (session !== null && !/^[\x21-\x7e]{1,1024}$/.test(session))
-          throw new McpError('unreadable')
-        this.#session = session
-      }
-      const type = /^[^;\s]*/.exec(headers.get('content-type') ?? '')![0].toLowerCase()
-      let answer: Reply | null = null
-      if (type === 'application/json') answer = this.#answerIn(parse(await readText(body)), id)
-      else if (type === 'text/event-stream')
-        for await (const data of sseData(body)) {
-          answer = this.#answerIn(parse(data), id)
-          if (answer) break
-        }
-      if (!answer) throw new McpError('unreadable')
-      return answer
-    } finally {
-      // Ended already, or not of interest any more.
-      if (!body.locked) await body.cancel().catch(() => {})
-    }
-  }
-
-  async greet(): Promise<void> {
-    let reply: Reply
-    try {
-      reply = await this.ask('initialize', GREETING)
-    } catch (error) {
-      if (error instanceof McpError && error.code === 'unreadable') throw new McpError('not_mcp')
-      throw error
-    }
-    this.#version = versionIn(reply)
-    await this.#tell({ method: 'notifications/initialized' })
-  }
-
-  /** Closes whatever is open. The server is told that the session is over; nobody waits for it. */
-  end(): void {
-    this.#own.abort()
-    if (this.#session === null) return
-    this.#request('DELETE', END_MS, new AbortController().signal)
-      .then(({ body }) => body.cancel())
-      .catch(() => {})
-  }
-}
-
-/** A `McpError`, or the caller's own reason when the caller stopped it. */
-function readable(error: unknown, signal: AbortSignal): unknown {
-  if (signal.aborted) return signal.reason
-  if (error instanceof PinnedError) return fromPinned(error)
-  return error instanceof McpError ? error : new McpError('unreadable')
 }
 
 /**
@@ -368,28 +114,123 @@ export async function listMcpTools(
   }
 }
 
-/** Calls one tool once. It never fails with an error, and says whether the tool may have run. */
+type Call = { name: string; args: Json }
+
+/** A refusal of 5xx may hide work that was done; any other is an answer to the call. */
+const refused = ({ error, status = 200 }: ErrorReply): McpAnswer =>
+  status >= 500 || (status >= 400 && !REFUSES.has(status))
+    ? { kind: 'failed', code: 'unreachable', maybeDone: true, said: error }
+    : { kind: 'refused', message: error }
+
+/** What was sent so far. */
+interface Sent {
+  /** The call itself went out, and nobody said that it did nothing. */
+  open: boolean
+  pending?: Pending | undefined
+}
+
+/**
+ * The newer way: one request, and when the server asks, the same call again with the answer. The server said itself that the
+ * first one did nothing yet. `null`: it doesn't know this way, and did nothing.
+ */
+async function askedAgain(
+  server: Conversation,
+  { name, args }: Call,
+  { ask, from }: Asking,
+  signal: AbortSignal,
+  sent: Sent,
+): Promise<McpAnswer | null> {
+  server.withoutGreeting()
+  let pending: Pending = from ?? { round: 0, params: {} }
+  for (;;) {
+    signal.throwIfAborted()
+    sent.open = true
+    sent.pending = pending
+    const params = { name, arguments: args, ...pending.params, _meta: STATELESS_META }
+    const reply = await server.ask('tools/call', params)
+    if (!('result' in reply))
+      return pending.round === 0 && knowsNoStateless(reply) ? null : refused(reply)
+    const next = await afterResult(server, reply.result, pending.round, ask, signal, sent)
+    if ('kind' in next) return next
+    pending = next
+  }
+}
+
+/** The whole answer to a call, or how it goes on once the person was asked what the server wants to know. */
+async function afterResult(
+  server: Conversation,
+  result: unknown,
+  round: number,
+  ask: McpAsk | undefined,
+  signal: AbortSignal,
+  sent: Sent,
+): Promise<McpAnswer | Pending> {
+  const wanted = inputWanted(result)
+  if (wanted === null) return { kind: 'result', result }
+  // It waits, so it has done nothing, whatever else stands in its answer.
+  sent.open = false
+  if (wanted === 'unreadable' || !ask)
+    return { kind: 'failed', code: 'unreadable', maybeDone: false }
+  if (round >= MAX_ROUNDS) return { kind: 'failed', code: 'questions', maybeDone: false }
+  const { one } = wanted
+  const answer = one
+    ? await server.budget.during(() => ask(one.params, signal))
+    : ({ action: 'cancel' } as const)
+  return { round: round + 1, params: answered(wanted, answer) }
+}
+
+/**
+ * Calls one tool once. It never fails with an error, and says whether the tool may have run. The call goes out a second time
+ * only after the server said that the first did nothing: it needs the other way to ask, or it waits for an answer.
+ */
 export async function callMcpTool(
   target: McpTarget,
-  tool: { name: string; args: Json },
+  tool: Call,
   signal: AbortSignal,
   net?: PinnedDeps,
+  asking?: Asking,
 ): Promise<McpAnswer> {
-  const server = new Conversation(target, MCP_CALL_MS, signal, net)
-  let sent = false
+  const sent: Sent = { open: false }
+  const talks: Conversation[] = []
+  const talk = () => {
+    const server = new Conversation(target, MCP_CALL_MS, signal, net, asking?.ask)
+    talks.push(server)
+    return server
+  }
+  const newer = (how: Asking) => askedAgain(talk(), tool, how, signal, sent)
   try {
+    if (asking?.stateless || asking?.from) {
+      const answer = await newer(asking)
+      if (answer) return answer
+      asking.learned(false)
+      sent.open = false
+    }
+    const server = talk()
     await server.greet()
     signal.throwIfAborted()
-    sent = true
+    sent.open = true
+    sent.pending = undefined
     const reply = await server.ask('tools/call', { name: tool.name, arguments: tool.args })
-    return 'result' in reply
-      ? { kind: 'result', result: reply.result }
-      : { kind: 'refused', message: reply.error }
+    if ('result' in reply) {
+      // Some greet, and ask in the newer way all the same.
+      const next = await afterResult(server, reply.result, 0, asking?.ask, signal, sent)
+      if ('kind' in next) return next
+      asking!.learned(true)
+      return (await newer({ ...asking!, from: next })) ?? refused({ error: '' })
+    }
+    // Tried once: a server that knew neither way would be asked for ever.
+    if (!asking || asking.stateless || !wantsForm(reply)) return refused(reply)
+    sent.open = false
+    asking.learned(true)
+    return (await newer(asking)) ?? refused(reply)
   } catch (caught) {
     const error = readable(caught, signal)
-    if (!(error instanceof McpError)) return { kind: 'failed', code: 'stopped', maybeDone: sent }
-    return { kind: 'failed', code: error.code, maybeDone: sent && error.maybeDone }
+    const { pending } = sent
+    const goesOn = pending && pending.round > 0 ? { pending } : {}
+    if (!(error instanceof McpError))
+      return { kind: 'failed', code: 'stopped', maybeDone: sent.open }
+    return { kind: 'failed', code: error.code, maybeDone: sent.open && error.maybeDone, ...goesOn }
   } finally {
-    server.end()
+    for (const server of talks) server.end()
   }
 }

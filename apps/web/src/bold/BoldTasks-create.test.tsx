@@ -16,7 +16,7 @@ test('+ New task opens the dialog; Create task posts once with an Idempotency-Ke
     target: { value: 'With details' },
   })
   fireEvent.change(within(dialog).getByLabelText('In which chat'), { target: { value: 'room-a' } })
-  fireEvent.click(within(dialog).getByRole('radio', { name: 'Plan it for later' }))
+  fireEvent.click(within(dialog).getByRole('radio', { name: 'I start it myself' }))
   const create = within(dialog).getByRole('button', { name: 'Create task' })
   fireEvent.click(create)
   fireEvent.click(create)
@@ -28,7 +28,7 @@ test('+ New task opens the dialog; Create task posts once with an Idempotency-Ke
     body: 'With details',
     assignee: 'builder',
     roomId: 'room-a',
-    start: 'later',
+    when: { kind: 'myself' },
   })
   expect(new Headers(sent[0]!.init!.headers).get('Idempotency-Key')).toBeTruthy()
   const panel = await screen.findByRole('dialog', { name: 'Task details' })

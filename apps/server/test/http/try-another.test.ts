@@ -8,16 +8,18 @@ import { buildApp } from '../../src/app.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -32,9 +34,11 @@ beforeEach(async () => {
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
   replies = {}
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'terminal', 'terminal', 'edit_file', 'edit_file'],
+  ;({ port, engine } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => replies[req.agentId] ?? 'The streamed reply is ready.',
   }))
   await port.start(ingest)
   app = awaitTurns(
@@ -58,7 +62,11 @@ beforeEach(async () => {
     'x-score-client': 'web',
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
-  const created = await post('/api/rooms', { name: 'routing', leadAgentId: 'lead' })
+  const created = await post('/api/rooms', {
+    name: 'routing',
+    leadAgentId: 'lead',
+    members: ['lead', 'builder', 'reviewer', 'designer'],
+  })
   roomId = RoomSchema.parse(created.json()).id
   onMentions(db, roomId)
 })
@@ -88,7 +96,7 @@ async function advance(ms: number) {
 
 // 2.4.0 (decision 130): Try another reply.
 test('Try another asks the agent for a different answer and links every version to the first reply', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await post(`/api/rooms/${roomId}/messages`, { text: '@builder name the release' })
   await advance(4000)
   const first = messages().find((message) => message.author.kind === 'agent')!
@@ -120,7 +128,7 @@ test('Try another asks the agent for a different answer and links every version 
 })
 
 test('other versions of the group stay out of the room context a new version gets', async () => {
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   await post(`/api/rooms/${roomId}/messages`, { text: '@builder name the release' })
   await advance(4000)
   const first = messages().find((message) => message.author.kind === 'agent')!

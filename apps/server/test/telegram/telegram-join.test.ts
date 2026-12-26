@@ -185,6 +185,29 @@ test('/to lists the chats, a press picks one, a reply goes to the chat it answer
   expect((await setting(joined)).goesTo).toBe(goesTo)
 })
 
+test('a reply to a message Score no longer knows goes to the usual chat, and both ends say so', async () => {
+  const { joined, roomId } = await ready()
+  const telegram = there(joined)
+  const lost = 'Score no longer knows the message you answered'
+  const replyTo = (id: number) => ({ more: { reply_to_message: { message_id: id } } })
+  telegram.write(ME, 'Hello')
+  const answer = await said(joined, ({ text }) => text.includes(REPLY))
+  const known = await became(joined, telegram.write(ME, 'And more?', replyTo(answer.id)))
+  expect(partsOf(known)).toEqual([{ kind: 'text', text: 'And more?', via: 'telegram' }])
+  expect(telegram.sent.some(({ text }) => text.includes(lost))).toBe(false)
+  // What the clean-up does after thirty days.
+  joined.server.db.sqlite
+    .prepare('DELETE FROM telegram_outbox WHERE telegram_id = ?')
+    .run(answer.id)
+  const old = await became(joined, telegram.write(ME, 'And that?', replyTo(answer.id)))
+  expect(old).toMatchObject({ room_id: roomId })
+  expect(partsOf(old)).toEqual([
+    { kind: 'text', text: 'And that?', via: 'telegram', lostReply: true },
+  ])
+  const line = await said(joined, ({ text }) => text.includes(lost))
+  expect(line.text).toContain('so your words went to The helper.')
+})
+
 test('/stop ends what runs there, /status says what goes on, any other command gets one line', async () => {
   const { joined, roomId } = await ready()
   const telegram = there(joined)
@@ -304,3 +327,21 @@ test('/stop with a name stops that agent; without one it says where work goes on
   telegram.write(ME, '/stop @helper')
   await said(joined, ({ text }) => text === 'Stopped what ran in #both for The helper.')
 }, 40_000)
+
+test('S6-2: from the phone too, an agent that isn’t in the room gets no turn, and the phone is told', async () => {
+  const { joined } = await ready()
+  await addAgent(joined, 'second')
+  const { id } = await joined.api<{ id: string }>('POST', '/api/rooms', {
+    ...{ name: 'small', leadAgentId: 'helper', members: ['helper'] },
+  })
+  await joined.api('PUT', ROOT, { roomId: id })
+  const asked = there(joined).write(ME, '@second look at this')
+  const told = await said(joined, ({ text }) => text.includes('isn’t in this room'))
+  expect(told.text).toContain('You can add them in Score.')
+  const message = await became(joined, asked)
+  expect(partsOf(message)).toMatchObject([
+    { kind: 'text', text: '@second look at this' },
+    { kind: 'notice', code: 'not_in_room', add: { agentId: 'second', state: 'open' } },
+  ])
+  expect(rowsOf(joined, "SELECT 1 FROM message_runs WHERE agent_id = 'second'")).toEqual([])
+})

@@ -11,6 +11,7 @@ const CLOSED: Record<ApprovalClosedReason, string> = {
   rule_never: 'Your rule for this is “Never” now, so it wasn’t done',
   run_ended: 'The agent’s turn ended before an answer',
   cancelled: 'Something went wrong in Score before an answer',
+  call_ended: 'The connector’s call ended before an answer',
 }
 
 /** Why a request is over that nobody refused. Only what is known: "no longer waiting" where no cause was given. */

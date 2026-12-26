@@ -4,6 +4,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { createBrief } from '../brief-links.ts'
 import { reserveMessageRun } from '../message-runs-turns.ts'
+import { lineIn } from '../not-in-room.ts'
 import { agentText } from '../message-text.ts'
 import { parseMessage } from '../parse.ts'
 import { messageFromRow } from '../rooms-messages.ts'
@@ -108,6 +109,8 @@ export function giveUnreadStepIn(
       .get(id)
     const message = row === undefined ? null : messageFromRow(row)
     if (!message || message.editedBy) return []
+    // Meant for somebody who isn't in the room, so for nobody else (decision 233).
+    if (lineIn(message.parts, () => true)) return []
     const text = agentText(message.parts)
     const { command } = parseMessage(text, job.agents)
     if (command?.kind === 'model') return [{ id, text: command.message }]

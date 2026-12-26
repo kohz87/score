@@ -13,13 +13,15 @@ import { registerTelegramRoutes } from './http/telegram.ts'
 import type { MediaStore } from './media/store.ts'
 import { PinnedError, type PinnedDeps } from './net/pinned-client.ts'
 import type { ScoreParts } from './start-server-score.ts'
+import type { TellPhone } from './domain/telling/phone.ts'
 import { filesIn } from './telegram/answers.ts'
-import { answeredOnPhone, showsAll } from './telegram/approval-text.ts'
-import { fileReader } from './telegram/files.ts'
+import { answeredOnPhone, callsOnPhone, showsAll } from './telegram/approval-text.ts'
+import { fileReader, foldersOf } from './telegram/files.ts'
 import { putOutbox } from './telegram/outbox.ts'
 import { asWritten, pieces } from './telegram/split.ts'
 import { createTelegramService } from './telegram/service.ts'
 import { botOf } from './telegram/store.ts'
+import { assertMayTell, putTell } from './telegram/tells.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** All that the brief of the morning gets of the bot (RT.U5-1): plain text into the outbox, for a person who is linked. */
@@ -35,7 +37,7 @@ export const briefPhone: BriefPhone = {
 
 /** All that the app for phones gets of it (decision 232): the same rules for what may be read and answered away from Score. */
 export const shownElsewhere = (deps: { media: MediaStore; workspaces: AgentWorkspaces }) => ({
-  ...{ answeredOnPhone, showsAll, filesIn, readFile: fileReader(deps) },
+  ...{ answeredOnPhone, callsOnPhone, showsAll, filesIn, readFile: fileReader(deps) },
 })
 
 const never = () => Promise.reject(new PinnedError('network'))
@@ -55,7 +57,7 @@ export function registerTelegram(
     ingest: Ingest
     media: MediaStore
     workspaces: AgentWorkspaces
-    score: Pick<ScoreParts, 'keys'>
+    score: Pick<ScoreParts, 'keys' | 'tools'>
     clock: () => number
     rooms: RoomRouteDeps
     outbox: ApprovalOutbox
@@ -82,6 +84,13 @@ export function registerTelegram(
     onError: (error) => app.log.error({ err: error }, 'Telegram failed'),
   })
   app.decorate('telegram', service)
+  const phone: TellPhone = {
+    ...{ assertMay: assertMayTell, put: putTell, settled: service.settled },
+    foldersOf: (agentId) => foldersOf(workspaces, agentId),
+  }
+  // For Score's own agents, and on the app for the MCP server (`start-server.ts`).
+  score.tools.connect({ phone })
+  app.decorate('tellPhone', phone)
   app.addHook('preClose', async () => {
     await service.stop()
   })

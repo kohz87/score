@@ -1,6 +1,6 @@
 import { DirectChatsResponseSchema } from '@score/contract'
 import { apiFetch } from '../../data/api.ts'
-import { loadDraft, saveDraft } from '../../routes/chat/composer-model.ts'
+import { loadDraft, saveGivenDraft } from '../../routes/chat/composer-model.ts'
 import { createDirectChat } from '../direct/direct-queries.ts'
 
 // The ways into Code and out of it (RT.U4-7).
@@ -20,7 +20,7 @@ export async function draftFor(agentId: string, words: string): Promise<void> {
     await apiFetch(`agents/${encodeURIComponent(agentId)}/direct`),
   )
   const roomId = room?.id ?? (await createDirectChat(agentId)).roomId
-  if (loadDraft(roomId).trim() === '') saveDraft(roomId, words)
+  if (loadDraft(roomId).trim() === '') saveGivenDraft(roomId, words)
 }
 
 type Remembered =

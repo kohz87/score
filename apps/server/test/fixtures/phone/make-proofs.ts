@@ -30,7 +30,33 @@ const card = {
 } // prettier-ignore
 const digest = cardDigest(card)
 const phoneId = '5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77'
-const bytes = approvalBytes(phoneId, card.id, digest)
+const bytes = approvalBytes({ phoneId, approvalId: card.id, digest })
+const listCard = {
+  ...card,
+  id: '8a1d2c0f-6f0b-4b0e-8f63-2a4b9d0c5e17',
+  title: 'Move 2 conversations to the trash in Gmail',
+  command: '',
+  lines: ['Asked in #launch'],
+  list: {
+    ...{ asks: 'server' as const, server: 'Gmail', tool: 'trash_thread' },
+    calls: [
+      {
+        ...{ n: 1, open: true, shown: '{"threadId":"t1"}', said: 'Move “Receipt é” to the trash?' },
+        names: [{ what: 'Receipt é', who: 'shop@example.com', when: '24 Dec' }],
+        args: [{ name: 'threadId', value: 't1' }],
+      },
+      {
+        ...{ n: 2, open: false, shown: '{"threadId":"t2"}', said: null },
+        names: [{ what: 'Offer', who: null, when: null }],
+        args: [{ name: 'threadId', value: 't2' }],
+      },
+    ],
+    yes: { question: 'Your answer', answer: 'Allow once', sends: 'choice: ALLOW_ONCE' },
+  },
+}
+const listDigest = cardDigest(listCard)
+const ticked = [1]
+const callsBytes = approvalBytes({ phoneId, approvalId: listCard.id, digest: listDigest, ticked })
 const keyBytes = canonical('score link approval key v1', [linking.score, linking.phone, linking.name, linking.approval]) // prettier-ignore
 writeFileSync(
   join(import.meta.dirname, 'proofs.json'),
@@ -44,6 +70,7 @@ writeFileSync(
       scoreProof: text(scoreProof(secret, linking, nonce)),
       number: linkNumber(secret, linking, nonce),
       ...{ card, digest, phoneId, approvalBytes: bytes.toString('hex') },
+      ...{ listCard, listDigest, ticked, callsBytes: callsBytes.toString('hex') },
       approvalSignature: text(sign('sha256', bytes, second.privateKey)),
       approvalKeySignature: text(sign('sha256', keyBytes, second.privateKey)),
     },

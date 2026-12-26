@@ -40,6 +40,7 @@ import { ASK_PERSON, createAskPerson } from './runtimes/score/tools/ask-person.t
 import { take } from './runtimes/score/tools/allowed.ts'
 import { createBrowserTool } from './runtimes/score/tools/browser.ts'
 import { createFileTools } from './runtimes/score/tools/file-tools.ts'
+import { createKnownItems } from './runtimes/score/tools/known-items.ts'
 import { createMcpTool } from './runtimes/score/tools/mcp-tool.ts'
 import { createOwnTools, servedTools } from './runtimes/score/tools/own-tools.ts'
 import { createSeenFiles } from './runtimes/score/tools/seen-files.ts'
@@ -66,7 +67,7 @@ import {
 /** What the server makes after the engine: the tools of rooms, tasks, notes, boards and apps use them. */
 export type LaterParts = Pick<
   HandlerDeps,
-  'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps'
+  'port' | 'knowledge' | 'orchestrator' | 'boards' | 'apps' | 'phone'
 > & { vault?: KnowledgeVault }
 
 export interface PersonBox extends Pick<ScoreSandboxes, 'stopCommand'> {
@@ -82,8 +83,8 @@ export interface ScoreTools {
   engineTools(this: void, hooks: WaitHooks): EngineTools
   /** For every prompt. */
   memory: ReadMemory
-  /** Before the first turn. */
-  connect(parts: LaterParts): void
+  /** Before the first turn. In more than one go, as the parts are made. */
+  connect(this: void, parts: Partial<LaterParts>): void
   /** Only what a route may ask. */
   sandboxes: Pick<ScoreSandboxes, 'status' | 'localOffer'>
   /** For Code alone (RT.U4-9): what a person starts, in Docker, without network and under the row of its command. */
@@ -165,6 +166,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
   const { keys } = signIns
   const text = (bytes: Buffer) => toolText(bytes, redactKeys)
   const seen = createSeenFiles()
+  const known = createKnownItems()
   const handlers: HandlerDeps & { vault?: KnowledgeVault } = {
     db,
     ingest,
@@ -172,16 +174,13 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     port: { taskAction: () => Promise.reject(new Error('The server is still starting')) },
     clock: clock.now,
   }
-  const mcpTools = fake
-    ? null
-    : createTurnTools({
-        db,
-        secrets,
-        keys,
-        ...{ clock, net, programs },
-        leftOut: (serverId, why) =>
-          onNote(`The MCP server ${serverId} was left out of a turn: ${why}`),
-      })
+  const mcpTools = createTurnTools({
+    db,
+    secrets,
+    keys,
+    ...{ clock, net, programs },
+    leftOut: (serverId, why) => onNote(`The MCP server ${serverId} was left out of a turn: ${why}`),
+  })
   /** What each turn was shown of outside servers, as it was at its start. */
   const listed = new Map<string, McpTool[]>()
 
@@ -219,7 +218,14 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
     const screen = makeScreens(ownRight)
     const makeGate: MakeGate = (own) =>
       createGate({
-        ...{ ...common, placeOf, ownRight, browser: screen?.desks, search: search?.now },
+        ...{
+          ...common,
+          placeOf,
+          ownRight,
+          browser: screen?.desks,
+          search: search?.now,
+          known,
+        },
         ...own,
       })
     const gate = makeGate(common)
@@ -235,9 +241,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
         write_file: files,
         edit_file: files,
         web_fetch: fake ? fakeAnswer('A made-up page.') : createWebFetch({ toolText: text, net }),
-        mcp: fake
-          ? fakeAnswer('A made-up answer.')
-          : createMcpTool({ db, secrets, keys, toolText: text, net, programs }),
+        mcp: createMcpTool({ db, secrets, keys, toolText: text, net, programs, known }),
         browser: screen
           ? createBrowserTool({
               ...{ ...screen, ...hooks, clock, keepPicture, toolText: text },
@@ -277,7 +281,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       async prepare({ agentId, runId, place }, signal) {
         await Promise.all([
           place.folder === '' ? undefined : sandboxes.look(place, signal),
-          mcpTools?.(agentId, signal).then((tools) => {
+          mcpTools(agentId, signal).then((tools) => {
             listed.set(runId, labelled(db.sqlite, tools))
           }),
         ])
@@ -301,6 +305,7 @@ export function buildScoreTools(deps: ScoreToolsDeps): ScoreTools {
       answerQuestion: (req) => Promise.resolve(askPerson.answered(req)),
       runEnded(runId) {
         seen.forget(runId)
+        known.forget(runId)
         listed.delete(runId)
         team.runEnded(runId)
         screen?.part.runEnded?.(runId)

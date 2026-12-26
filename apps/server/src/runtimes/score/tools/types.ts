@@ -1,5 +1,6 @@
 import type { WebSearchServiceId, WebSource } from '@score/contract'
 import type { Allowed } from './allowed.ts'
+import type { ServerQuestion, ServerSaid } from './server-question.ts'
 
 // What a tool call of a Score agent is, from the model's words to the result (RT-runtime.md 7, brief RT.R3-1).
 
@@ -106,9 +107,23 @@ export interface ToolResult {
   page?: { address: string; title: string }
   /** The pages a web search rests on, as links for the person. */
   sources?: readonly WebSource[]
+  /** Of a connector: why it wasn't done, in a few words for the card, and whose words they are. */
+  why?: { by: 'server' | 'score'; words: string }
 }
+
+/**
+ * Brings what a connector's server asks to the person. `first`: it asked nothing about this call before, not even something that
+ * Score declined by itself. `alone`: nothing else can go to that server meanwhile. `over`: aborted
+ * when the call has ended, and nobody needs the answer any more.
+ */
+export type AskServer = (asked: {
+  question: ServerQuestion
+  first: boolean
+  alone: boolean
+  over: AbortSignal
+}) => Promise<ServerSaid>
 
 /** Runs one kind of tool. The first line of every `run` is `take(allowed)`. */
 export interface ToolRunner {
-  run(allowed: Allowed, signal: AbortSignal): Promise<ToolResult>
+  run(allowed: Allowed, signal: AbortSignal, ask?: AskServer): Promise<ToolResult>
 }

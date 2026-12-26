@@ -1,8 +1,15 @@
 import { expect, test, type Page } from '@playwright/test'
 import { join } from 'node:path'
 import { madeUpCode } from '../apps/server/src/fake/connector-services.ts'
+import { streamOf } from './bold-chat-helpers.ts'
+import {
+  answerGmailForGood,
+  askPictures,
+  giveGmail,
+  listScrollsWithTheChat,
+} from './connector-asks-steps.ts'
 import { pair } from './pair.ts'
-import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
+import { openWorker, SCORE_PASSWORD, send, setScorePassword } from './score-worker.ts'
 
 // Signing in to a connector in the browser (RT.R3-10), in fake mode: the server, its storage and its requests are the real
 // ones, and the services are made up inside it. Only their page that asks the person is played here, on their own address, so
@@ -166,6 +173,120 @@ test('removing the calendar says what the sign-in keeps, and Gmail’s page offe
   await pictures('11-with-less')
   await page.getByRole('button', { name: 'Sign in again with less' }).click()
   await expect(page.getByRole('form', { name: 'Connect Google' })).toBeVisible()
+})
+
+test('nine mails: a press on Score’s card and one on Gmail’s, answered for good; the next list takes one press (RT.R3-31)', async () => {
+  test.setTimeout(120_000)
+  const id = await openWorker(page)
+  await giveGmail(page, id, 'ask', SCORE_PASSWORD)
+  await send(page, 'Clean up [fake:trash 9]')
+  const chat = streamOf(page)
+  await expect(page.getByRole('button', { name: 'Allow 9' }).first()).toBeVisible({
+    timeout: 20_000,
+  })
+  await expect(page.getByRole('checkbox')).toHaveCount(9)
+  const card = page.locator('.bold-approval').filter({ visible: true }).first()
+  await askPictures(page, '1-list-in-chat', card)
+  await listScrollsWithTheChat(page)
+  // The same card is under the bell.
+  await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('button', { name: /^Needs you, / })
+    .click()
+  await expect(page.getByRole('checkbox', { name: /Winter sale/ }).last()).toBeVisible()
+  await askPictures(page, '2-list-under-the-bell')
+  await page.keyboard.press('Escape')
+  await page
+    .getByRole('checkbox', { name: /New sign-in/ })
+    .first()
+    .uncheck()
+  await page.getByRole('button', { name: 'Allow 8' }).first().click()
+  // Nobody has read Gmail's own question yet, so it comes once, with all eight.
+  await answerGmailForGood(page, 8, SCORE_PASSWORD)
+  await expect(chat).toContainText('7 of 8 done, 1 refused by Gmail', { timeout: 20_000 })
+  await expect(chat).toContainText('This conversation is on hold and can’t be moved.')
+  await expect(chat).toContainText('I moved 7 of 9 conversations to the trash.')
+  await expect(page.getByRole('button', { name: /^Allow/ })).toHaveCount(0)
+  await askPictures(page, '3-done')
+
+  // The same question about three others: Allow in Score is the only press.
+  await send(page, 'Clean up [fake:trash 3 Receipt]')
+  await page.getByRole('button', { name: 'Allow 3' }).first().click({ timeout: 20_000 })
+  await expect(chat).toContainText('I moved 3 of 3 conversations to the trash.', {
+    timeout: 20_000,
+  })
+  const { items } = (await (await page.request.get('/api/approvals?status=all')).json()) as {
+    items: { list?: { asks: string; calls: unknown[] } }[]
+  }
+  // Agents of other specs on this server may ask for something else meanwhile.
+  const lists = items.flatMap(({ list }) => (list ? [list] : []))
+  expect(lists.slice(0, 3).map(({ asks, calls }) => [asks, calls.length])).toEqual([
+    ['score', 3],
+    ['server', 8],
+    ['score', 9],
+  ])
+
+  await page.goto('/b/connectors?connector=gmail')
+  const kept = page.getByRole('region', { name: 'Questions you have answered for good' })
+  await expect(kept).toContainText('wants to move this conversation to the trash')
+  const read = kept.locator('blockquote')
+  await expect(read.locator('mark')).toHaveText(['the name or subject', 'the sender'])
+  await expect(read).not.toContainText(/\*\*|ALLOW_/)
+  await expect(kept).toContainText('Move to the trash')
+  await expect(kept).toContainText('Your answer: Allow once')
+  await askPictures(page, '6-answered-for-good', kept)
+  await kept.getByText('Show the exact text').click()
+  await expect(kept.locator('.bold-connector-exact')).toContainText('ALLOW_TOOL_ALWAYS')
+  await askPictures(page, '6b-exact-text', kept)
+  await kept.getByRole('button', { name: 'Remove' }).click()
+  await expect(kept).toHaveCount(0)
+})
+
+test('what Gmail asks itself is one card with its words and its buttons, and only a press answers it', async () => {
+  test.setTimeout(120_000)
+  const id = await openWorker(page)
+  await giveGmail(page, id, 'run', SCORE_PASSWORD)
+  await send(page, 'Clean up [fake:trash 3]')
+  await expect(page.getByText('Gmail asks:').first()).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('checkbox')).toHaveCount(3)
+  await askPictures(
+    page,
+    '4-gmail-asks',
+    page.locator('.bold-approval').filter({ visible: true }).first(),
+  )
+  const sent = page.locator('.score-list-sent').filter({ visible: true }).first()
+  await expect(sent.getByText('approval_choice')).toBeHidden()
+  await sent.getByText('What Gmail is sent').click()
+  await expect(sent.getByText('approval_choice')).toBeVisible()
+  await askPictures(
+    page,
+    '4b-what-is-sent',
+    page.locator('.bold-approval').filter({ visible: true }).first(),
+  )
+  // Number 3 was left out before, 8 is on hold, and 10 is also seen by others.
+  const once = page.getByRole('button', { name: /once.*\(3\)/i }).first()
+  await once.click()
+  await expect(streamOf(page)).toContainText('I moved 2 of 3 conversations', { timeout: 20_000 })
+})
+
+test('an agent that asks one by one: the second card offers the next ones', async () => {
+  test.setTimeout(120_000)
+  const id = await openWorker(page)
+  await giveGmail(page, id, 'ask', SCORE_PASSWORD)
+  await send(page, 'Clean up [fake:trash-each 2 Offer]')
+  const next = page.getByRole('button', { name: 'Allow this and the next ones like it' })
+  const gmail = page.getByRole('button', { name: 'Allow once', exact: true }).first()
+  await page.getByRole('button', { name: 'Approve' }).first().click({ timeout: 20_000 })
+  await gmail.click({ timeout: 20_000 })
+  await expect(next.first()).toBeVisible({ timeout: 20_000 })
+  await askPictures(
+    page,
+    '5-the-next-ones',
+    page.locator('.bold-approval').filter({ visible: true }).first(),
+  )
+  await next.first().click()
+  await gmail.click({ timeout: 20_000 })
+  await expect(streamOf(page)).toContainText('I moved 2 of 2 conversations', { timeout: 20_000 })
 })
 
 test('a return that nobody began says so', async () => {

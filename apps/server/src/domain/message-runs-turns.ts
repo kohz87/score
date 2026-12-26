@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { assertAgentAdmits } from './agent-lifecycle.ts'
+import { roomMembers } from './exchanges/actions.ts'
 import { exchangeEvent } from './exchanges/store.ts'
 import { isBehindChange } from './engine-change/points.ts'
 import { ensureJobSession } from './job-sessions.ts'
@@ -138,6 +139,9 @@ export function retryReply(
     parsed.orchestration_attempt_id
   )
     throw new HttpError(409, 'conflict', 'Only a reply to your own message can be retried.')
+  // Taken out of the room since (decision 233): the turn would only fail.
+  if (!roomMembers(sqlite, roomId).includes(parsed.agent_id))
+    throw new HttpError(409, 'not_in_room', `${parsed.agent_id} isn’t in this room.`)
   if (parsed.state === 'pending' || parsed.state === 'active')
     throw new HttpError(409, 'conflict', 'This reply is still being written.')
   // 3.39.0: a closed job takes no new work (a job that closed itself when answered may already have handed its room on).

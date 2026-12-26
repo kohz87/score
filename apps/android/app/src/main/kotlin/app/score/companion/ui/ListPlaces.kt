@@ -40,7 +40,6 @@ import app.score.companion.core.api.Task
 import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.WaitingItem
 import app.score.companion.core.api.lineOf
-import app.score.companion.core.api.textOf
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
 import java.time.Instant
@@ -121,7 +120,7 @@ private val COLUMNS = listOf("todo" to "To do", "doing" to "Doing", "needs_you" 
 
 /** Tasks, first form: the board, one column at a time. Opening and making tasks comes with part A4. */
 @Composable
-fun TasksPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
+fun TasksPlace(inside: Inside, presses: Presses, now: LocalDateTime, onSheet: (SheetKind) -> Unit) {
     var column by rememberSaveable { mutableStateOf("todo") }
     TopBar("Tasks", inside.home?.waiting ?: 0, { onSheet(SheetKind.NEEDS) })
     Body {
@@ -130,7 +129,7 @@ fun TasksPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
         val counts = tasks.groupingBy { it.column }.eachCount()
         Segments(COLUMNS.map { (id, label) -> id to "$label ${counts[id] ?: 0}" }, column) { column = it }
         val shown = tasks.filter { it.column == column }
-        for (task in shown) TaskCard(task, inside.agents[task.agentId])
+        for (task in shown) TaskCard(task, inside.agents[task.agentId], now)
         if (shown.isEmpty()) Empty("Nothing here.")
     }
 }
@@ -158,8 +157,11 @@ private fun Segments(all: List<Pair<String, String>>, now: String, onPick: (Stri
 }
 
 @Composable
-private fun TaskCard(task: Task, agent: Agent?) = Card(Modifier.padding(bottom = 12.dp).semantics(mergeDescendants = true) { }) {
+private fun TaskCard(task: Task, agent: Agent?, now: LocalDateTime) = Card(Modifier.padding(bottom = 12.dp).semantics(mergeDescendants = true) { }) {
     Text(lineOf(task.title), Modifier.padding(bottom = 4.dp), style = Type.card)
+    val zone = ZoneId.systemDefault()
+    val whenWords = if (task.column == "todo") task.start?.words(now, zone) else task.start?.lateWords(now, zone)
+    if (whenWords != null) Quiet(whenWords)
     // Beside each other as in the mock-up; with large letters the chip has a line of its own.
     FlowRow(Modifier.fillMaxWidth().padding(top = 10.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Row(Modifier.padding(end = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
@@ -169,38 +171,12 @@ private fun TaskCard(task: Task, agent: Agent?) = Card(Modifier.padding(bottom =
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
-        val note = task.note?.let(::lineOf)
+        // What it waits for stands above already.
+        val note = task.note?.takeUnless { task.start != null && it.startsWith("Starts after") }?.let(::lineOf)
         when (task.column) {
             "needs_you" -> Chip(note ?: "Needs you", Tone.YOU)
             "done" -> Chip(note ?: "Done", Tone.OK)
             else -> if (note != null) Chip(note)
-        }
-    }
-}
-
-/** What waits. A question is answered here; approvals come with part A3, so their cards say where to answer until then. */
-@Composable
-fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onClose: () -> Unit) = Sheet(if (inside.waiting.isEmpty()) "Nothing needs you" else "Needs you", onClose) {
-    for (item in inside.waiting) {
-        if (item is Question) {
-            QuestionCard(item, inside, presses)
-            continue
-        }
-        Card(Modifier.padding(bottom = 12.dp).semantics(mergeDescendants = true) { }, waits = true) {
-            val (agentId, title, under) = when (item) {
-                is Approval -> Triple(item.agentId, lineOf(item.title), textOf((listOf(item.command) + item.lines).filter(String::isNotBlank).joinToString("\n"), 600))
-                is OtherWaiting -> Triple(null, lineOf(item.text), null)
-                else -> Triple(null, "Something new waits", null)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val agent = inside.agents[agentId]
-                if (agent != null) Face(agent, 30.dp)
-                Text(title, Modifier.weight(1f), style = Type.card)
-            }
-            if (!under.isNullOrEmpty()) Text(under, Modifier.padding(top = 6.dp), color = colors.soft, style = Type.muted)
-            Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
-            val chatId = item.chatId
-            if (chatId != null) Button("Open the chat", { onChat(ChatKey(chatId)) }, Modifier.padding(top = 12.dp))
         }
     }
 }

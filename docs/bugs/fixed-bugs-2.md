@@ -19,7 +19,7 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 
 | # | bug | commit | test that pins it |
 |---|---|---|---|
-| 1 | Imported room named from an unredacted session title | `17a8ff9d` | apps/server/test/http/outside-sessions.test.ts |
+| 1 | Imported room named from an unredacted session title | `17a8ff9d` | apps/server/test/hermes/http/outside-sessions.test.ts |
 | 2 | run_thinking and knowledge_agent_writes grew without bound (no hourly retention) | `1c5a133c` | apps/server/test/hub/retention-aux.test.ts |
 | 3 | message_fts stayed out of step with messages after a crash (no rebuild at startup) | `3db4d6fd` | apps/server/test/db-fts.test.ts |
 | 4 | FTS repair compared only counts, not indexed text with message text | `b1c0ad09` | apps/server/test/db-fts.test.ts |
@@ -37,7 +37,7 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 | 16 | Rewind counted user turns by a different rule than Hermes (steer rows, compaction carriers) | `43327ce5` | hermes-plugin/tests/test_rewind_commands.py |
 | 17 | Plugin rewind of an API session of a named profile used the wrong profile's store | `9e7daede` | hermes-plugin/tests/test_rewind_commands.py |
 | 18 | Plugin gateway did not say hello at startup, so the rewind poller missed the first hook | `7501e276` | hermes-plugin/tests/test_rewind_commands.py |
-| 19 | Alias rows invented a provider | `2a640a03` | apps/server/test/http/model-settings.test.ts, apps/web/src/components/ModelPicker.test.tsx |
+| 19 | Alias rows invented a provider | `2a640a03` | apps/server/test/hermes/http/model-settings.test.ts, apps/web/src/components/ModelPicker.test.tsx |
 | 20 | /model <alias> lost the alias's provider through the run | `62c9f034` | apps/server/test/hermes/live/gateway/client.test.ts, apps/server/test/http/routing.test.ts |
 | 21 | A cancelled queued reply was attached to a run and the run left going | `c4368c97` | apps/server/test/http/routing.test.ts |
 | 22 | Compaction-archived rows counted as undone turns | `c16853c1` | apps/server/test/hermes/live/rewind.test.ts |
@@ -56,14 +56,14 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 | 35 | Task and review ingestion was not fenced by attempts history | `b44f4aca` | apps/server/test/hermes/live/kanban-attempts-audit5f.test.ts |
 | 36 | Passkey assertion did not re-validate the credential in a transaction | `b08d536f` | apps/server/test/http/passkeys.test.ts |
 | 37 | Outside sessions did not follow compression continuations | `47f7ed21` | apps/server/test/hermes/live/outside-sessions.test.ts |
-| 38 | continue-session failed permanently while gateway capability was unknown | `861b25f1` | apps/server/test/http/outside-sessions.test.ts |
+| 38 | continue-session failed permanently while gateway capability was unknown | `861b25f1` | apps/server/test/hermes/http/outside-sessions.test.ts |
 | 39 | A stop for a cancelled reply was lost instead of retried until Hermes confirmed | `61ea24f6` | apps/server/test/hermes/live/gateway/recovery.test.ts |
-| 40 | Aliases with a custom endpoint were accepted; providerless aliases got a provider in the picker | `1cb1c696` | apps/server/test/http/model-settings.test.ts, apps/server/test/http/routing.test.ts |
+| 40 | Aliases with a custom endpoint were accepted; providerless aliases got a provider in the picker | `1cb1c696` | apps/server/test/hermes/http/model-settings.test.ts, apps/server/test/http/routing.test.ts |
 | 41 | Deleted messages kept their media references; a rewind released them, breaking old versions | `5606e50e`, `e0e3dfc4` | apps/server/test/http/media.test.ts |
 | 42 | Fallbacks ignored the legacy fallback_model; replacing the chain did not clear it | `a4e035a3` | apps/server/test/hermes/live/model-settings.test.ts |
 | 43 | Fallback chains were capped at 10 entries | `49c177f5` | apps/server/test/hermes/live/model-settings.test.ts; property: packages/contract/test/model-settings.fixed-bugs-2.test.ts |
 | 44 | Speech-to-text could not return to Automatic (provider null) | `49c177f5` | apps/server/test/hermes/live/model-settings.test.ts; property: packages/contract/test/model-settings.fixed-bugs-2.test.ts |
-| 45 | Show all could not lift the cap on the chosen-models list | `49c177f5` | apps/server/test/http/model-settings.test.ts; property: apps/server/test/model-options.fixed-bugs-2.test.ts |
+| 45 | Show all could not lift the cap on the chosen-models list | `49c177f5` | apps/server/test/hermes/http/model-settings.test.ts; property: apps/server/test/hermes/model-options.fixed-bugs-2.test.ts |
 | 46 | Speech settings dropped values typed after a provider switch | `61959583` | apps/web/src/components/model-settings/speech-changes.test.ts |
 | 47 | Workspace attachments did not carry or check the picked root | `d3a52e8c` | apps/server/test/http/documents.test.ts, apps/web/src/routes/chat/Composer.documents.test.tsx |
 | 48 | A message request already preparing when a rewind started was accepted | `76122c60` | apps/server/test/http/rewind.test.ts |
@@ -103,7 +103,7 @@ The range has 470 commits. About 330 are features, briefs, design documents, tas
 | 82 | Observation rows were not charged or bounded | `d7dfe452` | apps/server/test/workflows/storage.test.ts |
 | 83 | Readiness evidence was not revalidated before assigning | `16ae1600` | apps/server/test/workflows/review.test.ts |
 | 84 | Refusal recovery bypassed the normal refusal transition | `9813346b` | apps/server/test/workflows/dispatch.test.ts |
-| 85 | Tool rows did not reserve their whole bounded size at the writer | `f0c6a2f9` | apps/server/test/workflows/storage.test.ts |
+| 85 | Tool rows did not reserve their whole bounded size at the writer | `f0c6a2f9` | apps/server/test/workflows/storage.test.ts, apps/server/test/hermes/orchestration/tool-rows.test.ts |
 | 86 | Pruning dropped externally referenced replies and ran across runs instead of per run | `2f28f972` | apps/server/test/workflows/storage.test.ts |
 | 87 | Chat parts keyed by position, so a finished reply lost its code-block state | `16738130` | not testable: covered only by e2e/chat-formatting.spec.ts (browser state); no cheap DOM test added |
 | 88 | MCP access was not revoked when a coding agent was deleted | `ef9140e5` | apps/server/test/runtimes/coding-runtime.test.ts |
@@ -188,7 +188,7 @@ None. Every new test passes on today's code, and each fails on the old code (abo
 - `apps/server/test/workspace-policy.fixed-bugs-2.test.ts`
 - `apps/server/test/shares-markdown.fixed-bugs-2.test.ts`
 - `apps/server/test/workflow-inputs.fixed-bugs-2.test.ts`
-- `apps/server/test/model-options.fixed-bugs-2.test.ts`
+- `apps/server/test/hermes/model-options.fixed-bugs-2.test.ts`
 - `apps/server/test/hermes/archive-inspect.fixed-bugs-2.test.ts`
 - `packages/contract/test/model-settings.fixed-bugs-2.test.ts`
 

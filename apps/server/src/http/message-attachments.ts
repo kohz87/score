@@ -52,17 +52,12 @@ export async function resolveAttachments(
         contentType: stored.contentType,
         size: stored.size,
       })
-      result.documents.push({
-        mediaId: item.mediaId,
-        name,
-        contentType: stored.contentType,
-        size: stored.size,
-        load() {
-          const bytes = media.read(item.mediaId)?.bytes
-          if (!bytes) throw new Error('the attachment is no longer stored')
-          return bytes
-        },
-      })
+      result.documents.push(
+        documentOf(media, {
+          ...{ mediaId: item.mediaId, name },
+          ...{ contentType: stored.contentType, size: stored.size },
+        }),
+      )
       continue
     }
     const { agentId } = item.workspace
@@ -102,4 +97,33 @@ export async function resolveAttachments(
     result.references.push({ agentId, path })
   }
   return result
+}
+
+const documentOf = (
+  media: MediaStore | undefined,
+  file: Omit<AttachedDocument, 'load'>,
+): AttachedDocument => ({
+  ...file,
+  load() {
+    const bytes = media?.read(file.mediaId)?.bytes
+    if (!bytes) throw new Error('the attachment is no longer stored')
+    return bytes
+  },
+})
+
+/** The files of a stored message, to hand to one more agent. */
+export function attachedOf(
+  parts: readonly MessagePart[],
+  media: MediaStore | undefined,
+): Pick<ResolvedAttachments, 'documents' | 'references'> {
+  return {
+    documents: parts.flatMap((part) => {
+      if (part.kind !== 'document') return []
+      const { mediaId, name, contentType, size } = part
+      return [documentOf(media, { mediaId, name, contentType, size })]
+    }),
+    references: parts.flatMap((part) =>
+      part.kind === 'workspace' ? [{ agentId: part.agentId, path: part.path }] : [],
+    ),
+  }
 }

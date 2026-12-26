@@ -1,3 +1,4 @@
+import { approvalListCases } from './schemas-cases-approval-lists.ts'
 import { agentCases } from './schemas-cases-agents.ts'
 import { nowTaskCases } from './schemas-cases-now-tasks.ts'
 import { watchStreamCases } from './schemas-cases-watch-stream.ts'
@@ -47,6 +48,7 @@ export const cases = [
   ...agentTabCases,
   ...phoneCases,
   ...telegramCases,
+  ...approvalListCases,
   ...lookingCases,
   ...hermesCopyCases,
   ...boardCases,

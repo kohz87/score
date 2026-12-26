@@ -14,6 +14,25 @@ export const protectedClasses = [
   'score-approval-until',
   'score-approval-answers',
   'score-approval-grant',
+  // RT.R3-31: the calls on one card, their ticks, what a connector's server asks, and its small form
+  'score-approval-list',
+  'score-list-tick',
+  'score-list-words',
+  'score-list-thing',
+  'score-list-what',
+  'score-list-who',
+  'score-list-when',
+  'score-list-argument',
+  'score-list-call',
+  'score-list-said',
+  'score-list-whole',
+  'score-list-choose',
+  'score-list-sent',
+  'score-list-form',
+  'score-list-field',
+  // What counts for good: the tick on the card, and what was answered, on the connector's page
+  'score-list-good',
+  'bold-connector-answered',
   // RT.R3-16: where an agent works, a tool server's password and tools, and changing an agent's engine
   'bold-place-form',
   'bold-place-warning',
@@ -97,9 +116,11 @@ export const protectedClasses = [
   'bold-connect-panel',
   // RT.R2-13: a key for Score's own endpoint, with everyone who could read it
   'bold-key-panel',
-  // RT.U5-2: the bot in Telegram: the code, whose account it is, unlinking, disconnecting, and answering approvals there
+  // RT.U5-2: the bot in Telegram: the code, whose account it is, unlinking, disconnecting, answering approvals there, and who
+  // may write there
   'bold-telegram-ask',
   'bold-telegram-approvals',
+  'bold-telegram-writers',
   // Decision 232: the door for the app on the internet; its questions and the code are `bold-telegram-ask`
   'bold-devices-switch',
   // RT.CX-1: signing Codex in: the address, the one-time code and the security password
@@ -226,6 +247,8 @@ export const protectedClasses = [
   'code-ask',
   'code-ask-answers',
   'code-ask-row',
+  // S6-2: an agent a message named isn’t in the room, and the button that adds it
+  'chat-not-in-room',
   // RT.U5-1: work the main agent gave out that waits for the person's Start
   'bold-home-ask',
   // RT.U5-1: what the main agent may do by itself

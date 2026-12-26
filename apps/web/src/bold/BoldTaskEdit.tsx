@@ -1,11 +1,17 @@
 import type { AgentSummary, Room, TaskDetail, TaskSummary } from '@score/contract'
 import { useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { taskRefusal } from './direct-only.ts'
 import { createTask, useTaskRefresh } from './room/task-queries.ts'
 import { failureText, workers } from './bold-task-edit-model.ts'
+import { repeatLink } from './task-start/repeat-link.ts'
+import { StartChoice } from './task-start/StartChoice.tsx'
+import { blankStart, whenOf } from './task-start/start-form.ts'
+import { useMinute } from './task-start/use-minute.ts'
+import { useStartStop } from './task-start/use-unwatched.ts'
 import { useDialogFocus } from './use-task-dialog-focus.ts'
 
 // 3.27.0 (DECISIONS 162): the Tasks page makes, edits, moves and archives tasks.
@@ -30,7 +36,7 @@ export function NewTaskDialog({
   onCreated: (task: TaskDetail & { startFailed?: boolean }) => void
 }) {
   const ref = useDialogFocus(onClose)
-  const ids = { title: useId(), body: useId(), who: useId(), room: useId(), after: useId() }
+  const ids = { title: useId(), body: useId(), who: useId(), room: useId() }
   const choices = workers(agents)
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -38,14 +44,15 @@ export function NewTaskDialog({
     choices.find((agent) => taskRefusal(agent) === null)?.id ?? '',
   )
   const [roomId, setRoomId] = useState('')
-  const [after, setAfter] = useState('')
-  const [start, setStart] = useState<'now' | 'later'>('now')
+  const now = useMinute()
+  const [start, setStart] = useState(blankStart)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const key = useRef(newId())
   const refresh = useTaskRefresh()
   const who = choices.find((agent) => agent.id === assignee)
   const open = tasks.filter((task) => task.by === 'score' && task.column !== 'done')
+  const stop = useStartStop(assignee, start, open)
 
   async function submit() {
     if (busy) return
@@ -53,23 +60,31 @@ export function NewTaskDialog({
       setError('Say what needs doing first.')
       return
     }
+    const made = whenOf(start, new Date())
+    if ('problem' in made) {
+      setError(made.problem)
+      return
+    }
+    if (!assignee && start.kind !== 'myself') {
+      setError('Choose who does it first.')
+      return
+    }
     setBusy(true)
     setError(null)
     try {
-      const made = await createTask(
+      const task = await createTask(
         {
           title: title.trim(),
           ...(body.trim() ? { body: body.trim() } : {}),
           ...(assignee ? { assignee } : {}),
           ...(roomId ? { roomId } : {}),
-          ...(after ? { dependsOn: [after] } : {}),
-          start,
+          when: made.when,
         },
         key.current,
       )
       key.current = newId()
       refresh()
-      onCreated(made)
+      onCreated(task)
     } catch (failure) {
       // A rejected request is not retried as it was: its key is renewed. A network failure keeps the key.
       if (failure instanceof ApiError && failure.status >= 400 && failure.status < 500)
@@ -169,47 +184,24 @@ export function NewTaskDialog({
             </select>
           </div>
         </div>
-        {open.length > 0 && (
-          <>
-            <label htmlFor={ids.after} className="bold-tb-label">
-              After another task (optional)
-            </label>
-            <select
-              id={ids.after}
-              className="bold-tb-field"
-              value={after}
-              onChange={(event) => setAfter(event.target.value)}
+        <StartChoice
+          {...{ now, stop }}
+          form={start}
+          agent={who}
+          tasks={open}
+          repeat={
+            <Link
+              className="bold-ts-more"
+              {...repeatLink({ title, body, agentId: assignee, roomId, at: start })}
             >
-              <option value="">It waits for none</option>
-              {open.map((task) => (
-                <option key={task.id} value={task.id}>
-                  {task.key} {task.title}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <fieldset className="bold-tb-start">
-          <legend className="bold-tb-label">Start</legend>
-          <label data-on={start === 'now'}>
-            <input
-              type="radio"
-              name="start"
-              checked={start === 'now'}
-              onChange={() => setStart('now')}
-            />{' '}
-            Now
-          </label>
-          <label data-on={start === 'later'}>
-            <input
-              type="radio"
-              name="start"
-              checked={start === 'later'}
-              onChange={() => setStart('later')}
-            />{' '}
-            Plan it for later
-          </label>
-        </fieldset>
+              Repeat it…
+            </Link>
+          }
+          onChange={(patch) => {
+            setError(null)
+            setStart((old) => ({ ...old, ...patch }))
+          }}
+        />
         <p className="bold-tb-hint">
           The same as typing <code>/assign @{who?.id ?? 'agent'} …</code> in a chat.
         </p>
@@ -222,7 +214,7 @@ export function NewTaskDialog({
           <button type="button" className="btn ghost" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="btn primary" disabled={busy}>
+          <button type="submit" className="btn primary" disabled={busy || stop !== null}>
             {busy ? 'Creating…' : 'Create task'}
           </button>
         </div>

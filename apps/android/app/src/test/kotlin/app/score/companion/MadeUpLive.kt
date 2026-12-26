@@ -108,7 +108,7 @@ abstract class MadeUpLive {
         "/waiting" -> ok("""{"items":[{"kind":"question","id":"q","agentId":"lead","question":"Which?","chatId":"c","options":["A","B"],"many":false}]}""")
         else -> when {
             ask.method == "POST" && path.endsWith("/messages") -> { sent += ask.json!!; ok("""{"id":"new${sent.size}","again":false}""") }
-            ask.method == "POST" && (path.endsWith("/stop") || path.endsWith("/read") || path.contains("/questions/")) -> Attempt.Answer(204, false, "")
+            ask.method == "POST" && (path.endsWith("/stop") || path.endsWith("/add") || path.endsWith("/read") || path.contains("/questions/")) -> Attempt.Answer(204, false, "")
             path == "/files" -> ok("""{"id":"$id"}""")
             path.contains("/messages") -> ok("""{"items":[{"id":"m1","agentId":"lead","at":"$at","writing":$isWriting,"parts":[{"kind":"text","text":"$words"}]}],"before":null,"asOfSeq":$seq}""")
             else -> ok("""{"items":[]}""")

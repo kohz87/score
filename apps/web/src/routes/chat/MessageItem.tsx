@@ -1,4 +1,4 @@
-import type { AgentSummary, Message } from '@score/contract'
+import { TO_TELEGRAM, type AgentSummary, type Message } from '@score/contract'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
@@ -95,6 +95,9 @@ export function MessageItem({
   const writing = message.streaming && !you && !readOnly && !message.id.startsWith('pending-')
   // Quiet figures under a finished agent reply; nothing while it is still being written.
   const speed = !you && !message.streaming ? speedLine(message.speed) : null
+  const toTelegram = message.parts.flatMap(
+    (part) => (part.kind === 'text' && part.toTelegram) || [],
+  )[0]
   const drawPart = (index: number) => {
     const part = message.parts[index]!
     return (
@@ -136,8 +139,15 @@ export function MessageItem({
           {/* The server sets it on what came from there, and an agent's own text never has it. */}
           {author.kind === 'you' &&
             message.parts.some((part) => part.kind === 'text' && part.via === 'telegram') && (
-              <span className="chat-from-telegram">Telegram</span>
+              <span className="chat-from-telegram">
+                {message.parts.some((part) => part.kind === 'text' && part.lostReply)
+                  ? 'Telegram · answers a message Score no longer knows, so it came here'
+                  : 'Telegram'}
+              </span>
             )}
+          {author.kind === 'agent' && toTelegram && (
+            <span className="chat-to-telegram">{TO_TELEGRAM[toTelegram]}</span>
+          )}
           {speed && (
             <span className="chat-speed" title={speed}>
               {speed}

@@ -1,13 +1,14 @@
 // A real Score with its door open, for the app's contract test (`gradlew :core:contractTest`): made-up agents, a home that is thrown
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
-// with the agent in it), `said` (what the person wrote, in the order it came), `calm` (the agent has answered everything). It ends with the connection.
+// with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `said` (what the person wrote, in the order it came), `calm` (the agent has answered everything). It ends with the connection.
 import { connect } from 'node:net'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
 import { chooseMain } from '../../server/src/domain/main-agent/main.ts'
 import { beginLink, devicesOf, ROOT, withDoor } from '../../server/test/phone/door-helpers.ts'
-import { addAgent, PASSWORD, rowsOf } from '../../server/test/score/join-helpers.ts'
+import { giveGmail } from '../../server/test/phone/mail-helpers.ts'
+import { addAgent, newChat, PASSWORD, rowsOf, say } from '../../server/test/score/join-helpers.ts'
 
 test('a door for the app', async () => {
   const { score, port } = await withDoor()
@@ -32,6 +33,20 @@ test('a door for the app', async () => {
     open: () => score.api('PUT', `${ROOT}/door`, { on: true, password: PASSWORD }),
     room: (name) =>
       score.api('POST', '/api/rooms', { name, leadAgentId: 'helper', members: ['helper'] }),
+    async mails(count) {
+      await giveGmail(score, 'helper', 'ask')
+      await say(score, await newChat(score), `Clean up [fake:trash ${count}]`)
+    },
+    later: () =>
+      score.api('POST', '/api/tasks', {
+        title: 'Look at the numbers',
+        assignee: 'helper',
+        when: {
+          kind: 'wait',
+          at: new Date(Date.now() + 86_400_000).toISOString(),
+          timezone: 'UTC',
+        },
+      }),
     said: async () => ({
       said: rowsOf(
         score,
@@ -51,16 +66,16 @@ test('a door for the app', async () => {
     },
   }
   const app = connect({ host: '127.0.0.1', port: Number(process.env.SCORE_APP_TEST_PORT) })
-  const say = (value) => app.write(`${JSON.stringify(value)}\n`)
-  say({ ok: { port } })
+  const answer = (value) => app.write(`${JSON.stringify(value)}\n`)
+  answer({ ok: { port } })
   let done = 0
   for await (const line of createInterface({ input: app })) {
     const [name, ...rest] = line.split(' ')
     try {
-      say({ ok: (await commands[name](rest.join(' '))) ?? null })
+      answer({ ok: (await commands[name](rest.join(' '))) ?? null })
       done += 1
     } catch (error) {
-      say({ error: String(error) })
+      answer({ error: String(error) })
     }
   }
   expect(done).toBeGreaterThan(0)

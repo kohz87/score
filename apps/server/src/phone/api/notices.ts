@@ -71,12 +71,16 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       const row = sqlite.prepare('SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL').get(messageId) // prettier-ignore
       if (row === undefined) return null
       const { author, parts, streaming } = messageFromRow(row)
+      const told = parts.some((part) => part.kind === 'text' && part.toTelegram)
       const said = parts.flatMap((part) => (part.kind === 'text' ? [part.text] : [])).join(' ')
       if (author.kind !== 'agent' || streaming || !said.trim()) return null
+      const who = nameOf(sqlite, author.agentId)
       return {
-        ...{ id: `message:${messageId}`, kind: 'message', about: { what: 'chat', id: roomId } },
-        title: `${nameOf(sqlite, author.agentId)} in ${chatName(sqlite, roomId)}`,
-        ...{ plain: `${nameOf(sqlite, author.agentId)} wrote something`, text: said },
+        // What it wrote because the person asked for it: `person.tell` alone makes such a message, by its own rules (decision 231).
+        ...{ id: `message:${messageId}`, kind: told ? 'told' : 'message' },
+        ...{ about: { what: 'chat', id: roomId }, text: said },
+        title: `${who} in ${chatName(sqlite, roomId)}`,
+        plain: told ? `${who} wrote to you` : `${who} wrote something`,
       }
     }
     default:
@@ -84,7 +88,8 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
   }
 }
 
-const WANTED = { waits: 'waits', done: 'done', message: 'messages' } as const
+/** `told` has no switch here: the person asked for it, and who may write at all is chosen once, in Settings. Quiet hours hold. */
+const WANTED = { waits: 'waits', done: 'done', message: 'messages', told: null } as const
 /** Null: nothing to tell, or the person doesn't want to hear of it on this phone. */
 export function noticeOf(
   sqlite: DatabaseSync,
@@ -95,7 +100,8 @@ export function noticeOf(
 ): AppNotice | null {
   const one = found(sqlite, event)
   const settings = one && settingsNow()
-  if (!one || !settings?.[WANTED[one.kind]]) return null
+  const wanted = one && WANTED[one.kind]
+  if (!one || !settings || (wanted && !settings[wanted])) return null
   const { plain = one.title, ...told } = one
   return AppNoticeSchema.parse({
     ...told,

@@ -27,6 +27,8 @@ sealed interface Piece {
     class Document(val file: FilePart) : Piece
     class Approval(val id: String) : Piece
     class Note(val words: String) : Piece
+    /** Somebody who isn't in the room, and the way to add them. */
+    class Outside(val words: String, val agentId: String) : Piece
     /** The bubble of the person: small, and drawn as one. */
     class Own(val pieces: List<Piece>) : Piece
     data object Writing : Piece
@@ -55,7 +57,7 @@ fun piecesOf(message: Message, showsPictures: Boolean = true): List<Piece> {
     for (file in files) if (budget.block()) all += Piece.Document(file)
     for (part in message.parts) when (part) {
         is ApprovalPart -> if (budget.block()) all += Piece.Approval(part.id)
-        is OtherPart -> if (budget.block()) all += Piece.Note(textOf(part.text, 600))
+        is OtherPart -> if (budget.block()) all += textOf(part.text, 600).let { words -> part.add?.takeIf { it.isOpen }?.let { Piece.Outside(words, it.agentId) } ?: Piece.Note(words) }
         is UnknownPart -> if (budget.block()) all += Piece.Note("Open Score for this")
         else -> Unit
     }

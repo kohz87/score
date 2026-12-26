@@ -2,6 +2,7 @@ import type {
   AgentSummary,
   Approval,
   ApprovalChoice,
+  ListAnswer,
   MessagePart,
   TaskCreateRequestSchema,
 } from '@score/contract'
@@ -30,6 +31,8 @@ export interface FileShown {
 export interface ShownElsewhere {
   /** What stands under the command. Null: it is answered in Score. */
   answeredOnPhone(this: void, approval: Approval): string[] | null
+  /** The same for a card with a list of calls, in a place that draws each of them. */
+  callsOnPhone(this: void, approval: Approval): string[] | null
   showsAll(this: void, text: string): boolean
   filesIn(
     this: void,
@@ -61,10 +64,16 @@ export interface AppApiDeps extends ShownElsewhere {
     body: MessageBody,
     from: WrittenElsewhere,
   ): ReturnType<typeof postMessage>
+  /** "Add" under a message that named somebody who isn't in the room (decision 233). */
+  add(
+    this: void,
+    at: { roomId: string; messageId: string; agentId: string },
+    still: Still,
+  ): Promise<unknown>
   stop(this: void, roomId: string, messageId: string, still: Still): Promise<void>
   decide(
     this: void,
-    asked: { approvalId: string; choice: ApprovalChoice },
+    asked: { approvalId: string; choice: ApprovalChoice; list?: ListAnswer },
     also: (sqlite: DatabaseSync, current: Approval) => void,
   ): Promise<Approval>
   /** Features of approvals that are switched off now. */

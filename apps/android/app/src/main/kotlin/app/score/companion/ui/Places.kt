@@ -55,7 +55,7 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
                         chat != null -> key(chat) { ChatScreen(chat, inside, presses, nav) }
                         nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
                         nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, nav::over, nav::chat)
-                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, nav::over)
+                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, now, nav::over)
                         else -> YouPlace(inside, presses, nav::over)
                     }
                 }

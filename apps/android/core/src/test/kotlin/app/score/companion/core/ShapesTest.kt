@@ -6,6 +6,7 @@ import app.score.companion.core.api.Device
 import app.score.companion.core.api.Hello
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.UnknownPart
 import app.score.companion.core.api.UnknownWaiting
 import app.score.companion.core.api.Tasks
@@ -37,6 +38,23 @@ class ShapesTest {
         assertTrue(waiting.items[0] is UnknownWaiting && waiting.items[1] is Approval)
         assertEquals("t", scoreJson.decodeFromString<Tasks>("""{"items":[$task]}""").items[0].id)
         assertEquals("22:00", scoreJson.decodeFromString<Device>(device).settings.quiet.from)
+    }
+
+    @Test
+    fun `a card with calls, a line with Add and the start of a task are read, and an older Score has none of them`() {
+        val calls = """[{"n":1,"open":true,"names":[{"what":"Winter sale","who":"Shop <news@shop.example>","when":"2026-12-23"}],"args":[],"shown":"{}","said":"May I?"},{"n":2,"open":false,"names":[],"args":[{"name":"id","value":"7"}],"shown":"{}","said":null}]"""
+        val list = """{"asks":"server","server":"Gmail","tool":"trash","calls":$calls,"yes":{"question":"Your choice","answer":"Allow once","sends":"choice: ONCE"}}"""
+        fun card(more: String) = scoreJson.decodeFromString<Waiting>("""{"items":[{"kind":"approval","id":"b","agentId":"x","agentName":"X","title":"t","command":"","lines":[],"chatId":null$more}]}""").items[0] as Approval
+        val read = card(""","list":$list""").list!!
+        assertTrue(read.isAskedByServer)
+        assertEquals(listOf("Winter sale", "2026-12-23", "May I?"), read.calls[0].run { listOf(names[0].what, names[0].day, said) })
+        assertEquals(listOf(true, false), read.calls.map { it.open })
+        assertEquals("choice: ONCE", read.yes?.sends)
+        assertEquals(null, card("").list)
+        fun line(more: String) = scoreJson.decodeFromString<OtherPart>("""{"text":"X isn’t in this room."$more}""").add
+        assertEquals(listOf(null, true, false, false), listOf("", "open", "added", "something new").map { state -> if (state.isEmpty()) line("")?.isOpen else line(""","add":{"agentId":"x","state":"$state"}""")?.isOpen })
+        val start = """"start":{"wanted":true,"at":"2026-12-27T01:00:00.000Z","timezone":"UTC","by":"you","rule":"done","after":[{"id":"a","key":"T-2","state":"open"}],"late":null}"""
+        assertEquals("T-2", scoreJson.decodeFromString<Tasks>("""{"items":[${task.dropLast(1)},$start}]}""").items[0].start?.after?.single()?.key)
     }
 
     @Test

@@ -80,6 +80,7 @@ fun Shown(piece: Piece, message: Message, world: ChatWorld) {
         is Piece.Document -> FileRow(at(piece.file), piece.file.size, world.presses)
         is Piece.Approval -> if (world.inside.waiting.any { it.id == piece.id }) Asked(world) else Quiet("Asked for your yes. It was answered.")
         is Piece.Note -> Quiet(piece.words)
+        is Piece.Outside -> Outside(piece, message, world)
         is Piece.Own -> Own { for (one in piece.pieces) Shown(one, message, world) }
         Piece.Writing -> Writing("is writing…") { world.presses.stop(world.chatId, message.id) }
     }
@@ -90,6 +91,14 @@ fun Shown(piece: Piece, message: Message, world: ChatWorld) {
 private fun ByOthers(isSo: Boolean, words: @Composable () -> Unit) = if (!isSo) words() else Column(verticalArrangement = Arrangement.spacedBy(WITHIN)) {
     Quiet("Written by somebody else:")
     words()
+}
+
+/** Nobody outside a room gets its messages, until the person says so here. */
+@Composable
+private fun Outside(piece: Piece.Outside, message: Message, world: ChatWorld) = Column(verticalArrangement = Arrangement.spacedBy(WITHIN)) {
+    Quiet(piece.words)
+    if (message.id to piece.agentId in world.inside.adding) Quiet("Adding…")
+    else Button("Add ${nameOf(world.inside.agents[piece.agentId])}", { world.presses.add(world.chatId, message.id, piece.agentId) })
 }
 
 private const val LONGEST_OWN = 20_000

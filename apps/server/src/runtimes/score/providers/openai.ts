@@ -63,7 +63,6 @@ export function openai(connection: Connection): KindAdapter {
     doneLine: false,
     model: (id, fetch) =>
       createOpenAI({ baseURL: baseUrl, apiKey: key, name: 'openai', fetch }).responses(id),
-    efforts: ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
     // The package drops the effort for a model it doesn't know as a reasoning one. It isn't forced: a fallback model without
     // reasoning would answer 400; the summary is dropped the same way. Without `store: false` OpenAI keeps every reply.
     options: (effort) => ({

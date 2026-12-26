@@ -170,6 +170,17 @@ a pager (on a phone, swipe sideways); your pick is remembered on this device, an
 answers. A failed reply shows **Retry**, and its retry joins the same versions. A deleted message can be undone for a few
 seconds, and **Show deleted messages** (under the job filters, or in a chat's ⋯ menu) brings back what was deleted.
 
+**Naming somebody who isn't here.** Only an agent that is in the room answers there. When your message names another one, a
+quiet line under it says "reviewer isn't in this room" with **Add reviewer**: one press adds the agent and passes the message
+on to it. After **plan first** only the agent you asked to plan does so; another one you add joins and starts from the plan. In a
+chat with one agent nobody can be added: write to the other one in its own chat. When an agent names one from outside, nobody
+is started and that agent is told so.
+
+**Effort** (how long an agent thinks) can be chosen where its model has levels of it. A model without them shows no choice.
+A level you set for another model is kept for that one and isn't sent; where this model has other levels, the page says so.
+**Context** says how full an agent's memory of the chat is. For a model whose length nobody has told Score it says "not
+known"; you can type it yourself, see **Model providers** in [Settings](#settings).
+
 ### Room tools
 
 The **⋯** menu next to the room name depends on the room:
@@ -253,6 +264,32 @@ archived or deleted since, the page says so and shows the board.
 - Reopening keeps the task's history. Tasks that wait for it and haven't begun wait again; those that have begun or ended stay
   as they are.
 - Tasks that Hermes keeps take only what Hermes' own board allows: a done one stays done.
+
+### When a task starts
+
+**New task** asks **When does it start?** You can change the answer in the task's details until it begins.
+
+| Choice | What happens |
+|---|---|
+| **Now** | Its agent begins as soon as it is free. |
+| **At a time** | A day and a time in your own time zone, or a short cut such as **Tomorrow 9:00**. |
+| **After other tasks** | It begins when all of them are done. Up to 20; find them by number or name. |
+| **I start it myself** | It waits in To do until you start it. |
+
+- A time and other tasks go together: "After T-12, not before Monday 9:00". The card says it beside a small clock, and the next one
+  due stands first.
+- Tick **Also when one went wrong or still waits for your look** if it should begin whatever came out, also before you looked.
+- Score starts it, not your browser: you can close the page. If something kept it at that time (Score was off, a pause, no
+  place free, a spending cap), it still begins within 12 hours. After that it stands in Needs you and asks "Start now?".
+- **Start now**, **Change time…** and **Take the time off** are in the card's menu and in the details. Dropping the card on Doing
+  starts it now, without the time or the tasks it waited for.
+- If a task it waits for is blocked, waits for your look or was never started, the card says which one. If that one is archived, the
+  waiting task goes to Needs you.
+- Nobody may be watching when it begins. What it asks waits in Needs you. An agent that works only while you ask it to can't get a
+  time until you allow **May work on schedules** on its page, under Access. The same goes for a task that waits for one that begins
+  without you. After work that something outside Score began, such an agent goes on only when you start it yourself.
+- **Repeat it…** takes the words, the agent and the chat to Workflows › Scheduled, for work that comes again.
+- If somebody changed the task in another window meanwhile, nothing is written over: you see both and save again.
 
 ## Runs and recipes
 
@@ -402,6 +439,9 @@ The gear opens Settings. Its sections, as listed on the left:
 - **Connections**: **Hermes** (whether it is reachable), **Model providers** (sign in, add a key, or add a local model with
   an optional key that goes to Hermes and is never kept in Score), messaging channels, **Your phone** and **Other apps**.
   Each connection can be removed after a confirm.
+  For an endpoint whose prices you type yourself, **Add a price** also takes the model's **context length** in tokens
+  (`128000` or `128k`). It is used only while neither the price list nor the endpoint itself says one. Score then also goes by it to summarise a
+  long chat before it is full, and to limit how long an answer may be (about a quarter of it at most).
   **Web search** lets Score's own agents search the web, whatever model they run on. There are four ways:
   - *Your connection to Anthropic or OpenAI*, with your key for it: about 1 cent for each search, plus the model, which is
     the cheapest of that connection unless you choose another. One question may take up to three searches. With one such
@@ -461,11 +501,27 @@ You need a bot of your own:
 Begin with an agent's name, `@builder …`, to write to that agent directly.
 
 Your messages stand in that chat, marked **Telegram**, and the agent's answer comes back. Files up to 20 MB go there, and
-files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from. `/to`
+files an agent made come back up to 25 MB; a bigger one stays in Score, and a line says so. A reply to a message of the bot goes to the chat that one came from.
+After 30 days (14 for a message of your own) Score no longer knows where it came from: your reply then goes to your usual chat, which says so, and
+a line in Telegram names that chat. `/to`
 changes the chat, `/stop` stops the work there and takes away your messages it hasn't begun, `/status` says what waits.
 `/stop @name` does it for that agent; when nothing runs in your chat, `/stop` says where work goes on.
+
+An agent can also write to you there when you ask for it in Score: *“Tell me on Telegram when it is done.”* Use the word
+Telegram; it also works in a task or in something that repeats. Your main agent may do it from the start, also when you didn't use the word. For another agent,
+tick its name under **Agents may write to me** on the card; the switch there ends it for all. The message says which agent and
+chat it is from, and also stands in that chat, marked **Sent to Telegram**. Reply to it in Telegram and your words go to that agent.
+Up to 10 come in an hour and 30 in a day. Deleting the message or its chat in Score also ends it when it still waits.
+
+Only words you typed yourself count as asking. A suggestion you only pressed, text a page put in the box for you, quoted lines, and words
+of agents, apps and files don't. For a task or repeating job from before this version, or one copied from Hermes, type the wish once more.
+
+To say no, write it in a sentence with the word Telegram: *“Don't use Telegram for this.”* It holds for every agent in that work, your main
+agent too, until you ask again there. What you wrote last counts. Score understands this in English only, and when unsure it takes it as a no:
+in *“Tell me on Telegram, but don't hurry”* it sees a refusal. In another language, untick the agent or turn the switch off.
+
 Score can't read voice messages, videos and stickers yet: with or without words under them, they start nothing and a line says so.
-A file with something in it that looks like a key stays in Score. Changing a message in Telegram changes nothing in
+A file with something in it, or in its name, that looks like a key stays in Score. Changing a message in Telegram changes nothing in
 Score. What you forward, and every file, counts as words of others: an agent works on it only together with words of your own.
 
 Nobody but you gets an answer from the bot, and groups are not read. Telegram only says that something waits for you, unless
@@ -474,6 +530,27 @@ your password, is too long for one message, has a hidden part, or is a command t
 or a shell in a shell) is answered in Score. Telegram can read what goes through a bot. While Score is
 off, Telegram keeps your messages for a day; what is older than an hour asks **Still do this?** first, and a line says so when it ends without your yes after another day.
 **Disconnect** takes the token, the link and what waits to be sent out of Score.
+
+### When a connector asks
+
+An agent that uses a connector asks you first, unless you let the tool run by itself. Several calls of the same tool come on **one card**: "Move 9
+conversations to the trash", with a line for each. Take away the tick where something should stay, and press **Allow 9** (the number is that of the
+ticks) or **Refuse**. Subject, sender and date are what the connector told the agent; anything else that goes out stands under them, and **Show the call** shows
+all of it. Afterwards the same card counts:
+"7 of 9 done, 2 refused by Gmail", with the reason. Nothing is tried again by itself.
+
+- *It still asks one by one?* From the second card on there is **Allow this and the next ones like it in this answer**, for 25 more at most
+  that differ only in which mail or file they are about. It ends with the answer, with **Stop** and with the first error. It isn't there for tools that send, share, pay or delete for good.
+- *"Gmail asks":* some services ask you themselves before they do something. You get one card for the whole list, with their words and their
+  buttons; **What Gmail is sent** shows what goes back for each button. Tick **Next time, my Allow in Score answers this same question** and enter your security password, and from then on your press on
+  Score's card is enough, as long as the service asks word for word the same; only the subject, the sender or the date may be another. If it says
+  anything else, or a subject holds a quote mark, you are asked again. This works at a computer, not on a phone.
+- *Take that back?* Open the connector: **Questions you have answered for good** shows each one and your answer, with **Remove**;
+  **Show the exact text** has every letter that is compared. They also end when the tool changes or you sign in anew.
+- **Always** on such a card is kept at the service, not in Score. Only you can answer; without an answer it ends after an hour, as every approval.
+- Score never passes on a password, a key or a code that a service asks for this way, and opens no page for it. It says so.
+- In Telegram you only hear that something waits, and in which chat: lists, these questions, and every call with a subject or a sender are answered in Score,
+  where you see them. **Allow all** shows them too, for each call.
 
 ### The app on your phone
 
@@ -493,9 +570,11 @@ Score can't see from inside whether the port is open outside. Try it with the ph
 follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
 
 The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
-What it can't show whole is answered in Score, and the card says so. It can't change settings, rules, keys or passwords, and it has no terminal and no files of your code.
+What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and no files of your code.
 
 A message that begins with a command, such as `/routine`, is refused from the phone, and the answer says where to do it; only `/model` works. The chats of boards stay in Score.
+
+Name an agent that isn't in a room, and **Add** under your message brings it in, as in Score. A task says when it starts, in your phone's own time.
 
 **Remove** locks a phone out at once, also while it is connected. Do that first when a phone is lost. Switching the door off ends every connection and keeps your
 phones linked. An open port is found by strangers sooner or later: they are turned away before Score reads anything of theirs, and when there are many a line says so.

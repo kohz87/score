@@ -12,14 +12,17 @@ import { HttpError } from '../../src/errors.ts'
 import { linkTask } from '../../src/domain/briefs.ts'
 import { deriveBriefEvents } from '../../src/domain/briefs.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import type { OwnWork } from '../../src/engines/own-work.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let own: OwnWork
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -40,13 +43,15 @@ beforeEach(async () => {
     ],
   })
   replies = {}
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'edit_file'],
-  }))
+  const team = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => replies[req.agentId] ?? 'The streamed reply is ready.',
+  })
+  port = team.port
+  own = team.work.own
   await port.start(ingest)
-  // The script's first timer is the only one armed; dropping it keeps the demo scenario out of these tests.
-  scheduler.clearTimeout(0)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -69,7 +74,13 @@ beforeEach(async () => {
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
   roomId = RoomSchema.parse(
-    (await post('/api/rooms', { name: 'briefs', leadAgentId: 'lead' })).json(),
+    (
+      await post('/api/rooms', {
+        name: 'briefs',
+        leadAgentId: 'lead',
+        members: ['lead', 'builder', 'reviewer', 'designer'],
+      })
+    ).json(),
   ).id
 })
 afterEach(async () => {
@@ -162,7 +173,7 @@ test('a task created while the team is paused is held until everyone resumes', a
 
 test('a hold recorded but not parked (crash) is finished by recovery', async () => {
   expect((await post('/api/team/pause')).statusCode).toBe(200)
-  const actions = vi.spyOn(port, 'taskAction').mockRejectedValueOnce(new Error('down'))
+  const actions = vi.spyOn(own, 'taskAction').mockRejectedValueOnce(new Error('down'))
   const made = await port.createTask({ title: 'Late', assignee: 'builder', roomId }, 'late')
   await ingest.flushListeners()
   expect(await status(made.id)).not.toBe('scheduled')
@@ -189,8 +200,8 @@ const startUrl = (messageId: string) => `/api/rooms/${roomId}/messages/${message
 
 test('a crash between plan steps is finished at startup with the same step keys', async () => {
   const { briefId, messageId } = await planMessage()
-  const create = vi.spyOn(port, 'createTask')
-  const real = Object.getPrototypeOf(port).createTask.bind(port)
+  const real = own.createTask.bind(own)
+  const create = vi.spyOn(own, 'createTask')
   create.mockImplementationOnce(real)
   create.mockRejectedValueOnce(new Error('crash'))
   expect((await post(startUrl(messageId), {}, 'k1')).statusCode).toBe(500)
@@ -210,8 +221,8 @@ test('a crash between plan steps is finished at startup with the same step keys'
 
 test('a plan start that cannot be finished is marked failed with a notice in the room, and can be restarted', async () => {
   const { messageId } = await planMessage()
-  const create = vi.spyOn(port, 'createTask')
-  const real = Object.getPrototypeOf(port).createTask.bind(port)
+  const real = own.createTask.bind(own)
+  const create = vi.spyOn(own, 'createTask')
   create.mockImplementationOnce(real)
   create.mockRejectedValueOnce(new Error('crash'))
   await post(startUrl(messageId), {}, 'k1')
@@ -228,9 +239,9 @@ test('a plan start that cannot be finished is marked failed with a notice in the
 
 test('Pause everyone landing while a plan step is being created holds every step', async () => {
   const { briefId, messageId } = await planMessage()
-  const create = vi.spyOn(port, 'createTask')
-  const real = Object.getPrototypeOf(port).createTask.bind(port)
-  create.mockImplementationOnce(async (...args: unknown[]) => {
+  const real = own.createTask.bind(own)
+  const create = vi.spyOn(own, 'createTask')
+  create.mockImplementationOnce(async (...args) => {
     const task = await real(...args)
     expect((await post('/api/team/pause', {}, 'p1')).statusCode).toBe(200)
     return task
@@ -255,7 +266,7 @@ test('a failed park of an arrived task is retried without another task event', a
   expect((await post('/api/team/pause')).statusCode).toBe(200)
   vi.useFakeTimers({ toFake: ['setTimeout'] })
   try {
-    vi.spyOn(port, 'taskAction').mockRejectedValueOnce(new Error('down'))
+    vi.spyOn(own, 'taskAction').mockRejectedValueOnce(new Error('down'))
     const made = await port.createTask({ title: 'Late', assignee: 'builder', roomId }, 'late')
     await ingest.flushListeners()
     expect(await status(made.id)).not.toBe('scheduled')

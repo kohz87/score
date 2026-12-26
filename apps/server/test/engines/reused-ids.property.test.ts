@@ -50,6 +50,7 @@ import {
   storeAgent,
   storeProfile,
 } from './engines-helpers.ts'
+import { hermesTeam } from './hermes-beside.ts'
 
 // RT.R1b review, P1: before R1b a Hermes agent could take the id of a removed coding agent. Its row must not hide it.
 
@@ -289,7 +290,7 @@ test('any order of create, remove and create again: one engine serves the id, th
   )
 })
 
-setupCodingRuntime()
+setupCodingRuntime(undefined, hermesTeam)
 beforeEach(async () => {
   // The roster of the fake Hermes is projected.
   expect((await request('GET', '/api/agents')).statusCode).toBe(200)

@@ -17,6 +17,7 @@ import { hiddenHermesWork, listedJobId } from '../domain/hermes-copy/copy-notes.
 import type { HermesSource } from '../domain/hermes-copy/types.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { fireJob } from '../domain/repeating/fire.ts'
+import { readRow } from '../domain/repeating/rows.ts'
 import {
   createRepeating,
   getJob,
@@ -27,15 +28,18 @@ import {
 } from '../domain/repeating/store.ts'
 import { DIRECT_ONLY, joinsRooms } from '../domain/room-agents.ts'
 import { assertStillIn, taskAction } from '../domain/score-tasks/actions.ts'
+import { startsAlone } from '../domain/score-tasks/chain.ts'
 import { getTask, listTasks, readTaskRow } from '../domain/score-tasks/rows.ts'
 import { stopTask } from '../domain/score-tasks/stop.ts'
 import { createTask, patchTask } from '../domain/score-tasks/store.ts'
 import { forgetWaiting, refreshWaiting } from '../domain/score-tasks/waiting.ts'
+import { asOne, noteTyped } from '../domain/telling/typed.ts'
 import { HttpError } from '../errors.ts'
 import { hermesTaskAction, type HermesPort } from '../hermes/index.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { capabilitiesOf, isRemovedAgent, runtimeOfAgent } from './engine-of.ts'
 import { engineLabel } from './labels.ts'
+import { assertStartsUnwatched } from './unwatched.ts'
 import type { EnginePort } from './port.ts'
 
 // The way in to Score's own tasks and repeating jobs (RT.R5-6). Everything that makes or changes one calls the port; the
@@ -306,7 +310,7 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (!task) throw noTask()
       return task
     },
-    async createTask({ reviewer, ...req }, key, also) {
+    async createTask({ reviewer, when, ...req }, key, typed, also) {
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
         also?.(sqlite)
@@ -316,13 +320,21 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
         const origin = plan ? 'plan' : 'person'
         const made = createTask(
           sqlite,
-          { ...req, createdBy: 'you', origin, wanted: plan, key },
+          {
+            ...{ ...req, createdBy: 'you', origin, wanted: plan || when?.kind === 'wait', key },
+            ...(when?.kind === 'wait' ? { when } : {}),
+          },
           now,
         )
+        assertStartsUnwatched(sqlite, made.task.id)
+        // The same request again makes nothing.
+        const { id, title, body } = made.task
+        if (typed && made.drafts.length > 0)
+          noteTyped(sqlite, { kind: 'task', id }, asOne(title, body ?? ''), typed, now)
         return { value: made.task, drafts: made.drafts }
       })
     },
-    async patchTask(id, req) {
+    async patchTask(id, req, typed) {
       if (!isScoreTask(id)) {
         const { assignee } = req
         if (assignee && engineOf(assignee) !== 'hermes' && engineCan(engineOf(assignee), 'tasks'))
@@ -331,20 +343,32 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
             'unsupported',
             'This task is kept by Hermes, so only a Hermes agent can do it. Make a new task for this agent.',
           )
-        return guarded.patchTask(id, req)
+        const { when, ...theirs } = req
+        delete theirs.seen
+        if (when !== undefined)
+          throw new HttpError(409, 'conflict', 'Hermes keeps this task, so Score can’t start it at a set time or after others.') // prettier-ignore
+        return guarded.patchTask(id, theirs)
       }
       const { reviewer, ...change } = req
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
         if (change.assignee !== undefined) assertTakesTasks(sqlite, change.assignee)
-        const before = readTaskRow(sqlite, id)?.assignee
+        const before = readTaskRow(sqlite, id)
+        const was = startsAlone(sqlite, id)
         const { task, drafts } = patchTask(sqlite, id, change, now)
-        drafts.push(...(task.assignee === before ? refreshWaiting : forgetWaiting)(sqlite, id, now))
+        if (typed && before)
+          noteTyped(sqlite, { kind: 'task', id }, asOne(task.title, task.body ?? ''), { ...typed, given: asOne(before.title, before.body) }, now) // prettier-ignore
+        // Only a new choice is asked about: what stands stays editable when the right was taken back since.
+        if (change.when !== undefined || change.assignee !== undefined)
+          assertStartsUnwatched(sqlite, id, was)
+        drafts.push(
+          ...(task.assignee === before?.assignee ? refreshWaiting : forgetWaiting)(sqlite, id, now),
+        )
         return { value: task, drafts }
       })
     },
-    async taskAction(req, also) {
-      const { taskId, action, from } = req
+    async taskAction(req, typed, also) {
+      const { taskId, action, from, text } = req
       // Hermes' tasks and Stop don't look at it, so whoever brings it can't have them.
       if (also && (!isScoreTask(taskId) || action === 'stop')) throw noTask()
       if (!isScoreTask(taskId))
@@ -353,6 +377,8 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       return write((sqlite, now) => {
         also?.(sqlite)
         const { answer, drafts } = taskAction(sqlite, { ...req, action }, now)
+        if (typed && action === 'request_changes' && text !== undefined)
+          noteTyped(sqlite, { kind: 'change', id: taskId }, text, typed, now)
         return { value: { hermesStatus: answer.hermesStatus }, drafts }
       })
     },
@@ -361,18 +387,29 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       const own = () => db.read((sqlite) => jobsOf(sqlite, agentId))
       return engineOf(agentId) === 'hermes' ? joined(own, hermesJobs(agentId)) : own()
     },
-    async createRoutine(agentId, req, key) {
+    async createRoutine(agentId, req, key, typed) {
       return write((sqlite, now) => {
         assertAgentAdmits(sqlite, agentId)
-        const make = () => createRepeating(sqlite, agentId, req, now)
+        const make = () => {
+          const job = createRepeating(sqlite, agentId, req, now)
+          if (typed)
+            noteTyped(sqlite, { kind: 'job', id: job.id }, asOne(req.title, req.prompt), typed, now)
+          return job
+        }
         return { value: jobOnce(sqlite, `score-job-create:${agentId}:${key}`, req, now, make) }
       })
     },
-    async patchRoutine(id, req) {
+    async patchRoutine(id, req, typed) {
       if (!isScoreJob(id)) return guarded.patchRoutine(id, req)
       return write((sqlite, now) => {
         const drafts: DomainEventDraft[] = []
-        return { value: patchRepeating(sqlite, id, req, now, drafts), drafts }
+        const before = readRow(sqlite, id)
+        const job = patchRepeating(sqlite, id, req, now, drafts)
+        const after = readRow(sqlite, id)
+        // A form sends all of it; only what became another text is the person's.
+        if (typed && before && after)
+          noteTyped(sqlite, { kind: 'job', id }, asOne(after.title, after.prompt), { ...typed, given: asOne(before.title, before.prompt) }, now) // prettier-ignore
+        return { value: job, drafts }
       })
     },
     async deleteRoutine(id) {

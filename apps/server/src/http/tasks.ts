@@ -47,8 +47,8 @@ export async function newTask(
   db: ScoreDb | undefined,
   req: z.infer<typeof TaskCreateRequestSchema>,
   key: string,
-  /** Whether they may still do it, asked in each transaction that writes. */
-  still?: (sqlite: DatabaseSync) => void,
+  /** Whether they may still do it, asked in each transaction that writes; the web's guard has asked already. */
+  ...still: [] | [(sqlite: DatabaseSync) => void]
 ) {
   if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
   if (db && req.roomId) {
@@ -58,15 +58,17 @@ export async function newTask(
     if (!room)
       throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
   }
-  const { start, ...fields } = req
-  let created = await port.createTask(fields, key, still)
+  const { start, when, ...fields } = req
+  // `now` and `myself` are what `start` says; only a wait is stored with the task.
+  const wait = when?.kind === 'wait' ? { when } : {}
+  let created = await port.createTask({ ...fields, ...wait }, key, {}, ...still)
   // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
   // retry never makes a second task. A retry may find that it was started, or done, since the first time.
   let startFailed = false
-  if (start === 'now' && created.column === 'planned') {
+  if ((start === 'now' || when?.kind === 'now') && created.column === 'planned') {
     try {
       const start = TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' })
-      await port.taskAction(start, still)
+      await (still.length ? port.taskAction(start, undefined, ...still) : port.taskAction(start))
       created = await port.getTask(created.id)
     } catch {
       startFailed = true
@@ -171,7 +173,7 @@ export function registerTaskRoutes(
     const { taskId } = ParamsSchema.parse(request.params)
     const req = TaskPatchRequestSchema.parse(request.body)
     if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
-    const patched = await port.patchTask(taskId, req)
+    const patched = await port.patchTask(taskId, req, {})
     return db ? db.read((sqlite) => withRunLinks(sqlite, patched)) : patched
   })
   app.post('/api/tasks/:taskId/actions', mutation, async (request) => {
@@ -193,6 +195,7 @@ export function registerTaskRoutes(
         ...(body.from !== undefined ? { from: body.from } : {}),
         ...(body.seen !== undefined ? { seen: body.seen } : {}),
       }),
+      {},
     )
     if (body.action === 'unblock' && ingest && oldIds.length)
       await ingest.submit({

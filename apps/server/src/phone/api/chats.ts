@@ -1,4 +1,5 @@
 import {
+  AppAddRequestSchema,
   AppChatsSchema,
   AppMessagesQuerySchema,
   AppMessagesSchema,
@@ -122,7 +123,8 @@ export const chatRoutes: Part = (app, deps) => {
           ...(home ? { home } : {}),
         },
         {
-          ...{ id, still },
+          // Typed on this phone, so it can ask an agent to write to them (decision 231).
+          ...{ id, still, typed: {} },
           also(sqlite, _message, now) {
             still(sqlite)
             keep(sqlite, id, now)
@@ -132,6 +134,12 @@ export const chatRoutes: Part = (app, deps) => {
       return { id: message!.id }
     })
     return AppSentSchema.parse(sent)
+  })
+  app.post('/chats/:chatId/messages/:messageId/add', async (request, reply) => {
+    const { chatId: roomId, messageId } = asked(MessageParams, request.params)
+    const { agentId } = asked(AppAddRequestSchema, request.body)
+    await deps.add({ roomId, messageId, agentId }, stillAllowed(request))
+    return reply.code(204).send()
   })
   app.post('/chats/:chatId/messages/:messageId/stop', async (request, reply) => {
     const { chatId, messageId } = asked(MessageParams, request.params)

@@ -122,7 +122,7 @@ test('a recipe that asks for inputs, or a schedule that never fires, can’t rep
 test('a step’s own model and effort reach its run; a step without them sends none', async () => {
   const id = recipe({ model: { model: 'deep-model', provider: 'local' }, effort: 'high' })
   h.db.tx((sqlite) => setRecipeSchedule(sqlite, id, request(), now()))
-  const sent = vi.spyOn(h.port, 'startRun')
+  const sent = vi.spyOn(h.engine, 'startRun')
   await h.scheduler.advance(3_600_000)
   await runner().tick()
   await h.until(() => sent.mock.calls.length > 0)

@@ -21,6 +21,7 @@ let dir: RoomsTestState['dir']
 let db: RoomsTestState['db']
 let ingest: RoomsTestState['ingest']
 let port: RoomsTestState['port']
+let engine: RoomsTestState['engine']
 let scheduler: RoomsTestState['scheduler']
 let app: RoomsTestState['app']
 let headers: RoomsTestState['headers']
@@ -48,6 +49,12 @@ const testState: RoomsTestState = {
   },
   set port(value) {
     port = value
+  },
+  get engine() {
+    return engine
+  },
+  set engine(value) {
+    engine = value
   },
   get scheduler() {
     return scheduler
@@ -101,8 +108,8 @@ test('every room endpoint returns its contract shape and mutations emit once', a
     members: ['reviewer'],
   })
   const response = await post(`/api/rooms/${room.id}/messages`, {
-    text: '@builder /assign later',
-    to: ['builder', 'builder'],
+    text: '@reviewer /assign later',
+    to: ['reviewer', 'reviewer'],
     planFirst: true,
     model: 'demo-model',
     attachments: [],
@@ -110,12 +117,12 @@ test('every room endpoint returns its contract shape and mutations emit once', a
   expect(response.statusCode).toBe(200)
   const result = PostSchema.parse(response.json())
   expect(result).toMatchObject({
-    routedTo: ['builder'],
+    routedTo: ['reviewer'],
     command: null,
     message: {
       author: { kind: 'you' },
-      to: ['builder'],
-      parts: [{ kind: 'text', text: '@builder /assign later' }],
+      to: ['reviewer'],
+      parts: [{ kind: 'text', text: '@reviewer /assign later' }],
       streaming: false,
     },
   })
@@ -133,7 +140,7 @@ test('concurrent lazy direct creation is idempotent, with one direct per known a
   const lists = responses.map((response) => ListSchema.parse(response.json()))
   expect(lists[1]).toEqual(lists[0])
   expect(lists[2]).toEqual(lists[0])
-  const agents = await port.listAgents()
+  const agents = await port.engines.listAgents()
   expect(
     lists[0]!.directs.map((room) => ({
       name: room.name,
@@ -146,7 +153,7 @@ test('concurrent lazy direct creation is idempotent, with one direct per known a
       .map((agent) => ({ name: agent.name, leadAgentId: agent.id, members: [agent.id] })),
   )
   expect(events().filter((event) => event.type === 'room.upserted')).toHaveLength(4)
-  vi.spyOn(port, 'listAgents').mockResolvedValue(agents.slice(0, 2))
+  vi.spyOn(port.engines, 'listAgents').mockResolvedValue(agents.slice(0, 2))
   expect(ListSchema.parse((await get('/api/rooms')).json()).directs).toHaveLength(2)
 })
 

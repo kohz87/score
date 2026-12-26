@@ -73,7 +73,6 @@ export function openaiCompatible({ baseUrl, origin, key }: Connection): KindAdap
         includeUsage: true,
         ...(costField === 'nanogpt' && { metadataExtractor: nanoGptPricing }),
       }).chatModel(id),
-    efforts: ['low', 'medium', 'high'],
     options: (effort) => (effort === null ? undefined : { [NAME]: { reasoningEffort: effort } }),
     // (unverified) Some servers want the reasoning itself back, and Gemini behind one its signature on the call.
     replay: (items) =>

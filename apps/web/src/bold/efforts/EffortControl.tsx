@@ -5,6 +5,7 @@ import { agentDisplayName } from '../bold-agents.ts'
 import { ApiError } from '../../data/api.ts'
 import type { AgentSummary, ChatModel } from '@score/contract'
 import { EffortPicker } from './EffortPicker.tsx'
+import { hasEffort } from './effort-model.ts'
 import { useAgentEfforts } from './effort-queries.ts'
 import { ChatTagText } from '../models/ChatTagText.tsx'
 import { ModelPartPicker } from '../models/ModelPartPicker.tsx'
@@ -71,7 +72,7 @@ export function EffortChoice({
   const button = useRef<HTMLButtonElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const menuId = useId()
-  const levels = useAgentEfforts(agent.id)
+  const levels = useAgentEfforts(agent.id, model)
   const efforts = levels.data
   const [search, setSearch] = useState('')
   const choices = useModelChoices(agent, open ? search : null)
@@ -141,15 +142,19 @@ export function EffortChoice({
             current={model}
             onChoose={(value, provider) => choose('model', value, provider)}
           />
-          <div className="bold-me-part-title">EFFORT</div>
-          <EffortPicker
-            onBoard={onBoard}
-            name={name}
-            levels={efforts?.levels ?? null}
-            own={efforts ? efforts.own : undefined}
-            current={current}
-            onChoose={(level) => choose('effort', level)}
-          />
+          {hasEffort(efforts, current) && (
+            <>
+              <div className="bold-me-part-title">EFFORT</div>
+              <EffortPicker
+                onBoard={onBoard}
+                name={name}
+                levels={efforts?.levels ?? null}
+                own={efforts ? efforts.own : undefined}
+                current={current}
+                onChoose={(level) => choose('effort', level)}
+              />
+            </>
+          )}
         </div>
       )}
       {failed && (

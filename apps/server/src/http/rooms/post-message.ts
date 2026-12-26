@@ -6,6 +6,7 @@ import type { ServerCode } from '../../start-server-code.ts'
 import { attachmentNote } from '../../domain/attachment-input.ts'
 import { createBrief } from '../../domain/briefs.ts'
 import { markStrangers, STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
+import { roomMembers } from '../../domain/exchanges/actions.ts'
 import { assertJobOpen } from '../../domain/exchanges/job-life.ts'
 import { freezeRef } from '../../domain/exchanges/sharing.ts'
 import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
@@ -13,15 +14,19 @@ import { whoWorks } from '../../domain/exchanges/who-works.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
 import { homeChanged, mainAgent } from '../../domain/main-agent/main.ts'
 import { noteSent } from '../../domain/main-agent/sent.ts'
-import { resolveAlias } from '../../domain/model-aliases.ts'
+import { modelFor } from '../../domain/model-aliases.ts'
+import { joinsRooms } from '../../domain/room-agents.ts'
+import { outsiderLines } from '../../domain/not-in-room.ts'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { PLAN_FIRST_ADDENDUM } from '../../domain/plan.ts'
 import { assertChatOpen, teamIds } from '../../domain/removed-chats.ts'
 import { turnRefusal } from '../../domain/room-agents.ts'
 import { messageFromRow, readRoom, roomRow, storeMessage } from '../../domain/rooms.ts'
 import { routeMessage, modelCommand } from '../../domain/routing.ts'
+import { noteTyped, typedNote, type Typed } from '../../domain/telling/typed.ts'
 import { giveMessage } from '../../domain/turn-messages.ts'
 import { editableMessage, markEdited } from '../../domain/versions.ts'
+import { engineCan } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { resolveAttachments } from '../message-attachments.ts'
 import type { RoomRouteDeps } from './context.ts'
@@ -32,6 +37,10 @@ export interface WrittenElsewhere {
   /** Whoever sends it can send it again after a lost answer: its message has the same id then (decision 232). */
   id?: string | undefined
   via?: 'telegram' | undefined
+  /** Whether the person typed these words (decision 231). Null: they pressed a button on what an agent wrote. */
+  typed: Typed | null
+  /** In Telegram it answers a message that Score no longer knows, so it came to the usual chat. */
+  lostReply?: boolean | undefined
   /** What others said and the person passed on. It stands under their own words and is never read for names or commands. */
   strangers?: string | undefined
   /** Whether they may still write, for what is done before the message is stored: files go into an agent's folder. */
@@ -67,6 +76,20 @@ function ownWords(text: string, others: string | undefined): string {
       'What you passed on can’t be changed. Reload the page and change only your own words.',
     )
   return own
+}
+
+/** Of an edit only what it changes is new; what was the person's own in the message before it still is. */
+function typedIn(
+  sqlite: DatabaseSync,
+  { given = '' }: MessageBody,
+  original: Message | undefined,
+  from: WrittenElsewhere | undefined,
+): Typed | undefined {
+  if (from) return from.typed ?? undefined
+  if (!original) return { given }
+  const before = original.parts.flatMap((part) => (part.kind === 'text' ? [part.text] : []))
+  const own = typedNote(sqlite, 'message', original.id)?.text
+  return { given: [...before, given].join('\n\n'), own }
 }
 
 /** A message of the person: checked, stored, and given to the agents it is for. */
@@ -107,26 +130,31 @@ export async function postMessage(
   const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
   const others = from?.strangers ?? (original && strangersIn(original))
   const text = original ? ownWords(body.text, others) : body.text
-  const route = routeMessage(text, to, room, known, atWork?.agentId)
+  const typed = db.read((sqlite) => typedIn(sqlite, body, original, from))
+  const here = db.read((sqlite) => roomMembers(sqlite, roomId))
+  const route = routeMessage(text, to, room, known, atWork?.agentId, here)
   // On Home the person speaks to one agent. A name further on in the sentence is somebody they speak of.
   const main = db.read(mainAgent)
   const own = room.leadAgentId
   if (own && route.routedTo.length && (body.home || (main !== null && main.jobId === workIn)))
-    route.routedTo = [own]
+    Object.assign(route, { routedTo: [own], outside: [] })
+  const assign = route.parsed.command?.kind === 'assign' ? route.parsed.command : null
+  // A task for somebody who isn't in the room would only wait there for ever. In a one-to-one it is for their own chat.
+  const elsewhere = assign !== null && !here.includes(assign.agentId)
+  if (
+    elsewhere &&
+    room.kind !== 'direct' &&
+    engineCan(port.engines.engineOf(assign.agentId), 'tasks') &&
+    db.read((sqlite) => joinsRooms(sqlite, assign.agentId))
+  )
+    route.outside = [assign.agentId]
   let command: CommandResult | null = modelCommand(route.model)
   // `/model <alias>` names the model the alias stands for on each recipient (aliases belong to a profile).
   const typedModel = route.model ?? body.model
   const modelOf = new Map<string, { model: string; provider?: string }>()
   if (typedModel)
-    for (const agentId of route.routedTo) {
-      const alias = await resolveAlias(port, agentId, typedModel)
-      modelOf.set(
-        agentId,
-        alias
-          ? { model: alias.model, ...(alias.provider ? { provider: alias.provider } : {}) }
-          : { model: typedModel },
-      )
-    }
+    for (const agentId of route.routedTo)
+      modelOf.set(agentId, await modelFor(port, agentId, typedModel))
   // Before anything is done for this message: a folder or a file that isn't the agent's to see ends it here.
   const [asked] = route.routedTo
   const screen = deps.screen?.()
@@ -144,16 +172,15 @@ export async function postMessage(
   // any external side effect and, below, inside the transaction.
   assertNotRewinding(roomId)
   const id = from?.id ?? randomUUID()
-  if (route.parsed.command?.kind === 'assign') {
-    const assigned = route.parsed.command
+  if (assign && !route.outside.length) {
     const task = await port.createTask(
       {
-        title: assigned.title,
-        assignee: assigned.agentId,
-        roomId,
-        ...(assigned.body === null ? {} : { body: assigned.body }),
+        ...{ title: assign.title, assignee: assign.agentId },
+        ...(elsewhere ? {} : { roomId }),
+        ...(assign.body === null ? {} : { body: assign.body }),
       },
       `assign:${id}`,
+      typed,
     )
     command = { kind: 'assign', taskId: task.id, taskKey: task.key }
   }
@@ -169,6 +196,7 @@ export async function postMessage(
         prompt: routine.prompt,
       },
       `routine:${id}`,
+      typed,
     )
     command = { kind: 'routine', routineId: created.id }
   }
@@ -213,6 +241,19 @@ export async function postMessage(
         if (part?.kind === 'document') part.saved = [...(part.saved ?? []), { agentId, path }]
       }
     }
+  // Nobody here can plan it: then the first one outside was asked to.
+  const asksToPlan = body.planFirst && (planner ?? route.outside[0])
+  const lines = db.read((sqlite) =>
+    outsiderLines(sqlite, roomId, route.outside, {
+      ...(typedModel ? { model: typedModel } : {}),
+      ...(asksToPlan ? { planner: asksToPlan } : {}),
+    }),
+  )
+  // The page draws the lines itself; Telegram has no button for them.
+  if (from?.via === 'telegram')
+    notices.push(
+      ...lines.map(({ text, add }) => (add ? `${text} You can add them in Score.` : text)),
+    )
   await ingest.submit({
     source: 'rooms',
     // The message's own: step-ins.ts reads from it when the message came.
@@ -225,11 +266,12 @@ export async function postMessage(
         author: { kind: 'you' },
         to,
         parts: [
-          { kind: 'text', text, ...(from?.via ? { via: from.via } : {}) },
+          { kind: 'text', text, ...(from?.via ? { via: from.via } : {}), ...(from?.lostReply ? { lostReply: true as const } : {}) }, // prettier-ignore
           ...(others ? [{ kind: 'text' as const, text: others, strangers: true as const }] : []),
           ...(seen ? [seen.part] : []),
           ...attached.parts,
           ...(body.refs ?? []).map((ref) => freezeRef(sqlite, ref.jobId, now)),
+          ...lines,
         ],
         createdAt: now,
         streaming: false,
@@ -244,6 +286,7 @@ export async function postMessage(
       const drafts = storeMessage(sqlite, message, now)
       message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
       from?.also(sqlite, message, now)
+      if (typed) noteTyped(sqlite, { kind: 'message', id }, text, typed, now)
       if (others && message.jobId) markStrangers(sqlite, { kind: 'job', id: message.jobId })
       // In an exchanges room the agent the person addresses has the work (PLAN 11.1b). Without a name whoever has it keeps it.
       if (room.routing === 'exchanges' && message.jobId && holder) {
@@ -253,9 +296,9 @@ export async function postMessage(
       }
       if (original) drafts.push(...markEdited(sqlite, roomId, original, id, now))
       // Plan first admits only the planner; the others are named in its prompt and start from the plan.
-      const team = route.routedTo.filter((agentId) => agentId !== planner)
-      const teamNote = team.length
-        ? `\n\nThe request was addressed to the team: ${route.routedTo.map((id) => `@${id}`).join(', ')}.`
+      const team = [...route.routedTo, ...lines.flatMap(({ add }) => (add ? [add.agentId] : []))]
+      const teamNote = team.some((agentId) => agentId !== planner)
+        ? `\n\nThe request was addressed to the team: ${team.map((id) => `@${id}`).join(', ')}.`
         : ''
       let starts = false
       for (const agentId of recipients)

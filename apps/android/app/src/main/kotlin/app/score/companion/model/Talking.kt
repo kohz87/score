@@ -36,6 +36,25 @@ class Talking(
         }
     }
 
+    /** An agent that the message names and that isn't in the room yet: it joins, and gets the message. */
+    fun add(chatId: String, messageId: String, agentId: String) {
+        val one = messageId to agentId
+        if (one in state.value.adding) return
+        state.update { it.copy(adding = it.adding + one) }
+        scope.launch {
+            try {
+                when (val told = reading.api.add(chatId, messageId, agentId)) {
+                    is Told.Good -> Unit
+                    is Told.Refused -> say(told.message)
+                    is Told.Trouble -> say("${sentenceOf(told)} Press again when Score is there.")
+                }
+            } finally {
+                state.update { it.copy(adding = it.adding - one) }
+                state.value.talks.keys.filter { it.chatId == chatId }.forEach { live.touch(it, Part.CHATS) }
+            }
+        }
+    }
+
     /** Once: Score refuses a second answer, so a lost one may be pressed again. */
     fun answer(question: Question, chosen: List<String>) {
         if (question.id in state.value.answering) return

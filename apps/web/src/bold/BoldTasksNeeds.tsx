@@ -2,11 +2,14 @@ import type { TaskDetail, TaskSummary } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { useApprovalDecision, approvalOutcome } from '../routes/chat/ApprovalCard.tsx'
+import { ScoreApprovalCard } from '../routes/chat/ApprovalPlace.tsx'
 import { useStreamQuery } from '../data/query-client.ts'
 import { agentsQuery } from '../routes/chat/queries.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { isFinished, moveTo, taskMoves } from './bold-tasks-model.ts'
 import { blockedTask, taskBlockedReason } from './room/task-queries.ts'
+import { lateWords } from './task-start/start-words.ts'
+import { useMinute } from './task-start/use-minute.ts'
 import type { TaskMover } from './use-task-mover.ts'
 import { useTaskPost } from './use-task-post.ts'
 
@@ -18,6 +21,16 @@ function TaskApproval({ detail }: { detail: TaskDetail }) {
     approval ?? undefined,
   )
   if (!approval) return null
+  // This card brings its own `data-protected`.
+  if (approval.list)
+    return (
+      <ScoreApprovalCard
+        approval={approval}
+        answering={{ posted, busy, error, decide }}
+        agentName={approval.agentId}
+        className="chat-approval"
+      />
+    )
   const current = posted && approval.delivery === 'none' ? posted : approval
   const owner = agents.find((agent) => agent.id === current.agentId)
   const outcome = approvalOutcome(current)
@@ -141,6 +154,7 @@ export function NeedsBlock({
   chat,
   mover,
   words = false,
+  onWhen,
 }: {
   task: TaskSummary
   detail: TaskDetail | undefined
@@ -149,11 +163,15 @@ export function NeedsBlock({
   mover: TaskMover
   /** The person is to say what should change. */
   words?: boolean
+  /** Another time for a task that is blocked; none while that is being chosen. */
+  onWhen?: (() => void) | undefined
 }) {
+  const now = useMinute()
   const unblock = useTaskPost(task.id, 'unblock')
   const approval = detail?.pendingApproval ?? null
   const blocked = blockedTask(task)
   const finished = isFinished(task)
+  const late = task.start?.late != null
   if (!blocked && !approval && !finished) return null
   return (
     <div className="bold-tb-needs-block" data-protected="flex" aria-label="Needs you">
@@ -164,7 +182,7 @@ export function NeedsBlock({
         <TaskFinished task={task} mover={mover} words={words} />
       ) : (
         <>
-          <p>{taskBlockedReason(task)}</p>
+          <p>{lateWords(task, now) ?? taskBlockedReason(task)}</p>
           {/* Not while its question is still being read: that is answered, not unblocked. */}
           {taskMoves(task).some((move) => move.action === 'unblock') && (
             <span className="bold-tb-actions">
@@ -174,8 +192,18 @@ export function NeedsBlock({
                 disabled={unblock.busy || unblock.sent}
                 onClick={() => void unblock.run()}
               >
-                {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : 'Unblock'}
+                {unblock.sent ? 'Sent' : unblock.busy ? 'Sending…' : late ? 'Start now' : 'Unblock'}
               </button>
+              {onWhen && (
+                <button
+                  type="button"
+                  className="btn sm ghost"
+                  disabled={unblock.busy || unblock.sent}
+                  onClick={onWhen}
+                >
+                  Choose when…
+                </button>
+              )}
             </span>
           )}
           {unblock.sent && <span role="status">Sent. It goes on when its agent is free.</span>}

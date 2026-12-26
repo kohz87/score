@@ -68,6 +68,8 @@ export function exchangeHarness() {
   const h = {
     db,
     tick,
+    /** So long nothing happens. */
+    skip: (ms: number) => void (clock += Math.ceil(ms / 10)),
     job,
     close() {
       db.close()

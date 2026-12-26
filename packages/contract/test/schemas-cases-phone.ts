@@ -50,6 +50,16 @@ const approval = {
   ...{ agentName: 'Builder', title: 'Run a command', command: 'git push', lines: [] },
   ...{ digest, onlyInScore: null },
 }
+const list = {
+  ...{ asks: 'server', server: 'Gmail', tool: 'trash_thread' },
+  calls: [
+    {
+      ...{ n: 1, open: true, names: [{ what: 'Winter sale', who: null, when: null }] },
+      ...{ args: [], shown: '{}', said: 'Move it to the trash?' },
+    },
+  ],
+  yes: { question: 'Allow?', answer: 'Allow once', sends: 'approval_choice: ALLOW_ONCE' },
+}
 const question = {
   ...{ kind: 'question', id: uuid, at, until: at, chatId: 'garden', agentId: 'builder' },
   ...{ question: 'Which one?', options: ['A', 'B'], many: false },
@@ -105,11 +115,13 @@ export const phoneCases = [
   ['AppSendRequestSchema', { key, text: 'Hello' }, { key, text: 'é'.repeat(9000) }],
   ['AppSentSchema', { id: 'm1', again: true }, { id: 'm1' }],
   ['AppReadRequestSchema', { messageId: 'm1' }, {}],
-  ['AppApprovalSchema', approval, { ...approval, digest: 'short' }],
+  ['AppAddRequestSchema', { agentId: 'builder' }, {}],
+  ['AppCallsSchema', list, { ...list, calls: [] }],
+  ['AppApprovalSchema', { ...approval, list }, { ...approval, digest: 'short' }],
   ['AppQuestionSchema', question, { ...question, options: null }],
   ['AppOtherWaitingSchema', other, { ...other, text: null }],
   ['AppWaitingSchema', { asOfSeq: 1, items: [approval, question, other] }, { asOfSeq: 1, items: [{ kind: 'new' }] }], // prettier-ignore
-  ['AppDecideRequestSchema', { choice: 'approve', digest, signature }, { choice: 'always', digest, signature }], // prettier-ignore
+  ['AppDecideRequestSchema', { choice: 'approve', digest, signature, ticked: [1, 3] }, { choice: 'approve', digest, signature, ticked: [3, 1] }], // prettier-ignore
   ['AppDecidedSchema', { state: 'sent' }, { state: 'always' }],
   ['AppAnswerRequestSchema', { answer: 'A' }, { answer: '' }],
   ['AppTaskSchema', task, { ...task, column: 'review' }],
@@ -119,7 +131,7 @@ export const phoneCases = [
     { ...task, text: '', history: [], doneAt: null, result: null, canChange: false },
     task,
   ],
-  ['AppNewTaskRequestSchema', { key, title: 'Plan', start: 'now' }, { key, title: ' ', start: 'now' }], // prettier-ignore
+  ['AppNewTaskRequestSchema', { key, title: 'Plan', when: { kind: 'wait', at } }, { key, title: 'Plan', start: 'now', when: { kind: 'now' } }], // prettier-ignore
   ['AppChangeRequestSchema', { text: 'Shorter', seen: at }, { text: 'Shorter' }],
   ['AppUploadSchema', { id: uuid, name: 'a.txt', size: 1, type: 'text/plain' }, { id: uuid, name: 'a.txt', size: 0, type: 'text/plain' }], // prettier-ignore
   ['AppDeviceSchema', { id: uuid, name: 'My phone', linkedAt: at, approves: true, settings }, { id: uuid }], // prettier-ignore

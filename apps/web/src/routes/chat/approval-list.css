@@ -1,0 +1,293 @@
+/* The list on the card of a connector's tool (RT.R3-31), in the colours of the card it stands in. */
+.score-approval-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-radius: 8px;
+  background: var(--need-code-bg, transparent);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.score-approval-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2, 8px);
+  padding: var(--s3, 12px) var(--s4, 16px);
+  overflow-wrap: anywhere;
+}
+
+/* What belongs to a line stands under its words, not under its tick. */
+.score-approval-list > li:has(> .score-list-tick) > :not(.score-list-tick) {
+  margin-left: calc(18px + var(--s3, 12px));
+}
+
+.score-approval-list > li + li {
+  border-top: 1px solid var(--need-line, currentcolor);
+}
+
+.score-list-tick {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s3, 12px);
+  cursor: pointer;
+}
+
+.score-list-tick > input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 1px 0 0;
+}
+
+.score-list-words {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* The subject and the date on one line, the sender under them. */
+.score-list-thing {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--s3, 12px);
+}
+
+.score-list-what {
+  grid-column: 1;
+  font-weight: 600;
+}
+
+.score-list-who {
+  grid-row: 2;
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-when {
+  grid-row: 1;
+  grid-column: 2;
+  max-width: 14em;
+  font-size: 13px;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-when[data-short='true'] {
+  white-space: nowrap;
+}
+
+.score-list-argument > b {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-state,
+.score-list-said,
+.score-list-whole > summary {
+  font-size: 13px;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-said {
+  display: block;
+  padding-left: var(--s3, 12px);
+  border-left: 2px solid var(--need-line, currentcolor);
+}
+
+.score-list-said > q {
+  white-space: pre-wrap;
+}
+
+.score-list-whole > summary {
+  width: fit-content;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.score-list-argument > code,
+.score-list-call {
+  font-family: var(--font-m, var(--font-code));
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  unicode-bidi: bidi-override;
+}
+
+.score-list-call {
+  display: block;
+}
+
+.score-list-whole > .score-list-call {
+  margin-top: var(--s2, 8px);
+}
+
+/* Its question stands right over the buttons that answer it. */
+.score-list-choose {
+  margin: var(--s2, 8px) 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.score-list-sent {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--need-sub, inherit);
+}
+
+.score-list-sent > summary {
+  width: fit-content;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.score-list-sent ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1, 4px);
+  margin: var(--s2, 8px) 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.score-list-sent ul ul {
+  padding-left: var(--s4, 16px);
+}
+
+.score-list-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3, 12px);
+}
+
+.score-list-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+
+.score-list-field > :is(input, select) {
+  min-height: 40px;
+  max-width: 32em;
+  padding: 0 var(--s3, 12px);
+  border: 1px solid var(--need-line, currentcolor);
+  border-radius: 8px;
+  background: var(--need-code-bg, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+.score-list-good {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2, 8px);
+  padding: var(--s3, 12px) var(--s4, 16px);
+  border-radius: 8px;
+  background: var(--need-code-bg, transparent);
+  font-size: 14px;
+}
+
+/* A tick of 18px and its line of 20px: both in the middle of the first line. */
+.score-list-good > .score-approval-grant {
+  margin-left: calc(18px + var(--s3, 12px));
+}
+
+.score-list-good > .bold-password-field {
+  margin-left: calc(18px + var(--s3, 12px));
+}
+
+.score-list-good .bold-password-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 320px;
+}
+
+.score-list-good .bold-password-field input {
+  min-height: 40px;
+  padding: 0 var(--s3, 12px);
+  border: 1px solid var(--need-line, currentcolor);
+  border-radius: 8px;
+  background: var(--need-code-bg, transparent);
+  color: inherit;
+  font: inherit;
+}
+
+.score-list-sent code {
+  font-family: var(--font-m, var(--font-code));
+  font-size: 0.92em;
+  overflow-wrap: anywhere;
+}
+
+.score-list-result {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2, 8px);
+  padding: var(--s3, 12px) var(--s4, 16px);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.score-list-result ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2, 8px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.score-list-result li {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+}
+
+.score-list-result li > .score-list-words + span {
+  font-size: 13px;
+  color: var(--ink-2, inherit);
+}
+
+/* No card that asks: its quiet words have the colour of the panel's. */
+.score-list-result :is(.score-list-who, .score-list-when, .score-list-argument > b) {
+  color: var(--ink-2, inherit);
+}
+
+.score-list-result summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.score-list-result details > ul {
+  margin-top: var(--s2, 8px);
+}
+
+/* A finger needs 44px. */
+@media (max-width: 900px) {
+  .score-list-tick,
+  .score-list-field > :is(input, select),
+  .score-list-good .bold-password-field input {
+    min-height: 44px;
+  }
+
+  .score-list-whole > summary,
+  .score-list-sent > summary,
+  .score-list-result summary {
+    min-height: 32px;
+    align-content: center;
+  }
+}

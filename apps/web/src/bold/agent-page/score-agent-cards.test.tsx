@@ -175,3 +175,26 @@ test('up to three fallbacks, in order; the refusal of a double one is said', asy
     fallbacks: [two[1], { providerId: 'demo', model: 'small' }],
   })
 })
+
+test('an effort that this model doesn’t take is shown as not sent; a model without any shows no choice', async () => {
+  let levels = ['low', 'high']
+  const answers = {
+    'GET agents/helper/efforts': () =>
+      Response.json({ agentId: 'helper', own: null, levels, chats: [] }),
+  }
+  open(RunsOnScoreCard, answers, profile({ effort: 'max' }))
+  expect(await screen.findByText(/“max” is kept, but not sent/)).toBeDefined()
+  fireEvent.click(button('Change the effort'))
+  const choice = field('Effort') as unknown as HTMLSelectElement
+  expect([choice.value, [...choice.options].map(({ value }) => value)]).toEqual([
+    '',
+    ['', 'low', 'high'],
+  ])
+  disposeRoomTest()
+  levels = []
+  open(RunsOnScoreCard, answers, profile({ effort: 'max' }))
+  await screen.findByRole('button', { name: 'Change the model' })
+  await waitFor(() =>
+    expect(screen.queryByRole('button', { name: 'Change the effort' })).toBeNull(),
+  )
+})

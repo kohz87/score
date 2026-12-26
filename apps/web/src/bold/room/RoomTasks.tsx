@@ -5,6 +5,9 @@ import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { agentNameColor } from '../bold-agents.ts'
+import { lateWords } from '../task-start/start-words.ts'
+import { useMinute } from '../task-start/use-minute.ts'
+import { useTaskPost } from '../use-task-post.ts'
 import { PinCard } from './PinCards.tsx'
 import {
   blockedTask,
@@ -109,6 +112,8 @@ function TaskActionForm({
 export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: AgentSummary[] }) {
   const [action, setAction] = useState<Action | null>(null)
   const cardKey = `task:${task.id}`
+  const start = useTaskPost(task.id, 'unblock')
+  const late = lateWords(task, useMinute())
   return (
     <PinCard pinKey={cardKey} since={task.updatedAt} label={`Blocked task: ${task.title}`}>
       <div className="bold-request-head">
@@ -116,14 +121,30 @@ export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: A
         <span className="bold-request-job">{task.key}</span>
       </div>
       <b className="bold-request-title">{task.title}</b>
-      <span>{taskBlockedReason(task)}</span>
+      <span>{late ?? taskBlockedReason(task)}</span>
+      {start.error && (
+        <span className="bold-request-error" role="alert">
+          {start.error}
+        </span>
+      )}
       {action ? (
         <TaskActionForm task={task} action={action} onCancel={() => setAction(null)} />
       ) : (
         <span className="row wrap">
-          <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
-            Unblock
-          </button>
+          {late ? (
+            <button
+              type="button"
+              className="btn sm"
+              disabled={start.busy || start.sent}
+              onClick={() => void start.run()}
+            >
+              {start.sent ? 'Sent' : start.busy ? 'Sending…' : 'Start now'}
+            </button>
+          ) : (
+            <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
+              Unblock
+            </button>
+          )}
           <button type="button" className="btn sm ghost" onClick={() => setAction('comment')}>
             Comment
           </button>

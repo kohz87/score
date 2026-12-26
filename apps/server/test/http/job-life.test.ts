@@ -11,15 +11,17 @@ import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { openExchange } from '../../src/domain/exchanges/store.ts'
 import { insertRoom } from '../../src/domain/rooms.ts'
 import { ensureTeamRoom, teamRoomId } from '../../src/domain/team-room.ts'
-import { createHermesPort, type HermesPort } from '../../src/hermes/index.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // Decision 121 (D6): a named job can be renamed, closed and reopened, deleted and restored; the room's own thread can't.
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: HermesPort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -32,10 +34,7 @@ beforeEach(async () => {
   scheduler = new FakeScheduler()
   const clock = () => scheduler.now()
   ingest = createIngest(db, { clock })
-  port = createHermesPort(loadConfig({ SCORE_MODE: 'fake', SCORE_FAKE_LOOP: 'false' }), {
-    db,
-    scheduler,
-  })
+  ;({ port, engine } = scoreTeam({ db, ingest, scheduler }))
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -61,7 +60,7 @@ beforeEach(async () => {
     ensureTeamRoom(sqlite, ['lead', 'builder'], new Date(scheduler.now()).toISOString()),
   )
   roomId = db.read((sqlite) => teamRoomId(sqlite))!
-  vi.spyOn(port, 'startRun').mockResolvedValue({ runId: 'job-life-run' })
+  vi.spyOn(engine, 'startRun').mockResolvedValue({ runId: 'job-life-run' })
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -131,7 +130,7 @@ test('delete hides the job and its messages, keeps earlier deletions, and restor
   const second = (await post(job.id, 'Second note')).json().message.id as string
   settle()
   expect((await send('DELETE', `/api/rooms/${roomId}/messages/${first}`)).statusCode).toBe(204)
-  scheduler.advance(1000)
+  await scheduler.advance(1000)
   expect((await send('DELETE', `/api/jobs/${job.id}`)).statusCode).toBe(204)
   expect(events().at(-1)).toMatchObject({ type: 'job.deleted', data: { id: job.id, roomId } })
   expect((await jobs()).map((item) => item.id)).not.toContain(job.id)
@@ -158,7 +157,7 @@ test('the room’s own thread can’t be closed or deleted', async () => {
 })
 
 test('a room already named after the agent doesn’t block the agent’s first one-to-one', async () => {
-  const agentName = (await port.listAgents()).find((agent) => agent.id === 'builder')!.name
+  const agentName = (await port.engines.listAgents()).find((agent) => agent.id === 'builder')!.name
   // An older room already has the agent's name (room names are unique), and builder has no direct room yet.
   db.tx((sqlite) =>
     insertRoom(

@@ -6,6 +6,7 @@ import { changeRecap } from './engine-change/points.ts'
 import { jobRunInput } from './exchanges/context.ts'
 import { usesRoomSession } from './job-sessions.ts'
 import { roomRunInput, type MessageRun } from './message-runs.ts'
+import { toldOfOutsiders } from './not-in-room.ts'
 import { continuationFor, markSummarySent } from './outside-sessions.ts'
 import { joinsRooms } from './room-agents.ts'
 import { messagesOf } from './turn-messages.ts'
@@ -36,6 +37,8 @@ export async function freezeInput(ingest: Pick<Ingest, 'submit'>, job: MessageRu
               job.job_id,
               job.alternative_of,
             )
+      const told = toldOfOutsiders(sqlite, job)
+      if (told) input = `${input}\n\n${told}`
       // An imported room whose Hermes session could not be continued: the first turn carries a recap (PLAN 5.26).
       // Only the job that runs in the room's own session continues it.
       const continuation = continuationFor(sqlite, job.room_id, job.agent_id)

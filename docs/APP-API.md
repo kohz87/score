@@ -80,13 +80,14 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
 | `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
 | `POST /chats/:chatId/messages/:messageId/stop` | | 204: what this message started, or this reply, is stopped |
+| `POST /chats/:chatId/messages/:messageId/add` | `AppAddRequestSchema` `{ agentId }`: the one in `add` of a line under this message | 204, also when it was added before. It joins the room and gets the message |
 | `POST /chats/:chatId/read` | `{ messageId }`: the newest one on the screen | 204 |
 | `GET /chats/:chatId/messages/:messageId/files/:n` | | the bytes of the file part with this `n` |
 | `GET /waiting` | | `AppWaitingSchema`: approvals, questions, and lines for what only Score can answer |
 | `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
 | `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
 | `GET /tasks` | | `AppTasksSchema`: the board, in four columns |
-| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, start, after? }` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
+| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
 | `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result |
 | `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
@@ -99,6 +100,14 @@ All paths stand under `/app/v1`. There is nothing else at the door.
 
 **Chats.** Only a chat that `GET /chats` lists is there. Any other id is a 404 on every route, and the stream doesn't name it: the chats of boards, and those of
 agents who left. `chatId` of a task or of something that waits is null then.
+
+**Lines in a message.** A part `other` is a sentence that Score made. With `add: { agentId, state }` the message named an agent that isn't in the room, so
+that agent didn't get it (decision 233): while `state` is `open`, show a button "Add" that calls the route above; `added`: only the sentence.
+A message that an agent wrote to the person in Telegram ends with a line that says whether it was sent.
+
+**When a task starts** (decision 229). `when` is `{ kind: "now" }`, `{ kind: "myself" }` or `{ kind: "wait", at?, timezone?, after?, rule? }`, `TaskWhenSchema`, with the checks of
+Score's own page. Say either `when` or `start`, never both. A task that hasn't begun has `start`, `TaskStartSchema`: `at` is a moment in UTC, so show it in the
+phone's own time; `wanted: false`: the person starts it; `after`: the tasks it waits for; `late`: it was due then, and the person is asked. `note` is "Paused" for one that was put aside: it doesn't start at its time.
 
 **Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
@@ -120,6 +129,24 @@ To approve:
    `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, so each signature needs the finger.
 3. `POST { "choice": "approve", "digest", "signature" }`.
 
+### Cards with calls
+
+A card with `list`, `AppCallsSchema`, is about calls of a connector's tool (decision 228); its `command` is empty. Show **every** call: each of its `names` (`what`, `who`, `when`) in a
+place of its own, for they are words of others; its `args`; `shown`, the call itself, at least behind a press; and `said`, which is the question of the connector's server, letter for letter, with
+the server's name beside it. The person ticks calls that are `open`. `asks: "server"`: the server itself asks, and a yes sends it `yes.sends` as the answer
+`yes.answer` to `yes.question`: show these too. The digest is made from more, and the yes names the ticks:
+
+1. The digest: hex of SHA-256 over canonical(`score approval list v1`, id, agentId, agentName, title, command, at, until or "", chatId or "", the number of `lines`, each of them,
+   `asks`, `server`, `tool`, the number of `calls`, each call, then "0" when `yes` is null, or "1", `question`, `answer`, `sends`). A call is: `n`, "1" when `open` or "0",
+   `shown`, `said`, the number of `names`, for each `what`, `who`, `when`, the number of `args`, for each `name`, `value`. Numbers are decimal text. `said`, `who` and
+   `when` are "0" for null, or "1" with the text right behind it.
+2. Sign canonical(`score approve calls v1`, the phone's id, the approval's id, digest, each ticked `n`), the ticks from the smallest up.
+3. `POST { "choice": "approve", "digest", "signature", "ticked": [1, 2, 4] }`.
+
+A call that isn't ticked is left out for good. Without `ticked`, or with ticks on a card without `list`, the answer is 400 `bad_request`; other ticks or another card need another
+signature. A server's question that Score could keep an answer to, or that asks for more than a yes for this once, has `onlyInScore`: "Answer it in Score on the web." "Refuse" works there too.
+`listCard`, `listDigest`, `ticked` and `callsBytes` in `proofs.json` are an example.
+
 409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. A phone always approves **once**; "always" is only on the web.
 
 ## The stream
@@ -138,6 +165,7 @@ To approve:
 - Nothing is missing and nothing comes twice when the phone does that, however it was cut off.
 - `notices=1` sends notices only, for a phone in the pocket. What was answered meanwhile isn't told any more.
 - A sign of life comes every 25 seconds. After 60 seconds of silence, connect again.
+- `kind` of a notice: `waits`, `done`, `message`, or `told`: an agent wrote to the person because they asked for it (decision 231). `told` comes whatever `messages` says.
 - `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title names no chat then ("Builder wrote something").
 
 ## Versions

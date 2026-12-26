@@ -17,6 +17,7 @@ import {
   run,
   runIdOf,
   start,
+  stopWithoutProof,
   wfHarness,
   type Harness,
 } from './wf-harness.ts'
@@ -77,6 +78,7 @@ test('unknown spend with a budget waits for the person unless the run chose to c
 
 test('a deadline acts as Stop: the run drains and ends stopped', async () => {
   h = await wfHarness()
+  stopWithoutProof(h)
   const id = await start(
     h,
     definition([agent('a', { instruction: '[fake:hold] A' }), end()], [edge('a', 'done')]),

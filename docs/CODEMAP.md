@@ -416,7 +416,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/connectors/ConnectorList.tsx` — one grid of every connector with state and who uses it, and "Add your own" for either kind.
 - `apps/web/src/bold/connectors/HermesServerPage.tsx` — one tool server of Hermes agents: who uses it, Remove.
 - `apps/web/src/bold/connectors/HermesToolAdd.tsx` — the form that gives the command to add a tool server in Hermes.
-- `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents.
+- `apps/web/src/bold/connectors/ConnectorPage.tsx` — one connector: Test, Change, Remove, tools, agents; `ConnectorAnswered.tsx` (`connector-answered.css`, `connector-answered.test.tsx`) — the questions answered for good, and Remove; `answered-words.ts` (`answered-words.test.ts`) — how such a question, its tool and its answer read (pure).
 - `apps/web/src/bold/connectors/ConnectorForm.tsx` — adding or changing one; token and password leave it after every answer.
 - `apps/web/src/bold/connectors/ConnectorTools.tsx` — what each tool may do.
 - `apps/web/src/bold/connectors/ConnectorReading.tsx` — sets the chosen reading tools to "run" in one step, with the password once; `connector-reading.test.tsx`.
@@ -528,6 +528,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldTaskGone.tsx` — the sheet's words when the address names a task that is archived, deleted or can't be read.
 - `apps/web/src/bold/BoldTasks-address.test.tsx` and `e2e/v2-task-address.spec.ts` — a task's address: card, Back, reload, a link, a task that is gone.
 - `apps/web/src/bold/BoldTasksCards.tsx` — a task card (mark, title, agent and time, place choice, Open chat, chip) and a column, which says whether it takes the held card.
+- `apps/web/src/bold/task-start/` — "When does it start?" (decision 229): `StartChoice.tsx` (the choice, in New task and the details), `TaskPicker.tsx` (other tasks), `TaskStartSection.tsx` (the details), `start-form.ts` (form to request, the person's zone), `start-words.ts` (the sentence, short cuts, order, what holds it up), `use-start-change.ts` (saving), `merge-edit.ts` (two windows), `repeat-link.ts` ("Repeat it…"), `starts-alone.ts` (whether a chain begins without the person), `use-unwatched.ts` (why its agent may not), `start-helpers.tsx` (for the tests), `use-minute.ts`, `task-start.css`.
 - `apps/web/src/bold/BoldTasksNeeds.tsx` — the needs-you block of a task's details: approval, unblock, or a finished task's Done and Ask for changes.
 - `apps/web/src/bold/BoldTasksPanel.tsx` — task details with facts, progress, steps, comments and actions.
 - `apps/web/src/bold/BoldTasksSheet.tsx` — task details sheet with focus and Escape handling.
@@ -744,7 +745,7 @@ likely to be the entry point for a change.
   - `provider-queries.ts`, `provider-errors.ts` — the routes, and one sentence with its field per error.
   - `providers.css` — all of it, on a phone too.
   - `providers-test-utils.tsx` and the `*.test.ts(x)` files — a made-up server; every state, the panel in any order, the cards.
-- `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
+- `apps/web/src/bold/telegram/` — the card "Telegram" (RT.U5-2): `TelegramCard.tsx` (the bot, its token, trouble), `TelegramLink.tsx` (the code, who sent it, unlink), `TelegramChoices.tsx` (chat, what comes back, the approvals switch), `TelegramWriters.tsx` (which agents may write to the person), `TelegramAsk.tsx` (one decision with the password, protected), `telegram-queries.ts`, `telegram.css`.
 - `apps/web/src/bold/devices/` — Settings › Devices (decision 232): `DevicesPage.tsx`, `DoorCard.tsx` (the switch, trouble, the router), `AddressForm.tsx` (port and outside address), `PhonesCard.tsx` (linked phones, Remove), `LinkPhone.tsx` (QR code, the number, the yes), `devices-queries.ts`, `devices.css`. Its questions are `telegram/TelegramAsk.tsx`.
 - `apps/web/src/bold/BoldConnections.tsx` — Settings › Connections composition.
 - `apps/web/src/bold/connections/HermesCard.tsx` — Hermes reachability, version, gateway and agent-count card.
@@ -884,7 +885,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/use-settled.ts` — a press counts only once what it is on has been on screen for a moment.
 - `apps/web/src/bold/room/ApprovalRequest.tsx` — the inside of the whole card: command, place, answers, error.
 - `apps/web/src/bold/room/ApprovalRows.tsx` — the other requests as rows, with Allow and Don’t allow.
-- `apps/web/src/bold/room/AllowAll.tsx` — the step before “Allow all”: every command in full.
+- `apps/web/src/bold/room/AllowAll.tsx` — the step before “Allow all”: every command in full, with the names of a connector's call; `approval-places.test.tsx` — every place of the page that can allow such a call shows them (its call: `apps/web/src/routes/chat/mail-request-helpers.tsx`).
 - `apps/web/src/bold/room/QueueFoot.tsx` — under the card: “1 of 7”, “6 more”, “Allow all”.
 - `apps/web/src/bold/room/StepRow.tsx` — “‹ 1 of 7 ›”, for requests, questions and run cards.
 - `apps/web/src/bold/room/one-at-a-time.tsx` — `OneAtATime`, `useTurn`: questions and run cards of a kind take turns too.
@@ -1017,6 +1018,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/MessageItem.steps.test.tsx` — component tests for one-line steps: the row, one head per run, open state kept.
 - `apps/web/src/routes/chat/MessageItem.step-head.test.tsx` — a step's target, the head at the 30-call cap and what it announces.
 - `apps/web/src/routes/chat/chat-steps.test.ts` — static checks: the step styles' token fallbacks and the step cap against the server's.
+- `apps/web/src/routes/chat/NotInRoomLine.tsx` — the line under a message that names an agent outside the room, with its “Add”.
 - `apps/web/src/routes/chat/MessageParts.tsx` — message part rendering and stable part keys.
 - `apps/web/src/routes/chat/CodeAbout.tsx`, `apps/web/src/routes/chat/code-about.css` — under a message written in Code: the folder, the file and the lines that went along.
 - `apps/web/src/routes/chat/CodeBlock.tsx` — code with its language and Copy, and a place for more buttons and a view (with `CodeBlock.test.tsx`).
@@ -1189,6 +1191,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/approval-by-id.ts` — requests by id, also those older than the list, live.
 - `apps/web/src/routes/chat/approvals-query.test.ts` — the read finds every waiting request, however many are newer.
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
+- `apps/web/src/routes/chat/ApprovalList.tsx` — the calls of a list, their ticks and buttons, a server's question, and how far it is; `ListedCall.tsx` — one call: its names, each in a place of its own, and its arguments; `approval-list-model.ts` — when it needs its own card, its two sentences, and the short form of a date (pure); `approval-list.css`; `approval-list.test.tsx`; `approval-list-good.test.tsx` — the tick that answers a question for good.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/score-approval-program.test.tsx` — the card of a question of Claude Code, and the words for its access levels (RT.CC-11).
@@ -1265,11 +1268,13 @@ likely to be the entry point for a change.
 - `apps/server/src/code/presence.ts` — who changes a file of a folder right now, and at which line; `run-folder.ts` is the folder a run works in.
 - `apps/server/src/auth/provider-keys.ts` — model-provider keys: sealing, `SCORE_KEY_*`, what may be said of a key, and `keyFor` (the provider factory only).
 - `apps/server/src/telegram/` — Telegram (RT.U5-2). `api.ts` is the only file with the address and the token; `service.ts` runs the four loops (fetch, deal, send words, send files). In: `poll.ts`, `updates.ts` (reads one update), `take.ts` (stores it once, with the offset), `bundle.ts` (what is one message), `work.ts` (gives it to the chat; /stop and /status first), `stop.ts` (/stop), `downloads.ts` (files, beside the loop), `old.ts` ("Still do this?" and what ends without a yes), `commands.ts`, `press.ts` (buttons), `link.ts` (the code and the yes), `where.ts` (which chat; the one place for the main agent), `files.ts`. Out: `answers.ts`, `waiting.ts` (which of what waits is told, and the approvals switch; the list itself is `domain/what-waits.ts`), `cards.ts` (questions with buttons, from the first to the last), `chains.ts` (what a message led to), `approval-text.ts`, `plain-command.ts` (which commands get buttons), `plain-programs.ts` (the programs it knows), `plain-files.ts` (what a command writes, and where), `plain-places.ts` (where it goes and copies to), `plain-numbers.ts` (what the shell calculates), `split.ts`, `outbox.ts`, `send.ts`, `bell.ts`. `store.ts` is the bot's row.
+- `apps/server/src/telegram/tells.ts` — what agents write to the person: the switch and the list, the limits, the text, how it went; `apps/server/src/domain/telling/` — `turn.ts` (did the person ask for it or refuse it), `typed.ts` (the note of what they typed, made where the row is stored), `words.ts` (a yes or a no in a text), `phone.ts` (what the tool sees of Telegram); `apps/server/src/mcp/handlers/tell.ts` — the tool `person.tell` (decision 231).
 - `apps/server/src/app-telegram.ts` — puts Telegram together: the service, its routes, and the made-up one in fake mode; `app-key-door.ts` is the key door with everything it needs.
 - `apps/server/src/http/telegram.ts` — the routes of the card (section 32).
 - `apps/server/src/phone/` — the door for the Android app (decision 232, `docs/threats/app-door.md`). `door.ts` opens and shuts it; `listener.ts` (TLS, whose key it is), `narrow.ts` (how many bytes before the handshake is done), `gate.ts` (who may begin a handshake; pure), `mark.ts` (the file outside the home that tells a backup), `linking.ts` (the second listener, while a QR code is shown), `proofs.ts` (which bytes are signed; pure), `certificate.ts` and `der.ts` (Score's certificate), `keys.ts`, `identity.ts` (Score's key, sealed), `places.ts` (home or outside), `strangers.ts` (their number), `store.ts` (the only file with its tables).
 - `apps/server/src/phone/api/` — the API of the app, `docs/APP-API.md`: `routes.ts` (the list), `app.ts` (the application), `context.ts` (what it needs of Score: the seam; `stillAllowed`, the look before each write), `commands.ts` (which commands a phone may send), `shown-chats.ts` (which chats it sees), `chats.ts`, `sends.ts` (exactly once), `waiting.ts` and `card.ts` (approvals, questions), `tasks.ts`, `files.ts`, `device.ts`, `results.ts` (what was finished lately, for Home), `quiet.ts`, `stream.ts`, `notices.ts`, `views.ts`.
 - `apps/server/src/app-phone.ts` — puts the door together with the rest of Score; `apps/server/src/http/devices.ts` — the routes of Settings › Devices (section 33).
+- `apps/server/src/http/rooms/add-mentioned.ts` — `POST …/messages/:id/add`: adds a named agent to the room and passes the message on, once.
 - `apps/server/src/http/rooms/post-message.ts` — `postMessage`: a message of the person, from a page or from Telegram; `stop-message.ts` — stopping what one started.
 - `apps/server/src/domain/approval-decision.ts` — `decideApproval`: one answer to an approval, from Score or from Telegram.
 - `apps/server/src/fake/telegram.ts`, `telegram-routes.ts` — a made-up Telegram inside the server, and the person at its other end.
@@ -1291,6 +1296,7 @@ likely to be the entry point for a change.
 - `scripts/hermes-answers.py` — makes `hermes-answers.json`; runs none of the commands.
 - `apps/server/src/engines/` — who runs an agent, and the one way to each engine (RT-runtime.md 2.2).
 - `apps/server/src/engines/engine-of.ts` — `engineOf`, `isCodingRuntime` and the stored runtime of an agent: the only place that decides; also `capabilitiesOf`, `isIdTaken`, `isRemovedAgent` and the name of a removed agent.
+- `apps/server/src/engines/program.ts` — what a coding agent runs on (`programOf`) and the efforts its program takes with a model.
 - `apps/server/src/engines/price-names.ts` — under which vendor and names the price list has a coding agent’s model.
 - `apps/server/src/engines/registry.ts` — `enginePort`: the guarded Hermes port with `engines` beside it (`engineFor`, `engineOfRun`, the team's lists).
 - `apps/server/src/engines/guard.ts` — the guard before the Hermes port: one rule per method, no call for another engine's agent.
@@ -1299,6 +1305,8 @@ likely to be the entry point for a change.
 - `apps/server/src/engines/labels.ts` — engine names and the "turned off" sentence.
 - `apps/server/src/engines/port.ts` — `ServerPort` and `EnginePort`: what the server needs of its engines.
 - `apps/server/src/engines/own-work.ts` — the way in to Score's tasks and repeating jobs; Hermes only for its own ids.
+- `apps/server/src/engines/unwatched.ts` — which agents may not start at a set time or go on after work nobody began by hand, asked before it is stored.
+- `apps/server/test/engines/task-start.test.ts`, `apps/server/test/http/task-start-routes.test.ts` — that rule on every way in, Hermes' tasks, two windows; the same on the routes.
 - `apps/server/src/engines/own-screens.ts` — `screensByEngine`: a Score agent's screen is its desk, any other goes to the guarded Hermes port; `whyNoScreen`, the sentence for one without.
 - `apps/server/src/domain/orchestration/` — orchestrator state, executor method modules, lead commands, human decisions, helper and vote machinery, state transitions, journal, fences and checks.
 - `apps/server/src/domain/triggers/` — webhook triggers, signatures, call intake, queue, lifecycle, payload rendering and report-back.
@@ -1318,6 +1326,7 @@ likely to be the entry point for a change.
 - `apps/server/src/fake/` — what fake mode shows: the four example agents, the seeds of the team room, boards and reports, and the samples.
 - `apps/server/src/fake/example-agents.ts` — the four example agents.
 - `apps/server/src/fake/connector-services.ts` — made-up services that sign people in to connectors, Google's by name; the whole network of fake mode's connectors, and of their tests.
+- `apps/server/src/fake/connector-gmail.ts` — a Gmail with fifteen mails that asks before it moves one to the trash, in both ways.
 - `apps/server/src/fake/report-history.ts` — thirty made-up days of work, for Reports.
 - `apps/server/src/fake/team.ts` — the team on Score’s own engine: the made-up provider with its price, the agents.
 - `apps/server/src/fake/members.ts` — what one agent of the team is made of, and making it.
@@ -1352,12 +1361,15 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/` — coding-agent drivers, split process supervisor, translation and units, quotas and the split coding runtime service.
 - `apps/server/src/runtimes/score/` — Score's own agent runtime (RT-runtime.md 3, 4): `types.ts` (the types every part is built against, `LIMITS`), `sentences.ts` (what a person reads per error code), `presets.ts` (known providers), `fake-provider.ts` (scripted provider of tests and fake mode; `fake-page.ts` is its page and its long code), `loop.ts` (one text-only turn, no effects of its own), `retry.ts` (what follows a failed call), `context.ts` (which old turns fit, how long a reply to ask for), `prompt.ts` (the system text), `engine.ts` (start, stop, close), `admission.ts` (refusals, what a turn runs on), `places.ts`, `turn-store.ts` (the loop's store), `transcript.ts` (sessions, entries, their removal), `run-row.ts` and `run-totals.ts` (a run's tokens and cost), `spend.ts` (whether a run may make another call under its job's limit), `finish.ts` (every end of a run), `pictures.ts` (what a person is told about pictures the agent can't read), `recovery.ts`.
 - `apps/server/src/runtimes/score/providers/` — the four provider adapters: `create.ts` (only place that asks for a key), `kind.ts` (what differs per kind), `wire.ts` (one request, `[DONE]`), `sdk-request.ts`, `sdk-stream.ts`, `errors.ts`, `reported-cost.ts`, `list-models.ts`.
+- `apps/server/src/runtimes/score/providers/efforts.ts` — `effortsOf`: the levels of effort a model takes, for each kind of provider.
 - `apps/server/src/runtimes/score/providers/sdk-replay.ts` — vendor data that goes back within a turn.
 - `apps/server/src/runtimes/score/tool-pairs.ts` — one result per call, for every request.
 - `apps/server/src/runtimes/score/tool-specs.ts` — the tools a model is told about, their size and their name table.
 - `apps/server/src/runtimes/score/tool-schema.ts` — what a model sees of the schema of an outside server's tool: its shape, without the server's prose.
 - `apps/server/src/runtimes/score/gate.ts` — asks, waits, looks again, starts; alone calls `allow`.
+- `apps/server/src/runtimes/score/gate-wait.ts` — puts up a card and waits for its answer; `gate-lists.ts` — the rows of a card with a list; `gate-server.ts` — the questions of a connector's server, and the yes written down before it goes out.
 - `apps/server/src/runtimes/score/tool-step.ts` — one reply's calls: ask, run, store, in order.
+- `apps/server/src/runtimes/score/tool-group.ts` — calls of one connector tool that follow each other in a step, run in order while their servers' questions wait together; `tool-run.ts` — runs one allowed call and stores its result.
 - `apps/server/src/runtimes/score/team-tools.ts` — joins hand-offs and leading.
 - `apps/server/src/runtimes/score/lead-ready.ts` — why an agent can't lead.
 - `apps/server/src/runtimes/score/tools/hand-off.ts` — the tools for handing work over in a room.
@@ -1366,6 +1378,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/turn-tools.ts` — a turn's tools; `EngineTools`, what RT.R3-15 supplies.
 - `apps/server/src/runtimes/score/tool-views.ts` — tools in chat, log and Watch.
 - `apps/server/src/runtimes/score/fake-tools.ts` — fake mode's tool words.
+- `apps/server/src/runtimes/score/fake-mail-words.ts` — `[fake:trash 9]`, `[fake:trash-each 3]`: a made-up clean-up of the made-up Gmail.
 - `apps/server/src/runtimes/score/fake-board-words.ts` — `[fake:draw]`: three connected cards on the board the message names.
 - `apps/server/src/runtimes/score/fake-app-words.ts`, `apps/server/src/runtimes/score/fake-app-pages.ts` — fake mode renews an app's data and makes a version when Score's own words ask for it; `[fake:timer]` and `[fake:dashboard]` type the two sample apps, whose pages and figures stand in the second file.
 - `apps/server/src/runtimes/score/fake-browser-words.ts` — what `[fake:browser …]` makes the made-up model do.
@@ -1394,6 +1407,7 @@ likely to be the entry point for a change.
 - `scripts/record-provider-fixture.mjs` — owner only: records a real reply.
 - `apps/server/src/runtimes/confine/` — the bwrap sandbox of RT-runtime 5.3: its one command line, the probe that tests it, and what the last probe said. Started by `start-server-score-sandboxes.ts`.
 - `apps/server/src/runtimes/score/actions/` — what the main agent's rules do at the gate (RT.U5-1): `kinds.ts` (which kinds of action a call is), by `words.ts` (names), `arguments.ts` with `statements.ts` (SQL, GraphQL) and `addresses.ts`, and `commands.ts` (shell) with `command-git.ts`, `command-web.ts` (curl and which commands fetch), `command-services.ts` (clouds, databases, money, passwords), `buttons.ts` (what a click does, by the page’s word for the button, link or tab) and `command-project.ts` (tests, builds, scripts, and what a yes for the job covers); `rules.ts` (`withRules`: the gate's answer, made stricter). Tests: `action-kinds`, `action-tricks` (and its property), `action-buttons`, `gate-rule-never`, `everyday-commands`, `action-rules`, `gate-main-agent-rules.property`.
+- `apps/server/src/runtimes/score/actions/next-ones.ts` — for which tools a yes may cover the next ones like it, and the shape of arguments.
 - `apps/server/src/runtimes/score/tools/` — the tools of Score's own agents.
 - `apps/server/src/runtimes/score/tools/types.ts` — a tool call, unchecked and checked, where it runs, its result, and `ToolRunner`.
 - `apps/server/src/runtimes/score/tools/allowed.ts` — the only door to a tool: `allow` makes a permission (for `gate.ts` alone), `take` uses it up.
@@ -1421,7 +1435,11 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/mcp-servers/` — outside MCP servers: `store.ts` (rows, agents, sealed secrets), `tools.ts` (listed tools, levels, what the gate asks), `listing.ts` (lists a server; `createTurnTools`: the tools of a turn, listed again after five minutes), `changed.ts` (tells every open page).
 - `apps/server/src/net/oauth-fetch.ts` — `oauthFetch`: the only way to a sign-in service, through `pinnedRequest`; `oauth-client.ts` — finds the service, registers Score, makes the page's address, trades codes, renews and revokes tokens (the MCP SDK's functions with that fetch).
 - `apps/server/src/net/mcp-client.ts` — MCP over http, one call at a time; `sse-data.ts` reads event streams.
+- `apps/server/src/net/mcp-conversation.ts` — one talk with an MCP server: greeting, requests, what it asks back; `mcp-elicit.ts` — both ways in which a server asks the person; `mcp-budget.ts` — its time, which stands still while a person reads; `mcp-errors.ts` — how it fails, in sentences; `mcp-json.ts` — small helpers.
+- `apps/server/src/domain/mcp-servers/answered.ts` — the questions of connectors that a person answered for good: keep, find, list, remove.
+- `apps/server/src/domain/mcp-servers/ways.ts` — which way a server asks, learned from its own words.
 - `apps/server/src/runtimes/score/tools/mcp-tool.ts` — the runner for tools of outside MCP servers.
+- `apps/server/src/runtimes/score/tools/server-question.ts` — a server's question as plain words and simple fields, or why it is declined; `answered-question.ts` — a question kept for good, and whether a later one is the same letter for letter (decision 228, pure); `mcp-answer.ts` — a server's result as text; `known-items.ts` — subjects and names this run read from a server; `list-card.ts` — the title and whole text of a list card.
 - `apps/server/src/http/mcp-servers.ts` — their routes.
 - `apps/server/src/http/mcp-server-view.ts` — how a connector and its tools are shown, and that no secret stands in their words.
 - `apps/server/src/connector-programs/` — connectors that are programs on this computer (RT.R3-11): `programs.ts` (joins the rest; what a person can do), `words.ts` (what a command means, pure), `code-words.ts` (which words and variables may name code, pure), `store.ts` (rows, digest, sealed values, the yes), `maker.ts` (copy or fetch the code), `code-folder.ts` (copying and hashing it), `place.ts` (its folders), `keeper.ts` (start, stop, crash, limits; `keeper-types.ts`), `line.ts` (MCP over its input and output), `pace.ts` (how much it may write in a while), `said.ts` (what it writes beside its answers, with the values to take out), `types.ts`.
@@ -1457,6 +1475,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/score/sandbox/local-unit.ts` — limits (scope or prlimit), `localOffer`.
 - `apps/server/src/runtimes/score/sandbox/local-cleanup.ts` — local leftovers at server start, and whether systemd has listed them.
 - `apps/server/src/runtimes/score/sandbox/local-store.ts` — local rows.
+- `apps/server/src/mcp/handlers/start-input.ts` — how an agent says when a task starts, the same in `tasks.create` and `tasks.give`.
 - `apps/server/src/mcp/handlers/rights.ts` — switches and refusal texts, shared by both ways in.
 - `apps/server/src/runtimes/score/tools/own-tools.ts` — Score's own tools in-process: rights, specs, caller, runner.
 - `apps/server/src/runtimes/score/tools/shell-tool.ts` — the runner for commands, whichever sandbox.
@@ -1519,6 +1538,7 @@ likely to be the entry point for a change.
 - `apps/server/test/orchestration/` — orchestrator, journal, HTTP and coding-worker integration suites, split by feature; shared setup in `harness.ts`, `fix-h-helpers.ts` and `http-helpers.ts`.
 - `apps/server/test/engines/` — property tests of the engine registry, the Hermes guard, ids reused across engines, `agent_profiles` in front of `coding_agents` and agents stored for engines Score no longer runs; `codex-agent-reads.test.ts` holds what each per-agent read answers for a Codex agent; `direct-only-*` hold that a Score agent works in its Direct chat only (`score-stub.ts` stands in for its engine), `engine-lacks.test.ts` who may lead and take steps.
 - `apps/server/test/helpers/` — setup files and shared helpers: `no-network.ts` (the global `fetch` throws in every test), `route-tree.ts` (every route of a server, from Fastify's printed tree), `loopback-fetch.ts` (the real one, for a test's own server), `made-up-keys.ts` (keys made at run time).
+- `apps/server/test/helpers/score-team.ts` — a team of Score's own agents on the real engine with a scripted provider, for tests that need agents that answer; `scripted-lead.ts` plays the turns (words, tool calls, waits, failures), `made-up-sessions.ts` and `recovered-text.ts` write what a cut-off run leaves, `test-db.ts` opens a migrated database, `fake-scheduler.ts` turns the clock.
 - `apps/server/test/net/`, `apps/server/test/score/` — tests of the guarded fetch and typed addresses, and of Score's own runtime and its tools (permissions, tool names, host keys).
 - `apps/server/test/confine/` — the sandbox: fixed options and refusals (property), the probe's answers (every line), the real bwrap with each wall taken away, bwrap's place and the state, two gaps that were closed later (`open-gaps.test.ts`).
 - `apps/server/test/runtimes/` — coding runtime, driver, supervisor, socket, unit and systemd test suites, split by feature; shared setup in feature-specific helper modules and recorded CLI lines in `coding-fixtures.ts`.
@@ -1584,6 +1604,7 @@ likely to be the entry point for a change.
 - `apps/server/test/start-server-lifecycle-apps.test.ts` — the database waits, at the end, for what apps asked.
 - `apps/server/test/hub/retention-sources.test.ts` — reads the code: each kind of change is on the list of `retire.ts`, or says there why its keys stay.
 - `apps/server/src/http/workspace-base.ts` — `GET`/`PUT /api/settings/workspaces`.
+- `apps/server/test/runtimes/coding-runtime-effort.test.ts` — no level of effort for a model that lacks it.
 - `apps/server/test/runtimes/coding-runtime-helpers.ts` — shared fake-CLI app, agent, room and process-recovery harness for the coding runtime tests.
 - `apps/server/test/fixtures/coding/fake-codex-login.mjs` — the made-up `codex login` of the fake CLI; `fake-codex-search.mjs` with `codex-search.jsonl` — its web search and `codex features list`.
 - `apps/server/test/runtimes/personal-turns.test.ts`, `personal.property.test.ts`, `coding-places.property.test.ts`, `personal-helpers.ts` — Claude Code: three turns at once, whose work they take, random orders of restarts and starts, an old stored switch that changes nothing.
@@ -1659,6 +1680,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/approval-writes.ts` — approval row insertion, change journal and choice recording.
 - `apps/server/src/domain/approval-signals.ts` — bridge signal application, hidden-card folding, replay and tool completion claims.
 - `apps/server/src/domain/approval-runs.ts` — Score-run approval request, response, close and expiry; `closeApproval` ends one row.
+- `apps/server/src/domain/approval-lists.ts` — the ticks and answers of a card with a list, and its end; `approval-list-view.ts` — how it is read for the card.
 - `apps/server/src/domain/briefs.ts` — brief public surface and re-exports.
 - `apps/server/src/domain/brief-types.ts` — brief, task-link and turn row schemas and types.
 - `apps/server/src/domain/brief-queries.ts` — brief, task and turn reads plus title and actionability helpers.
@@ -1795,6 +1817,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/message-runs-cards.ts` — approval, tool, reasoning and live activity message parts.
 - `apps/server/src/domain/step-results.ts` — a step’s result: keys out, cut at 16 KB, its 500-byte preview, stored and read.
 - `apps/server/src/domain/message-runs-complete.ts` — reply completion, plans, summaries and exchange settlement.
+- `apps/server/src/domain/not-in-room.ts` — agents named in a room they aren't in: the lines, and what the naming agent is told.
 - `apps/server/src/domain/mention-handoffs.ts` — hand-offs of a reply in a room that routes by @mention.
 - `apps/server/src/domain/message-runs-context.ts` — room context input for a run.
 - `apps/server/src/domain/message-runs-failure.ts` — failed turn notices and exchange settlement.
@@ -1888,7 +1911,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/engine-change/shared.ts` — what every change of engine does: refuse, drop rights, settle.
 - `apps/server/src/domain/skills/` — the team's skills: `parse.ts` (checks), `store.ts` (the only SQL, prompt section).
 - `apps/server/src/domain/work/` — starting work in a chat for triggers, repeating jobs and tasks: `kinds.ts` (how they differ), `start-work.ts`, `queue.ts` (Next up), `lanes.ts` (what waits for what in a team room and in a direct chat), `holds-line.ts` (the one rule which open job keeps the next one waiting, and the cards that hold the waiting calls up), `reopened.ts` (tells when a chat is free again after a rewind or unarchive), `close-work.ts`, `origin.ts` (whether a person, a schedule or something outside began the work of a turn), `direct-chat.ts` (made on first use), `paused.ts` (agent or team).
-- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `stop.ts` (Stop from the board), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
+- `apps/server/src/domain/score-tasks/` — tasks Score keeps: `states.ts` (state table), `rows.ts` (reads, projection), `store.ts` (writes), `writing.ts` (what each write goes through: links, circles, notes, telling those that wait), `start.ts` (when a task starts: a time, other tasks, what is due), `chain.ts` (what began a chain of tasks), `late.ts` (12 hours late: ask, start nothing), `actions.ts` (today's actions), `task-work.ts` (a task as a `WorkKind`), `runner.ts` (starts what is ready, wake, recover), `opening.ts` (what the agent is told), `waiting.ts` (its call in Next up), `ending.ts` (how a task ends), `belongs.ts` (which turns are the task's), `stop.ts` (Stop from the board), `tools.ts` (`tasks.finish`, `tasks.block`), `finished.ts` (finished tasks for Reports).
 - `apps/server/src/domain/repeating/` — Score's own repeating jobs: `store.ts` (make, change, move), `rows.ts` (rows, three failures, after a wrong clock), `due.ts` (due times), `fire.ts` (one run and its end), `work.ts` (its `WorkKind`), `words.ts`.
 - `apps/server/src/domain/boards/` — boards (RT.U2-2): `boards.ts` (the way in for routes and tools), `apply.ts` (what one change does, pure), `store.ts` (the only SQL on the four tables), `board-chats.ts` and `board-room-id.ts` (the chat a board has with an agent; the board's id inside the room's), `rows.ts` (rows, checked), `undo.ts` (the opposite of a change or a run), `receipts.ts` (answers the history can't give again), `names.ts` (names of authors), `place.ts` (where a card goes that was given no place), `pictures.ts` (which file an image may name, and which files the media clean-up leaves), `tidy.ts` (boards deleted 30 days ago).
 - `apps/server/src/http/boards.ts` — the routes of boards.
@@ -2183,10 +2206,15 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `apps/server/test/telling/` — agents write to the person: `who`, `limits` and `once` (properties, over `helpers.ts`), `tell` (the tool), `helper-agents` (what a helper and a made-up field get), `telling-join` (the whole server), `words` (yes and no, properties), `typed-join` (every way a message, task or job is stored: whose words).
 - `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
-- `apps/server/test/phone/` — the door for the app: `made-up-phone.ts` (a phone in Node, the example for the app), `door-helpers.ts` and `listener-helpers.ts`, `door`, `door-routes` (every route of Score is asked for), `linking`, `listener`, `certificate` (read by openssl), `gate` and `proofs` (properties), `flood` with `flood-program.ts` and `hostile-chains.ts` (the event loop under bad handshakes and slow certificates), `narrow` and `narrow-pieces` (bytes before the handshake is done, and joined or cut anywhere), `door-put-back` (backups and copies), `linking-guards`, `app-*` (the API; `app-walk` removes the phone at every moment of every changing route), `phone-tables`.
+- `apps/server/test/phone/` — the door for the app: `made-up-phone.ts` (a phone in Node, the example for the app), `door-helpers.ts`, `listener-helpers.ts`, `stream-helpers.ts` and `mail-helpers.ts` (a made-up Gmail), `app-lists` (cards with calls), `app-add`, `app-told`, `app-when`, `door`, `door-routes` (every route of Score is asked for), `linking`, `listener`, `certificate` (read by openssl), `gate` and `proofs` (properties), `flood` with `flood-program.ts` and `hostile-chains.ts` (the event loop under bad handshakes and slow certificates), `narrow` and `narrow-pieces` (bytes before the handshake is done, and joined or cut anywhere), `door-put-back` (backups and copies), `linking-guards`, `app-*` (the API; `app-walk` removes the phone at every moment of every changing route), `phone-tables`.
 - `apps/server/test/fixtures/phone/` — `proofs.json`, the worked examples of `docs/APP-API.md`, and `make-proofs.ts`, which made them (made-up keys).
-- `apps/server/test/hermes/` — fake and live Hermes adapter tests, split by feature, with shared helpers.
+- `apps/server/test/hermes/` — everything that needs Hermes' code (goes with it, RT.R7-10): fake and live adapter tests, split by feature, with shared helpers. No test outside it takes Hermes' code except those that `scripts/test-boundary.mjs` lists.
+- `apps/server/test/hermes/http/` — routes over the fake Hermes port: profiles, rules, routines, settings, updates, Hermes' screen and boards; its own `routing-helpers.ts`, `rules-helpers.ts`, `profiles-helpers.ts`.
+- `apps/server/test/hermes/approvals/`, `apps/server/test/hermes/bridge/`, `apps/server/test/hermes/knowledge/` — what comes in over the plugin's bridge: approvals, strangers' words, knowledge tools.
+- `apps/server/test/hermes/copy/` — the copy from Hermes, the parts that read Hermes.
+- `apps/server/test/hermes/domain/`, `apps/server/test/hermes/orchestration/` — denials on Kanban, and a lead on Hermes.
 - `apps/server/test/apps/` — the page of an app, its properties, who gets its scripts and in which browsers; `versions.property.test.ts` (saves, agents' versions, going back, two at once, lost answers), `source.test.ts` (which file, byte for byte), `problems.test.ts`, `refresh.test.ts`, `tell-refreshes.test.ts` (open pages hear how a refresh went), `ask.test.ts`; `helpers.ts`, a desk with a chat, a folder and the routes. For the browser specs: `apps-stage.ts`, the real routes over a store of their own; `reach-server.ts`, the same beside Score's built page, for the ways out; `frame-server.ts`, apps and their calls in memory for `e2e/v2-app-frame.spec.ts`.
 - `apps/server/test/code/` — Code's folders: every file route on both kinds of folder, any path, saves beside an agent, the event; the terminal and the asks in any order, with a server that dies between any two writes; `helpers.ts`, an agent, two projects and a clock turned by hand; `command-helpers.ts`, the terminal on a made-up Docker; comments, presence and reviews with `comment-helpers.ts`, a scripted agent and a made-up Git.
 - `apps/server/test/code/server.test.ts` — Code in a server that really starts, in fake mode: without a box, with the sample, and after a restart. `code-guard.test.ts`: every route of Code, and that it is made in one place; `person-box.test.ts`: what Code gets of the sandboxes.
@@ -2262,6 +2290,7 @@ likely to be the entry point for a change.
 - `apps/server/test/launcher-service-helpers.ts` — shared launcher rig, fake systemd/loginctl, command and prompt harnesses for the feature-split launcher suites.
 - `apps/server/test/remote-helpers.ts` — shared remote config, app/pairing setup, cleanup and TLS fixtures for the feature-split remote suites.
 - `apps/server/test/score-memory-skills-migration.test.ts` — the memory and skills tables: rehearsal, and rows the contract reads.
+- `apps/server/test/score/tasks-start.property.test.ts`, `apps/server/test/domain/score-tasks/start.test.ts`, `apps/server/test/main-agent/start-times.test.ts` — when a task starts: cut off anywhere, late, Start now, times that agents set. `apps/server/test/domain/score-tasks/start-guards.test.ts` (each small rule by itself), `apps/server/test/score/tasks-start-chain.test.ts`, `apps/server/test/score/tasks-start-late.test.ts`.
 - `apps/server/test/score/task-moves*.ts` — moves by hand between runs, stops, restarts and dependants.
 - `apps/server/test/db-score-work.test.ts` — the migration of Score's tasks and repeating jobs on a used database, and what its tables refuse.
 - `apps/server/test/domain/approvals-helpers.ts` — shared approval app, outbox, pairing, request, decision and signal helpers.
@@ -2281,11 +2310,11 @@ likely to be the entry point for a change.
 - `apps/server/test/http/` — Fastify `inject()` route tests, split by feature (rooms, tasks, profiles, settings, passkeys, rewind, routing, rules, shares), with their shared fixtures.
 - `apps/server/test/mcp/mcp-helpers.ts` — shared app, database, vault, access and MCP client harness for the MCP suites.
 - `apps/server/test/http/rooms-helpers.ts` — rooms test setup, contract schemas, writable fixture bindings and shared factories.
-- `apps/server/test/http/kanban-attempts-consumers-helpers.ts` — Kanban attempt consumer test setup, seeded world, request helper and consumer URLs.
+- `apps/server/test/hermes/http/kanban-attempts-consumers-helpers.ts` — Kanban attempt consumer test setup, seeded world, request helper and consumer URLs.
 - `apps/server/test/http/passkeys-helpers.ts` — passkeys test app setup, pairing, registration, sign-in and cleanup helpers.
 - `apps/server/test/http/rewind-helpers.ts` — rewind test setup, room and turn factories, event reads and request helpers.
 - `apps/server/test/http/routing-helpers.ts` — shared routing test setup, room/message fixtures, event readers and clock advance.
-- `apps/server/test/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
+- `apps/server/test/hermes/http/rules-helpers.ts` — shared rules test setup, app boot/pairing, rule readers and permission helpers.
 - `apps/server/test/http/shares-helpers.ts` — shared shares test setup, security password, room/message factories and public page helpers.
 - `apps/server/test/runtimes/coding-open-tools.property.test.ts` — no tool call of a coding run stays open after its end or a new start (RT.R3-12).
 - `apps/server/test/runtimes/coding-fixtures.ts` — recorded coding-driver CLI fixture lines.
@@ -2307,7 +2336,7 @@ likely to be the entry point for a change.
 - `apps/server/test/hermes/fake-helpers.ts` — shared fake-port test setup, scheduler state, event readers and scenario play helpers.
 - `apps/server/test/hermes/live-port-helpers.ts` — shared live-port test setup, teardown and port factory.
 - `apps/server/test/hermes/live/gateway/recovery-helpers.ts` — shared environment lifecycle, run context and follow setup for the split recovery suites.
-- `apps/server/test/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
+- `apps/server/test/hermes/http/profiles-helpers.ts` — shared profile-test app setup, pairing, operations and cleanup.
 - `apps/server/test/engine-changes-migration.test.ts` — migration 0125 on a used database.
 - `apps/server/test/desks/` — the desks on a made-up computer (`made-up.ts`), the command line and switches, `desk.mjs` with made-up programs, and two gaps that were closed later (`open-gaps.test.ts`). `desk-real.test.ts` starts the real programs, only with `SCORE_TEST_DESK=1`.
 - `apps/server/test/desks/proxy/` — tests of a desk's proxy; `proxy-helpers.ts` is a browser and a web made of streams.
@@ -2320,7 +2349,7 @@ likely to be the entry point for a change.
 - `apps/server/test/prices/pictures.test.ts` — whether a model takes pictures.
 - `apps/server/test/desks/browser/` — tests of the browser client against the made-up browser; `helpers.ts` opens a page in it.
 - `apps/server/test/skills/` — their tests.
-- `apps/server/test/hermes-copy/` — tests of the copy.
+- `apps/server/test/hermes-copy/` — tests of the copy that need no Hermes; the others are in `apps/server/test/hermes/copy/`.
 - `apps/server/test/fake/` — tests of fake mode: the counts of an empty home, a home from before RT.R7-8 (`test/fixtures/fake/`), nothing opened outside, and records of Hermes runs without its code.
 - `apps/server/test/hermes-copies-migration.test.ts` — migration 0126.
 - `apps/server/test/desks-migration.test.ts` — migration 0129 on a used database.
@@ -2335,11 +2364,13 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `packages/contract/src/not-in-room.ts` — the codes of Score's lines under a message, and an agent named that isn't in the room (contract section 7).
 - `packages/contract/src/hermes-check.ts` — when "Hermes was updated" is said; one rule for the server's tests and the pages.
 - `packages/contract/src/` — shared zod schemas and types for every HTTP endpoint and stream event.
 
 ### Key files
 
+- `packages/contract/src/task-start.ts` — when a task starts (decision 229): what it waits for, what a person chooses, the limits.
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
 - `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).
 - `packages/contract/src/chat-models.ts` — model per chat: requests, answers, the event and the routines pin (section 21).
@@ -2356,6 +2387,7 @@ likely to be the entry point for a change.
 - `packages/contract/src/model-providers.ts` — model providers, their keys' requests and readers, model choices (section 23).
 - `packages/contract/src/agent-profiles.ts` — a Score agent's profile, its texts and their limits (section 23).
 - `packages/contract/src/sandbox.ts` — where a Score agent's tools run, on an approval too, and whether each sandbox is ready (section 24).
+- `packages/contract/src/approval-lists.ts` — the list on the card of a connector's tool, its answer, and the words for how far it is (section 24).
 - `packages/contract/src/engine-change.ts` — the preview and the request of an engine change (section 24).
 - `packages/contract/src/connector-program.ts` — connectors that are programs: what is shown, and the requests to add, change, fetch and approve.
 - `packages/contract/src/connector-sign-in.ts` — signing in to a connector: states, requests, Google's rights and scopes, which addresses can be returned to; `mcp-server-id.ts` — the id both files use.
@@ -2451,6 +2483,7 @@ likely to be the entry point for a change.
 - `packages/contract/test/schemas-cases-agent-tabs.ts` — their cases.
 - `packages/contract/test/schemas-cases-telegram.ts` — the card "Telegram": one of each request, and the setting.
 - `packages/contract/test/schemas-cases-phone.ts` — Settings › Devices and the API of the app.
+- `packages/contract/test/schemas-cases-approval-lists.ts` — one card for several calls, its answer, and a question of a server.
 - `packages/contract/test/own-work.test.ts` — tasks and jobs Score keeps: older tabs, older rows, schedules, dependencies.
 
 ## hermes-plugin/score_bridge
@@ -2494,6 +2527,7 @@ likely to be the entry point for a change.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
 - `scripts/engine-boundary.mjs` — `runtimes/` takes nothing from `hermes/` (its allowlist is empty), `domain/engine/` never reaches `hermes/`, and nothing outside `hermes/` re-exports it (limits in `docs/invariants/v2-runtime.md` rows 5 and 6); run by `structure-check.mjs`. Its test is `scripts/engine-boundary.test.mjs`.
+- `scripts/test-boundary.mjs` — no server test outside `apps/server/test/hermes/` takes Hermes' code; the few with both engines side by side are listed there with their reason, and the list only shrinks; run by `structure-check.mjs`. Its test is `scripts/test-boundary.test.mjs`.
 - `scripts/fake-boundary.mjs` — `apps/server/src/fake/` takes nothing from `hermes/`, opens nothing and has no runner, gate or table of its own; run by `structure-check.mjs`.
 - `scripts/engine-comparisons.test.mjs` — every place that names an engine, looks up a coding agent or holds the Hermes port type, with its reason; the lists only shrink.
 - `scripts/web-plugin-invariants.test.mjs` — EG.8 static checks for apps/web and the plugin (protected kinds, overlays, bold scope, fonts, server imports, plugin hooks); status table in `docs/invariants/web-plugin.md`.
@@ -2623,13 +2657,14 @@ likely to be the entry point for a change.
 - `e2e/score-worker.ts` — makes a Score agent with a folder and opens its chat; for the `score-*` specs.
 - `e2e/score-calls.spec.ts` — how many calls wait behind the bell's card, and the steps of agents that ask each other in words.
 - `e2e/score-card.spec.ts` — the longest call by keyboard and touch, and a hostile look on the card.
-- `e2e/score-connectors.spec.ts` — signing in to made-up services and Google, the bell's card, signing out; pictures with `SCORE_CONNECTORS_OUT`.
+- `e2e/score-connectors.spec.ts` — signing in to made-up services and Google, the bell's card, signing out; one press for nine mails and Gmail's own question (steps in `e2e/connector-asks-steps.ts`); pictures with `SCORE_CONNECTORS_OUT` and `SCORE_ELICIT_OUT`.
 - `e2e/score-programs.spec.ts` — connectors that are programs: add, approve, change, fetch, copy; pictures with `SCORE_CONNECTORS_OUT`.
 - `e2e/score-settings.spec.ts` — network with a wrong password, connectors, a changed tool, the engine change, widths.
 - `e2e/score-screen.spec.ts` — a Score agent's screen: card, live picture, take-over with typing, back, also at 390px; the switch, a question beside the screen and the shared browser by mouse, keyboard and finger.
 - `e2e/score-memory-skills.spec.ts` — Compact and an edit across it, notes, a skill; `e2e/score-helpers.spec.ts` — two helpers, a card, Stop; both also at 390px.
 - `e2e/score-memory-folder.spec.ts` — memory in Knowledge with mouse, keyboard and finger: moves in and out, what is read, history and forget; `SCORE_MEMORY_SHOTS=<folder>` takes pictures.
 - `e2e/score-tasks-drag.spec.ts` — cards moved with a real mouse and finger, every column to every other.
+- `e2e/score-tasks-start.spec.ts` — when a task starts: chosen, said, changed, started with every page closed, late, an agent that must be watched.
 - `e2e/score-tasks.spec.ts` — a Score agent's tasks: card, order, Pause.
 - `e2e/score-telegram.spec.ts` — Telegram from the token to an approval answered there, commands, a file, trouble, disconnecting (made up inside the server).
 - `e2e/score-devices.spec.ts` — Settings › Devices with a made-up phone: linking, a message, Remove, shutting the door.
@@ -2652,11 +2687,11 @@ likely to be the entry point for a change.
 - `apps/android/core/src/main/kotlin/app/score/companion/core/` — plain Kotlin, no Android: `AppBuild.kt`, `Bytes.kt` (base64url).
 - `apps/android/core/src/main/kotlin/app/score/companion/core/link/` — linking: the QR code and its picture, the proofs, the five steps (`Linker.kt`), the phone's name.
 - `apps/android/core/src/main/kotlin/app/score/companion/core/net/` — the way to Score: `PinnedTls.kt` (the only maker of connections), `Attempt.kt` (one request), `Door.kt` (which address, what an answer means), `Hearing.kt` (the lines of the stream), `Failure.kt` (why it failed, and the short code).
-- `apps/android/core/src/main/kotlin/app/score/companion/core/api/` — the API's routes (`ScoreApi.kt`) and shapes, and how odd values are read (`Words.kt`).
+- `apps/android/core/src/main/kotlin/app/score/companion/core/api/` — the API's routes (`ScoreApi.kt`) and shapes (`Shapes.kt`; `Calls.kt`: a card's calls; `Start.kt`: when a task begins, with its words), and how odd values are read (`Words.kt`).
 - `apps/android/core/src/main/kotlin/app/score/companion/core/keep/` — what is stored: the record (`LinkStore.kt`), a small sealed file (`SealedFile.kt`), the files that wait (`Vault.kt`), the lock's clock.
 - `apps/android/core/src/main/kotlin/app/score/companion/core/talk/` — chats: what is known of one (`Talk.kt`), a message that waits (`Letter.kt`) and where it lies with the drafts (`Outbox.kt`), how it is sent once (`Sending.kt`), the stream as news (`Listening.kt`).
 - `apps/android/core/src/main/kotlin/app/score/companion/core/words/` — Markdown as blocks within a budget (`Markdown.kt`), blocks as rows of a list (`Rows.kt`) and marked text with checked links (`Marked.kt`).
-- `apps/android/core/src/test/kotlin/app/score/companion/core/` — tests of `core`; `contract/` links with Score's real door, and sends over a wire that breaks (`Cutting.kt`). `MadeUpScore.kt` and `Goes.kt`: a Score and a store that fail when told to.
+- `apps/android/core/src/test/kotlin/app/score/companion/core/` — tests of `core`; `contract/` links with Score's real door, reads what newer parts of Score send (`JoinsTest.kt`), and sends over a wire that breaks (`Cutting.kt`). `MadeUpScore.kt` and `Goes.kt`: a Score and a store that fail when told to.
 - `apps/android/door/` — the Node side of the tests: `open-door.session.mjs` opens the real door under the server's test guards, `make-vectors.mjs` writes worked examples.
 - `apps/android/scripts/` — `make-fonts.mjs`: the web's Inter as TrueType.
 - `apps/android/app/src/main/kotlin/app/score/companion/` — the app: `MainActivity.kt` (the one screen), `CompanionApp.kt` (joins the phone's parts to `core`).
@@ -2665,6 +2700,6 @@ likely to be the entry point for a change.
 - `apps/android/app/src/main/kotlin/app/score/companion/files/` — Android's pickers, names from other apps, pictures painted anew.
 - `apps/android/app/src/main/kotlin/app/score/companion/voice/` — speech to text on the phone.
 - `apps/android/app/src/main/kotlin/app/score/companion/model/` — what is shown and when (`AppModel.kt`), what is read (`Reading.kt`) and when (`Live.kt`), what stands in the boxes (`Boxes.kt`), sending (`Writing.kt`), presses in a chat (`Talking.kt`), files of messages (`Files.kt`), the states, what is said when something fails (`Sentences.kt`).
-- `apps/android/app/src/main/kotlin/app/score/companion/ui/` — the look (`Look.kt`), its parts, a file for each place, `ChatScreen.kt` with `Pieces.kt` (a message as rows), `Keeping.kt` (the reader's place), `Messages.kt`, `Words.kt`, `FilesShown.kt` and `Composer.kt`, the sheets (`ChatSheets.kt`, `Asking.kt`), where the person is (`Nav.kt`), what a press can do (`Presses.kt`); `Rights.kt`: camera, microphone, and the ways out of the app.
+- `apps/android/app/src/main/kotlin/app/score/companion/ui/` — the look (`Look.kt`), its parts, a file for each place, `ChatScreen.kt` with `Pieces.kt` (a message as rows), `Keeping.kt` (the reader's place), `Messages.kt`, `Words.kt`, `FilesShown.kt` and `Composer.kt`, the sheets (`ChatSheets.kt`, `Asking.kt`), what waits (`NeedsSheet.kt`), where the person is (`Nav.kt`), what a press can do (`Presses.kt`); `Rights.kt`: camera, microphone, and the ways out of the app.
 - `apps/android/app/src/main/res/` — fonts, icon, the network and backup rules.
-- `apps/android/app/src/test/kotlin/app/score/companion/` — tests of the app on the JVM: pictures of all screens, presses, the model, what is asked of Score and when (`LiveTest.kt`, its made-up Score in `MadeUpLive.kt`), writing and what waits (`WritingTest.kt`), long messages (`LongChatTest.kt`), pictures (`PicturesTest.kt`, `FilesTest.kt`), speaking, what overlaps (`SwitchesTest.kt`), what is asked of the Keystore and the window, and `PromisesTest.kt` for the finished manifest.
+- `apps/android/app/src/test/kotlin/app/score/companion/` — tests of the app on the JVM: pictures of all screens, presses, the model, what is asked of Score and when (`LiveTest.kt`, its made-up Score in `MadeUpLive.kt`), writing and what waits (`WritingTest.kt`), long messages (`LongChatTest.kt`), pictures (`PicturesTest.kt`, `FilesTest.kt`), speaking, what overlaps (`SwitchesTest.kt`), calls, start times and "Add" (`JoinedTest.kt`), what is asked of the Keystore and the window, and `PromisesTest.kt` for the finished manifest.

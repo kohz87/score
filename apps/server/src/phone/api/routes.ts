@@ -11,6 +11,7 @@ export const APP_ROUTES = [
   'GET /chats/:chatId/messages',
   'POST /chats/:chatId/messages',
   'POST /chats/:chatId/messages/:messageId/stop',
+  'POST /chats/:chatId/messages/:messageId/add',
   'POST /chats/:chatId/read',
   'GET /chats/:chatId/messages/:messageId/files/:n',
   'GET /waiting',

@@ -136,10 +136,11 @@ export class MadeUpPhone {
     return json as T
   }
   /** With its owner's finger, over what stands on its screen. */
-  approve(card: AppApproval) {
+  approve(card: AppApproval, ticked?: number[]) {
     const digest = cardDigest(card)
-    const signature = this.#finger(approvalBytes(this.id, card.id, digest))
-    return { choice: 'approve' as const, digest, signature }
+    const approved = { phoneId: this.id, approvalId: card.id, digest, ticked }
+    const signature = this.#finger(approvalBytes(approved))
+    return { choice: 'approve' as const, digest, signature, ...(ticked ? { ticked } : {}) }
   }
   #finger(bytes: Buffer): string {
     const { privateKey } = this.approval

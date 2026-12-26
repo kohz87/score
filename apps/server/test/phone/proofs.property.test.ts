@@ -84,7 +84,7 @@ test('whatever is changed of a card, a signature over the old one is worth nothi
   fc.assert(
     fc.property(Card, Card, (card, other) => {
       const digest = cardDigest(card)
-      const signature = sign('sha256', approvalBytes('p', 'a', digest), key.privateKey).toString('base64url') // prettier-ignore
+      const signature = sign('sha256', approvalBytes({ ...said, digest }), key.privateKey).toString('base64url') // prettier-ignore
       expect(approvalSigned(key.spki, { ...said, digest }, signature)).toBe(true)
       const norm = (one: typeof card) =>
         JSON.stringify([one.id, one.at, one.until ?? '', one.chatId ?? '', one.agentId, one.agentName, one.title, one.command, ...one.lines]) // prettier-ignore
@@ -97,6 +97,68 @@ test('whatever is changed of a card, a signature over the old one is worth nothi
   )
   expect(approvalSigned(newKey().spki, { ...said, digest: 'd' }, 'AAAA')).toBe(false)
   expect(approvalSigned(Buffer.alloc(91), { ...said, digest: 'd' }, 'AAAA')).toBe(false)
+})
+
+const Few = { maxLength: 3 }
+const Call = fc.record({
+  ...{ n: fc.nat(64), open: fc.boolean(), shown: Field, said: fc.option(Field) },
+  names: fc.array(fc.record({ what: Field, who: fc.option(Field), when: fc.option(Field) }), Few),
+  args: fc.array(fc.record({ name: Field, value: Field }), Few),
+})
+const List = fc.record({
+  ...{ asks: fc.constantFrom('score' as const, 'server' as const), server: Field, tool: Field },
+  calls: fc.array(Call, Few),
+  yes: fc.option(fc.record({ question: Field, answer: Field, sends: Field })),
+})
+test('two cards with calls have the same digest only when they show the same', () => {
+  // The same words sorted by field, so that only what stands on the card is compared.
+  const words = (one: unknown) =>
+    JSON.stringify(one, (_, value: unknown) =>
+      value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1)))
+        : value,
+    )
+  fc.assert(
+    fc.property(Card, List, List, (card, list, other) => {
+      const digest = cardDigest({ ...card, list })
+      expect(cardDigest({ ...card, list: other }) === digest).toBe(words(list) === words(other))
+      // A card with calls is never one without, whatever stands in its lines.
+      expect(cardDigest(card)).not.toBe(digest)
+      // A line above can't become a part of the list.
+      expect(cardDigest({ ...card, lines: [...card.lines, list.asks], list })).not.toBe(digest)
+    }),
+    { numRuns: 300 },
+  )
+  // Every field alone, which two random lists hardly ever show.
+  const call = { n: 1, open: true, shown: 's', said: '', names: [{ what: 'w', who: '', when: null }], args: [{ name: 'a', value: 'v' }] } // prettier-ignore
+  const list = { asks: 'server' as const, server: 's', tool: 't', calls: [call], yes: null }
+  const card = { id: 'i', at: '1', until: null, chatId: null, agentId: 'a', agentName: 'A', title: 'T', command: '', lines: ['l'] } // prettier-ignore
+  const calls: object[] = [
+    ...[{ n: 2 }, { open: false }, { shown: '' }, { said: null }, { names: [] }, { args: [] }],
+    ...[{ what: 'x' }, { who: null }, { when: '' }].map((one) => ({ names: [{ ...call.names[0], ...one }] })), // prettier-ignore
+    ...[{ name: 'b' }, { value: '' }].map((one) => ({ args: [{ ...call.args[0], ...one }] })),
+  ]
+  const lists: object[] = [
+    ...[{ asks: 'score' }, { server: '' }, { tool: '' }, { calls: [] }, { calls: [call, call] }],
+    ...[{ yes: { question: '', answer: '', sends: '' } }],
+    ...calls.map((one) => ({ calls: [{ ...call, ...one }] })),
+  ]
+  const all = [{}, ...lists].map((one) => cardDigest({ ...card, list: { ...list, ...one } }))
+  expect(new Set(all).size).toBe(lists.length + 1)
+})
+test('a signature over some ticks is worth nothing for others, nor for the card without ticks', () => {
+  const key = newKey()
+  const Ticks = fc.uniqueArray(fc.integer({ min: 1, max: 64 }), { maxLength: 9 }).map((all) => all.sort((a, b) => a - b)) // prettier-ignore
+  fc.assert(
+    fc.property(Ticks, Ticks, (ticked, others) => {
+      const said = { phoneId: 'p', approvalId: 'a', digest: 'd' }
+      const signature = sign('sha256', approvalBytes({ ...said, ticked }), key.privateKey).toString('base64url') // prettier-ignore
+      expect(approvalSigned(key.spki, { ...said, ticked }, signature)).toBe(true)
+      expect(approvalSigned(key.spki, said, signature)).toBe(false)
+      expect(approvalSigned(key.spki, { ...said, ticked: others }, signature)).toBe(ticked.join() === others.join()) // prettier-ignore
+    }),
+    { numRuns: 60 },
+  )
 })
 
 // The worked examples of docs/APP-API.md: the Android app has the same file, so both sides make the same bytes.
@@ -114,6 +176,10 @@ const VectorsSchema = z
     number: z.string(),
     card: AppApprovalSchema.omit({ digest: true, onlyInScore: true, kind: true }),
     digest: z.string(),
+    listCard: AppApprovalSchema.omit({ digest: true, onlyInScore: true, kind: true }),
+    listDigest: z.string(),
+    ticked: z.array(z.number()),
+    callsBytes: z.string(),
     phoneId: z.string(),
     approvalBytes: z.string(),
     approvalSignature: z.string(),
@@ -134,13 +200,16 @@ test('the examples of docs/APP-API.md come out as they are written there', () =>
   expect(scoreProof(raw(at.secret), linking, raw(at.nonce)).toString('base64url')).toBe(at.scoreProof) // prettier-ignore
   expect(linkNumber(raw(at.secret), linking, raw(at.nonce))).toBe(at.number)
   expect(cardDigest(at.card)).toBe(at.digest)
-  expect(approvalBytes(at.phoneId, at.card.id, at.digest).toString('hex')).toBe(at.approvalBytes)
   const said = { phoneId: at.phoneId, approvalId: at.card.id, digest: at.digest }
+  expect(approvalBytes(said).toString('hex')).toBe(at.approvalBytes)
+  expect(cardDigest(at.listCard)).toBe(at.listDigest)
+  const ticked = { phoneId: at.phoneId, approvalId: at.listCard.id, digest: at.listDigest, ticked: at.ticked } // prettier-ignore
+  expect(approvalBytes(ticked).toString('hex')).toBe(at.callsBytes)
   expect(approvalSigned(linking.approval, said, at.approvalSignature)).toBe(true)
   expect(approvalKeyProved(linking, at.approvalKeySignature)).toBe(true)
   // A signature is another one each time, so the file has one of a key that nobody kept; Score takes one of any other key too.
   const own = newKey()
-  const made = sign('sha256', approvalBytes(at.phoneId, at.card.id, at.digest), own.privateKey)
+  const made = sign('sha256', approvalBytes(said), own.privateKey)
   expect(approvalSigned(own.spki, said, made.toString('base64url'))).toBe(true)
   expect(approvalSigned(linking.approval, said, made.toString('base64url'))).toBe(false)
   expect(readFileSync(PATH, 'utf8')).not.toMatch(/private/i)

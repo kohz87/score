@@ -12,6 +12,7 @@ import type { Ingest } from './hub/ingest.ts'
 import { registerDeviceRoutes } from './http/devices.ts'
 import type { AnswerQuestion } from './http/questions.ts'
 import type { RoomRouteDeps } from './http/rooms/context.ts'
+import { addMentioned } from './http/rooms/add-mentioned.ts'
 import { postMessage } from './http/rooms/post-message.ts'
 import { stopMessage } from './http/rooms/stop-message.ts'
 import { newTask } from './http/tasks.ts'
@@ -53,6 +54,7 @@ export function registerPhones(
     agents: rooms.agents,
     post: (roomId, body, from) =>
       postMessage({ ...rooms, screen: () => app.code?.screen, log: app.log }, roomId, body, from),
+    add: (at, still) => addMentioned({ ...rooms, log: app.log }, at, still),
     stop: (roomId, messageId, still) => stopMessage(rooms, roomId, messageId, still),
     async decide(asked, also) {
       const answered = await decideApproval({ db, ingest, outbox, disabled, clock }, asked, also)
@@ -60,7 +62,7 @@ export function registerPhones(
     },
     answer: deps.answerQuestion,
     newTask: (req, key, still) => newTask(port, db, req, key, still),
-    changeTask: (asked, still) => port.taskAction(asked, still),
+    changeTask: (asked, still) => port.taskAction(asked, {}, still),
   }
   let api: Promise<FastifyInstance> | undefined
   const door = createDoor({

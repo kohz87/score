@@ -1,4 +1,4 @@
-import type { Approval, ApprovalChoice } from '@score/contract'
+import type { Approval, ApprovalChoice, ListAnswer } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../db/index.ts'
@@ -6,6 +6,7 @@ import { HttpError } from '../errors.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { redactBounded } from '../redact.ts'
 import type { ApprovalOutbox } from './approval-outbox.ts'
+import { pressList } from './approval-lists.ts'
 import {
   actionable,
   approvalDraft,
@@ -30,10 +31,15 @@ export interface DecideApprovalDeps {
  */
 export async function decideApproval(
   { ingest, outbox, disabled, clock = Date.now }: DecideApprovalDeps,
-  asked: { approvalId: string; choice: ApprovalChoice; note?: string | undefined },
+  asked: {
+    approvalId: string
+    choice: ApprovalChoice
+    note?: string | undefined
+    list?: ListAnswer
+  },
   also?: (sqlite: DatabaseSync, current: Approval, now: string) => void,
 ): Promise<Approval> {
-  const { approvalId, choice, note } = asked
+  const { approvalId, choice, note, list = {} } = asked
   let result: Approval | undefined
   let producerId: string | undefined
   await ingest.submit({
@@ -57,6 +63,8 @@ export async function decideApproval(
         throw new HttpError(409, 'conflict', 'This approval can’t take that decision.', current)
       if (!row.choices.includes(choice))
         throw new HttpError(400, 'validation_error', 'That choice isn’t offered for this approval.')
+      // An answer that is sent once more was ticked the first time.
+      if (!delivery) pressList(sqlite, current, choice, list)
       if (delivery)
         sqlite
           .prepare(

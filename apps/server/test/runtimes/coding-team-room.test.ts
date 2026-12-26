@@ -10,13 +10,14 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { reconcileAgents } from '../../src/domain/agents.ts'
 import { ensureTeamRoom, teamRoomId } from '../../src/domain/team-room.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
 import { CliLocator } from '../../src/runtimes/coding/cli.ts'
 import { CodingRuntime } from '../../src/runtimes/coding/service.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { defaultRootPolicy } from '../../src/workspace/policy.ts'
 import { FAKE_CLI } from './coding-fixtures.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // Coding agents are team members like Hermes profiles: the team room's members follow every add and removal.
 vi.setConfig({ testTimeout: 30_000 })
@@ -25,7 +26,7 @@ let dir: string
 let workspace: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
 let coding: CodingRuntime
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -39,7 +40,7 @@ beforeEach(async () => {
   db = openDatabase(join(dir, 'score.db'))
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   ingest = createIngest(db)
-  port = new FakePort(1, { db }, false)
+  port = scoreTeam({ db, ingest }).port
   await port.start(ingest)
   coding = new CodingRuntime({
     db,
@@ -71,7 +72,7 @@ beforeEach(async () => {
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
   // Live, the directory has projected the Hermes profiles by the time anyone adds an agent.
-  await reconcileAgents(ingest, await port.listAgentDetails())
+  await reconcileAgents(ingest, await port.engines.listAgentDetails())
   // The startup step: the room is made from the composite port's agents.
   const agents = await (
     await import('../../src/engines/registry.ts')
@@ -160,7 +161,7 @@ test('removing the coding agent that leads clears the lead and the member', asyn
 })
 
 test('an agent still being set up joins the team room only once it is ready', async () => {
-  const [template] = await port.listAgentDetails()
+  const [template] = await port.engines.listAgentDetails()
   const detail = { ...template!, id: 'newbie', name: 'Newbie' }
   db.sqlite
     .prepare(

@@ -42,6 +42,9 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
     )
 
     suspend fun stop(chatId: String, messageId: String): Told<Unit> = post("/chats/${segment(chatId)}/messages/${segment(messageId)}/stop", "{}")
+    /** "Add X" under a message that names somebody who isn't in the room. Pressed twice it is done once. */
+    suspend fun add(chatId: String, messageId: String, agentId: String): Told<Unit> =
+        post("/chats/${segment(chatId)}/messages/${segment(messageId)}/add", jsonOf("agentId" to JsonPrimitive(agentId)))
     suspend fun read(chatId: String, messageId: String): Told<Unit> = post("/chats/${segment(chatId)}/read", jsonOf("messageId" to JsonPrimitive(messageId)))
 
     /** One text, or a list when several could be chosen. */

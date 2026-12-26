@@ -22,8 +22,8 @@ import { Sends } from './sends.ts'
 import { shownChat } from './shown-chats.ts'
 import { messageView } from './views.ts'
 
-// The board of the app (decision 232). Four columns, and only what the domain says today: when a task starts by a time of its own, and
-// what it needs of the person, is joined in `taskView` and `CHANGES`.
+// The board of the app (decision 232). Four columns, and only what the domain says today: when a task starts (decision 229) stands in
+// `start`; what it needs of the person is joined in `taskView` and `CHANGES`.
 
 const COLUMNS: Record<TaskColumn, AppTask['column']> = {
   ...{ planned: 'todo', working: 'doing', in_review: 'needs_you', needs_you: 'needs_you' },
@@ -42,8 +42,10 @@ const taskView = (sqlite: DatabaseSync, task: TaskDetail): AppTask => ({
   ...{
     agentId: task.assignee,
     chatId: shownChat(sqlite, task.roomId),
-    note: task.badge?.label ?? null,
+    // A task that was put aside keeps its time, and doesn't start at it.
+    note: task.hermesStatus === 'scheduled' ? 'Paused' : (task.badge?.label ?? null),
   },
+  ...(task.start ? { start: task.start } : {}),
   changedAt: task.updatedAt,
 })
 
@@ -111,6 +113,7 @@ export const taskRoutes: Part = (app, deps) => {
         ...(body.agentId ? { assignee: body.agentId } : {}),
         ...(body.after?.length ? { dependsOn: body.after } : {}),
         ...(body.start === 'now' ? { start: 'now' } : {}),
+        ...(body.when ? { when: body.when } : {}),
       })
       // The task keeps the key too, so a crash before the next line makes no second one.
       const { created, startFailed } = await deps.newTask(wants, `phone:${id}`, still)

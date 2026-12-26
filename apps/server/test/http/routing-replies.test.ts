@@ -1,6 +1,7 @@
 import { MessageSchema, type Message } from '@score/contract'
 import { expect, test, vi } from 'vitest'
 import { reserveMessageRun } from '../../src/domain/message-runs.ts'
+import { keepProviderWindows } from '../../src/domain/prices/provider-windows.ts'
 import { storeMessage } from '../../src/domain/rooms.ts'
 
 import { createRoutingHelpers, routingTestSuite, type RoutingTestState } from './routing-helpers.ts'
@@ -9,32 +10,41 @@ let dir: RoutingTestState['dir']
 let db: RoutingTestState['db']
 let ingest: RoutingTestState['ingest']
 let port: RoutingTestState['port']
+let engine: RoutingTestState['engine']
+let own: RoutingTestState['own']
 let scheduler: RoutingTestState['scheduler']
 let app: RoutingTestState['app']
 let headers: RoutingTestState['headers']
 let roomId: RoutingTestState['roomId']
 let replies: RoutingTestState['replies']
+let plays: RoutingTestState['plays']
 const current = (): RoutingTestState => ({
   dir,
   db,
   ingest,
   port,
+  engine,
+  own,
   scheduler,
   app,
   headers,
   roomId,
   replies,
+  plays,
 })
 routingTestSuite((next) => {
   dir = next.dir
   db = next.db
   ingest = next.ingest
   port = next.port
+  engine = next.engine
+  own = next.own
   scheduler = next.scheduler
   app = next.app
   headers = next.headers
   roomId = next.roomId
   replies = next.replies
+  plays = next.plays
 }, current)
 
 const { post, send, messages, events, advance } = createRoutingHelpers(current)
@@ -73,8 +83,8 @@ test('NT-15: a reply that completes while its Stop is on the way hands nothing o
   }
   const builders = () =>
     db.sqlite.prepare("SELECT state FROM message_runs WHERE agent_id = 'builder'").all()
-  const stop = port.stopRun.bind(port)
-  const late = vi.spyOn(port, 'stopRun').mockImplementationOnce(async (req) => {
+  const stop = engine.stopRun.bind(engine)
+  const late = vi.spyOn(engine, 'stopRun').mockImplementationOnce(async (req) => {
     // The engine is slower than the reply.
     await advance(5_000)
     await stop(req).catch(() => undefined)
@@ -98,6 +108,9 @@ test('NT-15: a reply that completes while its Stop is on the way hands nothing o
 })
 
 test('the agent context reports the latest usage with the model window, null when unknown (PLAN 5.25)', async () => {
+  // What the endpoint's own list says: Hermes knows nothing of an agent of Score.
+  const provider = { id: 'demo', origin: 'https://models.invalid' }
+  keepProviderWindows(db, provider, [{ model: 'fake-large', contextTokens: 128000 }])
   const empty = await app.inject({ url: '/api/agents/lead/context' })
   expect(empty.statusCode).toBe(200)
   expect(empty.json()).toMatchObject({ tokens: null, costUsd: null })
@@ -106,7 +119,7 @@ test('the agent context reports the latest usage with the model window, null whe
   await advance(4000)
   const used = (await app.inject({ url: '/api/agents/lead/context' })).json()
   expect(used).toEqual({
-    model: 'fake-model',
+    model: 'fake-large',
     tokens: { input: 1200, output: 240 },
     costUsd: 0.0042,
     contextLength: 128000,
@@ -149,7 +162,7 @@ test('a reply cancelled while Hermes admits it does not stream into the room and
   const turnId = reserved.replace(/^reply:/, '')
   // The delete/edit path marks the pending run failed before Hermes answers.
   db.sqlite.prepare("UPDATE message_runs SET state = 'failed' WHERE turn_id = ?").run(turnId)
-  const { runId } = await port.startRun({ agentId: 'builder', input: 'hello', turnId })
+  const { runId } = await engine.startRun({ agentId: 'builder', input: 'hello', turnId })
   await ingest.flushListeners()
   await ingest.drain()
   const row = db.sqlite

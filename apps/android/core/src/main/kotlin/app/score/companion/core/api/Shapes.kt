@@ -20,7 +20,7 @@ internal val scoreJson = Json { ignoreUnknownKeys = true }
 private fun id(text: String) = require(text.length in 1..256 && text != "." && text != "..") { "id" }
 private fun count(n: Int) = require(n >= 0) { "count" }
 private fun <T> most(list: List<T>, n: Int) = require(list.size <= n) { "too many" }
-private fun instant(text: String): Instant = try {
+internal fun instant(text: String): Instant = try {
     Instant.parse(text)
 } catch (e: DateTimeParseException) {
     throw IllegalArgumentException(e)
@@ -90,6 +90,8 @@ class Chats(val items: List<Chat>, val asOfSeq: Long = 0) { init { most(items, M
 class Task(
     val id: String, val key: String, val title: String, val column: String,
     val agentId: String?, val chatId: String?, val note: String?, val changedAt: String,
+    /** Only while it hasn't begun. */
+    val start: Start? = null,
 ) {
     init { id(id) }
 
@@ -148,7 +150,15 @@ class ApprovalPart(val id: String) : Part
 
 /** Something that only Score's pages show, with its sentence. */
 @Serializable
-class OtherPart(val text: String) : Part
+class OtherPart(val text: String, val add: Add? = null) : Part {
+    /** The message names an agent that isn't in the room (decision 233). `state`: `open` until the person adds it, then `added`. */
+    @Serializable
+    class Add(val agentId: String, val state: String) {
+        init { id(agentId) }
+
+        val isOpen: Boolean get() = state == "open"
+    }
+}
 
 /** A kind of a newer Score. */
 @Serializable
@@ -178,6 +188,8 @@ sealed interface WaitingItem {
 class Approval(
     override val id: String, val agentId: String, val agentName: String, val title: String, val command: String, val lines: List<String>,
     override val chatId: String?,
+    /** The card is about these calls, and then `command` is empty. */
+    val list: Calls? = null,
 ) : WaitingItem { init { id(id); id(agentId); most(lines, MOST) } }
 
 @Serializable

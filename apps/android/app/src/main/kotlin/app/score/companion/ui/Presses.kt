@@ -43,6 +43,7 @@ interface ChatPresses {
     fun older(key: ChatKey)
     fun seen(chatId: String, messageId: String)
     fun stop(chatId: String, messageId: String)
+    fun add(chatId: String, messageId: String, agentId: String)
     fun answer(question: Question, chosen: List<String>)
 
     /** What came of a task; null: its sheet is closed. */

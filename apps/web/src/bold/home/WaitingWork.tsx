@@ -9,6 +9,8 @@ import { agentDisplayName } from '../bold-agents.ts'
 import { boldTaskLink } from '../bold-links.ts'
 import { unseen } from '../code/code-words.ts'
 import { readTask, taskDetailKey } from '../room/task-queries.ts'
+import { waitSentence } from '../task-start/start-words.ts'
+import { useMinute } from '../task-start/use-minute.ts'
 import { useStartWork } from './use-start-work.ts'
 import './waiting-work.css'
 
@@ -31,6 +33,7 @@ export function WaitingWork({
   onStarted: () => void
 }) {
   const ids = useId()
+  const now = useMinute()
   const [open, setOpen] = useState(false)
   // The version whose text the person last had before them.
   const [read, setRead] = useState<string | null>(null)
@@ -47,6 +50,8 @@ export function WaitingWork({
   const agent = agents.find(({ id }) => id === task.assignee)
   const name = agent ? agentDisplayName(agent) : (task.assignee ?? 'Nobody')
   const room = task.roomId ? rooms?.find(({ id }) => id === task.roomId)?.name : undefined
+  // The agent may have named a time or other tasks; it says yes to both.
+  const then = task.start ? waitSentence(task.start, now) : null
   const title = unseen((whole ?? task).title)
   return (
     <section
@@ -73,6 +78,11 @@ export function WaitingWork({
           {byRule
             ? 'Your rules say to ask you before work is given out.'
             : 'This chat holds words from the web, mail or other people, so nothing starts by itself.'}
+        </p>
+      )}
+      {then && (
+        <p className="bold-home-quiet">
+          After you press Start it begins by itself: {then.charAt(0).toLowerCase() + then.slice(1)}.
         </p>
       )}
       {open && (

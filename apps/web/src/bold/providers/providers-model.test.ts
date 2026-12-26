@@ -25,6 +25,7 @@ import {
   readersLine,
   readersMark,
   scoreEngineState,
+  typedTokens,
   typedUsd,
 } from './providers-model.ts'
 import { provider, reader } from './providers-test-utils.tsx'
@@ -181,4 +182,27 @@ test('a typed price is a number the server takes, nothing, or refused', () => {
   ])
   for (const text of ['-1', '1e3', '100000.1', 'free', '1.2.3', '$2', 'Infinity', 'NaN', '.5.'])
     expect(typedUsd(text), text).toBeUndefined()
+})
+
+test('S6-3: a typed context length is read as it was meant, or not at all', () => {
+  expect([typedTokens(''), typedTokens('  ')]).toEqual([null, null])
+  fc.assert(
+    fc.property(fc.integer({ min: 1000, max: 100_000_000 }), (tokens) => {
+      const grouped = tokens.toLocaleString('en-US')
+      const ways = [String(tokens), ` ${tokens} `, grouped, grouped.replaceAll(',', ' ')]
+      expect(ways.map(typedTokens)).toEqual(ways.map(() => tokens))
+      if (tokens % 1000 === 0) expect(typedTokens(`${tokens / 1000}K`)).toBe(tokens)
+    }),
+  )
+  fc.assert(
+    fc.property(fc.string(), (text) => {
+      const tokens = typedTokens(text)
+      if (typeof tokens === 'number') {
+        expect(tokens).toBeGreaterThanOrEqual(1000)
+        expect(text.replace(/\D/g, '')).toBe(String(/k/i.test(text) ? tokens / 1000 : tokens))
+      }
+    }),
+  )
+  for (const wrong of ['0', '999', '1.5k', '1,5k', '12,34', '-2000', '1e6', '200000000', 'many'])
+    expect([wrong, typedTokens(wrong)]).toEqual([wrong, undefined])
 })

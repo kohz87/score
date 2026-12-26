@@ -48,11 +48,13 @@ export function BoldTasksPage() {
   const [roomFilter, setRoomFilter] = useState<string | null>(null)
   const [wordsFor, setWordsFor] = useState<string | null>(null)
   const { openId, open, close } = useOpenTask()
-  const pick = (id: string, words = false) => {
-    setWordsFor(words ? id : null)
+  const [whenFor, setWhenFor] = useState<string | null>(null)
+  const pick = (id: string, asks: 'words' | 'when' | null = null) => {
+    setWordsFor(asks === 'words' ? id : null)
+    setWhenFor(asks === 'when' ? id : null)
     open(id)
   }
-  const mover = useTaskMover(all, (task) => pick(task.id, true))
+  const mover = useTaskMover(all, (task) => pick(task.id, 'words'))
   const board = useRef<HTMLElement>(null)
   const drag = useBoardDrag(board, all, mover)
   const { attach, onPointerDown } = drag
@@ -177,6 +179,7 @@ export function BoldTasksPage() {
               mover={mover}
               drag={drag}
               onPick={pick}
+              onWhen={(one) => pick(one, 'when')}
             />
           ))}
         </div>
@@ -191,6 +194,8 @@ export function BoldTasksPage() {
               lookup={lookup}
               mover={mover}
               words={wordsFor === selected.id}
+              when={whenFor === selected.id}
+              onWhen={(on) => setWhenFor(on ? selected.id : null)}
               onClose={close}
               onArchived={() => {
                 setArchivedIds((ids) => [...ids, selected.id])

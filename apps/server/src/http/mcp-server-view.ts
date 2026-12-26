@@ -2,6 +2,7 @@ import { McpServerSchema, type McpServer, type McpTool } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ConnectorPrograms } from '../connector-programs/programs.ts'
 import { signInView } from '../domain/connector-sign-in/view.ts'
+import { answeredOf } from '../domain/mcp-servers/answered.ts'
 import { holdsMcpSecret, mcpAgents, type McpServerRow } from '../domain/mcp-servers/store.ts'
 import { mcpToolsOf } from '../domain/mcp-servers/tools.ts'
 import { listScoreAgents } from '../domain/score-agents/store.ts'
@@ -54,6 +55,7 @@ export function mcpServerView(
     hasSecret: row.secretSealed !== null,
     agentIds: mcpAgents(sqlite, row.id).filter((id) => agents.has(id)),
     tools: mcpToolsOf(sqlite, row.id).map(shownTool),
+    answered: answeredOf(sqlite, row.id),
     ...(signIn && { signIn }),
     ...(program && { program }),
   })

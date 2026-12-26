@@ -1,4 +1,5 @@
 import type { ApprovalPlaceKind } from './sandbox.ts'
+import type { ApprovalList } from './approval-lists.ts'
 import type { Approval } from './types.ts'
 
 // What the card of a Score agent's question says (RT.R3-16, RT-runtime.md 7.1). Pure, and one text for every place that shows
@@ -36,6 +37,28 @@ export function approvalReasons({ title, description }: Pick<Approval, 'title' |
   return lines.map((line) => line.trim()).filter((line) => line !== '')
 }
 
+/** What the gate gives as its reason for every call of a connector. The card's own two sentences say it; any other stays. */
+const SAID_ALREADY = new Set([
+  'This tool of an outside server asks first.',
+  'The connector itself asks before it goes on. What it says are its own words.',
+])
+export const otherReasons = (reasons: readonly string[]) =>
+  reasons.filter((reason) => !SAID_ALREADY.has(reason))
+
+/** Under a list: whose words these are, that it goes outside Score, and until when it waits (null: not said). */
+export function listFacts(
+  { asks, server, calls }: Pick<ApprovalList, 'asks' | 'server' | 'calls'>,
+  until: string | null,
+): string {
+  const words =
+    asks === 'server'
+      ? `${server} asks this itself; the names, words and choices are its own. `
+      : calls.some(({ names }) => names.length > 0)
+        ? `The names are what ${server} told the agent. `
+        : ''
+  return `${words}This goes to ${server}, outside Score${until === null ? '' : `, and waits until ${until}`}.`
+}
+
 const PLACES: Record<ApprovalPlaceKind, string> = {
   docker: 'In Docker',
   local: 'On this computer',
@@ -47,8 +70,11 @@ export const UNKNOWN_PLACE = 'Score doesn’t know where this would run'
 export function placeLine({
   sandbox,
   program,
-}: Pick<Approval, 'sandbox' | 'program'>): string | null {
+  list,
+}: Pick<Approval, 'sandbox' | 'program' | 'list'>): string | null {
   if (!sandbox?.kind) return null
+  // A connector does its work itself, wherever the agent's own commands run (RT.R3-31).
+  if (list) return `Goes to the connector ${list.server}, outside the agent’s sandbox`
   // A coding program has none of the sandboxes of Score's own agents (RT.CC-11).
   if (program)
     return `Runs on this computer as you, outside any sandbox. Folder: ${sandbox.folder ?? 'none'}`

@@ -24,6 +24,8 @@ export class World {
   readonly telegram = new MadeUpTelegram({ clock: () => this.now })
   service: TelegramService
   readonly posted: { text: string; strangers: string; roomId: string; files: number }[] = []
+  /** Whom each of those names. */
+  readonly postedTo: string[][] = []
   readonly stopped: string[] = []
   readonly decisions = new Map<string, string[]>()
   /** Decisions that came from Telegram. */
@@ -73,7 +75,14 @@ export class World {
     return createTelegramService({
       ...{ db, clock: () => this.now, net: this.telegram.net },
       keys: { keyFor: () => MADE_UP_TOKEN },
-      ingest: { onCommitted: () => () => undefined },
+      settleMs: 0,
+      ingest: {
+        onCommitted: () => () => undefined,
+        submit: async ({ apply }) => {
+          db.tx((sqlite) => void apply({ sqlite, now: this.iso() } as Parameters<typeof apply>[0]))
+          return { status: 'applied', seqs: [] }
+        },
+      },
       media: { store: () => ({ mediaId: randomUUID(), contentType: 'text/plain', size: 1 }) },
       approvals: () => ({}),
       readFile: (file) => this.slowFile(file),
@@ -96,6 +105,7 @@ export class World {
           return message
         })
         // Only what was kept counts.
+        this.postedTo.push(body.to ?? [])
         this.posted.push({
           ...{ text: body.text, strangers: from.strangers ?? '', roomId },
           files: body.attachments?.length ?? 0,

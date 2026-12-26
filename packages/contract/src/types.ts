@@ -5,9 +5,11 @@ import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
+import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
 import { WEB_SOURCES_MAX, WebSourceSchema } from './web-sources.ts'
 import { AutoSummarySchema, RoomImportSchema } from './conversations.ts'
+import { TaskStartSchema } from './task-start.ts'
 
 export const AgentIdSchema = z.string().min(1)
 export type AgentId = z.infer<typeof AgentIdSchema>
@@ -175,6 +177,10 @@ export const TaskSummarySchema = z.object({
   updatedAt: z.iso.datetime(),
   /** RT.R5: who keeps the task; absent means Hermes. */
   by: WorkKeeperSchema.optional(),
+  /** Only of a task Score keeps that hasn't begun: when it starts (task-start.ts). */
+  start: TaskStartSchema.optional(),
+  /** Only of a task Score keeps: a time or something from outside began it, not a person; what goes on after it neither. */
+  began: z.enum(['schedule', 'outside']).optional(),
 })
 export type TaskSummary = z.infer<typeof TaskSummarySchema>
 
@@ -318,6 +324,10 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     via: z.enum(['mcp', 'telegram']).optional(),
     // Words of others that the person passed on. They name no agent, and an edit of the message keeps them as they are.
     strangers: z.literal(true).optional(),
+    // Written in Telegram as an answer to a message that Score no longer knows, so it came to the usual chat.
+    lostReply: z.literal(true).optional(),
+    // An agent's words that also go to the person's Telegram (decision 231), and how that went. Only the server sets it.
+    toTelegram: z.enum(['waits', 'sent', 'ended', 'unknown']).optional(),
   }),
   z.object({
     kind: z.literal('plan'),
@@ -388,11 +398,15 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
     text: z.string().max(16384),
   }),
   // A short line from Score about the message (PLAN 11.1b): a mention that handed nothing off, an agent action that was
-  // ignored or not sent. Never agent text.
+  // ignored or not sent, somebody named who isn't in the room (decision 233). Never agent text.
   z.object({
     kind: z.literal('notice'),
-    code: z.enum(['mention_not_handoff', 'action_ignored', 'action_not_sent', 'no_lead']),
+    code: NoticeCodeSchema,
     text: z.string().min(1).max(500),
+    /** Only `not_in_room` under the person's own message, in a room that takes members. */
+    add: NotInRoomSchema.optional(),
+    /** Only `not_in_room`: whom the line is about. */
+    outside: z.array(AgentIdSchema).optional(),
   }),
   z.object({
     kind: z.literal('review'),

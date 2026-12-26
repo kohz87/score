@@ -97,9 +97,32 @@ export function loadDraft(roomId: string): string {
 export function saveDraft(roomId: string, text: string) {
   try {
     if (text) globalThis.localStorage.setItem(draftKey(roomId), text)
-    else globalThis.localStorage.removeItem(draftKey(roomId))
+    else {
+      globalThis.localStorage.removeItem(draftKey(roomId))
+      globalThis.localStorage.removeItem(givenKey(roomId))
+    }
   } catch {
     // Storage can be blocked or full; the draft is a convenience only.
+  }
+}
+
+const givenKey = (roomId: string) => `score.chat.given.${roomId}`
+/** What of the draft the page wrote, not the person: `given` goes along when it is sent (decision 231). */
+export function loadGiven(roomId: string): string {
+  try {
+    return globalThis.localStorage.getItem(givenKey(roomId)) ?? ''
+  } catch {
+    return ''
+  }
+}
+/** A draft that the page begins or adds to with words of its own: an app's name, a note, a question to pick. */
+export function saveGivenDraft(roomId: string, text: string, given = text) {
+  const before = loadDraft(roomId) && loadGiven(roomId)
+  saveDraft(roomId, text)
+  try {
+    globalThis.localStorage.setItem(givenKey(roomId), [before, given].filter(Boolean).join('\n\n'))
+  } catch {
+    // As with the draft.
   }
 }
 

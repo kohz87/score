@@ -11,6 +11,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
+import { agentEffortsKey } from '../efforts/effort-queries.ts'
 
 // The profile of an agent on Score's own engine (contract section 23): its two texts, its model, effort and fallbacks.
 
@@ -31,6 +32,7 @@ function useRefresh(agentId: string) {
       ['team', 'agents'],
       ['chat', 'agents'],
       ['model-providers'],
+      agentEffortsKey(agentId),
     ])
       void client.invalidateQueries({ queryKey })
   }

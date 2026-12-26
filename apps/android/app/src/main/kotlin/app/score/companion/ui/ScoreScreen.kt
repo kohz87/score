@@ -64,6 +64,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun older(key: ChatKey) = model.talking?.older(key) ?: Unit
         override fun seen(chatId: String, messageId: String) = model.talking?.seen(chatId, messageId) ?: Unit
         override fun stop(chatId: String, messageId: String) = model.talking?.stop(chatId, messageId) ?: Unit
+        override fun add(chatId: String, messageId: String, agentId: String) = model.talking?.add(chatId, messageId, agentId) ?: Unit
         override fun answer(question: Question, chosen: List<String>) = model.talking?.answer(question, chosen) ?: Unit
         override fun outcome(taskId: String?) = model.talking?.outcome(taskId) ?: Unit
         override fun reply(questionId: String) = model.writing.boxes.reply(questionId)

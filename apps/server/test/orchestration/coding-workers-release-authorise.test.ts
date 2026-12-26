@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { workerHarness, type WorkerHarness } from '../helpers/worker-harness.ts'
 import { attempt, gens, nowIso, sql, useWorkerHarness } from './coding-workers-helpers.ts'
 

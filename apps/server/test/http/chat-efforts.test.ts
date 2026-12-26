@@ -1,4 +1,4 @@
-import { AgentEffortsSchema, ChatEffortsResponseSchema, type Job } from '@score/contract'
+import { ChatEffortsResponseSchema, type Job } from '@score/contract'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -8,13 +8,14 @@ import { buildApp } from '../../src/app.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ensureTeamRoom } from '../../src/domain/team-room.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
+import type { EnginePort } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
-let port: FakePort
+let port: EnginePort
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
 let job: Job
@@ -26,7 +27,12 @@ beforeEach(async () => {
   migrate(db, fileURLToPath(new URL('../../migrations/', import.meta.url)))
   const scheduler = new FakeScheduler()
   const ingest = createIngest(db, { clock: () => scheduler.now() })
-  port = new FakePort(1, { db, scheduler }, false, () => ({ text: 'Working on it.', tools: [] }))
+  port = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: () => 'Working on it.',
+  }).port
   await port.start(ingest)
   db.tx((sqlite) => ensureTeamRoom(sqlite, ['lead', 'builder'], new Date().toISOString()))
   app = buildApp({ config: loadConfig({ SCORE_MODE: 'fake' }), logger: false, db, ingest, port })
@@ -67,12 +73,6 @@ test('a chat sets an agent’s effort, lists it, and goes back to its own', asyn
   expect(ChatEffortsResponseSchema.parse(list.json()).items).toEqual([
     { roomId, agentId: 'builder', effort: 'high' },
   ])
-  const agent = await app.inject({ method: 'GET', url: '/api/agents/builder/efforts', headers })
-  expect(AgentEffortsSchema.parse(agent.json())).toMatchObject({
-    agentId: 'builder',
-    levels: ['low', 'medium', 'high', 'xhigh', 'max'],
-    chats: [{ roomId, effort: 'high' }],
-  })
   expect((await put('builder', null)).json()).toEqual({ roomId, agentId: 'builder', effort: null })
   const after = await app.inject({ method: 'GET', url: `/api/rooms/${roomId}/efforts`, headers })
   expect(ChatEffortsResponseSchema.parse(after.json()).items).toEqual([])
@@ -81,7 +81,7 @@ test('a chat sets an agent’s effort, lists it, and goes back to its own', asyn
 test('a level the agent doesn’t take, or an agent not in the chat, is refused', async () => {
   const wrong = await put('builder', 'ultra')
   expect(wrong.statusCode).toBe(400)
-  expect(wrong.json().error.message).toContain('low, medium, high, xhigh, max')
+  expect(wrong.json().error.message).toContain('takes: low, medium, high.')
   expect((await put('designer', 'high')).statusCode).toBe(400)
   const nowhere = await app.inject({
     method: 'PUT',

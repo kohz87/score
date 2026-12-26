@@ -7,10 +7,10 @@ import { actionable, readApprovalRow } from '../../src/domain/approval-store.ts'
 import { approvalMessage } from '../../src/domain/message-runs.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
 import { enginePort } from '../../src/engines/registry.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { insertRow } from '../db-helpers.ts'
 import { AT, engineSuite, rows, turnFor } from './engine-helpers.ts'
 import { DANGEROUS, gateOn, openRun, tick } from './gate-helpers.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 // The card is answered through today's route while Hermes can do nothing: `score-runs` and `gateway-approvals` are off.
 
@@ -23,7 +23,7 @@ afterEach(async () => {
 async function server() {
   const world = gateOn()
   world.clock.time = Date.now()
-  const fake = new FakePort(1, { db: world.db }, false)
+  const fake = scoreTeam({ db: world.db, ingest: world.ingest }).port
   const status = fake.status()
   const off = ['score-runs', 'gateway-approvals']
   fake.status = () => ({

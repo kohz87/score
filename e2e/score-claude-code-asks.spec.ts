@@ -53,7 +53,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       test('a question waits as a card, and a yes lets the program go on', async ({ page }) => {
         test.setTimeout(120_000)
         await withAgent(page, `${colorScheme}${width}`, async (id) => {
-          const room = await openRoom(page, 'asks')
+          const room = await openRoom(page, 'asks', id)
           await say(room, `@${id} [fixture:asks] build it`)
           const card = cardsOf(room).first()
           await expect(card).toContainText('npm run build -- --mode staging', { timeout: 30_000 })
@@ -76,7 +76,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       test('a long command opens whole; “always” says when it ends', async ({ page }) => {
         test.setTimeout(120_000)
         await withAgent(page, `l${colorScheme}${width}`, async (id) => {
-          const room = await openRoom(page, 'askslong')
+          const room = await openRoom(page, 'askslong', id)
           await say(room, `@${id} [fixture:askslong] measure it`)
           const card = cardsOf(room).first()
           await expect(card).toContainText('/tmp/example-sizes', { timeout: 30_000 })
@@ -100,7 +100,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       }) => {
         test.setTimeout(120_000)
         await withAgent(page, `r${colorScheme}${width}`, async (id) => {
-          const room = await openRoom(page, 'askssettings')
+          const room = await openRoom(page, 'askssettings', id)
           await say(room, `@${id} [fixture:askssettings] set it up`)
           const reply = from(room, id).last()
           await expect(reply).toContainText('done · 2 steps · 2 failed', { timeout: 30_000 })
@@ -119,7 +119,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       }) => {
         test.setTimeout(120_000)
         await withAgent(page, `m${colorScheme}${width}`, async (id) => {
-          const room = await openRoom(page, 'asksmany')
+          const room = await openRoom(page, 'asksmany', id)
           await say(room, `@${id} [fixture:asksmany] tidy up`)
           const card = cardsOf(room).first()
           await expect(card).toContainText('rm -r build', { timeout: 30_000 })
@@ -159,7 +159,7 @@ for (const colorScheme of ['dark', 'light'] as const)
       test('it is under the bell too, and Stop closes it for good', async ({ page }) => {
         test.setTimeout(120_000)
         await withAgent(page, `s${colorScheme}${width}`, async (id) => {
-          const room = await openRoom(page, 'asksstop')
+          const room = await openRoom(page, 'asksstop', id)
           await say(room, `@${id} [fixture:asks] build it`)
           await expect(cardsOf(room).first()).toBeVisible({ timeout: 30_000 })
           await page

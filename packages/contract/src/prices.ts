@@ -27,9 +27,15 @@ export const PersonPriceRequestSchema = z.strictObject({
   cacheWriteUsd: Usd.nullable(),
 })
 export type PersonPriceRequest = z.infer<typeof PersonPriceRequestSchema>
-/** `pictures`: whether the model takes them, in the person's word. Left out: what they said before stays. */
+/** How many tokens a model takes, as a person types it. */
+export const ContextTokensSchema = z.int().min(1000).max(100_000_000)
+/**
+ * `pictures`: whether the model takes them, in the person's word. `contextTokens`: how much it takes, used where neither the
+ * price list nor the provider's own list says it; null: not known. Left out: what they said before stays.
+ */
 export const PutPersonPriceRequestSchema = PersonPriceRequestSchema.extend({
   pictures: z.boolean().optional(),
+  contextTokens: ContextTokensSchema.nullable().optional(),
 })
 export type PutPersonPriceRequest = z.infer<typeof PutPersonPriceRequestSchema>
 /** The prices in use that a person entered for one provider: the newest of each model, as it was sent. */
@@ -37,5 +43,9 @@ export const PersonPricesResponseSchema = z.object({
   items: z.array(PersonPriceRequestSchema),
   /** The models of `items` that take pictures, by the person's word. */
   pictures: z.array(ModelNameSchema).optional(),
+  /** The context length the person typed, of the models of `items` that have one. */
+  contextTokens: z
+    .array(z.object({ model: ModelNameSchema, tokens: ContextTokensSchema }))
+    .optional(),
 })
 export type PersonPricesResponse = z.infer<typeof PersonPricesResponseSchema>

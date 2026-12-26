@@ -17,6 +17,11 @@ import {
   type BoardPlace,
 } from './bold-tasks-model.ts'
 import { agentOf, type Lookup } from './bold-tasks-page-model.ts'
+import { ClockIcon } from './task-start/ClockIcon.tsx'
+import { withoutTime } from './task-start/start-form.ts'
+import { cardStart, heldUp, lateWords, waitsForAnything } from './task-start/start-words.ts'
+import { useMinute } from './task-start/use-minute.ts'
+import { useStartChange, type StartChange } from './task-start/use-start-change.ts'
 import type { BoardDrag } from './use-board-drag.ts'
 import type { TaskMover } from './use-task-mover.ts'
 
@@ -35,6 +40,8 @@ function TaskChip({ task }: { task: TaskSummary }) {
   const { badge } = task
   // Score's badge of a blocked task says only "Blocked", which its column says too; the card's line says why.
   if (badge?.kind === 'blocked' && cardLine(task)) return null
+  // Said on a line of its own.
+  if (badge?.kind === 'starts_after' && task.start) return null
   if (badge && badge.kind !== 'needs_you')
     return (
       <span className={`bold-tb-badge bold-tb-badge--${badge.kind}`} title={badge.label}>
@@ -47,27 +54,47 @@ function TaskChip({ task }: { task: TaskSummary }) {
 }
 
 /** Where the task stands and where it can go from here: the menu of a phone, a keyboard and anyone who doesn't drag. */
-function PlaceChoice({ task, mover }: { task: TaskSummary; mover: TaskMover }) {
+function PlaceChoice({
+  task,
+  mover,
+  change,
+  onWhen,
+}: {
+  task: TaskSummary
+  mover: TaskMover
+  change: StartChange
+  onWhen: () => void
+}) {
   const here = placeOf(task)
   const moving = mover.moving(task)
   const places = BOARD_PLACES.filter(({ id }) => id === here || moveTo(task, id))
+  const { start } = task
+  const starts = start !== undefined && here === 'todo'
   if (places.length < 2) return null
   return (
     <select
       className="bold-tb-place"
       aria-label={`Move ${task.key} ${task.title}`}
       value={mover.placeOf(task)}
-      disabled={moving}
+      disabled={moving || change.busy}
       onChange={(event) => {
+        if (event.target.value === 'when') return onWhen()
+        if (event.target.value === 'off') return void change.save(withoutTime(start!))
         const move = moveTo(task, event.target.value as BoardPlace)
         if (move) mover.choose(task, move)
       }}
     >
       {places.map(({ id, title }) => (
         <option key={id} value={id}>
-          {title}
+          {id === 'doing' && moveTo(task, id)?.action === 'start_now' ? 'Start now' : title}
         </option>
       ))}
+      {starts && (
+        <optgroup label="When it starts">
+          <option value="when">{start.at ? 'Change time…' : 'Choose when…'}</option>
+          {start.at && <option value="off">Take the time off</option>}
+        </optgroup>
+      )}
     </select>
   )
 }
@@ -84,20 +111,31 @@ function TaskCard({
   lookup,
   mover,
   drag,
+  now,
   onPick,
+  onWhen,
 }: {
   task: TaskSummary
   lookup: Lookup
   mover: TaskMover
   drag: BoardDrag
+  now: Date
   onPick: () => void
+  onWhen: () => void
 }) {
+  const change = useStartChange(task)
   const needs = placeOf(task) === 'needs_you'
   const agent = agentOf(lookup, task.assignee)
   const { busy, stopping, sent, status, error } = mover.stateOf(task)
   const movable = taskMoves(task).some((move) => move.to)
   const chat = taskChat(task, lookup.agents)
-  const line = cardLine(task)
+  const late = lateWords(task, now)
+  const line = late ?? cardLine(task)
+  const starts = cardStart(task, now)
+  // A sentence of its own; "You start it" stands beside the agent's name.
+  const waits = starts !== null && waitsForAnything(task)
+  const byHand = !waits && task.start?.wanted === false && task.hermesStatus === 'todo'
+  const held = heldUp(starts && task.start?.wanted ? task.start : undefined)
   const refused = drag.refusalOf(task)
   return (
     <article
@@ -122,20 +160,29 @@ function TaskCard({
         </button>
       </div>
       <div className="bold-tb-card-line">
-        <span className="bold-tb-who">
-          {[agent ? agentDisplayName(agent) : 'Unassigned', elapsedLabel(task)]
-            .filter(Boolean)
-            .join(' · ')}
+        <span className="bold-tb-who" data-by-hand={byHand || undefined}>
+          {[
+            agent ? agentDisplayName(agent) : 'Unassigned',
+            ...(waits || byHand ? [] : [starts ?? elapsedLabel(task)].filter(Boolean)),
+          ].join(' · ')}
+          {byHand && <span className="bold-ts-hand"> · {starts}</span>}
         </span>
-        <PlaceChoice task={task} mover={mover} />
+        <PlaceChoice {...{ task, mover, change, onWhen }} />
       </div>
+      {waits && (
+        <p className="bold-ts-when">
+          <ClockIcon />
+          <span>{starts}</span>
+        </p>
+      )}
+      {held && <p className="bold-tb-said">{held.text}</p>}
       {line && (
         <p className="bold-tb-said" title={line}>
           {line}
         </p>
       )}
       <div className="bold-tb-card-foot">
-        {needs && (!movable || isFinished(task)) && !busy && (
+        {needs && (!movable || isFinished(task) || late) && !busy && (
           <button type="button" className="btn sm bold-tb-decide" onClick={onPick}>
             Review and decide
           </button>
@@ -167,9 +214,9 @@ function TaskCard({
           Stopping the work…
         </p>
       )}
-      {error && (
+      {(error ?? change.error) && (
         <p className="bold-request-error" role="alert">
-          {error}
+          {error ?? change.error}
         </p>
       )}
     </article>
@@ -185,6 +232,7 @@ export function Column({
   mover,
   drag,
   onPick,
+  onWhen,
 }: {
   id: BoardPlace
   title: string
@@ -195,7 +243,10 @@ export function Column({
   mover: TaskMover
   drag: BoardDrag
   onPick: (id: string) => void
+  /** Opens the details where the person chooses when it starts. */
+  onWhen: (id: string) => void
 }) {
+  const now = useMinute()
   const [all, setAll] = useState(false)
   const shown = id === 'done' && !all ? tasks.slice(0, DONE_LIMIT) : tasks
   const hidden = tasks.length - shown.length
@@ -230,7 +281,9 @@ export function Column({
           lookup={lookup}
           mover={mover}
           drag={drag}
+          now={now}
           onPick={() => onPick(task.id)}
+          onWhen={() => onWhen(task.id)}
         />
       ))}
       {hidden > 0 && (

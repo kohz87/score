@@ -4,15 +4,18 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
+import app.score.companion.core.api.Calls
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.FilePart
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.StepsPart
+import app.score.companion.core.api.Start
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.TextPart
@@ -42,7 +45,7 @@ object MadeUp {
     private fun agent(id: String, role: String, color: String, shape: String, state: String = "idle") = Agent(id, id, role, color, shape, state, null)
     private fun chat(id: String, name: String, agentId: String? = null, members: List<String> = emptyList(), working: List<String> = emptyList(), last: Chat.Last? = null) =
         Chat(id, if (agentId == null) "room" else "agent", name, agentId, members, 0, working, false, last)
-    private fun task(title: String, column: String, agentId: String?, note: String?) = Task(title, "T-1", title, column, agentId, null, note, AT)
+    private fun task(title: String, column: String, agentId: String?, note: String?, start: Start? = null) = Task(title, "T-1", title, column, agentId, null, note, AT, start)
 
     val main = ChatKey("c-lead", "t")
     val room = ChatKey("r1")
@@ -83,10 +86,11 @@ object MadeUp {
             chat("c-reviewer", "reviewer", "reviewer"), chat("c-designer", "designer", "designer"),
         ),
         tasks = listOf(
-            task("Dark mode on phones", "todo", "builder", "Starts tomorrow at 09:00"),
-            task("Compare three hosting plans", "todo", "lead", "Starts after T-3"),
+            task("Dark mode on phones", "todo", "builder", null, Start(true, "2026-12-26T09:00:00Z")),
+            task("Compare three hosting plans", "todo", "lead", "Starts after T-3", Start(true, "2027-01-04T09:00:00Z", after = listOf(Start.Before("T-3")))),
             task("Write the release notes", "doing", "builder", null),
             task("Pick a photo for the start page", "needs_you", "designer", "Asks you"),
+            task("Send the weekly numbers", "needs_you", "lead", "Blocked", Start(true, late = "2026-12-24T09:00:00Z")),
             task("Slow search", "done", "reviewer", null),
         ),
         waiting = listOf(
@@ -95,6 +99,19 @@ object MadeUp {
         ),
         device = Device("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "My phone", AT, true, settings),
     )
+    private fun mail(n: Int, what: String, who: String, open: Boolean = true) =
+        Calls.Call(n, open, listOf(Calls.Name(what, who, "2026-12-2$n")), shown = "{\"threadId\":\"$n\"}", said = "Gmail wants to move this conversation to the trash:\n\n\"$what\" from $who")
+    /** A question of a connector's server about several mails, as Score sends it. */
+    val mails = Approval(
+        "l", "lead", "lead", "Move 3 conversations to the trash", "", listOf("Asked in Release 2.4"), "r1",
+        Calls(
+            "server", "Gmail", "trash_thread",
+            listOf(mail(1, "Winter sale: 40% off lamps", "Lamp Shop <news@lamps.example>"), mail(2, "Your weekly digest", "Forum <digest@forum.example>"), mail(3, "Garden newsletter", "Garden Club <post@garden.example>", open = false)),
+            Calls.Yes("Your choice", "Allow once", "approval_choice: ALLOW_ONCE"),
+        ),
+    )
+    /** The person named somebody who isn't there. */
+    val outsider = Message("21", null, AT, false, listOf(TextPart("@designer does this look right?"), OtherPart("designer isn’t in this room.", OtherPart.Add("designer", "open"))))
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 }
 
@@ -117,6 +134,7 @@ class Pressed : Presses {
     override fun older(key: ChatKey) = said("older ${key.chatId}")
     override fun seen(chatId: String, messageId: String) = said("seen $chatId $messageId")
     override fun stop(chatId: String, messageId: String) = said("stop $chatId $messageId")
+    override fun add(chatId: String, messageId: String, agentId: String) = said("add $chatId $messageId $agentId")
     override fun answer(question: Question, chosen: List<String>) = said("answer ${question.id} $chosen")
     override fun outcome(taskId: String?) = said("outcome $taskId")
     val replies = mutableMapOf<String, TextFieldState>()

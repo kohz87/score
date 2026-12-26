@@ -7,7 +7,7 @@ import {
   bearer, body, MadeUpServer, PASSWORD, refusal, SECRET, tool, withServer, world, type Method,
 } from './mcp-servers-helpers.ts' // prettier-ignore
 
-const plain = { ...body, headerName: null, hasSecret: false, agentIds: [], tools: [] }
+const plain = { ...body, headerName: null, hasSecret: false, agentIds: [], tools: [], answered: [] }
 
 test('a server is made, listed, changed and removed, and its id is not used again', async () => {
   const { request } = await world()
@@ -26,6 +26,7 @@ test('a server is made, listed, changed and removed, and its id is not used agai
   for (const [method, url, payload] of [
     ['PATCH', '/example', { label: 'x' }],
     ['DELETE', '/example', undefined],
+    ['DELETE', '/example/answered/q', undefined],
     ['POST', '/example/test', {}],
     ['PUT', '/example/agents', { agentIds: [] }],
     ['PUT', '/example/tools/search', level],
@@ -45,6 +46,7 @@ test('every write needs the paired browser, and a repeated one is done once', as
     ['POST', '', body],
     ['PATCH', '/example', { label: 'x' }],
     ['DELETE', '/example', undefined],
+    ['DELETE', '/example/answered/q', undefined],
     ['POST', '/example/test', {}],
     ['PUT', '/example/agents', { agentIds: [] }],
     ['PUT', '/example/tools/search', { level: 'off', digest }],

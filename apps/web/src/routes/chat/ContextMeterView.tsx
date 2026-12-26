@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../data/api.ts'
 import { useCompactionMark } from '../../live/use-activity.ts'
-import { compact } from './context-meter.ts'
+import { compact, LENGTH_NOT_KNOWN } from './context-meter.ts'
 import { CountDown } from './ContextMeterCountdown.tsx'
 import { percent, RingFace, ringLevel } from './ContextMeterRing.tsx'
 import {
@@ -115,7 +115,7 @@ export function MeterView({
   const label =
     fraction !== null
       ? `${name} context: ${percent(fraction)} % of ${compact(context.window!)}`
-      : `${name} context: ${compact(used ?? 0)} tokens`
+      : `${name} context: ${compact(used ?? 0)} tokens${context.window ? '' : `, ${LENGTH_NOT_KNOWN}`}`
   // The answer to the command we started ends the wait, whenever it arrives.
   const busy = running !== null && !finished.has(running)
 
@@ -186,7 +186,8 @@ export function MeterView({
       >
         {variant === 'bar' ? (
           <>
-            Context <span>{fraction !== null ? `${Math.round(fraction * 100)}%` : '–'}</span>
+            Context{' '}
+            <span>{fraction !== null ? `${Math.round(fraction * 100)}%` : 'not known'}</span>
           </>
         ) : (
           <RingFace fraction={fraction} used={used} />
@@ -221,7 +222,7 @@ export function MeterView({
             {used !== null ? `${used.toLocaleString()} tokens used` : 'Usage unknown'}
             {context.window
               ? ` of ${context.window.toLocaleString()}${fraction !== null ? ` (${percent(fraction)} %)` : ''}`
-              : ''}
+              : ` · ${LENGTH_NOT_KNOWN}`}
             {context.source && context.source !== 'provider_usage' ? ' (estimate)' : ''}
           </p>
           <p className="chat-ctx-meta">

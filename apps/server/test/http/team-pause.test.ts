@@ -10,15 +10,17 @@ import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { deriveBriefEvents } from '../../src/domain/briefs.ts'
 import { deriveTaskEvents } from '../../src/domain/tasks.ts'
-import { FakePort } from '../../src/hermes/fake/fake-port.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { FakeScheduler } from '../hermes/fake-scheduler.ts'
+import { FakeScheduler } from '../helpers/fake-scheduler.ts'
 import { onMentions } from '../helpers/on-mentions.ts'
+import type { EnginePort, ScoreEngine } from '../../src/engines/registry.ts'
+import { scoreTeam } from '../helpers/score-team.ts'
 
 let dir: string
 let db: ScoreDb
 let ingest: Ingest
-let port: FakePort
+let port: EnginePort
+let engine: ScoreEngine
 let scheduler: FakeScheduler
 let app: ReturnType<typeof buildApp>
 let headers: { 'x-score-client': string; cookie: string }
@@ -39,13 +41,13 @@ beforeEach(async () => {
     ],
   })
   replies = {}
-  port = new FakePort(1, { db, scheduler }, false, (req) => ({
-    text: replies[req.agentId] ?? 'The streamed reply is ready.',
-    tools: ['terminal', 'edit_file'],
+  ;({ port, engine } = scoreTeam({
+    db,
+    ingest,
+    scheduler,
+    reply: (req) => replies[req.agentId] ?? 'The streamed reply is ready.',
   }))
   await port.start(ingest)
-  // The script's first timer is the only one armed; dropping it keeps the demo scenario out of these tests.
-  scheduler.clearTimeout(0)
   app = awaitTurns(
     buildApp({
       config: loadConfig({ SCORE_MODE: 'fake' }),
@@ -68,7 +70,13 @@ beforeEach(async () => {
     cookie: paired.headers['set-cookie']!.toString().split(';')[0]!,
   }
   roomId = RoomSchema.parse(
-    (await post('/api/rooms', { name: 'briefs', leadAgentId: 'lead' })).json(),
+    (
+      await post('/api/rooms', {
+        name: 'briefs',
+        leadAgentId: 'lead',
+        members: ['lead', 'builder', 'reviewer', 'designer'],
+      })
+    ).json(),
   ).id
   onMentions(db, roomId)
 })
@@ -106,7 +114,7 @@ async function ask(text: string, extra: object = {}): Promise<string> {
 
 test('pause everyone holds every brief and the queue; resume releases them', async () => {
   replies.lead = '@builder please continue'
-  const run = vi.spyOn(port, 'startRun')
+  const run = vi.spyOn(engine, 'startRun')
   const id = await ask('hello')
   expect(run.mock.calls.map(([req]) => req.agentId)).toEqual(['lead'])
   expect((await post('/api/team/pause', {}, undefined, false)).statusCode).toBe(401)

@@ -1,4 +1,12 @@
-import type { AppChat, AppMessage, AppPart, Message, MessagePart, Room } from '@score/contract'
+import {
+  TO_TELEGRAM,
+  type AppChat,
+  type AppMessage,
+  type AppPart,
+  type Message,
+  type MessagePart,
+  type Room,
+} from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { nameOf } from '../../domain/plain-names.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
@@ -44,9 +52,17 @@ export function messageView(message: Message, shown: Pick<ShownElsewhere, 'files
       parts.push({ kind: 'steps', count: steps.length, names: [...new Set(names)].slice(0, 20) })
     else {
       const text = otherwise(part)
-      if (text !== null) parts.push({ kind: 'other', text })
+      const add = part.kind === 'notice' && part.add
+      if (text !== null)
+        parts.push({
+          ...{ kind: 'other', text },
+          ...(add ? { add: { agentId: add.agentId, state: add.state } } : {}),
+        })
     }
   }
+  const told = message.parts.find((part) => part.kind === 'text' && part.toTelegram)
+  if (told?.kind === 'text')
+    parts.push({ kind: 'other', text: `${TO_TELEGRAM[told.toTelegram!]}.` })
   const { files, inScore } = filesOf(message, shown)
   for (const [n, { name, from }] of files.entries()) {
     const own = message.parts.find((part) => 'mediaId' in from && 'mediaId' in part && part.mediaId === from.mediaId) // prettier-ignore

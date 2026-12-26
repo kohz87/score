@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual, verify } from 'node:crypto'
-import type { AppApproval } from '@score/contract'
+import type { AppApproval, AppCalls } from '@score/contract'
 import { readSpki } from './keys.ts'
 
 // What Score and a phone prove to each other above TLS (decision 232). node:crypto does the cryptography; here is only which bytes go
@@ -66,21 +66,46 @@ export const approvalKeyProved = (linking: Linking, signature: string) =>
   signed(linking.approval, canonical('score link approval key v1', said(linking)), signature)
 
 type Shown = Omit<AppApproval, 'digest' | 'onlyInScore' | 'kind'>
+/** What may be missing: "0", or "1" and then the words. */
+const maybe = (words: string | null) => (words === null ? '0' : `1${words}`)
+/** Each list with its length before it, so that nothing of one call can stand as part of the next. */
+const listFields = ({ asks, server, tool, calls, yes }: AppCalls): string[] => [
+  ...[asks, server, tool, String(calls.length)],
+  ...calls.flatMap(({ n, open, names, args, shown, said }) => [
+    ...[String(n), open ? '1' : '0', shown, maybe(said), String(names.length)],
+    ...names.flatMap(({ what, who, when }) => [what, maybe(who), maybe(when)]),
+    ...[String(args.length), ...args.flatMap(({ name, value }) => [name, value])],
+  ]),
+  ...(yes === null ? ['0'] : ['1', yes.question, yes.answer, yes.sends]),
+]
 /** Everything the card shows, in the order in which it shows it. */
-export const cardDigest = (card: Shown): string =>
-  createHash('sha256')
+export const cardDigest = (card: Shown): string => {
+  const above = [
+    ...[card.id, card.agentId, card.agentName, card.title, card.command],
+    ...[card.at, card.until ?? '', card.chatId ?? ''],
+  ]
+  const { lines, list } = card
+  return createHash('sha256')
     .update(
-      canonical('score approval card v1', [
-        ...[card.id, card.agentId, card.agentName, card.title, card.command],
-        ...[card.at, card.until ?? '', card.chatId ?? ''],
-        ...card.lines,
-      ]),
+      list
+        ? canonical('score approval list v1', [
+            ...[...above, String(lines.length), ...lines],
+            ...listFields(list),
+          ])
+        : canonical('score approval card v1', [...above, ...lines]),
     )
     .digest('hex')
-export const approvalBytes = (phoneId: string, approvalId: string, digest: string) =>
-  canonical('score approve v1', [phoneId, approvalId, digest])
-export const approvalSigned = (
-  key: Uint8Array,
-  { phoneId, approvalId, digest }: { phoneId: string; approvalId: string; digest: string },
-  signature: string,
-) => signed(key, approvalBytes(phoneId, approvalId, digest), signature)
+}
+/** What the finger says yes to: this card, and of one with a list these calls (`ticked`, from the smallest up). */
+export interface Approved {
+  phoneId: string
+  approvalId: string
+  digest: string
+  ticked?: readonly number[] | undefined
+}
+export const approvalBytes = ({ phoneId, approvalId, digest, ticked }: Approved) =>
+  ticked
+    ? canonical('score approve calls v1', [phoneId, approvalId, digest, ...ticked.map(String)])
+    : canonical('score approve v1', [phoneId, approvalId, digest])
+export const approvalSigned = (key: Uint8Array, approved: Approved, signature: string) =>
+  signed(key, approvalBytes(approved), signature)

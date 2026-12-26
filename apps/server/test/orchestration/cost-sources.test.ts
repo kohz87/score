@@ -8,7 +8,7 @@ import {
   unknownCostSources,
 } from '../../src/domain/orchestration/budget.ts'
 import { AttemptRowSchema, requireOrch } from '../../src/domain/orchestration/store.ts'
-import { byTurn } from '../../src/hermes/fake/fake-lead.ts'
+import { byTurn } from '../helpers/scripted-lead.ts'
 import { harness, type Harness } from './harness.ts'
 
 // RT.R2-7: a cost source is the runtime stored on the attempt, and every source the contract knows reaches the views.
@@ -43,10 +43,9 @@ test('the lead and every step are booked under the runtime stored on them, over 
   const stored = h.rows<{ kind: string; runtime: string }>(
     'SELECT DISTINCT kind, runtime FROM orc_attempts ORDER BY kind',
   )
-  // What Score stores today: a lead is Hermes's, so its source stays what it was.
   expect(stored).toEqual([
-    { kind: 'lead', runtime: 'hermes' },
-    { kind: 'step', runtime: 'hermes' },
+    { kind: 'lead', runtime: 'score' },
+    { kind: 'step', runtime: 'score' },
   ])
   const o = requireOrch(h.db.sqlite, id)
   expect(unknownCostSources(h.db.sqlite, o)).toEqual(new Set())
