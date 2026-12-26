@@ -4,6 +4,19 @@ import { PRESSED } from '../../routes/chat/hold-place.ts'
 /** Where the reader counts as "at the end", so new and growing messages keep being followed. */
 export const FOLLOW_SLACK = 80
 
+const distance = (scroller: Element) =>
+  scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight
+/** What each stream knows of its reader. */
+const followed = new WeakMap<Element, () => boolean>()
+
+/**
+ * Whether the stream's reader is to be kept at its end. Near the end isn't enough: a fold can leave somebody there who was
+ * reading further up. Whoever else moves the stream asks here.
+ */
+export const keepsEnd = (scroller: Element) =>
+  distance(scroller) <= 1 ||
+  (distance(scroller) < FOLLOW_SLACK && (followed.get(scroller)?.() ?? true))
+
 /**
  * Keeps a scrolling message stream at its end: a room or job opened from another starts there, and new, growing or
  * highlighting messages follow a reader who is still at the end. Someone who scrolled up to read is left alone, and
@@ -31,7 +44,8 @@ export function useFollowEnd(
       shown.current = resetKey
       following.current = true
     }
-    const left = () => element.scrollHeight - element.scrollTop - element.clientHeight
+    followed.set(element, () => following.current)
+    const left = () => distance(element)
     const atEnd = () => left() < FOLLOW_SLACK
     // The link let go in the same step in which it scrolled: no scroll event has said yet that the reader left the end.
     if (paused) soughtFrom.current ??= element.scrollTop
@@ -50,9 +64,13 @@ export function useFollowEnd(
     // Still on the last pixel is not leaving either: a view that got taller (the needs-you chip's row went) is clamped.
     const movedUp = () =>
       element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight && left() > 1
+    /** How far from the end a press left the reader, until they scroll; null when that says nothing. */
+    let put: number | null = null
     const remember = () => {
       lastTop = element.scrollTop
       lastHeight = element.scrollHeight
+      // What changed size around them since then moved nobody.
+      if (put !== null) put = left()
     }
     const leave = () => {
       following.current = false
@@ -73,11 +91,10 @@ export function useFollowEnd(
       if (following.current && !paused) element.scrollTop = element.scrollHeight
       remember()
     }
-    /** How far from the end a press left the reader, until they scroll; null when that says nothing. */
-    let put: number | null = null
     const onScroll = () => {
-      // The scroll of the press itself, which is told a frame later: the reader didn't go anywhere.
-      if (put !== null && Math.abs(left() - put) <= 1) return remember()
+      // The scroll of the press itself, which is told a frame later, or of the browser holding the text in its place: the
+      // reader didn't go anywhere.
+      if (put !== null && left() > 1 && Math.abs(left() - put) <= 1) return remember()
       put = null
       if (movedUp()) following.current = false
       else following.current = atEnd()
@@ -139,6 +156,7 @@ export function useFollowEnd(
     element.addEventListener('touchmove', leave, { passive: true })
     element.addEventListener('keydown', onKey)
     return () => {
+      followed.delete(element)
       mutations.disconnect()
       resize?.disconnect()
       element.removeEventListener('load', onLoad, true)

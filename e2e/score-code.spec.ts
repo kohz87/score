@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { composerOf, makeDirectChat, messageWith, streamOf } from './bold-chat-helpers.ts'
+import {
+  composerOf,
+  makeDirectChat,
+  messageWith,
+  postToChat,
+  streamOf,
+} from './bold-chat-helpers.ts'
 import { settle } from './page-reach-helpers.ts'
 import { makeWorker, send } from './score-worker.ts'
 import { openSearch } from './shell.ts'
@@ -114,10 +120,12 @@ for (const [width, height] of [
     await expect(fold(page)).toHaveText('Show all 84 lines')
   })
 
-test('after folding from far down the head stays in view when something small changes below', async ({
+test('after folding from far down the head stays in view when another chat asks and something small changes below', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 })
+  const other = await makeWorker(page)
+  const asks = await makeDirectChat(page, other, 'Asks something')
   await openChat(page)
   await send(page, 'Write code [fake:code]')
   await expect(fold(page)).toHaveText('Show all 84 lines', { timeout: 20_000 })
@@ -137,6 +145,14 @@ test('after folding from far down the head stays in view when something small ch
   expect(await distance(page)).toBeGreaterThan(1)
   expect(await distance(page)).toBeLessThan(80)
   const before = await top(head)
+  // In the whole run other tests' agents ask all the time, and each request moved this chat to its end.
+  const waiting = page.getByRole('combobox', { name: 'Chat' }).locator('option', {
+    hasText: `Worker ${other.slice(-4)} · needs you`,
+  })
+  await postToChat(page, asks.roomId, asks.id, 'Tidy up [fake:dangerous]')
+  await expect(waiting).toHaveCount(1, { timeout: 20_000 })
+  await settle(page)
+  expect(Math.abs((await top(head)) - before)).toBeLessThanOrEqual(1)
   const room = () => streamOf(page).evaluate((el) => el.clientHeight)
   const tall = await room()
   await composerOf(page).fill('One\nTwo\nThree')

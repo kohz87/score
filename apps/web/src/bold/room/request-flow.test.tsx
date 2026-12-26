@@ -178,6 +178,21 @@ test('U1-20b: a request that comes right after the last answer is not answered b
   expect(posts()).toEqual([['a1', 'once']])
 })
 
+test('what another chat asks doesn’t move this one; what this one asks keeps who is near its end at the end', async () => {
+  const { emit } = chat([ask(1)])
+  await ready()
+  const stream = document.getElementById('bold-room-stream')!
+  Object.defineProperty(stream, 'scrollHeight', { configurable: true, value: 1000 })
+  Object.defineProperty(stream, 'clientHeight', { configurable: true, value: 100 })
+  stream.scrollTop = 860
+  const comes = (item: Approval, seq: number) =>
+    act(() => emit({ type: 'approval.requested', seq, ts: at(seq), data: item } as StreamEvent))
+  comes(ask(2, { refs: [{ kind: 'room', roomId: 'room-2' }] }), 2)
+  expect(stream.scrollTop).toBe(860)
+  comes(ask(3), 3)
+  await waitFor(() => expect(stream.scrollTop).toBe(1000))
+})
+
 test('a refused answer brings the card back with the reason, and it can be given again', async () => {
   let broken = true
   const { posts } = chat([ask(1), ask(2)], (id, choice) =>
