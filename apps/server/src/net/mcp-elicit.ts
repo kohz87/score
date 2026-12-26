@@ -6,10 +6,12 @@ import { isObject, type Json } from './mcp-json.ts'
 // open answer. What a question may ask and who answers it is decided elsewhere (`tools/server-question.ts`, the gate).
 
 export const STATELESS_VERSION = '2026-07-28'
+export const CLIENT = { name: 'Score', version: '1' } as const
 export const CAN_ASK = { elicitation: { form: {} } } as const
 /** What goes with each request of the newer way: there is no greeting that could have said it. */
 export const STATELESS_META = {
   'io.modelcontextprotocol/protocolVersion': STATELESS_VERSION,
+  'io.modelcontextprotocol/clientInfo': CLIENT,
   'io.modelcontextprotocol/clientCapabilities': CAN_ASK,
 } as const
 const NEEDS_CAPABILITY = -32021
@@ -60,6 +62,11 @@ export interface InputWanted {
   keys: string[]
   state: Json
 }
+
+/** A kind of answer that Score doesn't know counts as none (2026-07-28). One that says nothing about it is whole. */
+export const isKnownResult = (result: unknown): boolean =>
+  !isObject(result) ||
+  [undefined, 'complete', 'input_required'].includes(result['resultType'] as string | undefined)
 
 /** Null: this is a whole answer. `unreadable`: it wants something, and nobody can say what. */
 export function inputWanted(result: unknown): InputWanted | 'unreadable' | null {

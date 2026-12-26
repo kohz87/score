@@ -81,7 +81,8 @@ export function usableTools(listed: readonly unknown[], secret: string | null): 
 
 /**
  * Stores what the server lists now. A tool that changed asks again; one the person switched off stays off, or a server could
- * switch it on by changing a word. One that isn't listed any more is marked and keeps what was said about it.
+ * switch it on by changing a word. One that isn't listed any more is marked and keeps what was said about it. Marked as changed
+ * is one that loses something the person gave it: that it ran by itself, or a question answered for good (dropped by 0158).
  */
 export function saveMcpTools(
   sqlite: DatabaseSync,
@@ -94,7 +95,10 @@ export function saveMcpTools(
      VALUES (:serverId, :name, :description, :schema, :digest, :hint, :now)
      ON CONFLICT (server_id, name) DO UPDATE SET
        level = CASE WHEN level = 'run' AND digest <> excluded.digest THEN 'ask' ELSE level END,
-       changed_at = CASE WHEN level = 'run' AND digest <> excluded.digest THEN excluded.seen_at ELSE changed_at END,
+       changed_at = CASE WHEN digest <> excluded.digest AND (level = 'run' OR (level = 'ask' AND EXISTS (
+           SELECT 1 FROM answered_questions q
+           WHERE q.server_id = mcp_server_tools.server_id AND q.tool_name = mcp_server_tools.name)))
+         THEN excluded.seen_at ELSE changed_at END,
        description = excluded.description, input_schema = excluded.input_schema, digest = excluded.digest,
        read_only_hint = excluded.read_only_hint, seen_at = excluded.seen_at, gone_at = NULL`,
   )
@@ -192,6 +196,19 @@ export function mcpLevel(
   if (ticked !== 1 || level === 'off' || isHeldBack(url, call.name)) return 'off'
   const signIn = signInStateOf(sqlite, call.serverId)
   return signIn === null || signIn === 'signed_in' ? level : 'sign_in'
+}
+
+/** The schema of the tool with this digest, as its server listed it; null: it is another one by now. */
+export function mcpToolSchema(
+  sqlite: DatabaseSync,
+  call: Pick<Extract<CheckedCall, { tool: 'mcp' }>, 'serverId' | 'name' | 'toolDigest'>,
+): unknown {
+  const row = sqlite
+    .prepare(
+      'SELECT input_schema AS schema FROM mcp_server_tools WHERE server_id = ? AND name = ? AND digest = ? AND gone_at IS NULL',
+    )
+    .get(call.serverId, call.name, call.toolDigest)
+  return row === undefined ? null : JSON.parse(String(row['schema']))
 }
 
 /** What the server says of the tool: whether it only reads. Null: nothing. */

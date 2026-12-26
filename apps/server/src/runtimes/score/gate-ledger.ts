@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { markCall } from '../../domain/connector-sign-in/outside-files.ts'
 import { noteWeb, outsideReached } from '../../domain/connector-sign-in/strangers.ts'
 import { rulesFor } from '../../domain/main-agent/rules.ts'
-import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
+import { mcpLevel, saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import { RULE_NEVER, SETTINGS_CHANGED } from '../../domain/approval-runs.ts'
 import { readApprovalRow, readDelivery } from '../../domain/approval-store.ts'
 import { bringsWords, sortCall } from './actions/kinds.ts'
@@ -42,9 +42,17 @@ export interface Sources {
   /** Left out: nobody can search the web. */
   search?: SearchSource | undefined
 }
-/** `left_out`: the person allowed the list without this one. */
+/** `left_out`: the person allowed the list without this one. `other_tool`: they allowed it, and its server lists another one now. */
 export type Seen =
-  'go' | 'pending' | 'refused' | 'left_out' | 'expired' | 'changed' | 'never' | 'stopped'
+  | 'go'
+  | 'pending'
+  | 'refused'
+  | 'left_out'
+  | 'expired'
+  | 'changed'
+  | 'other_tool'
+  | 'never'
+  | 'stopped'
 
 /** Takes the run, the agent, the session and the job. */
 const OPEN_RUN = `FROM runs r JOIN score_sessions s ON s.agent_id = r.profile AND s.session_id = r.session_id
@@ -117,10 +125,17 @@ export function look(
   if (row.status === 'expired') return 'expired'
   if (row.closed_reason === SETTINGS_CHANGED) return 'changed'
   if (row.closed_reason === RULE_NEVER) return 'never'
+  const { checked } = wanted
   const { digest, decision } = judge(sqlite, wanted, sources)
   if (row.status === 'approved' && decision.do === 'block' && decision.rule) return 'never'
   const listed = listedCall(sqlite, approvalId, wanted.requestId)
   if (listed?.ticked === 0 && row.status === 'approved') return 'left_out'
+  if (
+    row.status === 'approved' &&
+    checked.tool === 'mcp' &&
+    mcpLevel(sqlite, wanted.agentId, checked) === 'unknown'
+  )
+    return 'other_tool'
   // On a card with a list each call stands for itself; without one the row is the call.
   const isThis = listed
     ? listed.ticked === 1 && listed.digest === digest

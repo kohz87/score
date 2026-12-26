@@ -7,12 +7,14 @@ import { sealer } from '../../src/auth/sealing.ts'
 import { loadConfig } from '../../src/config.ts'
 import type { ConnectorPrograms } from '../../src/connector-programs/programs.ts'
 import type { ScoreDb } from '../../src/db/index.ts'
+import { STATELESS_VERSION } from '../../src/net/mcp-elicit.ts'
 import { mcpSecrets, mcpServerRow } from '../../src/domain/mcp-servers/store.ts'
 import { mcpLevel, mcpToolsFor } from '../../src/domain/mcp-servers/tools.ts'
 import { insertProvider } from '../../src/domain/model-providers.ts'
 import { insertScoreAgent } from '../../src/domain/score-agents/store.ts'
 import { registerConnectorProgramRoutes } from '../../src/http/connector-programs.ts'
 import { registerMcpServerRoutes } from '../../src/http/mcp-servers.ts'
+import { headerFault } from '../../src/fake/mcp-header-rules.ts'
 import { redactKeys } from '../../src/redact-keys.ts'
 import { allow } from '../../src/runtimes/score/tools/allowed.ts'
 import { shownCompletely } from '../../src/runtimes/score/tools/card.ts'
@@ -77,6 +79,15 @@ function readRequest(raw: string): Asked {
   } // prettier-ignore
 }
 
+/** As a server of 2026-07-28 does before anything else. */
+function refusedFor({ headers, message }: Asked, tools: readonly unknown[]): string | null {
+  const schemaOf = (name: string) =>
+    (tools as Json[]).find((one) => one?.['name'] === name)?.['inputSchema']
+  const error = headerFault({ headers, message }, schemaOf)
+  const said = JSON.stringify({ jsonrpc: '2.0', id: message['id'], error })
+  return error && page(said, 'application/json', '400 Bad Request')
+}
+
 /** Answers like an MCP server. `say` comes first: a text is sent as it is, undefined leaves it to the made-up server. */
 export class MadeUpServer {
   tools: unknown[] = [tool('search')]
@@ -90,7 +101,7 @@ export class MadeUpServer {
       answer: (raw, socket) => {
         const asked = readRequest(raw)
         this.asked.push(asked)
-        const said = this.say(asked, socket)
+        const said = refusedFor(asked, this.tools) ?? this.say(asked, socket)
         // Null: it says nothing, or already did on the socket.
         if (said !== null) socket.reply(said ?? this.usual(asked))
       },
@@ -106,7 +117,9 @@ export class MadeUpServer {
         ),
         'application/json\r\nmcp-session-id: made-up-session',
       )
-    if (headers['mcp-session-id'] !== 'made-up-session') return page('', 'text/plain', '400 No')
+    const greeted = headers['mcp-session-id'] === 'made-up-session'
+    if (!greeted && headers['mcp-protocol-version'] !== STATELESS_VERSION)
+      return page('', 'text/plain', '400 No')
     if (method === 'tools/list') return json(reply({ tools: this.tools }))
     if (method === 'tools/call') return json(reply(this.result(params as Json)))
     return page('', 'text/plain', '202 Accepted')
