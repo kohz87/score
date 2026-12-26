@@ -11,6 +11,8 @@ export type StartCheck = {
   text: string
   /** 3.7.9: the lead's MCP tools are missing or unknown, so the line offers Reload MCP. */
   reload?: boolean
+  /** The read itself was lost, so the line offers Check again. */
+  again?: boolean
 }
 
 /**

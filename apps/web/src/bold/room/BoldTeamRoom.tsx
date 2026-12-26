@@ -1,5 +1,5 @@
 import type { AgentSummary, Job, OutsideSession, Room } from '@score/contract'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { DeleteRoomDialog } from '../../routes/chat/DeleteRoomDialog.tsx'
@@ -9,11 +9,11 @@ import '../../routes/chat/chat.css'
 import { dropFile } from '../chats/files-model.ts'
 import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
-import { isPersonBusy } from './menu-primitives.tsx'
 import { RoomUnavailable, RoomWaiting } from './RoomEntryStates.tsx'
 import { RoomTitle } from './RoomMenus.tsx'
 import { isEveryoneRoom } from './room-model.ts'
 import { roomJobsQuery, teamRoomQuery, teamRoomsQuery } from './room-queries.ts'
+import { useTitleFocus } from './use-title-focus.ts'
 import './bold-room.css'
 
 /** The room column of the bold shell: its title, job tabs, requests, live stream and composer. */
@@ -63,8 +63,6 @@ export function BoldTeamRoom({
   const allJobs = useMemo(() => jobs ?? [], [jobs])
   const [sharing, setSharing] = useState<{ room: Room; job?: Job } | null>(null)
   const [deleting, setDeleting] = useState<Room | null>(null)
-  const previousPhoneJob = useRef<string | null>(null)
-  const phoneChatShown = useRef(false)
   const phoneRoom = phone && current !== null
   const requestedPhoneJobId = params.get('job')
   const requestedPhoneJob =
@@ -84,34 +82,7 @@ export function BoldTeamRoom({
     jobsStatus === 'success' &&
     !requestedPhoneJob
 
-  useEffect(() => {
-    if (!phone || !phoneJobId) return
-    const frame = requestAnimationFrame(() => {
-      // The chat can finish loading after the person has opened its menu or begun to write: the focus stays with them.
-      if (!isPersonBusy(!phoneChatShown.current))
-        document.querySelector<HTMLElement>('[data-phone-chat-title]')?.focus()
-      phoneChatShown.current = true
-    })
-    return () => cancelAnimationFrame(frame)
-  }, [phone, phoneJobId])
-
-  // Back (the button or the browser's) returns focus to the row of the job it left.
-  useEffect(() => {
-    if (!phone) return
-    if (phoneJobId) {
-      previousPhoneJob.current = phoneJobId
-      return
-    }
-    const leftJob = previousPhoneJob.current
-    if (!leftJob) return
-    previousPhoneJob.current = null
-    const frame = requestAnimationFrame(() =>
-      document
-        .querySelector<HTMLElement>(`[data-phone-job-id=${JSON.stringify(leftJob)}]`)
-        ?.focus(),
-    )
-    return () => cancelAnimationFrame(frame)
-  }, [phone, phoneJobId])
+  useTitleFocus(phone, `${override}|${requestedPhoneJobId}`, phoneJobId)
 
   const selectRoom = (target: Room) => {
     const next = new URLSearchParams(params)

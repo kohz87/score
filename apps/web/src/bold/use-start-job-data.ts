@@ -149,7 +149,10 @@ export function useStartJobData(
     : null
   const defaultAllowed = agents.filter((agent) => agent.id !== leadId).map((agent) => agent.id)
   // The planner is never also a step's agent, even after the person changed who plans (3.7.5 review).
-  const allowedFor = (allowed ?? defaultAllowed).filter((id) => id !== leadId)
+  // Nor is one that left the team since it was ticked: it has no box left to untick, and the server refuses it.
+  const allowedFor = (allowed ?? defaultAllowed).filter(
+    (id) => id !== leadId && agents.some((agent) => agent.id === id),
+  )
   const leadAgent = agents.find((agent) => agent.id === leadId)
 
   const selectedWorkflowId = recipe.kind === 'workflow' ? recipe.id : undefined

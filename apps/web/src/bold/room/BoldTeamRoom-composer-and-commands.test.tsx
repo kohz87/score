@@ -1,4 +1,5 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { useNavigate } from 'react-router'
 import { expect, test, vi } from 'vitest'
 import {
   agents,
@@ -255,6 +256,41 @@ test('on a phone, a chat that finishes loading late leaves the focus in the empt
   await frames()
   expect(document.activeElement).toBe(field)
   field.remove()
+})
+
+test('on a phone, a chat that finishes loading late leaves the focus on the button the person went to', async () => {
+  const release = stubLateJobs()
+  renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
+  await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
+  await frames()
+  const button = screen.getByRole('button', { name: 'Room menu' })
+  button.focus()
+  release()
+  await frames()
+  expect(document.activeElement).toBe(button)
+})
+
+test('on a phone, a chat opened by hand takes the focus from the button that opened it, however late it loads', async () => {
+  const release = stubLateJobs()
+  let go: ReturnType<typeof useNavigate>
+  function Way() {
+    go = useNavigate()
+    return <BoldTeamRoom agents={agents} phone />
+  }
+  renderInRoom(<Way />, ['/b'])
+  await waitFor(() =>
+    expect(document.activeElement?.hasAttribute('data-phone-chat-title')).toBe(true),
+  )
+  const button = screen.getByRole('button', { name: 'Room menu' })
+  button.focus()
+  await act(async () => go('/b?room=room-old'))
+  await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
+  await frames()
+  expect(document.activeElement).toBe(button)
+  release()
+  await waitFor(() =>
+    expect(document.activeElement?.hasAttribute('data-phone-chat-title')).toBe(true),
+  )
 })
 
 test('a person is busy with a menu open or words in a field, and not with an empty one', () => {

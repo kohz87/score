@@ -6,7 +6,15 @@ import { scheduleLabel, type StartCheck } from './bold-start-job.ts'
 import type { Result } from './start-job-types.ts'
 import type { StartJobView } from './use-start-job-view.ts'
 
-export function ChecklistRows({ checks, reload }: { checks: StartCheck[]; reload?: ReactNode }) {
+export function ChecklistRows({
+  checks,
+  reload,
+  again,
+}: {
+  checks: StartCheck[]
+  reload?: ReactNode
+  again?: ReactNode
+}) {
   return (
     <ul>
       {checks.map((check) => (
@@ -26,6 +34,7 @@ export function ChecklistRows({ checks, reload }: { checks: StartCheck[]; reload
           <span className="grow">
             {check.text}
             {check.reload && reload && <span className="start-check-action">{reload}</span>}
+            {check.again && again && <span className="start-check-action">{again}</span>}
           </span>
           <span className="sr">
             {check.status === 'ok'

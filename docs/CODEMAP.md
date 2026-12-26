@@ -684,6 +684,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldStartJobCheckFields.tsx` — pre-finish command check fields.
 - `apps/web/src/bold/BoldStartJobLimitFields.tsx` — limits, deadline, workflow options, unknown cost and inputs.
 - `apps/web/src/bold/BoldStartJobParts.tsx` — checklist rows, auth fields, result cards and dialog actions.
+- `apps/web/src/bold/CheckAgain.tsx` — “Check again” under checks whose read was lost (with `BoldStartJob-check-again.test.tsx`).
 - `apps/web/src/bold/BoldStartJob-helpers.tsx` — shared fixtures, fake fetch server and render helpers for the split start-job tests.
 - `apps/web/src/bold/use-start-job-view.ts` — composes the start-job state, queries, model and actions.
 - `apps/web/src/bold/use-start-job-state.ts` — start-job form state and refs.
@@ -879,6 +880,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/kept-place.ts` — asks an open chat where its reader is, before its pages are read again.
 - `apps/web/src/bold/room/use-message-pages.ts` — `useMessagePages`: the state of a chat's loaded pages, for the stream and the side panel.
 - `apps/web/src/bold/room/use-bounded-stream.ts` — gives old messages back at the end of a chat, reads them again when scrolled up, “Show newer messages” (with `use-bounded-stream.test.tsx`).
+- `apps/web/src/bold/room/use-title-focus.ts` — on a phone, the focus on a chat’s title when it is opened, unless the person has moved it since.
 - `apps/web/src/bold/room/use-room-job-lifecycle.ts` — remote deletion, close, reopen, stop, rename/delete cache and undo handling.
 - `apps/web/src/bold/room/use-room-live-cards.ts` — the three newest live run-card ids.
 - `apps/web/src/bold/room/RoomRequests.tsx` — needs-you composition, reads, announcements and focus hand-off.
