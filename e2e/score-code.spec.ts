@@ -45,12 +45,27 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height })
     await openChat(page)
     await send(page, 'Write code [fake:code]')
-    await expect(fold(page)).toHaveText(/^Writing · [3-7]\d lines, show all$/, { timeout: 20_000 })
-    // The last lines, and the chat stays at its end.
-    const [first, last] = await seen(page)
-    expect(last! - first!).toBe(9)
+    // The last lines, and the chat stays at its end. In one look: on a slow computer the code is whole before a second one.
+    const writing = await page.waitForFunction(
+      () => {
+        const stream = document.querySelector('#bold-room-stream')!
+        const block = [...stream.querySelectorAll('.chat-code')].at(-1)
+        const label = block?.querySelector('.chat-code-fold')?.textContent ?? ''
+        if (!/^Writing · [3-7]\d lines, show all$/.test(label)) return null
+        const pre = block!.querySelector('pre')!
+        return {
+          under: pre.scrollHeight - pre.scrollTop - pre.clientHeight,
+          first: Math.round(pre.scrollTop / parseFloat(getComputedStyle(pre).lineHeight)) + 1,
+          left: stream.scrollHeight - stream.scrollTop - stream.clientHeight,
+        }
+      },
+      null,
+      { timeout: 20_000 },
+    )
+    const { under, first, left } = (await writing.jsonValue())!
+    expect(under).toBeLessThanOrEqual(1)
     expect(first).toBeGreaterThan(16)
-    expect(await distance(page)).toBeLessThanOrEqual(1)
+    expect(left).toBeLessThanOrEqual(1)
     await picture(page, `writing-${width}`)
     await expect(fold(page)).toHaveText('Show all 84 lines', { timeout: 20_000 })
     await expect(fold(page)).toHaveAttribute('aria-expanded', 'false')
@@ -98,6 +113,37 @@ for (const [width, height] of [
     // Nothing fell back open once the scrolling was over.
     await expect(fold(page)).toHaveText('Show all 84 lines')
   })
+
+test('after folding from far down the head stays in view when something small changes below', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await openChat(page)
+  await send(page, 'Write code [fake:code]')
+  await expect(fold(page)).toHaveText('Show all 84 lines', { timeout: 20_000 })
+  await fold(page).click()
+  await expect(fold(page)).toHaveText('Show less')
+  const head = block(page).locator('.chat-code-head')
+  await settle(page)
+  await head.evaluate((one) => {
+    const stream = one.closest('#bold-room-stream')!
+    stream.scrollTop += one.getBoundingClientRect().top - stream.getBoundingClientRect().top + 120
+  })
+  await settle(page)
+  await fold(page).press('Enter')
+  await expect(fold(page)).toHaveText('Show all 84 lines')
+  await settle(page)
+  // Near the end, but not on it: the chat took this for "at the end" and went there at the next change.
+  expect(await distance(page)).toBeGreaterThan(1)
+  expect(await distance(page)).toBeLessThan(80)
+  const before = await top(head)
+  const room = () => streamOf(page).evaluate((el) => el.clientHeight)
+  const tall = await room()
+  await composerOf(page).fill('One\nTwo\nThree')
+  await expect.poll(room).toBeLessThan(tall)
+  await settle(page)
+  expect(Math.abs((await top(head)) - before)).toBeLessThanOrEqual(1)
+})
 
 test('a block opened in one chat is still open after a visit to another; find and search open it', async ({
   page,

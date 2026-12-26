@@ -1,5 +1,6 @@
 import { act, cleanup, render } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
+import { askPlace } from '../../routes/chat/hold-place.ts'
 import { useFollowEnd } from './follow-end.ts'
 
 afterEach(cleanup)
@@ -260,4 +261,59 @@ test('a message that a search went to stays in view when the search lets go befo
   el.append(document.createElement('p'))
   await act(tick)
   expect(el.scrollTop).toBe(1700)
+})
+
+test.each(['code', 'steps'])(
+  'folding %s from further up leaves the reader where the fold left them, though the end is near then',
+  async (what) => {
+    const view = render(<Stream />)
+    const el = view.getByTestId('stream')
+    let height = 1000
+    geometry(el, () => height)
+    const block = document.createElement('figure')
+    el.append(block)
+    await act(tick)
+    // Open, and the reader is in the middle of it.
+    if (what === 'code') block.dataset.held = 'true'
+    height = 1400
+    el.scrollTop = 700
+    el.dispatchEvent(new Event('scroll'))
+    // Folded: the head comes back into view, 47 px before the end. The browser tells of its scroll afterwards.
+    height = 1000
+    el.scrollTop = 853
+    if (what === 'code') block.append('Show all')
+    else askPlace(el, el)
+    await act(tick)
+    el.dispatchEvent(new Event('scroll'))
+    height = 1010
+    el.append(document.createElement('p'))
+    await act(tick)
+    expect(el.scrollTop).toBe(853)
+    // Going on towards the end themselves they are followed again.
+    el.scrollTop = 880
+    el.dispatchEvent(new Event('scroll'))
+    height = 1100
+    el.append(document.createElement('p'))
+    await act(tick)
+    expect(el.scrollTop).toBe(1100)
+  },
+)
+
+test('folding what was opened at the end brings the reader back to the end, and new messages are followed', async () => {
+  const view = render(<Stream />)
+  const el = view.getByTestId('stream')
+  let height = 1000
+  geometry(el, () => height)
+  el.append(document.createElement('p'))
+  await act(tick)
+  el.scrollTop = 900
+  el.dispatchEvent(new Event('scroll'))
+  height = 1400
+  askPlace(el, el)
+  height = 1000
+  askPlace(el, el)
+  height = 1100
+  el.append(document.createElement('p'))
+  await act(tick)
+  expect(el.scrollTop).toBe(1100)
 })

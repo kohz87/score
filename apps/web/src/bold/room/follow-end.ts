@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { PRESSED } from '../../routes/chat/hold-place.ts'
 
 /** Where the reader counts as "at the end", so new and growing messages keep being followed. */
 export const FOLLOW_SLACK = 80
@@ -30,8 +31,8 @@ export function useFollowEnd(
       shown.current = resetKey
       following.current = true
     }
-    const atEnd = () =>
-      element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK
+    const left = () => element.scrollHeight - element.scrollTop - element.clientHeight
+    const atEnd = () => left() < FOLLOW_SLACK
     // The link let go in the same step in which it scrolled: no scroll event has said yet that the reader left the end.
     if (paused) soughtFrom.current ??= element.scrollTop
     else {
@@ -48,9 +49,7 @@ export function useFollowEnd(
     // is not the reader leaving the end.
     // Still on the last pixel is not leaving either: a view that got taller (the needs-you chip's row went) is clamped.
     const movedUp = () =>
-      element.scrollTop < lastTop - 1 &&
-      element.scrollHeight >= lastHeight &&
-      element.scrollHeight - element.scrollTop - element.clientHeight > 1
+      element.scrollTop < lastTop - 1 && element.scrollHeight >= lastHeight && left() > 1
     const remember = () => {
       lastTop = element.scrollTop
       lastHeight = element.scrollHeight
@@ -74,7 +73,12 @@ export function useFollowEnd(
       if (following.current && !paused) element.scrollTop = element.scrollHeight
       remember()
     }
+    /** How far from the end a press left the reader, until they scroll; null when that says nothing. */
+    let put: number | null = null
     const onScroll = () => {
+      // The scroll of the press itself, which is told a frame later: the reader didn't go anywhere.
+      if (put !== null && Math.abs(left() - put) <= 1) return remember()
+      put = null
       if (movedUp()) following.current = false
       else following.current = atEnd()
       remember()
@@ -96,8 +100,10 @@ export function useFollowEnd(
     // What the person opened or closed in a code block stays under their eyes; the end is followed again from the end only.
     const isHeld = (node: Node | null) =>
       !!(node instanceof Element ? node : node?.parentElement)?.closest('[data-held]')
+    // Folding can bring the end close to somebody who was reading further up: only on the end itself are they followed again.
     const stay = () => {
-      following.current = atEnd()
+      following.current = left() <= 1 || (following.current && atEnd())
+      put = following.current ? null : left()
       remember()
     }
     const isContent = (record: MutationRecord) => {
@@ -127,6 +133,7 @@ export function useFollowEnd(
     // An image or an embedded preview that finishes loading grows its message without a DOM change.
     const onLoad = (event: Event) => (isHeld(event.target as Node) ? stay() : toEnd())
     element.addEventListener('load', onLoad, true)
+    element.addEventListener(PRESSED, stay)
     element.addEventListener('scroll', onScroll, { passive: true })
     element.addEventListener('wheel', onWheel, { passive: true })
     element.addEventListener('touchmove', leave, { passive: true })
@@ -135,6 +142,7 @@ export function useFollowEnd(
       mutations.disconnect()
       resize?.disconnect()
       element.removeEventListener('load', onLoad, true)
+      element.removeEventListener(PRESSED, stay)
       element.removeEventListener('scroll', onScroll)
       element.removeEventListener('wheel', onWheel)
       element.removeEventListener('touchmove', leave)
