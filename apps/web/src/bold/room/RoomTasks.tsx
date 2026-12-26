@@ -6,6 +6,7 @@ import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { agentNameColor } from '../bold-agents.ts'
+import { unseen } from '../code/code-words.ts'
 import { byGift, giftKey, GiftTasks, giftTitle } from '../GiftTasks.tsx'
 import { TaskNeed } from '../TaskNeed.tsx'
 import { PinCard } from './PinCards.tsx'
@@ -122,7 +123,7 @@ export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: A
         <TaskAgent task={task} agents={agents} />
         <span className="bold-request-job">{task.key}</span>
       </div>
-      <b className="bold-request-title">{task.title}</b>
+      <b className="bold-request-title">{unseen(task.title)}</b>
       {!task.need && <span>{taskBlockedReason(task)}</span>}
       {task.need ? (
         <TaskNeed task={task} agents={agents} />

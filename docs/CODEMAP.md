@@ -493,7 +493,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/OutsideFolders.tsx` — folders with files from outside, what is known of each file and “This folder is fine”, for Settings › Workspaces and the waiting cards; `outside-folders.css`.
 - `apps/web/src/bold/SeveralTasks.tsx` — one press that starts several waiting tasks or closes several finished ones; `TaskTicks.tsx` is the list with a tick each.
 - `apps/web/src/bold/GiftTasks.tsx` — one card for all that one turn gave out (Home, room, bell), and which tasks belong together.
-- `apps/web/src/bold/OpeningText.tsx` — exactly what an agent is told at its Start, words from outside marked, long ones folded; `opening-text.css`.
+- `apps/web/src/bold/OpeningText.tsx` — all that an agent is told at its Start: open the task's text and what others left, folded Score's own words (`ScoreWords`); `opening-text.css`.
 - `apps/web/src/bold/CleanChat.tsx` — “New chat” beside Start, where a one-to-one holds words from outside.
 - `apps/web/src/bold/task-settings-queries.ts` — the default for “I want to check the result”.
 - `apps/web/src/bold/BoldTaskEditForm.tsx` — task title, description and assignee editing form.

@@ -1,10 +1,10 @@
-import type { AgentSummary, TaskSummary } from '@score/contract'
+import type { AgentSummary, TaskDetail, TaskSummary } from '@score/contract'
 import { useCallback, useEffect, useId, useState, type ReactNode } from 'react'
 import { ApiError } from '../data/api.ts'
 import { newId } from '../data/ids.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { unseen } from './code/code-words.ts'
-import { OpeningText, useOpening } from './OpeningText.tsx'
+import { OpeningText, partsOf, ScoreWords, useOpening } from './OpeningText.tsx'
 import { taskAction, useTaskRefresh } from './room/task-queries.ts'
 import { waitSentence } from './task-start/start-words.ts'
 import { useMinute } from './task-start/use-minute.ts'
@@ -16,22 +16,27 @@ import { useMinute } from './task-start/use-minute.ts'
 export type Pressed = { action: TickAction; done: number; not: string[] }
 export type TickAction = 'start' | 'complete' | 'leave'
 
-/** All that its agent gets. `onRead`: the version that stands before the person. */
+/** All that its agent gets but Score’s own words. `onRead`: the version that stands before the person. */
 function Words({
   task,
+  agents,
   onRead,
 }: {
   task: TaskSummary
-  onRead: (id: string, version: string) => void
+  agents: readonly AgentSummary[]
+  onRead: (read: TaskDetail) => void
 }) {
   const detail = useOpening(task)
-  const version = detail.data?.updatedAt
+  const { data } = detail
   useEffect(() => {
-    if (version !== undefined) onRead(task.id, version)
-  }, [version, task.id, onRead])
+    if (data) onRead(data)
+  }, [data, onRead])
   return (
     <OpeningText
+      several
       detail={detail}
+      title={task.title}
+      agents={agents}
       label={`All that the agent of ${task.key} gets`}
       failed="Couldn’t load the text, so it can’t be started here. Take its tick off, or cancel and open the list again."
     />
@@ -64,13 +69,9 @@ export function TaskTicks({
   const now = useMinute()
   const [off, setOff] = useState<ReadonlySet<string>>(new Set())
   const [busy, setBusy] = useState(false)
-  /** Which version of each text the person has before them. */
-  const [read, setRead] = useState<Readonly<Record<string, string>>>({})
-  const note = useCallback(
-    (id: string, version: string) =>
-      setRead((old) => (old[id] === version ? old : { ...old, [id]: version })),
-    [],
-  )
+  /** Each as the person has it before them. */
+  const [read, setRead] = useState<Readonly<Record<string, TaskDetail>>>({})
+  const note = useCallback((one: TaskDetail) => setRead((old) => ({ ...old, [one.id]: one })), [])
   const refresh = useTaskRefresh()
   const ticked = tasks.filter(({ id }) => !off.has(id))
   const allRead = !texts || ticked.every(({ id }) => read[id] !== undefined)
@@ -80,7 +81,7 @@ export function TaskTicks({
     setBusy(true)
     const not: string[] = []
     for (const task of ticked) {
-      const seen = action === 'start' ? read[task.id] : task.updatedAt
+      const seen = action === 'start' ? read[task.id]?.updatedAt : task.updatedAt
       try {
         await taskAction(task.id, action, undefined, newId(), task.column, seen)
       } catch (failure) {
@@ -118,11 +119,18 @@ export function TaskTicks({
                 {agent && ` · ${agentDisplayName(agent)}`}
               </label>
               {then && <span className="bold-ticks-then">After your Start: {then}.</span>}
-              {texts && <Words task={task} onRead={note} />}
+              {texts && <Words task={task} agents={agents} onRead={note} />}
             </li>
           )
         })}
       </ul>
+      {texts && (
+        <ScoreWords
+          openings={tasks.flatMap(({ id, key }) =>
+            read[id] ? [{ key, parts: partsOf(read[id]) }] : [],
+          )}
+        />
+      )}
       <span className="bold-need-do">
         <button
           type="button"

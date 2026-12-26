@@ -10,14 +10,23 @@ import { useNewChat } from './home/use-new-chat.ts'
  * Beside Start, where words from outside in a one-to-one are what makes it ask (RT.U5-6): a chat without them, where work given out
  * starts by itself. What waits goes on waiting. For the main agent that chat is Home, which may have been begun anew already.
  */
-export function CleanChat({ agentId, disabled }: { agentId: string; disabled: boolean }) {
+export function CleanChat({
+  agentId,
+  disabled,
+  onHome = false,
+}: {
+  agentId: string
+  disabled: boolean
+  /** The line above that chat has the button already (`OutsideLine`). */
+  onHome?: boolean
+}) {
   const home = useStreamQuery(homeQuery).data
   const anew = useNewChat()
   const navigate = useNavigate()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const main = home?.main?.agentId === agentId
-  if (!home || (main && !home.outside)) return null
+  if (!home || (main && (onHome || !home.outside))) return null
 
   async function begin() {
     if (main) {
@@ -46,7 +55,7 @@ export function CleanChat({ agentId, disabled }: { agentId: string; disabled: bo
         disabled={disabled || opening}
         onClick={() => void begin()}
       >
-        {opening ? 'Opening…' : 'New chat'}
+        {opening ? 'Opening…' : onHome ? `New chat with ${agentId}` : 'New chat'}
       </button>
       {said && (
         <span className="bold-request-error" role="alert">

@@ -8,7 +8,8 @@ import { openingToRead } from '../../src/domain/score-tasks/waiting.ts'
 import { homeWorld } from './helpers.ts'
 
 // The card shows exactly what the agent then gets, whatever stands on the task and on those before it; what agents wrote after words
-// from outside is marked, and the person's own words never are.
+// from outside is marked, and the person's own words never are. Each part says whose it is, so that the page need not guess: what is
+// Score's own is so marked, and nothing that anybody else wrote is.
 
 const words = fc.stringMatching(/^[a-z]{3,8}$/)
 const met = { marked: 0, notes: 0, comments: 0, changed: 0 }
@@ -54,14 +55,19 @@ test('what the person reads before Start is what the agent is told', async () =>
             met.changed += 1
           }
           const opening = read()
-          for (const { text, outside } of opening) {
-            const from = before.findIndex((_, i) => text.startsWith(`> T-${i + 1}, `))
-            if (from >= 0) {
-              expect(outside).toBe(before[from]!.outside)
+          for (const { kind, by, task, text, lead, quoted, outside } of opening) {
+            if (kind === 'note') {
+              const from = before[Number(task!.key.slice(2)) - 1]!
+              expect({ by, quoted, outside }).toEqual({ by: 'builder', quoted: true, outside: from.outside }) // prettier-ignore
               met.notes += 1
-            } else if (/^BODY|^reviewer wrote/.test(text)) expect(outside).toBe(marked)
-            else if (/^The person|^This is task|^The tasks before/.test(text)) expect(outside).toBe(false) // prettier-ignore
+            } else if (kind === 'comment')
+              expect([quoted, outside]).toEqual(by === 'you' ? [false, false] : [true, marked])
+            else if (kind === 'score') expect(outside).toBe(false)
+            else expect(outside).toBe(marked)
+            expect(kind === 'score').toBe(!/NOTE|BODY|SAID/.test(text) && kind !== 'title')
+            expect(lead).not.toMatch(/NOTE|BODY|SAID/)
           }
+          expect(opening.filter(({ kind }) => kind === 'note')).toHaveLength(parents.length)
           if (opening.some(({ outside }) => outside)) met.marked += 1
           met.comments += comments.length
           w.db.tx((tx) => taskAction(tx, { taskId: id, action: 'start', seen }, w.tick()))

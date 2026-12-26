@@ -128,7 +128,12 @@ export function HomeChat({
                         <>
                           {byGift(given).map((group) =>
                             group.length > 1 ? (
-                              <GiftTasks key={giftKey(group)} tasks={group} agents={agents} />
+                              <GiftTasks
+                                key={giftKey(group)}
+                                tasks={group}
+                                agents={agents}
+                                onHome
+                              />
                             ) : (
                               group.map((task) => (
                                 <WorkCard

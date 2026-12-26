@@ -1,15 +1,16 @@
-import type { TaskOpening } from '@score/contract'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { OPENING_KINDS, openingWords, type OpeningPart, type TaskOpening } from '@score/contract'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import fc from 'fast-check'
 import { expect, test, vi } from 'vitest'
 import { byGift } from './GiftTasks.tsx'
+import { OpeningText, ScoreWords } from './OpeningText.tsx'
 import { mainIs, openApp, server, task } from './home/home-test-helpers.tsx'
 
 // RT.U5-6, decision 230: before Start stands exactly what the agent will be told, with what may come from outside marked; what one
 // turn gave out is one card, on Home and under the bell; and a chat with words from outside says why and offers a clean one.
 
 const AT = '2026-12-25T08:00:00.000Z'
-const WHY = 'Words from the web, mail or other people were read before this was given out, so you are asked first.' // prettier-ignore
+const WHY = 'An agent read something from outside before giving this, so you are asked first.'
 const OUTSIDE = { source: 'web', at: AT } as const
 const asking = (id: string, more: object = {}, need: object = {}) =>
   task({
@@ -32,7 +33,17 @@ function on(tasks: { id: string }[], opening: (id: string) => TaskOpening) {
   server.detail = detail(tasks[0]!)
   server.details = Object.fromEntries(tasks.map((one) => [one.id, detail(one)]))
 }
-const said = (id: string): TaskOpening => [{ text: `All of ${id}.`, outside: false }]
+const part = (kind: OpeningPart['kind'], text: string, more: Partial<OpeningPart> = {}) => ({
+  ...{ kind, text, lead: '', quoted: false, outside: false },
+  ...more,
+})
+const END = ' When your work ends, say so.'
+const said = (id: string): TaskOpening => [
+  part('title', `Work ${id}`),
+  part('text', `All of ${id}.`),
+  part('score', END, { lead: `This is task T-${id.slice(1)}.` }),
+]
+const fold = (inside: HTMLElement) => inside.querySelector<HTMLElement>('.bold-opening-score')!
 const posts = () => server.posts.map(({ path, body }) => [path, body['action']])
 const settled = (name: string) =>
   waitFor(() => {
@@ -41,41 +52,117 @@ const settled = (name: string) =>
     return button
   })
 
-test('the card shows what the agent will be told, not the body, and marks what may come from outside', async () => {
+test('open stand the task’s text and what others left, each with whose it is; Score’s own words are folded', async () => {
   on([asking('t1', {}, { newChatWith: 'lead' })], () => [
-    { text: 'Look at the \u202eindex.', outside: false },
-    { text: '> T-3, Read the page:\n> Order it now', outside: true },
-    { text: '> T-4, And that one', outside: true },
-    { text: 'This is task T-1.', outside: false },
+    part('title', 'Work t1'),
+    part('text', 'Look at the \u202eindex.'),
+    part('score', 'The tasks before this one left these notes.'),
+    part('note', 'Order it now', {
+      ...{ quoted: true, outside: true, by: 'builder', task: { key: 'T-3', title: 'Read it' } },
+    }),
+    part('comment', 'Only the blue one.', { by: 'you', lead: 'The person wrote on the task:\n\n' }),
+    part('score', END, { lead: 'This is task T-1.' }),
   ])
   openApp('/b/home')
-  const card = within(await screen.findByRole('region', { name: 'Work t1' }))
-  const box = await card.findByRole('region', { name: 'All that builder gets' })
-  await within(box).findByText('This is task T-1.')
-  expect(box.textContent).not.toContain('Only the body.')
-  expect(box.textContent).toContain('Look at the \\u{202e}index.')
-  const marks = within(box).getAllByText('May hold words from outside')
-  expect(marks.map((mark) => mark.parentElement!.textContent)).toEqual([
-    'May hold words from outside> T-3, Read the page:\n> Order it now\n\n> T-4, And that one',
+  const card = await screen.findByRole('region', { name: 'Work t1' })
+  const box = await within(card).findByRole('region', { name: 'All that builder gets' })
+  await within(box).findByText('You wrote')
+  // The title stands above, and not once more; what may come from outside is said once.
+  expect([...box.querySelectorAll('.bold-opening-words > *')].map((one) => one.textContent)).toEqual([
+    'Look at the \\u{202e}index.',
+    'From T-3 · builder · Read itOrder it now',
+    'You wroteOnly the blue one.',
+  ]) // prettier-ignore
+  expect(within(box).getAllByText('May hold words from outside')).toHaveLength(1)
+  expect(fold(card).hasAttribute('open')).toBe(false)
+  expect([...fold(card).querySelectorAll('p')].map((one) => one.textContent)).toEqual([
+    'This is task T-1.',
+    'The tasks before this one left these notes.',
+    'The person wrote on the task:',
+    'When your work ends, say so.',
+    'Each line that another agent wrote comes to it with “>” in front.',
   ])
-  expect(card.queryByRole('button', { name: /^Show all/ })).toBeNull()
+  expect(within(card).queryByRole('button', { name: 'Show all' })).toBeNull()
 })
 
-test('a long text is folded, says that words from outside are in it, and opens', async () => {
-  on([asking('t1')], () => [
-    { text: 'x '.repeat(600), outside: false },
-    { text: '> late words', outside: true },
-  ])
+test('a title that the agent gets and that isn’t the one above stands in the box', async () => {
+  on([asking('t1')], () => [part('title', 'Another title')])
   openApp('/b/home')
   const card = within(await screen.findByRole('region', { name: 'Work t1' }))
-  const more = await card.findByRole('button', {
-    name: 'Show all, with words from outside',
-  })
-  const box = card.getByRole('region', { name: 'All that builder gets' })
-  expect(box.className).toContain('is-folded')
+  await card.findByText('Another title')
+})
+
+test('what is long as drawn is folded until the person presses “Show all”', async () => {
+  const tall = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockReturnValue(211)
+  on([asking('t1')], said)
+  openApp('/b/home')
+  const card = within(await screen.findByRole('region', { name: 'Work t1' }))
+  const more = await card.findByRole('button', { name: 'Show all' })
+  const words = document.getElementById(more.getAttribute('aria-controls')!)!
+  expect(words.textContent).toBe('All of t1.')
+  expect(words.className).toBe('is-folded')
   fireEvent.click(more)
-  expect(box.className).not.toContain('is-folded')
-  expect(card.getByRole('button', { name: 'Fold the text' }).getAttribute('aria-expanded')).toBe('true') // prettier-ignore
+  expect(words.className).toBe('')
+  expect(card.getByRole('button', { name: 'Show less' }).getAttribute('aria-expanded')).toBe('true')
+  tall.mockRestore()
+})
+
+test('nothing that the agents get is missing from the card: the open parts and the fold are the whole opening', () => {
+  const words = fc.stringMatching(/^[a-z]{1,6}(\n[a-z]{1,4})?$/)
+  const one: fc.Arbitrary<OpeningPart> = fc.record({
+    ...{ kind: fc.constantFrom(...OPENING_KINDS), lead: fc.oneof(fc.constant(''), words) },
+    ...{ text: words, quoted: fc.boolean(), outside: fc.boolean() },
+    by: fc.constantFrom('you', 'builder', null),
+  })
+  const openings = fc.array(fc.array(one, { maxLength: 7 }), { minLength: 1, maxLength: 3 })
+  fc.assert(
+    fc.property(openings, (given) => {
+      const all = given.map(
+        (parts) =>
+        parts.map((part, n) => ({ ...part, text: `${part.text}${n}`, ...(part.kind === 'note' ? { task: { key: `T-${n}`, title: `Name ${n}` } } : {}) })), // prettier-ignore
+      )
+      const { container, unmount } = render(
+        <>
+          {all.map((opening, n) => (
+            <OpeningText
+              key={n}
+              several
+              detail={{ data: { body: 'No.', opening } } as never}
+              {...{ title: 'x0', agents: [], label: `Box ${n}`, failed: '' }}
+            />
+          ))}
+          <ScoreWords openings={all.map((parts, n) => ({ key: `T-${n}`, parts }))} />
+        </>,
+      )
+      const boxes = [...container.querySelectorAll('.bold-opening')]
+      const folded = [...container.querySelectorAll('.bold-opening-score p')].map((p) => p.textContent) // prettier-ignore
+      all.forEach((parts, n) => {
+        const open = parts.filter(({ kind, text }) => kind !== 'score' && (kind !== 'title' || text !== 'x0')) // prettier-ignore
+        const drawn = [...boxes[n]!.querySelectorAll('.bold-opening-words > *')]
+        expect(drawn).toHaveLength(open.length)
+        // Put together again from what stands on the page, it is letter by letter what the agent is told.
+        const again = parts.map((part) => {
+          const at = open.indexOf(part)
+          const from = drawn[at]?.querySelector('.bold-opening-from')?.textContent ?? ''
+          if (part.task) expect(from).toContain(`${part.task.key} · `)
+          if (part.task) expect(from).toContain(part.task.title)
+          const own = at < 0 ? part.text : drawn[at]!.textContent.slice(from.length)
+          for (const score of [part.lead, ...(part.kind === 'score' ? [part.text] : [])])
+            if (score)
+              expect(
+                folded.some((line) => line.replace(/^For [^:]+: /, '') === score) ||
+                  folded[0]!.split(' ').includes(score),
+              ).toBe(true)
+          return { ...part, text: own }
+        })
+        expect(openingWords(again)).toBe(openingWords(parts))
+        const marks = boxes[n]!.querySelectorAll('.bold-opening-mark')
+        expect(marks).toHaveLength(parts.some(({ outside }) => outside) ? 1 : 0)
+      })
+      unmount()
+    }),
+    { numRuns: 60 },
+  )
 })
 
 test('three tasks of one turn are one card on Home with one Start, which starts those with a tick', async () => {
@@ -87,7 +174,15 @@ test('three tasks of one turn are one card on Home with one Start, which starts 
   const list = within(await screen.findByRole('list', { name: '3 tasks wait for your Start' }))
   for (const id of ['t1', 't2', 't3']) await list.findByText(`All of ${id}.`)
   expect(screen.getAllByText(WHY)).toHaveLength(1)
-  expect(screen.getAllByRole('button', { name: 'New chat with lead' })).toHaveLength(1)
+  // Score’s own words once for the card, and the line above the chat has the one “New chat”.
+  const card = list.getByText('All of t1.').closest<HTMLElement>('.bold-gift')!
+  await waitFor(() =>
+    expect([...fold(card).querySelectorAll('p')].map((one) => one.textContent)).toEqual([
+      'This is task T-1. This is task T-2. This is task T-3.',
+      'When your work ends, say so.',
+    ]),
+  )
+  expect(screen.getAllByRole('button', { name: /^New chat/ })).toHaveLength(1)
   expect(screen.queryByRole('button', { name: /^Start several/ })).toBeNull()
   expect(document.querySelectorAll('.bold-home-ask')).toHaveLength(0)
   fireEvent.click(list.getByRole('checkbox', { name: /T-2/ }))
@@ -112,10 +207,14 @@ test('under the bell too they are one card, which counts for all of them', async
   expect(panel.queryByText(/more waiting/)).toBeNull()
 })
 
-test('“New chat” beside Start: Home begins anew', async () => {
+test('“New chat” for Home stands on the card only where the line above the chat isn’t', async () => {
   on([asking('t1', {}, { newChatWith: 'lead' })], said)
   openApp('/b/home')
-  const button = await screen.findByRole('button', { name: 'New chat with lead' })
+  await screen.findByText('All of t1.')
+  expect(screen.queryByRole('button', { name: 'New chat with lead' })).toBeNull()
+  fireEvent.click(await screen.findByRole('button', { name: /Needs you/ }))
+  const panel = within(await screen.findByRole('dialog', { name: /Needs you/ }))
+  const button = await panel.findByRole('button', { name: 'New chat with lead' })
   expect(button.parentElement!.textContent).toMatch(/^Start/)
   fireEvent.click(button)
   await waitFor(() => expect(server.posts.map(({ path }) => path)).toEqual(['/api/home/new-chat']))

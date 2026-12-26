@@ -50,14 +50,51 @@ export const TaskNeedSchema = z.object({
 })
 export type TaskNeed = z.infer<typeof TaskNeedSchema>
 
-/**
- * What the agent is told when the task starts, piece by piece; the text is these with an empty line between each two. `outside`:
- * somebody other than the person or Score wrote it, and words from the web, mail or other people had reached that work.
- */
-export const TaskOpeningSchema = z.array(z.object({ text: z.string(), outside: z.boolean() }))
+/** Whose words a part of the opening is. `score`: Score's own, the same for every such task. The others stand open on the card. */
+export const OPENING_KINDS = [
+  'title',
+  'text',
+  'note', // what a task before it left (`task`)
+  'comment', // written on the task by `by`
+  'earlier', // what came of a try of another agent
+  'change', // what the person wants changed
+  'question', // what its agent asked last
+  'answer', // by `by`
+  'score',
+] as const
+export const OpeningPartSchema = z.object({
+  kind: z.enum(OPENING_KINDS),
+  /** Score's own words right in front of it; empty: none. */
+  lead: z.string(),
+  text: z.string(),
+  /** The agent gets each line of it behind a “> ”, so that none reads as Score's or the person's. */
+  quoted: z.boolean(),
+  /** The id of the agent whose words these are, or `you`; null when nobody is known. Only of a note, a comment and an answer. */
+  by: z.string().nullable().optional(),
+  /** With `note`: the task that left it. */
+  task: z.object({ key: z.string(), title: z.string() }).optional(),
+  /** Somebody other than the person or Score wrote it, and words from the web, mail or other people had reached that work. */
+  outside: z.boolean(),
+})
+export type OpeningPart = z.infer<typeof OpeningPartSchema>
+/** All that the agent is told when the task starts, part by part. */
+export const TaskOpeningSchema = z.array(OpeningPartSchema)
 export type TaskOpening = z.infer<typeof TaskOpeningSchema>
-export const openingWords = (opening: TaskOpening): string =>
-  opening.map(({ text }) => text).join('\n\n')
+
+/** Behind a mark in every line. */
+export const markedLines = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n')
+/** THE text of an opening: the server tells the agent this, so nothing it gets is missing from the parts. */
+export const openingWords = (opening: readonly Omit<OpeningPart, 'outside'>[]): string =>
+  opening
+    .map(({ lead, text, quoted, task }) => {
+      const words = task ? `${task.key}, ${task.title}:\n${text}` : text
+      return lead + (quoted ? markedLines(words) : words)
+    })
+    .join('\n\n')
 
 /** `give`: to another agent, which then starts. The others are actions of `POST /api/tasks/:taskId/actions`. */
 export const TASK_BUTTONS = {

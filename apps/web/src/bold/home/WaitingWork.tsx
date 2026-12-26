@@ -88,6 +88,8 @@ export function WaitingWork({
       {open && (
         <OpeningText
           detail={detail}
+          title={(whole ?? task).title}
+          agents={agents}
           id={`${ids}-words`}
           label={`All that ${name} gets`}
           failed="Couldn’t load the text. Hide it and show it again."
@@ -116,7 +118,9 @@ export function WaitingWork({
             {busy && index === 0 ? 'Starting…' : label}
           </button>
         ))}
-        {task.need?.newChatWith && <CleanChat agentId={task.need.newChatWith} disabled={busy} />}
+        {task.need?.newChatWith && (
+          <CleanChat onHome agentId={task.need.newChatWith} disabled={busy} />
+        )}
         <button
           type="button"
           className="btn ghost"

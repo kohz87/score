@@ -33,8 +33,8 @@ test('U5-1e: the card is a protected surface, and a look says nothing of it or o
     /className="bold-several bold-gift" data-protected="flex"/,
   )
   const opening = at('bold/OpeningText.tsx')
-  expect(opening).toMatch(/'bold-opening is-folded' : 'bold-opening'\}\s+data-protected="block"/)
-  expect(opening).toMatch(/className="bold-opening-outside" data-protected="block"/)
+  expect(opening).toMatch(/className="bold-opening"\s+data-protected="block"/)
+  expect(opening).toMatch(/className="bold-opening-score" data-protected="block"/)
   expect(opening).toMatch(/className="bold-opening-mark" data-protected="block"/)
   expect(at('bold/SeveralTasks.tsx')).toMatch(/className="bold-several" data-protected="flex"/)
   expect(
@@ -52,8 +52,8 @@ test('U5-1e: the card is a protected surface, and a look says nothing of it or o
     'bold-brief-whole',
     'bold-home-ask-title',
     'bold-opening',
-    'bold-opening-outside',
     'bold-opening-mark',
+    'bold-opening-score',
     'btn',
   ])
     for (const [before, after] of [

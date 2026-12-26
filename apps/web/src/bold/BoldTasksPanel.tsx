@@ -11,6 +11,7 @@ import {
   taskChat,
 } from './bold-tasks-model.ts'
 import { useTaskDetail } from './room/task-queries.ts'
+import { unseen } from './code/code-words.ts'
 import { TaskResult } from './BoldTaskResult.tsx'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
@@ -137,7 +138,7 @@ export function TaskPanel({
         <TaskEditForm detail={detail} agents={lookup.agents} onDone={() => setEditing(false)} />
       ) : (
         <>
-          <h2>{task.title}</h2>
+          <h2>{unseen(task.title)}</h2>
           <span className="bold-tb-actions">
             <button
               type="button"

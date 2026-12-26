@@ -70,6 +70,8 @@ function WholeText({ task, agents, detail }: Props & { detail: ReturnType<typeof
   return (
     <OpeningText
       detail={detail}
+      title={task.title}
+      agents={agents}
       label={`All that ${who} gets`}
       failed="Couldn’t load the text. Close this and open it again."
     />
@@ -87,7 +89,7 @@ function AsksStart({ task, agents }: Props) {
   const still = start.busy || need.busy !== null || need.sent !== null
   return (
     <div className="bold-need" data-protected="flex">
-      <p>{task.need!.why}</p>
+      <p className="bold-need-why">{task.need!.why}</p>
       <NeedFolders folders={task.need!.folders} />
       {then && <p className="bold-need-said">After your Start: {then}.</p>}
       <WholeText {...{ task, agents, detail }} />

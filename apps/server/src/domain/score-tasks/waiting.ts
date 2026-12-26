@@ -1,9 +1,9 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { changeWaiting } from '../work/queue.ts'
-import type { TaskOpening } from '@score/contract'
+import type { OpeningPart, TaskOpening } from '@score/contract'
 import { holdsOutside } from '../main-agent/may-start.ts'
-import { openingPieces, openingText, toldTools, type Opening } from './opening.ts'
+import { openingParts, openingText, toldTools, type Opening } from './opening.ts'
 import { jobToGoOnIn } from './belongs.ts'
 import { saidSince } from './said-since.ts'
 import { needTask, parentsOf, type TaskRow } from './rows.ts'
@@ -19,8 +19,8 @@ const wordsOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): Opening =
   // Its time came by itself, or a schedule made it.
   byItself: task.began === 'schedule',
   before: parentsOf(sqlite, task.id).map(({ id, n }) => {
-    const { title, note, completed_at } = needTask(sqlite, id)
-    return { key: `T-${n}`, title, note, done: completed_at !== null }
+    const { title, note, completed_at, assignee: by } = needTask(sqlite, id)
+    return { key: `T-${n}`, title, note, done: completed_at !== null, by }
   }),
 })
 export const openingOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): string =>
@@ -37,11 +37,15 @@ export function openingToRead(sqlite: DatabaseSync, task: TaskRow, tools: boolea
   const before = new Map(
     parentsOf(sqlite, task.id).map(({ id, n }) => [`T-${n}`, holdsOutside(sqlite, [id])]),
   )
-  return openingPieces(wordsOf(sqlite, { ...task, began }, tools)).map(({ text, from }) => {
-    if (typeof from === 'object') return { text, outside: before.get(from.before) === true }
-    const agents = from === 'said' || (from === 'task' && task.origin !== 'person')
-    return { text, outside: marked && agents }
+  return openingParts(wordsOf(sqlite, { ...task, began }, tools)).map((part) => {
+    if (part.task) return { ...part, outside: before.get(part.task.key) === true }
+    return { ...part, outside: marked && byAgent(part, task) }
   })
+}
+/** Not Score's words, nor the person's. */
+const byAgent = ({ kind, by }: Pick<OpeningPart, 'kind' | 'by'>, { origin }: TaskRow): boolean => {
+  if (kind === 'title' || kind === 'text') return origin !== 'person'
+  return kind !== 'score' && kind !== 'change' && by !== 'you'
 }
 
 /** The chat in whose "Next up" the task's call waits. */

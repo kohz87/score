@@ -66,9 +66,13 @@ test('U5-6r: the details have all that its agent will be told, until it is start
   const url = `/api/tasks/${id}`
   await w.post(`${url}/actions`, { action: 'comment', text: 'And quickly.' })
   const read = (await w.get(url)).json()
-  const texts = read.opening.map((one: { text: string }) => one.text)
-  expect(texts.slice(0, 3)).toEqual(['Look', 'All of it.', 'The person wrote on the task:\n\nAnd quickly.']) // prettier-ignore
-  expect(texts.at(-1)).toMatch(/^This is task T-\d+\./)
+  const parts = read.opening.map((one: { kind: string; lead: string; text: string }) => [one.kind, one.lead + one.text]) // prettier-ignore
+  expect(parts.slice(0, 3)).toEqual([
+    ['title', 'Look'],
+    ['text', 'All of it.'],
+    ['comment', 'The person wrote on the task:\n\nAnd quickly.'],
+  ])
+  expect(parts.at(-1)).toEqual(['score', expect.stringMatching(/^This is task T-\d+\./)])
   expect(read.opening.some((one: { outside: boolean }) => one.outside)).toBe(false)
   await w.post(`${url}/actions`, { action: 'complete' })
   expect((await w.get(url)).json()).not.toHaveProperty('opening')

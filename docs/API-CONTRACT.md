@@ -1278,7 +1278,10 @@ Hermes' until they are copied. One without an agent is Score's.
   Only with `start`: `need.folders`, the folders whose files brought words from outside to its giver; `need.asks` `'outside' | 'rule' | 'chain' | 'origin'`,
   what makes it ask; `need.newChatWith`, the agent in whose one-to-one the words from outside stand, so a new chat there gives work out without asking;
   `gift`: which gift it is part of. What one turn gave out has the same one, and is one card on Home, in a room and under the bell.
-  `TaskDetail.opening: { text; outside }[]`, only until the task begins: exactly what its agent is told at the person's Start, piece by piece (joined by an empty line);
+  `TaskDetail.opening: { kind; lead; text; quoted; by?; task?; outside }[]`, only until the task begins: exactly what its agent is told at the person's Start, part by
+  part; `openingWords` joins them to that very text. `kind` says whose words a part is: `title`, `text`, `note` (of `task: { key; title }`, by its agent `by`), `comment`
+  and `answer` (`by` an agent or `you`), `earlier`, `change`, `question`, or `score` for Score's own. `lead`: Score's own words right in front of it. `quoted`: the agent
+  gets each line behind "> ". A card shows the parts openly and, under one fold, `score` and every `lead`.
   `outside`: written by an agent while words from outside had reached that work. Whatever changes these words, a task before it too, changes `updatedAt`, so a Start with
   the older `seen` is `409`. `gaveOut: { id; key; at; after; asks; paused }[]`: the work
   a `waits_for_work` task waits for, and what holds each. **One rule says what waits for the person**: `taskNeedsPerson` (`need`; for one of Hermes' its column or badge),

@@ -10,8 +10,7 @@ export const ASKS_START = ['outside', 'rule', 'chain', 'origin'] as const
 export type AsksStart = (typeof ASKS_START)[number]
 
 const WHY_START: Readonly<Record<AsksStart, string>> = {
-  outside:
-    'Words from the web, mail or other people were read before this was given out, so you are asked first.',
+  outside: 'An agent read something from outside before giving this, so you are asked first.',
   rule: 'You want to be asked before work is given out.',
   chain: 'Agents have passed this work on many times by now. Look whether it should go on.',
   origin: 'No person began the work that this was made in.',

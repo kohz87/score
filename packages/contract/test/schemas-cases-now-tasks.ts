@@ -7,6 +7,10 @@ const start = {
   ...{ rule: 'done', after: [{ id: 'st_1', key: 'T-1', state: 'open' }], late: null },
 }
 
+const NOTE = {
+  ...{ kind: 'note', lead: '', text: 'Notes from the page.', quoted: true, outside: true },
+  ...{ by: 'builder', task: { key: 'T-3', title: 'Read the page' } },
+}
 export const nowTaskCases = [
   [
     'ApprovalsPageSchema',
@@ -263,11 +267,8 @@ export const nowTaskCases = [
     { kind: 'question', why: 'It has a question for you.', choices: ['Blue'] },
     { kind: 'question', choices: ['Blue'] },
   ],
-  [
-    'TaskOpeningSchema',
-    [{ text: '> T-3, Read the page:', outside: true }],
-    [{ text: '> T-3, Read the page:' }],
-  ],
+  ['OpeningPartSchema', NOTE, { ...NOTE, kind: 'words' }],
+  ['TaskOpeningSchema', [NOTE], [{ text: 'Notes from the page.', outside: true }]],
   [
     'TaskGaveOutSchema',
     { id: 'st_2', key: 'T-2', at: null, after: ['T-3'], asks: false, paused: false },

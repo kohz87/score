@@ -41,9 +41,11 @@ function useStill(count: number): boolean {
 export function GiftTasks({
   tasks,
   agents,
+  onHome = false,
 }: {
   tasks: readonly TaskSummary[]
   agents: readonly AgentSummary[]
+  onHome?: boolean
 }) {
   const [said, setSaid] = useState<Pressed | null>(null)
   const still = useStill(tasks.length)
@@ -63,7 +65,7 @@ export function GiftTasks({
           press={{ action: 'start', words: (count) => `Start ${count}` }}
           second={{ action: 'leave', words: (count) => `Leave ${count}` }}
           onPressed={setSaid}
-          beside={(busy) => anew && <CleanChat agentId={anew} disabled={busy} />}
+          beside={(busy) => anew && <CleanChat agentId={anew} disabled={busy} onHome={onHome} />}
         />
       </fieldset>
       <PressedLine

@@ -25,14 +25,14 @@ from the web, mail or other people, a line above it says since when, and work it
 text with **Start**, here, in the bell and on the board. With a time still to come it offers that time and **Start now**. **Start several** lists them
 with their whole text and a tick each. When files in a folder brought such words, the card names the folder: **Look at the files** shows what is known
 of each, and **This folder is fine** says that they count as yours from now on. It starts nothing. **Settings › Workspaces** lists all such folders;
-one whose files are gone is clean by itself. The card shows exactly what the agent will be told; what may hold words from outside is marked, and a long text is
-folded. All that one answer gave out is one card, with a tick for each task. To reach another agent
+one whose files are gone is clean by itself. The card shows all that the agent will be told: the task's text, and what earlier tasks and comments left for it, each with whose it is ("From T-5 · builder").
+**May hold words from outside** stands above a text that may. **Show all** opens a long one, and **Score's own instructions** what Score itself tells every agent. All that one answer gave out is one card, with a tick for each task. To reach another agent
 yourself, pick it under **To**, or begin with its name: `@builder …`. Its answer shows on Home and stands in your own chat with
 it. The ⋯ menu changes the main agent, or has none.
 
 **Keep a chat clean** and its work starts without asking. Words from the web, mail or other people stay in the chat they came into, so:
 
-- Begin a **New chat** (in the line above the chat, beside **Start** on the card, or in the ⋯ menu) when you go on to something else. In it work starts by itself again.
+- Begin a **New chat** (in the line above the chat, beside **Start** on a card elsewhere, or in the ⋯ menu) when you go on to something else. In it work starts by itself again.
   What waits in the old chat goes on waiting.
 - Let another agent read the web or mail, in a chat of its own, and keep the chat that hands out work free of it. A result that comes back brings the mark along.
 - Write down yourself what you need from a page or a mail instead of having the chat read it: your own words never count as from outside.

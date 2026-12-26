@@ -13,6 +13,10 @@
   color: inherit;
 }
 
+[data-ui='bold'] .bold-need .bold-need-why {
+  font-weight: 400;
+}
+
 [data-ui='bold'] .bold-need .bold-need-said {
   max-height: 40dvh;
   overflow-y: auto;
@@ -85,7 +89,7 @@
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--s2);
-  padding: var(--s1) 0;
+  padding: var(--s2) 0;
 }
 
 [data-ui='bold'] .bold-several li input {
