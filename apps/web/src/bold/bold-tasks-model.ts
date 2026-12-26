@@ -1,23 +1,27 @@
 import {
+  boardColumn,
+  isFinished,
   NEED_BUTTONS,
   needButton,
+  placeOf,
   TASK_BUTTONS,
   type AgentSummary,
+  type BoardPlace,
   type TaskButton,
-  type TaskColumn,
   type TaskSummary,
 } from '@score/contract'
 import { durationText } from '../live/run-summary.ts'
 import { canTalkTo } from './bold-agents.ts'
-import { blockedTask, isFinished as finished, type TaskActionName } from './room/task-queries.ts'
+import type { TaskActionName } from './room/task-queries.ts'
 import { nextDueFirst, waitsForAnything } from './task-start/start-words.ts'
 
 // The Tasks board's pure parts (RT.U1-10): four places, and which move of a task leads to which. The server decides a
 // task's column; the board only moves a blocked task into Needs you (a blocked badge is a decision of the person's even
 // when the task is still listed as working) and shows a review in one of the four: another agent's inside Doing, and a
-// result of Score's that the person wanted to look at in Needs you (RT.R5-8, RT.U5-6).
+// result of Score's that the person wanted to look at in Needs you (RT.R5-8, RT.U5-6). Where a task stands is the contract's
+// (`task-places.ts`), the same for the app.
 
-export type BoardPlace = 'todo' | 'doing' | 'needs_you' | 'done'
+export { boardColumn, cardLine, isFinished, placeOf, type BoardPlace } from '@score/contract'
 
 export const BOARD_PLACES: { id: BoardPlace; title: string }[] = [
   { id: 'todo', title: 'To do' },
@@ -30,22 +34,6 @@ export const placeTitle = (place: BoardPlace) =>
 
 /** Done lists this many newest tasks until "Show more". */
 export const DONE_LIMIT = 8
-
-export function boardColumn(task: TaskSummary): TaskColumn {
-  return task.column !== 'done' && blockedTask(task) ? 'needs_you' : task.column
-}
-
-const PLACES: Record<TaskColumn, BoardPlace> = {
-  planned: 'todo',
-  working: 'doing',
-  in_review: 'doing',
-  needs_you: 'needs_you',
-  done: 'done',
-}
-export const isFinished = finished
-
-export const placeOf = (task: TaskSummary): BoardPlace =>
-  isFinished(task) ? 'needs_you' : PLACES[boardColumn(task)]
 
 export type TaskMove = {
   action: Exclude<TaskActionName, 'comment' | 'archive' | 'opened'>
@@ -163,15 +151,6 @@ export function dropRefusal(task: TaskSummary, place: BoardPlace): string | null
   if (place === 'todo') return 'A task that was started doesn’t go back to To do.'
   if (place === 'done') return 'Nobody has worked on it since. Start it first.'
   return 'It can’t go there from here.'
-}
-
-/** What is true of the task beyond its place, in the server's words; empty when the card says it all already. */
-export function cardLine(task: TaskSummary): string {
-  const said = task.note?.trim() ?? ''
-  // Why it waits is Score's own sentence; what its agent asks or found out is the agent's.
-  if (task.need) return task.need.kind === 'start' ? task.need.why : said || task.need.why
-  if (isFinished(task)) return 'Finished: look at it'
-  return task.by === 'score' && ['planned', 'needs_you'].includes(boardColumn(task)) ? said : ''
 }
 
 /** The chat a task belongs to: its room, else the direct chat with the agent that does it. */

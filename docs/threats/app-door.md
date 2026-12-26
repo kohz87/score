@@ -1,0 +1,89 @@
+# Threats: the door for the Android app
+
+Decision 232, part A0. The door is one TCP port that the owner forwards from the internet to a computer on which Score can run commands. This note
+lists who could try what, what stands against it, and which test shows it. Tests are in `apps/server/test/phone/` unless a path stands there.
+
+**What has to hold:** nobody without a key that the person linked by hand gets a byte of HTTP read. Whoever has a linked phone can do what the list
+of routes says, and nothing else. A phone alone, without its owner's finger, can't approve.
+
+## Strangers on the internet
+
+| Attack | What stands against it | Test |
+|---|---|---|
+| Looking for a page, a login or a version | TLS 1.3 with a key on both sides; without a known key the connection ends before HTTP. The certificate names nobody (`CN=local`) | `listener.test.ts` "nobody else gets a byte", "the certificate says nothing" |
+| Another protocol, plain HTTP, TLS 1.2, a proxy request, `CONNECT`, an upgrade | Node's TLS ends it; there is no listener for upgrades | `listener.test.ts`, `door-routes.test.ts` "no other method, path, host or trick" |
+| A certificate of one's own, a copied certificate without its key, the web's authorities | Only the SHA-256 and the bytes of the public key count; TLS 1.3 proves that the other side has the key | `listener.test.ts` "nobody else gets a byte" |
+| Certificates that take long to check: OpenSSL checks every signature of a chain before Score may ask whose key it is | Bytes are counted between the socket and TLS: 4,096 for the first message, 2,048 from Score's answer to the end of the handshake. Of all connections together one piece goes through in each round of the event loop. More than one certificate is refused. What comes beyond the limit waits outside OpenSSL and goes on only after the key was let in; if the handshake isn’t done within the limit, the connection ends | `narrow.test.ts`; `narrow-pieces.property.test.ts`; `flood.test.ts` "slow to check" and "the same at the listener for linking" |
+| A small compressed certificate that becomes a large one | Score's request for a certificate offers no compression, so TLS allows none | `narrow.test.ts` "never asks for a compressed certificate" |
+| A P-256 key written in another way, to pass as another one | One spelling: a fixed head of 27 bytes and an uncompressed point | `certificate.test.ts` "only P-256 in its one spelling" |
+| Playing back a recorded connection; going on from an old session | TLS 1.3 without early data and without tickets | `listener.test.ts` "recorded on the way", "nothing of an earlier connection" |
+| A flood of handshakes, each costing this computer work | A gate counts before the first byte is read: 32 at once in all, 4 for one address, 10 a second in all. The last three addresses of each linked phone have places of their own for a day, until it is removed | `gate.property.test.ts`, `flood.test.ts` |
+| Holding every place with silent connections, to keep out a phone at a new address | When no place is free the oldest unfinished handshake of a stranger ends, never one from a linked phone's address | `gate.property.test.ts` "addresses that hold all places", "only strangers make way" |
+| Slow, silent and half-open clients | 10 seconds for a handshake and for the headers, 3 minutes for a request, 2 minutes without a byte | `listener.test.ts` "who says nothing" |
+| Filling memory or the log | What waits before the handshake is done is one read of a connection, 64 KB, and then nothing more is read from the network: 2 MB for the 32 that may shake hands at once. At most 1,024 addresses in memory, 24 numbers for a day of strangers, one line an hour without anything a stranger chose | `narrow.test.ts` "one read of 64 KB is held", `flood.test.ts` "silent connections that send 64 KB"; `gate.property.test.ts` "strangers are counted", `door.test.ts` "neither the key, nor" |
+| Making the door fall over, and Score with it | Each error of a socket stays with it; a port that is taken or a door that can't open is a line in Settings | `door.test.ts` "when the port is taken" |
+| Learning from errors | There are none: a closed connection | `listener.test.ts`, `linking.test.ts` "says nothing else" |
+
+Measured on this computer, 3 seconds each: 7,473 bad TLS tries, the event loop's delay 6.1 ms at p99 and 7.9 ms at most, Score's slowest answer 2 ms. With chains of
+sect571r1, P-521, brainpoolP512r1 and RSA certificates the longest round of the event loop took 14 ms at the door and 13 ms at the listener for linking; without the count of
+bytes 245 and 236 ms. The tests allow 50.
+
+**What is left.** A stranger behind the same public address as the phone can keep it out. That is everybody in the same café or hotel, and with many mobile providers thousands of
+customers, for they share one address. Score sees only the address before the handshake, so it can't tell them from the phone: they use up the tries and the places kept for that address, and the phone
+gets no answer until they stop or it has another address (Wi-Fi instead of mobile data, or the other way round). They get nothing else by it: they aren't let in, they read nothing, and a
+connection the phone already has goes on. A flood that fills the line itself can't be stopped here; only the router or the provider can. A phone at a new address shares places and tries with everybody. In
+a simulation of silent attackers a phone that needs a second got in nearly always against 40 addresses, and two times in three against 60 to 100. One that needs 8 seconds never got in against 7. A
+phone at one of its last three addresses has its place. A flaw in Node's or OpenSSL's handshake would be reachable
+for everybody: keep Node up to date. The handshakes run in Score's own process; a process of their own would have to pass on everything a phone says. The door can be found, and that it is a door for *something* can be seen.
+
+## While a phone is linked
+
+| Attack | What stands against it | Test |
+|---|---|---|
+| Linking from the internet | The second listener has a random port nobody forwarded, and it answers only private, loopback and link-local addresses. It is there only while the code is on the screen, five minutes at most, and only while the door is open | `linking.test.ts` "only in the home network", "it is possible only while"; `gate.property.test.ts` "only what no router carries" |
+| Somebody in the middle in the home network | The phone speaks only with the key of the QR code. Both proofs are MACs over both keys with a secret of 256 bits that is in the picture only: other keys, another MAC | `linking.test.ts` "somebody in the middle", "a proof that somebody saw"; `proofs.property.test.ts` |
+| Guessing the secret | 256 bits, compared in constant time, five tries | `linking.test.ts` "who doesn't know the secret" |
+| Somebody photographs the screen and is faster | One phone only, and nothing is linked without the press: the name and a six-digit number stand on both screens. The number is made after the phone has said everything, so nobody can choose it | `linking.test.ts` "without the person's yes", "one code links one phone", "two at the very same moment" |
+| The person says yes to a phone that has gone | The phone says when it stops. Without a connection for 3 seconds, or silent for 10, it counts as gone; a yes while it isn’t connected is refused. Only the phone that asked can stop it, or come back to hear the end | `linking-stopped.test.ts` |
+| Another page or a script says yes | The browser that began it, the number that is shown, and the pairing of that browser. Beginning takes the security password | `linking.test.ts` "from the page that shows it" |
+| Reading the secret later | It is in one answer that no cache keeps, in no receipt, no log and no database, and zeroed at the end | `door.test.ts` "neither the key, nor" |
+
+**Why a second listener.** The door itself never speaks with an unknown key, not even for a moment. An equal way inside the door would have put a
+path for strangers on the port that is forwarded.
+
+**What is left.** A person who presses "Yes" for a number that isn't on their phone links somebody else. A phone on the same network whose router forwards every port to this computer
+("DMZ") doesn't change the rule: the sender's address decides, not the port. A router that rewrites the sender's address of forwarded connections to its own makes strangers look like the home
+network. Linking still isn’t forwarded, and the secret, the tries and the yes still stand; but at the door the strangers then share the phone’s address, and a flood of theirs can keep the phone out.
+
+## Somebody with a linked phone, or on it
+
+| Attack | What stands against it | Test |
+|---|---|---|
+| Reaching anything else of Score | An application of its own, and a list of 23 routes written by hand: a route that isn't on it can't be added. No page, file, cookie, hook, MCP or trigger | `door-routes.test.ts` asks for every route Score has; `scripts/phone-static.test.mjs` |
+| Approving without the owner | A second key that needs the finger, a signature over the phone, the approval and the digest of what was shown. Only *once*, never *always* | `app-approvals.test.ts` "nothing but that signature approves" |
+| Approving something other than what was read | The server makes the card anew at that moment and compares; another card is 409 `changed` | `app-approvals.test.ts` "an approval that changed", `proofs.property.test.ts` "whatever is changed of a card" |
+| Approving calls that nobody ticked, or a server's question that nobody read | The signature covers every call with its names, the server's words, the answer it gets, and the ticks. Without ticks it is refused. A question whose answer could be kept is answered on the web | `app-lists.test.ts`, `proofs.property.test.ts` |
+| Starting work other than what was read, or a task that wasn't ticked | A Start is signed like an approval: over the phone, each ticked task and every word of its card, with whose each is and whether it may come from outside. The card is made anew in the transaction that starts it | `app-start.test.ts`, `start-signed.property.test.ts` |
+| Hiding something in a card | What the phone can't show whole, hidden signs, redacted parts, and every field this version doesn't know: Score only | `app-approvals.test.ts` "what the phone can't show whole" |
+| Going on after "Remove" | Its connections end at once; the key is looked up for each connection and each request, and once more in every transaction that writes, by one function for all routes | `app-walk.test.ts` (every changing route, the phone removed at each look at the database), `door.test.ts` "removing a phone", `app-removed.test.ts`, `app-stream.test.ts` |
+| Leaving something that goes on after "Remove", such as a repeating job made with `/routine` | A message that begins with a command is refused, but for `/model`. The list is written by hand, and a command that isn't on it is refused | `app-commands.test.ts`, `scripts/phone-static.test.mjs` |
+| Coming back with a backup, or with a copy of Score's folder | Each change of the phones and of the switch makes a new mark, in the database and in a file outside the folder. When they differ at the start, the door is shut and every phone is gone; Settings says so. `score restore` takes the file away | `door-put-back.test.ts` |
+| Reading or writing a chat that the list doesn't show, by its id | One check for the list, reading, writing, Stop, files and the stream: no chat of a board, none of an agent who left | `app-shown.test.ts` |
+| Reading other files, or a key in one | A file only by the message that shows it; one that looks like it has a key stays in Score; up, only what this phone brought | `app-tasks-files.test.ts` |
+| Sending twice after a lost answer | A key for each thing, kept in the transaction that makes it | `app-chats.test.ts` "sent once", "whatever is sent again" |
+| Reading over a shoulder on a locked phone | Details are hidden until the person says otherwise: no words and no name of a chat | `app-stream.test.ts` "an approval is a notification", "with details hidden" |
+
+**What is left.** A task or a message that the phone gave before it was removed goes on, as the person's own. Whoever puts back the folder and the file outside it together, such as a snapshot of the
+whole computer, brings removed phones back: remove them again. Whoever unlocks the phone can read chats, write to agents and give tasks, as in the paired browser; the app's own lock is part of the app. The server can't
+see whether a key really is in the phone's secure hardware and really asks for the finger: the app promises it. Android's key attestation could prove it later; there is no field for it yet.
+The owner's network and Android itself are trusted as far as they are for the browser.
+
+## On this computer
+
+Score's key is sealed as its other secrets are, known to the redactor, and goes into `node:tls` only. Another program running as the same user could read both, as it could everything of Score. If the
+key can't be read any more, the door stays shut until the person starts anew, which removes every phone. Agents, connectors, apps and hooks have no way to Settings › Devices (`door.test.ts` "nobody but a paired browser").
+
+## What the router has to do
+
+Forward one TCP port to this computer, never 8750, 8795 or the web's port. Score listens on IPv4 only, because many routers let IPv6 through without any rule. It doesn't open ports by
+itself (no UPnP) and asks nobody whether the port can be reached.

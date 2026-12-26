@@ -1,9 +1,10 @@
-import type {
-  AgentSummary,
-  OpeningPart,
-  TaskDetail,
-  TaskOpening,
-  TaskSummary,
+import {
+  fromWhom,
+  type AgentSummary,
+  type OpeningPart,
+  type TaskDetail,
+  type TaskOpening,
+  type TaskSummary,
 } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react'
@@ -49,25 +50,12 @@ function useLong(words: RefObject<HTMLDivElement | null>): boolean {
 
 type Names = readonly AgentSummary[]
 /** Whose words they are; null: the task's own. */
-function fromWhom({ kind, by, task }: OpeningPart, agents: Names): string | null {
-  const agent = agents.find(({ id }) => id === by)
-  const name = agent ? agentDisplayName(agent) : by
-  switch (kind) {
-    case 'note':
-      return ['From ' + task!.key, name, unseen(task!.title)].filter(Boolean).join(' · ')
-    case 'comment':
-      return by === 'you' ? 'You wrote' : `${name} wrote`
-    case 'answer':
-      return by === 'you' ? 'Your answer' : `Answer of ${name}`
-    case 'earlier':
-      return 'From an earlier try'
-    case 'question':
-      return 'Its question'
-    case 'change':
-      return 'What you want changed'
-    default:
-      return null
-  }
+const whose = (part: OpeningPart, agents: Names): string | null => {
+  const from = fromWhom(part, (by) => {
+    const agent = agents.find(({ id }) => id === by)
+    return agent ? agentDisplayName(agent) : by
+  })
+  return from && unseen(from)
 }
 
 function Words({
@@ -98,7 +86,7 @@ function Words({
       <div id={`${box}-words`} className={long && !whole ? 'is-folded' : undefined}>
         <div ref={words} className="bold-opening-words">
           {open.map((part, index) => {
-            const from = fromWhom(part, agents)
+            const from = whose(part, agents)
             return (
               <div key={index}>
                 {from && <span className="bold-opening-from">{from}</span>}

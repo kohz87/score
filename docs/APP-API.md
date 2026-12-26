@@ -1,0 +1,196 @@
+# The API of the Score app (`/app/v1`)
+
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts` and `phone-tasks.ts`; their names stand below.
+`apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
+`apps/server/test/fixtures/phone/proofs.json` and `start.json` have worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
+
+Shapes here are a promise to installed apps: fields are added, never taken away and never given another meaning. An app
+ignores fields and event names it doesn't know. An item of `GET /waiting` with an unknown `kind` is shown as "Open Score for this".
+
+## The connection
+
+- TCP to the door (default port 8797), IPv4, **TLS 1.3 only**, ALPN `http/1.1`. Then plain HTTP/1.1; no upgrade, no HTTP/2.
+- Both sides bring a certificate. Nobody checks names, dates or an authority: **the key is what counts.** Score's certificate says
+  `CN=local`.
+- The phone pins Score's key: base64url (no padding) of SHA-256 over the certificate's SubjectPublicKeyInfo (DER). It equals `key` of
+  the QR code, or the phone hangs up before it sends anything. In Android: an `X509TrustManager` that makes this comparison
+  and nothing else, and a `HostnameVerifier` that accepts, because the key was compared already.
+- The phone's own key is EC P-256, made in the Android Keystore, with a certificate the phone signs itself. Score keeps the public key.
+- **Send that one certificate and nothing else.** Two are refused, so no attestation chain. Score takes one of up to 1 KB for certain; the Keystore's own for
+  P-256 has 300 to 500 bytes. The first message of the handshake may have 4,096 bytes, and everything from there to its end 2,048. Whoever sends more is cut off.
+  The first request doesn't count: it may follow at once, also in one packet with the end of the handshake.
+- A phone Score doesn't know, or one that was removed, is cut off after the handshake without a byte of HTTP. With TLS 1.3 the
+  phone's side of the handshake may look finished; the connection then closes before any answer. **Closed at once, without an answer, at both
+  addresses means: not linked any more, or the door is shut.** Don't delete anything because of it; say so and offer to link again.
+- At most 12 connections a phone; the oldest goes. A handshake has 10 seconds. An address may begin about 10 handshakes at once
+  and 20 a minute until a linked phone has come from it. Wait 1, 2, 4 … up to 60 seconds between tries.
+- Try the home addresses first, then the one outside. Use one connection for requests and one for the stream.
+
+Every request carries `x-score-app: <build number>`. Every answer is JSON, but files and the stream. Errors are
+`{ "error": { "code", "message" } }`; `message` is a sentence for the person. Go by `code`, and by the status for one you don't know:
+
+| Status, code | Means |
+|---|---|
+| 400 `bad_request` | Score couldn't read it. The same again will fail again |
+| 401 `not_linked` | the person removed this phone a moment ago |
+| 403 `only_in_score`, `not_signed` | an approval or a command that can't be given here; the signature is wrong |
+| 404 `not_found` | it isn't there (any more) |
+| 409 `changed`, `conflict`, `key_used`, `only_in_score` | read again, then ask the person again |
+| 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
+| 426 `app_too_old` | show the message; every route but `/hello` answers this |
+| 429 `busy` | three files are on their way; try again in a moment |
+| 500 `internal`, 503 `closing` | try again later |
+
+## Linking
+
+The QR code is JSON, `LinkCodeSchema`: `{ v: 1, key, secret, link: ["192.168.1.20:40123"], home: ["192.168.1.20:8797"], outside: "home.example.org:41000" | null }`.
+`secret` is 32 random bytes in base64url. It is good for 5 minutes and one phone. Never write it to a log or to storage.
+
+`link` is a second, tiny listener. It exists while the code is on the screen, answers only addresses of the home network, and
+knows one path, `/app/v1/link`. It takes a phone with any key.
+
+1. The phone makes its two keys: one for TLS, one for approvals (see below). It connects to `link` and pins `key`.
+2. `POST /app/v1/link`, `AppLinkRequestSchema`: `{ name, approval: { key, signature } | null, proof }`.
+   - `S` is Score's SPKI (from the TLS handshake), `P` the phone's own, `A` that of the approval key (empty when there is none): 91 bytes each, DER.
+     An SPKI uses the uncompressed point, as Android gives it.
+   - `proof` = HMAC-SHA256(secret, canonical(`score link phone v1`, S, P, name, A)).
+   - `approval.signature` = ECDSA(approval key, canonical(`score link approval key v1`, S, P, name, A)).
+3. The answer, `AppLinkAnswerSchema`, is `{ nonce, proof }`. The phone checks `proof` = HMAC-SHA256(secret, canonical(`score link score v1`, S, P, name, A, nonce)).
+   When it is wrong the phone stops and says that this isn't the person's Score.
+4. Both show the number: the first 8 bytes of HMAC-SHA256(secret, canonical(`score link number v1`, S, P, name, A, nonce)) as an unsigned
+   big-endian number, modulo 1,000,000, six digits, shown as `247 937`.
+5. The phone asks `GET /app/v1/link` every second: `{ state: "asks" | "linked" | "refused" }`. After "linked" it forgets the secret and uses the door.
+   The listener goes away about 10 seconds after the end; until then the phone that asked may connect again and hear how it was.
+6. When the phone stops, it says `DELETE /app/v1/link` and gets the same shape. "refused": it was in time, and the code is worthless. "linked": the yes was
+   faster, so it has to unlink itself with `DELETE /app/v1/device` at the door. Without a connection for 3 seconds, or silent for 10, it counts as stopped too.
+
+A closed connection without an answer is a refusal; Score never says why. Five wrong proofs end the code.
+
+**canonical(purpose, fields…)**: for the purpose and then each field, its length in bytes as 4 bytes big-endian, then the bytes. Text is UTF-8.
+All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, as DER, in base64url (`SHA256withECDSA` in Android).
+
+## Routes
+
+| Route | Body or query | Answer |
+|---|---|---|
+| `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `seq` and `epoch` for the stream |
+| `GET /home` | | `AppHomeSchema`: the chat of the main agent, how much waits and works, and `results`: up to three tasks finished within the last day, by title |
+| `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now |
+| `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms; `last`: the last words as one line of up to 160 letters, or a file's name, with who said it and when, and `fromOthers` when some of the words are somebody else’s, whoever sent them: the app says so in the row; null in an empty chat. Only what `GET /chats/:chatId/messages` says too |
+| `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
+| `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
+| `POST /chats/:chatId/messages/:messageId/stop` | | 204: what this message started, or this reply, is stopped |
+| `POST /chats/:chatId/messages/:messageId/add` | `AppAddRequestSchema` `{ agentId }`: the one in `add` of a line under this message | 204, also when it was added before. It joins the room and gets the message |
+| `POST /chats/:chatId/read` | `{ messageId }`: the newest one on the screen | 204 |
+| `GET /chats/:chatId/messages/:messageId/files/:n` | | the bytes of the file part with this `n` |
+| `GET /waiting` | | `AppWaitingSchema`: approvals, questions, and lines for what only Score can answer |
+| `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
+| `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
+| `GET /tasks` | | `AppTasksSchema`: the board, in four columns |
+| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
+| `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result, and `starting`: what a Start signs |
+| `POST /tasks/start` | `AppStartRequestSchema` `{ tasks: [{ id, digest }], now, signature }` | `AppStartedSchema`: for each of them `started`, `changed`, `moved_on` or `refused`, with a sentence |
+| `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
+| `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
+| `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
+| `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
+| `DELETE /device` | | 204, then every connection closes: the phone unlinks itself |
+| `GET /stream` | `since`, `epoch`, `notices=1` | see below |
+
+All paths stand under `/app/v1`. There is nothing else at the door.
+
+**Chats.** Only a chat that `GET /chats` lists is there. Any other id is a 404 on every route, and the stream doesn't name it: the chats of boards, and those of
+agents who left. `chatId` of a task or of something that waits is null then.
+
+**Lines in a message.** A part `other` is a sentence that Score made. With `add: { agentId, state }` the message named an agent that isn't in the room, so
+that agent didn't get it (decision 233): while `state` is `open`, show a button "Add" that calls the route above; `added`: only the sentence.
+A message that an agent wrote to the person in Telegram ends with a line that says whether it was sent.
+
+**When a task starts** (decision 229). `when` is `{ kind: "now" }`, `{ kind: "myself" }` or `{ kind: "wait", at?, timezone?, after?, rule? }`, `TaskWhenSchema`, with the checks of
+Score's own page. Say either `when` or `start`, never both. A task that hasn't begun has `start`, `TaskStartSchema`: `at` is a moment in UTC, so show it in the
+phone's own time; `wanted: false`: the person starts it; `after`: the tasks it waits for; `late`: it was due then, and the person is asked. `note` is "Paused" for one that was put aside: it doesn't start at its time.
+
+**What a task needs** (decision 230). `need` says why a task waits for the person: `words` in short, `why` as a sentence, `choices` (answers its agent offers) and
+`buttons`, each with the web's own label; null: nothing. Go by `words` and `label`: an unknown `kind` or `action` belongs to a newer Score. `column` is the place on the web's board.
+`said` is the line on its card; in `GET /tasks/:taskId` of a done task it is what its agent wrote about the work. `gaveOut`: the work it gave out and waits for; say what holds
+each in the phone's own time ("Waits for T-7, which needs you."). `gift`: tasks with the same one were given out in one turn. An item `other` of `GET /waiting` about a task has its
+`taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered. The other buttons are pressed on the web; `start` and, of a missed one, `unblock` are the next section.
+
+**Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
+`/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
+
+**Sending once.** The phone makes a `key` for each thing it sends (16 to 64 letters, digits, `-` or `_`; a UUID is fine), keeps it with the text, and sends
+the same again until it has an answer. `again: true` means that it had arrived before. A key with another body is 409 `key_used`. Score
+remembers a key for 180 days. A change of a task has no key: `seen` does the same.
+
+## Approving
+
+An approval is a card, `AppApprovalSchema`. The phone shows **all** of it: agent, title, the whole command, every line. When `onlyInScore` is a
+sentence, show that instead of Approve. "Refuse" is always possible and needs no fingerprint: `{ "choice": "refuse" }`.
+
+To approve:
+
+1. Make the digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score approval card v1`, id, agentId,
+   agentName, title, command, at, until or "", chatId or "", each of `lines`).
+2. Sign canonical(`score approve v1`, the phone's id, the approval's id, digest) with the approval key. This key is made with
+   `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, so each signature needs the finger.
+3. `POST { "choice": "approve", "digest", "signature" }`.
+
+### Cards with calls
+
+A card with `list`, `AppCallsSchema`, is about calls of a connector's tool (decision 228); its `command` is empty. Show **every** call: each of its `names` (`what`, `who`, `when`) in a
+place of its own, for they are words of others; its `args`; `shown`, the call itself, at least behind a press; and `said`, which is the question of the connector's server, letter for letter, with
+the server's name beside it. The person ticks calls that are `open`. `asks: "server"`: the server itself asks, and a yes sends it `yes.sends` as the answer
+`yes.answer` to `yes.question`: show these too. The digest is made from more, and the yes names the ticks:
+
+1. The digest: hex of SHA-256 over canonical(`score approval list v1`, id, agentId, agentName, title, command, at, until or "", chatId or "", the number of `lines`, each of them,
+   `asks`, `server`, `tool`, the number of `calls`, each call, then "0" when `yes` is null, or "1", `question`, `answer`, `sends`). A call is: `n`, "1" when `open` or "0",
+   `shown`, `said`, the number of `names`, for each `what`, `who`, `when`, the number of `args`, for each `name`, `value`. Numbers are decimal text. `said`, `who` and
+   `when` are "0" for null, or "1" with the text right behind it.
+2. Sign canonical(`score approve calls v1`, the phone's id, the approval's id, digest, each ticked `n`), the ticks from the smallest up.
+3. `POST { "choice": "approve", "digest", "signature", "ticked": [1, 2, 4] }`.
+
+A call that isn't ticked is left out for good. Without `ticked`, or with ticks on a card without `list`, the answer is 400 `bad_request`; other ticks or another card need another
+signature. A server's question that Score could keep an answer to, or that asks for more than a yes for this once, has `onlyInScore`: "Answer it in Score on the web." "Refuse" works there too.
+`listCard`, `listDigest`, `ticked` and `callsBytes` in `proofs.json` are an example.
+
+409 `changed`: the card is another one now; show it again and ask again. Never sign by yourself. A phone always approves **once**; "always" is only on the web.
+
+## Starting work
+
+Work that asks for the person's Start (`need.kind` is `start`, or `late` for a time that was missed) has `starting` in `GET /tasks/:taskId`, `AppStartCardSchema`: every word its agent will
+get. Show **all** of it: the title, for whom it is and in which room, `why`, the folders, when it starts and after which tasks, and each of `parts`: `from` above it (whose words they are), then `lead` and `text`.
+`outside: true`: say "May hold words from outside". `quoted`: the agent gets each line behind "> ". Parts of `kind` `score` are Score's own instructions and may be folded. When `onlyInScore` is a sentence, show that instead of Start.
+
+1. Make each digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score start card v1`, id, key, title, agentId, agentName, chatName, changedAt, kind, why, at, late, rule,
+   the number of `after`, each of them, the number of `folders`, each of them, the number of `parts`, for each `kind`, `from`, `lead`, `text`, "1" when `quoted` or "0", "1" when `outside` or "0").
+   `chatName`, `at`, `late` and `from` are "0" for null, or "1" with the text right behind it. Numbers are decimal text.
+2. Sign canonical(`score start tasks v1`, the phone's id, "1" when `now` or "0", the number of tasks, for each its id and digest) with the approval key. Only what is ticked goes in, up to 30. `now`: without the time or the tasks it waits for.
+3. `POST /tasks/start` with the same tasks in the same order.
+
+Score makes each card again in the transaction that starts it. `changed`: some word of it is another one now; read it again and ask again, never sign by yourself. `moved_on`: it doesn't wait for a Start any more, also
+because this very request came before. One that isn't started holds up no other. A wrong signature is 403 `not_signed` and starts nothing. `start.json` is an example.
+
+## The stream
+
+`GET /stream` is `text/event-stream`. The first event is `hello` `{ epoch, seq }`. Then:
+
+| Event | Data | |
+|---|---|---|
+| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home` |
+| `text` | `{ chatId, messageId, append }` | a piece of a reply that is being written |
+| `notice` | `AppNoticeSchema` | a notification, by the settings of this phone. The same thing has the same `id`: show it once |
+| `reset` | `{ seq }` | too much has happened: read everything again |
+
+- `id:` is the number to go on from. Keep the last one, together with `epoch`, and come back with `?since=<id>&epoch=<epoch>`. An `id:` may stand without
+  data; it counts all the same. An event without `id:` belongs to the one after it.
+- Nothing is missing and nothing comes twice when the phone does that, however it was cut off.
+- `notices=1` sends notices only, for a phone in the pocket. What was answered meanwhile isn't told any more.
+- A sign of life comes every 25 seconds. After 60 seconds of silence, connect again.
+- `kind` of a notice: `waits`, `done`, `message`, or `told`: an agent wrote to the person because they asked for it (decision 231). `told` comes whatever `messages` says.
+- `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title names no chat then ("Builder wrote something").
+
+## Versions
+
+`/v1` stays as long as an app uses it. Something that can't be added without breaking an app becomes `/v2` beside it. Raising `OLDEST_APP` locks older apps
+out with a plain sentence, so it is for security only.

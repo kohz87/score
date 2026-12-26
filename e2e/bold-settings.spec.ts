@@ -137,8 +137,8 @@ test.describe('bold Settings', () => {
 
       const nav = page.getByRole('navigation', { name: 'Settings' })
       // 3.19.0: Workspaces joined the sections. 3.27.0: Recipes moved in from the top bar; 3.36.0 (decision 183) moved
-      // them on to Tasks › Recipes.
-      await expect(nav.getByRole('button')).toHaveCount(10)
+      // them on to Tasks › Recipes. Decision 232 added Devices.
+      await expect(nav.getByRole('button')).toHaveCount(11)
       for (const label of [
         'Connections',
         'Tools and triggers',
@@ -146,6 +146,7 @@ test.describe('bold Settings', () => {
         'Notifications',
         'Look',
         'Remote access and security',
+        'Devices',
         'Advanced',
         'System',
       ])

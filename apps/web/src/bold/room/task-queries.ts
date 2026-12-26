@@ -150,13 +150,7 @@ export function useTaskRefresh() {
   }
 }
 
-export function blockedTask(task: TaskSummary): boolean {
-  return task.column === 'needs_you' || task.badge?.kind === 'blocked'
-}
-
-/** Its agent is done and only the person looks at it: Score's own tasks have no reviewer. */
-export const isFinished = (task: TaskSummary): boolean =>
-  task.by === 'score' && task.column === 'in_review' && task.badge?.kind !== 'blocked'
+export { blockedTask, isFinished } from '@score/contract'
 
 /** It waits for the person: a card in the bell, in its chat and in Needs you. */
 export const needsPerson = taskNeedsPerson

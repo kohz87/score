@@ -5,7 +5,7 @@ import { makeButton, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
 import { chatName } from '../domain/plain-names.ts'
 import { lineOf, waitingRows } from '../domain/what-waits.ts'
-import { chatsOf, goesTo } from './where.ts'
+import { chatsOf, goesTo, lastUsed } from './where.ts'
 
 // What a message that begins with "/" does (RT.U5-2, 3). None of them reaches an agent, nor Score's own "/" commands.
 
@@ -58,17 +58,22 @@ export function answerCommand(
 
 function pickList(sqlite: DatabaseSync, bot: Bot, now: number): TextToSend {
   const chats = chatsOf(sqlite)
+  // By name the new ones would be left out: with many chats those the person used last are there.
+  const near = chats.length > CHATS ? lastUsed(sqlite, chats, CHATS) : chats
   const current = goesTo(sqlite, bot)
   const at = new Date(now).toISOString()
   const endsAt = new Date(now + WEEK_MS).toISOString()
-  const buttons = chats.slice(0, CHATS).map(({ roomId, name, agent }) => {
+  const buttons = near.map(({ roomId, name, agent }) => {
     const button = { userId: bot.person!.id, kind: 'chat', about: roomId, choice: 'pick' } as const
     const data = makeButton(sqlite, { ...button, endsAt }, at)
     return [{ text: `${agent ? '' : 'Room: '}${name}`.slice(0, 60), data }]
   })
   if (buttons.length === 0) return { text: 'There is no chat in Score yet.' }
   const now_ = current === null ? '' : ` Now: ${chatName(sqlite, current)}.`
-  const more = chats.length > CHATS ? ` ${chats.length - CHATS} more can be picked in Score.` : ''
+  const more =
+    chats.length > CHATS
+      ? ` These were used last. ${chats.length - CHATS} more can be picked in Score.`
+      : ''
   return { text: `Where should your messages go?${now_}${more}`, buttons }
 }
 

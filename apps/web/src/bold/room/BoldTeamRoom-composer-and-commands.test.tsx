@@ -245,6 +245,18 @@ test('on a phone, a chat that finishes loading late leaves an open menu and its 
   expect(list.contains(document.activeElement)).toBe(true)
 })
 
+test('on a phone, a chat that finishes loading late leaves the focus in the empty field the person tapped', async () => {
+  const release = stubLateJobs()
+  renderInRoom(<BoldTeamRoom agents={agents} phone />, ['/b?room=room-old'])
+  await screen.findByRole('heading', { level: 1, name: '#activity-feed' })
+  const field = document.body.appendChild(document.createElement('textarea'))
+  field.focus()
+  release()
+  await frames()
+  expect(document.activeElement).toBe(field)
+  field.remove()
+})
+
 test('a person is busy with a menu open or words in a field, and not with an empty one', () => {
   const show = (html: string) => {
     document.body.innerHTML = html

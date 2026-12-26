@@ -163,6 +163,15 @@ describe('S2-021 linear scaling', () => {
     return Math.max(min, 1)
   }
 
+  // On a busy machine one round can still come out high. Linear work gives a low ratio in some round; quadratic work
+  // gives about 16 in every round, so the lowest of a few rounds still tells them apart.
+  const growth = (small: () => void, large: () => void): number => {
+    let lowest = Infinity
+    for (let round = 0; round < 4 && lowest >= 10; round++)
+      lowest = Math.min(lowest, best(large) / best(small))
+    return lowest
+  }
+
   const cases: Record<string, (n: number) => string> = {
     'realistic note': (n) =>
       '## Heading\n\nSome prose with `inline` code and a [[Link]] here.\n\n- item one\n- item two with `code`\n\n```ts\nconst x = 1\n```\n\n> quote [[Other]]\n\n'.repeat(
@@ -185,7 +194,10 @@ describe('S2-021 linear scaling', () => {
       const make = cases[name]!
       const small = make(4000)
       const large = make(16000)
-      const ratio = best(() => codeRanges(large)) / best(() => codeRanges(small))
+      const ratio = growth(
+        () => codeRanges(small),
+        () => codeRanges(large),
+      )
       expect(ratio).toBeLessThan(10) // linear is about 4, quadratic about 16
       const big = make(40000)
       const started = performance.now()
@@ -194,11 +206,23 @@ describe('S2-021 linear scaling', () => {
     },
   )
 
+  test('the measure still catches quadratic work', () => {
+    let sink = 0
+    const quadratic = (n: number) => () => {
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) sink = (sink + i * j) | 0
+    }
+    expect(growth(quadratic(3000), quadratic(12000))).toBeGreaterThanOrEqual(10)
+    expect(sink).toBeTypeOf('number')
+  })
+
   test('many notes sharing a basename index in linear time', () => {
     const make = (n: number) => Array.from({ length: n }, (_, i) => `d${i}/README.md`)
     const small = make(4000)
     const large = make(16000)
-    const ratio = best(() => buildNoteIndex(large)) / best(() => buildNoteIndex(small))
+    const ratio = growth(
+      () => buildNoteIndex(small),
+      () => buildNoteIndex(large),
+    )
     expect(ratio).toBeLessThan(10)
     expect(buildNoteIndex(large).bySuffix.get('readme.md')).toHaveLength(16000)
   })

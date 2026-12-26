@@ -3,12 +3,12 @@ import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import { createFanout, type FanoutOptions } from '../hub/fanout.ts'
 import type { Ingest } from '../hub/ingest.ts'
-import { serveStream, type StreamOptions } from '../hub/sse.ts'
+import { serveStream, type PageStreamOptions } from '../hub/sse.ts'
 
 const CursorSchema = z.string().regex(/^\d+$/).transform(Number).pipe(z.int().nonnegative())
 const QuerySchema = z.object({ since: z.string().optional(), epoch: z.string().optional() })
 
-export interface StreamRouteOptions extends Omit<StreamOptions, 'fanout' | 'logError'> {
+export interface StreamRouteOptions extends Omit<PageStreamOptions, 'fanout' | 'logError'> {
   ingest: Ingest
   remote?: boolean
   fanoutOptions?: FanoutOptions

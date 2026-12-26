@@ -1,6 +1,12 @@
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { makeRoom, messageWith, openBoldRoomById, streamOf } from './bold-chat-helpers.ts'
+import {
+  makeRoom,
+  messageWith,
+  openBoldRoomById,
+  openSteps,
+  streamOf,
+} from './bold-chat-helpers.ts'
 import { callHook } from './bold-connections-look-helpers.ts'
 import { makeWorker, send } from './score-worker.ts'
 
@@ -78,7 +84,7 @@ for (const width of [1440, 390])
       const words = `Worker ${other.slice(-4)}: What do you find?`
       const reply = messageWith(page, 'I asked them all.')
       await expect(reply).toBeVisible({ timeout: 30_000 })
-      await reply.getByRole('button', { name: /done · 1 step/ }).click()
+      await openSteps(reply.getByRole('button', { name: /done · 1 step/ }))
       const row = reply.locator('summary').filter({ hasText: 'Asked' })
       await expect(row).toContainText(words)
       await expect(row).toBeVisible()

@@ -1,4 +1,4 @@
-import type { AgentSummary, TaskSummary } from '@score/contract'
+import { NOTHING_WRITTEN, type AgentSummary, type TaskSummary } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { Markdown } from '../routes/chat/Markdown.tsx'
@@ -52,7 +52,7 @@ export function TaskResult({
           <Markdown text={task.note} />
         </div>
       ) : (
-        <p className="bold-tb-empty">It is done. Nothing was written about it.</p>
+        <p className="bold-tb-empty">{NOTHING_WRITTEN}</p>
       )}
       {files.length > 0 && task.jobId && (
         <ul className="bold-tb-result-files" aria-label="Files and links">

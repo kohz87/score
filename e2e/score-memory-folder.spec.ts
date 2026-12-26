@@ -9,6 +9,16 @@ const web = { 'x-score-client': 'web' }
 const shots = process.env.SCORE_MEMORY_SHOTS
 
 const row = (page: Page, name: string | RegExp) => page.getByRole('treeitem', { name })
+/** The note is in hand before the tree scrolls: the browser takes what lies under the mouse when it first moves. */
+async function drag(page: Page, from: string, to: string) {
+  await row(page, from).hover()
+  const box = (await row(page, from).boundingBox())!
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 + 12, box.y + box.height / 2, { steps: 3 })
+  await row(page, to).hover()
+  await row(page, to).hover()
+  await page.mouse.up()
+}
 const work = (id: string) => `Memory/${id}/About its work.md`
 const textOf = (page: Page, path: string) => page.getByLabel(`Contents of ${path}`)
 const nameOf = (id: string) => `Worker ${id.slice(-4)}`
@@ -76,7 +86,7 @@ test.describe('with a mouse', () => {
     await expect(side.getByText(`You and ${name}`)).toBeVisible()
 
     await row(page, `${folder}, 1 inside`).click()
-    await row(page, `Plan ${id}`).dragTo(row(page, `${name}, 1 inside`))
+    await drag(page, `Plan ${id}`, `${name}, 1 inside`)
     const into = page.getByRole('dialog', { name: `Move “Plan ${id}” to what ${name} remembers?` })
     await expect(into).toContainText(`Only you and ${name} will see it there.`)
     await expect(into).toContainText(IN_GIT)
@@ -86,11 +96,11 @@ test.describe('with a mouse', () => {
     await row(page, `Plan ${id}`).click()
     await expect(side.getByLabel(`${name} reads it`)).toHaveValue('needed')
 
-    await row(page, `Plan ${id}`).dragTo(row(page, `${folder}, 0 inside`))
+    await drag(page, `Plan ${id}`, `${folder}, 0 inside`)
     const out = page.getByRole('dialog', { name: `Share “Plan ${id}” with every agent?` })
     await out.getByRole('button', { name: 'Leave it' }).click()
     expect((await read(page, shared)).status()).toBe(404)
-    await row(page, `Plan ${id}`).dragTo(row(page, `${folder}, 0 inside`))
+    await drag(page, `Plan ${id}`, `${folder}, 0 inside`)
     await out.getByRole('button', { name: 'Move it' }).click()
     await expect(page.getByText('Moved. Every agent can read it now.')).toBeVisible()
     await expect(side.getByLabel('Agents may')).toHaveValue('read')

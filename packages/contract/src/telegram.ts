@@ -75,3 +75,11 @@ export const TelegramApprovalsRequestSchema = z.discriminatedUnion('on', [
   z.object({ on: z.literal(false) }).strict(),
 ])
 export type TelegramApprovalsRequest = z.infer<typeof TelegramApprovalsRequestSchema>
+
+/** What an agent also wrote to the person's Telegram (decision 231). Nothing leaves without this beside it. */
+export const TO_TELEGRAM = {
+  waits: 'Waits for Telegram',
+  sent: 'Sent to Telegram',
+  ended: 'Not sent to Telegram',
+  unknown: 'May not have reached Telegram',
+} as const

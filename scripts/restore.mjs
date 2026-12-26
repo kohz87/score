@@ -124,6 +124,10 @@ new OsLock(markerDir).runSync(() => {
   }
 })
 
+// The door for phones is shut and every phone removed at the next start: without its mark no database is the right one
+// (apps/server/src/phone/mark.ts). Before anything is copied, for the same reason as above.
+rmSync(join(journalDir, `phone-door-${legacyScope}`), { force: true })
+
 // 2. Move the current home aside (never deleted) and copy the backup in.
 let aside = null
 if (existsSync(home)) {
@@ -153,6 +157,8 @@ process.stdout.write(
     'The next start puts the global admission fence on and marks execution history untrusted:',
     'review the reconciliation list in Score before lifting it. Hermes runs that Score started',
     'after this backup was made are unknown to the restored database and may still be running.',
+    'If phones were linked, the door for them is shut and all of them are removed: open it and link them again in',
+    'Settings › Devices.',
     '',
   ].join('\n'),
 )

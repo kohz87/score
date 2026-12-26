@@ -48,8 +48,43 @@ const BodySchema = z.object({
   from: TaskColumnSchema.optional(),
   seen: z.iso.datetime().optional(),
 })
+/** A task of the person's, from the page or from a phone. The same key gives the task that exists. */
+export async function newTask(
+  port: EnginePort,
+  db: ScoreDb | undefined,
+  req: z.infer<typeof TaskCreateRequestSchema>,
+  key: string,
+  /** Whether they may still do it, asked in each transaction that writes; the web's guard has asked already. */
+  ...still: [] | [(sqlite: DatabaseSync) => void]
+) {
+  if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
+  if (db && req.roomId) {
+    const room = db.read((sqlite) =>
+      sqlite.prepare('SELECT id FROM rooms WHERE id = ?').get(req.roomId!),
+    )
+    if (!room)
+      throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
+  }
+  const { start, when, ...fields } = req
+  // `now` and `myself` are what `start` says; only a wait is stored with the task.
+  const wait = when?.kind === 'wait' ? { when } : {}
+  let created = await port.createTask({ ...fields, ...wait }, key, {}, ...still)
+  // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
+  // retry never makes a second task. A retry may find that it was started, or done, since the first time.
+  let startFailed = false
+  if ((start === 'now' || when?.kind === 'now') && created.column === 'planned') {
+    try {
+      const start = TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' })
+      await (still.length ? port.taskAction(start, undefined, ...still) : port.taskAction(start))
+      created = await port.getTask(created.id)
+    } catch {
+      startFailed = true
+    }
+  }
+  return { created, startFailed }
+}
 /** What its agent will be told, for whoever is about to start it. */
-function openingFor(sqlite: DatabaseSync, taskId: string): { opening?: TaskOpening } {
+export function openingFor(sqlite: DatabaseSync, taskId: string): { opening?: TaskOpening } {
   const row = readTaskRow(sqlite, taskId)
   if (!row || hasBegun(row)) return {}
   const tools = row.assignee !== null && hasTaskTools(sqlite, row.assignee)
@@ -153,35 +188,11 @@ export function registerTaskRoutes(
   // Creating a task: the idempotency key is stored with it, so a retried create never makes a second task.
   app.post('/api/tasks', creates, async (request, reply) => {
     const req = TaskCreateRequestSchema.parse(request.body)
-    if (db && req.assignee) assertAgentAdmits(db.sqlite, req.assignee)
-    if (db && req.roomId) {
-      const room = db.read((sqlite) =>
-        sqlite.prepare('SELECT id FROM rooms WHERE id = ?').get(req.roomId!),
-      )
-      if (!room)
-        throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
-    }
     const key = z
       .string()
       .regex(/^[\x21-\x7e]{1,256}$/)
       .parse(request.headers['idempotency-key'] ?? randomUUID())
-    const { start, when, ...fields } = req
-    // `now` and `myself` are what `start` says; only a wait is stored with the task.
-    const wait = when?.kind === 'wait' ? { when } : {}
-    let created = await port.createTask({ ...fields, ...wait }, key, {})
-    // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
-    // retry never makes a second task. A retry may find that it was started, or done, since the first time.
-    let startFailed = false
-    if ((start === 'now' || when?.kind === 'now') && created.column === 'planned') {
-      try {
-        await port.taskAction(
-          TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' }),
-        )
-        created = await port.getTask(created.id)
-      } catch {
-        startFailed = true
-      }
-    }
+    const { created, startFailed } = await newTask(port, db, req, key)
     const body = db ? db.read((sqlite) => withRunLinks(sqlite, created)) : created
     return reply.code(201).send(startFailed ? { ...body, startFailed: true } : body)
   })

@@ -1,15 +1,8 @@
-import type { Approval, ApprovalChoice } from '@score/contract'
+import { listFacts, otherReasons, type Approval, type ApprovalChoice } from '@score/contract'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
-import { approvalChip } from '../../live/resolved.ts'
+import { approvalChip, clock } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
-import {
-  listFacts,
-  needsItsCard,
-  otherReasons,
-  shownCalls,
-  unsentTicks,
-  type ListPress,
-} from './approval-list-model.ts'
+import { needsItsCard, shownCalls, unsentTicks, type ListPress } from './approval-list-model.ts'
 import { ListAnswers } from './ApprovalList.tsx'
 import { ListedCalls } from './ListedCall.tsx'
 import {
@@ -223,7 +216,7 @@ export function ScoreApprovalParts({
       )}
       {list && (
         <p className="score-approval-fact" data-protected="any">
-          {listFacts(list, waits ? approval.expiresAt : null)}
+          {listFacts(list, waits && approval.expiresAt ? clock(approval.expiresAt) : null)}
         </p>
       )}
       {(!list || !place) && (

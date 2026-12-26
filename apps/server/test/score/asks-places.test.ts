@@ -19,10 +19,13 @@ const filesWith = (words: RegExp) =>
     .filter((file) => file.endsWith('.ts') && words.test(readFileSync(join(SRC, file), 'utf8')))
     .sort()
 
-test('an answer comes in at two places only, the route of the page and Telegram, and both go through the ticks', () => {
+test('an answer comes in at three places only, the route of the page, Telegram and a linked phone, and all go through the ticks', () => {
   expect(filesWith(/\bdecideApproval\(/)).toEqual([
-    ...['app-telegram.ts', 'domain/approval-decision.ts', 'http/approvals.ts'],
+    ...['app-phone.ts', 'app-telegram.ts'],
+    ...['domain/approval-decision.ts', 'http/approvals.ts'],
   ])
+  // A phone says which calls were read, signed with its owner's finger (`phone/app-lists.test.ts`).
+  expect(filesWith(/\bdeps\.decide\(/)).toEqual(['phone/api/waiting.ts'])
   expect(filesWith(/\bpressList\(/)).toEqual([
     ...['domain/approval-decision.ts', 'domain/approval-lists.ts'],
   ])

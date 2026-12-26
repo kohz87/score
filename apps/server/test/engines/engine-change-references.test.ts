@@ -250,12 +250,13 @@ const NONE =
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_tags
-  mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility
-  orc_checks orc_generations orc_global orc_inquiries orc_votes outside_files outside_folders outside_windows passkeys
-  plan_start_runs price_versions program_folders refused_gives remote_sessions request_receipts rewind_holds room_pins
-  room_projects room_queue room_reads room_shares routine_outputs_posted routine_targets run_files run_thinking
-  schema_migrations score_fires score_skill_files score_skills score_task_links search_services sessions share_media
-  outside_words task_openings task_rooms team_paused_briefs team_paused_tasks mcp_server_ways server_confirms
+    mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility
+    orc_checks orc_generations orc_global orc_inquiries orc_votes outside_files outside_folders outside_windows
+    passkeys plan_start_runs price_versions program_folders refused_gives remote_sessions request_receipts
+    rewind_holds room_pins room_projects room_queue room_reads room_shares routine_outputs_posted routine_targets
+    run_files run_thinking schema_migrations score_fires score_skill_files score_skills score_task_links
+    search_services sessions share_media outside_words task_openings task_rooms team_paused_briefs team_paused_tasks
+    mcp_server_ways server_confirms phone_door phone_files phone_sends phones
   team_rules team_state telegram_asked telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages typed_words wf_consumed wf_nodes wf_results wf_steps
   workflow_definitions workspaces`.split(/\s+/)

@@ -70,6 +70,19 @@ export async function openBoldRoomById(page: Page, id: string) {
 export const messageWith = (page: Page, text: string | RegExp) =>
   streamOf(page).locator('.bold-message', { hasText: text })
 
+/**
+ * Opens the steps of a reply by the line over them. While a reply is written a short run stands open and folds itself at the
+ * end, also when the line says "done" already: a press before that would close it, and one that found it open would lose it.
+ */
+export async function openSteps(head: Locator) {
+  await expect(head).toBeVisible({ timeout: 15_000 })
+  await expect(head.locator('xpath=ancestor::*[@aria-live="polite"]')).toHaveCount(0, {
+    timeout: 20_000,
+  })
+  if ((await head.getAttribute('aria-expanded')) === 'false') await head.click()
+  await expect(head).toHaveAttribute('aria-expanded', 'true')
+}
+
 /** The hover action row under a message (the classic in-article row is hidden in the new shell). */
 export const actsOf = (message: ReturnType<typeof messageWith>) => message.locator('.bold-acts')
 

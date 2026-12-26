@@ -24,8 +24,9 @@ export interface Opening {
   }[]
   /** What the person wants changed about the work it handed in last. */
   changes?: string | null | undefined
-  /** The answer to the question it asked last. */
-  answer?: { question: string | null; text: string; by: string } | null | undefined
+  /** The answers to the question it asked last. */
+  answers?:
+    { question: string | null; said: readonly { text: string; by: string }[] } | null | undefined
   /** What was written on the task since it last began, or ever when this begins in a context of its own. */
   comments?: readonly { by: string; text: string }[] | undefined
   /** What came of it before, for an agent that didn't do that itself. */
@@ -53,7 +54,7 @@ type Part = Omit<OpeningPart, 'outside'>
 
 /** What the agent is told when it starts a task (RT.R5-5), part by part and each with whose words it is; `openingWords` joins them. */
 export function openingParts(opening: Opening): Part[] {
-  const { key, title, body, before, changes, byItself, tools, answer, earlier } = opening
+  const { key, title, body, before, changes, byItself, tools, answers, earlier } = opening
   const { comments = [] } = opening
   const open = (kind: Part['kind'], text: string, more: Partial<Part> = {}): Part => ({
     ...{ kind, lead: '', text, quoted: false },
@@ -97,18 +98,14 @@ export function openingParts(opening: Opening): Part[] {
           }),
         ]
       : []),
-    ...(answer?.question ? [theirs('question', 'You asked:\n', answer.question)] : []),
-    ...(answer
-      ? [
-          open('answer', answer.text, {
-            by: answer.by,
-            lead:
-              answer.by === 'you'
-                ? 'The person answers:\n\n'
-                : `${answer.by}, who gave you this task, answers:\n\n`,
-          }),
-        ]
-      : []),
+    ...(answers?.question ? [theirs('question', 'You asked:\n', answers.question)] : []),
+    ...(answers?.said ?? []).map(({ by, text }) =>
+      open('answer', text, {
+        by,
+        lead:
+          by === 'you' ? 'The person answers:\n\n' : `${by}, who gave you this task, answers:\n\n`,
+      }),
+    ),
     ...(byItself ? [open('score', 'This started by itself. Nobody may be there to answer.')] : []),
     // Its own key apart from what is the same for each task: cards with several say the latter once.
     open('score', tools ? TOLD : TOLD_LINE, { lead: `This is task ${key}.` }),

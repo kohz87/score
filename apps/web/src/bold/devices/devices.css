@@ -1,0 +1,127 @@
+/* Settings › Devices (decision 232). The questions with a password are those of the card "Telegram"
+   (.bold-telegram-ask), and styles/protected.css keeps them whole under every custom look. */
+[data-ui='bold'] .bold-devices {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+}
+
+[data-ui='bold'] .bold-devices p {
+  margin: 0;
+  line-height: 1.55;
+}
+
+/* As near to the title as on the other pages. */
+[data-ui='bold'] .bold-devices > h2 + p {
+  margin-top: calc(-1 * var(--s4));
+}
+
+[data-ui='bold'] .bold-devices .row > .grow {
+  flex-basis: 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-devices-switch {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .bold-devices-address {
+  padding-block: var(--s4) var(--s1);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-devices-address dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s3) var(--s6);
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-devices-address dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-devices-address dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-devices-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-devices-fields .field {
+  width: 100%;
+}
+
+[data-ui='bold'] .bold-devices-router {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-devices-router h4 {
+  margin: 0;
+  font: 600 14px/1.45 var(--font-b);
+}
+
+[data-ui='bold'] .bold-devices-router ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  margin: 0;
+  padding: 0;
+  line-height: 1.55;
+  list-style: none;
+}
+
+/* The numbers stand on the card's line, the words beside them. */
+[data-ui='bold'] .bold-devices-router li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr);
+}
+
+[data-ui='bold'] .bold-devices-phones {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-devices-phones > li {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding-block: var(--s4);
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .bold-devices-phones .grow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+[data-ui='bold'] .bold-devices-number {
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+[data-ui='bold'] .bold-devices .qr-code {
+  width: min(280px, 100%);
+  height: auto;
+}
+
+@media (max-width: 900px) {
+  [data-ui='bold'] .bold-devices-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,8 +1,8 @@
-import type { Approval, ApprovalList, ListAnswer } from '@score/contract'
+import { listFacts, type Approval, type ApprovalList, type ListAnswer } from '@score/contract'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
-import { listFacts, shortDay } from './approval-list-model.ts'
+import { shortDay } from './approval-list-model.ts'
 import { clock } from '../../live/resolved.ts'
 import { ScoreApprovalParts } from './ApprovalPlace.tsx'
 
@@ -112,7 +112,7 @@ test('two short sentences say whose words they are, that it goes outside Score, 
   expect(texts('.score-approval-until')).toEqual([])
   cleanup()
   const asks = { asks: 'server' as const, server: 'Gmail', calls: [call(1)] }
-  expect(listFacts(asks, '2026-12-25T09:00:00.000Z')).toBe(
+  expect(listFacts(asks, until)).toBe(
     `Gmail asks this itself; the names, words and choices are its own. ${goes}`,
   )
   expect(listFacts({ ...asks, asks: 'score', calls: [call(1, { names: [] })] }, null)).toBe(

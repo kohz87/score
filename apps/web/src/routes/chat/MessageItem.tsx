@@ -1,4 +1,4 @@
-import type { AgentSummary, Message } from '@score/contract'
+import { TO_TELEGRAM, type AgentSummary, type Message } from '@score/contract'
 import { useMemo, type CSSProperties, type ReactNode } from 'react'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { runtimeLabel } from '../../components/runtime-label.ts'
@@ -15,14 +15,6 @@ import { speedLine } from './speed-format.ts'
 import { nameIn } from './hand-off-words.ts'
 import { StepRunView } from './StepRun.tsx'
 import { stepRuns } from './step-model.ts'
-
-/** What an agent also wrote to the person's phone (decision 231). Nothing leaves without this beside it. */
-const TO_TELEGRAM = {
-  waits: 'Waits for Telegram',
-  sent: 'Sent to Telegram',
-  ended: 'Not sent to Telegram',
-  unknown: 'May not have reached Telegram',
-} as const
 
 /** The runs of a reply by the part each begins with. PLAN 8.7: a sub-agent's calls are drawn inside its Agent card. */
 function workOf(message: Message) {

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { ApiError } from '../../data/api.ts'
-import { fetchNote, knowledgeFailure, useNote } from './knowledge-queries.ts'
+import { fetchNote, knowledgeFailure, useNote, useNotesMoving } from './knowledge-queries.ts'
 import { Pane } from './NotePane.tsx'
 import type { NoteWorkspaceProps as Props, Session } from './note-workspace-types.ts'
 
 export function NoteWorkspace(props: Props) {
   const note = useNote(props.path)
+  const moving = useNotesMoving()
   const [session, setSession] = useState<Session | null>(null)
   if (note.data && session === null)
     setSession({ body: note.data.body, etag: note.data.etag, version: 0 })
@@ -36,7 +37,7 @@ export function NoteWorkspace(props: Props) {
   if (!note.data || session === null) return <p role="status">Opening note…</p>
   return (
     <>
-      {note.isError && (
+      {note.isError && !moving && (
         <p role="alert" className="kn-banner is-warn">
           {knowledgeFailure(note.error, 'refresh the note')} Your text is still here.
         </p>

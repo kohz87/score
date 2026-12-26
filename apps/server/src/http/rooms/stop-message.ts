@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
 import { assertRoomFree } from '../../domain/orchestration/ownership.ts'
 import { stopReply } from '../../domain/exchanges/exchange-stops.ts'
 import type { RoomRouteDeps } from './context.ts'
@@ -8,6 +9,8 @@ export async function stopMessage(
   { db, ingest, port, routing }: Pick<RoomRouteDeps, 'db' | 'ingest' | 'port' | 'routing'>,
   roomId: string,
   messageId: string,
+  /** Whether they may still do it, asked in the transaction that stores the stop. */
+  still?: (sqlite: DatabaseSync) => void,
 ): Promise<void> {
   db.read((sqlite) => assertRoomFree(sqlite, roomId, 'message.stop'))
   let running: { agentId: string; runId: string }[] = []
@@ -16,6 +19,7 @@ export async function stopMessage(
     source: 'rooms',
     identity: randomUUID(),
     apply: ({ sqlite, now }) => {
+      still?.(sqlite)
       const stopped = stopReply(sqlite, { roomId, messageId }, now)
       running = stopped.running
       return stopped.drafts

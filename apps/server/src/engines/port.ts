@@ -1,3 +1,4 @@
+import type { DatabaseSync } from 'node:sqlite'
 import type {
   AgentChannelsResponse,
   AgentDetail,
@@ -83,11 +84,15 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   listAgents(): Promise<AgentSummary[]>
   listTasks(filter?: TaskFilter): Promise<TaskSummary[]>
   getTask(id: string): Promise<TaskDetail>
-  /** `typed`, here and below: the person wrote these words themselves (decision 231). Left out, they count as somebody else's. */
+  /**
+   * `typed`, here and below: the person wrote these words themselves (decision 231). Left out, they count as somebody else's.
+   * `also`: seen in the transaction that writes one of Score's own; when it throws, nothing is written.
+   */
   createTask(
     req: z.infer<typeof CreateTaskSchema>,
     idempotencyKey: string,
     typed?: Typed,
+    also?: (sqlite: DatabaseSync) => void,
   ): Promise<TaskDetail>
   patchTask(id: string, req: z.infer<typeof PatchTaskSchema>, typed?: Typed): Promise<TaskDetail>
   /** Report inputs only Hermes has: reviewer send-backs and per-agent spend in [from, to] (epoch ms). */
@@ -326,6 +331,7 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   taskAction(
     req: z.infer<typeof TaskActionRequestSchema>,
     typed?: Typed,
+    also?: (sqlite: DatabaseSync) => void,
   ): Promise<{ hermesStatus: string }>
   deliverDecision(
     req: z.infer<typeof DecisionDeliveryRequestSchema>,

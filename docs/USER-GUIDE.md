@@ -519,6 +519,7 @@ The gear opens Settings. Its sections, as listed on the left:
   browsers and open terminals (listed and closable). The **Terminal** is off unless Score started with `SCORE_TERMINAL=1`.
   It works only over HTTPS in remote mode, asks for the security password set on the host (`scripts/score password`), runs
   as your user, closes after 15 minutes idle, and at most two are open.
+- **Devices**: the Score app on your phone: see [The app on your phone](#the-app-on-your-phone).
 - **Advanced**: every Hermes setting, with pending changes listed before they apply.
 - **System**: Score's version and updates, **Backups** and restore, **Library access**, **Shares** (read-only links, which
   you can revoke), terminal access, **Logs** and **Pause everyone**.
@@ -586,6 +587,37 @@ all of it. Afterwards the same card counts:
 - Score never passes on a password, a key or a code that a service asks for this way, and opens no page for it. It says so.
 - In Telegram you only hear that something waits, and in which chat: lists, these questions, and every call with a subject or a sender are answered in Score,
   where you see them. **Allow all** shows them too, for each call.
+
+### The app on your phone
+
+The Score app talks to your computer directly. No other service is in between. You need none of this for the web version.
+
+1. Open Settings, **Devices**. To use the app away from home, press **Change** and type your outside address: a name or an address of your home, with
+   `:41000` behind it when your router uses another port outside.
+2. Switch on **Linked phones can connect** and type your security password.
+3. For use away from home, forward **one** port in your router to this computer: TCP 8797, or the one you chose. The computer needs a fixed address for
+   that, which most routers can give it (“DHCP reservation”). Never forward 8750, 8795 or the port you
+   open Score with in the browser.
+4. With the phone in your home network, press **Link a phone**, type your password and scan the code with the app. It is good for five minutes and one phone,
+   while the page is open.
+5. Compare the number on both screens. If it is the same, press **Yes, that is my phone**.
+
+Score can't see from inside whether the port is open outside. Try it with the phone on mobile data. An address your provider changes from time to time needs a name that
+follows it, which many routers offer. When you change the outside address, link your phones again: they keep the one they were given.
+
+The app reads and writes your chats, shows the task board, gives new tasks, answers questions and sends you notifications. It approves with your fingerprint, one time each.
+What it can't show whole is answered in Score, and the card says so; so is a question of Gmail or another connector whose answer Score could keep. It can't change settings, rules, keys or passwords, and it has no terminal and no files of your code.
+
+A message that begins with a command, such as `/routine`, is refused from the phone, and the answer says where to do it; only `/model` works. The chats of boards stay in Score.
+
+Name an agent that isn't in a room, and **Add** under your message brings it in, as in Score. A task says when it starts, in your phone's own time.
+
+**Remove** locks a phone out at once, also while it is connected. Do that first when a phone is lost. Switching the door off ends every connection and keeps your
+phones linked. An open port is found by strangers sooner or later: they are turned away before Score reads anything of theirs, and when there are many a line says so.
+Somebody who shares your phone's public address, as in a café's Wi-Fi or with many mobile providers, can keep the phone from connecting while they try, but can't get in.
+
+After you put back a backup, start a copy of Score's folder or move it to another place (`SCORE_HOME`), the door is shut and no phone is linked, so that a phone you removed can't
+return: switch it on and link your phones again.
 
 ### Look
 

@@ -122,7 +122,13 @@ export class MediaStore {
 
   // Stores an image or document and returns its id; identical bytes return the existing id. Throws HttpError for
   // unsupported content (415), oversized items (413) and a full store of referenced items (507).
-  store(bytes: Uint8Array, declaredType?: string, name?: string): StoredMedia {
+  /** `also`: seen in the transaction that keeps it; when it throws, nothing is kept. */
+  store(
+    bytes: Uint8Array,
+    declaredType?: string,
+    name?: string,
+    also?: (sqlite: DatabaseSync) => void,
+  ): StoredMedia {
     if (bytes.length === 0) throw new HttpError(400, 'bad_request', 'The file is empty.')
     if (bytes.length > this.maxItemBytes)
       throw new HttpError(413, 'payload_too_large', 'The file is larger than 25 MB.')
@@ -139,6 +145,7 @@ export class MediaStore {
     const now = new Date(this.clock()).toISOString()
     let evicted: string[] = []
     const result = this.db.tx((sqlite) => {
+      also?.(sqlite)
       const found = sqlite
         .prepare('SELECT * FROM media WHERE sha256 = ? AND content_type = ?')
         .get(sha256, type)

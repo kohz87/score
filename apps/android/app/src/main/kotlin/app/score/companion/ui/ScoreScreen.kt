@@ -1,0 +1,143 @@
+package app.score.companion.ui
+
+import android.graphics.Bitmap
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import app.score.companion.core.api.PhoneSettings
+import app.score.companion.core.api.Question
+import app.score.companion.core.talk.Enclosed
+import app.score.companion.core.talk.Letter
+import app.score.companion.files.Pickers
+import app.score.companion.files.taken
+import app.score.companion.model.AppModel
+import app.score.companion.model.ChatKey
+import app.score.companion.model.FileAt
+import app.score.companion.model.Inside
+import app.score.companion.model.Shown
+import app.score.companion.model.Stage
+import java.time.LocalDateTime
+
+@Composable
+fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
+    val context = LocalContext.current
+    val stage by model.stage.collectAsState()
+    val inside by model.inside.collectAsState()
+    val presses = object : Presses {
+        override fun scanned(text: String) = model.scanned(text)
+        override fun cancelLinking() = model.cancelLinking()
+        override fun unlock() = onUnlock()
+        override fun again() = model.again()
+        override fun linkAgain() = model.linkAgain()
+        override fun change(what: (PhoneSettings) -> PhoneSettings) = model.change(what)
+        override fun lockAfter(minutes: Int) = model.lockAfter(minutes)
+        override fun unlink() = model.unlink()
+        override fun show(what: Shown) = model.show(what)
+        override fun draft(key: ChatKey) = model.writing.boxes.draft(key)
+        override fun send(key: ChatKey, isHome: Boolean) = model.send(key, isHome)
+        override fun takeBack(letter: Letter) = model.writing.takeBack(letter)
+        override fun sendAgain(letter: Letter) = model.writing.again(letter)
+        override fun remove(key: ChatKey, file: Enclosed) = model.writing.boxes.remove(key, file)
+        override fun pickPhotos(key: ChatKey) = pickers.photos(key)
+        override fun pickFiles(key: ChatKey) = pickers.files(key)
+        override fun took(key: ChatKey, picture: Bitmap) = model.writing.boxes.add(key, listOf(taken(picture)))
+        override fun older(key: ChatKey) = model.talking?.older(key) ?: Unit
+        override fun seen(chatId: String, messageId: String) = model.talking?.seen(chatId, messageId) ?: Unit
+        override fun stop(chatId: String, messageId: String) = model.talking?.stop(chatId, messageId) ?: Unit
+        override fun add(chatId: String, messageId: String, agentId: String) = model.talking?.add(chatId, messageId, agentId) ?: Unit
+        override fun answer(question: Question, chosen: List<String>) = model.talking?.answer(question, chosen) ?: Unit
+        override fun outcome(taskId: String?) = model.talking?.outcome(taskId) ?: Unit
+        override fun reply(questionId: String) = model.writing.boxes.reply(questionId)
+        override fun hold(file: FileAt) = model.files.hold(file)
+        override fun release(file: FileAt) = model.files.release(file)
+        override fun shot(file: FileAt) = model.files.shot(file)
+        override fun load(file: FileAt) = model.files.load(file)
+        override fun save(file: FileAt) = pickers.save(file)
+        override fun browse(address: String) {
+            if (!context.browse(address)) model.say("This phone has no browser for it.")
+        }
+    }
+    ScoreLook { Everything(stage, inside, presses) }
+}
+
+@Composable
+fun Everything(stage: Stage, inside: Inside, presses: Presses, now: LocalDateTime = LocalDateTime.now()) {
+    // Above the lock, so that the person is where they were after it. Another link begins at Home.
+    val nav = rememberSaveable(saver = Nav.saver) { Nav() }
+    if (stage is Stage.Linking || stage == Stage.Removed) LaunchedEffect(Unit) { nav.reset() }
+    Box(Modifier.fillMaxSize().background(colors.ground)) {
+        when (stage) {
+            Stage.Opening -> Unit
+            is Stage.Linking -> LinkScreen(stage.step, presses)
+            Stage.CantRead -> CantRead(inside, presses)
+            Stage.Locked -> LockScreen(presses::unlock)
+            Stage.Inside -> Places(inside, presses, now, nav)
+            Stage.Removed -> Middle {
+                Logo(52.dp)
+                MiddleTitle("This phone was removed")
+                MiddleText("Somebody removed it in Score. It keeps nothing of Score any more.")
+                Button("Link it again", presses::linkAgain, Modifier.padding(top = 14.dp), ButtonLook.INK)
+            }
+            is Stage.TooOld -> Middle {
+                Logo(52.dp)
+                MiddleTitle("This app is too old")
+                MiddleText(stage.message)
+                Button("Try again", presses::again, Modifier.padding(top = 14.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun CantRead(inside: Inside, presses: Presses) {
+    var isAsking by remember { mutableStateOf(false) }
+    BackHandler(isAsking) { isAsking = false }
+    UnderSheet(isAsking) {
+        Middle {
+            Logo(52.dp)
+            MiddleTitle("This phone can’t read its link")
+            MiddleText("Its own safe place for keys doesn’t answer now. Nothing was deleted, and Score tries again by itself. Starting the phone anew may help.")
+            Button("Try again", presses::again, Modifier.padding(top = 14.dp), ButtonLook.INK)
+            Button("Link again", { isAsking = true })
+        }
+    }
+    if (isAsking) LinkAgainSheet(presses, inside) { isAsking = false }
+}
+
+@Composable
+private fun LockScreen(onUnlock: () -> Unit) = Middle {
+    Logo(56.dp)
+    MiddleTitle("Score")
+    MiddleText("Linked to your server at home")
+    FingerButton(onUnlock, Modifier.padding(top = 96.dp))
+    MiddleText("Touch to unlock", Modifier.padding(top = 12.dp))
+}
+
+/** `.tst` */
+@Composable
+fun Notice(sentence: String, modifier: Modifier = Modifier) = Text(
+    sentence,
+    modifier.fillMaxWidth().padding(16.dp).background(colors.ink, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp, vertical = 12.dp)
+        .semantics { liveRegion = LiveRegionMode.Polite },
+    color = colors.ground, style = Type.body.copy(fontWeight = FontWeight.Medium),
+)

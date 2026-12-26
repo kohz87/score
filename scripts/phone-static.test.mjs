@@ -1,0 +1,125 @@
+// Decision 232, invariant A0-1: who can reach the door for the app, what the door can reach, and which files
+// of it speak to a network. It reads every import and text of the server, comments left out.
+import { readdirSync, readFileSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import ts from 'typescript'
+import { expect, test } from 'vitest'
+import { PHONE_COMMANDS } from '../apps/server/src/phone/api/commands.ts'
+
+const ROOT = 'apps/server/src'
+const HOME = `${ROOT}/phone/`
+const files = readdirSync(ROOT, { recursive: true })
+  .filter((name) => /\.ts$/.test(name))
+  .map((name) => join(ROOT, name).split(sep).join('/'))
+
+function textsOf(path) {
+  const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true)
+  const imports = []
+  const texts = []
+  const visit = (node) => {
+    if (ts.isStringLiteralLike(node) || ts.isTemplateLiteralToken(node)) {
+      const { parent } = node
+      const from = ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)
+      const types = ts.isImportDeclaration(parent) && parent.importClause?.isTypeOnly
+      if (from)
+        imports.push({ types, name: node.text.startsWith('.') ? join(path, '..', node.text).split(sep).join('/') : node.text }) // prettier-ignore
+      else texts.push(node.text)
+    }
+    ts.forEachChild(node, visit)
+  }
+  visit(source)
+  return { imports, texts }
+}
+const read = new Map(files.map((path) => [path, textsOf(path)]))
+const naming = (isIt) => files.filter((path) => isIt(read.get(path))).sort()
+const inside = files.filter((path) => path.startsWith(HOME)).sort()
+const outside = (path) => !path.startsWith(HOME)
+
+test('only Settings › Devices and the app that joins them reach the door', () => {
+  expect(inside.length).toBeGreaterThan(20)
+  const reach = naming(({ imports }) => imports.some(({ name }) => name.startsWith(HOME)))
+  expect(reach.filter(outside)).toEqual([
+    // The type of what the app carries.
+    `${ROOT}/app-options.ts`,
+    `${ROOT}/app-phone.ts`,
+    `${ROOT}/http/devices.ts`,
+  ])
+  const joined = naming(({ imports }) =>
+    imports.some(({ name }) => [`${ROOT}/app-phone.ts`, `${ROOT}/http/devices.ts`].includes(name)),
+  )
+  expect(joined).toEqual([`${ROOT}/app-phone.ts`, `${ROOT}/app.ts`])
+})
+
+test('its tables are named in its own folder only', () => {
+  const tables = /\b(?:phone_(?:door|sends|files)\b|(?:FROM|INTO|UPDATE|JOIN|DELETE FROM) phones\b)/
+  const named = naming(({ texts }) => texts.some((text) => tables.test(text)))
+  expect(named.filter(outside)).toEqual([])
+  expect(named).toContain(`${HOME}store.ts`)
+})
+
+test('one file opens the door, and no file of it calls anybody', () => {
+  const speaks = (path) =>
+    read
+      .get(path)
+      .imports.filter(
+        ({ types, name }) =>
+          !types && /^node:(?:net|tls|dgram|dns|http|https|http2|child_process|fs)/.test(name),
+      ) // prettier-ignore
+      .map(({ name }) => name)
+  const found = inside.flatMap((path) => speaks(path).map((name) => `${path.slice(HOME.length)} ${name}`)) // prettier-ignore
+  expect(found).toEqual([
+    'api/app.ts node:http',
+    'linking.ts node:http',
+    'listener.ts node:net',
+    'listener.ts node:tls',
+    // The mark outside the home: one small file, and no path that anybody sends.
+    'mark.ts node:fs',
+  ])
+  for (const path of inside)
+    expect(readFileSync(path, 'utf8'), path).not.toMatch(
+      /\bfetch\(|\brequest\(\s*['"`{]|\bconnect\(/,
+    )
+})
+
+/** What the app may do is what these files do. A new one is a new right: write it here and into docs/threats/app-door.md. */
+test('of Score’s own routes and domain, the app API reaches only what is written here', () => {
+  const reached = new Set(
+    inside
+      .flatMap((path) => read.get(path).imports.filter(({ types }) => !types))
+      .map(({ name }) => name)
+      .filter((name) => name.startsWith(ROOT) && !name.startsWith(HOME))
+      .map((name) => name.slice(ROOT.length + 1)),
+  )
+  expect([...reached].sort()).toEqual([
+    'domain/approval-store.ts',
+    'domain/boards/board-room-id.ts',
+    'domain/main-agent/main.ts',
+    'domain/ownership.ts',
+    'domain/plain-names.ts',
+    'domain/questions.ts',
+    'domain/rooms.ts',
+    'domain/tasks.ts',
+    'domain/what-waits.ts',
+    'domain/work/direct-chat.ts',
+    'engines/engine-of.ts',
+    'errors.ts',
+    'hub/fanout.ts',
+    'hub/snapshot.ts',
+    'hub/sse.ts',
+    'net/address.ts',
+    'redact.ts',
+  ])
+})
+
+/** Whatever Score's pages offer behind a slash has a line in the hand-written list for phones, also when only a page knows it. */
+test('every command of a chat box has its line in the list for phones', () => {
+  const pages = readdirSync('apps/web/src', { recursive: true })
+    .filter((name) => /\.tsx?$/.test(name) && !/\.test\.tsx?$/.test(name))
+    .map((name) => join('apps/web/src', name))
+  const all = [...pages, `${ROOT}/domain/parse.ts`].flatMap((path) =>
+    [...readFileSync(path, 'utf8').matchAll(/\busage: ['"`]\/([a-z-]+)/g)].map(([, name]) => name),
+  )
+  expect(new Set(all).size).toBeGreaterThan(15)
+  const missing = all.filter((name) => !Object.hasOwn(PHONE_COMMANDS, name))
+  expect(missing).toEqual([])
+})

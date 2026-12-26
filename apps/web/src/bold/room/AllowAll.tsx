@@ -1,6 +1,5 @@
-import type { AgentSummary, Approval } from '@score/contract'
+import { listFacts, type AgentSummary, type Approval } from '@score/contract'
 import { useEffect, useRef } from 'react'
-import { listFacts } from '../../routes/chat/approval-list-model.ts'
 import { NameWords } from '../../routes/chat/ListedCall.tsx'
 import { approvalReasons, placeLine, programFacts } from '../../routes/chat/score-approval-model.ts'
 import { agentDisplayName } from '../bold-agents.ts'

@@ -1,0 +1,144 @@
+package app.score.companion.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import app.score.companion.core.api.FilePart
+import app.score.companion.core.net.Place
+import app.score.companion.model.ChatKey
+import app.score.companion.model.Connection
+import app.score.companion.model.FileAt
+import app.score.companion.model.Inside
+import app.score.companion.model.detailsOf
+import app.score.companion.model.notReached
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+/** The four places and the chats, the bar under them and the sheets over them. Back closes a sheet, then the chat, then goes Home, then leaves the app. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
+    LaunchedEffect(nav.shown) { presses.show(nav.shown) }
+    val chat = nav.chat
+    Box(Modifier.fillMaxSize()) {
+        UnderSheet(nav.sheet != null) {
+            Column(Modifier.fillMaxSize()) {
+                Column(Modifier.weight(1f)) {
+                    when {
+                        // Each chat begins at its own end.
+                        chat != null -> key(chat) { ChatScreen(chat, inside, presses, nav) }
+                        nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
+                        nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, nav::over, nav::chat)
+                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, now, nav::over)
+                        else -> YouPlace(inside, presses, nav::over)
+                    }
+                }
+                // The keyboard takes its room.
+                if (chat == null) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
+            }
+        }
+        Over(inside, presses, nav)
+        inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
+    }
+    BackHandler(nav.canGoBack) {
+        if (nav.sheet == SheetKind.RESULT) presses.outcome(null)
+        nav.back()
+    }
+}
+
+@Composable
+private fun Over(inside: Inside, presses: Presses, nav: Nav) {
+    val chat = nav.chat ?: inside.mainChat
+    when (nav.sheet) {
+        SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
+        SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
+        SheetKind.LOCK -> LockSheet(inside, presses, nav::close)
+        SheetKind.UNLINK -> UnlinkSheet(presses, inside, nav::close)
+        SheetKind.AGAIN -> LinkAgainSheet(presses, inside, nav::close)
+        SheetKind.ADD -> if (chat != null) AddSheet(chat, nav.chat == null, presses, nav)
+        SheetKind.TO -> ToSheet(inside, nav)
+        SheetKind.MEMBERS -> if (chat != null) MembersSheet(chat.chatId, inside, nav)
+        SheetKind.LINK -> LinkSheet(nav.about, presses, nav::close)
+        SheetKind.RESULT -> ResultSheet(inside, presses, nav)
+        SheetKind.CAMERA -> if (chat != null) TakePicture({ presses.took(chat, it); nav.close() }, nav::close)
+        SheetKind.PICTURE -> pictureAt(chat, nav.about, inside)?.let { PictureView(it, presses, nav::close) }
+        null -> Unit
+    }
+}
+
+private fun pictureAt(chat: ChatKey?, about: String, inside: Inside): FileAt? {
+    val (messageId, n) = about.split('\n').takeIf { it.size == 2 } ?: return null
+    val message = chat?.let { inside.talks[it] }?.items?.find { it.id == messageId } ?: return null
+    return message.parts.filterIsInstance<FilePart>().find { "${it.n}" == n }?.let { FileAt(chat.chatId, messageId, it.n, it.name) }
+}
+
+fun clock(at: Instant): String = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(at)
+
+/** Over each list: nothing when Score is there, else what is wrong and what to do. The list under it is the last one that was read. */
+@Composable
+fun ConnectionStrip(inside: Inside, presses: Presses, onLinkAgain: () -> Unit) {
+    if (inside.cantReadLetters) Trouble(
+        "This phone can’t read what you wrote", "Messages that wait, and what stood in the boxes, can’t be read now. Nothing was deleted, and it tries again by itself.",
+    ) {
+        Button("Try again", presses::again, Modifier.weight(1f))
+    }
+    val read = inside.readAt?.let { " This is from ${clock(it)}." }.orEmpty()
+    when (val connection = inside.connection) {
+        is Connection.Here -> if (connection.place == Place.OUTSIDE) Row(Modifier.padding(start = 4.dp, bottom = 12.dp)) { Chip("Away from home") }
+        Connection.Connecting -> if (inside.readAt == null) Trouble("Connecting to your Score", "At home first, then from outside.", waits = false)
+        is Connection.NotReached -> Trouble(
+            "Score wasn’t reached", "${notReached(connection.failure)}$read Next try at ${clock(connection.nextTry)}.", detailsOf(connection.failure),
+        ) {
+            Button("Try now", presses::again, Modifier.weight(1f))
+        }
+        Connection.ShutOut -> Trouble(
+            "Score doesn’t let this phone in",
+            "It was removed there, or the door for the app is shut. Look in Score: Settings › Devices.$read",
+        ) {
+            Button("Try again", presses::again, Modifier.weight(1f))
+            Button("Link again", onLinkAgain, Modifier.weight(1f), ButtonLook.YOU)
+        }
+        is Connection.Trouble -> Trouble("Something didn’t work", connection.sentence + read) {
+            Button("Try again", presses::again, Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun Trouble(title: String, words: String, details: String? = null, waits: Boolean = true, buttons: (@Composable RowScope.() -> Unit)? = null) =
+    Card(Modifier.padding(bottom = 12.dp).semantics { liveRegion = LiveRegionMode.Polite }, waits) {
+        Text(title, style = Type.card)
+        Text(words, Modifier.padding(top = 4.dp), color = colors.muted, style = Type.muted)
+        Details(details)
+        if (buttons != null) Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp), content = buttons)
+    }
+
+/** A place that was read and is empty says so; one that wasn't read says nothing. */
+@Composable
+fun Empty(words: String) = Text(words, Modifier.padding(horizontal = 4.dp, vertical = 12.dp), color = colors.muted, style = Type.body)

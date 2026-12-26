@@ -15,7 +15,7 @@ export const titleOf = (task: TaskRow): string => task.title.slice(0, TITLE_CHAR
 
 const wordsOf = (sqlite: DatabaseSync, task: TaskRow, tools: boolean): Opening => ({
   ...{ key: `T-${task.n}`, title: task.title, body: task.body, tools },
-  ...saidSince(sqlite, task.id, jobToGoOnIn(sqlite, task) !== null),
+  ...saidSince(sqlite, task.id, jobToGoOnIn(sqlite, task)),
   // Its time came by itself, or a schedule made it.
   byItself: task.began === 'schedule',
   before: parentsOf(sqlite, task.id).map(({ id, n }) => {

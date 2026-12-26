@@ -72,6 +72,8 @@ function recordPosts(page: Page): Posted[] {
   const posts: Posted[] = []
   page.on('request', (request) => {
     if (request.method() !== 'POST' || !request.url().includes('/api/')) return
+    // A question, not a change: which names in a reply are files. It comes whenever the reply has been drawn.
+    if (request.url().endsWith('/workspace/names')) return
     const data = request.postData()
     posts.push({
       url: new URL(request.url()).pathname,

@@ -2,6 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import { composerOf, makeDirectChat, showInfo, streamOf } from './bold-chat-helpers.ts'
 import type { FrameKind } from './alignment-frame.ts'
 import { homePlaces } from './alignment-home.ts'
+import { reportsGaps } from './alignment-reports.ts'
 import { approval, exchange, roomJobs } from './bold-needs-you-helpers.ts'
 import { openBoldRoomWith } from './bold-room-fixtures.ts'
 import { makeWorker, send } from './score-worker.ts'
@@ -146,7 +147,7 @@ const settings = [
   'look',
   'security',
 ]
-  .concat(['computer', 'advanced', 'system'])
+  .concat(['devices', 'computer', 'advanced', 'system'])
   .map((section): Place => ({
     name: `settings-${section}`,
     open: go(`/b/settings/${section}`, (page) =>
@@ -248,6 +249,7 @@ export const samplePlaces: Place[] = [
   { name: 'screen', open: go('/b/screen/builder') },
   { name: 'shared-browser', open: go('/b/screens/shared-browser', heading('Shared browser')) },
   { name: 'reports', open: go('/b/reports?range=7d', heading('Reports')), frame: 'page' },
+  reportsGaps,
   {
     name: 'reports-journey',
     open: go('/b/reports?tab=journey', heading('Reports')),
@@ -274,6 +276,11 @@ const madeUpProgram = (state: 'fetch' | 'approve' | 'ready') => ({
   },
 })
 
+/** The chat has loaded, on a busy machine too: its page can be opened. */
+const previewShown = (page: Page) =>
+  expect(streamOf(page).getByRole('button', { name: 'Preview', exact: true })).toBeEnabled({
+    timeout: 20_000,
+  })
 let made_: { agent: string; chat: string; coder: string } | null = null
 /** One Score agent with a folder and a chat, one coding agent and one connector, made once in a run. */
 async function team(page: Page) {
@@ -283,9 +290,7 @@ async function team(page: Page) {
   await page.goto(`/b?with=${agent}&chat=${chat.id}`)
   await expect(composerOf(page)).toBeEnabled({ timeout: 30_000 })
   await send(page, 'Make a page [fake:page]')
-  await expect(streamOf(page).getByRole('button', { name: 'Preview', exact: true })).toBeEnabled({
-    timeout: 20_000,
-  })
+  await previewShown(page)
   const coder = `coder-${Date.now().toString(36)}`
   const make = async (path: string, data: object) =>
     expect([200, 201, 409]).toContain(
@@ -308,9 +313,7 @@ export const ownPlaces: Place[] = [
     name: 'chat-direct',
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      await expect(
-        streamOf(page).getByRole('button', { name: 'Preview', exact: true }),
-      ).toBeVisible()
+      await previewShown(page)
     },
   },
   {
@@ -324,9 +327,7 @@ export const ownPlaces: Place[] = [
     name: `direct-${name.toLowerCase()}`,
     open: async (page) => {
       await own(({ agent, chat }) => `/b?with=${agent}&chat=${chat}`)(page)
-      await expect(
-        streamOf(page).getByRole('button', { name: 'Preview', exact: true }),
-      ).toBeVisible()
+      await previewShown(page)
       await tab(page, name)
     },
   })),

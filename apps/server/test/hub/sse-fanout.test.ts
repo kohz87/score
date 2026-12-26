@@ -60,6 +60,20 @@ function setup(options: Parameters<typeof createFanout>[1] = {}) {
 
 afterEach(() => vi.useRealTimers())
 
+test('a listener that gets only some of the events: its place moves on over the others too', () => {
+  const { fanout, deliver } = setup()
+  const response = new TestResponse()
+  const some = fanout.subscribe(response.raw, ({ seq }) => (seq % 3 === 0 ? `f${seq}` : null))
+  for (const seq of [1, 2, 3]) deliver(seq)
+  some.release(2)
+  expect(some.seq).toBe(3)
+  for (const seq of [4, 5]) deliver(seq)
+  expect(some.seq).toBe(5)
+  for (const seq of [6, 6, 5, 7]) deliver(seq)
+  expect(some.seq).toBe(7)
+  expect(response.frames).toEqual(['f3', 'f6'])
+})
+
 test('one ingest registration fans out, buffers until release, and drops delayed batches below the head', () => {
   const { fanout, ingest, deliver, unsubscribe } = setup()
   const first = new TestResponse()

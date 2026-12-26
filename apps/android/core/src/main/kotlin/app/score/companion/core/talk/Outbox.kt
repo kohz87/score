@@ -1,0 +1,135 @@
+package app.score.companion.core.talk
+
+import app.score.companion.core.keep.CantRead
+import app.score.companion.core.keep.SealedFile
+import app.score.companion.core.keep.Vault
+import java.io.IOException
+import java.security.GeneralSecurityException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+
+/**
+ * What the person wrote and Score doesn't have: messages that wait, and what stands in the boxes. Each message is stored before anything
+ * is sent, and goes only when Score has answered, so it survives the end of the app. Until the store was read, it is shut: nothing is
+ * added, written or deleted. `Sending` takes the messages to Score.
+ */
+class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> Long, private val io: CoroutineDispatcher) {
+    private var kept = Kept()
+    /** False: not read yet, or it couldn't be. */
+    var isOpen = false
+        private set
+    /** Score has something that the phone couldn't take off its disk: it is written at the next chance. */
+    private var isBehind = false
+    private val _letters = MutableStateFlow<List<Letter>>(emptyList())
+    private val _cantRead = MutableStateFlow(false)
+    val letters: StateFlow<List<Letter>> = _letters.asStateFlow()
+
+    /** Something waits, or may, and this phone can't read it now. Nothing of it was touched. */
+    val cantRead: StateFlow<Boolean> = _cantRead.asStateFlow()
+    val notes: List<Note> get() = kept.notes
+    val answers: Map<String, String> get() = kept.answers
+
+    /** Around each change, with its writing to the phone. Nothing is sent under it. */
+    private val changing = Mutex()
+    val sending = Sending(this, vault, now, io)
+
+    /** False: it can't be read now; ask again later. */
+    suspend fun open(): Boolean = changing.withLock {
+        if (isOpen) return true
+        withContext(NonCancellable) {
+            val found = withContext(io) { try { file.read()?.let(Kept::read) ?: Kept() } catch (_: CantRead) { null } }
+            if (found != null) {
+                // Before anything can be added: only what an app that ended in the middle left behind.
+                withContext(io) { vault.keepOnly(found.files) }
+                isOpen = true
+                show(found)
+            }
+            _cantRead.value = !isOpen
+            isOpen
+        }
+    }
+
+    private fun show(new: Kept) {
+        kept = new
+        _letters.value = new.letters
+    }
+
+    /** Out of the box and among those that wait, in one. Throws when the phone can't store it: then it isn't waiting, and its words are still in the box. */
+    suspend fun add(letter: Letter) = change { it.copy(letters = it.letters + letter, notes = it.notes.filterNot { note -> note.isFor(letter) }) }
+
+    /** What stands in all the boxes, with the begun answers. Asked for when it is its turn: a message may have left its box meanwhile. */
+    suspend fun keep(all: () -> Pair<List<Note>, Map<String, String>>) = change { all().let { (notes, answers) -> it.copy(notes = notes.filterNot(Note::isEmpty), answers = answers) } }
+
+    /**
+     * Back into its box, in one: `into` says what stands there then. Null: too late, it may be with Score already. One that Score refused
+     * can always go. `isSure`: Score was asked, and doesn't have it.
+     */
+    suspend fun takeBack(key: String, isSure: Boolean = false, into: (Letter) -> Note): Letter? {
+        var taken: Letter? = null
+        change { all ->
+            val one = all.letters.find { it.key == key && (isSure || !it.mayHaveArrived || it.refused != null) } ?: return@change all
+            taken = one
+            all.copy(letters = all.letters - one, notes = all.notes.filterNot { it.isFor(one) } + into(one))
+        }
+        return taken
+    }
+
+    suspend fun again(key: String) {
+        change(key) { it.copy(refused = null) }
+    }
+
+    /** All of it goes, read or not: the phone isn't linked any more, or the person said so. */
+    suspend fun forget() = changing.withLock {
+        withContext(NonCancellable + io) {
+            show(Kept())
+            isOpen = false
+            isBehind = false
+            _cantRead.value = false
+            // In this order, for an app that ends in between: the list must not name files that are gone.
+            file.delete()
+            vault.deleteAll()
+            isOpen = true
+        }
+    }
+
+    /** Score has it. When the phone can't write that down it is still true: after another start it is sent again, and Score knows its key. */
+    internal suspend fun arrived(letter: Letter) = changing.withLock {
+        withContext(NonCancellable) {
+            show(kept.copy(letters = kept.letters.filterNot { it.key == letter.key }))
+            isBehind = true
+            try {
+                withContext(io) { file.write(kept.toBytes()) }
+                isBehind = false
+                withContext(io) { letter.files.forEach { vault.delete(it.id) } }
+            } catch (_: IOException) {
+                Unit
+            } catch (_: GeneralSecurityException) {
+                Unit
+            }
+        }
+    }
+
+    private suspend fun change(what: (Kept) -> Kept) = changing.withLock {
+        if (!isOpen) throw CantRead()
+        // Once begun it is finished, or the phone and the screen would say different things.
+        withContext(NonCancellable) {
+            val new = what(kept)
+            if (new != kept || isBehind) {
+                withContext(io) { file.write(new.toBytes()) }
+                isBehind = false
+                show(new)
+            }
+        }
+    }
+
+    internal suspend fun change(key: String, what: (Letter) -> Letter): Letter? {
+        change { all -> all.copy(letters = all.letters.map { if (it.key == key) what(it) else it }) }
+        return _letters.value.find { it.key == key }
+    }
+}

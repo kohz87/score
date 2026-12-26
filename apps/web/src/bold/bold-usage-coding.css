@@ -81,8 +81,12 @@
     text-align: left;
   }
 
+  /* Labels keep a column of their own: a long amount goes down a line instead of up to them. */
   .bold-settings-page .usage-rows td[data-l]::before {
     content: attr(data-l);
+    flex: none;
+    min-width: 96px;
+    text-align: left;
     color: var(--muted);
   }
 
