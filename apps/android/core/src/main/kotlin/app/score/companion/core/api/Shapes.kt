@@ -17,9 +17,9 @@ import kotlinx.serialization.json.jsonPrimitive
 internal val scoreJson = Json { ignoreUnknownKeys = true }
 
 /** "." and ".." would climb in a path. */
-private fun id(text: String) = require(text.length in 1..256 && text != "." && text != "..") { "id" }
+internal fun id(text: String) = require(text.length in 1..256 && text != "." && text != "..") { "id" }
 private fun count(n: Int) = require(n >= 0) { "count" }
-private fun <T> most(list: List<T>, n: Int) = require(list.size <= n) { "too many" }
+internal fun <T> most(list: List<T>, n: Int) = require(list.size <= n) { "too many" }
 internal fun instant(text: String): Instant = try {
     Instant.parse(text)
 } catch (e: DateTimeParseException) {
@@ -191,7 +191,7 @@ internal object PartByKind : JsonContentPolymorphicSerializer<Part>(Part::class)
 }
 
 @Serializable
-class Waiting(val items: List<@Serializable(with = WaitingByKind::class) WaitingItem>) { init { most(items, MOST) } }
+class Waiting(val items: List<@Serializable(with = WaitingByKind::class) WaitingItem>, val asOfSeq: Long = 0) { init { most(items, MOST) } }
 
 @Serializable
 sealed interface WaitingItem {
@@ -205,6 +205,11 @@ class Approval(
     override val chatId: String?,
     /** The card is about these calls, and then `command` is empty. */
     val list: Calls? = null,
+    val at: String = "", val until: String? = null,
+    /** SHA-256 over all of the card. The app makes its own from what it shows (`answer/Card.kt`) and says yes only when they are the same. */
+    val digest: String = "",
+    /** Why this phone can only refuse it; null: it can say yes. */
+    val onlyInScore: String? = null,
 ) : WaitingItem { init { id(id); id(agentId); most(lines, MOST) } }
 
 @Serializable
@@ -214,6 +219,8 @@ class Question(
     val options: List<String> = emptyList(),
     /** Several can be chosen. */
     val many: Boolean = false,
+    val until: String? = null,
+    val at: String = "",
 ) : WaitingItem { init { id(id); id(agentId); most(options, MOST) } }
 
 /** Only Score's own pages can answer it. */

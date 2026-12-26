@@ -2,7 +2,7 @@
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
-// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `said` (what the person wrote, in the order it came), `calm` (the agent has answered everything). It ends with the connection.
+// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything). It ends with the connection.
 import { connect } from 'node:net'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
@@ -10,6 +10,7 @@ import { chooseMain } from '../../server/src/domain/main-agent/main.ts'
 import { beginLink, devicesOf, ROOT, withDoor } from '../../server/test/phone/door-helpers.ts'
 import { giveGmail } from '../../server/test/phone/mail-helpers.ts'
 import { asksStart, givenBy } from '../../server/test/phone/start-helpers.ts'
+import { addWorker, decide } from '../../server/test/score/tools-join-helpers.ts'
 import { addAgent, newChat, PASSWORD, rowsOf, say } from '../../server/test/score/join-helpers.ts'
 
 test('a door for the app', async () => {
@@ -38,6 +39,19 @@ test('a door for the app', async () => {
     async mails(count) {
       await giveGmail(score, 'helper', 'ask')
       await say(score, await newChat(score), `Clean up [fake:trash ${count}]`)
+    },
+    async danger() {
+      const { chat, id } = await addWorker(score)
+      await say(score, chat, 'Tidy up [fake:dangerous]')
+      return { id }
+    },
+    async web(choice) {
+      const open = rowsOf(
+        score,
+        "SELECT id FROM approvals WHERE phase = 'human_pending' AND status = 'pending' AND visible = 1",
+      )
+      for (const card of open) await decide(score, card, choice)
+      return { answered: open.length }
     },
     later: () =>
       score.api('POST', '/api/tasks', {

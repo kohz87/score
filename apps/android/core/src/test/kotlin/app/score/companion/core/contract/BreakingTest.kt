@@ -177,6 +177,7 @@ class BreakingTest {
                                 if (!isKnown) read()
                             }
                             is News.Moved -> if (one.id == main.chatId) read()
+                            is News.Told, is News.Stands -> Unit
                         }
                         for (one in talk.items) shown += one.id to textOf(one)
                         // Only now it is taken in.

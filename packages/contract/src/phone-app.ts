@@ -366,42 +366,6 @@ export const AppDeviceSchema = z.object({
 })
 export type AppDevice = z.infer<typeof AppDeviceSchema>
 
-/**
- * The stream: `id:` is the number to resume from. `changed` names what to read again. `text` is what an agent has just written.
- * `notice` is a notification. `reset`: too much has happened; read everything again and go on from `seq`.
- */
-export const AppChangedSchema = z.object({
-  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home']),
-  id: id.nullable(),
-})
-export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.string() })
-export const AppNoticeSchema = z.object({
-  /** The same notice has the same id, also after a resume. */
-  id,
-  /** `told`: an agent wrote to the person because they asked for it (decision 231). It has no switch of its own. */
-  kind: z.enum(['waits', 'done', 'message', 'told']),
-  title: z.string(),
-  /** Null: the person hides details. */
-  text: z.string().nullable(),
-  about: z.object({ what: z.enum(['approval', 'question', 'task', 'chat']), id }),
-  /** Quiet hours: show it without a sound. */
-  quiet: z.boolean(),
-  at,
-})
-export type AppNotice = z.infer<typeof AppNoticeSchema>
-export const AppStreamQuerySchema = z
-  .object({
-    since: z
-      .string()
-      .regex(/^\d{1,15}$/)
-      .transform(Number)
-      .optional(),
-    epoch: z.string().max(100).optional(),
-    /** `1`: notices only, for a phone in the pocket. */
-    notices: z.literal('1').optional(),
-  })
-  .strict()
-
 /** The tiny listener that is open only while the QR code is shown. */
 export const LINK_PATH = '/app/v1/link'
 /** base64url of the DER of an EC P-256 public key: always 91 bytes. */

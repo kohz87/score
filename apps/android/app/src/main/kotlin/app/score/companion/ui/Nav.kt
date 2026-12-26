@@ -9,7 +9,7 @@ import app.score.companion.model.ChatKey
 import app.score.companion.model.Shown
 
 /** What may lie over a place. `about` names what a sheet is about: an address, a task. */
-enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, RESULT, CAMERA, PICTURE }
+enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, RESULT, CAMERA, PICTURE, TELL }
 
 /** Where the person is. It outlives the lock, so that they are there again after it. */
 @Stable

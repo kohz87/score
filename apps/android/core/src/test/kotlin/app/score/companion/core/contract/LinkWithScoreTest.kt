@@ -1,7 +1,7 @@
 package app.score.companion.core.contract
 
+import app.score.companion.core.SoftApproval
 import app.score.companion.core.api.ScoreApi
-import app.score.companion.core.held
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.link.LinkCode
 import app.score.companion.core.link.Linker
@@ -18,7 +18,6 @@ import app.score.companion.core.net.Told
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Why
 import app.score.companion.core.softIdentity
-import java.security.Signature
 import kotlinx.coroutines.async
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.cancelAndJoin
@@ -46,13 +45,6 @@ class LinkWithScoreTest {
         fun end() {
             if (started.isInitialized()) score.close()
         }
-    }
-
-    private class SoftApproval : ApprovalKey {
-        private val key = held("approval")
-        override val spki: ByteArray = key.certificate.publicKey.encoded
-        override suspend fun sign(bytes: ByteArray): Signed =
-            Signed.Good(Signature.getInstance("SHA256withECDSA").apply { initSign(key.keyPair.private); update(bytes) }.sign())
     }
 
     private fun scan(change: (String) -> String = { it }): LinkCode {

@@ -7,6 +7,7 @@ import app.score.companion.core.api.Device
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.keep.CantRead
 import app.score.companion.core.keep.LinkRecord
+import app.score.companion.core.keep.Way
 import app.score.companion.core.link.LinkCode
 import app.score.companion.core.link.Linker
 import app.score.companion.core.link.Scanned
@@ -19,6 +20,7 @@ import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
 import app.score.companion.core.net.traceOf
 import app.score.companion.core.net.waitSeconds
+import app.score.companion.core.told.Ledger
 import java.io.IOException
 import java.security.GeneralSecurityException
 import java.security.ProviderException
@@ -61,6 +63,8 @@ class AppModel(
         private set
     val writing = Writing(phone, _inside, viewModelScope, io, ::say) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
+    var deciding: Deciding? = null
+        private set
     private var shown = Shown()
     private var isVisible = false
     private var opening: Job? = null
@@ -75,6 +79,8 @@ class AppModel(
 
     init {
         writing.watch()
+        viewModelScope.launch { phone.telling.state.collect { now -> _inside.update { it.copy(tell = now) } } }
+        viewModelScope.launch { phone.telling.cameFor.collect { now -> _inside.update { it.copy(cameFor = now) } } }
         open()
     }
 
@@ -105,11 +111,14 @@ class AppModel(
         val new = readingOf(kept, own).also { reading = it }
         val live = Live(new, _inside, this, phone::now, phone.time).also { live = it }
         talking = Talking(new, live, _inside, viewModelScope, ::say, writing.boxes::answered)
+        deciding = Deciding(new, live, _inside, viewModelScope, phone, ::say)
         files.reading = new
         _hidesDetails.value = kept.hideDetails
         _inside.value = Inside(
             lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value,
+            way = kept.way, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
         )
+        phone.telling.follow(kept.way)
         show()
     }
 
@@ -128,6 +137,7 @@ class AppModel(
 
     fun cameToScreen() {
         isVisible = true
+        phone.telling.look()
         phone.lock.cameBack(record?.lockAfterMinutes ?: 0)
         // The app may have been updated, or the person has come home.
         if (_stage.value in listOf(Stage.Inside, Stage.Locked) || _stage.value is Stage.TooOld) show()
@@ -136,6 +146,7 @@ class AppModel(
 
     fun leftScreen() {
         isVisible = false
+        phone.telling.isLooking = false
         if (_stage.value == Stage.CantRead) opening?.cancel()
         phone.lock.left()
         loop?.cancel()
@@ -151,6 +162,33 @@ class AppModel(
     fun show(what: Shown) {
         shown = what
         live?.show(what)
+        what.chat?.let { chat -> told { it.about.what == "chat" && it.about.id == chat.chatId } }
+    }
+
+    /** The person sees these now, so their notifications go. */
+    private fun told(isIt: (Ledger.Entry) -> Boolean) {
+        viewModelScope.launch { phone.telling.step { it.seen { one -> one.kind != Ledger.WAITS && isIt(one) } } }
+    }
+
+    fun outcome(taskId: String?) {
+        talking?.outcome(taskId)
+        if (taskId != null) told { it.about.what == "task" && it.about.id == taskId }
+    }
+
+    fun arrived() = phone.telling.arrived()
+
+    /** The person is back from a question or a page of Android about notifications. */
+    fun lookAtRights() = phone.telling.look()
+
+    /** How they want to be told while they don't look. */
+    fun tellBy(way: Way) {
+        val now = record ?: return
+        _inside.update { it.copy(way = way) }
+        viewModelScope.launch {
+            // Stored first: the service reads it there.
+            keep(now.copy(way = way))
+            phone.telling.follow(way)
+        }
     }
 
     /** Keeps up with Score as long as somebody looks. In the pocket it asks no more; what was pressed just before still arrives. */
@@ -158,6 +196,7 @@ class AppModel(
         loop?.cancel()
         val live = live ?: return
         if (!isVisible || _stage.value != Stage.Inside) return
+        phone.telling.isLooking = true
         live.show(shown)
         writing.begin(checkNotNull(reading))
         loop = viewModelScope.launch {
@@ -170,6 +209,11 @@ class AppModel(
     }
 
     override fun reached() = writing.reached()
+
+    override suspend fun waitingRead(inside: Inside) {
+        val ids = inside.waiting.mapTo(HashSet()) { noticeIdOf(it) }
+        phone.telling.step { it.read(ids, inside.waitingSeq) }
+    }
 
     override suspend fun settingsRead(settings: PhoneSettings, isWhole: Boolean) {
         keepWish(settings)
@@ -349,11 +393,14 @@ class AppModel(
         reading = null
         live = null
         talking = null
+        deciding = null
         shown = Shown()
         files.forget()
         _inside.value = Inside()
         _hidesDetails.value = true
         writing.forget()
+        phone.telling.follow(null)
+        phone.telling.forget()
         // What the disk doesn't give up is worth nothing without its key.
         troubleOf { withContext(io) { phone.forget() } }
         old?.close()

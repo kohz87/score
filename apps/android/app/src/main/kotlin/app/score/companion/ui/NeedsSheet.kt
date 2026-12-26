@@ -1,56 +1,87 @@
 package app.score.companion.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import app.score.companion.core.answer.keptOrder
 import app.score.companion.core.api.Approval
-import app.score.companion.core.api.Calls
 import app.score.companion.core.api.Need
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.Question
+import app.score.companion.core.api.WaitingItem
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.api.textOf
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
+import app.score.companion.model.noticeIdOf
+import kotlinx.coroutines.launch
 
-/** What waits. A question is answered here; approvals come with part A3, so their cards say where to answer until then. */
+/** Newest first, as in Score's own bell; what has no time comes after it, in Score's order. */
+fun newestFirst(items: List<WaitingItem>): List<WaitingItem> = items.sortedByDescending { (it as? Approval)?.at ?: (it as? Question)?.at ?: "" }
+
+/** By chat, in the order of the newest thing in each. What is in no chat, or in one the app doesn't know, stands together. */
+fun byChat(items: List<WaitingItem>, inside: Inside): List<Pair<String?, List<WaitingItem>>> {
+    val names = inside.chats.orEmpty().associate { it.id to lineOf(it.name, 80) }
+    return items.groupBy { item -> item.chatId?.takeIf(names::containsKey) }.map { (chat, all) -> chat?.let(names::get) to all }
+}
+
+/** What waits, and its answers. While it is open nothing in it changes places, so that no press lands on another card. */
 @Composable
-fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onClose: () -> Unit) = Sheet(if (inside.waiting.isEmpty()) "Nothing needs you" else "Needs you", onClose) {
-    for (item in inside.waiting) {
-        if (item is Question) {
-            QuestionCard(item, inside, presses)
-            continue
+fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onClose: () -> Unit) {
+    var order by remember { mutableStateOf(emptyList<String>()) }
+    val all = inside.waiting.associateBy(::noticeIdOf)
+    val now = keptOrder(order, newestFirst(inside.waiting).map(::noticeIdOf))
+    if (now != order) order = now
+    val scroll = rememberScrollState()
+    Sheet(if (all.isEmpty()) "Nothing needs you" else "Needs you", onClose, scroll) {
+        val sections = byChat(now.mapNotNull(all::get), inside)
+        for ((chat, items) in sections) {
+            if (sections.size > 1 || chat != null) Section(chat ?: "Other")
+            for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, onChat, modifier) } }
         }
-        val list = (item as? Approval)?.list
-        // One sentence for TalkBack; of a list each call is one.
-        Card(Modifier.padding(bottom = 12.dp).then(if (list == null) Modifier.semantics(mergeDescendants = true) { } else Modifier), waits = true) {
-            val (agentId, title, under) = when (item) {
-                is Approval -> Triple(item.agentId, lineOf(item.title), textOf((listOf(item.command) + item.lines).filter(String::isNotBlank).joinToString("\n"), 600))
-                is OtherWaiting -> Triple(null, lineOf(item.text), item.task?.let { listOfNotNull(lineOf(it.title), it.said).joinToString("\n") }?.let { textOf(it, 600) })
-                else -> Triple(null, "Something new waits", null)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                val agent = inside.agents[agentId]
-                if (agent != null) Face(agent, 30.dp)
-                Text(title, Modifier.weight(1f), style = Type.card)
-            }
+    }
+}
+
+/** The card that a notification was about comes to the top. It jumps there: what it would run past on the way isn't read. */
+@Composable
+private fun CameHere(id: String, inside: Inside, presses: Presses, scroll: ScrollState, card: @Composable (Modifier) -> Unit) {
+    val scope = rememberCoroutineScope()
+    card(
+        if (inside.cameFor?.id != id) Modifier else Modifier.onGloballyPositioned { at ->
+            scope.launch { scroll.scrollTo(at.positionInParent().y.toInt()) }
+            presses.arrived()
+        },
+    )
+}
+
+@Composable
+private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, modifier: Modifier) = Box(modifier) {
+    when (item) {
+        is Question -> QuestionCard(item, inside, presses)
+        is Approval -> ApprovalCard(item, inside, presses)
+        // One sentence for TalkBack.
+        else -> Card(Modifier.padding(bottom = 12.dp).semantics(mergeDescendants = true) { }, waits = true) {
+            val other = item as? OtherWaiting
+            Text(other?.let { lineOf(it.text) } ?: "Something new waits", style = Type.card)
+            val under = other?.task?.let { listOfNotNull(lineOf(it.title), it.said).joinToString("\n") }?.let { textOf(it, 600) }
             if (!under.isNullOrEmpty()) Text(under, Modifier.padding(top = 6.dp), color = colors.soft, style = Type.muted)
-            if (list != null) ListedCalls(list)
-            (item as? OtherWaiting)?.task?.need?.let { Choices(it) }
+            other?.task?.need?.let { Choices(it) }
             Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
-            val chatId = item.chatId
-            if (chatId != null) Button("Open the chat", { onChat(ChatKey(chatId)) }, Modifier.padding(top = 12.dp))
+            item.chatId?.let { chat -> Button("Open the chat", { onChat(ChatKey(chat)) }, Modifier.padding(top = 12.dp)) }
         }
     }
 }
@@ -61,29 +92,4 @@ private fun Choices(need: Need) {
     val (answers, ways) = listOf(need.choices, need.buttons.map { it.label }).map { all -> all.joinToString(" · ") { lineOf(it, 200) } }
     if (answers.isNotEmpty()) Text("It offers: $answers", Modifier.padding(top = 6.dp), style = Type.muted)
     if (ways.isNotEmpty()) Text("You can choose: $ways", Modifier.padding(top = 6.dp), style = Type.muted)
-}
-
-/** Every call of the card. What it is about, and what a server asks, are words of others: each stands in a place of its own. */
-@Composable
-private fun ListedCalls(list: Calls) = Column(Modifier.padding(top = 10.dp), Arrangement.spacedBy(8.dp)) {
-    val server = lineOf(list.server, 60)
-    if (list.isAskedByServer) Quiet("$server asks this itself. The words are its own.")
-    for (call in list.calls) Column(
-        Modifier.fillMaxWidth().background(colors.raised, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp, vertical = 10.dp).semantics(mergeDescendants = true) { },
-        Arrangement.spacedBy(2.dp),
-    ) {
-        for (name in call.names) {
-            Text(lineOf(name.what, 300), style = Type.strong)
-            name.who?.let { Text(lineOf(it, 300), color = colors.soft, style = Type.muted) }
-            name.day?.let { Quiet(lineOf(it, 60)) }
-        }
-        for (one in call.args) Text("${lineOf(one.name, 60)}: ${lineOf(one.value, 300)}", color = colors.soft, style = Type.muted)
-        // Without either, the call itself is all there is to see.
-        if (call.names.isEmpty() && call.args.isEmpty()) Text(textOf(call.shown, 600), color = colors.soft, style = Type.under.copy(fontFamily = FontFamily.Monospace))
-        call.said?.let { said ->
-            Quiet("$server asks:", Modifier.padding(top = 6.dp))
-            Text(textOf(said), style = Type.body)
-        }
-        if (!call.open) Quiet("No longer waits")
-    }
 }

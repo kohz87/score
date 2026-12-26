@@ -162,7 +162,12 @@ export const phoneCases = [
     },
     { id: 'approval:a1', kind: 'sale' },
   ],
-  ['AppStreamQuerySchema', { since: '12', epoch: 'e', notices: '1' }, { since: '-1' }],
+  [
+    'AppStandingSchema',
+    { items: [{ id: 'approval:a1', about: { what: 'approval', id: 'a1' } }], quiet: true },
+    { items: [{ id: 'approval:a1' }], quiet: true },
+  ],
+  ['AppStreamQuerySchema', { since: '12', epoch: 'e', notices: '1', beat: '240' }, { beat: '240' }],
   ['PhoneNameSchema', 'My phone', 'My\u202Ephone'],
   [
     'AppLinkRequestSchema',

@@ -1,7 +1,7 @@
 # The Android app
 
 `apps/android`, a Gradle build of its own. How to build it: `apps/android/README.md`. What it may ask Score: `docs/APP-API.md`. Threats: `docs/threats/android-app.md`. Decision 234.
-Parts A1 (link, unlock, four places, settings of this phone, unlink) and A2 (Home, chats and rooms: reading, writing, files, speaking).
+Parts A1 (link, unlock, four places, settings of this phone, unlink), A2 (Home, chats and rooms: reading, writing, files, speaking) and A3 (the bell, approvals, notifications).
 
 ## Two modules
 
@@ -22,12 +22,12 @@ One class builds connections, `PinnedTls`: TLS 1.3, one trusted key, no authorit
 
 The home address that worked last comes first. When a connection ends, or the app comes back to the screen, it begins at home again. When nobody answers: 1, 2, 4 … 60 seconds.
 
-There are three doors, so that none waits for another: one asks, one hears the stream, one carries files.
+There are three doors, so that none waits for another: one asks, one hears the stream, one carries files. A phone in the pocket has one more that only hears, and a button of a notification makes one for itself. Score lets one phone have twelve.
 
 A request that got no answer is asked again over a new connection and at the next address, so it may reach Score twice. Settings, unlink, read marks and Stop may. A message carries the API's own key against doing it twice; a question
-takes one answer, and Score refuses a second. **A3 and A4 must send that key too.**
+takes one answer, and Score refuses a second. An approval has no key: Score takes one answer to it, and a lost one is looked up ("Saying yes"). **A4 must send the key.**
 
-**Off the screen nothing runs,** with one exception: what was pressed just before has ten seconds to arrive, a file the person is saving may finish, and linking that is cut off tells Score so.
+**Off the screen nothing runs but what the person chose** under "How this phone is told", and until they choose, nothing. Besides: what was pressed just before has ten seconds to arrive, a file the person is saving may finish, and linking that is cut off tells Score so.
 
 ## Keeping up while somebody looks (`model/Live.kt`)
 
@@ -36,6 +36,40 @@ breaks goes on where it stopped (`since`, with the history's `epoch`); if Score 
 
 **What an hour of looking costs,** measured at the real door with its small made-up team: nothing happens: 5 KB (a sign of life of 36 bytes every 25 seconds), about 17 KB with the network's own headers. Reading every 30 seconds as before: 1 MB. Opening the app:
 10 KB. An answer in 20 pieces: 6 KB. Pictures come on top: at home by themselves, away from home only when pressed.
+
+## The bell and saying yes (`core/answer/`, `model/Deciding.kt`, `ui/ApprovalCard.kt`)
+
+Newest first and by chat, as Score's own bell; while the sheet is open nothing in it changes places. A card shows every word that its digest covers, uncut and unfolded. Each piece (the head with the command, each call, what a server is told) counts as read when its end
+was on the screen; `Review` holds that for one digest, so a card that changed is read anew. Only `Review.yes` makes something that can be signed, and only of a card whose own digest, made from what is shown, is Score's, and that holds no disguise (decision 224).
+Else the card has only "Refuse" and the reason.
+
+Yes: read `/waiting` anew; if the card is gone or another one, say so and stop. Then Android asks who holds the phone, the key signs, and Score decides. Without a network nothing is signed or kept for later. If the answer gets lost, Score is asked once whether the card still waits. "Always" isn't offered.
+
+**The key takes the finger, the face or the PIN** (each use anew) on Android 11 and later. Android 10 can't do that for the PIN, so there it is the finger or face. Phones linked with an app before A3 have a key without the PIN; they keep it until they are linked again.
+
+## Told in good time (`core/told/`, `told/`)
+
+There is no Firebase, so the app hears by a connection of its own. The person chooses on Home or under You; nothing is chosen for them, for a line that stays among the notifications would surprise. Read on developer.android.com in December 2026:
+
+| | At once | Now and then |
+|---|---|---|
+| how | a foreground service of the kind `specialUse` holds one connection, with a quiet line | a job every 15 minutes, the shortest that Android allows, looks and hangs up |
+| battery | a sign of life every 4 minutes and a check every 15; **not measured**, HANDS-ON asks for it | up to 96 short connections a day |
+| data, worked out and not measured | about 360 signs of life a day, under 100 KB with their headers, and what is told | about 96 times opening TLS, some 0.5 MB |
+| Android may delay it | while the phone lies still (Doze) unless Score is taken off the battery list; a maker's own battery saver may end it | by hours in Doze; once a day when the app isn't used for days ("restricted") |
+
+Why `specialUse`: `dataSync` ends after six hours a day and may not start after a restart, `shortService` ends after three minutes, `remoteMessaging` is for texts between one's devices. Google Play would review it; the app isn't there.
+
+- **After a restart or an update** a receiver starts it again. What still waits is shown again without a sound.
+- **Another network, or the end of Doze:** Android says so, and the connection is made anew at once. A check every 15 minutes (an alarm that Doze allows, though rarer) does it when nothing was heard for eight and a half minutes.
+- **Android ended the service:** it starts again by itself where Android allows it; else the job looks, and tries to start it.
+- **"Battery optimised":** the sheet says that something may come late and opens the phone's own list. The app doesn't ask for the right to change it.
+
+**Nothing twice, nothing for ever.** `Ledger` keeps, sealed, which ids were told and up to which number of Score's log; never a word. It is written before something is shown, and what is over is taken down before that is written. `standing` says what still waits, so an answer given anywhere takes the notification
+away. What waited before the first connection is in the bell and doesn't ring.
+
+**What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. The words are put in when the phone is unlocked and taken out when its screen goes dark; "Now and then" can't hear that, so it never shows them. One sound for what comes within five seconds, none in quiet hours or while
+the person looks at Score. Each kind has a channel, so the phone's settings can silence it too.
 
 ## A message on its way (`talk/Outbox.kt`, `talk/Sending.kt`)
 
@@ -103,9 +137,7 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 
 ## Seams for the next parts
 
-- **A3 The bell:** questions are answered (`ui/Asking.kt`); approvals only show, and say "Answer it in Score on the web". Their answers go through `ApprovalKey.sign`, which exists and asks for the finger; the digest of the card is still to be written, with the vectors of
-  `apps/server/test/fixtures/phone/proofs.json`: one for a plain card, one for a card with calls and its ticks (`ui/NeedsSheet.kt` draws these already). `kind: "told"` is a notice that an agent wrote to the person.
-- **A4 Tasks:** replace `TasksPlace`. When a task starts is read and said (`core/api/Start.kt`); a new task sends `when`.
+- **A4 Tasks:** its buttons join `Waits` in `ui/NeedsSheet.kt`; a Start is signed by `Phone.approve` with bytes of its own. Replace `TasksPlace`. When a task starts is read and said (`core/api/Start.kt`); a new task sends `when`.
   What a task needs, its ways on, what it gave out and what a finished one brought are shown in the web's words (decision 230); their buttons are still pressed on the web. Start has its route,
   `POST /tasks/start`, signed like an approval, with a worked example in `apps/server/test/fixtures/phone/start.json`; the app doesn't read `starting` yet.
 
@@ -114,9 +146,10 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 No "Type the address instead" (Score can't link without the code), no "New task" yet, no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
 One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result opens as a sheet with its words and files, without
 the mock-up's figures. Code is in the phone's own font.
+In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Trash 2"; each call as it is sent stands under its names. A notification has "Look and approve" for "Approve", and no words on a locked phone. New are the row "How this phone is told" and the card on Home that asks for it once.
 
 ## Tests, and what they can't show
 
 `:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
-letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, and the battery.
+letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, the battery, and all of being told: Doze, a restart, makers' battery savers.
 `apps/android/HANDS-ON.md` goes through them.

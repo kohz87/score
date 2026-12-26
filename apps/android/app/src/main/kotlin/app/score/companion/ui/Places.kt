@@ -29,11 +29,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.FilePart
 import app.score.companion.core.net.Place
+import app.score.companion.core.told.Ledger
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.detailsOf
+import app.score.companion.model.noticeIdOf
 import app.score.companion.model.notReached
 import java.time.Instant
 import java.time.LocalDateTime
@@ -45,6 +47,7 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     LaunchedEffect(nav.shown) { presses.show(nav.shown) }
+    Coming(inside, presses, nav)
     val chat = nav.chat
     Box(Modifier.fillMaxSize()) {
         UnderSheet(nav.sheet != null) {
@@ -72,11 +75,38 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     }
 }
 
+/** In by a notification: to its card, its chat or its result. One that was answered meanwhile says so. */
+@Composable
+private fun Coming(inside: Inside, presses: Presses, nav: Nav) {
+    val came = inside.cameFor ?: return
+    val waits = came.kind == Ledger.WAITS
+    LaunchedEffect(came) {
+        when {
+            waits -> nav.over(SheetKind.NEEDS)
+            came.about.what == "chat" -> nav.chat(ChatKey(came.about.id))
+            came.about.what == "task" -> {
+                presses.outcome(came.about.id)
+                nav.over(SheetKind.RESULT)
+            }
+        }
+        // A card is there when the sheet has shown it.
+        if (!waits) presses.arrived()
+    }
+    val isOver = waits && inside.waitingAt?.isBefore(came.at) == false && inside.waiting.none { noticeIdOf(it) == came.id }
+    LaunchedEffect(came, isOver) {
+        if (isOver) {
+            presses.say("This was answered already.")
+            presses.arrived()
+        }
+    }
+}
+
 @Composable
 private fun Over(inside: Inside, presses: Presses, nav: Nav) {
     val chat = nav.chat ?: inside.mainChat
     when (nav.sheet) {
         SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
+        SheetKind.TELL -> TellSheet(inside, presses, nav::close)
         SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
         SheetKind.LOCK -> LockSheet(inside, presses, nav::close)
         SheetKind.UNLINK -> UnlinkSheet(presses, inside, nav::close)

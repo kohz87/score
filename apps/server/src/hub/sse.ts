@@ -28,6 +28,8 @@ export interface StreamWords {
   reset(this: void, reason: 'epoch' | 'future_cursor' | 'pruned', from: number): string
   /** `seq`: up to where it has everything. */
   heartbeat(this: void, seq: number): string
+  /** Said once, when the listener has everything up to `seq`. */
+  caughtUp?(this: void, seq: number): string
 }
 
 interface AnyStreamOptions {
@@ -129,6 +131,7 @@ export async function serveStream(
       }
     }
     subscriber.release(head)
+    if (words.caughtUp && !subscriber.closed) subscriber.write(words.caughtUp(subscriber.seq))
   } catch (error) {
     logError(error)
     subscriber.close()

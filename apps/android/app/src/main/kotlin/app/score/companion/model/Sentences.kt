@@ -24,9 +24,9 @@ fun linkingEnded(failure: Failure) = Ended(
         Why.CODE_OVER -> "This code is too old, or another phone used it. Make a new code in Score and scan it."
         Why.SAID_NO -> "Score said no: No was pressed there, the page was closed, or the time ran out. Make a new code there and scan it."
         Why.LOST -> "Score stopped answering while it showed the number. Is this phone still in the Wi-Fi? $AGAIN"
-        Why.NO_FINGER -> "You closed the question for your fingerprint or face. Linking needs it once. Make a new code in Score and scan it."
+        Why.NO_FINGER -> "You closed the question for your fingerprint, face or PIN. Linking needs it once. Make a new code in Score and scan it."
         Why.FINGER_LOCKED -> "The fingerprint reader is locked after too many tries. Lock the phone and unlock it with your PIN. $AGAIN"
-        Why.FINGER_KEY -> "This phone couldn’t use its fingerprint or face for the approval key. Restart the phone. $AGAIN"
+        Why.FINGER_KEY -> "This phone couldn’t use its approval key. Restart the phone. $AGAIN"
         Why.NO_KEYS -> "This phone couldn’t make its keys. Restart the phone. $AGAIN"
         Why.NOT_STORED -> "This phone couldn’t store the link. Look whether its storage is full. $AGAIN"
     },

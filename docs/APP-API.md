@@ -95,7 +95,7 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
 | `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
 | `DELETE /device` | | 204, then every connection closes: the phone unlinks itself |
-| `GET /stream` | `since`, `epoch`, `notices=1` | see below |
+| `GET /stream` | `since`, `epoch`, `notices=1`, `beat` | see below |
 
 All paths stand under `/app/v1`. There is nothing else at the door.
 
@@ -133,7 +133,7 @@ To approve:
 1. Make the digest from what stands on the screen, and compare it with `digest`: hex of SHA-256 over canonical(`score approval card v1`, id, agentId,
    agentName, title, command, at, until or "", chatId or "", each of `lines`).
 2. Sign canonical(`score approve v1`, the phone's id, the approval's id, digest) with the approval key. This key is made with
-   `setUserAuthenticationRequired(true)` and `setInvalidatedByBiometricEnrollment(true)`, so each signature needs the finger.
+   `setUserAuthenticationRequired(true)` for each single use, so each signature needs the finger, the face or, from Android 11 on, the phone's PIN.
 3. `POST { "choice": "approve", "digest", "signature" }`.
 
 ### Cards with calls
@@ -180,6 +180,7 @@ because this very request came before. One that isn't started holds up no other.
 | `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home` |
 | `text` | `{ chatId, messageId, append }` | a piece of a reply that is being written |
 | `notice` | `AppNoticeSchema` | a notification, by the settings of this phone. The same thing has the same `id`: show it once |
+| `standing` | `AppStandingSchema` | only with `beat`: every notice of the kind `waits` that is still so |
 | `reset` | `{ seq }` | too much has happened: read everything again |
 
 - `id:` is the number to go on from. Keep the last one, together with `epoch`, and come back with `?since=<id>&epoch=<epoch>`. An `id:` may stand without
@@ -187,6 +188,11 @@ because this very request came before. One that isn't started holds up no other.
 - Nothing is missing and nothing comes twice when the phone does that, however it was cut off.
 - `notices=1` sends notices only, for a phone in the pocket. What was answered meanwhile isn't told any more.
 - A sign of life comes every 25 seconds. After 60 seconds of silence, connect again.
+- `beat=<25 to 600>`, only with `notices=1`: a sign of life only every so many seconds, so that the phone can sleep. Then `standing` `{ items: [{ id, about }], quiet }` comes once the
+  phone has everything up to its `id:`, and again when the list changes, on an event or with the next sign of life. A notification of the kind `waits` that isn't in it is over, wherever it was answered: take it down. After a `reset`, or
+  a new `epoch`, it is also the only way to know what was missed: show what the phone doesn't know by the title "Something waits in Score".
+- `about.what` is `approval`, `question`, `task`, `chat`, or `other` for a pause, code or a workflow: these are answered on the web.
+- `answers` of a notice: a question's options, when there are at most three short ones, one is chosen and no details are hidden. Any of them may be sent to `POST /waiting/questions/:questionId` as it is.
 - `kind` of a notice: `waits`, `done`, `message`, or `told`: an agent wrote to the person because they asked for it (decision 231). `told` comes whatever `messages` says.
 - `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title names no chat then ("Builder wrote something").
 

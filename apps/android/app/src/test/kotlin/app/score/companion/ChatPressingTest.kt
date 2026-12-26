@@ -139,11 +139,12 @@ class ChatPressingTest {
     }
 
     @Test
-    fun `an approval is shown and says where to answer, and offers no answer`() {
-        show(MadeUp.inside.copy(waiting = MadeUp.inside.waiting.take(1)))
+    fun `an approval whose answer is on its way takes no second press`() {
+        show(MadeUp.inside.copy(waiting = MadeUp.inside.waiting.take(1), answering = setOf("a")))
         go { over(SheetKind.NEEDS) }
-        compose.onNodeWithText("Answer it in Score on the web.", substring = true).assertExists()
-        for (word in listOf("Approve", "Refuse", "Allow", "Yes")) compose.onNodeWithText(word).assertDoesNotExist()
+        compose.onNodeWithText("Sending your answer…").assertExists()
+        for (word in listOf("Approve", "Refuse")) compose.onNodeWithText(word).performClick()
+        assertEquals(emptyList<String>(), pressed.byFinger)
     }
 
     @Test

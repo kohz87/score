@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -99,16 +100,16 @@ enum class ButtonLook { PLAIN, INK, YOU }
 
 /** `.b`, `.b.p`, `.b.a` */
 @Composable
-fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null) {
+fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null, isOn: Boolean = true) {
     val (ground, words) = when (look) {
         ButtonLook.PLAIN -> Color.Transparent to colors.ink
         ButtonLook.INK -> colors.ink to colors.ground
         ButtonLook.YOU -> colors.you to colors.onYou
     }
-    val shape = RoundedCornerShape(23.dp)
+    val shape = RoundedCornerShape(24.dp)
     Box(
-        modifier.clip(shape).background(ground).border(BorderStroke(1.dp, if (look == ButtonLook.PLAIN) colors.line else ground), shape)
-            .clickable(role = Role.Button, onClick = onClick).heightIn(min = 46.dp).padding(horizontal = 18.dp, vertical = 8.dp),
+        modifier.alpha(if (isOn) 1f else .45f).clip(shape).background(ground).border(BorderStroke(1.dp, if (look == ButtonLook.PLAIN) colors.line else ground), shape)
+            .clickable(isOn, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 8.dp),
         Alignment.Center,
     ) { Text(text, color = ink ?: words, style = Type.strong, textAlign = TextAlign.Center) }
 }
@@ -143,14 +144,14 @@ fun Bell(waiting: Int, onClick: () -> Unit) {
         1 -> "What needs you: 1 thing"
         else -> "What needs you: $waiting things"
     }
-    Box(Modifier.size(44.dp)) {
-        Box(Modifier.size(44.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = says }, Alignment.Center) {
+    Box(Modifier.size(48.dp)) {
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = says }, Alignment.Center) {
             SignIcon(Sign.BELL, null, 24.dp)
         }
         if (waiting > 0) Text(
             if (waiting > 99) "99+" else "$waiting",
             // Grows up and to the side, away from the bell, with larger letters.
-            Modifier.align(Alignment.BottomStart).offset(23.dp, (-22).dp).defaultMinSize(minWidth = 19.dp).clip(RoundedCornerShape(10.dp)).background(colors.you)
+            Modifier.align(Alignment.BottomStart).offset(25.dp, (-24).dp).defaultMinSize(minWidth = 19.dp).clip(RoundedCornerShape(10.dp)).background(colors.you)
                 .padding(horizontal = 5.dp).clearAndSetSemantics { },
             color = colors.onYou, style = Type.badge, textAlign = TextAlign.Center,
         )

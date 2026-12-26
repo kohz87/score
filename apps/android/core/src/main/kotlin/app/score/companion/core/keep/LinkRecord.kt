@@ -5,7 +5,10 @@ import app.score.companion.core.net.Address
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** All that the phone keeps: where its Score is, by which key it knows it, and two wishes. No name, chat, task or secret. */
+/** How this phone is told of something while nobody looks at the app. */
+enum class Way { AT_ONCE, NOW_AND_THEN, NOT }
+
+/** All that the phone keeps: where its Score is, by which key it knows it, and three wishes. No name, chat, task or secret. */
 data class LinkRecord(
     /** base64url of the SHA-256 of Score's public key. */
     val scoreKey: String,
@@ -14,6 +17,8 @@ data class LinkRecord(
     /** Kept here as well as in Score, for it counts before Score has answered. */
     val hideDetails: Boolean = true,
     val lockAfterMinutes: Int = 5,
+    /** Null: the person wasn't asked yet, and nothing runs. */
+    val way: Way? = null,
 ) {
     init {
         require(Base64Url.read(scoreKey, 32) != null) { "key" }
@@ -23,7 +28,7 @@ data class LinkRecord(
 
     fun toBytes(): ByteArray = json.encodeToString(
         Stored.serializer(),
-        Stored(1, scoreKey, home.map(Address::toString), outside?.toString(), hideDetails, lockAfterMinutes),
+        Stored(1, scoreKey, home.map(Address::toString), outside?.toString(), hideDetails, lockAfterMinutes, way),
     ).encodeToByteArray()
 
     companion object {
@@ -36,7 +41,7 @@ data class LinkRecord(
             val stored = json.decodeFromString<Stored>(bytes.decodeToString(throwOnInvalidSequence = true))
             val address = { text: String -> requireNotNull(Address.read(text)) }
             require(stored.v == 1)
-            LinkRecord(stored.scoreKey, stored.home.map(address), stored.outside?.let(address), stored.hideDetails, stored.lockAfterMinutes)
+            LinkRecord(stored.scoreKey, stored.home.map(address), stored.outside?.let(address), stored.hideDetails, stored.lockAfterMinutes, stored.way)
         } catch (_: IllegalArgumentException) {
             null
         } catch (_: CharacterCodingException) {
@@ -47,6 +52,6 @@ data class LinkRecord(
     @Serializable
     private class Stored(
         val v: Int, val scoreKey: String, val home: List<String>, val outside: String?,
-        val hideDetails: Boolean, val lockAfterMinutes: Int,
+        val hideDetails: Boolean, val lockAfterMinutes: Int, val way: Way? = null,
     )
 }

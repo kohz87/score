@@ -1,12 +1,16 @@
 package app.score.companion.model
 
+import app.score.companion.core.answer.Review
 import app.score.companion.core.api.Agent
+import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.Home
+import app.score.companion.core.api.Question
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.WaitingItem
+import app.score.companion.core.keep.Way
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
 import app.score.companion.core.net.Told
@@ -76,6 +80,13 @@ sealed interface Outcome {
     data class Not(override val taskId: String, val sentence: String) : Outcome
 }
 
+/** The name that the notification of this has (`apps/server/src/phone/api/standing.ts`). */
+fun noticeIdOf(item: WaitingItem): String = when (item) {
+    is Approval -> "approval:${item.id}"
+    is Question -> "question:${item.id}"
+    else -> item.id
+}
+
 /** All that was read, in memory only. Null: not read yet. */
 data class Inside(
     val connection: Connection = Connection.Connecting,
@@ -90,6 +101,11 @@ data class Inside(
     val chats: List<Chat>? = null,
     val tasks: List<Task>? = null,
     val waiting: List<WaitingItem> = emptyList(),
+    /** When that was read, and up to which number of Score's log it holds. */
+    val waitingAt: Instant? = null,
+    val waitingSeq: Long = 0,
+    /** How far each approval was read, and what is ticked in it. */
+    val reviews: Map<String, Review> = emptyMap(),
     val device: Device? = null,
     /** Written on this phone, and waiting until Score has it. */
     val letters: List<Letter> = emptyList(),
@@ -100,17 +116,24 @@ data class Inside(
     val cantReadLetters: Boolean = false,
     /** Score has these, by the id it gave them; the chat doesn't show them yet. */
     val sent: Map<String, Letter> = emptyMap(),
-    /** Questions whose answer is on its way. */
+    /** Questions and approvals whose answer is on its way. */
     val answering: Set<String> = emptySet(),
     /** Agents that are being added to a room, by their message. */
     val adding: Set<Pair<String, String>> = emptySet(),
     val outcome: Outcome? = null,
     val lockAfterMinutes: Int = 5,
+    /** How the person wants to be told; null: not asked yet. */
+    val way: Way? = null,
+    val tell: TellState = TellState(),
+    /** The notification they came in by, until its card stands there. */
+    val cameFor: CameFor? = null,
     /** False: this phone has no screen lock, so the app can't ask for one. */
     val canLock: Boolean = true,
     /** A short sentence at the bottom, for a moment. */
     val notice: String? = null,
 ) {
+    fun approval(id: String): Approval? = waiting.firstOrNull { it.id == id } as? Approval
+
     /** The conversation with the main agent. */
     val mainChat: ChatKey? get() = home?.main?.let { ChatKey(it.chatId, it.topicId) }
 

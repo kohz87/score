@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
+import app.score.companion.core.answer.digestOf
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
@@ -23,6 +24,7 @@ import app.score.companion.core.api.Task
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.api.TextPart
 import app.score.companion.core.keep.Sealer
+import app.score.companion.core.keep.Way
 import app.score.companion.core.net.Place
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
@@ -77,6 +79,10 @@ object MadeUp {
     )
     val letter = Letter("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a78", "r1", "Then send it to me when it is ready.", 1_798_224_000_000)
 
+    /** With the digest that Score would send. */
+    fun signed(card: Approval, onlyInScore: String? = null) = card.run { Approval(id, agentId, agentName, title, command, lines, chatId, list, at, until, digestOf(this), onlyInScore) }
+    val push = signed(Approval("a", "builder", "builder", "Push the release branch?", "git push origin release", listOf("Asked in Release 2.4", "It sends something to another computer."), "r1", at = AT, until = "2026-12-25T19:10:00Z"))
+
     val settings = PhoneSettings(waits = true, done = true, messages = false, hideDetails = true, quiet = PhoneSettings.Quiet(true, "22:00", "07:00", "UTC"))
     val inside = Inside(
         connection = Connection.Here(Place.HOME),
@@ -105,25 +111,27 @@ object MadeUp {
             task("Slow search", "done", "reviewer", null),
         ),
         waiting = listOf(
-            Approval("a", "builder", "builder", "Push the release branch?", "git push origin release", listOf("Asked in Release 2.4", "It sends something to another computer."), "r1"),
+            push,
             Question("q", "designer", "Which photo do you like?", "r2", listOf("The mountain", "The harbour", "Neither, look for others")),
         ),
+        way = Way.AT_ONCE,
         device = Device("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "My phone", AT, true, settings),
     )
     private fun mail(n: Int, what: String, who: String, open: Boolean = true) =
         Calls.Call(n, open, listOf(Calls.Name(what, who, "2026-12-2$n")), shown = "{\"threadId\":\"$n\"}", said = "Gmail wants to move this conversation to the trash:\n\n\"$what\" from $who")
     /** A question of a connector's server about several mails, as Score sends it. */
-    val mails = Approval(
+    val mails = signed(Approval(
         "l", "lead", "lead", "Move 3 conversations to the trash", "", listOf("Asked in Release 2.4"), "r1",
         Calls(
             "server", "Gmail", "trash_thread",
             listOf(mail(1, "Winter sale: 40% off lamps", "Lamp Shop <news@lamps.example>"), mail(2, "Your weekly digest", "Forum <digest@forum.example>"), mail(3, "Garden newsletter", "Garden Club <post@garden.example>", open = false)),
             Calls.Yes("Your choice", "Allow once", "approval_choice: ALLOW_ONCE"),
         ),
-    )
+        AT,
+    ))
     /** The person named somebody who isn't there. */
     val outsider = Message("21", null, AT, false, listOf(TextPart("@designer does this look right?"), OtherPart("designer isn’t in this room.", OtherPart.Add("designer", "open"))))
-    fun waits(need: Need, said: String) = OtherWaiting("needs:x", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need))
+    fun waits(need: Need, said: String) = OtherWaiting("needs:${need.kind}", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need))
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 }
 
@@ -170,6 +178,17 @@ class Pressed : Presses {
     override fun change(what: (PhoneSettings) -> PhoneSettings) { settings = what(settings); all += "change" }
     override fun lockAfter(minutes: Int) { all += "lock after $minutes" }
     override fun unlink() { all += "unlink" }
+    override fun tellBy(way: Way) { all += "tell $way" }
+    override fun lookAtRights() { all += "rights" }
+    /** By the person's eye, not by a finger. */
+    val saw = mutableListOf<Pair<String, Int>>()
+    override fun saw(approvalId: String, piece: Int) { saw += approvalId to piece }
+    override fun tick(approvalId: String, n: Int, on: Boolean) { all += "tick $approvalId $n $on" }
+    override fun approve(approvalId: String) { all += "approve $approvalId" }
+    override fun refuse(approvalId: String) { all += "refuse $approvalId" }
+    var arrivals = 0
+    override fun arrived() { arrivals += 1 }
+    override fun say(sentence: String) { all += "say $sentence" }
 }
 
 /** For tests that aren't about the seal; `core` tests that one. */

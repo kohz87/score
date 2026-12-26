@@ -26,6 +26,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
+import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.files.Pickers
@@ -52,6 +53,14 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun change(what: (PhoneSettings) -> PhoneSettings) = model.change(what)
         override fun lockAfter(minutes: Int) = model.lockAfter(minutes)
         override fun unlink() = model.unlink()
+        override fun tellBy(way: Way) = model.tellBy(way)
+        override fun lookAtRights() = model.lookAtRights()
+        override fun saw(approvalId: String, piece: Int) = model.deciding?.saw(approvalId, piece) ?: Unit
+        override fun tick(approvalId: String, n: Int, on: Boolean) = model.deciding?.tick(approvalId, n, on) ?: Unit
+        override fun approve(approvalId: String) = model.deciding?.approve(approvalId) ?: Unit
+        override fun refuse(approvalId: String) = model.deciding?.refuse(approvalId) ?: Unit
+        override fun arrived() = model.arrived()
+        override fun say(sentence: String) = model.say(sentence)
         override fun show(what: Shown) = model.show(what)
         override fun draft(key: ChatKey) = model.writing.boxes.draft(key)
         override fun send(key: ChatKey, isHome: Boolean) = model.send(key, isHome)
@@ -66,7 +75,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun stop(chatId: String, messageId: String) = model.talking?.stop(chatId, messageId) ?: Unit
         override fun add(chatId: String, messageId: String, agentId: String) = model.talking?.add(chatId, messageId, agentId) ?: Unit
         override fun answer(question: Question, chosen: List<String>) = model.talking?.answer(question, chosen) ?: Unit
-        override fun outcome(taskId: String?) = model.talking?.outcome(taskId) ?: Unit
+        override fun outcome(taskId: String?) = model.outcome(taskId)
         override fun reply(questionId: String) = model.writing.boxes.reply(questionId)
         override fun hold(file: FileAt) = model.files.hold(file)
         override fun release(file: FileAt) = model.files.release(file)

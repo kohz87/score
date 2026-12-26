@@ -1,17 +1,20 @@
 package app.score.companion.core.api
 
+import app.score.companion.core.Base64Url
+import app.score.companion.core.answer.Yes
 import app.score.companion.core.net.Ask
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.Mark
 import app.score.companion.core.net.Outgoing
 import app.score.companion.core.net.Told
+import app.score.companion.core.talk.POCKET_BEAT_SECONDS
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The part of docs/APP-API.md that the app uses. Later parts add their routes here: approvals and notices (A3), tasks (A4). Files have a
+ * The part of docs/APP-API.md that the app uses. Later parts add their routes here: tasks (A4). Files have a
  * door of their own, so that a large one holds up nothing else.
  */
 class ScoreApi(private val door: Door, private val files: Door = door) {
@@ -48,10 +51,27 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
     suspend fun read(chatId: String, messageId: String): Told<Unit> = post("/chats/${segment(chatId)}/read", jsonOf("messageId" to JsonPrimitive(messageId)))
 
     /** One text, or a list when several could be chosen. */
-    suspend fun answer(question: Question, chosen: List<String>): Told<Unit> {
-        val answer = if (question.many) JsonArray(chosen.map(::JsonPrimitive)) else JsonPrimitive(chosen.single())
-        return post("/waiting/questions/${segment(question.id)}", jsonOf("answer" to answer))
-    }
+    suspend fun answer(question: Question, chosen: List<String>): Told<Unit> =
+        answer(question.id, if (question.many) JsonArray(chosen.map(::JsonPrimitive)) else JsonPrimitive(chosen.single()))
+
+    /** One that Score offered with its notification. */
+    suspend fun answer(questionId: String, chosen: String): Told<Unit> = answer(questionId, JsonPrimitive(chosen))
+
+    private suspend fun answer(questionId: String, answer: JsonElement): Told<Unit> = post("/waiting/questions/${segment(questionId)}", jsonOf("answer" to answer))
+
+    /** With the signature of the key that needs the finger or the PIN. */
+    suspend fun approve(yes: Yes, signature: ByteArray): Told<Unit> = post(
+        "/waiting/approvals/${segment(yes.approvalId)}",
+        JsonObject(buildMap {
+            put("choice", JsonPrimitive("approve"))
+            put("digest", JsonPrimitive(yes.digest))
+            put("signature", JsonPrimitive(Base64Url.of(signature)))
+            yes.ticked?.let { put("ticked", JsonArray(it.map(::JsonPrimitive))) }
+        }).toString(),
+    )
+
+    /** Lets nothing happen, so it needs no finger. */
+    suspend fun refuse(approvalId: String): Told<Unit> = post("/waiting/approvals/${segment(approvalId)}", jsonOf("choice" to JsonPrimitive("refuse")))
 
     suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
     fun uploading(name: String, type: String?, file: Outgoing) =
@@ -76,7 +96,11 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
         private const val ROOT = "/app/v1"
 
         /** What has changed since `from`, and then what changes. Without it: from now on. */
-        fun stream(from: Mark?) = Ask("GET", "$ROOT/stream", query = from?.let { "since=${it.seq}&epoch=${segment(it.epoch)}" })
+        fun stream(from: Mark?, inPocket: Boolean = false) = Ask(
+            "GET", "$ROOT/stream",
+            query = listOfNotNull(from?.let { "since=${it.seq}&epoch=${segment(it.epoch)}" }, "notices=1&beat=$POCKET_BEAT_SECONDS".takeIf { inPocket })
+                .ifEmpty { null }?.joinToString("&"),
+        )
         private fun jsonOf(vararg fields: Pair<String, JsonElement>) = JsonObject(mapOf(*fields)).toString()
 
         /** An id is anything up to 256 signs; none of them may become a path of its own. */

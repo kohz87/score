@@ -35,6 +35,8 @@ interface LiveOwner {
     /** Settings that were read, unless some were changed meanwhile. */
     suspend fun settingsRead(settings: PhoneSettings, isWhole: Boolean)
     val changes: Int
+    /** What waits was read: whatever isn't in it is over. */
+    suspend fun waitingRead(inside: Inside)
     /** Score answers again. */
     fun reached()
 }
@@ -172,7 +174,10 @@ class Live(
         stale -= part
         readLast[part] = time.markNow()
         return when (val told = reading.one(part)) {
-            is Told.Good -> null.also { state.update(told.value) }
+            is Told.Good -> null.also {
+                state.update(told.value)
+                if (part == Part.WAITING) owner.waitingRead(state.value)
+            }
             is Told.Trouble -> told.also { stale += part }
         }
     }
@@ -279,6 +284,8 @@ class Live(
                 "agent" -> stale += setOf(Part.AGENTS, Part.HOME)
                 "home" -> stale += Part.HOME
             }
+            // The bell is read anew when something waits; notifications come over a connection of their own (`told/`).
+            is News.Told, is News.Stands -> Unit
         }
         wake.trySend(Unit)
     }

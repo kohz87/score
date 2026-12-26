@@ -17,6 +17,9 @@ import app.score.companion.model.AppModel
 import app.score.companion.model.Stage
 import app.score.companion.ui.ScoreScreen
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
 /** The one screen, and the only part of the app that others can start. It reads nothing from the intent that started it. */
@@ -24,6 +27,7 @@ class MainActivity : ComponentActivity() {
     private val companion get() = application as CompanionApp
     private val model by viewModels<AppModel> { viewModelFactory { initializer { AppModel(companion.phone) } } }
     private var unlocking: Job? = null
+    private var isSeen = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +38,14 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { model.hidesDetails.collect(::hideFromRecents) }
         // The question comes by itself, once each time the app is locked; after a no the person presses.
         lifecycleScope.launch { model.stage.collect { if (it == Stage.Locked) unlock() } }
+        // While the system asked, going away didn't count: whoever isn't back a moment later has left.
+        lifecycleScope.launch {
+            companion.isAsking.drop(1).collectLatest {
+                if (it) return@collectLatest
+                delay(BACK_MS)
+                if (!isSeen) model.leftScreen()
+            }
+        }
         stayOnBack()
         val pickers = Pickers(this, model)
         setContent { ScoreScreen(model, pickers, onUnlock = ::unlock) }
@@ -42,12 +54,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         companion.front = this
+        isSeen = true
         model.cameToScreen()
     }
 
     override fun onStop() {
         // Made anew by Android while the person goes on looking: they haven't left.
-        if (!isChangingConfigurations) model.leftScreen()
+        isSeen = false
+        if (!isChangingConfigurations && !companion.isAsking.value) model.leftScreen()
         super.onStop()
     }
 
@@ -78,4 +92,6 @@ class MainActivity : ComponentActivity() {
         else if (isHidden) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
+
+    private companion object { const val BACK_MS = 1_000L }
 }

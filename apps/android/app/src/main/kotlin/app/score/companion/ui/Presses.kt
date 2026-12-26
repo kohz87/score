@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
+import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.model.ChatKey
@@ -22,6 +23,20 @@ interface Presses : ChatPresses {
     fun change(what: (PhoneSettings) -> PhoneSettings)
     fun lockAfter(minutes: Int)
     fun unlink()
+    fun tellBy(way: Way)
+
+    /** They come back from a question or a page of Android. */
+    fun lookAtRights()
+
+    /** The end of this piece of an approval stood on the screen. */
+    fun saw(approvalId: String, piece: Int)
+    fun tick(approvalId: String, n: Int, on: Boolean)
+    fun approve(approvalId: String)
+    fun refuse(approvalId: String)
+
+    /** What a notification was about stands there now, or it is over. */
+    fun arrived()
+    fun say(sentence: String)
 
     /** What stands on the screen now, so that this is kept up to date. */
     fun show(what: Shown)

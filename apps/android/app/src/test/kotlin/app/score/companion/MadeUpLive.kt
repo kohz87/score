@@ -9,7 +9,9 @@ import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.SealedFile
 import app.score.companion.core.keep.Sealer
 import app.score.companion.core.keep.Vault
+import app.score.companion.core.keep.Way
 import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Address
 import app.score.companion.core.net.Ask
 import app.score.companion.core.net.Attempt
@@ -19,17 +21,23 @@ import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Road
 import app.score.companion.core.net.Why
 import app.score.companion.core.talk.Outbox
+import app.score.companion.core.told.Ledger
+import app.score.companion.core.told.Step
 import app.score.companion.model.AppModel
+import app.score.companion.model.CameFor
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Doors
 import app.score.companion.model.Phone
 import app.score.companion.model.Reading
+import app.score.companion.model.TellState
+import app.score.companion.model.Telling
 import java.io.File
 import java.security.GeneralSecurityException
 import java.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -77,7 +85,27 @@ abstract class MadeUpLive {
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity(): PhoneIdentity = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = identity() to null
+        /** What was signed, and what the person says to the question. */
+        val signed = mutableListOf<Pair<String, ByteArray>>()
+        var asks: suspend () -> Signed? = { null }
+        override suspend fun approve(title: String, bytes: ByteArray): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes }
+        override val telling = MadeUpTelling()
         override fun forget() { record = null }
+    }
+
+    /** Keeps a ledger in memory, and what the model wished. */
+    protected class MadeUpTelling : Telling {
+        override val state = MutableStateFlow(TellState())
+        override val cameFor = MutableStateFlow<CameFor?>(null)
+        override fun arrived() { cameFor.value = null }
+        override var isLooking = false
+        var ledger = Ledger()
+        val ways = mutableListOf<Way?>()
+        val down = mutableListOf<String>()
+        override fun follow(way: Way?) { ways += way }
+        override fun look() = Unit
+        override suspend fun step(go: (Ledger) -> Step) { go(ledger).let { ledger = it.ledger; down += it.over } }
+        override suspend fun forget() { ledger = Ledger() }
     }
 
     protected var phone = MadeUpPhone()
@@ -89,6 +117,8 @@ abstract class MadeUpLive {
     protected var words = "First."
     protected var isWriting = false
     protected var unread = 0
+    protected val question = """{"kind":"question","id":"q","agentId":"lead","question":"Which?","chatId":"c","options":["A","B"],"many":false}"""
+    protected var waits = listOf(question)
     protected var hasStream = true
     protected var isThere = true
     protected var seq = 7L
@@ -105,7 +135,7 @@ abstract class MadeUpLive {
         "/device" -> ok("""{"id":"$id","name":"x","linkedAt":"$at","approves":true,"settings":$settings}""")
         "/home" -> ok("""{"main":{"agentId":"lead","chatId":"c","topicId":"t"},"waiting":1,"working":0}""")
         "/chats" -> ok("""{"items":[{"id":"c","kind":"agent","name":"lead","agentId":"lead","members":[],"unread":$unread,"working":[],"archived":false},{"id":"r","kind":"room","name":"Room","agentId":null,"members":["lead"],"unread":0,"working":[],"archived":false}],"asOfSeq":$seq}""")
-        "/waiting" -> ok("""{"items":[{"kind":"question","id":"q","agentId":"lead","question":"Which?","chatId":"c","options":["A","B"],"many":false}]}""")
+        "/waiting" -> ok("""{"items":[${waits.joinToString(",")}],"asOfSeq":$seq}""")
         else -> when {
             ask.method == "POST" && path.endsWith("/messages") -> { sent += ask.json!!; ok("""{"id":"new${sent.size}","again":false}""") }
             ask.method == "POST" && (path.endsWith("/stop") || path.endsWith("/add") || path.endsWith("/read") || path.contains("/questions/")) -> Attempt.Answer(204, false, "")

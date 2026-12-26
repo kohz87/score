@@ -78,6 +78,9 @@ whole computer, brings removed phones back: remove them again. Whoever unlocks t
 see whether a key really is in the phone's secure hardware and really asks for the finger: the app promises it. Android's key attestation could prove it later; there is no field for it yet.
 The owner's network and Android itself are trusted as far as they are for the browser.
 
+**What waits, told to the pocket.** With `beat` a phone holds its stream with a sign of life only every four minutes; Score hangs up after two beats without one that arrives, and a removed phone's stream ends at once as before. `standing` names ids and kinds, never words. A question's
+ready answers go out only when its words do. Shown by `standing.test.ts`.
+
 ## On this computer
 
 Score's key is sealed as its other secrets are, known to the redactor, and goes into `node:tls` only. Another program running as the same user could read both, as it could everything of Score. If the

@@ -132,8 +132,8 @@ fun UnderSheet(isUnder: Boolean, content: @Composable () -> Unit) =
     Box(if (isUnder) Modifier.clearAndSetSemantics { } else Modifier) { content() }
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
+fun Sheet(title: String, onClose: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
+    Column(Modifier.verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
         SheetTitle(title)
         content()
     }

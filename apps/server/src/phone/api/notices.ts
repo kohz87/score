@@ -32,7 +32,16 @@ type Found = Pick<AppNotice, 'id' | 'kind' | 'title' | 'about'> & {
   text: string
   /** The title when the person hides details; without one the title tells none. */
   plain?: string
+  answers?: string[]
 }
+/** As many and as long as a notification has room for. */
+const readyOf = (options: readonly string[], many: boolean): { answers?: string[] } =>
+  many ||
+  options.length === 0 ||
+  options.length > 3 ||
+  options.some((one) => one.length > 40 || /\s{2}|[\p{C}\p{Zl}\p{Zp}]/u.test(one))
+    ? {}
+    : { answers: [...options] }
 
 function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | null {
   switch (event.type) {
@@ -47,11 +56,12 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       }
     }
     case 'question.requested': {
-      const { id, question, agentId } = event.data
+      const { id, question, agentId, options, multiSelect } = event.data
       if (readQuestionRow(sqlite, id)?.status !== 'pending') return null
       return {
         ...{ id: `question:${id}`, kind: 'waits', about: { what: 'question', id } },
         ...{ title: `${nameOf(sqlite, agentId)} asks you something`, text: question },
+        ...readyOf(options, multiSelect),
       }
     }
     case 'task.upserted': {
@@ -116,11 +126,12 @@ export function noticeOf(
   const settings = one && settingsNow()
   const wanted = one && WANTED[one.kind]
   if (!one || !settings || (wanted && !settings[wanted])) return null
-  const { plain = one.title, ...told } = one
+  const { plain = one.title, answers, ...told } = one
   return AppNoticeSchema.parse({
     ...told,
     title: settings.hideDetails ? plain : one.title,
     text: settings.hideDetails ? null : short(one.text),
     ...{ quiet: isQuiet(settings, now), at: event.ts },
+    ...(answers && !settings.hideDetails ? { answers } : {}),
   })
 }

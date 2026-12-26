@@ -97,6 +97,7 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
         PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 18.dp),
     ) {
         item("connection") { Column { ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) } } }
+        if (home != null && inside.way == null) item("tell") { TellCard(presses) { nav.over(SheetKind.TELL) } }
         if (home == null) return@LazyColumn
         item("day") { Day(inside, home, nav, now) }
         if (key == null) return@LazyColumn item("none") { Empty("Score has no main agent yet. Choose one there, on Home.") }

@@ -27,7 +27,7 @@ import { needIdOf, tasksThatWait, taskView, whatOf } from './task-view.ts'
 
 const MOST = 100
 const NOT_TICKED = 'Tick what may be done, or refuse the whole list.'
-type WaitingDeps = Pick<
+export type WaitingDeps = Pick<
   AppApiDeps,
   'clock' | 'disabled' | 'answeredOnPhone' | 'callsOnPhone' | 'showsAll'
 >

@@ -36,7 +36,7 @@ import app.score.companion.model.Inside
 
 /** `.ck` */
 @Composable
-private fun Tick(isOn: Boolean) = Box(
+fun Tick(isOn: Boolean) = Box(
     Modifier.size(24.dp).clip(RoundedCornerShape(7.dp)).background(if (isOn) colors.violet else Color.Transparent)
         .border(2.dp, if (isOn) colors.violet else colors.muted, RoundedCornerShape(7.dp)),
     Alignment.Center,

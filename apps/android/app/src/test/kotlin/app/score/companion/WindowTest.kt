@@ -9,6 +9,7 @@ import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.SealedFile
 import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.link.Signed
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
@@ -109,6 +110,7 @@ class WindowTest {
             override fun keep(record: LinkRecord) = Unit
             override fun identity(): PhoneIdentity? = null
             override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = error("Not here")
+            override suspend fun approve(title: String, bytes: ByteArray): Signed = error("Not here")
             override fun forget() = Unit
         }
         assertTrue(AppModel(slow).hidesDetails.value)
