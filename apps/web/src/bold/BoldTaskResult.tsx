@@ -71,35 +71,37 @@ export function TaskResult({
           Open its chat
         </Link>
       )}
-      <form
-        className="bold-tb-comment-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (text.trim()) void change.run(text)
-        }}
-      >
-        <label htmlFor={id}>Ask for a change: its agent goes on where it stopped</label>
-        <textarea
-          id={id}
-          className="bold-tb-field"
-          rows={2}
-          maxLength={2000}
-          value={text}
-          disabled={still}
-          onChange={(event) => setText(event.target.value)}
-        />
-        <span className="bold-tb-actions">
-          <button type="submit" className="btn sm" disabled={still || !text.trim()}>
-            {change.busy ? 'Sending…' : 'Ask for a change'}
-          </button>
-        </span>
-        {change.sent && <span role="status">Sent. It goes on when its agent is free.</span>}
-        {change.error && (
-          <span className="bold-request-error" role="alert">
-            {change.error}
+      {!task.readFirst && (
+        <form
+          className="bold-tb-comment-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (text.trim()) void change.run(text)
+          }}
+        >
+          <label htmlFor={id}>Ask for a change: its agent goes on where it stopped</label>
+          <textarea
+            id={id}
+            className="bold-tb-field"
+            rows={2}
+            maxLength={2000}
+            value={text}
+            disabled={still}
+            onChange={(event) => setText(event.target.value)}
+          />
+          <span className="bold-tb-actions">
+            <button type="submit" className="btn sm" disabled={still || !text.trim()}>
+              {change.busy ? 'Sending…' : 'Ask for a change'}
+            </button>
           </span>
-        )}
-      </form>
+          {change.sent && <span role="status">Sent. It goes on when its agent is free.</span>}
+          {change.error && (
+            <span className="bold-request-error" role="alert">
+              {change.error}
+            </span>
+          )}
+        </form>
+      )}
     </section>
   )
 }

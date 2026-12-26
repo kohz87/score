@@ -88,12 +88,8 @@ fun TabBar(now: Tab, onTab: (Tab) -> Unit) = Column(Modifier.background(colors.p
 @Composable
 fun TopBar(
     title: String, waiting: Int, onBell: () -> Unit, agent: Agent? = null, under: String? = null, onBack: (() -> Unit)? = null, onTitle: (() -> Unit)? = null,
-) = Row(
-    Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
-        // The number at the bell grows upwards with the letters, and has to stay clear of the edge.
-        .heightIn(min = 64.dp).padding(start = if (onBack == null) 16.dp else 8.dp, top = 10.dp + 24.dp * (LocalDensity.current.fontScale - 1).coerceIn(0f, 1f), end = 16.dp, bottom = 12.dp),
-    Arrangement.spacedBy(if (onBack == null) 12.dp else 4.dp), Alignment.CenterVertically,
-) {
+    beside: @Composable () -> Unit = { },
+) = Row(Modifier.bar(onBack != null), Arrangement.spacedBy(if (onBack == null) 12.dp else 4.dp), Alignment.CenterVertically) {
     if (onBack != null) SignButton(Sign.BACK, "Back", onBack)
     if (agent != null) Face(agent, 38.dp)
     Column(
@@ -106,8 +102,26 @@ fun TopBar(
         )
         if (under != null) Text(under, color = colors.muted, style = Type.under, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
+    beside()
     Bell(waiting, onBell)
 }
+
+@Composable
+private fun Modifier.bar(hasBack: Boolean) = fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+    // The number at the bell grows upwards with the letters, and has to stay clear of the edge.
+    .heightIn(min = 64.dp).padding(start = if (hasBack) 8.dp else 16.dp, top = 10.dp + 24.dp * (LocalDensity.current.fontScale - 1).coerceIn(0f, 1f), end = 16.dp, bottom = 12.dp)
+
+/** The bar of a page that lies over a place: the way back, what it is, and what goes with it. */
+@Composable
+fun PageBar(title: String, onBack: () -> Unit, sign: Sign = Sign.BACK, under: String? = null, beside: @Composable () -> Unit = { }) =
+    Row(Modifier.bar(hasBack = true), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+        SignButton(sign, if (sign == Sign.BACK) "Back" else "Close", onBack)
+        Column(Modifier.weight(1f)) {
+            Text(title, Modifier.semantics { heading() }, style = Type.agent, maxLines = if (under == null) 1 else 2, overflow = TextOverflow.Ellipsis)
+            if (under != null) Text(under, color = colors.muted, style = Type.under)
+        }
+        beside()
+    }
 
 /** `.bd`: what scrolls under the bar. */
 @Composable
@@ -132,8 +146,8 @@ fun UnderSheet(isUnder: Boolean, content: @Composable () -> Unit) =
     Box(if (isUnder) Modifier.clearAndSetSemantics { } else Modifier) { content() }
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
-    Column(Modifier.verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
+fun Sheet(title: String, onClose: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
+    Column(Modifier.verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
         SheetTitle(title)
         content()
     }

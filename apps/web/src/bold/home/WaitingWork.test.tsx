@@ -140,3 +140,19 @@ test('one that the person put back says so too, without a reason that isn’t tr
   act(() => emit('task.upserted', waiting({ badge, updatedAt: LATER })))
   await waitFor(() => expect(screen.queryByRole('button', { name: /^Start / })).toBeNull())
 })
+
+test('one that nobody has read shows its text at once, also after it was put back, and starts no sooner', async () => {
+  server.tasks = [waiting({ readFirst: true })]
+  const whole = server.detail
+  server.detail = null
+  openApp('/b/home')
+  const one = await card()
+  await within(one).findByText(/Couldn’t load the text/)
+  fireEvent.click(within(one).getByRole('button', { name: 'Hide the text' }))
+  expect(start(one).hasAttribute('disabled')).toBe(true)
+  server.detail = whole
+  fireEvent.click(within(one).getByRole('button', { name: 'Show the text' }))
+  await waitFor(() => expect(start(one).hasAttribute('disabled')).toBe(false))
+  fireEvent.click(start(one))
+  await waitFor(() => expect(starts()[0]?.body['seen']).toBe(READ))
+})

@@ -57,8 +57,11 @@ class Dictation(private val context: Context, private val ask: () -> Unit) {
     /** What the box held when we last wrote into it. */
     private var last = ""
 
+    fun isOnFor(into: TextFieldState) = isOn && box === into
+
     fun press(into: TextFieldState) {
-        if (isOn) return stop()
+        if (isOnFor(into)) return stop()
+        if (isOn) stop()
         box = into
         if (context.mayUseMicrophone) start() else ask()
     }

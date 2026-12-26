@@ -133,9 +133,8 @@ test('a running run with a retry says so in every place', async () => {
 })
 
 // Every read of a `needsYou` field in the web app, per file. A new one fails: a workflow run's list goes through
-// `workflowNeeds` (run-safety-entries.ts), never raw. A text check: destructuring and a renamed list are not seen.
+// `workflowNeeds` (`waits.ts` of the contract), never raw. A text check: destructuring and a renamed list are not seen.
 const READS: Record<string, [count: number, why: string]> = {
-  'bold/room/run-safety-entries.ts': [4, 'the one workflow filter, and the lead-run entries'],
   'bold/room/thread-model.ts': [1, 'recipeNeeds: the lead-run branch'],
   'bold/workflows/runs-model.ts': [1, 'lead runs, which list no retry'],
   'bold/bold-runs-model.ts': [1, 'the lead-run thread'],

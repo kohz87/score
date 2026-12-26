@@ -7,13 +7,17 @@ import {
   TASK_NEED_WORDS,
   taskNeedsPerson,
   type AppTask,
+  type TaskButton,
   type TaskDetail,
+  type TaskNeedKind,
   type TaskSummary,
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
+import { readFirst } from '../../domain/score-tasks/read-first.ts'
 import { projectedTasks } from '../../domain/tasks.ts'
 import { waitOf, type WaitingRow } from '../../domain/what-waits.ts'
 import { shownChat } from './shown-chats.ts'
+import { mayPress } from './task-moves.ts'
 
 // A task as the app shows it (decisions 230 and 232). Its place, its need and what can be done about it come from the contract, as
 // on the board and in the bell; nothing of that is decided here.
@@ -28,6 +32,14 @@ const noteOf = (task: TaskSummary): string | null => {
   return task.column === 'in_review' ? 'In review' : null
 }
 
+/** Without those that would start what has to be read first; the Start of the first two is signed. */
+function buttonsOf(sqlite: DatabaseSync, id: string, kind: TaskNeedKind): readonly TaskButton[] {
+  const buttons = NEED_BUTTONS[kind]
+  if (kind === 'start' || kind === 'late') return buttons
+  const unread = readFirst(sqlite, id)
+  return buttons.filter((action) => mayPress(unread, { action, asks: null }))
+}
+
 export const taskView = (sqlite: DatabaseSync, task: TaskSummary): AppTask => ({
   ...{ id: task.id, key: task.key, title: task.title, column: placeOf(task) },
   ...{ agentId: task.assignee, chatId: shownChat(sqlite, task.roomId), note: noteOf(task) },
@@ -37,7 +49,7 @@ export const taskView = (sqlite: DatabaseSync, task: TaskSummary): AppTask => ({
     ? {
         ...{ kind: task.need.kind, words: TASK_NEED_WORDS[task.need.kind], why: task.need.why },
         choices: task.need.choices,
-        buttons: NEED_BUTTONS[task.need.kind].map((action) => ({
+        buttons: buttonsOf(sqlite, task.id, task.need.kind).map((action) => ({
           action,
           label: needButton(task.need!.kind, action),
         })),

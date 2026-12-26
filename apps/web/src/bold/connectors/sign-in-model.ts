@@ -74,31 +74,7 @@ export const signInState = (server: McpServer) => server.signIn?.state ?? null
 export const waitsForPerson = (server: McpServer) =>
   server.signIn !== undefined && server.signIn.state !== 'signed_in'
 
-/** The sign-ins that ended by themselves, one for each however many connectors share it; the newest first. */
-export interface EndedSignIn {
-  group: string
-  /** The connector its card opens. */
-  id: string
-  names: string[]
-  since: string
-}
-export function endedSignIns(servers: readonly McpServer[]): EndedSignIn[] {
-  const ended = new Map<string, EndedSignIn>()
-  for (const { id, label, signIn } of servers) {
-    // A client that was refused waits for a person too: nobody else can give another.
-    if (signIn?.state !== 'again' && signIn?.trouble !== 'client') continue
-    const known = ended.get(signIn.group)
-    if (known) known.names.push(label)
-    else
-      ended.set(signIn.group, {
-        group: signIn.group,
-        id,
-        names: [label],
-        since: signIn.since ?? '',
-      })
-  }
-  return [...ended.values()].sort((a, b) => b.since.localeCompare(a.since))
-}
+export { endedSignIns, type EndedSignIn } from '@score/contract'
 
 /** One client for both of Google's connectors, and what is ticked now. */
 export function googleNow(servers: readonly McpServer[]) {

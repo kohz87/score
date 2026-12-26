@@ -3,7 +3,7 @@ package app.score.companion.core.api
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** The calls of a connector's tool that one card is about (docs/APP-API.md, "Cards with calls"). Part A3 makes the yes from it. */
+/** The calls of a connector's tool that one card is about (docs/APP-API.md, "Cards with calls"). */
 @Serializable
 class Calls(
     /** `score`: whether these may be done. `server`: what the connector's own server asks about them. */

@@ -21,6 +21,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -28,13 +29,17 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.FilePart
+import app.score.companion.core.api.Message
 import app.score.companion.core.net.Place
+import app.score.companion.core.told.Ledger
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
+import app.score.companion.model.Outcome
 import app.score.companion.model.detailsOf
 import app.score.companion.model.notReached
+import app.score.companion.model.noticeIdOf
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -45,38 +50,63 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     LaunchedEffect(nav.shown) { presses.show(nav.shown) }
-    val chat = nav.chat
+    Coming(inside, presses, nav)
+    val (chat, task) = nav.chat to nav.task
+    val board = remember { Board() }
     Box(Modifier.fillMaxSize()) {
         UnderSheet(nav.sheet != null) {
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f)) {
                     when {
+                        nav.isNew -> NewTaskPage(inside, presses, nav, now)
+                        task != null -> key(task) { TaskPage(task, inside, presses, nav, now) }
                         // Each chat begins at its own end.
                         chat != null -> key(chat) { ChatScreen(chat, inside, presses, nav) }
                         nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
                         nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, nav::over, nav::chat)
-                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, now, nav::over)
+                        nav.tab == Tab.TASKS -> TasksPlace(inside, presses, now, nav, board)
                         else -> YouPlace(inside, presses, nav::over)
                     }
                 }
                 // The keyboard takes its room.
-                if (chat == null) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
+                if (chat == null && task == null && !nav.isNew) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
             }
         }
-        Over(inside, presses, nav)
+        Over(inside, presses, now, nav, board)
         inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
     }
-    BackHandler(nav.canGoBack) {
-        if (nav.sheet == SheetKind.RESULT) presses.outcome(null)
-        nav.back()
+    BackHandler(nav.canGoBack, nav::back)
+}
+
+/** In by a notification: to its card, its chat or its result. One that was answered meanwhile says so. */
+@Composable
+private fun Coming(inside: Inside, presses: Presses, nav: Nav) {
+    val came = inside.cameFor ?: return
+    val waits = came.kind == Ledger.WAITS
+    LaunchedEffect(came) {
+        when {
+            waits -> nav.over(SheetKind.NEEDS)
+            came.about.what == "chat" -> nav.chat(ChatKey(came.about.id))
+            came.about.what == "task" -> nav.task(came.about.id)
+        }
+        // A card is there when the sheet has shown it.
+        if (!waits) presses.arrived()
+    }
+    val isOver = waits && inside.waitingAt?.isBefore(came.at) == false && inside.waiting.none { noticeIdOf(it) == came.id }
+    LaunchedEffect(came, isOver) {
+        if (isOver) {
+            presses.say("This was answered already.")
+            presses.arrived()
+        }
     }
 }
 
 @Composable
-private fun Over(inside: Inside, presses: Presses, nav: Nav) {
+private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav, board: Board) {
     val chat = nav.chat ?: inside.mainChat
     when (nav.sheet) {
-        SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
+        SheetKind.NEEDS -> NeedsSheet(inside, presses, now, nav)
+        SheetKind.TELL -> TellSheet(inside, presses, nav::close)
         SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
         SheetKind.LOCK -> LockSheet(inside, presses, nav::close)
         SheetKind.UNLINK -> UnlinkSheet(presses, inside, nav::close)
@@ -85,17 +115,21 @@ private fun Over(inside: Inside, presses: Presses, nav: Nav) {
         SheetKind.TO -> ToSheet(inside, nav)
         SheetKind.MEMBERS -> if (chat != null) MembersSheet(chat.chatId, inside, nav)
         SheetKind.LINK -> LinkSheet(nav.about, presses, nav::close)
-        SheetKind.RESULT -> ResultSheet(inside, presses, nav)
         SheetKind.CAMERA -> if (chat != null) TakePicture({ presses.took(chat, it); nav.close() }, nav::close)
-        SheetKind.PICTURE -> pictureAt(chat, nav.about, inside)?.let { PictureView(it, presses, nav::close) }
+        SheetKind.PICTURE -> fileAt(chat, nav, inside)?.let { PictureView(it, presses, nav::close) }
+        SheetKind.PAPER -> fileAt(chat, nav, inside)?.let { PaperView(it, presses, nav::close) }
+        SheetKind.ONLY -> OnlySheet(inside, board, nav::close)
+        SheetKind.WHO, SheetKind.GIVE, SheetKind.WHEN, SheetKind.WORDS, SheetKind.SURE -> TaskSheets(inside, presses, nav, now)
         null -> Unit
     }
 }
 
-private fun pictureAt(chat: ChatKey?, about: String, inside: Inside): FileAt? {
-    val (messageId, n) = about.split('\n').takeIf { it.size == 2 } ?: return null
-    val message = chat?.let { inside.talks[it] }?.items?.find { it.id == messageId } ?: return null
-    return message.parts.filterIsInstance<FilePart>().find { "${it.n}" == n }?.let { FileAt(chat.chatId, messageId, it.n, it.name) }
+private fun fileAt(chat: ChatKey?, nav: Nav, inside: Inside): FileAt? {
+    val (messageId, n) = nav.about.split('\n').takeIf { it.size == 2 } ?: return null
+    fun Message.file() = parts.filterIsInstance<FilePart>().find { "${it.n}" == n }
+    val task = (inside.outcome as? Outcome.There)?.task?.takeIf { it.id == nav.task }
+    if (task != null) return task.result?.takeIf { it.id == messageId }?.file()?.let { FileAt(task.chatId.orEmpty(), messageId, it, task.asksFilesByTask()) }
+    return chat?.let { inside.talks[it] }?.items?.find { it.id == messageId }?.file()?.let { FileAt(chat.chatId, messageId, it) }
 }
 
 fun clock(at: Instant): String = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault()).format(at)

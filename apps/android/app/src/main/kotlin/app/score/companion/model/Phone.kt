@@ -5,6 +5,7 @@ import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.Line
 import app.score.companion.core.net.PhoneIdentity
@@ -35,8 +36,14 @@ interface Phone {
     fun keep(record: LinkRecord)
     fun identity(): PhoneIdentity?
 
-    /** New keys, in place of any there were. The second is null on a phone without a strong fingerprint or face. */
+    /** New keys, in place of any there were. The second is null on a phone that can’t ask who holds it. */
     fun newKeys(): Pair<PhoneIdentity, ApprovalKey?>
+
+    /** Signs with the approval key, after the system has asked who holds the phone. `title`: what they say yes to. */
+    suspend fun approve(title: String, bytes: ByteArray): Signed
+
+    /** Tells the person while nobody looks at the app. */
+    val telling: Telling get() = Silent
 
     /** The link and the keys. What waits to be sent goes by `outbox.forget()`. */
     fun forget()
@@ -46,8 +53,16 @@ interface Phone {
 class Doors(val asks: Door, val stream: Door?, val files: Door)
 
 private const val STREAM_READ_MS = 60_000L
+/** Longer than the sign of life of a phone in the pocket takes to come. */
+private const val POCKET_READ_MS = 300_000L
 private const val FILE_READ_MS = 30_000L
 private const val FILE_MS = 180_000L
+
+/** The one of a phone in the pocket. */
+fun pocketDoorOf(record: LinkRecord, identity: PhoneIdentity): Door {
+    val tls = PinnedTls(checkNotNull(Base64Url.read(record.scoreKey, 32)), identity)
+    return Door(record.home, record.outside, { Line(it.address, tls, Line.Times(it.connectMs, POCKET_READ_MS, 0)) })
+}
 
 fun doorsOf(record: LinkRecord, identity: PhoneIdentity): Doors {
     val tls = PinnedTls(checkNotNull(Base64Url.read(record.scoreKey, 32)), identity)

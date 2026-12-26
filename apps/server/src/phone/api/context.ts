@@ -1,15 +1,19 @@
 import type {
   AgentSummary,
+  AppTaskAction,
   Approval,
   ApprovalChoice,
   ListAnswer,
   MessagePart,
+  TaskColumn,
   TaskCreateRequestSchema,
+  TaskPatchRequest,
 } from '@score/contract'
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
+import type { ProgramView } from '../../domain/needs-elsewhere.ts'
 import { HttpError } from '../../errors.ts'
 import type { AnswerQuestion } from '../../http/questions.ts'
 import type { postMessage, WrittenElsewhere } from '../../http/rooms/post-message.ts'
@@ -78,6 +82,8 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<Approval>
   /** Features of approvals that are switched off now. */
   disabled(this: void): readonly string[]
+  /** Of a connector that is a program on this computer. */
+  programOf: ProgramView
   answer: AnswerQuestion
   newTask(
     this: void,
@@ -85,6 +91,8 @@ export interface AppApiDeps extends ShownElsewhere {
     key: string,
     still: Still,
   ): ReturnType<typeof newTask>
+  /** Why this agent can't be given a task now; null: it can. */
+  whyNoTasks(this: void, sqlite: DatabaseSync, agentId: string): string | null
   /** What its agent is told when it starts, as the page shows it. */
   openingFor: typeof openingFor
   /** `still` is asked in the very transaction that writes. */
@@ -92,10 +100,20 @@ export interface AppApiDeps extends ShownElsewhere {
     this: void,
     asked: {
       taskId: string
-      action: 'request_changes' | 'start' | 'start_now' | 'unblock'
+      action: AppTaskAction
       text?: string
       seen?: string
+      from?: TaskColumn
     },
+    still: (sqlite: DatabaseSync) => void,
+  ): Promise<unknown>
+  /** How many files of the task's work stand in Score's pages and aren't among these. */
+  filesBeside(this: void, taskId: string, shown: readonly FileShown[]): Promise<number>
+  /** Who does it, when it starts, and whether the person looks first. */
+  editTask(
+    this: void,
+    taskId: string,
+    change: Pick<TaskPatchRequest, 'assignee' | 'when' | 'check' | 'seen'>,
     still: (sqlite: DatabaseSync) => void,
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */

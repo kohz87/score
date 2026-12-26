@@ -35,8 +35,8 @@ export function WaitingWork({
 }) {
   const ids = useId()
   const now = useMinute()
-  // What asks for a Start shows its whole text at once; what the person put back they know.
-  const [open, setOpen] = useState(task.need?.kind === 'start')
+  // What the person hasn't read shows its whole text at once, also when they put it back.
+  const [open, setOpen] = useState(task.need?.kind === 'start' || task.readFirst === true)
   // The version whose text the person last had before them.
   const [read, setRead] = useState<string | null>(null)
   const { start, busy, error } = useStartWork(task, say, () => setOpen(true))
@@ -108,7 +108,7 @@ export function WaitingWork({
             className={index === 0 ? 'btn primary' : 'btn ghost'}
             aria-label={`${label} “${title}”`}
             // Open but not read yet: nobody starts a text they can't see.
-            disabled={busy || (open && !whole)}
+            disabled={busy || (!whole && (open || (task.readFirst === true && read === null)))}
             onClick={() =>
               void start(whole?.updatedAt ?? read ?? task.updatedAt, action).then(
                 (ok) => ok && onStarted(),

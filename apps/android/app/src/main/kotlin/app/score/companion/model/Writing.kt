@@ -25,9 +25,10 @@ private val AFTER_LEAVING = 10.seconds
 /** The messages on their way: files go on one way and words on the other, so that a large file holds up nobody else. */
 class Writing(
     private val phone: Phone, private val state: MutableStateFlow<Inside>, private val scope: CoroutineScope, io: CoroutineDispatcher,
-    private val say: (String) -> Unit, private val arrived: (Letter) -> Unit,
+    private val say: (String) -> Unit, private val made: () -> Unit, private val arrived: (Letter) -> Unit,
 ) {
     val boxes = Boxes(phone, state, scope, io, say)
+    val tasks = NewTasks(phone, state, scope, say) { wake() }
     private val outbox get() = phone.outbox
     private var isOn = false
     private var reading: Reading? = null
@@ -39,9 +40,15 @@ class Writing(
                 { it: Inside -> it.copy(letters = all, onItsWay = now, held = held, cantReadLetters = cant) }
             }.collect { state.update(it) }
         }
+        scope.launch { combine(outbox.tasks, outbox.making.held) { all, held -> { it: Inside -> it.copy(kept = all, keptHeld = held) } }.collect { state.update(it) } }
     }
 
-    suspend fun open(): Boolean = outbox.open().also { if (it) boxes.fill() }
+    suspend fun open(): Boolean = outbox.open().also {
+        if (it) {
+            boxes.fill()
+            tasks.fill()
+        }
+    }
 
     /** Whether it was stored; from then on it goes by itself. */
     suspend fun send(key: ChatKey, isHome: Boolean): Boolean {
@@ -128,7 +135,15 @@ class Writing(
             arrived(letter)
         }.also { files.look() }
     }
-    private val ways = listOf(files, words)
+    /** What may not start any more is asked about first, also while Score isn't there. */
+    private val newTasks: Way = Way({ outbox.making.hasToSend }) { reading ->
+        outbox.making.send(reading.api, { isOn }) { task, sent ->
+            state.update { it.copy(made = it.made + (sent.id to task)) }
+            if (sent.notStarted) say("“${task.title.take(60)}” was made, but it couldn’t start. Look at it under Tasks.")
+            made()
+        }
+    }
+    private val ways = listOf(files, words, newTasks)
 
     private fun wake() = ways.forEach(Way::wake)
 
@@ -141,7 +156,10 @@ class Writing(
     fun leave() {
         isOn = false
         wake()
-        scope.launch { boxes.keep() }
+        scope.launch {
+            boxes.keep()
+            tasks.keep()
+        }
         val now = ways.mapNotNull(Way::job)
         scope.launch {
             delay(AFTER_LEAVING)
@@ -157,6 +175,7 @@ class Writing(
         reading = null
         for (one in ways) one.job?.run { cancel(); join() }
         boxes.forget()
+        tasks.forget()
         // What can't be deleted can't be read any more either: its key goes too.
         troubleOf { outbox.forget() }
     }

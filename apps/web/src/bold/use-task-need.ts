@@ -30,7 +30,10 @@ export function useTaskNeed(task: TaskSummary) {
     const of = JSON.stringify([button, words, to, task.updatedAt])
     if (key.current.of !== of) key.current = { of, id: newId() }
     try {
-      if (button === 'give') await patchTask(task.id, { assignee: to })
+      // Who does it changes the version too; its text is still the one that they read.
+      if (button === 'give' && seen === undefined) await patchTask(task.id, { assignee: to })
+      else if (button === 'give')
+        seen = (await patchTask(task.id, { assignee: to, seen })).updatedAt
       const action = button === 'give' ? 'unblock' : button
       await taskAction(task.id, action, words, key.current.id, task.column, seen)
       setSent({ button, at: task.updatedAt })

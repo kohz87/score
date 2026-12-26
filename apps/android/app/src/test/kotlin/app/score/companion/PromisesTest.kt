@@ -31,13 +31,14 @@ class PromisesTest {
     }
 
     @Test
-    fun `the rights are these, and only the camera and the microphone are ever asked for`() {
+    fun `the rights are these, and only the camera, the microphone and notifications are ever asked for`() {
         val rights = manifest.all("uses-permission").map { it.android("name").removePrefix("android.permission.") }.toSet()
-        val own = setOf("INTERNET", "CAMERA", "RECORD_AUDIO", "USE_BIOMETRIC", "HIDE_OVERLAY_WINDOWS")
+        val own = setOf("INTERNET", "CAMERA", "RECORD_AUDIO", "USE_BIOMETRIC", "HIDE_OVERLAY_WINDOWS") +
+            setOf("POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE", "RECEIVE_BOOT_COMPLETED", "ACCESS_NETWORK_STATE", "WAKE_LOCK")
         // The last one is the app's own name, which keeps other apps from sending to it.
         assertEquals(own, rights.filterNot { it.endsWith("DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION") }.toSet())
         val asked = sources().values.flatMap { Regex("Manifest\\.permission\\.(\\w+)").findAll(it).map { m -> m.groupValues[1] } }.toSet()
-        assertEquals(setOf("CAMERA", "RECORD_AUDIO"), asked)
+        assertEquals(setOf("CAMERA", "RECORD_AUDIO", "POST_NOTIFICATIONS"), asked)
     }
 
     /** A library's start-up would ask Google Play services for a font, and one more would let other programs call in. */
@@ -76,9 +77,13 @@ class PromisesTest {
         assertEquals(setOf("PinnedTls.kt"), where("""\bSocket\(|SSLContext|OkHttpClient\.Builder|HttpURLConnection\b.*open|URL\(|WebView|DownloadManager"""))
         assertEquals(emptySet<String>(), where("""SharedPreferences|DataStore|SQLiteDatabase|openFileOutput|externalCacheDir|getExternal|ClipboardManager|cacheDir"""))
         assertEquals(setOf("SealedFile.kt", "Vault.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
-        // It reads nothing of an intent and starts one screen of the phone only.
-        assertEquals(emptySet<String>(), where("""onNewIntent|\bintent\b\s*[.?]|getIntent|PendingIntent"""))
-        assertEquals(setOf("Rights.kt"), where("""startActivity"""))
+        // The part that others can start reads nothing of an intent. The parts of the notifications do, and none of them is exported.
+        assertEquals(setOf("AndroidShade.kt", "OpenCard.kt", "Starts.kt", "StayService.kt"), where("""onNewIntent|\bintent\b\s*[.?)]|getIntent|PendingIntent"""))
+        assertEquals(setOf("Rights.kt", "OpenCard.kt"), where("""startActivity"""))
+        // What a notification carries names its part, and nobody can change it.
+        val shade = all.getValue("AndroidShade.kt")
+        assertEquals(Regex("PendingIntent\\.get").findAll(shade).count(), Regex("PendingIntent\\.FLAG_IMMUTABLE").findAll(shade).count())
+        assertEquals(emptySet<String>(), where("""FLAG_MUTABLE"""))
         // Only the recogniser that works on the phone, never the one that may ask a server.
         assertEquals(emptySet<String>(), where("""createSpeechRecognizer\(|MediaRecorder|AudioRecord"""))
         assertEquals(setOf("Dictation.kt"), where("""createOnDeviceSpeechRecognizer\("""))

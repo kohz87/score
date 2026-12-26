@@ -2,6 +2,7 @@ import {
   AppStreamQuerySchema,
   type AppChangedSchema,
   type AppNotice,
+  type AppStanding,
   type StreamEvent,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
@@ -14,6 +15,7 @@ import { phoneOf } from '../store.ts'
 import { asked, phoneIn, type AppApiDeps } from './context.ts'
 import { noticeOf } from './notices.ts'
 import { isChatShown } from './shown-chats.ts'
+import { mayWaitElsewhere, otherNotices, standingOf } from './standing.ts'
 
 // The stream of the app (decision 232): Score's own event log in the app's words. The numbers are the log's, so a phone goes on where
 // it stopped and misses nothing.
@@ -41,7 +43,10 @@ export function changedBy(event: DeepReadonly<StreamEvent>): Changed | null {
       return { what: 'waiting', id: event.data.id }
     case 'exchange.upserted':
     case 'orchestration.upserted':
+    case 'workflow.run.upserted':
     case 'code.ask.updated':
+    case 'connector.updated':
+    case 'orchestration.fence.updated':
       return { what: 'waiting', id: null }
     case 'task.upserted':
       return { what: 'task', id: event.data.id }
@@ -60,8 +65,9 @@ export function changedBy(event: DeepReadonly<StreamEvent>): Changed | null {
  */
 export function framesOf(
   event: DeepReadonly<StreamEvent>,
-  notice: AppNotice | null,
+  notices: readonly AppNotice[],
   noticesOnly: boolean,
+  standing: AppStanding | null,
 ): string | null {
   const frames: [string, unknown][] = []
   if (!noticesOnly) {
@@ -71,8 +77,11 @@ export function framesOf(
     }
     const changed = changedBy(event)
     if (changed) frames.push(['changed', changed])
+    // The work of a trigger, which is of a chat and may ask to send its result back.
+    if (changed?.what === 'chats' && mayWaitElsewhere(event)) frames.push(['changed', { what: 'waiting', id: null }]) // prettier-ignore
   }
-  if (notice) frames.push(['notice', notice])
+  for (const notice of notices) frames.push(['notice', notice])
+  if (standing) frames.push(['standing', standing])
   if (frames.length === 0) return null
   return frames
     .map(([name, data], at) => {
@@ -101,8 +110,21 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
   app.addHook('preClose', async () => fanout.close())
 
   app.get('/stream', async (request, reply) => {
-    const { since, epoch, notices } = asked(AppStreamQuerySchema, request.query)
+    const { since, epoch, notices, beat } = asked(AppStreamQuerySchema, request.query)
     const { id } = phoneIn(request)
+    /** What still waits, when it is another list than the phone has. Only after it has caught up: before that, it is given one. */
+    let told: string | null = null
+    const standingNow = (sqlite: DatabaseSync): AppStanding | null => {
+      const phone = beat === undefined ? undefined : phoneOf(sqlite, id)
+      const now = phone && standingOf(sqlite, deps, phone)
+      if (!now || JSON.stringify(now.items) === told) return null
+      told = JSON.stringify(now.items)
+      return now
+    }
+    const standingFrame = (seq: number) => {
+      const now = db.read(standingNow)
+      return now && `id: ${seq}\nevent: standing\ndata: ${JSON.stringify(now)}\n\n`
+    }
     const words: StreamWords = {
       hello: (at) => `event: hello\ndata: ${JSON.stringify({ epoch: at.epoch, seq: at.head })}\n\n`,
       event: (event) =>
@@ -111,12 +133,21 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
           // Its settings as they are now: they count from the next notice on.
           const settings = () => phoneOf(sqlite, id)?.settings
           const notice = noticeOf(sqlite, event, settings, clock())
-          return framesOf(event, notice, notices !== undefined)
+          const all = [...(notice ? [notice] : []), ...otherNotices(sqlite, deps, event, settings, clock())] // prettier-ignore
+          const what = told === null ? undefined : changedBy(event)?.what
+          const mayDiffer = what === 'waiting' || what === 'task' || (told !== null && mayWaitElsewhere(event)) // prettier-ignore
+          const standing = mayDiffer ? standingNow(sqlite) : null
+          return framesOf(event, all, notices !== undefined, standing)
         }),
       reset: (_reason, seq) => `id: ${seq}\nevent: reset\ndata: ${JSON.stringify({ seq })}\n\n`,
       // Without `data` it is no event, only the number: what this phone never hears of isn't gone through again.
-      heartbeat: (seq) => (seq > 0 ? `id: ${seq}\n\n` : ': \n\n'),
+      // Some things end by the clock alone, without an event.
+      heartbeat: (seq) =>
+        (told !== null && standingFrame(seq)) || (seq > 0 ? `id: ${seq}\n\n` : ': \n\n'),
+      ...(beat === undefined ? {} : { caughtUp: (seq) => standingFrame(seq) ?? '' }),
     }
+    // Twice the time between two signs of life, in place of the two minutes of the door.
+    if (beat !== undefined) request.raw.socket.setTimeout(2 * beat * 1000)
     reply.hijack()
     reply.raw.writeHead(200, {
       'content-type': 'text/event-stream; charset=utf-8',
@@ -126,7 +157,14 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
     await serveStream(
       reply.raw,
       { ...(since === undefined ? {} : { cursor: since }), ...(epoch ? { epoch } : {}) },
-      { db, fanout, getEpoch, words, heartbeatMs: HEARTBEAT_MS, logError: onError },
+      {
+        db,
+        fanout,
+        getEpoch,
+        words,
+        heartbeatMs: beat === undefined ? HEARTBEAT_MS : beat * 1000,
+        logError: onError,
+      },
     )
   })
 }

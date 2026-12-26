@@ -44,6 +44,18 @@ const folderOf = (agentId: string) => {
   return existsSync(folder) ? readdirSync(folder, { recursive: true }).map(String).sort() : []
 }
 
+/** A press on a task that nobody has started. */
+async function pressOn(
+  phone: MadeUpPhone,
+  agentId: string,
+  route: string,
+  body: object,
+): Promise<Ask> {
+  const { id } = await phone.good('POST', '/tasks', { key: randomUUID(), title: 'To press', agentId, start: 'later' }) // prettier-ignore
+  const { changedAt } = await phone.good('GET', `/tasks/${id}`)
+  return { path: `/tasks/${id}/${route}`, body: { key: randomUUID(), seen: changedAt, ...body } }
+}
+
 const WALKS: Record<Changing, Walk> = {
   'POST /chats/:chatId/messages': {
     async prepare({ phone, chatId }) {
@@ -156,6 +168,16 @@ const WALKS: Record<Changing, Walk> = {
     },
     trace: ({ score }, { path }) =>
       rowsOf(score, 'SELECT * FROM score_tasks WHERE id = ?', idIn(path, 2)),
+  },
+  'POST /tasks/:taskId/act': {
+    prepare: ({ phone, worker }) => pressOn(phone, worker, 'act', { action: 'comment', text: 'And quickly' }), // prettier-ignore
+    trace: ({ score }, { path }) =>
+      count(score, "score_task_activity WHERE task_id = ? AND kind = 'comment'", idIn(path, 2)),
+  },
+  'POST /tasks/:taskId/edit': {
+    prepare: ({ phone, worker }) => pressOn(phone, worker, 'edit', { check: true }),
+    trace: ({ score }, { path }) =>
+      rowsOf(score, 'SELECT check_result FROM score_tasks WHERE id = ?', idIn(path, 2)),
   },
   'POST /files': {
     prepare: async () => ({ path: '/files?name=new.txt', body: Buffer.from('New for the walk') }),

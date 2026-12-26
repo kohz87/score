@@ -31,6 +31,9 @@ data class ScoreColors(
 ) {
     /** What stands on amber, in both looks. */
     val onYou = Color(0xFF1A1300)
+
+    /** Under white words, in both looks: the violet of the light one, for on the other's they can't be read well. */
+    val floating = Color(0xFF6A58EA)
 }
 
 val DarkColors = ScoreColors(

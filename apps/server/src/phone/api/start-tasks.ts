@@ -44,10 +44,10 @@ export const startRoute: Part = (app, deps) => {
       throw new HttpError(403, 'not_signed', 'Score couldn’t check your fingerprint, so nothing was started.') // prettier-ignore
 
     async function begin(one: (typeof tasks)[number]): Promise<Answer> {
-      const need = deps.db.read((sqlite) => readProjectedTask(sqlite, one.id)?.need)
-      const action = need?.kind === 'late' ? 'unblock' : now ? 'start_now' : 'start'
+      const task = deps.db.read((sqlite) => readProjectedTask(sqlite, one.id))
+      const action = task?.need?.kind === 'late' ? 'unblock' : now ? 'start_now' : 'start'
       try {
-        await deps.actOnTask({ taskId: one.id, action }, (sqlite) => {
+        await deps.actOnTask({ taskId: one.id, action, seen: task?.updatedAt }, (sqlite) => {
           still(sqlite)
           assertAsSigned(sqlite, one, deps)
         })

@@ -3,7 +3,7 @@ import { AgentStyleSchema, AgentIdSchema } from './types.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { AgentQuestionAnswerSchema } from './questions.ts'
 import { PhoneSettingsSchema } from './devices.ts'
-import { AppStartCardSchema, AppTaskNeedSchema, AppWaitingTaskSchema, PhoneDigestSchema, PhoneSignatureSchema } from './phone-tasks.ts' // prettier-ignore
+import { APP_TASK_FACTS, AppStartCardSchema, AppTaskNeedSchema, AppWaitingTaskSchema, PhoneDigestSchema, PhoneSignatureSchema } from './phone-tasks.ts' // prettier-ignore
 import { TaskGaveOutSchema } from './task-needs.ts'
 import { TaskStartSchema, TaskWhenSchema } from './task-start.ts'
 
@@ -41,6 +41,8 @@ export const AppAgentSchema = z.object({
   ...AgentStyleSchema.shape,
   state: AgentStatusSchema,
   doing: z.string().nullable(),
+  /** Why it can't be given a task now, in a sentence; null: it can. An older Score doesn't send it. */
+  noTasks: z.string().nullable().optional(),
 })
 export type AppAgent = z.infer<typeof AppAgentSchema>
 export const AppAgentsSchema = z.object({ items: z.array(AppAgentSchema) })
@@ -235,6 +237,8 @@ export const AppOtherWaitingSchema = z.object({
   chatId: id.nullable(),
   taskId: id.nullable(),
   text: z.string(),
+  /** What to do and on which page. Not there: in the bell of Score's pages. */
+  where: z.string().optional(),
   task: AppWaitingTaskSchema.optional(),
 })
 export const AppWaitingSchema = z.object({
@@ -296,6 +300,8 @@ export const AppTasksSchema = z.object({
   asOfSeq: z.int().nonnegative(),
   /** Newest change first; of Done the newest 50. */
   items: z.array(AppTaskSchema),
+  /** Whether the person looks at results before they count as done, unless a task says it. An older Score doesn't send it. */
+  check: z.boolean().optional(),
 })
 export type AppTasks = z.infer<typeof AppTasksSchema>
 export const AppTaskDetailSchema = AppTaskSchema.extend({
@@ -309,6 +315,7 @@ export const AppTaskDetailSchema = AppTaskSchema.extend({
   canChange: z.boolean(),
   /** With `need` “start” or “late”: all that its agent gets. Null: it waits for no Start, or only Score can show it. */
   starting: AppStartCardSchema.nullable().optional(),
+  ...APP_TASK_FACTS,
 })
 export type AppTaskDetail = z.infer<typeof AppTaskDetailSchema>
 const text = z
@@ -332,6 +339,10 @@ export const AppNewTaskRequestSchema = z
     after: z.array(id).max(20).optional(),
     /** In place of `start` and `after`, as on Score's page: now, at a time, after others, or when the person starts it. */
     when: TaskWhenSchema.optional(),
+    /** The person looks at the result before it counts as done. Absent: what Settings says. */
+    check: z.boolean().optional(),
+    /** It isn't made after this moment, so that what waited on the phone never starts late (409 `too_late`). */
+    notAfter: at.optional(),
   })
   .strict()
   .refine(
@@ -365,42 +376,6 @@ export const AppDeviceSchema = z.object({
   settings: PhoneSettingsSchema,
 })
 export type AppDevice = z.infer<typeof AppDeviceSchema>
-
-/**
- * The stream: `id:` is the number to resume from. `changed` names what to read again. `text` is what an agent has just written.
- * `notice` is a notification. `reset`: too much has happened; read everything again and go on from `seq`.
- */
-export const AppChangedSchema = z.object({
-  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home']),
-  id: id.nullable(),
-})
-export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.string() })
-export const AppNoticeSchema = z.object({
-  /** The same notice has the same id, also after a resume. */
-  id,
-  /** `told`: an agent wrote to the person because they asked for it (decision 231). It has no switch of its own. */
-  kind: z.enum(['waits', 'done', 'message', 'told']),
-  title: z.string(),
-  /** Null: the person hides details. */
-  text: z.string().nullable(),
-  about: z.object({ what: z.enum(['approval', 'question', 'task', 'chat']), id }),
-  /** Quiet hours: show it without a sound. */
-  quiet: z.boolean(),
-  at,
-})
-export type AppNotice = z.infer<typeof AppNoticeSchema>
-export const AppStreamQuerySchema = z
-  .object({
-    since: z
-      .string()
-      .regex(/^\d{1,15}$/)
-      .transform(Number)
-      .optional(),
-    epoch: z.string().max(100).optional(),
-    /** `1`: notices only, for a phone in the pocket. */
-    notices: z.literal('1').optional(),
-  })
-  .strict()
 
 /** The tiny listener that is open only while the QR code is shown. */
 export const LINK_PATH = '/app/v1/link'

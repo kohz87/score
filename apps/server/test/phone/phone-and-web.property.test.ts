@@ -29,6 +29,8 @@ const openingFor = (w: TaskWorld): Parameters<typeof startCard>[3] => ({
     hasBegun(w.task(id)) ? {} : { opening: openingToRead(sqlite, w.task(id), true) },
   showsAll,
 })
+/** What starts a task that nobody has read is on neither of them, but for the Start below its whole text. */
+const UNREAD_STARTS = ['unblock', 'give', 'answer', 'request_changes']
 const State = fc.record({
   ...{ status: fc.constantFrom(...STATES), asks: fc.constantFrom(null, ...ASKS_START) },
   ...{ need: fc.constantFrom(...NEEDS), giver: fc.boolean(), waits: fc.boolean() },
@@ -41,7 +43,7 @@ test('column, need, choices and what waits are the same on the phone and on the 
   const w = taskWorld()
   const { sqlite } = w.db
   const { id } = w.create({ wanted: false })
-  const met = { waits: 0, rests: 0, starts: 0, refused: 0 }
+  const met = { waits: 0, rests: 0, starts: 0, refused: 0, unread: 0 }
   fc.assert(
     fc.property(State, (state) => {
       const now = w.tick()
@@ -68,9 +70,12 @@ test('column, need, choices and what waits are the same on the phone and on the 
       expect(phone.need?.kind).toBe(web.need?.kind)
       expect(phone.need?.why).toBe(web.need?.why)
       expect(phone.need?.choices).toEqual(web.need?.choices)
+      const asksStart = web.need?.kind === 'start' || web.need?.kind === 'late'
+      const unread = web.readFirst === true && !asksStart
+      met.unread += Number(unread && web.need !== undefined)
       expect(phone.need?.buttons ?? []).toEqual(
         web.need
-          ? NEED_BUTTONS[web.need.kind].map((action) => ({ action, label: needButton(web.need!.kind, action) })) // prettier-ignore
+          ? NEED_BUTTONS[web.need.kind].filter((action) => !unread || !UNREAD_STARTS.includes(action)).map((action) => ({ action, label: needButton(web.need!.kind, action) })) // prettier-ignore
           : [],
       )
       expect(phone.said ?? '').toBe(cardLine(web))
@@ -83,7 +88,6 @@ test('column, need, choices and what waits are the same on the phone and on the 
       if (needs) expect(phone.note).toBeTruthy()
       met[needs ? 'waits' : 'rests'] += 1
       const card = startCard(sqlite, own, true, openingFor(w))
-      const asksStart = web.need?.kind === 'start' || web.need?.kind === 'late'
       if (asksStart && !hasBegun(w.task(id))) {
         expect(card!.onlyInScore).toBeNull()
         met.starts += 1
@@ -91,7 +95,10 @@ test('column, need, choices and what waits are the same on the phone and on the 
     }),
     { numRuns: 4_000 },
   )
-  expect(Math.min(met.waits, met.rests, met.starts), JSON.stringify(met)).toBeGreaterThan(40)
+  expect(
+    Math.min(met.waits, met.rests, met.starts, met.unread),
+    JSON.stringify(met),
+  ).toBeGreaterThan(40)
   await w.close()
 }, 60_000)
 

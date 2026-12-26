@@ -6,6 +6,7 @@ import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.SealedFile
 import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Address
 import app.score.companion.core.net.Ask
 import app.score.companion.core.net.Attempt
@@ -69,6 +70,7 @@ class AppModelTest {
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity(): PhoneIdentity = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }
         override fun newKeys(): Pair<PhoneIdentity, ApprovalKey?> = identity() to null
+        override suspend fun approve(title: String, bytes: ByteArray): Signed = error("Not here")
         override fun forget() { forgotten += 1; record = null }
     }
 

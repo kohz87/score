@@ -26,11 +26,11 @@ import org.robolectric.annotation.Config
 @Config(application = android.app.Application::class)
 class KeysTest {
     @Test
-    fun `each approval needs the finger or face, never the PIN, and a new finger ends the key`() {
+    fun `each approval needs the finger, the face or the PIN, each time anew`() {
         for (inChip in listOf(true, false)) approvalKey(inChip).run {
             assertTrue(isUserAuthenticationRequired)
             assertEquals(0, userAuthenticationValidityDurationSeconds)
-            assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG, userAuthenticationType)
+            assertEquals(KeyProperties.AUTH_BIOMETRIC_STRONG or KeyProperties.AUTH_DEVICE_CREDENTIAL, userAuthenticationType)
             assertTrue(isInvalidatedByBiometricEnrollment)
             assertFalse(isUnlockedDeviceRequired)
             assertEquals(listOf(KeyProperties.DIGEST_SHA256), digests.toList())

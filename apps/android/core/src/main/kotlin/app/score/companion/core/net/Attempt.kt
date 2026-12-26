@@ -49,6 +49,11 @@ class Ask(
     @Volatile
     var mayHaveArrived = false
         internal set
+
+    /** Score's own clock when it answered, in milliseconds; null: it didn't say. */
+    @Volatile
+    var answeredAt: Long? = null
+        internal set
 }
 
 /** What happened on the way, since an IOException doesn't say how far it got. */
@@ -139,6 +144,7 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
     }
 
     private fun read(response: Response, ask: Ask): Attempt {
+        ask.answeredAt = response.headers.getDate("date")?.time
         if (response.code == HttpURLConnection.HTTP_NO_CONTENT) return Attempt.Answer(response.code, false, "")
         val source = response.body.source()
         if (ask.wantsFile && response.isSuccessful) {

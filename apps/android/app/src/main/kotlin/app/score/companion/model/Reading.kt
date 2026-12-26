@@ -1,5 +1,7 @@
 package app.score.companion.model
 
+import app.score.companion.core.answer.Review
+import app.score.companion.core.api.Approval
 import app.score.companion.core.api.ScoreApi
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.Place
@@ -25,9 +27,12 @@ class Reading(private val door: Door, private val now: () -> Instant, val stream
     suspend fun one(part: Part): Told<Inside.() -> Inside> = when (part) {
         Part.AGENTS -> api.agents().then { all -> { copy(agents = all.items.associateBy { it.id }) } }
         Part.HOME -> api.home().then { home -> { copy(home = home) } }
-        Part.WAITING -> api.waiting().then { all -> { copy(waiting = all.items) } }
+        Part.WAITING -> api.waiting().then { all ->
+            val at = now();
+            { copy(waiting = all.items, waitingAt = at, waitingSeq = all.asOfSeq, reviews = Review.all(all.items.filterIsInstance<Approval>(), reviews)) }
+        }
         Part.CHATS -> api.chats().then { all -> { copy(chats = all.items) } }
-        Part.TASKS -> api.tasks().then { all -> { copy(tasks = all.items) } }
+        Part.TASKS -> api.tasks().then { all -> { copy(tasks = all.items, check = all.check) } }
     }
 
     private fun <T> Told<T>.then(change: (T) -> Inside.() -> Inside): Told<Inside.() -> Inside> = when (this) {

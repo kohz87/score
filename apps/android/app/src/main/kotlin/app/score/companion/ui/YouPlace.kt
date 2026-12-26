@@ -44,13 +44,14 @@ fun YouPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
             Card(padding = RowsPadding) {
                 SwitchRow("Something needs me", "Approvals and questions", settings.waits, false) { on -> presses.change { it.copy(waits = on) } }
                 SwitchRow("A task is finished", "With its result", settings.done, false) { on -> presses.change { it.copy(done = on) } }
-                SwitchRow("Every message of an agent", "Usually too many", settings.messages, true) { on -> presses.change { it.copy(messages = on) } }
+                SwitchRow("Every message of an agent", "Usually too many", settings.messages, false) { on -> presses.change { it.copy(messages = on) } }
+                PressRow("How this phone is told", wayWords(inside), Sign.RIGHT, isLast = true) { onSheet(SheetKind.TELL) }
             }
         }
         Section("Safety")
         Card(padding = RowsPadding) {
             if (settings != null) {
-                SwitchRow("Hide details on a locked phone", "Shows only that something waits", settings.hideDetails, false) { on ->
+                SwitchRow("Hide details in notifications", "They say only that something waits, locked or not", settings.hideDetails, false) { on ->
                     presses.change { it.copy(hideDetails = on) }
                 }
                 val quiet = settings.quiet
@@ -72,7 +73,7 @@ private fun LinkedCard(place: Place, inside: Inside) = Card {
         TwoLinesOfCard("Linked to your Score", "$where, checked at ${inside.readAt?.let(::clock) ?: "–"}")
     }
     if (inside.device?.approves == false) Text(
-        "This phone can’t approve: it had no fingerprint or face when it was linked. Set one up, then unlink it and link it again.",
+        "This phone can’t approve: it had no way to ask who holds it when it was linked. Set up a screen lock and a fingerprint, then unlink it and link it again.",
         Modifier.padding(top = 10.dp), color = colors.muted, style = Type.muted,
     )
 }
@@ -85,8 +86,8 @@ private fun RowScope.TwoLinesOfCard(title: String, under: String) =
     }
 
 @Composable
-private fun PressRow(title: String, under: String, sign: Sign, onClick: () -> Unit) =
-    ListRow(false, Modifier.clickable(role = Role.Button, onClick = onClick)) {
+private fun PressRow(title: String, under: String, sign: Sign, isLast: Boolean = false, onClick: () -> Unit) =
+    ListRow(isLast, Modifier.clickable(role = Role.Button, onClick = onClick)) {
         TwoLines(title, under)
         SignIcon(sign, null, tint = colors.muted)
     }
@@ -157,7 +158,8 @@ fun lossOf(inside: Inside): String? = when {
     // On the screen that can't read the link nobody has looked yet.
     inside.cantReadLetters || inside.connection == Connection.Connecting && inside.readAt == null && inside.letters.isEmpty() ->
         "Messages may wait on this phone that weren’t sent yet; it can’t read them now. They would be lost."
-    inside.letters.isEmpty() -> null
+    inside.letters.isEmpty() && inside.kept.isEmpty() -> null
+    inside.kept.isNotEmpty() -> "${listOf(things(inside.letters.size, "message", "messages"), things(inside.kept.size, "new task", "new tasks")).drop(if (inside.letters.isEmpty()) 1 else 0).joinToString(" and ")} on this phone aren’t in Score yet. They would be lost."
     inside.letters.size == 1 -> "1 message waits to be sent. It would be lost."
     else -> "${inside.letters.size} messages wait to be sent. They would be lost."
 }

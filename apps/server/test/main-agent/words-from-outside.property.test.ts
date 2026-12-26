@@ -187,10 +187,10 @@ test('after words from outside only the person starts what is given out; before 
           else if (one.do === 'start') {
             const waits = w.tasks().filter(({ id, status }) => given.get(id)?.held && status === 'todo') // prettier-ignore
             const task = at(waits, one.i)
-            if (task && allowed(() => w.act(task.id, 'start', undefined, 'needs_you'))) {
+            if (task && allowed(() => w.pressRead(task.id, 'start', 'needs_you'))) {
               started.add(task.id)
               met.started += 1
-              if (one.twice) w.act(task.id, 'start', undefined, 'planned')
+              if (one.twice) w.pressRead(task.id, 'start', 'planned')
             }
           } else if (one.do === 'skip') {
             const task = at(w.tasks(), one.i)

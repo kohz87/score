@@ -7,14 +7,20 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
+import app.score.companion.core.answer.Review
+import app.score.companion.core.api.Approval
+import app.score.companion.core.api.Calls
+import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TextPart
+import app.score.companion.core.keep.Way
 import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
 import app.score.companion.core.net.Told
@@ -26,6 +32,7 @@ import app.score.companion.model.Connection
 import app.score.companion.model.Inside
 import app.score.companion.model.LinkStep
 import app.score.companion.model.Stage
+import app.score.companion.model.TellState
 import app.score.companion.model.linkingEnded
 import app.score.companion.ui.Everything
 import app.score.companion.ui.Nav
@@ -73,13 +80,14 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         )
         private val places: Map<String, () -> Nav> = mapOf(
             "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "tasks-hold" to { Nav(Tab.TASKS) }, "bell-tasks" to { Nav(sheet = SheetKind.NEEDS) }, "me" to { Nav(Tab.YOU) },
-            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
+            "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "bell-read" to { Nav(sheet = SheetKind.NEEDS) }, "bell-refuse" to { Nav(sheet = SheetKind.NEEDS) }, "bell-empty" to { Nav(sheet = SheetKind.NEEDS) },
+            "home-tell" to { Nav() }, "tell" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "tell-trouble" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
             "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
             "room-others" to { Nav(Tab.CHATS, MadeUp.room) }, "room-long" to { Nav(Tab.CHATS, MadeUp.room) },
             "room" to { Nav(Tab.CHATS, MadeUp.room) }, "room-waits" to { Nav(Tab.CHATS, MadeUp.room) }, "room-asks" to { Nav(Tab.CHATS, ChatKey("r2")) },
             "chat-empty" to { Nav(Tab.CHATS, ChatKey("c-builder")) },
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
-            "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(sheet = SheetKind.RESULT) },
+            "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
         private val waits = MadeUp.inside.copy(
@@ -92,6 +100,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         )
         private fun said(vararg parts: TextPart) =
             MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(Message("9", "builder", "2026-12-25T18:40:00Z", false, parts.toList())), null, 5))))
+        private val short = MadeUp.signed(MadeUp.mails.run { Approval("s", agentId, agentName, "Move 2 mails to the trash?", "", listOf("Asked in Release 2.4"), chatId, list!!.run { Calls("score", server, tool, calls.take(2).map { Calls.Call(it.n, true, it.names, shown = it.shown) }) }, at) })
         private fun insideOf(name: String) = when (name) {
             "room-waits" -> waits
             "unlink", "link-again" -> waits
@@ -101,6 +110,11 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             // In the column that opens first, whatever they are.
             "tasks-hold" -> MadeUp.inside.copy(tasks = listOf(MadeUp.gaveOut, MadeUp.half).map { Task(it.id, it.key, it.title, "todo", it.agentId, it.chatId, it.note, it.changedAt, it.start, it.need, it.said, it.gaveOut) })
             "bell-mails" -> MadeUp.inside.copy(waiting = listOf(MadeUp.mails))
+            "bell-read" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push, short), reviews = listOf(MadeUp.push, short).associate { it.id to (0..<Review.piecesOf(it)).fold(Review.of(it)) { all, piece -> all.saw(whole(it, piece)) } })
+            "bell-refuse" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push.run { Approval(id, agentId, agentName, title, "git push\u202E origin", lines, chatId, null, at) }))
+            "bell-empty" -> MadeUp.inside.copy(waiting = emptyList(), home = MadeUp.inside.home!!.run { Home(main, 0, working, results) })
+            "home-tell" -> MadeUp.inside.copy(way = null)
+            "tell-trouble" -> MadeUp.inside.copy(way = Way.AT_ONCE, tell = TellState(mayShow = false, isHeldBack = true))
             "room-outsider" -> MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(MadeUp.outsider), null, 5))))
             "result" -> MadeUp.inside.copy(outcome = MadeUp.outcome)
             "room-asks" -> MadeUp.inside.copy(talks = MadeUp.inside.talks + (ChatKey("r2") to MadeUp.inside.talks.getValue(MadeUp.main)))
@@ -109,7 +123,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} dark={1} letters={2}")
-        fun all(): List<Array<Any>> = (stages.keys + places.keys).flatMap {
+        fun all(): List<Array<Any>> = (stages.keys + places.keys + taskScreens.keys).flatMap {
             listOf(arrayOf<Any>(it, true, 1f), arrayOf<Any>(it, false, 1f), arrayOf<Any>(it, true, 1.5f), arrayOf<Any>(it, false, 1.5f))
         }
     }
@@ -120,12 +134,14 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
                 ScoreLook(isDark) {
-                    val place = places[name]
-                    if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
+                    val (place, task) = places[name] to taskScreens[name]
+                    if (task != null) Box(Modifier.background(colors.ground)) { Places(task.inside, Pressed().also(task.pressed), MadeUp.now, remember(task.nav)) }
+                    else if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
                     else Box(Modifier.background(colors.ground)) { Places(insideOf(name), Pressed(), MadeUp.now, place()) }
                 }
             }
         }
+        taskScreens[name]?.go?.invoke(compose)
         // Drawn by the view itself: a copy of the window's frame is now and then taken before there is one.
         val picture = compose.runOnIdle {
             val view = compose.activity.window.decorView

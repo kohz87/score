@@ -1,7 +1,10 @@
 package app.score.companion.model
 
 import android.graphics.Bitmap
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import app.score.companion.core.api.FilePart
 import app.score.companion.core.net.Told
 import app.score.companion.files.shownPicture
@@ -13,9 +16,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A file of a message. */
-data class FileAt(val chatId: String, val messageId: String, val n: Int, val name: String) {
-    constructor(chatId: String, messageId: String, part: FilePart) : this(chatId, messageId, part.n, part.name)
+/** A file of a message. `taskId`: it is the result of this task, which leads there also when its chat isn't shown on the phone. */
+data class FileAt(val chatId: String, val messageId: String, val n: Int, val name: String, val taskId: String? = null) {
+    constructor(chatId: String, messageId: String, part: FilePart, taskId: String? = null) : this(chatId, messageId, part.n, part.name, taskId)
 }
 
 sealed interface Shot {
@@ -39,6 +42,26 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
 
     fun shot(file: FileAt): Shot? = shots[file]
 
+    /** The text that was opened last. */
+    var paper by mutableStateOf<Paper?>(null)
+        private set
+
+    private suspend fun Reading.bytes(file: FileAt) = if (file.taskId != null) api.taskFile(file.taskId, file.messageId, file.n) else api.file(file.chatId, file.messageId, file.n)
+
+    /** As text, whatever it is: a page of HTML is only read here, and never run. */
+    fun read(file: FileAt) {
+        val reading = reading ?: return
+        if (paper?.let { it.file == file && it.trouble == null } == true) return
+        paper = Paper(file)
+        scope.launch {
+            val now = when (val told = reading.bytes(file)) {
+                is Told.Good -> withContext(io) { paperOf(file, told.value) }
+                is Told.Trouble -> Paper(file, trouble = sentenceOf(told))
+            }
+            if (paper?.file == file) paper = now
+        }
+    }
+
     fun load(file: FileAt) {
         val reading = reading ?: return
         if (shots[file].let { it != null && it !is Shot.Not }) return
@@ -46,7 +69,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         last(file)
         jobs.removeAll { it.isCompleted }
         jobs += scope.launch {
-            val shot = when (val told = reading.api.file(file.chatId, file.messageId, file.n)) {
+            val shot = when (val told = reading.bytes(file)) {
                 is Told.Good -> withContext(io) { shownPicture(told.value) }?.let(Shot::There) ?: Shot.Not("This phone can’t show it. Save it instead.")
                 is Told.Trouble -> Shot.Not(sentenceOf(told))
             }
@@ -90,7 +113,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         // It goes on when the person leaves meanwhile, for the file they made is there already.
         scope.launch {
             say("Saving “${file.name}”…")
-            when (val told = reading.api.file(file.chatId, file.messageId, file.n)) {
+            when (val told = reading.bytes(file)) {
                 is Told.Good -> withContext(io) {
                     try {
                         open()?.use { it.write(told.value) } != null
@@ -117,6 +140,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
         reading = null
         shots.clear()
         order.clear()
+        paper = null
     }
 
     private companion object {

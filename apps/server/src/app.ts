@@ -297,6 +297,7 @@ export function buildApp({
       registerPhones(app, {
         ...{ ...shared, config, port, answerQuestion, securityPassword, getEpoch },
         shown: shownElsewhere({ media: mediaStore, workspaces }),
+        programOf: (sqlite, id) => score.tools.mcp.programs?.view(sqlite, id) ?? null,
       })
   }
   return app

@@ -85,7 +85,9 @@ test('a task: typed at first, changed, sent back; a tick or another title is no 
   joined.server.db.sqlite.prepare("UPDATE score_tasks SET created_by = 'helper', origin = 'agent', body = ? WHERE id = ?").run(`- [ ] ${ASKS}`, id) // prettier-ignore
   await api('PATCH', `/api/tasks/${id}`, { title: 'Ours', body: `- [x] ${ASKS}` })
   expect(notes(joined)).toEqual([])
-  joined.server.db.sqlite.prepare("UPDATE score_tasks SET status = 'review' WHERE id = ?").run(id)
+  joined.server.db.sqlite
+    .prepare("UPDATE score_tasks SET status = 'review', tries = 1 WHERE id = ?")
+    .run(id)
   await api('POST', `/api/tasks/${id}/actions`, { action: 'request_changes', text: ASKS })
   expect(notes(joined)).toEqual([{ kind: 'change', id, says: 'yes', text: ASKS }])
 })

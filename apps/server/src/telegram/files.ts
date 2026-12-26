@@ -1,7 +1,7 @@
 import { ownPath } from '../domain/exchanges/chat-files.ts'
 import type { MediaStore } from '../media/store.ts'
 import { redact, withoutKnownSecrets } from '../redact.ts'
-import type { AgentWorkspaces } from '../workspace/agent-workspace.ts'
+import { foldersOf, type AgentWorkspaces } from '../workspace/agent-workspace.ts'
 import { UPLOAD_MAX } from './api.ts'
 import type { OutBody } from './outbox.ts'
 
@@ -22,14 +22,6 @@ function holdsKey(bytes: Buffer): boolean {
   const text = bytes.toString('utf8')
   // Also line by line: in the whole, a line that ends with a colon hides the name of the key that stands under it.
   return redact(text) !== text || text.split('\n').some((line) => redact(line) !== line)
-}
-
-/** Where the agent's own files are, as they were written down and as they really are; empty when Score can't tell. */
-export async function foldersOf(workspaces: AgentWorkspaces, agentId: string): Promise<string[]> {
-  const info = await workspaces.info(agentId)
-  if (!info.available) return []
-  const folders = [info.root, info.cwd, workspaces.alias(agentId)]
-  return folders.filter((one): one is string => one?.startsWith('/') === true)
 }
 
 export function fileReader({

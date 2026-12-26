@@ -21,12 +21,15 @@ class Finger(private val activity: Activity) {
         class No(val failure: Failure) : Asked
     }
 
-    /** Lets this one signature happen, by finger or face only. */
-    suspend fun allow(signature: Signature, title: String, why: String): Asked =
+    /** Lets this one signature happen. `pinWillDo`: the key was made so that the phone's PIN counts as well; Android has its own way back then. */
+    suspend fun allow(signature: Signature, title: String, why: String, pinWillDo: Boolean): Asked =
         ask(BiometricPrompt.CryptoObject(signature)) {
             setTitle(title).setDescription(why)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setAllowedAuthenticators(BIOMETRIC_STRONG)
-            setNegativeButton("Cancel", activity.mainExecutor) { _, _ -> it() }
+            if (pinWillDo && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setAllowedAuthenticators(BIOMETRIC_STRONG or DEVICE_CREDENTIAL)
+            else {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) setAllowedAuthenticators(BIOMETRIC_STRONG)
+                setNegativeButton("Cancel", activity.mainExecutor) { _, _ -> it() }
+            }
         }
 
     /** Opens the app. The phone's PIN will do as well, as on its lock screen. */

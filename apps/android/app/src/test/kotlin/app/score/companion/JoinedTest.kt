@@ -55,7 +55,7 @@ class JoinedTest {
         MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(message), null, 5))))
 
     @Test
-    fun `a card with calls shows each of them, whose words they are, and where it is answered`() {
+    fun `a card with calls shows each of them, and whose words they are`() {
         show(MadeUp.inside.copy(waiting = listOf(MadeUp.mails)))
         go { over(SheetKind.NEEDS) }
         for (call in MadeUp.mails.list!!.calls) {
@@ -64,8 +64,7 @@ class JoinedTest {
             compose.onNode(hasText(name.what) and hasText(name.who!!) and hasText(name.day!!) and hasText("Gmail asks:")).assertExists()
         }
         compose.onNodeWithText("Gmail asks this itself. The words are its own.").assertExists()
-        compose.onAllNodesWithText("No longer waits").assertCountEquals(1)
-        compose.onNodeWithText("Answer it in Score on the web.").assertExists()
+        compose.onAllNodesWithText("No longer waits", substring = true).assertCountEquals(1)
     }
 
     @Test
@@ -104,7 +103,7 @@ class JoinedTest {
         val message = Message("r", "builder", "2026-12-25T18:40:00Z", false, listOf(TextPart("All of it is moved. Good night.")))
         var inside by mutableStateOf(MadeUp.inside.copy(outcome = outcome("Nine folders are moved.", message)))
         compose.setContent { ScoreLook(true) { Places(inside, pressed, MadeUp.now, nav) } }
-        go { over(SheetKind.RESULT) }
+        go { task("t1") }
         compose.onNodeWithText("Nine folders are moved.").assertExists()
         compose.onNodeWithText("All of it is moved. Good night.").assertExists()
         compose.runOnIdle { inside = inside.copy(outcome = outcome("All of it is moved.", message)) }

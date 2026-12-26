@@ -9,6 +9,7 @@ import {
   TaskWhenSchema,
   TaskColumnSchema,
   TaskStepSchema,
+  taskNeedsPerson,
   type TaskOwnAction,
   type TaskSummary,
 } from '@score/contract'
@@ -131,7 +132,7 @@ export function matchesTask(task: TaskSummary, filter: TaskFilter): boolean {
     (filter.includeArchived || task.hermesStatus !== 'archived') &&
     (!filter.room || task.roomId === filter.room) &&
     (!filter.agent || task.assignee === filter.agent) &&
-    (!filter.needsYou || task.column === 'needs_you') &&
+    (!filter.needsYou || taskNeedsPerson(task)) &&
     (!filter.column || task.column === filter.column)
   )
 }

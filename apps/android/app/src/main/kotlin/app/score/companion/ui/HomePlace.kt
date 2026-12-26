@@ -97,6 +97,7 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
         PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 18.dp),
     ) {
         item("connection") { Column { ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) } } }
+        if (home != null && inside.way == null) item("tell") { TellCard(presses) { nav.over(SheetKind.TELL) } }
         if (home == null) return@LazyColumn
         item("day") { Day(inside, home, nav, now) }
         if (key == null) return@LazyColumn item("none") { Empty("Score has no main agent yet. Choose one there, on Home.") }
@@ -107,10 +108,7 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
         for (one in all) when (one) {
             is OnHome.Words -> items(rows[one.message.id].orEmpty(), { it.key }) { Said(it, world) }
             is OnHome.Result -> item("result ${one.result.taskId}") {
-                Finished(one.result) {
-                    presses.outcome(one.result.taskId)
-                    nav.over(SheetKind.RESULT)
-                }
+                Finished(one.result) { nav.task(one.result.taskId) }
             }
         }
         items(waiting, { "letter ${it.key}" }) { OnTheWay(it, world) }

@@ -97,9 +97,8 @@ export function useTaskMover(
     const key = (keys.current[name] ??= newId())
     try {
       const own = task.by === 'score'
-      // What waits for a Start is started as it stood on the card.
-      const seen = own && action === 'start' ? task.updatedAt : undefined
-      const answer = await taskAction(task.id, action, undefined, key, own ? from : undefined, seen)
+      // It names no version that was read: what has to be read first is started below its text, and the server holds to that.
+      const answer = await taskAction(task.id, action, undefined, key, own ? from : undefined)
       delete keys.current[name]
       return statusOf(answer)
     } catch (failure) {

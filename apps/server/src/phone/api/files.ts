@@ -1,9 +1,10 @@
 import { APP_FILE_MAX, AppUploadSchema } from '@score/contract'
+import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { keepFile } from '../store.ts'
 import { MessageParams, readMessage } from './chats.ts'
-import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
+import { asked, phoneIn, stillAllowed, type AppApiDeps, type FileShown, type Part } from './context.ts' // prettier-ignore
 import { filesOf } from './views.ts'
 
 // Files up and down (decision 232). Up: the bytes alone, checked and kept as every upload is. Down: only by the message that shows the
@@ -11,6 +12,22 @@ import { filesOf } from './views.ts'
 
 /** At one time, of all phones together: each is held in memory. */
 const AT_ONCE = 3
+export const FileNumberSchema = z.string().regex(/^\d{1,2}$/).transform(Number) // prettier-ignore
+
+/** The bytes, or the sentence that says why they stay in Score. */
+export async function sendFile(
+  deps: Pick<AppApiDeps, 'readFile'>,
+  file: FileShown | undefined,
+  reply: FastifyReply,
+) {
+  if (!file) throw new HttpError(404, 'not_found', 'Couldn’t find that file.')
+  const read = await deps.readFile(file)
+  if (typeof read === 'string') throw new HttpError(409, 'only_in_score', read)
+  return reply
+    .header('content-type', 'application/octet-stream')
+    .header('content-disposition', `attachment; filename*=UTF-8''${encodeURIComponent(read.name)}`)
+    .send(read.bytes)
+}
 
 export const fileRoutes: Part = (app, deps) => {
   const { db, media, clock } = deps
@@ -23,7 +40,7 @@ export const fileRoutes: Part = (app, deps) => {
     .strict()
 
   const FileParams = MessageParams.extend({
-    n: z.string().regex(/^\d{1,2}$/).transform(Number), // prettier-ignore
+    n: FileNumberSchema,
   })
 
   app.addContentTypeParser(
@@ -59,19 +76,10 @@ export const fileRoutes: Part = (app, deps) => {
 
   app.get('/chats/:chatId/messages/:messageId/files/:n', async (request, reply) => {
     const { n, ...at } = asked(FileParams, request.params)
-    const file = filesOf(
+    const { files } = filesOf(
       db.read((sqlite) => readMessage(sqlite, at)),
       deps,
-    ).files[n]
-    if (!file) throw new HttpError(404, 'not_found', 'Couldn’t find that file.')
-    const read = await deps.readFile(file)
-    if (typeof read === 'string') throw new HttpError(409, 'only_in_score', read)
-    return reply
-      .header('content-type', 'application/octet-stream')
-      .header(
-        'content-disposition',
-        `attachment; filename*=UTF-8''${encodeURIComponent(read.name)}`,
-      )
-      .send(read.bytes)
+    )
+    return sendFile(deps, files[n], reply)
   })
 }

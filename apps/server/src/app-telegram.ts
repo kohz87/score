@@ -16,13 +16,13 @@ import type { ScoreParts } from './start-server-score.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import { filesIn } from './telegram/answers.ts'
 import { answeredOnPhone, callsOnPhone, showsAll } from './telegram/approval-text.ts'
-import { fileReader, foldersOf } from './telegram/files.ts'
+import { fileReader } from './telegram/files.ts'
 import { putOutbox } from './telegram/outbox.ts'
 import { asWritten, pieces } from './telegram/split.ts'
 import { createTelegramService } from './telegram/service.ts'
 import { botOf } from './telegram/store.ts'
 import { assertMayTell, putTell } from './telegram/tells.ts'
-import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
+import { foldersOf, type AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** All that the brief of the morning gets of the bot (RT.U5-1): plain text into the outbox, for a person who is linked. */
 export const briefPhone: BriefPhone = {

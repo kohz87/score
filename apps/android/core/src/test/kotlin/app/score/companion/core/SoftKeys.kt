@@ -1,8 +1,11 @@
 package app.score.companion.core
 
+import app.score.companion.core.link.ApprovalKey
+import app.score.companion.core.link.Signed
 import app.score.companion.core.net.PhoneIdentity
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.security.Signature
 import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.SSLServerSocket
 import javax.net.ssl.SSLSocket
@@ -12,6 +15,14 @@ import okhttp3.tls.HeldCertificate
 
 /** A phone with keys in software, in place of the Keystore. */
 fun softIdentity(): PhoneIdentity = held("phone").let { PhoneIdentity(it.certificate, it.keyPair.private) }
+
+/** The second key without a question. */
+class SoftApproval : ApprovalKey {
+    private val key = held("approval")
+    override val spki: ByteArray = key.certificate.publicKey.encoded
+    override suspend fun sign(bytes: ByteArray): Signed =
+        Signed.Good(Signature.getInstance("SHA256withECDSA").apply { initSign(key.keyPair.private); update(bytes) }.sign())
+}
 
 fun held(name: String): HeldCertificate = HeldCertificate.Builder().ecdsa256().commonName(name).build()
 

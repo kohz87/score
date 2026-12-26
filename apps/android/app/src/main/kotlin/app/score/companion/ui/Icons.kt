@@ -36,7 +36,8 @@ enum class Sign(path: String) {
     SAVE("M12 4v11M8 11l4 4 4-4M5 20h14"),
     PHOTO("M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01"),
     CAMERA("M4 8h4l2-3h4l2 3h4v11H4zM12 16.500a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"),
-    STOP("M7 7h10v10H7z");
+    STOP("M7 7h10v10H7z"),
+    SEARCH("M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM16 16l4.500 4.500");
 
     val image: ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
         addPathNodes(path),

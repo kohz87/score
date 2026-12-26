@@ -59,11 +59,14 @@ network. Linking still isn’t forwarded, and the secret, the tries and the yes 
 
 | Attack | What stands against it | Test |
 |---|---|---|
-| Reaching anything else of Score | An application of its own, and a list of 23 routes written by hand: a route that isn't on it can't be added. No page, file, cookie, hook, MCP or trigger | `door-routes.test.ts` asks for every route Score has; `scripts/phone-static.test.mjs` |
-| Approving without the owner | A second key that needs the finger, a signature over the phone, the approval and the digest of what was shown. Only *once*, never *always* | `app-approvals.test.ts` "nothing but that signature approves" |
+| Reaching anything else of Score | An application of its own, and a list of 26 routes written by hand: a route that isn't on it can't be added. What its files may use of Score is a list too; since A4 it has four that read: a task's own row, the turns of its last try, the setting for looking at results and whether a task has to be read first. What it takes of the board's modules is listed by name, for they hold writers too. Everything that changes a task goes through the seam in `context.ts`. No page, file, cookie, hook, MCP or trigger | `door-routes.test.ts` asks for every route Score has; `scripts/phone-static.test.mjs` |
+| Approving without the owner | A second key that the phone uses only after its owner's finger, face or PIN, a signature over the phone, the approval and the digest of what was shown. Only *once*, never *always* | `app-approvals.test.ts` "nothing but that signature approves" |
 | Approving something other than what was read | The server makes the card anew at that moment and compares; another card is 409 `changed` | `app-approvals.test.ts` "an approval that changed", `proofs.property.test.ts` "whatever is changed of a card" |
 | Approving calls that nobody ticked, or a server's question that nobody read | The signature covers every call with its names, the server's words, the answer it gets, and the ticks. Without ticks it is refused. A question whose answer could be kept is answered on the web | `app-lists.test.ts`, `proofs.property.test.ts` |
 | Starting work other than what was read, or a task that wasn't ticked | A Start is signed like an approval: over the phone, each ticked task and every word of its card, with whose each is and whether it may come from outside. The card is made anew in the transaction that starts it | `app-start.test.ts`, `start-signed.property.test.ts` |
+| Moving a task that has moved on, or in a way that only the web may | The server names the moves that are possible and looks again in the transaction that writes: the phone, the state that was seen, the move. What needs a signature is refused without one, and so are tasks of Hermes | `app-acts.test.ts`, `task-moves.property.test.ts` |
+| Starting unread work by a way round: leave it, mark it done, reopen it, ask for a change, try again, another agent | One rule in the domain, under the app and the web: what has never begun and isn't all the person's own starts only with the signature here, or on the web for the version whose text was read | `unread-start.property.test.ts` (random orders of all moves of both), `app-unread.test.ts` |
+| A new task that comes late, or for an agent that isn't there | Nothing is made after `notAfter` or after its own time, and the key is looked up first. The agent is looked up for a new task and for a change | `app-acts.test.ts`, `task-moves.property.test.ts` |
 | Hiding something in a card | What the phone can't show whole, hidden signs, redacted parts, and every field this version doesn't know: Score only | `app-approvals.test.ts` "what the phone can't show whole" |
 | Going on after "Remove" | Its connections end at once; the key is looked up for each connection and each request, and once more in every transaction that writes, by one function for all routes | `app-walk.test.ts` (every changing route, the phone removed at each look at the database), `door.test.ts` "removing a phone", `app-removed.test.ts`, `app-stream.test.ts` |
 | Leaving something that goes on after "Remove", such as a repeating job made with `/routine` | A message that begins with a command is refused, but for `/model`. The list is written by hand, and a command that isn't on it is refused | `app-commands.test.ts`, `scripts/phone-static.test.mjs` |
@@ -71,12 +74,16 @@ network. Linking still isn’t forwarded, and the secret, the tries and the yes 
 | Reading or writing a chat that the list doesn't show, by its id | One check for the list, reading, writing, Stop, files and the stream: no chat of a board, none of an agent who left | `app-shown.test.ts` |
 | Reading other files, or a key in one | A file only by the message that shows it; one that looks like it has a key stays in Score; up, only what this phone brought | `app-tasks-files.test.ts` |
 | Sending twice after a lost answer | A key for each thing, kept in the transaction that makes it | `app-chats.test.ts` "sent once", "whatever is sent again" |
-| Reading over a shoulder on a locked phone | Details are hidden until the person says otherwise: no words and no name of a chat | `app-stream.test.ts` "an approval is a notification", "with details hidden" |
+| Reading over a shoulder on a locked phone | Details are hidden until the person says otherwise: no words and no name of a chat. With details, the title still names no room: its name goes with the words, which the app shows only on an unlocked phone | `app-stream.test.ts` "an approval is a notification", "with details hidden"; `standing.test.ts` "the title of a message" |
+| Answering what was read only in part | A notice whose text was cut says so and carries no answers | `standing.test.ts` "what was cut" |
 
 **What is left.** A task or a message that the phone gave before it was removed goes on, as the person's own. Whoever puts back the folder and the file outside it together, such as a snapshot of the
 whole computer, brings removed phones back: remove them again. Whoever unlocks the phone can read chats, write to agents and give tasks, as in the paired browser; the app's own lock is part of the app. The server can't
-see whether a key really is in the phone's secure hardware and really asks for the finger: the app promises it. Android's key attestation could prove it later; there is no field for it yet.
+see whether a key really is in the phone's secure hardware and really asks for the owner: the app promises it. Android's key attestation could prove it later; there is no field for it yet.
 The owner's network and Android itself are trusted as far as they are for the browser.
+
+**What waits, told to the pocket.** With `beat` a phone holds its stream with a sign of life only every four minutes; Score hangs up after two beats without one that arrives, and a removed phone's stream ends at once as before. `standing` names ids and kinds, never words. A question's
+ready answers go out only when its words do. Shown by `standing.test.ts`.
 
 ## On this computer
 

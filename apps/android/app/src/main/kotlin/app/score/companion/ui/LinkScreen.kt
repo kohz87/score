@@ -47,7 +47,7 @@ fun LinkScreen(step: LinkStep, presses: Presses) = Middle {
         LinkStep.Reaching -> {
             Logo(52.dp)
             MiddleTitle("Reaching your Score")
-            MiddleText("If your phone asks for your fingerprint or face, that makes the key you approve with later.")
+            MiddleText("If your phone asks for your fingerprint, face or PIN, that makes the key you approve with later.")
             Button("Cancel", presses::cancelLinking, Modifier.padding(top = 22.dp))
         }
         is LinkStep.Number -> {
@@ -62,7 +62,7 @@ fun LinkScreen(step: LinkStep, presses: Presses) = Middle {
                 },
                 style = Type.digits,
             )
-            if (!step.approves) MiddleText("This phone has no fingerprint or face set up that is safe enough, so it can’t approve anything. The rest works.")
+            if (!step.approves) MiddleText("This phone can’t ask who holds it, because no screen lock or safe fingerprint is set up. So it can’t approve anything. The rest works.")
             Button("Cancel", presses::cancelLinking, Modifier.padding(top = 22.dp))
         }
     }

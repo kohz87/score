@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldTaskLink } from '../bold-links.ts'
+import { useOpening } from '../OpeningText.tsx'
 import { readTask } from '../room/task-queries.ts'
 import { ClockIcon } from './ClockIcon.tsx'
 import { repeatLink } from './repeat-link.ts'
@@ -69,8 +70,8 @@ export function TaskStartSection({
         </p>
       )}
       <span className="bold-tb-actions">
-        {/* What asks for a Start has its buttons above, below all that its agent gets. */}
-        {waits && task.need?.kind !== 'start' && (
+        {/* What has to be read first has its buttons above, below all that its agent gets. */}
+        {waits && task.need?.kind !== 'start' && !task.readFirst && (
           <button
             type="button"
             className="btn sm"
@@ -88,7 +89,7 @@ export function TaskStartSection({
         >
           {start.at ? 'Change time…' : 'Choose when…'}
         </button>
-        {start.at && (
+        {start.at && !task.readFirst && (
           <button
             type="button"
             className="btn sm ghost"
@@ -129,6 +130,8 @@ function StartEditor({
   const [problem, setProblem] = useState<string | null>(null)
   // The task as the person read it when they began; after a refusal, as it stands now.
   const [read, setRead] = useState<Pick<TaskSummary, 'updatedAt' | 'start'>>(task)
+  // A time is a Start that comes later: the text of what nobody has read stands above, and that version is the one meant.
+  const opening = useOpening(task, task.readFirst === true)
   const agent = agents.find(({ id }) => id === task.assignee)
   const others = tasks.filter(
     (other) => other.id !== task.id && other.by === 'score' && other.column !== 'done',
@@ -138,6 +141,11 @@ function StartEditor({
   async function save() {
     if ('problem' in made) return setProblem(made.problem)
     setProblem(null)
+    if (task.readFirst) {
+      if (opening.data && (await change.save(made.when, opening.data.updatedAt)) === 'saved')
+        onDone()
+      return
+    }
     let known = read
     // Somebody may change it again while this is sent; after a few times the person looks first.
     for (let tries = 0; tries < 4; tries += 1) {
@@ -192,7 +200,11 @@ function StartEditor({
         </span>
       )}
       <span className="bold-tb-actions">
-        <button type="submit" className="btn sm primary" disabled={change.busy || stop !== null}>
+        <button
+          type="submit"
+          className="btn sm primary"
+          disabled={change.busy || stop !== null || (task.readFirst === true && !opening.data)}
+        >
           {change.busy ? 'Saving…' : 'Save'}
         </button>
         <button type="button" className="btn sm ghost" disabled={change.busy} onClick={onDone}>

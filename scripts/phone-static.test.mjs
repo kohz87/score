@@ -12,6 +12,15 @@ const files = readdirSync(ROOT, { recursive: true })
   .filter((name) => /\.ts$/.test(name))
   .map((name) => join(ROOT, name).split(sep).join('/'))
 
+/** What a line takes of a module, types left out; `*`: all of it. */
+const namesOf = (clause) => [
+  ...(clause?.name ? ['default'] : []),
+  ...(clause?.namedBindings === undefined
+    ? []
+    : ts.isNamespaceImport(clause.namedBindings)
+      ? ['*']
+      : clause.namedBindings.elements.filter((one) => !one.isTypeOnly).map((one) => (one.propertyName ?? one.name).text)), // prettier-ignore
+]
 function textsOf(path) {
   const source = ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true)
   const imports = []
@@ -21,8 +30,13 @@ function textsOf(path) {
       const { parent } = node
       const from = ts.isImportDeclaration(parent) || ts.isExportDeclaration(parent)
       const types = ts.isImportDeclaration(parent) && parent.importClause?.isTypeOnly
+      const names = ts.isImportDeclaration(parent)
+        ? namesOf(parent.importClause)
+        : (parent.exportClause?.elements?.map((one) => (one.propertyName ?? one.name).text) ?? [
+            '*',
+          ])
       if (from)
-        imports.push({ types, name: node.text.startsWith('.') ? join(path, '..', node.text).split(sep).join('/') : node.text }) // prettier-ignore
+        imports.push({ types, names, name: node.text.startsWith('.') ? join(path, '..', node.text).split(sep).join('/') : node.text }) // prettier-ignore
       else texts.push(node.text)
     }
     ts.forEachChild(node, visit)
@@ -41,6 +55,7 @@ test('only Settings › Devices and the app that joins them reach the door', () 
   expect(reach.filter(outside)).toEqual([
     // The type of what the app carries.
     `${ROOT}/app-options.ts`,
+    `${ROOT}/app-phone-files.ts`,
     `${ROOT}/app-phone.ts`,
     `${ROOT}/http/devices.ts`,
   ])
@@ -94,10 +109,16 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/approval-store.ts',
     'domain/boards/board-room-id.ts',
     'domain/main-agent/main.ts',
+    'domain/needs-elsewhere.ts',
     'domain/ownership.ts',
     'domain/plain-names.ts',
     'domain/questions.ts',
     'domain/rooms.ts',
+    // Of these only what the next test names.
+    'domain/score-tasks/belongs.ts',
+    'domain/score-tasks/check-default.ts',
+    'domain/score-tasks/read-first.ts',
+    'domain/score-tasks/rows.ts',
     'domain/tasks.ts',
     'domain/what-waits.ts',
     'domain/work/direct-chat.ts',
@@ -108,6 +129,22 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'hub/sse.ts',
     'net/address.ts',
     'redact.ts',
+  ])
+})
+
+/** The board is written through `context.ts` alone. Its modules hold writers too (`project` in `rows.ts`), so what is taken goes by name. */
+test('of the board the app API takes only what reads, by its name', () => {
+  const taken = inside.flatMap((path) =>
+    read
+      .get(path)
+      .imports.filter(({ types, name }) => !types && name.startsWith(`${ROOT}/domain/score-tasks/`))
+      .flatMap(({ name, names }) => names.map((one) => `${name.split('/').at(-1)} ${one}`)),
+  )
+  expect([...new Set(taken)].sort()).toEqual([
+    'belongs.ts TURNS_OF',
+    'check-default.ts checksByDefault',
+    'read-first.ts readFirst',
+    'rows.ts readTaskRow',
   ])
 })
 

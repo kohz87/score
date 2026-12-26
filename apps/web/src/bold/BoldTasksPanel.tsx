@@ -13,6 +13,7 @@ import {
 import { useTaskDetail } from './room/task-queries.ts'
 import { unseen } from './code/code-words.ts'
 import { TaskResult } from './BoldTaskResult.tsx'
+import { UnreadTask } from './UnreadTask.tsx'
 import { ArchiveBox, TaskEditForm, TaskMoves } from './BoldTaskEdit.tsx'
 import { AgentTag } from './BoldTasksCards.tsx'
 import { NeedsBlock } from './BoldTasksNeeds.tsx'
@@ -201,6 +202,7 @@ export function TaskPanel({
         agents={lookup.agents}
         onWhen={task.start && !choosing ? () => onWhen(true) : undefined}
       />
+      <UnreadTask task={task} agents={lookup.agents} />
       <TaskStartSection
         {...{ task, detail, tasks }}
         agents={lookup.agents}

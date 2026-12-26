@@ -2,21 +2,28 @@ package app.score.companion.ui
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -34,10 +41,13 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +56,7 @@ import app.score.companion.core.net.Place
 import app.score.companion.model.Connection
 import app.score.companion.model.FileAt
 import app.score.companion.model.Shot
+import app.score.companion.model.isText
 
 fun sizeOf(bytes: Long): String = when {
     bytes < 1_000 -> "$bytes bytes"
@@ -93,13 +104,45 @@ private fun Held(file: FileAt, presses: ChatPresses) = DisposableEffect(file) {
 }
 
 @Composable
-fun FileRow(file: FileAt, size: Long?, presses: ChatPresses) = Row(
-    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.card).padding(start = 14.dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
-    Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+fun FileRow(file: FileAt, size: Long?, world: ChatWorld) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(colors.card).border(1.dp, colors.line, RoundedCornerShape(16.dp)).padding(end = 4.dp),
+    verticalAlignment = Alignment.CenterVertically,
 ) {
-    SignIcon(Sign.FILE, null)
-    TwoLines(lineOf(file.name), size?.let(::sizeOf), oneLine = true)
-    SignButton(Sign.SAVE, "Save ${lineOf(file.name, 80)}", { presses.save(file) })
+    val open = when {
+        isText(file.name) -> SheetKind.PAPER
+        isPicture(file.name) -> SheetKind.PICTURE
+        else -> null
+    }
+    // What this app can't show is saved, and the phone opens it with what it has.
+    Row(
+        Modifier.weight(1f).then(if (open == null) Modifier else Modifier.clickable(onClickLabel = "Open", role = Role.Button) { world.nav.over(open, "${file.messageId}\n${file.n}") })
+            .heightIn(min = 56.dp).padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+    ) {
+        SignIcon(Sign.FILE, null)
+        TwoLines(lineOf(file.name), size?.let(::sizeOf), oneLine = true)
+    }
+    SignButton(Sign.SAVE, "Save ${lineOf(file.name, 80)}", { world.presses.save(file) })
+}
+
+private fun isPicture(name: String) = name.substringAfterLast('.', "").lowercase() in setOf("png", "jpg", "jpeg", "webp", "gif")
+
+/** A text or a page of HTML as it was written: only read here, and never run. */
+@Composable
+fun PaperView(file: FileAt, presses: ChatPresses, onClose: () -> Unit) = Column(
+    Modifier.fillMaxSize().background(colors.ground).pointerInput(Unit) { detectTapGestures { } }.semantics { paneTitle = lineOf(file.name) },
+) {
+    PageBar(lineOf(file.name), onClose, Sign.CLOSE) { SignButton(Sign.SAVE, "Save this file", { presses.save(file) }) }
+    val paper = presses.paper(file)
+    LaunchedEffect(file) { presses.read(file) }
+    val lines = paper?.lines
+    if (lines == null) return@Column Column(Modifier.padding(horizontal = 16.dp)) { Empty(paper?.trouble ?: "Reading it from Score…") }
+    SelectionContainer {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 40.dp)) {
+            items(lines) { Text(it, style = Type.under.copy(fontFamily = FontFamily.Monospace)) }
+            if (paper.isCut) item("cut") { Quiet("This goes on. Save the file to read the rest.", Modifier.padding(top = 12.dp)) }
+        }
+    }
 }
 
 /** One picture, alone and as large as it goes. */

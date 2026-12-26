@@ -56,7 +56,7 @@ test('it is a notice of its own kind, without its words while details are hidden
   const query = `?notices=1&since=${pocket.seq}&epoch=${encodeURIComponent(pocket.epoch)}`
   const open = await listen(phone, query)
   const again = await until(() => notices(open.frames).find(({ kind }) => kind === 'told'))
-  expect(again).toMatchObject({ id: told.id, title: 'The helper in The helper', text: 'The page is ready' }) // prettier-ignore
+  expect(again).toMatchObject({ id: told.id, title: 'The helper wrote to you', text: 'The page is ready' }) // prettier-ignore
 }, 60_000)
 
 test('an agent that may not write to the person makes no such notice, whatever it says', async () => {

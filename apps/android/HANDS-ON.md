@@ -1,8 +1,8 @@
 # Try it on your phone
 
-About 35 minutes. Tests on a computer can't show what is marked **(phone only)**, so these matter most.
+About an hour, and a day beside it. Tests on a computer can't show what is marked **(phone only)**, so these matter most.
 
-**You need:** a phone with Android 10 or newer and a fingerprint or face set up, in the same Wi-Fi as the computer with Score; a Score that has **Devices** in its
+**You need:** a phone with Android 10 or newer and a screen lock (on Android 10 also a fingerprint or face), in the same Wi-Fi as the computer with Score; a Score that has **Devices** in its
 Settings; and Score's security password. If the computer has a firewall, it must let in port 8797, and for linking also a port that is another one each time
 (let in your home network while you link).
 
@@ -28,15 +28,15 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 3. In Score on the computer open **Settings**, then **Devices**. In the card **The door for the app** switch on **Linked phones can connect**, type the security password and press **Switch on**.
 4. In the card **Linked phones** press **Link a phone**, type the password again and press **Show the code**. *You see:* a square code. It is good for five minutes. Leave the page open.
 5. On the phone open Score and press the dark picture. Android asks for the camera: allow it. *You see:* the camera's picture, cut to round corners. **(phone only)**
-6. Point it at the code. *You see:* "Reaching your Score", then Android's own question for your finger or face. Give it. **(phone only)**
+6. Point it at the code. *You see:* "Reaching your Score", then Android's own question for your finger, face or PIN. Give it. **(phone only)**
 7. *You see:* the same six digits on both screens. In Score, under **Is this your phone?**, press **Yes, that is my phone**. *You see:* Home on the phone, with your main agent at the top.
 
 ## Look around
 
-8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks, and the last words of each room. New tasks and approvals come in later parts.
-9. Change the phone to light, then to dark, then to the largest letters. *You see:* all words can still be read, nothing lies over something else.
+8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks, and the last words of each room.
+9. Change the phone to light, then to dark, then to the largest letters. *You see:* all words can still be read, nothing lies over something else, and on the board you reach all four columns.
 10. Swipe back from Tasks. *You see:* Home first, then the app closes.
-11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details" is on under You. **(phone only)**
+11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details in notifications" is on under You. **(phone only)**
 12. Under You press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *You see:* the lock; your finger or the phone's PIN opens it. **(phone only)**
 13. Under You switch "Every message of an agent" on and off a few times, quickly. *You see:* the switch stays as you left it.
 
@@ -49,7 +49,7 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 18. In the room's box type `@` and the first letter of a name. *You see:* a list to choose from. The keyboard never covers the box. **(phone only)**
 19. Press **+** on Home, then **To another agent or room**. *You see:* the list, and one press opens that chat.
 20. Press a link in a message. *You see:* where it leads, before the browser opens.
-21. When an agent asks you something with choices, press one, in the chat or behind the bell. *You see:* the card goes, and the agent works on. An approval shows only what it is about, and says to answer it in Score on the web.
+21. When an agent asks you something with choices, press one, in the chat or behind the bell. *You see:* the card goes, and the agent works on.
 
 ## Without network
 
@@ -77,13 +77,49 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 34. The same once more, but leave the app instead of Cancel. *You see:* the same in Score, and on the phone that linking stopped because you left. **(phone only)**
 35. Link again to the end. Without network write a message, then press **Unlink this phone** under You. *You see:* it says that one waiting message will be gone. Network on, **Unlink**: the first screen, and the phone is gone from Score's list.
 
+## The bell and approvals
+
+Steps 36 to 63 are new. Was the phone linked with an earlier trial app? Unlink it and link it again first, or it can't take your PIN for an approval.
+
+36. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. It makes an empty folder and deletes it, and deleting a folder needs your OK. The steps below that need an approval take the same sentence. Press the bell. *You see:* the whole command, where and why, and "Refuse" and "Approve".
+37. Press **Approve** and close Android's question. *You see:* "Nothing was approved." Press it again and give your finger. *You see:* "Approved.", the card is gone, the agent goes on. **(phone only)**
+38. The same with the phone's PIN instead of the finger. *You see:* it works, and the app isn't locked afterwards. On Android 10 there is only the finger. **(phone only)**
+39. Only if Gmail is among your connectors. Write to an agent that may use it: `Find three old advertising mails and move them to the trash, all three at once.` *You see:* all ticked; the yes opens only when all of it was on the screen, from the top to the end. Untick one: only the others are done. Open another approval, answer it on the computer. *You see:* it goes from the phone by itself.
+
+## Notifications **(phone only)**
+
+40. On Home press **Choose**, then **At once**. Is there no such question, or did you press **No**? Then under You press **How this phone is told**. Android asks whether Score may show notifications: allow it. *You see:* a quiet line "Score can reach this phone".
+41. Lock the phone and let an agent ask for your OK. *You see:* one sound within seconds and only "Something waits in Score". Press it: after your finger the bell opens at that card.
+42. Under You switch **Hide details in notifications** off and do it again. *You see:* locked, only who wants something; unlocked, the words with "Refuse" and "Look and approve". Lock again: the words are gone.
+43. Press **Refuse** on one. *You see:* it goes, and Score has your no. Answer another on the computer: its notification goes within seconds.
+44. Write to an agent: `Ask me with your question tool: the mountain or the harbour? Offer just these two answers.` Leave the app at once, and press one on the notification itself. *You see:* the answer is given with one press. Then: `Ask me with your question tool whether to go on, with the answers Yes and No, and explain it in at least ten sentences inside the question.` *You see:* no Yes and No there, only **Open to read it all**.
+45. Switch Wi-Fi off, then mobile data on or the other way round, and let an agent ask. *You see:* it comes over the other network, if Score can be reached from outside; else as soon as you are home, once.
+46. Restart the phone, unlock it and don't open Score. Let an agent ask. *You see:* the line is back, and the notification comes.
+47. Leave the phone still and dark for two hours, not on the charger, and let an agent ask then. Note how late it comes. Then under **How this phone is told** press **Open the list**, take Score out of battery saving, and do it again. **This step decides whether "At once" keeps its name on your phone.**
+48. Choose **Now and then**. *You see:* the line goes. Let an agent ask: it comes within some 15 minutes while you use the phone, and later while it lies still.
+49. Set quiet hours to now. *You see:* it comes without a sound.
+50. Swipe the app away in the list of recent apps, with **At once**. Let an agent ask. *You see:* it still comes. Some makers end apps for good then; tell us the model.
+
+## Tasks
+
+51. Open **Tasks**, press **New task**, write what needs doing, choose an agent and **Now**, then **Create task**. *You see:* it is on the board within seconds, then in Doing, then in Done or Needs you.
+52. Press the microphone beside the first box and speak; press the one beside the second box and go on speaking. *You see:* the words go to the box whose microphone you pressed last. **(phone only)**
+53. Choose **At a time** and pick a day and a time in Android's own windows. *You see:* the sentence below says it in your phone's time. **(phone only)**
+54. Switch the network off, write a task with **Now** and create it. *You see:* "Not sent yet". Close the app, open it, switch the network on. *You see:* it is made, once. **(phone only)**
+55. Switch the network off, write a task for a time in five minutes, and wait six. *You see:* at the top of the board the app asks you; nothing starts by itself, also when the network is back. Press **Start now**.
+56. Open a finished task. *You see:* its words, files, what it cost and how long it took; "New" is gone when you come back. Press an HTML file: you see its letters, not a page. Save it and look for it in the folder you chose. **(phone only)**
+57. Press **Ask for a change**, say what, and send. *You see:* the same agent goes on. Then **Stop** one that works: it asks first, and the task is back in To do.
+58. Let an agent read a web page and give out a task from it. *You see:* it waits for your Start, on its page and behind the bell. The button opens when all of it was on the screen, from the top to the end; after your finger it begins. Do it again, but press **Leave it**: *You see:* no button starts it any more, also after **Mark done**; in Score on the web it starts below its whole text. **(phone only)**
+59. Press the notification of a finished task. *You see:* after your finger its result, not only the board. **(phone only)**
+60. Scroll a board with many tasks quickly. *You see:* it doesn't stutter. **(phone only)**
+
 ## With TalkBack **(phone only)**
 
-36. Switch on TalkBack in the phone's settings and swipe through Home and a room. *You see and hear:* every button says what it does, and an open sheet hides what lies under it.
+61. Switch on TalkBack in the phone's settings and swipe through Home and a room. *You see and hear:* every button says what it does, and an open sheet hides what lies under it. In the bell it reads each mail of a list as one, with its tick, and "disabled" for a yes that isn't open yet.
 
 ## Over a day **(phone only)**
 
-37. Look at the phone's battery page and its data page for Score in the evening. *You see:* next to nothing. Off the screen this version asks nothing.
-38. Add a new fingerprint in the phone's settings. Approvals from the phone (a later part) must then ask you to link again; today nothing changes.
+62. Look at the phone's battery page and its data page for Score in the evening. *You see:* next to nothing. Write both down, with the way you chose in step 40: nobody has measured them yet.
+63. Add a new fingerprint in the phone's settings. *You see:* approving still works, with the new finger too.
 
 **Later, from the trial app to your own release:** the two have different signatures, so Android doesn't put one over the other. Unlink the phone, uninstall the trial app, install the release, link again.

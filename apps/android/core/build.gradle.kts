@@ -33,6 +33,9 @@ dependencies {
     testImplementation(libs.coroutines.test)
 }
 
+// The examples that the server's own tests check its signatures with: one file for both sides.
+sourceSets.test { resources { srcDir(rootDir.resolve("../server/test/fixtures/phone")); include("*.json") } }
+
 tasks.test {
     useJUnit()
     maxHeapSize = "768m"

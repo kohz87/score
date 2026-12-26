@@ -237,8 +237,9 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
   }
 
   /** Stored before an engine hears of it, so a turn that ends meanwhile hands nothing on. The task moves when all has ended. */
-  async function stop(id: string, from: TaskColumn | undefined): Promise<{ hermesStatus: string }> {
+  async function stop(id: string, from?: TaskColumn, also?: (sqlite: DatabaseSync) => void) {
     const running = await write((sqlite, now) => {
+      also?.(sqlite)
       assertStillIn(sqlite, id, from, now)
       const stopped = stopTask(sqlite, id, now)
       return { value: stopped.running, drafts: stopped.drafts }
@@ -334,8 +335,9 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
         return { value: made.task, drafts: made.drafts }
       })
     },
-    async patchTask(id, req, typed) {
+    async patchTask(id, req, typed, also) {
       if (!isScoreTask(id)) {
+        if (also) throw noTask() // Hermes' tasks can't look at it, here and below.
         const { assignee } = req
         if (assignee && engineOf(assignee) !== 'hermes' && engineCan(engineOf(assignee), 'tasks'))
           throw new HttpError(
@@ -354,6 +356,7 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       const { reviewer, ...change } = req
       if (reviewer !== undefined) throw noReviewer()
       return write((sqlite, now) => {
+        also?.(sqlite)
         if (change.assignee !== undefined) assertTakesTasks(sqlite, change.assignee)
         const before = readTaskRow(sqlite, id)
         const was = startsAlone(sqlite, id)
@@ -371,11 +374,10 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
     },
     async taskAction(req, typed, also) {
       const { taskId, action, from, text } = req
-      // Hermes' tasks and Stop don't look at it, so whoever brings it can't have them.
-      if (also && (!isScoreTask(taskId) || action === 'stop')) throw noTask()
+      if (!isScoreTask(taskId) && also) throw noTask()
       if (!isScoreTask(taskId))
         return guarded.taskAction({ ...req, action: hermesTaskAction(action) })
-      if (action === 'stop') return stop(taskId, from)
+      if (action === 'stop') return stop(taskId, from, also)
       return write((sqlite, now) => {
         also?.(sqlite)
         const { answer, drafts } = taskAction(sqlite, { ...req, action }, now)

@@ -24,15 +24,26 @@ const TEXT_MAX = 160
 const NEWS_MS = 60_000
 const isNews = (event: DeepReadonly<StreamEvent>, completedAt: string | null | undefined) =>
   !completedAt || Date.parse(event.ts) - Date.parse(completedAt) <= NEWS_MS
-const short = (text: string) => {
+/** In one line; `cut`: not all of it. */
+const short = (text: string): { text: string; cut?: true } => {
   const line = text.replace(/\s+/g, ' ').trim()
-  return line.length <= TEXT_MAX ? line : `${line.slice(0, TEXT_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…` // prettier-ignore
+  return line.length <= TEXT_MAX ? { text: line } : { text: `${line.slice(0, TEXT_MAX - 1).replace(/[\uD800-\uDBFF]$/, '')}…`, cut: true } // prettier-ignore
 }
 type Found = Pick<AppNotice, 'id' | 'kind' | 'title' | 'about'> & {
+  /** The title tells no detail: it stays on a locked phone, and with "Hide details". */
   text: string
-  /** The title when the person hides details; without one the title tells none. */
-  plain?: string
+  answers?: string[]
 }
+const isRoom = (sqlite: DatabaseSync, id: string) =>
+  sqlite.prepare("SELECT 1 FROM rooms WHERE id = ? AND kind != 'direct'").get(id) !== undefined
+/** As many and as long as a notification has room for. */
+const readyOf = (options: readonly string[], many: boolean): { answers?: string[] } =>
+  many ||
+  options.length === 0 ||
+  options.length > 3 ||
+  options.some((one) => one.length > 40 || /\s{2}|[\p{C}\p{Zl}\p{Zp}]/u.test(one))
+    ? {}
+    : { answers: [...options] }
 
 function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | null {
   switch (event.type) {
@@ -47,11 +58,12 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       }
     }
     case 'question.requested': {
-      const { id, question, agentId } = event.data
+      const { id, question, agentId, options, multiSelect } = event.data
       if (readQuestionRow(sqlite, id)?.status !== 'pending') return null
       return {
         ...{ id: `question:${id}`, kind: 'waits', about: { what: 'question', id } },
         ...{ title: `${nameOf(sqlite, agentId)} asks you something`, text: question },
+        ...readyOf(options, multiSelect),
       }
     }
     case 'task.upserted': {
@@ -92,9 +104,10 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       return {
         // What it wrote because the person asked for it: `person.tell` alone makes such a message, by its own rules (decision 231).
         ...{ id: `message:${messageId}`, kind: told ? 'told' : 'message' },
-        ...{ about: { what: 'chat', id: roomId }, text: said },
-        title: `${who} in ${chatName(sqlite, roomId)}`,
-        plain: told ? `${who} wrote to you` : `${who} wrote something`,
+        about: { what: 'chat', id: roomId },
+        title: told ? `${who} wrote to you` : `${who} wrote something`,
+        // The name of a room goes with the words, never into the title. A direct chat is called as its agent.
+        text: isRoom(sqlite, roomId) ? `${chatName(sqlite, roomId)}: ${said}` : said,
       }
     }
     default:
@@ -116,11 +129,11 @@ export function noticeOf(
   const settings = one && settingsNow()
   const wanted = one && WANTED[one.kind]
   if (!one || !settings || (wanted && !settings[wanted])) return null
-  const { plain = one.title, ...told } = one
+  const { answers, ...told } = one
+  const shown = settings.hideDetails ? { text: null } : short(one.text)
   return AppNoticeSchema.parse({
-    ...told,
-    title: settings.hideDetails ? plain : one.title,
-    text: settings.hideDetails ? null : short(one.text),
-    ...{ quiet: isQuiet(settings, now), at: event.ts },
+    ...{ ...told, ...shown, quiet: isQuiet(settings, now), at: event.ts },
+    // Nobody answers from a notification what they could read only a part of.
+    ...(answers && shown.text !== null && !('cut' in shown) ? { answers } : {}),
   })
 }

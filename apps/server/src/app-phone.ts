@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify'
+import type { DatabaseSync } from 'node:sqlite'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { decideApproval } from './domain/approval-decision.ts'
 import { homeSealer } from './auth/sealing.ts'
@@ -7,7 +8,10 @@ import { resolveJournalDir, type Config } from './config.ts'
 import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
+import { filesBeside } from './app-phone-files.ts'
+import { assertTakesTasks } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
+import { HttpError } from './errors.ts'
 import type { Ingest } from './hub/ingest.ts'
 import { registerDeviceRoutes } from './http/devices.ts'
 import type { AnswerQuestion } from './http/questions.ts'
@@ -20,9 +24,21 @@ import type { MediaStore } from './media/store.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
 import { createDoor } from './phone/door.ts'
+import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** Ports that a router must never send to this computer, whatever Score has them for now. */
 const NEVER = [8740, 8741, 8750, 8795]
+
+/** The very check that a new task goes through, so a list of agents never offers one that is refused then. */
+function whyNoTasks(sqlite: DatabaseSync, agentId: string): string | null {
+  try {
+    assertTakesTasks(sqlite, agentId)
+    return null
+  } catch (error) {
+    if (error instanceof HttpError) return error.message
+    throw error
+  }
+}
 
 /**
  * Joins the door for linked phones with the rest (decision 232). It posts, stops and answers through the very functions that the
@@ -30,10 +46,11 @@ const NEVER = [8740, 8741, 8750, 8795]
  */
 export function registerPhones(
   app: FastifyInstance,
-  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled'> & {
+  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled' | 'programOf'> & {
     db: ScoreDb
     ingest: Ingest
     media: MediaStore
+    workspaces: AgentWorkspaces
     shown: ShownElsewhere & Pick<AppApiDeps, 'readFile'>
     rooms: RoomRouteDeps
     outbox: ApprovalOutbox
@@ -48,6 +65,7 @@ export function registerPhones(
   const onError = (error: unknown) => app.log.error({ err: error }, 'The door for phones failed')
   const apiDeps: AppApiDeps = {
     ...{ db, ingest, media, clock, disabled, onError, getEpoch: deps.getEpoch, ...deps.shown },
+    programOf: deps.programOf,
     guestOf: (socket) => door.guestOf(socket),
     unlink: (id, still) => door.unlink(id, still),
     drop: (id) => door.drop(id),
@@ -62,8 +80,11 @@ export function registerPhones(
     },
     answer: deps.answerQuestion,
     newTask: (req, key, still) => newTask(port, db, req, key, still),
+    whyNoTasks,
     openingFor,
+    filesBeside: filesBeside(deps),
     actOnTask: (asked, still) => port.taskAction(asked, {}, still),
+    editTask: (taskId, change, still) => port.patchTask(taskId, change, {}, still),
   }
   let api: Promise<FastifyInstance> | undefined
   const door = createDoor({

@@ -12,14 +12,15 @@ export function useStartChange(task: TaskSummary) {
   const refresh = useTaskRefresh()
   async function save(
     when: TaskWhen,
-    seen = task.updatedAt,
+    // Of what has to be read first only the text that stood there counts.
+    seen = task.readFirst ? undefined : task.updatedAt,
   ): Promise<'saved' | 'changed' | 'failed'> {
     if (running.current) return 'failed'
     running.current = true
     setBusy(true)
     setError(null)
     try {
-      await patchTask(task.id, { when, seen })
+      await patchTask(task.id, { when, ...(seen === undefined ? {} : { seen }) })
       return 'saved'
     } catch (failure) {
       const changed = failure instanceof ApiError && failure.code === 'task_changed'

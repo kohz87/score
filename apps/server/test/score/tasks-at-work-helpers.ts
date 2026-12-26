@@ -114,6 +114,9 @@ export function taskWorld() {
       db.tx((sqlite) => patchTask(sqlite, id, change, tick()).task),
     act: (taskId: string, action: TaskActionName, text?: string, from?: TaskColumn) =>
       db.tx((sqlite) => taskAction(sqlite, { taskId, action, text, from }, tick())),
+    /** The person's press below the whole text, for the version that stands there. */
+    pressRead: (taskId: string, action: 'start' | 'unblock' = 'start', from?: TaskColumn) =>
+      db.tx((sqlite) => taskAction(sqlite, { taskId, action, from, seen: readTaskRow(sqlite, taskId)!.updated_at }, tick())), // prettier-ignore
     task: (id: string): TaskRow => readTaskRow(db.sqlite, id)!,
     status: (id: string) => readTaskRow(db.sqlite, id)!.status,
     tasks: () =>
