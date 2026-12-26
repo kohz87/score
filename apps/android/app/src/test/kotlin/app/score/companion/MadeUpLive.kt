@@ -90,6 +90,8 @@ abstract class MadeUpLive {
         var asks: suspend () -> Signed? = { null }
         override suspend fun approve(title: String, bytes: ByteArray): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes }
         override val telling = MadeUpTelling()
+        var isOwn: (ByteArray, Int) -> Boolean = { _, _ -> false }
+        override fun isOwnApp(file: ByteArray, build: Int) = isOwn(file, build)
         override fun forget() { record = null }
     }
 

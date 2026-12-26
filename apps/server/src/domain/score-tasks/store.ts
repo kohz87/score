@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import { writeSteps } from '../steps.ts'
+import { markStrangers } from '../connector-sign-in/strangers.ts'
 import type { WorkOrigin } from '../work/origin.ts'
 import { checksByDefault } from './check-default.ts'
 import type { AsksStart } from './needs.ts'
@@ -156,6 +157,9 @@ export function createTask(sqlite: DatabaseSync, req: NewTask, now: string): Tas
            VALUES (?1, 'score-task-create', ?1, ?2, 'accepted', 1, ?3, ?4, ?4)`,
         )
         .run(intentId(key), JSON.stringify({ requestHash: digest }), id, now)
+    // The person passed on words of another app: whoever reads the task has read them.
+    if (req.origin === 'person' && req.asksStart === 'outside')
+      markStrangers(sqlite, { kind: 'task', id })
     link(w, id, parents)
     say(w, id, 'created', 'Created', req.createdBy)
     settle(w, id)

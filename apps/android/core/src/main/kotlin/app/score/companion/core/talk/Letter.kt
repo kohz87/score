@@ -29,6 +29,8 @@ data class Letter(
     val mayHaveArrived: Boolean = false,
     /** Score's sentence when it didn't take it. It waits for the person then, and what they wrote after it in this chat waits behind it. */
     val refused: String? = null,
+    /** What another app gave: its words, empty when it gave only `files`. Null: all of this is the person's own. */
+    val shared: String? = null,
 )
 
 /** What stands in the box of a chat and isn't sent. */
@@ -51,8 +53,10 @@ data class Kept(
     /** New tasks, and the one that is being written. */
     val tasks: List<NewTask> = emptyList(), val form: TaskForm? = null,
     val comments: List<Comment> = emptyList(),
+    /** What another app handed over and the person hasn't sent. */
+    val share: Share? = null,
 ) {
-    val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files)).mapTo(HashSet(), Enclosed::id)
+    val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files) + share?.files.orEmpty()).mapTo(HashSet(), Enclosed::id)
     fun toBytes(): ByteArray = json.encodeToString(serializer(), this).encodeToByteArray()
 
     companion object {

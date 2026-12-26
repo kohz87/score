@@ -33,6 +33,7 @@ const chat = {
   ...{ unread: 2, working: [], archived: false },
 }
 const last = { at, agentId: 'builder', text: 'Done.' }
+const newest = { build: 2, version: '0.2.0', size: 9, sha256: digest }
 const home = { asOfSeq: 1, main: null, waiting: 0, working: 0 }
 const result = { taskId: 't1', title: 'Slow search', agentId: null, doneAt: at }
 const message = {
@@ -98,9 +99,13 @@ export const phoneCases = [
     {
       ...{ api: 1, oldestApp: 1, update: null, score: '4.0.0', seq: 7, epoch: 'e' },
       phone: { id: uuid, name: 'My phone', approves: false },
+      newest,
     },
     { api: 2 },
   ],
+  ['AppNewestSchema', newest, { ...newest, sha256: 'short' }],
+  ['AppSharedSchema', { text: '' }, { text: 'é'.repeat(9000) }],
+  ['AppSharedWordsSchema', 'A page', '  '],
   [
     'AppAgentSchema',
     {
@@ -122,7 +127,11 @@ export const phoneCases = [
   ['AppMessageSchema', message, { ...message, writing: undefined }],
   ['AppMessagesSchema', { asOfSeq: 1, items: [message], before: null }, { items: [message] }],
   ['AppMessagesQuerySchema', { limit: '20' }, { limit: '51' }],
-  ['AppSendRequestSchema', { key, text: 'Hello' }, { key, text: 'é'.repeat(9000) }],
+  [
+    'AppSendRequestSchema',
+    { key, text: 'Hello', shared: { text: 'A page' } },
+    { key, text: 'é'.repeat(9000) },
+  ],
   ['AppSentSchema', { id: 'm1', again: true }, { id: 'm1' }],
   ['AppReadRequestSchema', { messageId: 'm1' }, {}],
   ['AppAddRequestSchema', { agentId: 'builder' }, {}],

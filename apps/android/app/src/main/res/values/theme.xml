@@ -5,4 +5,6 @@
     <style name="Theme.Score" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/ground</item>
     </style>
+    <!-- While something of another app is copied: that app stays to be seen. -->
+    <style name="Theme.Score.Taking" parent="android:Theme.Translucent.NoTitleBar" />
 </resources>

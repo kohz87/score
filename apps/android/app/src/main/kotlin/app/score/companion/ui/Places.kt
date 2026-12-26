@@ -50,6 +50,9 @@ import java.time.format.DateTimeFormatter
 @Composable
 fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     LaunchedEffect(nav.shown) { presses.show(nav.shown) }
+    // What came from another app lies on top. Behind another sheet it would seem lost.
+    LaunchedEffect(inside.share?.id) { if (inside.share != null) nav.over(SheetKind.SHARE) }
+    LaunchedEffect(inside.share, nav.sheet) { if (inside.share != null && nav.sheet == null) nav.over(SheetKind.SHARE) }
     Coming(inside, presses, nav)
     val (chat, task) = nav.chat to nav.task
     val board = remember { Board() }
@@ -75,7 +78,8 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
         Over(inside, presses, now, nav, board)
         inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
     }
-    BackHandler(nav.canGoBack, nav::back)
+    // That sheet has a Back of its own.
+    BackHandler(nav.canGoBack && nav.sheet != SheetKind.SHARE, nav::back)
 }
 
 /** In by a notification: to its card, its chat or its result. One that was answered meanwhile says so. */
@@ -119,6 +123,9 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.PICTURE -> fileAt(chat, nav, inside)?.let { PictureView(it, presses, nav::close) }
         SheetKind.PAPER -> fileAt(chat, nav, inside)?.let { PaperView(it, presses, nav::close) }
         SheetKind.ONLY -> OnlySheet(inside, board, nav::close)
+        SheetKind.SHARE -> ShareSheet(inside, presses, nav)
+        SheetKind.UPDATE -> UpdateSheet(inside, presses, nav::close)
+        SheetKind.LICENCES -> LicencesSheet(nav::close)
         SheetKind.WHO, SheetKind.GIVE, SheetKind.WHEN, SheetKind.WORDS, SheetKind.SURE -> TaskSheets(inside, presses, nav, now)
         null -> Unit
     }

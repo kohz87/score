@@ -2,8 +2,10 @@
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
-// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything). It ends with the connection.
+// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones). It ends with the connection.
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
+import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
 import { chooseMain } from '../../server/src/domain/main-agent/main.ts'
@@ -97,6 +99,12 @@ test('a door for the app', async () => {
         return { chat: row.room_id, text: text.join(''), files: parts.length - text.length }
       }),
     }),
+    app(words) {
+      const [build, size] = words.split(' ')
+      const folder = join(score.home, 'android-app')
+      mkdirSync(folder, { recursive: true })
+      writeFileSync(join(folder, `score-0.2.0-${build}.apk`), Buffer.alloc(Number(size), build))
+    },
     calm: async () => {
       const runs = rowsOf(
         score,

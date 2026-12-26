@@ -14,17 +14,24 @@ import { streamRoute } from './stream.ts'
 import { startRoute } from './start-tasks.ts'
 import { taskActRoutes } from './task-acts.ts'
 import { taskRoutes } from './tasks.ts'
+import { updateRoute } from './update.ts'
 import { waitingRoutes } from './waiting.ts'
 
 // The app's API as an application of its own (decision 232). It has no page, no file, no cookie, no hook and no route of Score's
 // other server, and it never listens: `listener.ts` hands it connections whose key is known.
 
 const HEADERS = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
+/** They answer an app of any age: what is wrong, and the newer app. */
+const ANY_AGE: ReadonlySet<string | undefined> = new Set([
+  `${APP_ROOT}/hello`,
+  `${APP_ROOT}/update`,
+])
 const BUILD = z.string().regex(/^\d{1,9}$/).transform(Number) // prettier-ignore
 
 const PARTS: readonly Part[] = [
   ...[
     deviceRoutes,
+    updateRoute,
     chatRoutes,
     waitingRoutes,
     taskRoutes,
@@ -95,7 +102,7 @@ export async function buildAppApi(
     request.phone = phone
     db.tx((sqlite) => seen(sqlite, phone.id, guest.place, clock()))
     const build = BUILD.safeParse(request.headers['x-score-app'])
-    if (request.routeOptions.url !== `${APP_ROOT}/hello` && !((build.data ?? 0) >= OLDEST_APP))
+    if (!ANY_AGE.has(request.routeOptions.url) && !((build.data ?? 0) >= OLDEST_APP))
       throw new HttpError(426, 'app_too_old', APP_TOO_OLD)
   })
   app.setNotFoundHandler((_request, reply) =>

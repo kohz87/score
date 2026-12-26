@@ -41,6 +41,7 @@ val taskScreens: Map<String, TaskScreen> = mapOf(
     "bell-open-task" to TaskScreen({ Nav(sheet = SheetKind.NEEDS) }, MadeUp.inside.copy(waiting = listOf(MadeUp.waits(MadeUp.partly, "Two of three folders are moved.", "t2")))),
     "new" to TaskScreen({ Nav(Tab.TASKS, isNew = true) }),
     "new-after" to TaskScreen({ Nav(Tab.TASKS, isNew = true) }, pressed = { newTask.put(written) }),
+    "new-shared" to TaskScreen({ Nav(Tab.TASKS, isNew = true) }, pressed = { newTask.put(TaskForm("Is this a good way to choose?", shared = "How to choose a hosting plan\n\nhttps://example.com/hosting-guide")) }),
     "task-planned" to page(MadeUp.planned), "task-doing" to page(MadeUp.doing), "task-asks" to page(MadeUp.asking),
     "task-done" to page(MadeUp.finished), "task-done-end" to page(MadeUp.finished) { reach("Archive") },
     "task-start" to page(MadeUp.starting(6)), "task-start-end" to page(MadeUp.starting(6)) { reach("Start now") },

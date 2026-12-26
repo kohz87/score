@@ -8,6 +8,7 @@ import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskForm
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,6 +44,10 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
     /** New tasks that Score doesn't have yet, the oldest first. */
     val tasks: StateFlow<List<NewTask>> = _tasks.asStateFlow()
     val form: TaskForm? get() = kept.form
+
+    private val _share = MutableStateFlow<Share?>(null)
+    /** What another app handed over, until the person sends it or lets it go. */
+    val share: StateFlow<Share?> = _share.asStateFlow()
     val making = Making(this, now)
 
     /** Around each change, with its writing to the phone. Nothing is sent under it. */
@@ -69,6 +74,7 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
         kept = new
         _letters.value = new.letters
         _tasks.value = new.tasks
+        _share.value = new.share
     }
 
     /** Out of the box and among those that wait, in one. Throws when the phone can't store it: then it isn't waiting, and its words are still in the box. */
@@ -83,12 +89,59 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
      */
     suspend fun takeBack(key: String, isSure: Boolean = false, into: (Letter) -> Note): Letter? {
         var taken: Letter? = null
+        // What another app wrote never comes into the box of the person's own words.
+        if (_letters.value.find { it.key == key }?.shared != null) return takeBackShare(key, isSure)
         change { all ->
-            val one = all.letters.find { it.key == key && (isSure || !it.mayHaveArrived || it.refused != null) } ?: return@change all
+            val one = all.letters.find { it.key == key && it.canGoBack(isSure) } ?: return@change all
             taken = one
             all.copy(letters = all.letters - one, notes = all.notes.filterNot { it.isFor(one) } + into(one))
         }
         return taken
+    }
+
+    private fun Letter.canGoBack(isSure: Boolean) = isSure || !mayHaveArrived || refused != null
+
+    /** It is a thing that isn't sent again; one that came meanwhile stays where it is. */
+    private suspend fun takeBackShare(key: String, isSure: Boolean): Letter? {
+        var taken: Letter? = null
+        change { all ->
+            val one = all.letters.find { it.key == key && it.canGoBack(isSure) }
+            if (one == null || all.share != null) return@change all
+            taken = one
+            all.copy(letters = all.letters - one, share = Share.of(one, UUID.randomUUID().toString()))
+        }
+        return taken
+    }
+
+    /** In the place of one that wasn't sent: the person has just handed this one over. */
+    suspend fun keepShare(new: Share) = replacingShare { it.copy(share = new) }
+
+    /** The person's words to it, while they write them. */
+    suspend fun writeShare(id: String, words: String, to: ShareTo?) = change { if (it.share?.id != id) it else it.copy(share = it.share.copy(words = words, to = to)) }
+    suspend fun dropShare(id: String) = replacingShare { if (it.share?.id == id) it.copy(share = null) else it }
+
+    /** What stood on the screen becomes a message, in one. False: another thing stands there by now, and nothing is sent. */
+    suspend fun sendShare(id: String, letter: (Share) -> Letter): Boolean = takeShare(id) { all, share -> all.copy(letters = all.letters + letter(share), share = null) }
+
+    /** The same for the page "New task", which takes no files. False too when something stands on that page. */
+    suspend fun shareToForm(id: String, form: (Share) -> TaskForm): Boolean =
+        takeShare(id) { all, share -> if (share.files.isNotEmpty() || all.form != null) null else all.copy(form = form(share), share = null) }
+
+    private suspend fun takeShare(id: String, what: (Kept, Share) -> Kept?): Boolean {
+        var isDone = false
+        change { all ->
+            val new = all.share?.takeIf { it.id == id }?.let { what(all, it) } ?: return@change all
+            isDone = true
+            new
+        }
+        return isDone
+    }
+
+    private suspend fun replacingShare(what: (Kept) -> Kept) {
+        var before = emptySet<String>()
+        change { before = it.files; what(it) }
+        // First the list, or it could name a file that is gone.
+        withContext(NonCancellable + io) { (before - kept.files).forEach(vault::delete) }
     }
 
     suspend fun again(key: String) {

@@ -20,7 +20,7 @@ class Died : Error()
 
 /** What Score does by docs/APP-API.md: a key makes one message, and a key with another body is refused. `random`: what breaks on the way. */
 class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Road {
-    class Made(val chat: String, val text: String, val files: List<String>, val at: Long)
+    class Made(val chat: String, val text: String, val files: List<String>, val at: Long, val shared: String? = null)
 
     val made = mutableListOf<Made>()
     val files = mutableMapOf<String, ByteArray>()
@@ -60,7 +60,7 @@ class MadeUpScore(var random: Random?, private val now: () -> Long = { 0 }) : Ro
                 if (before == null && brought.any { it !in files }) return error(400, "bad_request")
                 if (before == null) {
                     keys[key] = ask.json to "m${made.size}"
-                    made += Made(ask.path.split('/')[4], body["text"]!!.jsonPrimitive.content, brought, now())
+                    made += Made(ask.path.split('/')[4], body["text"]!!.jsonPrimitive.content, brought, now(), body["shared"]?.jsonObject?.get("text")?.jsonPrimitive?.content)
                 }
                 """{"id":"${keys.getValue(key).second}","again":${before != null}}"""
             }

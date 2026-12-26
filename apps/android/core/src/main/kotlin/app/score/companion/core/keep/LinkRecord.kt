@@ -19,6 +19,8 @@ data class LinkRecord(
     val lockAfterMinutes: Int = 5,
     /** Null: the person wasn't asked yet, and nothing runs. */
     val way: Way? = null,
+    /** The newest app that the bell has told of; it does so once. */
+    val toldOfApp: Int = 0,
 ) {
     init {
         require(Base64Url.read(scoreKey, 32) != null) { "key" }
@@ -28,7 +30,7 @@ data class LinkRecord(
 
     fun toBytes(): ByteArray = json.encodeToString(
         Stored.serializer(),
-        Stored(1, scoreKey, home.map(Address::toString), outside?.toString(), hideDetails, lockAfterMinutes, way),
+        Stored(1, scoreKey, home.map(Address::toString), outside?.toString(), hideDetails, lockAfterMinutes, way, toldOfApp),
     ).encodeToByteArray()
 
     companion object {
@@ -41,7 +43,7 @@ data class LinkRecord(
             val stored = json.decodeFromString<Stored>(bytes.decodeToString(throwOnInvalidSequence = true))
             val address = { text: String -> requireNotNull(Address.read(text)) }
             require(stored.v == 1)
-            LinkRecord(stored.scoreKey, stored.home.map(address), stored.outside?.let(address), stored.hideDetails, stored.lockAfterMinutes, stored.way)
+            LinkRecord(stored.scoreKey, stored.home.map(address), stored.outside?.let(address), stored.hideDetails, stored.lockAfterMinutes, stored.way, stored.toldOfApp)
         } catch (_: IllegalArgumentException) {
             null
         } catch (_: CharacterCodingException) {
@@ -52,6 +54,6 @@ data class LinkRecord(
     @Serializable
     private class Stored(
         val v: Int, val scoreKey: String, val home: List<String>, val outside: String?,
-        val hideDetails: Boolean, val lockAfterMinutes: Int, val way: Way? = null,
+        val hideDetails: Boolean, val lockAfterMinutes: Int, val way: Way? = null, val toldOfApp: Int = 0,
     )
 }

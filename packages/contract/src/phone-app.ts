@@ -3,6 +3,7 @@ import { AgentStyleSchema, AgentIdSchema } from './types.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { AgentQuestionAnswerSchema } from './questions.ts'
 import { PhoneSettingsSchema } from './devices.ts'
+import { AppNewestSchema, AppSharedSchema, AppSharedWordsSchema } from './phone-shared.ts'
 import { APP_TASK_FACTS, AppStartCardSchema, AppTaskNeedSchema, AppWaitingTaskSchema, PhoneDigestSchema, PhoneSignatureSchema } from './phone-tasks.ts' // prettier-ignore
 import { TaskGaveOutSchema } from './task-needs.ts'
 import { TaskStartSchema, TaskWhenSchema } from './task-start.ts'
@@ -31,6 +32,8 @@ export const AppHelloSchema = z.object({
   /** Where the stream stands now, and which history that number belongs to. */
   seq: z.int().nonnegative(),
   epoch: z.string(),
+  /** The app that Score has ready for this phone; null: none. An older Score doesn't send it, and takes nothing `shared` either. */
+  newest: AppNewestSchema.nullable().optional(),
 })
 export type AppHello = z.infer<typeof AppHelloSchema>
 
@@ -151,6 +154,8 @@ export const AppSendRequestSchema = z
     topicId: z.string().min(1).max(64).optional(),
     /** Written on Home, to the main agent. */
     home: z.literal(true).optional(),
+    /** Something of another app comes with it: its words, its files or both. The agents get it as words of others. */
+    shared: AppSharedSchema.optional(),
   })
   .strict()
 export type AppSendRequest = z.infer<typeof AppSendRequestSchema>
@@ -343,12 +348,20 @@ export const AppNewTaskRequestSchema = z
     check: z.boolean().optional(),
     /** It isn't made after this moment, so that what waited on the phone never starts late (409 `too_late`). */
     notAfter: at.optional(),
+    /** Words of another app. Such a task needs its agent, and starts only with the signed Start under all of its words. */
+    shared: AppSharedWordsSchema.optional(),
   })
   .strict()
   .refine(
     ({ start, after, when }) =>
       when === undefined ? start !== undefined : start === undefined && after === undefined,
     'Say once when it starts.',
+  )
+  .refine(
+    ({ shared, agentId, start, after, when }) =>
+      shared === undefined ||
+      (agentId !== undefined && (start === 'later' || when?.kind === 'myself') && !after?.length),
+    'Words of another app start nothing.',
   )
 export type AppNewTaskRequest = z.infer<typeof AppNewTaskRequestSchema>
 export const AppChangeRequestSchema = z

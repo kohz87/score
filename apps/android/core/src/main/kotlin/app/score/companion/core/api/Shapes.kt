@@ -31,7 +31,9 @@ private val COLOUR = Regex("#[0-9a-fA-F]{6}")
 internal const val MOST = 5_000
 
 @Serializable
-class Hello(val api: Int, val update: String? = null, val phone: Phone, val seq: Long = 0, val epoch: String = "") {
+class Hello(val api: Int, val update: String? = null, val phone: Phone, val seq: Long = 0, val epoch: String = "",
+    @Serializable(NewestOrNull::class) val newest: Newest? = null,
+) {
     @Serializable
     class Phone(val id: String, val name: String, val approves: Boolean) {
         init { require(UUID.matches(id)) { "phone id" } }
@@ -245,8 +247,12 @@ data class PhoneSettings(val waits: Boolean, val done: Boolean, val messages: Bo
 internal class SendRequest(
     val key: String, val text: String,
     // Left out when they are these.
-    val files: List<String> = emptyList(), val topicId: String? = null, val home: Boolean = false,
-)
+    val files: List<String> = emptyList(), val topicId: String? = null, val home: Boolean = false, val shared: Shared? = null,
+) {
+    /** Words of another app, empty when only the files are from there. */
+    @Serializable
+    class Shared(val text: String)
+}
 
 /** `notStarted`: the new task is there and couldn't be started. */
 @Serializable

@@ -3,12 +3,15 @@ package app.score.companion.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.answer.Glimpse
+import app.score.companion.core.api.Newest
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Share
+import app.score.companion.core.talk.ShareTo
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskChange
 import app.score.companion.core.task.When
@@ -16,12 +19,13 @@ import app.score.companion.model.ChatKey
 import app.score.companion.model.Draft
 import app.score.companion.model.FileAt
 import app.score.companion.model.Paper
+import app.score.companion.model.ShareBox
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
 
 /** What a press on the screen can do. The screens know the model by this alone. */
-interface Presses : ChatPresses, TaskPresses {
+interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses {
     fun scanned(text: String): Boolean
     fun cancelLinking()
     fun unlock()
@@ -108,4 +112,22 @@ interface TaskPresses {
     /** One that this phone still keeps: the person's new yes, or back on the page. */
     fun yes(task: NewTask, begins: When?)
     fun takeBack(task: NewTask)
+}
+
+/** On the sheet "Share to Score". `share`: what stood on the screen when it was pressed. */
+interface SharePresses {
+    val share: ShareBox
+    fun sendShare(share: Share, to: ShareTo, name: String)
+
+    /** `then`: once it stands on the page "New task". */
+    fun shareToTask(share: Share, then: () -> Unit)
+    fun dropShare(share: Share)
+    fun closeShare()
+}
+
+/** A newer app: from Score, then to where the person says. */
+interface AppPresses {
+    fun toldOfApp(build: Int)
+    fun getApp(newest: Newest)
+    fun saveApp(newest: Newest)
 }

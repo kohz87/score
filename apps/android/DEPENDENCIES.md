@@ -16,12 +16,15 @@ since then, not that the first one was right. Gradle itself is pinned in `gradle
 | CameraX (camera2, lifecycle, compose) | 1.7.0 | Apache-2.0 | the camera's picture, without Google Play |
 | ZXing core | 3.5.4 | Apache-2.0 | finding the QR code in it, on the phone |
 | OkHttp | 5.5.1 | Apache-2.0 | HTTP over the pinned TLS |
-| Inter (font files from `@fontsource/inter` 5.3.0) | 5.3.0 | OFL-1.1 (`app/OFL.txt`) | the letters of the mock-up |
+| Inter (font files from `@fontsource/inter` 5.3.0) | 5.3.0 | OFL-1.1 (`app/licences/Inter-OFL-1.1.txt`) | the letters of the mock-up |
 
 With what these bring along the app has 134 libraries: [licences.txt](licences.txt), written by `:app:licences`, which reads the licence in each library's own POM and
-fails for any but Apache-2.0, MIT and BSD. Not used though many apps have them: Firebase, Google Play services, ML Kit, analytics, crash reports.
+fails for any but Apache-2.0, MIT and BSD. The page "Licences" in the app is made from the same list, with the texts in `app/licences/`. Not used though many apps have them: Firebase, Google Play services, ML Kit, analytics, crash reports.
 
-Taken out of what the libraries bring: `androidx.profileinstaller` (a part that other programs can call) and the start-up of `androidx.emoji2` (asks Google Play services for a font).
+Taken out of what the libraries bring: `androidx.profileinstaller` (a part that other programs can call) and the start-up of `androidx.emoji2` (asks Google Play services for a font), and from OkHttp Mozilla's list of
+public suffixes (`PublicSuffixDatabase.list`, **MPL-2.0**, which its POM doesn't name): only cookies need it, and the app has none.
+
+**To compare once by hand:** the text for `camera-core` (`app/licences/camera-core-BSD-3-Clause.txt`, for the LibYuv in it) lies in no file of the library; it was written down from the known text.
 
 ## Only to build and to test, never in the app
 

@@ -1,6 +1,7 @@
 package app.score.companion.ui
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -11,11 +12,15 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsBottomHeight
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.lineOf
+import app.score.companion.core.api.textOf
+import app.score.companion.core.talk.LONGEST_SHARED
 import app.score.companion.core.task.Chosen
 import app.score.companion.core.task.LONGEST_TITLE
 import app.score.companion.core.task.chosenOf
@@ -40,14 +45,21 @@ fun NewTaskPage(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) 
         Label("More about it, if it needs more words")
         SpokenField(box.text, "More about it", dictation, "What it should have at the end, and what to look out for", least = 3, most = 10)
         Heard(dictation)
+        val shared = box.form.shared
+        if (shared != null) {
+            Label("From another app, not written by you")
+            Card(padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) { SelectionContainer { Text(textOf(shared, LONGEST_SHARED), color = colors.soft, style = Type.muted) } }
+        }
         Label("Who does it")
         val agent = chosenAgent(box, inside)
         Who(inside, agent) { box.form = box.form.copy(agentId = it?.id ?: NOBODY) }
         Label("When does it start?")
-        WhenFields(box.form.begins, inside, now) { box.form = box.form.copy(begins = it) }
+        if (shared == null) WhenFields(box.form.begins, inside, now) { box.form = box.form.copy(begins = it) }
+        else Quiet("When you start it. Words of another app start nothing by themselves: open the task, read it, then press Start.", Modifier.padding(start = 4.dp))
         val zone = ZoneId.systemDefault()
         val chosen = chosenOf(box.form.begins, now.atZone(zone).toInstant(), zone)
         val under = when {
+            agent == null && shared != null -> "Choose who does it."
             agent == null && chosen is Chosen.Good && chosen.begins.startsAlone -> "Choose who does it, or start it yourself later."
             chosen is Chosen.Not -> chosen.problem
             chosen is Chosen.Good && chosen.begins.after == null && chosen.begins.at == null -> null

@@ -1,7 +1,7 @@
 # The Android app
 
 `apps/android`, a Gradle build of its own. How to build it: `apps/android/README.md`. What it may ask Score: `docs/APP-API.md`. Threats: `docs/threats/android-app.md`. Decision 234.
-Parts A1 (link, unlock, four places, settings of this phone, unlink), A2 (Home, chats and rooms: reading, writing, files, speaking), A3 (the bell, approvals, notifications) and A4 (tasks and results).
+Parts A1 (link, unlock, four places, settings of this phone, unlink), A2 (Home, chats and rooms: reading, writing, files, speaking), A3 (the bell, approvals, notifications), A4 (tasks and results) and A5 (Share to Score, a newer app, licences).
 
 ## Two modules
 
@@ -113,6 +113,30 @@ or Unlink, and both say first what would be lost.
 
 **Drafts,** files in a box and begun answers to questions lie in the same sealed list. They are stored when the app leaves the screen, so only a crash or an empty battery while somebody types loses what is typed. A message that waited 150 days isn't sent by itself any more: Score forgets keys after 180.
 
+## Share to Score (`share/`, `core/talk/Share.kt`, `model/Sharing.kt`, `ui/ShareSheet.kt`)
+
+Another app may let this one read what it shares only for a moment. So `ShareIn`, a small activity of its own, copies it at once, sealed, as attached files are; then it opens the app, with nothing in the call. Behind the lock the sheet shows what came: words uncut behind "Read all of it", files with name and size.
+The person chooses the main agent, an agent, a room or a new task, and may add words. Only their press sends it. "Send" can't be pressed for 0.7 seconds after a new thing came, for another app can put one there under the finger.
+
+- **What is taken:** text and links, pictures (painted anew), PDF, Word (docx), Excel (xlsx) and text files, by their first bytes and their name. Up to ten files, 25 MB each. Words that don't fit beside a message (16 KB) go as a text file. The rest is named in one sentence. An address that is this app's own, or that is no `content:` address, isn't read.
+- **One thing at a time.** A new one takes the place of one that wasn't sent. It outlives the app's end and goes with Unlink; closing the sheet deletes it.
+- **Sending** is that of any message ("A message on its way"): one key, sealed, once. The other app's words travel in a field of their own, `shared`, so that agents get them as words of somebody else.
+- **A new task** takes words only and starts nothing: it waits for the signed Start under all of its words.
+- **No chats in Android's own share list,** though Android offers it: their names would stand outside the lock.
+
+## A newer app (`model/Updating.kt`, `keys/OwnApp.kt`, `files/Licences.kt`, `ui/AboutApp.kt`)
+
+The owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
+
+At a press the app gets the file over its pinned connection, compares size and SHA-256, and then package, build number and signer with its own. Only a file that passes can be saved, where the person says by Android's picker. They open it in the phone's Files app, where Android asks, and checks the signer once more.
+
+**Why saved and not opened.** To open the installer itself the app would need `REQUEST_INSTALL_PACKAGES` and a provider that hands files to others. That right would let whoever takes over the app ask for any other app to be installed. Saving costs the person two presses, once in a while, and the app keeps neither. The browser can't fetch it: the door speaks only to a linked key.
+**What is left:** between saving and opening, an app with the right to all files could change the file. For an update Android then refuses it, for the signer is another.
+
+**An app that is too old** (426) shows Score's sentence and the same steps, for `/hello` and `/update` answer an app of any age.
+
+**The licences** under You are made by the build from the list of what goes into the release (`app/licences.gradle.kts`): each library with its licence and text. A test compares the page with that list, and the build stops at a licence that isn't allowed. OkHttp brought Mozilla's list of public suffixes, under the MPL and named in no POM; the app needs no cookies, so the list was taken out.
+
 ## Files, pictures, speaking
 
 Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and 8 MB: place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
@@ -164,7 +188,6 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 
 ## Seams for the next parts
 
-- **A5 Sharing into Score:** a third kind of thing that waits joins `Outbox` and `Sending` as new tasks did (`core/task/Making.kt`).
 - What a newer Score offers that this app doesn't know (a move that asks something new, a Start card with a new field) is not shown as a button; the page says that it is for the web.
 
 ## Different from the mock-up, on purpose
@@ -174,9 +197,10 @@ On the board: a sign to search beside the bell. A new task has a second box for 
 One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result has its words and files, without
 the mock-up's figures and without "Checked by reviewer": the API has neither. Code is in the phone's own font.
 In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Trash 2"; each call as it is sent stands under its names. A notification has "Look and approve" for "Approve", and no words on a locked phone. New are the row "How this phone is told" and the card on Home that asks for it once.
+In "Share to Score": also rooms and "New task", the microphone, "Read all of it", "Open the chat", and "On its way" while Score isn't reached. That a notification comes is said only when one will. With large letters the name of a chat takes up to three lines.
 
 ## Tests, and what they can't show
 
 `:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
-letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, the battery, and all of being told: Doze, a restart, makers' battery savers.
-`apps/android/HANDS-ON.md` goes through them.
+letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, sharing from other apps and Android's list of apps to share with, Android's installer, the battery, and all of being told: Doze, a restart, makers' battery savers.
+`apps/android/HANDS-ON.md` goes through the most important of them, `HANDS-ON-TESTERS.md` through all.

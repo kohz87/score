@@ -1,4 +1,5 @@
 import com.android.build.api.artifact.SingleArtifact
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
     alias(libs.plugins.android.application)
@@ -26,6 +27,8 @@ android {
         // The app speaks English only; without this the libraries bring ninety languages.
         androidResources.localeFilters += "en"
     }
+    // OkHttp brings Mozilla's list of public suffixes, whose licence (MPL-2.0) isn't one of ours. Only cookies need it, and the app has none.
+    androidResources.ignoreAssetsPatterns += "!PublicSuffixDatabase.list"
     signingConfigs {
         if (releaseKey != null && releaseKey.isFile && releasePassword != null) {
             create("owner") {
@@ -128,6 +131,12 @@ tasks.withType<Test>().configureEach {
     systemProperty("score.app", projectDir.path)
     jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dscore.manifest=${finished!!.get().asFile.path}") }
     inputs.file(provider { finished!!.get() })
+    // Every file that goes into the app, by the library it is of: LicencesTest compares the page with it.
+    val shipped = configurations.named("releaseRuntimeClasspath").map { all ->
+        all.incoming.artifactView { attributes.attribute(ArtifactTypeDefinition.ARTIFACT_TYPE_ATTRIBUTE, "android-classes-jar") }.artifacts.artifacts
+            .mapNotNull { it.id.componentIdentifier as? ModuleComponentIdentifier }.distinct().joinToString(",")
+    }
+    jvmArgumentProviders += CommandLineArgumentProvider { listOf("-Dscore.libraries=${shipped.get()}") }
     dependsOn("processReleaseManifest")
 }
 
@@ -149,3 +158,4 @@ tasks.matching { it.name == "preReleaseBuild" }.configureEach {
 tasks.matching { it.name in listOf("packageRelease", "bundleRelease", "signReleaseBundle") }.configureEach { dependsOn(checkReleaseKey) }
 
 apply(from = "licences.gradle.kts")
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(tasks.named("licencePage")) { made -> made.property("page") as DirectoryProperty } }

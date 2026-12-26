@@ -5,6 +5,7 @@ import { APP_ROOT } from '@score/contract'
 
 export const APP_ROUTES = [
   'GET /hello',
+  'GET /update',
   'GET /home',
   'GET /agents',
   'GET /chats',

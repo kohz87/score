@@ -1,6 +1,7 @@
 package app.score.companion.model
 
 import app.score.companion.core.api.PhoneSettings
+import app.score.companion.core.api.Newest
 import app.score.companion.core.net.Mark
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.waitSeconds
@@ -244,6 +245,7 @@ class Live(
             is Told.Trouble -> return told
         }
         if (mark == null) mark = Mark(hello.epoch, hello.seq)
+        state.update { it.copy(newest = hello.newest?.takeIf(Newest::isNewer)) }
         // Older than this answer nothing is, but the chats that nobody sees now.
         staleTalks += state.value.talks.keys
         var odd: Told.Trouble? = null

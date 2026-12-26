@@ -22,6 +22,8 @@ import {
   taskSummary,
 } from '../domain/tasks.ts'
 import { checksByDefault, setChecksByDefault } from '../domain/score-tasks/check-default.ts'
+import { STRANGERS_SAID } from '../domain/connector-sign-in/strangers.ts'
+import { quoted } from '../domain/score-tasks/opening.ts'
 import { readTaskRow } from '../domain/score-tasks/rows.ts'
 import { hasBegun } from '../domain/score-tasks/start.ts'
 import { openingToRead } from '../domain/score-tasks/waiting.ts'
@@ -38,6 +40,9 @@ import { bothParts, engineCan } from '../engines/own-work.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { TaskActionRequestSchema, matchesTask } from '../hermes/index.ts'
 
+/** Of a task (`TaskCreateRequestSchema`). */
+const BODY_MAX = 32_000
+
 const BodySchema = z.object({
   action: z.string().min(1).max(64),
   text: z
@@ -52,7 +57,8 @@ const BodySchema = z.object({
 export async function newTask(
   port: EnginePort,
   db: ScoreDb | undefined,
-  req: z.infer<typeof TaskCreateRequestSchema>,
+  /** `shared`: words of another app, from a phone. Its agent gets them marked, and only the person's Start begins it. */
+  req: z.infer<typeof TaskCreateRequestSchema> & { shared?: string },
   key: string,
   /** Whether they may still do it, asked in each transaction that writes; the web's guard has asked already. */
   ...still: [] | [(sqlite: DatabaseSync) => void]
@@ -65,10 +71,15 @@ export async function newTask(
     if (!room)
       throw new HttpError(400, 'bad_request', 'That chat doesn’t exist any more. Pick another.')
   }
-  const { start, when, ...fields } = req
+  const { start, when, shared, ...fields } = req
+  const others = shared === undefined ? '' : `${STRANGERS_SAID}\n\n${quoted(shared, Infinity)}`
+  const body = [fields.body?.trim() ? fields.body : '', others].filter(Boolean).join('\n\n')
+  if (others && body.length > BODY_MAX)
+    throw new HttpError(400, 'bad_request', 'That is too much text for a task. Send it to a chat.')
   // `now` and `myself` are what `start` says; only a wait is stored with the task.
   const wait = when?.kind === 'wait' ? { when } : {}
-  let created = await port.createTask({ ...fields, ...wait }, key, {}, ...still)
+  const outside = others ? { body, asksStart: 'outside' as const } : {}
+  let created = await port.createTask({ ...fields, ...wait, ...outside }, key, {}, ...still) // prettier-ignore
   // The task exists now: a failed start leaves it Planned (with its Start button) and the answer is still 201, so a
   // retry never makes a second task. A retry may find that it was started, or done, since the first time.
   let startFailed = false

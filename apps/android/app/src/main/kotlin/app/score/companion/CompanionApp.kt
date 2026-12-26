@@ -23,6 +23,7 @@ import app.score.companion.core.told.LedgerStore
 import app.score.companion.keys.Finger
 import app.score.companion.keys.KeystoreSealer
 import app.score.companion.keys.PhoneKeys
+import app.score.companion.keys.isOwnApp
 import app.score.companion.model.Phone
 import app.score.companion.told.PhoneTelling
 import java.io.File
@@ -35,7 +36,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 
-class CompanionApp : Application() {
+open class CompanionApp : Application() {
     /** The activity on the screen; only it can show the system's question for a finger. */
     var front: Activity? = null
 
@@ -43,7 +44,8 @@ class CompanionApp : Application() {
     val isAsking = MutableStateFlow(false)
 
     private val own by lazy { AndroidPhone(this) }
-    val phone: Phone get() = own
+    /** Tests give it a made-up one. */
+    open val phone: Phone get() = own
     val telling: PhoneTelling get() = own.telling
 
     /** Null too when the link can't be read now. */
@@ -92,6 +94,8 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         keys.forget()
         return keys.makeIdentity() to keys.makeApproval()?.let(::Second)
     }
+
+    override fun isOwnApp(file: ByteArray, build: Int) = app.isOwnApp(file, build)
 
     override fun forget() {
         // One that fails doesn't keep the others.

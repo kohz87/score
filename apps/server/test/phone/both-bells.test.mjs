@@ -79,14 +79,27 @@ const DEEDS = {
     const id = asksStart(score, { assignee: agentId, asksStart: undefined, wanted: true, when: { at: new Date(Date.now() + 86_400_000).toISOString() }, ...own }) // prettier-ignore
     score.server.db.tx((tx) => moveTask(tx, id, n % 3 ? 'block' : 'request_review', new Date().toISOString(), { text: 'Look' })) // prettier-ignore
   },
+  /** The person's own, for later: it waits for nobody until something is done with it. */
+  own: ({ score, agentId }) => void asksStart(score, { assignee: agentId, asksStart: undefined, wanted: false, origin: 'person', createdBy: 'you', depth: 0 }), // prettier-ignore
   /** What the phone offers for a task, of any task it shows: each move there is, in turn. */
   moved: async ({ phone, moves }, n) => {
     const { items } = await phone.good('GET', '/tasks')
     if (items.length === 0) return
-    const task = await phone.good('GET', `/tasks/${items[(n * 7) % items.length].id}`)
     // What needs the finger isn't pressed here, and what is put away waits for nobody.
-    const may = task.moves.filter(({ action, asks }) => (asks === null || asks === 'words') && action !== 'archive') // prettier-ignore
-    const move = may.sort((a, b) => (moves.get(a.action) ?? 0) - (moves.get(b.action) ?? 0))[0]
+    const mayOf = ({ moves }) => moves.filter(({ action, asks }) => (asks === null || asks === 'words') && action !== 'archive') // prettier-ignore
+    const pressed = ({ action }) => moves.get(action) ?? 0
+    const least = (task) => mayOf(task).sort((a, b) => pressed(a) - pressed(b))[0]
+    // The first task from there on that offers something never pressed; without one, the task itself.
+    const from = (n * 7) % items.length
+    let task = await phone.good('GET', `/tasks/${items[from].id}`)
+    for (const { id } of [...items.slice(from + 1), ...items.slice(0, from)]) {
+      const now = least(task)
+      if (now && pressed(now) === 0) break
+      const other = await phone.good('GET', `/tasks/${id}`)
+      const its = least(other)
+      if (its && pressed(its) === 0) task = other
+    }
+    const move = least(task)
     if (!move) return
     moves.set(move.action, (moves.get(move.action) ?? 0) + 1)
     const text = move.asks === 'words' ? { text: 'Go on' } : {}

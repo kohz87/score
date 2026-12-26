@@ -156,10 +156,11 @@ export const taskRoutes: Part = (app, deps) => {
         ...(body.when ? { when: body.when } : {}),
         ...(body.check === undefined ? {} : { check: body.check }),
       })
+      const { shared } = body
       // The task keeps the key too, so a crash before the next line makes no second one.
       const { created, startFailed } = late
         ? { created: late, ...late }
-        : await deps.newTask(wants, `phone:${id}`, still)
+        : await deps.newTask({ ...wants, ...(shared ? { shared } : {}) }, `phone:${id}`, still)
       const now = new Date(clock()).toISOString()
       db.tx((sqlite) => {
         still(sqlite)

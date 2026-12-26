@@ -9,6 +9,7 @@ import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
 import { filesBeside } from './app-phone-files.ts'
+import { newestApp } from './app-phone-update.ts'
 import { assertTakesTasks } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { HttpError } from './errors.ts'
@@ -83,6 +84,7 @@ export function registerPhones(
     whyNoTasks,
     openingFor,
     filesBeside: filesBeside(deps),
+    newestApp: newestApp(config.home),
     actOnTask: (asked, still) => port.taskAction(asked, {}, still),
     editTask: (taskId, change, still) => port.patchTask(taskId, change, {}, still),
   }

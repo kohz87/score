@@ -1,7 +1,7 @@
 # Score for Android
 
 The phone app of Score. It needs neither Google Play nor any Google service. How it works is in [docs/ANDROID.md](../../docs/ANDROID.md), what it
-guards against in [docs/threats/android-app.md](../../docs/threats/android-app.md), what to try on a real phone in [HANDS-ON.md](HANDS-ON.md).
+guards against in [docs/threats/android-app.md](../../docs/threats/android-app.md), what to try on a real phone in [HANDS-ON.md](HANDS-ON.md), and all of it in [HANDS-ON-TESTERS.md](HANDS-ON-TESTERS.md).
 
 The rest of Score doesn't need any of this: `pnpm check` never touches it and needs no Java.
 
@@ -57,10 +57,31 @@ updates that your phone takes for real, and without it you must remove the app a
    unset SCORE_APP_KEYSTORE_PASSWORD
    ```
 
-It is then at `apps/android/app/build/outputs/apk/release/app-release.apk`, about 2.5 MB. Without the key, or with a key inside Score's folder, the build stops
+It is then at `apps/android/app/build/outputs/apk/release/app-release.apk`, about 2.6 MB. Without the key, or with a key inside Score's folder, the build stops
 and says why. A phone that has the trial app must unlink and uninstall it first, then link again: the signature is another. If your key has another alias than `score`, name it in `SCORE_APP_KEY_ALIAS`.
 
 For each new version raise `score.build` by one in `gradle.properties` (and `score.version` as you like). The package name is there too, in `score.applicationId`.
+
+## Bring a newer app to the phone
+
+Bring Score itself up to date first: an older one doesn't take what is shared from the newer app. Then:
+
+1. Raise `score.build` and make the app with the same key, as above.
+2. See who signed it. The SHA-256 must be the same as last time, or the phone won't take it:
+
+   ```bash
+   PATH="$JAVA_HOME/bin:$PATH" "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs \
+     apps/android/app/build/outputs/apk/release/app-release.apk
+   ```
+
+3. Copy it into the folder `android-app` in Score's own folder (`~/.score`, or where `SCORE_HOME` says), named with its version and build number:
+
+   ```bash
+   mkdir -p ~/.score/android-app
+   cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.1.1-2.apk
+   ```
+
+The app then says "A newer Score app is ready" under You and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.
 
 ## Check it
 
@@ -72,7 +93,8 @@ apps/android/gradlew -p apps/android :core:contractTest
 The second one starts Score's real door on this computer, on a free port and in a throw-away folder, and links the app's own code to it. It needs Node and
 `pnpm install`, and touches no Score that is running.
 
-- Pictures of all screens: add `-Pscreenshots=/some/folder` to `:app:testDebugUnitTest --rerun`.
+- `:app:licences` also writes `licences.txt` anew; it belongs into the same commit as a changed library.
+- Pictures of all screens (light, dark, large letters, a narrow phone): add `-Pscreenshots=/some/folder` to `:app:testDebugUnitTest --rerun`.
 - The worked examples for the proofs, if the contract changes: `node apps/android/door/make-vectors.mjs`.
 - The font files, if the web's font changes: `node apps/android/scripts/make-fonts.mjs`.
 

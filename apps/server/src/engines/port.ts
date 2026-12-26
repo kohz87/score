@@ -89,7 +89,8 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
    * `also`: seen in the transaction that writes one of Score's own; when it throws, nothing is written.
    */
   createTask(
-    req: z.infer<typeof CreateTaskSchema>,
+    /** `asksStart`: others' words are in it, so it waits for the person's Start (`score-tasks/store.ts`). */
+    req: z.infer<typeof CreateTaskSchema> & { asksStart?: 'outside' },
     idempotencyKey: string,
     typed?: Typed,
     also?: (sqlite: DatabaseSync) => void,

@@ -132,7 +132,7 @@ class Sending internal constructor(private val outbox: Outbox, private val vault
         _onItsWay.update { it + (first.key to OnItsWay()) }
         // Written down first: an app that ends in the middle must not offer to take back what Score has.
         val letter = outbox.change(first.key) { it.copy(mayHaveArrived = true) } ?: return null
-        val ask = api.sending(letter.chatId, letter.key, letter.text, letter.files.map { checkNotNull(it.upload) }, letter.topicId, letter.home)
+        val ask = api.sending(letter.chatId, letter.key, letter.text, letter.files.map { checkNotNull(it.upload) }, letter.topicId, letter.home, letter.shared)
         return when (val told = api.send(ask)) {
             is Told.Good -> {
                 // First the screen, then the phone: when it ends here, the same is sent again and Score says that it has it.

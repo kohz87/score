@@ -104,11 +104,11 @@ private fun Outside(piece: Piece.Outside, message: Message, world: ChatWorld) = 
 
 private const val LONGEST_OWN = 20_000
 
-/** An approval in the chat: what it is about stands behind the bell. */
+/** An approval in the chat: what it is about, and its answers, stand behind the bell. */
 @Composable
 private fun Asked(world: ChatWorld) = Card(waits = true, onClick = { world.nav.over(SheetKind.NEEDS) }) {
     Text("This needs your yes", style = Type.card)
-    Quiet("Press to read it. Answer it in Score on the web.")
+    Quiet("Press to read and answer it.")
 }
 
 /** What the person wrote and the chat doesn't show yet. */
@@ -122,6 +122,8 @@ fun OnTheWay(letter: Letter, world: ChatWorld, modifier: Modifier = Modifier) {
             Text(textOf(letter.text, LONGEST_OWN), style = Type.body)
             val names = letter.files.joinToString(", ") { it.name }
             if (names.isNotEmpty() && names != letter.text) Quiet(names)
+            // As the chat shows it once it is there: never as the person's own words.
+            letter.shared?.takeIf(String::isNotEmpty)?.let { ByOthers(true) { Text(textOf(it, LONGEST_OWN), style = Type.body) } }
         }
         if (isThere) return@Column
         val refused = letter.refused

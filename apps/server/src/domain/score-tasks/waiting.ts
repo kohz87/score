@@ -43,8 +43,13 @@ export function openingToRead(sqlite: DatabaseSync, task: TaskRow, tools: boolea
   })
 }
 /** Not Score's words, nor the person's. */
-const byAgent = ({ kind, by }: Pick<OpeningPart, 'kind' | 'by'>, { origin }: TaskRow): boolean => {
-  if (kind === 'title' || kind === 'text') return origin !== 'person'
+const byAgent = (
+  { kind, by }: Pick<OpeningPart, 'kind' | 'by'>,
+  { origin, tries }: TaskRow,
+): boolean => {
+  if (kind === 'title') return origin !== 'person'
+  // What the person passed on from another app stands in it.
+  if (kind === 'text') return origin !== 'person' || tries === 0
   return kind !== 'score' && kind !== 'change' && by !== 'you'
 }
 

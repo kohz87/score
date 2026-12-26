@@ -25,12 +25,15 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.answer.Glimpse
+import app.score.companion.core.api.Newest
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Share
+import app.score.companion.core.talk.ShareTo
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskChange
 import app.score.companion.core.task.When
@@ -98,6 +101,14 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun create() = model.create()
         override fun yes(task: NewTask, begins: When?) = model.writing.tasks.again(task, begins)
         override fun takeBack(task: NewTask) = model.writing.tasks.takeBack(task, ZoneId.systemDefault())
+        override val share get() = model.writing.sharing.box
+        override fun sendShare(share: Share, to: ShareTo, name: String) = model.writing.sharing.send(share, to, name)
+        override fun shareToTask(share: Share, then: () -> Unit) = model.writing.sharing.toTask(share, then)
+        override fun dropShare(share: Share) = model.writing.sharing.drop(share)
+        override fun closeShare() = model.writing.sharing.close()
+        override fun toldOfApp(build: Int) = model.toldOfApp(build)
+        override fun getApp(newest: Newest) = model.updating.get(newest)
+        override fun saveApp(newest: Newest) = pickers.save(newest)
         override fun browse(address: String) {
             if (!context.browse(address)) model.say("This phone has no browser for it.")
         }
@@ -127,6 +138,7 @@ fun Everything(stage: Stage, inside: Inside, presses: Presses, now: LocalDateTim
                 Logo(52.dp)
                 MiddleTitle("This app is too old")
                 MiddleText(stage.message)
+                inside.newest?.let { NewerApp(it, inside.getting, presses, Modifier.padding(top = 14.dp)) }
                 Button("Try again", presses::again, Modifier.padding(top = 14.dp))
             }
         }

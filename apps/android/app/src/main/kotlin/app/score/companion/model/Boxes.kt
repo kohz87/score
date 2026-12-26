@@ -3,16 +3,12 @@ package app.score.companion.model
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.snapshots.Snapshot
 import app.score.companion.core.keep.CantRead
-import app.score.companion.core.keep.TooLarge
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Note
 import java.io.IOException
 import java.io.InputStream
-import java.security.GeneralSecurityException
-import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.StateFlow
@@ -41,20 +37,6 @@ class Content(val name: String, val isPicture: Boolean, val from: InputStream)
 
 /** A picture that can't be read can't be cleaned either, so it isn't sent. */
 class NoPicture : IOException("No picture")
-
-/** Null: done. Otherwise why the phone couldn't. */
-suspend fun troubleOf(what: suspend () -> Unit): String? = try {
-    what()
-    null
-} catch (_: CantRead) {
-    "This phone can’t read what waits to be sent, so nothing can be added to it now. It tries again by itself."
-} catch (_: IOException) {
-    CANT_STORE
-} catch (_: GeneralSecurityException) {
-    CANT_STORE
-}
-
-private const val CANT_STORE = "This phone couldn’t store that. Is its storage full?"
 
 /**
  * All boxes to write in. On leaving, what stands in them goes into the sealed outbox, and comes back after another start; Android's own
@@ -121,32 +103,11 @@ class Boxes(
             val draft = draft(key)
             val room = MOST_FILES - draft.files.size
             if (all.size > room) say("One message takes $MOST_FILES files. The others weren’t added.")
-            for (one in all.take(room)) add(draft, one)?.let(say)
-            keep()
-        }
-    }
-
-    /** Null, or why not. */
-    private suspend fun add(draft: Draft, one: Picked): String? = withContext(io) {
-        val id = UUID.randomUUID().toString()
-        try {
-            val content = one.open()
-            val stored = content.from.use { phone.vault.put(id, it, LARGEST_FILE) }
-            if (stored.size == 0L) {
-                phone.vault.delete(id)
-                return@withContext "“${one.name}” is empty, so it wasn’t added."
+            for (one in all.take(room)) when (val brought = withContext(io) { phone.vault.bring(one) }) {
+                is Brought.Here -> draft.files.add(brought.file)
+                is Brought.Not -> say(brought.sentence)
             }
-            val file = Enclosed(id, content.name, null, stored.size, content.isPicture, stored.key)
-            Snapshot.withMutableSnapshot { draft.files.add(file) }
-            null
-        } catch (_: TooLarge) {
-            "“${one.name}” is larger than 25 MB. Score takes no larger file."
-        } catch (_: NoPicture) {
-            "“${one.name}” couldn’t be read as a picture, so it wasn’t added."
-        } catch (_: IOException) {
-            "“${one.name}” couldn’t be read, so it wasn’t added."
-        } catch (_: SecurityException) {
-            "“${one.name}” couldn’t be read, so it wasn’t added."
+            keep()
         }
     }
 

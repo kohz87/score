@@ -1,6 +1,6 @@
 # The API of the Score app (`/app/v1`)
 
-For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`, `phone-tasks.ts` and `phone-task-acts.ts`; their names stand below.
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`, `phone-tasks.ts`, `phone-task-acts.ts` and `phone-shared.ts`; their names stand below.
 `apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
 `apps/server/test/fixtures/phone/proofs.json` and `start.json` have worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
 
@@ -38,8 +38,8 @@ Every request carries `x-score-app: <build number>`. Every answer is JSON, but f
 | 409 `changed`, `conflict`, `key_used`, `only_in_score` | read again, then ask the person again |
 | 409 `too_late` | a new task that waited too long: nothing was made. Ask the person when it should start |
 | 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
-| 426 `app_too_old` | show the message; every route but `/hello` answers this |
-| 429 `busy` | three files are on their way; try again in a moment |
+| 426 `app_too_old` | show the message; every route but `/hello` and `/update` answers this |
+| 429 `busy` | three files are on their way, or another phone gets the app; try again in a moment |
 | 500 `internal`, 503 `closing` | try again later |
 
 ## Linking
@@ -74,12 +74,13 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 
 | Route | Body or query | Answer |
 |---|---|---|
-| `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `seq` and `epoch` for the stream |
+| `GET /hello` | | `AppHelloSchema`: the version of the API, `update` (a sentence when the app is too old), `newest` (the app that Score has ready), `seq` and `epoch` for the stream |
+| `GET /update` | | the bytes of that app; 404 when there is none |
 | `GET /home` | | `AppHomeSchema`: the chat of the main agent, how much waits and works, and `results`: up to three tasks finished within the last day, by title |
 | `GET /agents` | | `AppAgentsSchema`: name, role, `color`, `shape`, `state`, what it does now, and `noTasks`: why it can't be given a task, null when it can |
 | `GET /chats` | | `AppChatsSchema`: chats with agents, rooms, team rooms; `last`: the last words as one line of up to 160 letters, or a file's name, with who said it and when, and `fromOthers` when some of the words are somebody else’s, whoever sent them: the app says so in the row; null in an empty chat. Only what `GET /chats/:chatId/messages` says too |
 | `GET /chats/:chatId/messages` | `limit` (1 to 50), `before`, `topic` | `AppMessagesSchema`, newest first; `before` is the next page, null at the end |
-| `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home? }` | `AppSentSchema` `{ id, again }` |
+| `POST /chats/:chatId/messages` | `AppSendRequestSchema` `{ key, text, files?, topicId?, home?, shared? }` | `AppSentSchema` `{ id, again }` |
 | `POST /chats/:chatId/messages/:messageId/stop` | | 204: what this message started, or this reply, is stopped |
 | `POST /chats/:chatId/messages/:messageId/add` | `AppAddRequestSchema` `{ agentId }`: the one in `add` of a line under this message | 204, also when it was added before. It joins the room and gets the message |
 | `POST /chats/:chatId/read` | `{ messageId }`: the newest one on the screen | 204 |
@@ -88,7 +89,7 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /waiting/approvals/:approvalId` | `AppDecideRequestSchema` | 202 `{ state }` |
 | `POST /waiting/questions/:questionId` | `{ answer }`: a text, or a list of options when `many` | 202 `{ state }` |
 | `GET /tasks` | | `AppTasksSchema`: the board, in four columns, and `check`: what Settings says about looking at results |
-| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when, check?, notAfter? }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
+| `POST /tasks` | `AppNewTaskRequestSchema` `{ key, title, text?, agentId?, when, check?, notAfter?, shared? }`, or with `start` and `after?` in the place of `when` | `AppSentSchema`; `notStarted`: it is there and couldn't be started |
 | `GET /tasks/:taskId` | | `AppTaskDetailSchema`, with the message that is its result, and `starting`: what a Start signs |
 | `POST /tasks/start` | `AppStartRequestSchema` `{ tasks: [{ id, digest }], now, signature }` | `AppStartedSchema`: for each of them `started`, `changed`, `moved_on` or `refused`, with a sentence |
 | `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
@@ -141,6 +142,15 @@ remembers a key for 180 days. `POST /tasks/:taskId/change` has no key: `seen` do
 **Never late.** A new task with `notAfter` isn't made after that moment, and one whose time `at` has passed isn't either: 409 `too_late`. A task that had arrived before is found by its key all the same, so the phone may
 always send the same again and never has to judge by itself; such a late one is only found, never started (`notStarted` when it waits). `notAfter` is measured by Score's clock, which each answer says in its `Date`: a phone
 whose own clock is behind counts from there after the person's next yes.
+
+**Something of another app** (`phone-shared.ts`). `shared` keeps apart what the person passed on from what they wrote themselves: other people's words must not look like theirs.
+With a message, `shared: { text }` is the other app's words, up to 16 KB, and `""` when only its files come from there; `text` is what the person added, and may be empty. The agents get the words marked as those of somebody else; no name in them calls an agent, and no command
+in them is one. With a new task, `shared` is a text. The task needs its `agentId` and `when: { kind: "myself" }`, or it is a 400: it begins only with the signed Start (see "Starting work") under all of its words, or on the web below its whole text.
+
+A Score from before this refuses `shared` with a 400, and its `hello` has no field `newest`. **So bring Score up to date before the app.**
+
+**A newer app.** `newest` is `AppNewestSchema` `{ build, version, size, sha256 }`, or null. It is the file with the highest build among `score-<version>-<build>.apk` in the folder `android-app` of Score's own folder, up to 25 MB; a person puts it there. Score
+says its size and SHA-256 and vouches for nothing else. The app compares both, and that the package, the build number and the **signer** are its own, before a person gets to open the file.
 
 ## Approving
 

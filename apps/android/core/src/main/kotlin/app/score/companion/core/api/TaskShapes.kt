@@ -135,7 +135,7 @@ internal class StartRequest(val tasks: List<Signed>, val now: Boolean, val signa
 @Serializable
 internal class NewTaskRequest(
     val key: String, val title: String, val text: String? = null, val agentId: String? = null, @SerialName("when") val begins: When,
-    val check: Boolean? = null, val notAfter: String? = null,
+    val check: Boolean? = null, val notAfter: String? = null, val shared: String? = null,
 )
 
 @Serializable
