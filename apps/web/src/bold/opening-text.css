@@ -1,0 +1,73 @@
+/* RT.U5-6: all that an agent is told at its Start. It takes the colours of the card it stands in. All in it stands on rows of one
+   height (`ROW` in OpeningText.tsx), so that a fold cuts between two lines. */
+[data-ui='bold'] .bold-opening {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-opening .is-folded {
+  max-height: calc(8 * 21px);
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3 * 21px), transparent);
+}
+
+[data-ui='bold'] .bold-opening-words > * + * {
+  margin-top: 21px;
+}
+
+/* Quiet, and still 4.5:1 on each card in both looks. */
+[data-ui='bold'] :is(.bold-opening-mark, .bold-opening-from) {
+  display: block;
+  font-size: 12px;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+}
+
+[data-ui='bold'] .bold-opening-mark {
+  margin-bottom: var(--s1);
+}
+
+[data-ui='bold'] .bold-opening-from {
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-opening-more {
+  max-width: 100%;
+  margin-top: var(--s3);
+}
+
+[data-ui='bold'] .bold-opening-score {
+  width: 100%;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .bold-opening-score > summary {
+  width: fit-content;
+  color: color-mix(in srgb, currentColor 78%, transparent);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-opening-score > p {
+  margin: var(--s2) 0 0;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .bold-opening-more {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .bold-opening-score > summary {
+    padding: 12px 0;
+  }
+}

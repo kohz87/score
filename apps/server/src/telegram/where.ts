@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { TelegramSetting } from '@score/contract'
 import { z } from 'zod'
 import { readAgentNames } from '../domain/agents.ts'
+import { defaultJobId } from '../domain/job-sessions.ts'
 import { mainAgent } from '../domain/main-agent/main.ts'
 import { placeOfReply, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
@@ -33,6 +34,13 @@ export function chatsOf(sqlite: DatabaseSync): TelegramSetting['chats'] {
       const agent = lead === null ? undefined : names.get(lead)
       return agent === undefined ? [] : [{ roomId, name: agent, agent: true }]
     })
+}
+
+/** The main agent's chat is the one Home shows, also after a new one was begun there. */
+function placeIn(sqlite: DatabaseSync, roomId: string): { roomId: string; jobId: string | null } {
+  const main = mainAgent(sqlite)
+  const isFirst = main?.roomId !== roomId || main.jobId === defaultJobId(sqlite, roomId)
+  return { roomId, jobId: isFirst ? null : main.jobId }
 }
 
 /** Null: the person has to pick one first. A chat that is gone counts as none. */
@@ -83,7 +91,7 @@ export function stopIn(
   const inRoom = chatsOf(sqlite).some(({ roomId, agent }) => roomId === place?.roomId && !agent)
   if (place && inRoom) return { place, agentId }
   const roomId = calledChat(sqlite, words)
-  return roomId === null ? { unknown: name! } : { place: { roomId, jobId: null }, agentId: null }
+  return roomId === null ? { unknown: name! } : { place: placeIn(sqlite, roomId), agentId: null }
 }
 
 /** In a room a name in front means its member there; from a one-to-one it leads to the other agent's. */
@@ -97,5 +105,5 @@ export function placeFor(
   const usual = goesTo(sqlite, bot)
   const inRoom = chatsOf(sqlite).some(({ roomId, agent }) => roomId === usual && !agent)
   const roomId = (inRoom ? null : calledChat(sqlite, text)) ?? usual
-  return roomId === null ? null : { roomId, jobId: null }
+  return roomId === null ? null : placeIn(sqlite, roomId)
 }

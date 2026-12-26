@@ -49,18 +49,39 @@ export function outsiderLines(
   })
 }
 
-/** The line under an agent's own message. Nobody is started and nobody can be added from here. */
+/**
+ * The line under an agent's own message. Nobody is started and nobody can be added from here. `jobId`: the work it was written
+ * in. Given work runs where its agent is, so whoever gave it out is no outsider there while it runs (decision 230).
+ */
 export function mentionedOutsiders(
   sqlite: DatabaseSync,
   roomId: string,
   mentions: readonly string[],
+  jobId: string | null = null,
 ): Notice[] {
-  const here = roomMembers(sqlite, roomId)
+  const here = [...roomMembers(sqlite, roomId), ...giversOf(sqlite, jobId)]
   const outside = [...new Set(mentions)].filter((id) => !here.includes(id))
   if (!outside.length) return []
   const text = `${notHere(sqlite, outside)}, so the mention reached nobody.`
   return [{ kind: 'notice', code: 'not_in_room', text: text.slice(0, 500), outside }]
 }
+
+/** Whom an agent may name in work that Score starts, as in the person's own message: else nobody would be told of an outsider. */
+export const namesFor = (sqlite: DatabaseSync, agentId: string): string[] => [
+  ...new Set([agentId, ...readAgentNames(sqlite).map(({ id }) => id)]),
+]
+
+/** Made by an agent in a room, a task has only its maker; given from a chat or a task, also who hears what came of it. */
+const giversOf = (sqlite: DatabaseSync, jobId: string | null): string[] =>
+  sqlite
+    .prepare(
+      `WITH given AS (SELECT t.* FROM score_tasks t JOIN jobs j ON j.id = t.job_id AND j.is_default = 0
+         WHERE t.job_id = ? AND t.status = 'running')
+       SELECT created_by AS id FROM given WHERE origin = 'agent'
+       UNION SELECT p.agent_id FROM given JOIN passed_tasks p ON p.task_id = given.id`,
+    )
+    .all(jobId)
+    .map((row) => String(row['id']))
 
 function notHere(sqlite: DatabaseSync, outside: readonly string[]): string {
   const names = outside.map((id) => nameOf(sqlite, id))

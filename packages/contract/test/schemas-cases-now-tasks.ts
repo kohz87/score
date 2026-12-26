@@ -7,6 +7,10 @@ const start = {
   ...{ rule: 'done', after: [{ id: 'st_1', key: 'T-1', state: 'open' }], late: null },
 }
 
+const NOTE = {
+  ...{ kind: 'note', lead: '', text: 'Notes from the page.', quoted: true, outside: true },
+  ...{ by: 'builder', task: { key: 'T-3', title: 'Read the page' } },
+}
 export const nowTaskCases = [
   [
     'ApprovalsPageSchema',
@@ -255,6 +259,22 @@ export const nowTaskCases = [
   ['AttemptDetailSchema', f.attemptDetail, { ...f.attemptDetail, taskSnapshot: {} }],
   ['AttemptStatusSchema', 'ended_unknown', 'cancelled'],
   ['WorkItemSchema', { kind: 'attempt', attempt: f.attempt }, { kind: 'attempt', run: f.run }],
+  ['TaskOutcomeSchema', 'partly', 'failed'],
+  ['TaskNeedKindSchema', 'unclear', 'done'],
+  // Every need says why it stands there.
+  [
+    'TaskNeedSchema',
+    { kind: 'question', why: 'It has a question for you.', choices: ['Blue'] },
+    { kind: 'question', choices: ['Blue'] },
+  ],
+  ['OpeningPartSchema', NOTE, { ...NOTE, kind: 'words' }],
+  ['TaskOpeningSchema', [NOTE], [{ text: 'Notes from the page.', outside: true }]],
+  [
+    'TaskGaveOutSchema',
+    { id: 'st_2', key: 'T-2', at: null, after: ['T-3'], asks: false, paused: false },
+    { id: 'st_2', key: 'T-2', at: 'tomorrow', after: [], asks: false, paused: false },
+  ],
+  ['TaskSettingsSchema', { check: true }, {}],
   ['HandoffSchema', f.handoff, { ...f.handoff, to: { agentId: 'reviewer', blockId: '' } }],
   ['SystemStatusSchema', f.system, { ...f.system, agentIsolation: 'host' }],
   ['LogLineSchema', f.log, { ...f.log, kind: 'debug' }],

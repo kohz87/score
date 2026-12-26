@@ -66,7 +66,7 @@ test('a time of its own, a pause and a restart in between change nothing; a pers
   expect(await work()).toBe('outside')
   w.h.skip(HOUR)
   expect(await work()).toBe('outside')
-  expect(w.task(timed.id).status).toBe('review')
+  expect(w.task(timed.id)).toMatchObject({ status: 'blocked', need: 'unclear' })
 })
 
 test('one that was over before it was waited for counts at the time; one that the person did again counts as theirs', async () => {
@@ -75,7 +75,7 @@ test('one that was over before it was waited for counts at the time; one that th
   const { id } = w.create({ when: { at: later(), after: [over.id], rule: 'ended' } })
   w.h.skip(HOUR)
   expect(await work()).toBe('outside')
-  expect(w.task(id).status).toBe('review')
+  expect(w.task(id)).toMatchObject({ status: 'blocked', need: 'unclear' })
 
   const again = w.create({ began: 'outside' })
   w.pause('reviewer', true)

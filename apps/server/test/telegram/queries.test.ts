@@ -70,7 +70,7 @@ function scansOf(sql: string, ...values: (string | null)[]): string[] {
     .filter((detail) => {
       const [, name = ''] = /^SCAN (\w+)/.exec(detail) ?? []
       // An index that holds only the rows that are asked for is read as a whole.
-      return names.has(name) && !/USING (?:COVERING )?INDEX (?:code_asks_open|exchanges_waiting|score_tasks_told)/.test(detail) // prettier-ignore
+      return names.has(name) && !/USING (?:COVERING )?INDEX (?:code_asks_open|exchanges_waiting|score_tasks_(?:told|to_check|to_start))/.test(detail) // prettier-ignore
     })
 }
 

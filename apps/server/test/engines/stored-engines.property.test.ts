@@ -254,11 +254,14 @@ test('any mix of stored agents: only a live Codex one can change its engine, and
       const listed = async () =>
         ((await ok('/api/coding-agents')).items as Shown[]).map((agent) => agent.id).sort()
       expect(await listed()).toEqual(live.filter((id) => !changeable.includes(id)))
-      // Only while Score itself runs it can an agent have tasks and repeating jobs; the others are told so.
-      rows.forEach((_, at) => {
+      // Every engine there is takes tasks (RT.U5-6); repeating jobs only an agent that Score itself runs, and the others are
+      // told so.
+      rows.forEach((row, at) => {
         const id = `stored-${at}`
         const can = changeable.includes(id)
-        expect(capabilitiesOf(db.sqlite, id)?.tasks ?? false).toBe(can)
+        const has = capabilitiesOf(db.sqlite, id)
+        expect(has?.tasks ?? false, row.runtime).toBe(can || engineOfRuntime(row.runtime) !== null)
+        expect(has?.schedules ?? false, row.runtime).toBe(can)
         const job = { title: 'Job', prompt: 'x', schedule: 'every 1h', timezone: 'UTC' }
         const make = () => createRepeating(db.sqlite, id, job, new Date().toISOString())
         if (can) expect(make()).toMatchObject({ agentId: id, enabled: true })

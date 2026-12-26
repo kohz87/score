@@ -5,8 +5,8 @@ import { editPatch, mergeEdit, type EditForm } from './merge-edit.ts'
 // Decision 229: an edit in one window never silently writes over another.
 
 const word = fc.constantFrom('a', 'b', 'c')
-const form = fc.record({ title: word, body: word, assignee: word })
-const FIELDS = ['title', 'body', 'assignee'] as const
+const form = fc.record({ title: word, body: word, assignee: word, check: fc.boolean() })
+const FIELDS = ['title', 'body', 'assignee', 'check'] as const
 
 test('after a merge only the person’s own words are sent, and a field both changed is named', () => {
   fc.assert(

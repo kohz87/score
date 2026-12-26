@@ -137,12 +137,12 @@ test('a task that is archived undone blocks who wanted it, and lets the others g
   expect(status(idle.id)).toBe('ready')
 })
 
-test('a step of a plan goes on by itself; its last step waits for the person', () => {
+test('done as asked is Done, for a step of a plan and any other; only who wants to check it looks first', () => {
   const plan = { origin: 'plan' as const, wanted: true }
   const first = make(db, plan)
-  const last = make(db, { ...plan, dependsOn: [first.id] })
+  const last = make(db, { ...plan, dependsOn: [first.id], check: true })
   run(first.id)
-  move(first.id, 'finish', 61, { text: 'Written.', author: 'builder' })
+  move(first.id, 'finish', 61, { text: 'Written.', author: 'builder', outcome: 'done' })
   expect(getTask(db.sqlite, first.id, at(900))).toMatchObject({
     hermesStatus: 'done',
     note: 'Written.',
@@ -151,7 +151,7 @@ test('a step of a plan goes on by itself; its last step waits for the person', (
   })
   expect(status(last.id)).toBe('ready')
   run(last.id, 70)
-  move(last.id, 'finish', 80)
+  move(last.id, 'finish', 80, { outcome: 'done' })
   expect(status(last.id)).toBe('review')
   // The person looks at it an hour later: that hour wasn't work.
   move(last.id, 'complete', 3700)
@@ -160,7 +160,7 @@ test('a step of a plan goes on by itself; its last step waits for the person', (
   make(db, { dependsOn: [alone.id] })
   run(alone.id)
   move(alone.id, 'finish')
-  expect(status(alone.id)).toBe('review')
+  expect(status(alone.id), 'nobody said that it is done').toBe('blocked')
 })
 
 test('a try keeps its job, message, run and answer, and the next one starts clean', () => {

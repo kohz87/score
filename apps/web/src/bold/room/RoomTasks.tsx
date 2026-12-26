@@ -4,13 +4,14 @@ import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { ApiError } from '../../data/api.ts'
 import { newId } from '../../data/ids.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
+import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { agentNameColor } from '../bold-agents.ts'
-import { lateWords } from '../task-start/start-words.ts'
-import { useMinute } from '../task-start/use-minute.ts'
-import { useTaskPost } from '../use-task-post.ts'
+import { unseen } from '../code/code-words.ts'
+import { byGift, giftKey, GiftTasks, giftTitle } from '../GiftTasks.tsx'
+import { TaskNeed } from '../TaskNeed.tsx'
 import { PinCard } from './PinCards.tsx'
+import { asksBeside } from './room-model.ts'
 import {
-  blockedTask,
   roomTasksQuery,
   taskAction,
   taskBlockedReason,
@@ -112,45 +113,52 @@ function TaskActionForm({
 export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: AgentSummary[] }) {
   const [action, setAction] = useState<Action | null>(null)
   const cardKey = `task:${task.id}`
-  const start = useTaskPost(task.id, 'unblock')
-  const late = lateWords(task, useMinute())
   return (
-    <PinCard pinKey={cardKey} since={task.updatedAt} label={`Blocked task: ${task.title}`}>
+    <PinCard
+      pinKey={cardKey}
+      since={task.updatedAt}
+      label={`${task.need ? taskStateLabel(task) : 'Blocked task'}: ${task.title}`}
+    >
       <div className="bold-request-head">
         <TaskAgent task={task} agents={agents} />
         <span className="bold-request-job">{task.key}</span>
       </div>
-      <b className="bold-request-title">{task.title}</b>
-      <span>{late ?? taskBlockedReason(task)}</span>
-      {start.error && (
-        <span className="bold-request-error" role="alert">
-          {start.error}
-        </span>
-      )}
-      {action ? (
+      <b className="bold-request-title">{unseen(task.title)}</b>
+      {!task.need && <span>{taskBlockedReason(task)}</span>}
+      {task.need ? (
+        <TaskNeed task={task} agents={agents} />
+      ) : action ? (
         <TaskActionForm task={task} action={action} onCancel={() => setAction(null)} />
       ) : (
         <span className="row wrap">
-          {late ? (
-            <button
-              type="button"
-              className="btn sm"
-              disabled={start.busy || start.sent}
-              onClick={() => void start.run()}
-            >
-              {start.sent ? 'Sent' : start.busy ? 'Sending…' : 'Start now'}
-            </button>
-          ) : (
-            <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
-              Unblock
-            </button>
-          )}
+          <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
+            Unblock
+          </button>
           <button type="button" className="btn sm ghost" onClick={() => setAction('comment')}>
             Comment
           </button>
         </span>
       )}
     </PinCard>
+  )
+}
+
+/** The tasks that need the person, one card each; what one turn gave out and waits for their Start is one card together. */
+export function TaskRequests({ tasks, agents }: { tasks: TaskSummary[]; agents: AgentSummary[] }) {
+  return byGift(tasks).map((group) =>
+    group.length > 1 ? (
+      <PinCard
+        key={giftKey(group)}
+        pinKey={`task:${group[0]!.id}`}
+        since={group[0]!.updatedAt}
+        label={giftTitle(group.length)}
+        count={group.length}
+      >
+        <GiftTasks tasks={group} agents={agents} />
+      </PinCard>
+    ) : (
+      <BlockedTaskCard key={group[0]!.id} task={group[0]!} agents={agents} />
+    ),
   )
 }
 
@@ -165,15 +173,10 @@ export function RoomTaskRequests({
 }) {
   const definition = useMemo(() => roomTasksQuery(roomId, teamRoom, true), [roomId, teamRoom])
   const tasks = useStreamQuery(definition).data?.tasks ?? []
-  const blocked = tasks.filter(blockedTask)
+  const approvals = useApprovals().data ?? []
+  const blocked = tasks.filter(asksBeside(approvals))
   if (blocked.length === 0) return null
-  return (
-    <>
-      {blocked.map((task) => (
-        <BlockedTaskCard key={task.id} task={task} agents={agents} />
-      ))}
-    </>
-  )
+  return <TaskRequests tasks={blocked} agents={agents} />
 }
 
 function TaskSteps({ taskId }: { taskId: string }) {

@@ -48,7 +48,7 @@ test('when the person wants to be asked, a time asks nobody less', async () => {
   const run = turn()
   const made = (await w.give(run, { title: 'Look', agentId: 'builder', startAt: later() })) as Made
   expect(made).toMatchObject({ startsByItself: false })
-  expect(made.next).toContain('It has NOT started.')
+  expect(made.next).toMatch(/^It has NOT started: the person wants .* It then starts not before/)
   w.h.skip(2 * HOUR)
   await w.wake()
   expect(w.task(made.id)).toMatchObject({ status: 'todo', wanted: false, start_at: null })
@@ -62,9 +62,9 @@ test('it waits only for what the agent may know, and for no time that has passed
   expect(await give({ startAt: '2026-10-24T08:00:00Z' })).toBe('bad_request')
   expect(w.tasks()).toHaveLength(1)
   const own = (await w.make(run, { title: 'Mine', assignee: 'lead', startAt: later() })) as Made
-  // In its Direct chat nothing it makes starts by itself, with a time as without.
-  expect(own).toMatchObject({ startsByItself: false })
-  expect(w.task(own.id).wanted).toBe(false)
+  // The person began this work, so it starts by itself, at its time (decision 230).
+  expect(own).toMatchObject({ startsByItself: true })
+  expect(w.task(own.id)).toMatchObject({ wanted: true, status: 'todo' })
 })
 
 test('an agent that may not work unwatched is given no time by another, and none after a task that has one', async () => {

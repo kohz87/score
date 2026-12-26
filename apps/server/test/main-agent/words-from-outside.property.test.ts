@@ -100,7 +100,7 @@ test('after words from outside only the person starts what is given out; before 
       /** A result that was told brings what its chat has read to Home. */
       const hear = () => {
         for (const { input } of w.told().slice(seenTold))
-          for (const [, n] of input.matchAll(/^T-(\d+): /gm)) {
+          for (const [, n] of input.matchAll(/^T-(\d+) \(/gm)) {
             const task = w.tasks().find((one) => one.n === Number(n))!
             if (task.job_id === null || !outside.has(task.job_id)) continue
             if (!outside.has(w.home.jobId)) met.byResult += 1
@@ -187,7 +187,7 @@ test('after words from outside only the person starts what is given out; before 
           else if (one.do === 'start') {
             const waits = w.tasks().filter(({ id, status }) => given.get(id)?.held && status === 'todo') // prettier-ignore
             const task = at(waits, one.i)
-            if (task && allowed(() => w.act(task.id, 'start', undefined, 'planned'))) {
+            if (task && allowed(() => w.act(task.id, 'start', undefined, 'needs_you'))) {
               started.add(task.id)
               met.started += 1
               if (one.twice) w.act(task.id, 'start', undefined, 'planned')

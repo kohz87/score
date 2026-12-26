@@ -194,6 +194,8 @@ test('with fifteen waiting: the first suggestion is in view, and the card stands
   test.setTimeout(180_000)
   const page = await open(browser, '/b/settings/rules')
   await leads(page)
+  // An earlier spec had this chat read the web: the line about that takes room, and the mouse would have to scroll (RT.U5-6).
+  await ask(page, 'post', '/api/home/new-chat', {})
   // The real answer of this server with a full brief in it: only the lists are made up.
   await page.route('**/api/home/looking', async (route) => {
     const answer = (await (await route.fetch()).json()) as { main: { look: object } }

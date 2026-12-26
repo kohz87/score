@@ -2,7 +2,7 @@ import { LATE_HOURS, MOST_DAYS_AHEAD, type TaskWaitRule, type TaskWhen } from '@
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { hostZone } from '../repeating/words.ts'
-import { carryStart } from './chain.ts'
+import { asksForStart, carryStart } from './chain.ts'
 import { needTask, parentsOf, readTaskRow, type TaskRow } from './rows.ts'
 import { refusal } from './states.ts'
 import { bad, checkCircle, checkParents, conflict, link, say, settle, tellChildren, unlink, writing, type TaskWrite, type Write } from './writing.ts' // prettier-ignore
@@ -108,7 +108,8 @@ export function changeStart(
     .prepare(
       // Blocked before: it is a new try, as with Unblock. Paused: it stays so, and goes at Resume.
       `UPDATE score_tasks SET status = iif(status = 'scheduled', status, 'todo'), start_at = ?, start_zone = ?, start_by = ?,
-         start_rule = ?, late_at = NULL, due_at = NULL, ended_at = NULL, wanted = ?, began = NULL, note = NULL, updated_at = ? WHERE id = ?`,
+         start_rule = ?, late_at = NULL, due_at = NULL, ended_at = NULL, wanted = ?, began = NULL, note = NULL, updated_at = ?,
+         asks_start = NULL, depth = 0, root = NULL, need = NULL, choices = NULL, asks_giver = 0, answer = NULL WHERE id = ?`,
     )
     .run(time.at, time.zone, kind === 'wait' ? 'you' : null, rule, Number(kind !== 'myself'), now, id) // prettier-ignore
   settle(w, id)
@@ -120,7 +121,9 @@ export function changeStart(
   const without = dropped.filter(({ open }) => open === 1)
   const started = without.length ? `Started without waiting for ${keys(without)}` : 'Started'
   const said = kind === 'wait' && words ? `Starts ${words}` : started
-  say(w, id, 'when', kind === 'myself' ? 'Waits until you start it' : said, 'you')
+  // Left for now, whoever gave it out hears that it isn't coming.
+  const left = kind === 'myself' && (before.wanted || before.asks_start !== null)
+  say(w, id, left ? 'leave' : 'when', kind === 'myself' ? 'Waits until you start it' : said, 'you')
   tellChildren(w, before)
 }
 
@@ -132,11 +135,22 @@ export function startNow(sqlite: DatabaseSync, id: string, now: string): TaskWri
   return writing(sqlite, now, id, (w) => {
     if (goes && plan.dropped.length === 0) {
       // Only theirs now, so that what it asks is asked them.
-      sqlite.prepare('UPDATE score_tasks SET began = NULL, due_at = NULL WHERE id = ?').run(id)
+      sqlite
+        .prepare(
+          'UPDATE score_tasks SET began = NULL, due_at = NULL, depth = 0, root = NULL WHERE id = ?',
+        )
+        .run(id)
       return
     }
     changeStart(w, plan)
   })
+}
+
+/** It is ready, but words from outside are in it by now and no person started it: it asks for that instead. Null: it may go. */
+export function askIfOutside(sqlite: DatabaseSync, id: string, now: string): TaskWrite | null {
+  const row = needTask(sqlite, id)
+  if (row.status !== 'ready' || !asksForStart(sqlite, id, now)) return null
+  return writing(sqlite, now, id, (w) => tellChildren(w, row))
 }
 
 /** The tasks whose time came; ids only, so that a row nobody can read stops no other. */
@@ -155,7 +169,8 @@ export function askLate(w: Write, row: TaskRow, due: string): void {
   const note = `It was due ${timeWords(due, row.start_zone)}. Score couldn’t start it then. Start now?`
   w.sqlite
     .prepare(
-      `UPDATE score_tasks SET status = 'blocked', start_at = NULL, due_at = NULL, late_at = ?, note = ?, updated_at = ? WHERE id = ?`,
+      `UPDATE score_tasks SET status = 'blocked', start_at = NULL, due_at = NULL, late_at = ?, note = ?, updated_at = ?,
+         need = NULL, choices = NULL, asks_giver = 0, waits = 0, ended_at = NULL WHERE id = ?`,
     )
     .run(due, note, w.now, row.id)
   say(w, row.id, 'late', note, 'score')
@@ -171,11 +186,11 @@ export function comeDue(sqlite: DatabaseSync, id: string, now: string): DomainEv
   const row = readTaskRow(sqlite, id)
   if (!row || row.start_at === null || row.start_at > now) return []
   const due = row.start_at
-  const goes = row.wanted && (row.status === 'todo' || row.status === 'scheduled')
+  let goes = row.wanted && (row.status === 'todo' || row.status === 'scheduled')
   const open = parentsOf(sqlite, id).filter((parent) => parent.open === 1)
   return writing(sqlite, now, id, (w) => {
     if (goes && !open.length && due < lateBefore(now)) return askLate(w, row, due)
-    if (goes) carryStart(sqlite, id, now)
+    if (goes && carryStart(sqlite, id, now)) goes = false
     sqlite
       .prepare(
         `UPDATE score_tasks SET start_at = NULL, due_at = iif(?1, start_at, NULL), began = iif(?1, coalesce(began, 'schedule'), began),

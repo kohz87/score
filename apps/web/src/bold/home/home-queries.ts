@@ -30,6 +30,11 @@ export async function chooseMain(agentId: string | null): Promise<void> {
   await apiFetch('home/main', { method: 'PUT', body: JSON.stringify({ agentId }) })
 }
 
+/** A chat with nothing in it yet, beside the old one, which stays among the main agent's chats. */
+export async function newMainChat(): Promise<void> {
+  await apiFetch('home/new-chat', { method: 'POST' })
+}
+
 const KNOWN = 'score:has-main-agent'
 /** Whether this device last saw a main agent: what to wait for while Score opens. */
 export function hadMain(): boolean {

@@ -14,6 +14,7 @@ export type StrangerKind = 'job' | 'task' | 'note' | 'board' | 'app'
 /** Where the words came from. The first one is the stricter. */
 const SOURCES = ['strangers', 'web'] as const
 export type Source = (typeof SOURCES)[number]
+export const SourceSchema = z.enum(SOURCES)
 export interface StrangerWords {
   kind: StrangerKind
   id: string
@@ -63,6 +64,14 @@ const reachedBy = (sqlite: DatabaseSync, who: Reached): Source[] =>
     jobsOf(sqlite, who).map((id) => ({ kind: 'job', id })),
   )
 
+export const sourcesOfJob = (sqlite: DatabaseSync, jobId: string): Source[] =>
+  reachedBy(sqlite, { jobId })
+export const takeSources = (
+  sqlite: DatabaseSync,
+  jobId: string,
+  sources: readonly Source[],
+): void => mark(sqlite, { kind: 'job', id: jobId }, sources)
+
 export const holdsStrangers = (sqlite: DatabaseSync, thing: StrangerWords): boolean =>
   sourcesIn(sqlite, [thing]).includes('strangers')
 
@@ -72,6 +81,19 @@ export const strangersReached = (sqlite: DatabaseSync, who: Reached): boolean =>
 /** The same for words of the web. */
 export const webReached = (sqlite: DatabaseSync, who: Reached): boolean =>
   reachedBy(sqlite, who).includes('web')
+const FirstSchema = z.object({ source: z.enum(['strangers', 'web']), at: z.string() })
+/** Since when the chat holds words from outside, and which; null: it is clean. For the person. */
+export function outsideSince(
+  sqlite: DatabaseSync,
+  jobId: string,
+): z.infer<typeof FirstSchema> | null {
+  const row = sqlite
+    .prepare(
+      "SELECT source, at FROM outside_words WHERE kind = 'job' AND id = ? ORDER BY at, source LIMIT 1",
+    )
+    .get(jobId)
+  return row === undefined ? null : FirstSchema.parse(row)
+}
 /** Any words from outside. */
 export const outsideReached = (sqlite: DatabaseSync, who: Reached): boolean =>
   reachedBy(sqlite, who).length > 0

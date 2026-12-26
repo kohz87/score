@@ -15,7 +15,7 @@ export function useStartWork(
   readAgain: () => void,
 ) {
   const refresh = useTaskRefresh()
-  const key = useRef({ seen: '', id: '' })
+  const key = useRef({ press: '', id: '' })
   const running = useRef(false)
   const [pressed, setPressed] = useState(false)
   /** The version that was started: until the card hears of it, nothing is left to press. */
@@ -39,19 +39,21 @@ export function useStartWork(
     } else say(`“${now.title}” had moved on already. Its card shows how it stands.`)
   }
 
-  async function start(seen: string): Promise<boolean> {
+  /** `start_now`: without the time or the tasks it waits for. */
+  async function start(seen: string, action: 'start' | 'start_now' = 'start'): Promise<boolean> {
     if (running.current) return false
     running.current = true
     setPressed(true)
     setError(null)
     // The same press sent again after a lost answer is the same one for the server.
-    if (key.current.seen !== seen) key.current = { seen, id: newId() }
+    const press = `${action} ${seen}`
+    if (key.current.press !== press) key.current = { press, id: newId() }
     try {
-      await taskAction(task.id, 'start', undefined, key.current.id, 'planned', seen)
+      await taskAction(task.id, action, undefined, key.current.id, task.column, seen)
       setBegun(task.updatedAt)
       return true
     } catch (failure) {
-      if (failure instanceof ApiError && failure.status < 500) key.current = { seen: '', id: '' }
+      if (failure instanceof ApiError && failure.status < 500) key.current = { press: '', id: '' }
       await explain(failure)
       return false
     } finally {

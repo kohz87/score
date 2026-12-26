@@ -1,5 +1,6 @@
 import {
   NEXT_ONES_MAX,
+  OUTSIDE_READ,
   ServerAnswerSchema,
   type CallArgument,
   type NamedThing,
@@ -9,6 +10,7 @@ import {
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { insertScoreApproval, type ScoreApproval } from '../../domain/approval-writes.ts'
+import { outsideReached } from '../../domain/connector-sign-in/strangers.ts'
 import { NamesRow } from '../../domain/approval-list-view.ts'
 import { saysReadOnly } from '../../domain/mcp-servers/tools.ts'
 import type { Wanted } from './gate-ledger.ts'
@@ -48,7 +50,10 @@ export function insertList(
 ): void {
   const { server, calls, asked } = list
   const { name, toolDigest, args } = calls[0]!.checked
-  insertScoreApproval(sqlite, ask)
+  // Among its reasons, which every place that shows the card shows whole (decision 230).
+  const marked = outsideReached(sqlite, { jobId: calls[0]!.jobId })
+  const description = marked ? `${ask.description}\n${OUTSIDE_READ}` : ask.description
+  insertScoreApproval(sqlite, { ...ask, description })
   const next = list.offersNext && !asked
   sqlite
     .prepare(

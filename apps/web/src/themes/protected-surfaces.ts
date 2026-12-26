@@ -249,6 +249,14 @@ export const protectedClasses = [
   'chat-not-in-room',
   // RT.U5-1: work the main agent gave out that waits for the person's Start
   'bold-home-ask',
+  // RT.U5-6: words from outside stand in this chat; what a task needs with its buttons; one press for several tasks
+  'bold-home-outside',
+  'bold-need',
+  'bold-several',
+  // RT.U5-6: all that an agent is told at its Start, that it may hold words from outside, and Score's own words in it
+  'bold-opening',
+  'bold-opening-mark',
+  'bold-opening-score',
   // RT.U5-1: what the main agent may do by itself
   'bold-main-rules',
   // RT.U5-1: the brief with its suggestions, and the switches of looking around and of the brief

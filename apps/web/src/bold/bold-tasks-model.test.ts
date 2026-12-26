@@ -1,15 +1,18 @@
-import type { TaskSummary } from '@score/contract'
+import { NEED_BUTTONS, TASK_NEEDS, type TaskNeedKind, type TaskSummary } from '@score/contract'
 import * as fc from 'fast-check'
 import { expect, test } from 'vitest'
 import {
   BOARD_PLACES,
   boardColumn,
+  buttonMove,
+  cardButtons,
   cardLine,
   dropHint,
   dropRefusal,
   elapsedLabel,
   filterTasks,
   groupTasks,
+  inNeedsBlock,
   isFinished,
   moveTo,
   placeOf,
@@ -18,6 +21,7 @@ import {
   taskChat,
   taskMoves,
 } from './bold-tasks-model.ts'
+import { needsPerson } from './room/task-queries.ts'
 
 function task(id: string, patch: Partial<TaskSummary> = {}): TaskSummary {
   return {
@@ -93,6 +97,44 @@ test('a task’s chat is its room, else the direct chat with its agent, else non
   expect(taskChat(task('d', { assignee: null }), agents)).toBeNull()
 })
 
+const need = (kind: TaskNeedKind) => ({ kind, why: 'It has a question for you.', choices: [] })
+/** As the server sends a task that needs something. */
+const asking = (kind: TaskNeedKind) =>
+  task('t', {
+    ...{ by: 'score', need: need(kind) },
+    ...(kind === 'check'
+      ? { column: 'in_review', hermesStatus: 'review' }
+      : { column: 'needs_you', hermesStatus: kind === 'start' ? 'todo' : 'blocked' }),
+  })
+test('U5-6f: whatever a task needs, it stands in Needs you with a button for exactly that, and none of it moves it there', () => {
+  for (const kind of TASK_NEEDS) {
+    const item = asking(kind)
+    expect(placeOf(item), kind).toBe('needs_you')
+    const buttons = cardButtons(item)
+    expect(buttons[0], kind).toBe(NEED_BUTTONS[kind][0])
+    for (const button of buttons) {
+      const move = buttonMove(item, button)
+      expect(move, `${kind} ${button}`).toBeDefined()
+      expect(move!.to).not.toBe('needs_you')
+    }
+    // One place for each button in the details.
+    const below = taskMoves(item).filter((move) => !inNeedsBlock(item, move))
+    for (const move of below) expect(NEED_BUTTONS[kind]).not.toContain(move.action)
+  }
+})
+test('U5-6f: a plain success stands in Done and offers nothing on its card', () => {
+  const done = task('a', { by: 'score', column: 'done', hermesStatus: 'done', resultNew: true })
+  expect([placeOf(done), cardButtons(done), needsPerson(done)]).toEqual(['done', [], false])
+})
+test('a question that is with the agent that gave the task is no work to stop', () => {
+  const asks = task('a', {
+    ...{ by: 'score', column: 'working', hermesStatus: 'blocked' },
+    badge: { kind: 'asks_giver', label: 'Asks the agent that gave it' },
+  })
+  expect(placeOf(asks)).toBe('doing')
+  expect(taskMoves(asks).map(({ action }) => action)).toEqual(['leave', 'complete'])
+})
+
 const anyTask = fc
   .record({
     column: fc.constantFrom('planned', 'working', 'in_review', 'needs_you', 'done' as const),
@@ -123,7 +165,8 @@ test('for any task: it stands in one place, and only a real move is offered', ()
       }
       // The server refuses every move of a task that is worked on.
       if (item.by === 'score' && here === 'doing')
-        for (const move of taskMoves(item)) expect(move.asks).toBe('stop')
+        for (const move of taskMoves(item))
+          expect(move.asks).toBe(item.hermesStatus === 'blocked' ? undefined : 'stop')
       if (actions.includes('unblock')) expect(item.hermesStatus).toBe('blocked')
     }),
     { numRuns: 300 },
@@ -134,8 +177,8 @@ test('a finished task of Score’s waits in Needs you and can be ended, sent bac
   const finished = task('a', { by: 'score', column: 'in_review', hermesStatus: 'review' })
   expect(placeOf(finished)).toBe('needs_you')
   expect(taskMoves(finished).map((move) => [move.action, move.label])).toEqual([
-    ['complete', 'Done'],
-    ['request_changes', 'Ask for changes'],
+    ['complete', 'Looks good'],
+    ['request_changes', 'Ask for a change'],
     ['reopen', 'Put back in To do'],
   ])
   expect(cardLine(finished)).toBe('Finished: look at it')
@@ -164,9 +207,10 @@ test('for any task and column: a drop either is a move the menu has too, or is r
           expect(isFinished(item) || item.hermesStatus === 'blocked').toBe(true)
         if (refused) expect(refused).toMatch(/^[A-Z].{10,75}\.$/)
         if (move) expect(dropHint(move)).not.toBe('')
-        // Every place a Score task can stand in lets it go everywhere, but for an open question and Done's own exits.
-        if (item.by === 'score' && refused && id !== placeOf(item))
-          expect(placeOf(item) === 'done' ? id : placeOf(item)).toBe('needs_you')
+        // Every place a Score task can stand in lets it go everywhere, but for an open question; what has begun goes to Needs
+        // you by itself only.
+        if (item.by === 'score' && refused && placeOf(item) !== 'needs_you')
+          expect(id).toBe('needs_you')
       }
     }),
     { numRuns: 300 },

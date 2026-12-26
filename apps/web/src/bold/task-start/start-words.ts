@@ -1,4 +1,9 @@
-import { MOST_DAYS_AHEAD, type TaskStart, type TaskSummary } from '@score/contract'
+import {
+  MOST_DAYS_AHEAD,
+  type TaskGaveOut,
+  type TaskStart,
+  type TaskSummary,
+} from '@score/contract'
 import { onceOf, tomorrow, type OnceForm } from '../repeating/once.ts'
 
 // When a task starts (decision 229), in words and in the person's own time. Pure: the time now goes in.
@@ -25,7 +30,7 @@ export function startTimeWords(iso: string, now: Date): string {
   // The next months need no year; anything else could be read as this year's.
   return days > 0 && days < 200 ? `${date} ${clock}` : `${date} ${at.getFullYear()}, ${clock}`
 }
-const inSentence = (words: string) => words.replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase()) // prettier-ignore
+export const inSentence = (words: string) => words.replace(/^(Today|Tomorrow|Yesterday)/, (word) => word.toLowerCase()) // prettier-ignore
 
 /** "T-12", "T-12 and T-14", "T-12, T-14 and 3 more". */
 export function keyList(keys: readonly string[]): string {
@@ -60,6 +65,36 @@ export function cardStart(
   if (hermesStatus === 'scheduled') return words ? `Paused. ${words}` : 'Paused'
   if (!start.wanted) return words ? `You start it. ${words}` : 'You start it'
   return words
+}
+
+/** The buttons of work that asks for the person's Start: with a time still to come they choose between that and now. */
+export function startButtons(
+  { start }: Pick<TaskSummary, 'start'>,
+  now: Date,
+): { action: 'start' | 'start_now'; label: string }[] {
+  const to = start?.at && start.at > now.toISOString() ? start.at : null
+  if (!start || (to === null && !start.after.length)) return [{ action: 'start', label: 'Start' }]
+  const label = to && !start.after.length ? `Start ${inSentence(startTimeWords(to, now))}` : 'Start'
+  return [
+    { action: 'start', label },
+    { action: 'start_now', label: 'Start now' },
+  ]
+}
+
+function holds({ key, at, after, asks, paused }: TaskGaveOut, now: Date): string {
+  if (asks) return `${key}, which needs you`
+  if (paused) return `${key}, which is paused`
+  const time = at && at > now.toISOString() ? inSentence(startTimeWords(at, now)) : null
+  if (after.length)
+    return `${key}, which starts after ${keyList(after)}${time ? `, not before ${time}` : ''}`
+  return time ? `${key}, which starts ${time}` : key
+}
+/** What a task waits for that it gave out: "Waits for T-12, which starts tomorrow 9:00." Null: it waits for none. */
+export function gaveOutWords({ gaveOut }: Pick<TaskSummary, 'gaveOut'>, now: Date): string | null {
+  if (!gaveOut?.length) return null
+  const more = gaveOut.length - 2
+  const named = gaveOut.slice(0, 2).map((work) => holds(work, now))
+  return `Waits for ${named.join(', and for ')}${more > 0 ? `, and ${more} more` : ''}.`
 }
 
 /** Its time passed while Score couldn't start it: in the person's own time, wherever it was set. */

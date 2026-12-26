@@ -79,7 +79,7 @@
     },
     {
       "name": "tasks.create",
-      "description": "Make a Score task for yourself or for another agent. It waits until the person starts it. Only while you lead a job in a group chat does a task for an agent of that chat start by itself. `dependsOn`: ids of tasks that must be done first; with `startRule` \"ended\" it is enough that they ended, whatever came out. `startAt`: not before this time, with its offset, as in 2026-12-28T09:00:00+01:00.",
+      "description": "Make a Score task for yourself or for another agent. One for an agent starts by itself when the person began the work you are doing; else, and after words from the web, mail or other text of strangers, it waits until they start it. The answer says which, and its result comes back to you in a later turn. `dependsOn`: ids of tasks that must be done first; with `startRule` \"ended\" it is enough that they ended, whatever came out. `startAt`: not before this time, with its offset, as in 2026-12-28T09:00:00+01:00.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -125,7 +125,7 @@
     },
     {
       "name": "tasks.finish",
-      "description": "Say that the task you are working on is done, with a short result. It ends when your work is quiet; calling again replaces what you said.",
+      "description": "Say how the task you are working on ended, with its result. `outcome`: \"done\" only when all of it is done as asked; \"partly\" when something is missing; \"couldnt\" when it could not be done. Say in `result` what came of it, and what is missing or why. While work you gave to others is still out, the task isn’t done: wait for it, or set `withoutWaiting` when the task doesn’t need it. It ends when your work is quiet; calling again replaces what you said.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -134,9 +134,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "outcome": {
+            "type": "string",
+            "enum": ["done", "partly", "couldnt"]
+          },
+          "withoutWaiting": {
+            "type": "boolean"
           }
         },
-        "required": ["result"]
+        "required": ["result", "outcome"]
       },
       "execution": {
         "taskSupport": "forbidden"
@@ -144,7 +151,7 @@
     },
     {
       "name": "tasks.block",
-      "description": "Say that you can’t go on with the task you are working on, and what you need from the person. It ends when your work is quiet; calling again replaces what you said.",
+      "description": "Say that you can’t go on with the task you are working on, and why. Put into `question` what you need to know, when an answer would let you go on; `choices`: answers to pick from. It ends when your work is quiet; calling again replaces what you said.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
@@ -153,6 +160,20 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 4000
+          },
+          "question": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "choices": {
+            "maxItems": 6,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
           }
         },
         "required": ["reason"]

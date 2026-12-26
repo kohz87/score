@@ -5,7 +5,7 @@ const EVERY_MS = 500
 const LIMIT_MS = 90_000
 
 export const NOT_STOPPED =
-  'The work hasn’t ended yet, so nothing was moved. When it ends the task stands in Needs you.'
+  'The work hasn’t ended yet, so nothing was moved. When it ends the task stands in To do.'
 
 /** The task's status once it is no longer worked on; null when that takes too long. A read that fails is tried again. */
 export async function untilEnded(

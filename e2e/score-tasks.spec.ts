@@ -55,25 +55,24 @@ for (const width of [1280, 390])
     const card = page.locator('[data-protected]').filter({ hasText: 'rm -rf build' }).first()
     await expect(card).toBeVisible({ timeout: 30_000 })
     await card.getByRole('button', { name: 'Approve', exact: true }).click()
-    // A person's task waits for the person's look.
-    await reaches(page, id, 'review')
+    // It never says how it went, so the person looks.
+    await reaches(page, id, 'blocked')
     await page.goto('/b/tasks')
     const place = (name: string) => page.getByRole('region', { name, exact: true })
     const finished = place('Needs you').getByRole('article', { name: title })
-    await expect(finished).toContainText('Finished: look at it')
-    await finished.getByRole('button', { name: 'Review and decide' }).click()
+    await finished.getByRole('button', { name: `Ask for a change: ${title}` }).click()
     const asks = page.locator('.bold-tb-needs-block')
+    await expect(asks).toContainText('nobody said whether it is done')
     const [first] = (await read(page, id)).runIds
     // Sent back once, it is worked on again in a new run, which asks the same thing first, and comes back.
     await asks.getByLabel(/^What should change/).fill('Say it shorter.')
-    await asks.getByRole('button', { name: 'Ask for changes' }).click()
+    await asks.getByRole('button', { name: 'Ask for a change' }).click()
     await expect(asks).toContainText('rm -rf build', { timeout: 30_000 })
     expect((await read(page, id)).runIds[0]).not.toBe(first)
     await asks.getByRole('button', { name: 'Allow', exact: true }).click()
-    await reaches(page, id, 'review')
+    await reaches(page, id, 'blocked')
     await page.goto('/b/tasks')
-    await finished.getByRole('button', { name: 'Review and decide' }).click()
-    await asks.getByRole('button', { name: 'Done', exact: true }).click()
+    await finished.getByRole('button', { name: `Looks good: ${title}` }).click()
     await reaches(page, id, 'done')
     await page.goto('/b/tasks')
     await expect(place('Done').getByRole('article', { name: title })).toBeVisible()
@@ -81,24 +80,31 @@ for (const width of [1280, 390])
     expect(await wide()).toBeLessThanOrEqual(0)
   })
 
-test('three tasks of two agents follow each other, each after the person’s look', async ({
+test('three tasks of two agents follow each other by themselves; a check that was asked for holds the next one', async ({
   page,
 }) => {
   test.setTimeout(90_000)
   const [one, two] = [await makeWorker(page), await makeWorker(page)]
   for (const id of [one, two]) await giveTools(page, id)
   const first = await make(page, one, 'First')
-  const second = await make(page, two, 'Second', { dependsOn: [first.id] })
+  const second = await make(page, two, 'Second', { dependsOn: [first.id], check: true })
   const third = await make(page, one, 'Third', { dependsOn: [second.id] })
   // All three are wanted; only the first may begin.
   for (const { id } of [third, second, first]) await act(page, id, 'start')
-  for (const [n, { id }] of [first, second, third].entries()) {
-    await reaches(page, id, 'review')
+  await reaches(page, first.id, 'done')
+  await reaches(page, second.id, 'review')
+  expect((await read(page, third.id)).runIds).toEqual([])
+  await page.goto('/b/tasks')
+  await page.getByRole('button', { name: 'Looks good: Second' }).click()
+  await reaches(page, third.id, 'done')
+  for (const { id } of [first, second, third])
     expect(await read(page, id)).toMatchObject({ note: 'The work is done.' })
-    for (const later of [first, second, third].slice(n + 1))
-      expect((await read(page, later.id)).runIds).toEqual([])
-    await act(page, id, 'complete')
-  }
+  // Nothing to press: the result stands first, and the quiet mark goes once it was opened.
+  const card = page.getByRole('article', { name: 'Third', exact: true })
+  await expect(card).toContainText('New result')
+  await card.getByRole('button', { name: /Third$/ }).click()
+  await expect(page.getByRole('region', { name: 'Result' })).toContainText('The work is done.')
+  await expect(card).not.toContainText('New result')
 })
 
 test('Pause holds an agent’s next task and Resume lets it go', async ({ page }) => {
@@ -115,5 +121,5 @@ test('Pause holds an agent’s next task and Resume lets it go', async ({ page }
   await act(page, first.id, 'complete')
   expect((await read(page, next.id)).runIds).toEqual([])
   await page.getByRole('button', { name: /^Resume Worker/ }).click()
-  await reaches(page, next.id, 'review')
+  await reaches(page, next.id, 'done')
 })

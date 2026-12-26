@@ -2,6 +2,7 @@ import {
   HomeRulesResponseSchema,
   type HomeRulesResponse,
   type PutHomeRuleRequest,
+  type PutStartAnywayRequest,
 } from '@score/contract'
 import { useEffect } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -43,4 +44,8 @@ export function useMainRules() {
 
 export async function putMainRule(change: PutHomeRuleRequest): Promise<void> {
   await apiFetch('home/rules', { method: 'PUT', body: JSON.stringify(change) })
+}
+
+export async function putStartAnyway(change: PutStartAnywayRequest): Promise<void> {
+  await apiFetch('home/start-anyway', { method: 'PUT', body: JSON.stringify(change) })
 }

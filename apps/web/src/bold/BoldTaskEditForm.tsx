@@ -1,10 +1,10 @@
 import type { AgentSummary, TaskDetail } from '@score/contract'
 import { useId, useState } from 'react'
-import { agentDisplayName, canTalkTo } from './bold-agents.ts'
-import { taskRefusal } from './direct-only.ts'
 import { ApiError } from '../data/api.ts'
+import { agentDisplayName } from './bold-agents.ts'
+import { failureText, workers } from './bold-task-edit-model.ts'
+import { taskNote, taskRefusal } from './direct-only.ts'
 import { patchTask, readTask, useTaskRefresh } from './room/task-queries.ts'
-import { failureText } from './bold-task-edit-model.ts'
 import { editFormOf, editPatch, mergeEdit, type EditForm } from './task-start/merge-edit.ts'
 
 /** The panel's edit form: title, description and who does it; only what changed is sent, and nothing is written over
@@ -26,8 +26,7 @@ export function TaskEditForm({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const refresh = useTaskRefresh()
-  // The current assignee stays choosable even if it can't take new work.
-  const choices = agents.filter((agent) => canTalkTo(agent) || agent.id === detail.assignee)
+  const choices = workers(agents)
 
   async function save() {
     if (busy) return
@@ -112,12 +111,26 @@ export function TaskEditForm({
       >
         {!detail.assignee && <option value="">Nobody yet</option>}
         {choices.map((agent) => (
-          <option key={agent.id} value={agent.id} disabled={taskRefusal(agent) !== null}>
+          <option
+            key={agent.id}
+            value={agent.id}
+            disabled={agent.id !== detail.assignee && taskRefusal(agent) !== null}
+          >
             {agentDisplayName(agent)}
-            {taskRefusal(agent) && ` · ${taskRefusal(agent)}`}
+            {taskNote(agent)}
           </option>
         ))}
       </select>
+      {detail.by === 'score' && (
+        <label className="bold-tb-check">
+          <input
+            type="checkbox"
+            checked={form.check}
+            onChange={(event) => change({ check: event.target.checked })}
+          />
+          I want to check the result
+        </label>
+      )}
       {error && (
         <p className="bold-request-error" role="alert">
           {error}

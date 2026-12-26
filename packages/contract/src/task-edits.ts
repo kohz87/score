@@ -16,6 +16,8 @@ export const TaskCreateRequestSchema = z
     roomId: z.string().min(1).max(64).optional(),
     /** `now`: it goes straight to Working (`start`); `later` (default): Planned. */
     start: z.enum(['now', 'later']).optional(),
+    /** RT.U5-6: look at the result before it counts as done. Absent: what Settings says. */
+    check: z.boolean().optional(),
     /** RT.R5: the tasks it waits for, each once. */
     dependsOn: z
       .array(z.string().min(1).max(256))
@@ -38,6 +40,8 @@ export const TaskPatchRequestSchema = z
     title: TaskText.pipe(z.string().trim().min(1).max(1000)).optional(),
     body: TaskText.pipe(z.string().max(32000)).optional(),
     assignee: AgentIdSchema.optional(),
+    /** RT.U5-6: only for a task Score keeps. */
+    check: z.boolean().optional(),
     /** Decision 229; only of a task Score keeps that hasn't begun. */
     when: TaskWhenSchema.optional(),
     /** The task's `updatedAt` as the person read it; one that says something else since isn't changed (`409 task_changed`). */
@@ -47,9 +51,14 @@ export const TaskPatchRequestSchema = z
   .refine((req) => Object.keys(req).some((key) => key !== 'seen'), 'Change at least one thing.')
 export type TaskPatchRequest = z.infer<typeof TaskPatchRequestSchema>
 
+/** RT.U5-6, `GET`/`PUT /api/settings/tasks`: whether the person looks at results before they count as done, unless a task says it. */
+export const TaskSettingsSchema = z.strictObject({ check: z.boolean() })
+export type TaskSettings = z.infer<typeof TaskSettingsSchema>
+
 /**
  * RT.U1-40: actions that only a task Score keeps knows. `stop` ends its work; `reopen` and `restart` open it again. `start_now`
- * (decision 229) starts one that waits for a time or for other tasks, without them.
+ * (decision 229) starts one that waits for a time or for other tasks, without them. RT.U5-6: `answer` answers its question and lets
+ * it go on, `leave` takes it out of Needs you, `opened` says that its result was seen.
  */
-export const TASK_OWN_ACTIONS = ['reopen', 'restart', 'stop', 'start_now'] as const
+export const TASK_OWN_ACTIONS = ['reopen', 'restart', 'stop', 'start_now', 'answer', 'leave', 'opened'] as const // prettier-ignore
 export type TaskOwnAction = (typeof TASK_OWN_ACTIONS)[number]

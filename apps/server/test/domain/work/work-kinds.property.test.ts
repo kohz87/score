@@ -90,7 +90,7 @@ function player(w: WorkWorld) {
     settle()
   }
   const check = () => {
-    // In a Direct chat only a trigger's call has a job of its own, and those wait for each other (RT.U3-16).
+    // In a Direct chat only the calls of triggers wait for each other (RT.U3-16).
     for (const roomId of CHATS) expect(w.holding(roomId).length, roomId).toBeLessThanOrEqual(1)
     const started = w.begun.map((work) => work.key)
     expect(new Set(started).size).toBe(started.length)

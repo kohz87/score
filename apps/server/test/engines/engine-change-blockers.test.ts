@@ -11,14 +11,18 @@ import {
 import { insertRow } from '../db-helpers.ts'
 import { withChangeWorld, type ChangeWorld } from './engine-change-helpers.ts'
 import { NOW } from './engines-helpers.ts'
+import { engineTakesWork } from './own-work-helpers.ts'
 import { scoreCan } from './score-can.ts'
 
 // RT.R3-13: what stands in the way of a change, each alone; gone and new between the preview and the change.
 
 let back: () => void
+let tasksBack: () => void = () => undefined
 beforeEach(() => void (back = scoreCan(true)))
 afterEach(() => {
   back()
+  tasksBack()
+  tasksBack = () => undefined
   compactingSessions.clear()
   rewindingRooms.clear()
 })
@@ -232,12 +236,16 @@ const CASES: Case[] = [
     end: `UPDATE score_repeating SET enabled = 0, removed_at = '${NOW}'`,
   })),
   {
-    ...{ name: 'an open task', kind: 'task', agent: WRITER, label: 'Write the notes' },
-    put: ({ db }) =>
+    // Since RT.U5-6 every engine takes tasks, so this stands in the way only to one that can't.
+    ...{ name: 'an open task, for an engine without tasks', kind: 'task', agent: WRITER },
+    label: 'Write the notes',
+    put({ db }) {
+      tasksBack = engineTakesWork('codex', false)
       insertRow(db.sqlite, 'score_tasks', {
         ...{ id: 'st_1', n: 1, title: 'Write the notes', status: 'todo', assignee: WRITER },
         ...{ created_by: 'you', origin: 'person', ...at },
-      }),
+      })
+    },
     end: `UPDATE score_tasks SET status = 'done', completed_at = '${NOW}'`,
   },
 ]

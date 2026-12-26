@@ -96,7 +96,7 @@ export const noTasks = (
     422,
     'unsupported',
     facts.joinsRooms(agentId)
-      ? `${facts.engineName(agentId)} agents can only take room work for now, not tasks.`
+      ? `${facts.engineName(agentId)} agents can’t take tasks in this version of Score.`
       : DIRECT_ONLY([agentId], 'take tasks'),
   )
 
@@ -342,10 +342,12 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
             'unsupported',
             'This task is kept by Hermes, so only a Hermes agent can do it. Make a new task for this agent.',
           )
-        const { when, ...theirs } = req
+        const { when, check, ...theirs } = req
         delete theirs.seen
         if (when !== undefined)
           throw new HttpError(409, 'conflict', 'Hermes keeps this task, so Score can’t start it at a set time or after others.') // prettier-ignore
+        if (check !== undefined)
+          throw new HttpError(409, 'conflict', 'Hermes keeps this task, and its board can’t do that.') // prettier-ignore
         return guarded.patchTask(id, theirs)
       }
       const { reviewer, ...change } = req

@@ -43,13 +43,14 @@ const hermes = (clock: Clock, asked: string[]) => {
   }) as unknown as ServerPort
 }
 
-/** Says which work it did, so that a task can't be ended with the words of another turn. */
+/** Says which work it did, so that a task can't be ended with the words of another turn; of a task (from 100 on) also that it is done. */
 const script = (request: { messages: unknown }): FakeStep[] => {
   const word = [...JSON.stringify(request.messages).matchAll(/Do (work-\d+)/g)].at(-1)?.[1]
+  const end = Number(word?.slice('work-'.length)) >= 100 ? '\nTASK DONE' : ''
   return [
     { event: { kind: 'text', text: 'Did ' } },
     { wait: 1 },
-    { event: { kind: 'text', text: `${word}.` } },
+    { event: { kind: 'text', text: `${word}.${end}` } },
     { event: { kind: 'finish', reason: 'stop', calls: [], usage: USAGE, state: null } },
   ]
 }

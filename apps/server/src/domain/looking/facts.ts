@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { redact } from '../../redact.ts'
 import { nameOf } from '../plain-names.ts'
+import { needOf } from '../score-tasks/needs.ts'
+import { needTask } from '../score-tasks/rows.ts'
 import { lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
 import { nextTime } from '../repeating/due.ts'
 import { recipeSchedules } from '../recipe-schedules.ts'
@@ -17,19 +19,26 @@ const roomLink = (roomId: string | null, jobId: string | null = null): string | 
     ? null
     : `/b?${new URLSearchParams({ room: roomId, ...(jobId ? { job: jobId } : {}) }).toString()}`
 
-const HeldSchema = z.object({ id: z.string(), title: z.string(), agentId: z.string().nullable() })
-
 const TASKS = '/b/tasks'
 
-/** On a phone it has no title; here it stands beside the task itself. */
-const blockedLine = (sqlite: DatabaseSync, id: string): string => {
-  const row = sqlite.prepare('SELECT title, late_at FROM score_tasks WHERE id = ?').get(id)
-  const why = row?.['late_at'] == null ? 'is blocked and waits for you' : 'was due and didn’t start. Start it now?' // prettier-ignore
-  return redact(`“${String(row?.['title'])}” ${why}${why.endsWith('?') ? '' : '.'}`)
+/** On a phone it has no title; here it stands beside the task itself, with what it needs. */
+const taskLine = (sqlite: DatabaseSync, id: string, agentId: string | null): string => {
+  const task = needTask(sqlite, id)
+  const need = needOf(task)
+  if (need?.kind === 'start')
+    return redact(`“${task.title}” for ${nameOf(sqlite, agentId)} waits for your Start.`)
+  if (need?.kind === 'late')
+    return redact(`“${task.title}” was due and didn’t start. Start it now?`)
+  return redact(
+    need === null || need.kind === 'problem'
+      ? `“${task.title}” is blocked and waits for you.`
+      : `“${task.title}”: ${need.why}`,
+  )
 }
+const isTask = (what: WaitingRow['what']) => ['blocked', 'review', 'start'].includes(what)
 
 const textOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
-  if (row.what === 'blocked') return blockedLine(sqlite, row.id)
+  if (isTask(row.what)) return taskLine(sqlite, row.id, row.agent_id)
   if (row.what === 'gate') return redact(`“${row.title}” waits for your approval.`)
   if (row.what === 'stopped') return redact(`“${row.title}” is paused and waits for you.`)
   return lineOf(sqlite, row)
@@ -51,7 +60,7 @@ function together(lines: readonly BriefLine[]): BriefLine[] {
 
 /** Each ask alone. */
 export function waits(sqlite: DatabaseSync): BriefLine[] {
-  const asks = waitingRows(sqlite, '')
+  return waitingRows(sqlite, '')
     .filter(({ what }) => what !== 'done')
     .map((row) => ({
       ...{ id: `${row.what}:${row.id}`, agentId: row.agent_id, over: false, count: 1 },
@@ -59,26 +68,10 @@ export function waits(sqlite: DatabaseSync): BriefLine[] {
       link:
         row.what === 'code'
           ? '/b/code'
-          : row.what === 'blocked'
+          : isTask(row.what)
             ? taskLink(row.id)
             : (roomLink(row.room_id, row.job_id) ?? '/b/home?needs=1'),
     }))
-  // Work the main agent gave out that only the person starts.
-  const held = z.array(HeldSchema).parse(
-    sqlite
-      .prepare(
-        `SELECT t.id, t.title, t.assignee AS agentId FROM passed_tasks p JOIN score_tasks t ON t.id = p.task_id
-         WHERE p.held = 1 AND t.status = 'todo' AND t.wanted = 0 ORDER BY t.n`,
-      )
-      .all(),
-  )
-  return [
-    ...asks,
-    ...held.map(({ id, title, agentId }) => ({
-      ...{ id: `start:${id}`, agentId, over: false, count: 1, link: taskLink(id) },
-      text: redact(`“${title}” for ${nameOf(sqlite, agentId)} waits for your Start.`),
-    })),
-  ]
 }
 
 const EndedSchema = z.object({
@@ -129,7 +122,7 @@ export const failed = (sqlite: DatabaseSync, since: string): BriefLine[] => [
       .prepare(
         `SELECT t.id, t.title, t.assignee AS agentId, t.room_id AS roomId, NULL AS jobId FROM score_tasks t
          JOIN score_task_activity a ON a.task_id = t.id
-         WHERE a.kind = 'fail' AND a.at > ? AND t.status NOT IN ('done', 'archived')
+         WHERE a.kind = 'fail' AND a.at > ? AND t.need IS NOT 'question' AND t.status NOT IN ('done', 'archived')
            AND a.n = (SELECT max(n) FROM score_task_activity WHERE task_id = t.id AND kind IN ('finish', 'fail', 'begin'))
          ORDER BY a.at, t.n`,
       )

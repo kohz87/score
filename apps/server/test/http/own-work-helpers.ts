@@ -86,7 +86,7 @@ export async function ownWorkApp(over: (hermes: FakePort) => FakePort = (port) =
   }
   let keys = 0
   const send = (
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     url: string,
     payload: object = {},
     key = `k${++keys}`,

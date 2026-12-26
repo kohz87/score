@@ -284,3 +284,11 @@ export function latestCodingQuota(
 /** A coding agent on the level that changes no file. */
 export const onlyReads = (sqlite: DatabaseSync, id: string): boolean =>
   getCodingAgent(sqlite, id)?.permission === 'read-only'
+
+/** All that decides what a coding agent may do; null for any other agent. */
+export function codingRights(sqlite: DatabaseSync, id: string) {
+  const agent = getCodingAgent(sqlite, id)
+  if (!agent) return null
+  const { runtime, permission, workspace, maySchedule } = agent
+  return { fullAccess: permission === 'full', facts: [runtime, permission, workspace, maySchedule] }
+}

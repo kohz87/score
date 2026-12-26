@@ -105,7 +105,12 @@ test('no answer, event, log line, transcript or byte of the database holds a key
         await joined.api('POST', `/api/tasks/${taskId}/actions`, { action: 'start' })
         await joined.api('POST', `/api/routines/${jobId}/run`, {})
         await until(
-          () => rows(db, "SELECT 1 FROM score_tasks WHERE id = ? AND status = 'review'", taskId)[0],
+          () =>
+            rows(
+              db,
+              "SELECT 1 FROM score_tasks WHERE id = ? AND status IN ('done', 'blocked')",
+              taskId,
+            )[0],
         )
         await until(
           () =>

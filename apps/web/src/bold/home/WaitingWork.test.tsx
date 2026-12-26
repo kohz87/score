@@ -44,6 +44,20 @@ test('it says that it waits, shows the whole title and, on demand, the whole tex
   expect(text.textContent).toBe('Look at <!-- hidden --> the \\u{202e}index.')
 })
 
+test('U5-6g: one that asks for a Start says why in the server’s words and shows the whole text at once', async () => {
+  const need = { kind: 'start', why: 'You want to be asked first.', choices: [] }
+  server.tasks = [waiting({ column: 'needs_you', need })]
+  detail('Look at the index.', { column: 'needs_you', need })
+  openApp('/b/home')
+  const one = await card()
+  await within(one).findByText('Look at the index.')
+  expect(one.textContent).toContain('You want to be asked first.')
+  fireEvent.click(start(one))
+  await waitFor(() =>
+    expect(starts()[0]?.body).toEqual({ action: 'start', from: 'needs_you', seen: READ }),
+  )
+})
+
 test('it says so when the person’s own rule makes it wait, and not that words came from outside', async () => {
   server.home = {
     ...mainIs('lead'),

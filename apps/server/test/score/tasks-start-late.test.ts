@@ -87,9 +87,9 @@ test('no place free: its turn stood in the queue too long, so it is taken back a
     const [turn] = w.dispatch()
     await w.wake()
     expect(w.task(id).run_id).toBe(turn!.runId)
-    w.end(turn!)
+    w.end(turn!, 'completed', 'TASK DONE')
     await w.wake()
-    expect(w.status(id)).toBe('review')
+    expect(w.status(id)).toBe('done')
   }
 })
 
@@ -118,7 +118,7 @@ test('a call that waits in “Next up” leaves it when the task is late', async
   w.h.skip(13 * HOUR)
   await w.wake()
   expect([w.status(id), w.waiting('team')]).toEqual(['blocked', []])
-  w.end(turn!)
+  w.end(turn!, 'completed', 'TASK DONE')
   await w.wake()
-  expect([w.status(first.id), w.status(id)]).toEqual(['review', 'blocked'])
+  expect([w.status(first.id), w.status(id)]).toEqual(['done', 'blocked'])
 })

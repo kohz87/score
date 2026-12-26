@@ -25,7 +25,7 @@ import { reportsToCsv } from '../domain/reports-csv.ts'
 import { speedByAgent } from '../domain/run-speed.ts'
 import { codingDayPrice, codingGauge } from '../domain/coding-gauge.ts'
 import { createApiPriceOf } from '../domain/prices/api-price.ts'
-import { finishedInHermes, finishedTasks } from '../domain/score-tasks/finished.ts'
+import { finishedInHermes, finishedTasks, waitingNow } from '../domain/score-tasks/finished.ts'
 import {
   mergeSpend,
   runSpendInWindow,
@@ -224,7 +224,10 @@ export function registerReportRoutes(
         })
     const ownTasks = db
       ? db
-          .read((sqlite) => finishedTasks(sqlite, window, finishedInHermes(facts.tasks)))
+          .read((sqlite) => [
+            ...finishedTasks(sqlite, window, finishedInHermes(facts.tasks)),
+            ...waitingNow(sqlite),
+          ])
           .filter(({ assignee }) => !assignee || !removed.has(assignee) || runtimes.has(assignee))
       : []
     const computed = computeReports({

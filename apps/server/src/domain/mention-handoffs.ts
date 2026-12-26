@@ -31,7 +31,7 @@ export function handOn(
   if (mapping.stop_requested_at != null) return []
   const { mentions } = parseMessage(text, mapping.agents)
   const here = roomMembers(sqlite, mapping.room_id)
-  const outside = mentionedOutsiders(sqlite, mapping.room_id, mentions)
+  const outside = mentionedOutsiders(sqlite, mapping.room_id, mentions, mapping.job_id)
   for (const agentId of handoffTargets(mapping.agent_id, mentions)) {
     if (!here.includes(agentId) || !agentAdmits(sqlite, agentId)) continue
     const rule = rulesFor(sqlite, mapping.agent_id)?.give ?? 'do'

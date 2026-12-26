@@ -87,11 +87,11 @@ test('a new task waits for Start; a key that only looks like a plan’s step doe
   expect(woken()).toBe(1)
 })
 
-test('agents whose engine has no tasks or were removed are refused in words, and nothing is written', async () => {
+test('agents that can’t take a task or a job are refused in words, and nothing is written', async () => {
   storeProfile(db, 'gone', 'score', true)
   const make = (assignee: string) => port.createTask({ title: 'Look', assignee }, assignee)
   await expect(make('designer')).rejects.toMatchObject({
-    ...{ status: 422, message: 'Codex agents can only take room work for now, not tasks.' },
+    ...{ status: 422, message: expect.stringMatching(/^Codex agents can’t take tasks/) as string },
   })
   await expect(make('gone')).rejects.toMatchObject({ status: 409 })
   await expect(port.createRoutine('designer', JOB, 'k1')).rejects.toMatchObject({ status: 422 })

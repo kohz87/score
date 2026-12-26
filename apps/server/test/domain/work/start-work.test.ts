@@ -64,7 +64,7 @@ test('a pinned model goes with the turn; the chat’s own choice neither wins no
   ])
 })
 
-test('a Direct chat: no new job, no queue, and the talk around the work belongs to neither', () => {
+test('a Direct chat: a job of its own only for a task, no queue, and the talk around the work belongs to neither', () => {
   const talk = (text: string) => {
     w.h.ask('builder', text)
     w.db.sqlite.exec("UPDATE messages SET room_id = 'dm', job_id = NULL WHERE id LIKE 'm%'")
@@ -78,9 +78,12 @@ test('a Direct chat: no new job, no queue, and the talk around the work belongs 
   const second = w.take(callOf('task', 'dm'))
   talk('After.')
   expect([first.started, second.started]).toEqual([true, true])
-  expect([count('jobs'), w.waiting('dm').length]).toEqual([jobs, 0])
+  expect([count('jobs'), w.waiting('dm').length]).toEqual([jobs + 1, 0])
   const [fired, tasked] = w.begun
-  expect(fired!.jobId).toBe(tasked!.jobId)
+  // The schedule goes on in the chat's thread; the task has nothing of the talk there (RT.U5-6).
+  const isThread = (jobId: string) =>
+    w.db.sqlite.prepare('SELECT is_default FROM jobs WHERE id = ?').get(jobId)!['is_default']
+  expect([isThread(fired!.jobId), isThread(tasked!.jobId)]).toEqual([1, 0])
   for (const work of w.begun)
     expect(
       w.db.sqlite.prepare('SELECT input FROM message_runs WHERE chain_id = ?').all(work.messageId),

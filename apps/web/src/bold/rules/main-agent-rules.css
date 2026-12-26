@@ -41,3 +41,33 @@
     padding-inline: var(--s2);
   }
 }
+
+/* RT.U5-6: whose work starts also after mail or the web. */
+[data-ui='bold'] .bold-start-anyway {
+  padding-block: var(--s3);
+}
+
+[data-ui='bold'] .bold-start-anyway ul {
+  margin: var(--s2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-start-anyway label {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 40px;
+}
+
+[data-ui='bold'] .bold-start-anyway input[type='checkbox'] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--ink);
+}
+
+[data-ui='bold'] .bold-start-anyway p {
+  margin: var(--s1) 0 0;
+}

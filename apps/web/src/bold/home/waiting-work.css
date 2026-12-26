@@ -40,19 +40,6 @@
   overflow-wrap: anywhere;
 }
 
-[data-ui='bold'] .bold-home-ask-words {
-  max-height: min(360px, 50dvh);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding: var(--s3) var(--s4);
-  border-radius: 10px;
-  background: var(--field);
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 [data-ui='bold'] .bold-home-ask-error {
   color: var(--bad, var(--you));
 }

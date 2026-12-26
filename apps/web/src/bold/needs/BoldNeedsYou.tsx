@@ -18,7 +18,9 @@ import { reportBackWaiting } from '../room/room-model.ts'
 import { RoomFence } from '../room/RoomFenceCard.tsx'
 import { RoomQuestions } from '../room/RoomQuestionRequests.tsx'
 import { teamRoomsQuery } from '../room/room-queries.ts'
-import { BlockedTaskCard } from '../room/RoomTasks.tsx'
+import { inSeveralGifts } from '../GiftTasks.tsx'
+import { SeveralTasks } from '../SeveralTasks.tsx'
+import { TaskRequests } from '../room/RoomTasks.tsx'
 import { WaitsBehind } from '../room/WaitsBehind.tsx'
 import { RunSafetyRequests } from '../room/RunSafetyRequests.tsx'
 import { NeedsAsks, useCodeNeeds } from './NeedsAsks.tsx'
@@ -151,9 +153,7 @@ function Section({
         <OneAtATime what="decision">
           <RunSafetyRequests jobs={runJobs} agents={agents} />
         </OneAtATime>
-        {section.tasks.map((task) => (
-          <BlockedTaskCard key={task.id} task={task} agents={agents} />
-        ))}
+        <TaskRequests tasks={section.tasks} agents={agents} />
       </div>
     </section>
   )
@@ -211,6 +211,7 @@ export function NeedsCards({
     ],
     hold,
   )
+  const tasks = needs.sections.flatMap((section) => section.tasks)
   const byId = new Map(needs.sections.map((section) => [section.id, section]))
 
   let empty: ReactNode = null
@@ -246,6 +247,15 @@ export function NeedsCards({
           </p>
         )}
         {empty}
+        {(['start', 'complete'] as const).map((kind) => (
+          // What one turn gave out is one card with one press already.
+          <SeveralTasks
+            key={kind}
+            kind={kind}
+            tasks={kind === 'complete' || inSeveralGifts(tasks) ? tasks : []}
+            agents={agents}
+          />
+        ))}
         {needs.fenced && (
           <div
             className="bold-needs-slot bold-needs-fallback bold-needs-cards"

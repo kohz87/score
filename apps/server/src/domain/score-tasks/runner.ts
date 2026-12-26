@@ -7,15 +7,16 @@ import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { lifecycleOf } from '../agent-lifecycle.ts'
 import { rewindingRooms } from '../room-rewinding.ts'
+import { unanswered } from '../main-agent/giver.ts'
 import { chainsWithNews, tellGiver } from '../main-agent/tell.ts'
 import { directChat } from '../work/direct-chat.ts'
 import { canStartQueued, startQueued, takeCall } from '../work/queue.ts'
-import { openingRun, workOpen } from './belongs.ts'
+import { jobToGoOnIn, openingRun, workOpen } from './belongs.ts'
 import { REMOVED, settleTask, wasRemoved } from './ending.ts'
 import { needTask, nextReady, oldPictures, project, readTaskRow, runningIds, type TaskRow } from './rows.ts' // prettier-ignore
 import { lateTasks, takeLate } from './late.ts'
-import { comeDue, dueTasks } from './start.ts'
-import { moveTask } from './store.ts'
+import { askIfOutside, comeDue, dueTasks } from './start.ts'
+import { markTask, moveTask } from './store.ts'
 import { callOf, isPaused, isWorking } from './task-work.ts'
 import { openingOf, refreshWaiting, titleOf, waitsIn } from './waiting.ts'
 
@@ -86,8 +87,11 @@ function startTask(
 ): DomainEventDraft[] {
   const step = stepFor(sqlite, id, facts)
   if (step === null) return []
+  const asks = askIfOutside(sqlite, id, now)
+  if (asks) return asks.drafts
   const { task, agentId, problem, waits } = step
-  const block = (text: string) => moveTask(sqlite, id, 'block', now, { text }).drafts
+  const block = (text: string) =>
+    moveTask(sqlite, id, 'block', now, { text, need: 'problem' }).drafts
   if (problem !== null) return block(problem)
   const tools = facts.hasTools(agentId)
   const drafts: DomainEventDraft[] = []
@@ -108,6 +112,7 @@ function startTask(
     const call = {
       ...{ kind: 'task' as const, startedBy: id, callId: callOf(task), roomId, agentId },
       ...{ title, opening: openingOf(sqlite, task, tools), spendCapUsd: null },
+      goesOnIn: jobToGoOnIn(sqlite, task),
       source: {
         ...{ app: 'Tasks', ref: `T-${task.n}`, title, link: null, triggerId: id },
         missing: [],
@@ -163,7 +168,7 @@ export function taskRunner(deps: TaskRunnerDeps): TaskRunner {
     })
 
   /** One task after the other, each on its own: one that goes wrong holds up no other. */
-  async function each(ids: string[], work: (id: string) => Promise<void>): Promise<void> {
+  async function each<T>(ids: readonly T[], work: (id: T) => Promise<void>): Promise<void> {
     for (const id of ids) {
       try {
         await work(id)
@@ -203,9 +208,13 @@ export function taskRunner(deps: TaskRunnerDeps): TaskRunner {
       },
     )
     const before = db.read(newestTurn)
-    // What came of work that the main agent gave out, before anything new starts.
+    // What came of work that agents gave out, before anything new starts.
     await each(db.read(chainsWithNews), async (chain) => {
       await submit((sqlite, at) => tellGiver(sqlite, chain, at))
+    })
+    // A question its giver didn't answer goes to the person.
+    await each(db.read(unanswered), async (id) => {
+      await submit((sqlite, at) => markTask(sqlite, id, { asksPerson: true }, at).drafts)
     })
     const seen = new Set<string>()
     const broken = new Set<string>()

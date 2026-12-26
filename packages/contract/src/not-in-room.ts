@@ -7,6 +7,7 @@ export const NoticeCodeSchema = z.enum([
   'action_not_sent',
   'no_lead',
   'not_in_room',
+  'work_back', // what came of work that was given out in this room
 ])
 
 /**

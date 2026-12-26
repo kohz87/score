@@ -12,7 +12,7 @@ interface Scene {
   title: string
   body: string
   agentId: string
-  /** Waits for the one before it, and so for the person's look at that. */
+  /** Waits for the one before it. */
   follows?: true
   /** One round of tools after another, each after a wait. */
   rounds: readonly (readonly Call[])[]
@@ -35,7 +35,12 @@ export const SCENES: readonly Scene[] = [
       [{ name: modelName('read_file'), args: { path: 'src/index.ts' } }],
       [file('src/pagination.ts', 'export const pageSize = 25\n')],
       [shell('pnpm test')],
-      [{ name: modelName(FINISH), args: { result: 'Twenty-five events a page, tests pass.' } }],
+      [
+        {
+          name: modelName(FINISH),
+          args: { outcome: 'done', result: 'Twenty-five events a page, tests pass.' },
+        },
+      ],
     ],
     end: 'The feed has pages now, and the newest activity stays on top.',
   },
@@ -46,7 +51,12 @@ export const SCENES: readonly Scene[] = [
     follows: true,
     rounds: [
       [shell('pnpm test')],
-      [{ name: modelName(FINISH), args: { result: 'The order holds across pages.' } }],
+      [
+        {
+          name: modelName(FINISH),
+          args: { outcome: 'done', result: 'The order holds across pages.' },
+        },
+      ],
     ],
     end: 'Looks right to me.',
   },
@@ -55,7 +65,15 @@ export const SCENES: readonly Scene[] = [
     body: 'One paragraph for the people who use it.',
     agentId: 'designer',
     rounds: [
-      [{ name: modelName(BLOCK), args: { reason: 'Which channel should the notes go to?' } }],
+      [
+        {
+          name: modelName(BLOCK),
+          args: {
+            reason: 'The notes are written.',
+            question: 'Which channel should the notes go to?',
+          },
+        },
+      ],
     ],
     end: 'The notes are written. I need to know where they go.',
   },

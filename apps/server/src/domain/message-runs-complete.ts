@@ -2,6 +2,7 @@ import { isCodingRuntime } from '../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Message, MessagePart } from '@score/contract'
 import { z } from 'zod'
+import { settleFolders } from './connector-sign-in/outside-files.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redact, redactBounded } from '../redact.ts'
 import { jobState, settleExchangeTurn } from './exchanges/apply.ts'
@@ -187,6 +188,8 @@ export function completeRunMessage(
       message.id,
     )
   sqlite.prepare("UPDATE message_runs SET state = 'completed' WHERE message_id = ?").run(message.id)
+  // At once, so that nothing which anybody changes later is taken for this work's.
+  settleFolders(sqlite)
   return [
     ...drafts,
     ...updateMessage(sqlite, mapping.room_id, message.id, null, now),

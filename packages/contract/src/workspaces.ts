@@ -49,3 +49,34 @@ export type WorkspaceBase = z.infer<typeof WorkspaceBaseSchema>
 export const WorkspaceBaseRequestSchema = z.strictObject({
   base: z.string().trim().min(1).max(4096),
 })
+
+/** RT.U5-6, `GET /api/workspaces/outside`: files that came from the web, mail or other people, and what is known of each. */
+export const OutsideFolderSchema = z.object({
+  folder: z.string().min(1),
+  files: z.array(
+    z.object({
+      /** From the folder; '' for all of it, where it has too many files to look through. */
+      path: z.string(),
+      source: z.enum(['strangers', 'web']),
+      /** Since when; the file may be older than that. */
+      at: z.string(),
+      /** `written`: by a tool of Score's; `changed`: while work with such words went on there. */
+      how: z.enum(['written', 'changed']),
+    }),
+  ),
+  /** How many files more there are. */
+  more: z.int().min(0),
+  /** Work with such words goes on there now: until it ends all of the folder counts. */
+  working: z.boolean(),
+  /** Goes back with "This folder is fine"; null: no file is known. */
+  seen: z.string().nullable(),
+})
+export type OutsideFolder = z.infer<typeof OutsideFolderSchema>
+export const OutsideFoldersSchema = z.object({ folders: z.array(OutsideFolderSchema) })
+export type OutsideFolders = z.infer<typeof OutsideFoldersSchema>
+/** `POST /api/workspaces/outside/clear`. */
+export const ClearFolderRequestSchema = z.strictObject({
+  folder: z.string().min(1).max(4096),
+  seen: z.string().min(1).max(64),
+})
+export type ClearFolderRequest = z.infer<typeof ClearFolderRequestSchema>

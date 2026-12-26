@@ -249,6 +249,7 @@ export function settleExchangeTurn(
       sqlite,
       mapping.room_id,
       parseMessage(reply, mapping.agents).mentions.filter((id) => id !== me),
+      jobId,
     ),
   )
   // 4. What the person wrote during the last turn of the work: no other turn would read it.

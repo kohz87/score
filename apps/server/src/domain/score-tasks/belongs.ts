@@ -52,3 +52,23 @@ export function openingRun(sqlite: DatabaseSync, { message_id: message }: Work):
     .get(message)
   return row === undefined ? null : IdSchema.parse(row).id
 }
+
+/**
+ * The job of the task's last try, when the next one goes on in it: the same agent in the same chat, so it knows what it did
+ * (RT.U5-6). Null: it begins in a context of its own.
+ */
+export function jobToGoOnIn(
+  sqlite: DatabaseSync,
+  { id, assignee }: Pick<TaskRow, 'id' | 'assignee'>,
+): string | null {
+  const row = sqlite
+    .prepare(
+      `SELECT j.id FROM score_tasks t JOIN jobs j ON j.id = t.job_id JOIN rooms r ON r.id = j.room_id
+       WHERE t.id = ?1 AND j.is_default = 0 AND j.deleted_at IS NULL
+         AND (t.room_id = r.id OR (r.role = 'direct' AND r.lead_agent_id = ?2 AND NOT EXISTS (
+           SELECT 1 FROM rooms o WHERE o.id = t.room_id)))
+         AND ?2 = (SELECT agent_id FROM message_runs WHERE parent_message_id = t.message_id ORDER BY rowid LIMIT 1)`,
+    )
+    .get(id, assignee)
+  return row === undefined ? null : IdSchema.parse(row).id
+}

@@ -4,14 +4,12 @@ import type { ScoreDb } from './db/index.ts'
 import { getScoreAgent } from './domain/score-agents/store.ts'
 import { isScoreTask } from './domain/ownership.ts'
 import { runningTasks } from './domain/score-tasks/rows.ts'
-import { FINISH } from './domain/score-tasks/opening.ts'
 import { taskRunner, type StartFacts, type TaskRunner } from './domain/score-tasks/runner.ts'
-import { actsInProcess } from './engines/engine-of.ts'
 import { ownWork, type OwnWork, type OwnWorkDeps } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { REPEATING_TICK_MS } from './http/repeating.ts'
 import type { Ingest } from './hub/ingest.ts'
-import { ownRight } from './runtimes/score/tools/own-tools.ts'
+import { hasTaskTools } from './runtimes/score/tools/own-tools.ts'
 import { TurnError, type ProviderFor } from './runtimes/score/types.ts'
 
 // Score's own tasks and repeating jobs in the running server (RT.R5-7): who wakes them, from when on, and until when. The order
@@ -70,10 +68,6 @@ export function startProblem(
     }
   return first
 }
-
-/** A Hermes agent may have the tools over MCP, under a name only its client knows, so it is asked for its answer instead. */
-const hasTaskTools = (sqlite: DatabaseSync, agentId: string): boolean =>
-  actsInProcess(sqlite, agentId) && ownRight(sqlite, agentId, FINISH) === 'allowed'
 
 export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
   const { db, ingest, guarded, onError, clock, every = REPEATING_TICK_MS } = deps

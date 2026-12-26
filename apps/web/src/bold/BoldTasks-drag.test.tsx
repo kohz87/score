@@ -143,7 +143,6 @@ test('a task that is worked on: Stop, the wait for its end, then the move', asyn
   state.onAction = (id, { action, from }) => {
     act1.push(`${action} ${from}`)
     if (action === 'stop') return json({ hermesStatus: 'running' })
-    becomes(id, 'planned', 'todo')
     return json({ hermesStatus: 'todo' })
   }
   mount()
@@ -157,11 +156,14 @@ test('a task that is worked on: Stop, the wait for its end, then the move', asyn
   // Its run still writes: nothing but the Stop was sent, and it stands in Doing.
   expect(act1).toEqual(['stop working'])
   expect(within(column('Doing')).getByRole('article', { name: 'Task t1' })).toBeTruthy()
-  state.details.t1 = detailOf(score('t1', 'needs_you', 'blocked'))
-  await waitFor(() => expect(act1).toEqual(['stop working', 'reopen needs_you']), { timeout: 3000 })
-  await waitFor(() =>
-    expect(within(column('To do')).getByRole('article', { name: 'Task t1' })).toBeTruthy(),
+  becomes('t1', 'planned', 'todo')
+  state.details.t1 = detailOf(score('t1', 'planned', 'todo'))
+  await waitFor(
+    () => expect(within(column('To do')).getByRole('article', { name: 'Task t1' })).toBeTruthy(),
+    { timeout: 3000 },
   )
+  // The Stop alone puts it back.
+  expect(act1).toEqual(['stop working'])
 })
 
 test('a Stop that fails, and work that ended before it: nothing moves, and it says so', async () => {
@@ -187,7 +189,9 @@ test('a Stop that fails, and work that ended before it: nothing moves, and it sa
 })
 
 test('a finished task dropped on Doing opens its details at the words for the agent', async () => {
-  state.tasks = [score('t1', 'in_review', 'review')]
+  state.tasks = [
+    score('t1', 'in_review', 'review', { need: { kind: 'check', why: 'Look.', choices: [] } }),
+  ]
   mount()
   await ready('t1')
   hold('t1', 'Doing')
@@ -224,7 +228,11 @@ test('for any task: the menu, the columns and the buttons in the details offer t
       fc.constantFrom(...PLACES),
       fc.constantFrom('score', undefined),
       async ([place, status], by) => {
-        state.tasks = [task('t1', { by, column: place, hermesStatus: status })]
+        const need =
+          by === 'score' && place === 'in_review'
+            ? { kind: 'check', why: 'Look.', choices: [] }
+            : null
+        state.tasks = [task('t1', { by, column: place, hermesStatus: status, need })]
         state.details.t1 = detailOf(state.tasks[0]!)
         cleanup()
         mount()

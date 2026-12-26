@@ -770,12 +770,14 @@ learned: { text: string; savedTo: AgentId[]; at: string }[] }`
   own. `Job.waitingMessages: { messageId; agentId }[]` (absent from older servers) says which of the person's messages wait, and
   for whom; `job.upserted` carries it. After Stop on a job, or on a reply of that agent, nothing starts from messages sent before
   it. The addressed agent becomes the job's holder; a message without a name leaves the holder of work that is going on. `MessagePart` gains `{ kind: 'notice'; code: 'mention_not_handoff' | 'action_ignored' |
-'action_not_sent' | 'no_lead' | 'not_in_room'; text; add?; outside? }` (a line from Score, never agent text).
+'action_not_sent' | 'no_lead' | 'not_in_room' | 'work_back'; text; add?; outside? }` (a line from Score, never agent text). `work_back`: the result of given work whose
+  giver isn't there any more, or whose job is closed, written by the agent that did it; nobody gets a turn from the first.
   - **Only who is in the room gets a turn** (decision 233). An agent a message names (`to` or `@name`) that isn't among the
     room's members and lead is left out of `routedTo`; the message is stored with one `notice` part `not_in_room` for each, and a
     message for outsiders alone starts nobody. Under a person's message in a group the part has `add: { agentId; state: 'open' |
 'added'; model?; planner? }`; every such part names whom it is about in `outside: AgentId[]`. In a one-to-one its own agent answers and nobody can be added. Under an agent's message
-    the part has no `add`; that agent is told in its next turn, of those who are still outside, and `rooms.post` answers with `notice`. `/assign` to an outsider
+    the part has no `add`; that agent is told in its next turn, of those who are still outside, and `rooms.post` answers with `notice`. Given work that runs
+    outside the giver's room (decision 230) has no such part about the giver while it runs. `/assign` to an outsider
     makes no task until it is added; in a one-to-one the task goes to that agent's own chat. `409 not_in_room` for a `plan/start`
     with a step of an outsider (a one-to-one gives the step to that agent's own chat).
   - **H** `POST /api/rooms/:roomId/messages/:messageId/add` `{ agentId }` → `Message`: adds the agent of an `open` line to the
@@ -1265,23 +1267,41 @@ Hermes' until they are copied. One without an agent is Score's.
 `archived` (Hermes also `triage`). Changes arrive on the stream as `task.upserted`. Schemas: `types.ts`, `task-edits.ts`.
 
 - **S** `GET /api/tasks?room=&agent=&needsYou=&column=` → `TasksSnapshot { asOfSeq; columns }`, the five `TaskColumn`s, archived
-  tasks left out. A task with an open approval is in `needs_you`. An agent whose engine has no tasks: empty columns. `unreadable:
+  tasks left out. A task with an open approval is in `needs_you`. `needsYou=true` also lists results the person wants to check. An agent whose engine has no tasks: empty columns. `unreadable:
   true` when Hermes' board couldn't be read: the answer then holds Score's own tasks only.
 - `GET /api/tasks/:taskId` → `TaskDetail`, with `briefId` when a run is linked. `completedAt` is always sent for a task Score keeps.
-- **H** `POST /api/tasks` `TaskCreateRequest` `{ title; body?; assignee?; roomId?; start?: 'now' | 'later'; dependsOn? }` →
+- **What a task needs** (RT.U5-6, `task-needs.ts`), only of one Score keeps. `need: { kind; why; choices } | null`: `start` (an agent made it and it
+  waits for the person's Start), `question` (`choices`: answers it offers), `partly`, `couldnt`, `failed`, `unclear` (nobody said how it ended),
+  `check` (done, and the person wanted to look), `problem` or `late` (its time passed, §"When a task starts"). Each has a reason and the buttons of `NEED_BUTTONS`; all but `check` stand in the column
+  `needs_you`. `outcome: 'done' | 'partly' | 'couldnt' | null` is what its agent said of the last try, `resultNew` a result nobody opened yet,
+  `check` whether the person looks first, `jobId` where its work is done, `askedIn` the chat of the agent that made a waiting one.
+  Only with `start`: `need.folders`, the folders whose files brought words from outside to its giver; `need.asks` `'outside' | 'rule' | 'chain' | 'origin'`,
+  what makes it ask; `need.newChatWith`, the agent in whose one-to-one the words from outside stand, so a new chat there gives work out without asking;
+  `gift`: which gift it is part of. What one turn gave out has the same one, and is one card on Home, in a room and under the bell.
+  `TaskDetail.opening: { kind; lead; text; quoted; by?; task?; outside }[]`, only until the task begins: exactly what its agent is told at the person's Start, part by
+  part; `openingWords` joins them to that very text. `kind` says whose words a part is: `title`, `text`, `note` (of `task: { key; title }`, by its agent `by`), `comment`
+  and `answer` (`by` an agent or `you`), `earlier`, `change`, `question`, or `score` for Score's own. `lead`: Score's own words right in front of it. `quoted`: the agent
+  gets each line behind "> ". A card shows the parts openly and, under one fold, `score` and every `lead`.
+  `outside`: written by an agent while words from outside had reached that work. Whatever changes these words, a task before it too, changes `updatedAt`, so a Start with
+  the older `seen` is `409`. `gaveOut: { id; key; at; after; asks; paused }[]`: the work
+  a `waits_for_work` task waits for, and what holds each. **One rule says what waits for the person**: `taskNeedsPerson` (`need`; for one of Hermes' its column or badge),
+  and the same as SQL (`needs.ts`); the board, the bell, Home, the brief, Reports and Telegram count by it.
+  Badges: `stopped`, `waits_for_work` (work it gave out isn't back) and `asks_giver` (its question is with the agent that gave it).
+- `GET /api/settings/tasks` → `{ check: boolean }`; **H** `PUT` the same: whether results are looked at first, for tasks that don't say it.
+- **H** `POST /api/tasks` `TaskCreateRequest` `{ title; body?; assignee?; roomId?; start?: 'now' | 'later'; dependsOn?; check? }` →
   `201 TaskDetail` (`later` is the default). `dependsOn`: at most 20 task ids, each once; the task waits for all of them. The
   `Idempotency-Key` makes one task however often the request is sent, also after a server error or a crash; the same key with
   another body is `409`. If the task was made but its start failed: still `201`, with `startFailed: true`. `400` for a `roomId` that
   doesn't exist and for any other field (`reviewer` too: a reviewer is named when review is asked for); the lifecycle error for an
-  agent that is removed or being set up; `422 unsupported` for a coding agent. `when?: TaskWhen` says it in place of `start` and
-  `dependsOn` (`400` for both).
-- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee?; when?; seen? }`, at least one besides `seen` →
+  agent that is removed or being set up; `422 unsupported` for an agent whose engine isn't part of Score any more. `when?: TaskWhen` says it
+  in place of `start` and `dependsOn` (`400` for both).
+- **H** `PATCH /api/tasks/:taskId` `TaskPatchRequest` `{ title?; body?; assignee?; check?; when?; seen? }`, at least one besides `seen` →
   `TaskDetail`. `seen` is the task's `updatedAt` as the person read it: a Score task that was changed since isn't touched, `409
   task_changed`; for one of Hermes' it is ignored.
 - **When a task starts** (decision 229; schemas in `task-start.ts`; only tasks Score keeps, `409` for one of Hermes'). `when` takes the place of
   the choice before; `409 conflict` once the task has begun. `wait`: the server starts it at `at` or as soon as the last task of `after` is over,
-  whichever is later. `rule` `done` (the default) wants each of them done, `ended` any end: done, waiting for the person's look, or
-  gone wrong; a person's Stop is no end. `now` drops the time and the tasks that are still open and keeps `rule`; `myself` waits for `start`, which leaves
+  whichever is later. `rule` `done` (the default) wants each of them done, `ended` any end: done, waiting for the person's look,
+  failed for good, stopped, or left by the person (`leave`). A task that asks something or couldn't do it has not ended yet. `now` drops the time and the tasks that are still open and keeps `rule`; `myself` waits for `start`, which leaves
   the time and the tasks as they are. `400` for a time that has passed or lies more than two years ahead, an unknown zone, or tasks that
   would wait for each other. `422 not_on_schedules`: a time for a coding agent of a personal program without "May work on schedules",
   also when such an agent is chosen for a task that has a time, or the task waits, over any number of others, for one that begins without the
@@ -1298,10 +1318,13 @@ Hermes' until they are copied. One without an agent is Score's.
   not_implemented` for an unknown action. `unblock` also closes the task's open Kanban denials.
   - Only for a task Score keeps (`409` for one of Hermes'): `reopen` (from `done`, `review` or `blocked` to `todo`; nobody has
     started it then), `restart` (from `done`: reopened and started at once) and `stop` (while `running`: the Stop of its job or
-    its replies; it answers while the run may still write, and the task turns `blocked` when that has ended). `409` for every
+    its replies; it answers while the run may still write, and the task turns `todo` when that has ended; one that only waits for work it
+    gave out has nothing to end and turns `todo` at once). `409` for every
     other move of a running task. `start_now`: starts one that hasn't begun without the time and the tasks it waits for; pressed twice
     it is one start. A reopened task keeps its activity and loses `completedAt`; a task that waits for it and
     hasn't begun waits again, one that is running, ended or blocked stays as it is.
+  - Also only for those (RT.U5-6): `answer` (needs `text`; its question is answered and it goes on), `leave` (out of Needs you, back to `todo`) and
+    `opened` (its result was seen). `request_changes` works from `done` too: it goes on in the same context.
   - `from`: the `TaskColumn` the person saw it in. A Score task that has left it isn't touched: `409 conflict`. Hermes' tasks
     ignore it.
   - `seen`: the task's `updatedAt` when the person read it (RT.U5-1). A Score task that was changed since isn't touched: `409 conflict`;
@@ -1493,8 +1516,9 @@ costUsd: number | null; apiPrice?: { usd: number | null; atMost?: true } /* RT.U
 
 Claude Code and Codex CLI join the team next to Hermes agents. A coding agent is
 an `AgentSummary`/`AgentDetail` like any other with `runtime` set, so rooms, @mentions, hand-offs, Stop, Now, Flow, Watch and
-Reports need no new paths. It takes **room work only**: a Kanban task whose `assignee`/`reviewer` is a coding agent is `422
-unsupported`. Hermes-profile endpoints for an agent id that is a coding agent (`/api/agents/:id/skills`, `/memory`, `/files/…`, `/model`,
+Reports need no new paths. It takes tasks too (RT.U5-6): Score keeps them, each is a turn of the program in the task's chat, and the last line of its
+answer says how it ended (`TASK DONE`, `TASK PARTLY: …`, `TASK COULD NOT: …`, `TASK QUESTION: … | answer | answer`); without exactly one such line the end is
+`unclear`. A task no person began waits for their Start. Hermes-profile endpoints for an agent id that is a coding agent (`/api/agents/:id/skills`, `/memory`, `/files/…`, `/model`,
 `/routines`, …) answer `409 unsupported`. Rewind is not available for them: a room rewind hides the messages in Score and drops that
 room's CLI session (`skipped: no_session`).
 
@@ -2540,8 +2564,9 @@ tool results with `isError` and text `<code>: <message>`.
 | `rooms.post` `{ roomId; text ≤ 8 KiB }`                                  | access + writes | Stores an agent-authored message (`to: []`, text part `via: 'mcp'`, redacted) in a room the agent is a member of; it starts no run and `@mentions` are not routed. `404` for other rooms; `409` while the room is rewinding or the agent is not ready. → `{ messageId }` |
 | `tasks.list` `{ limit? ≤ 50 }`                                           | access          | Tasks where the agent is assignee or reviewer (`TaskSummary[]`)                                                                                                                                                                                                          |
 | `tasks.comment` `{ taskId; text ≤ 1500 }`                                | access + writes | A comment on such a task, text prefixed `[via MCP: <agentId>]`; a Score agent’s own call has no prefix. `404` for other tasks                                                                                                                                            |
-| `tasks.create` `{ title; body?; assignee?; dependsOn?; startAt?; startRule? }` | access + writes | A task that starts by itself once nothing it waits for is open and, with `startAt` (ISO with offset), not before that time (decision 229); at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
-| `tasks.finish` `{ result }`, `tasks.block` `{ reason }`                  | access + writes | How the task that the calling run works on ends, once its work is quiet. No id is passed; `403 not_your_task` for any other run                                                                                                                                          |
+| `tasks.create` `{ title; body?; assignee?; dependsOn?; startAt?; startRule? }` | access + writes | A task that starts by itself once nothing it waits for is open and, with `startAt` (ISO with offset), not before that time (decision 229), when a person began the work and neither its context nor a task it waits for holds words from outside; else it asks for a Start (`startsByItself: false`, `startsWhen`); at most 20 per hour per agent (`429`). It can wait only for tasks its maker may know. `422` for an agent that can’t have tasks                                                                           |
+| `tasks.finish` `{ result; outcome: 'done' \| 'partly' \| 'couldnt'; withoutWaiting? }`, `tasks.block` `{ reason; question?; choices? }` | access + writes | How the task that the calling run works on ends, once its work is quiet. `done` waits for work it gave out, unless `withoutWaiting`. No id is passed; `403 not_your_task` for any other run |
+| `tasks.answer`, `tasks.ask_start` | no MCP client | For a Score agent that gave work out: answers the question of such a task; shows the card of one that waits for the person's Start once more, and starts nothing |
 | `knowledge.search` `{ query; limit? ≤ 20 }`, `knowledge.read` `{ path }` | access          | As §11 knowledge tools (same global and per-agent knowledge switches, 256 KiB read cap)                                                                                                                                                                                  |
 | `knowledge.write` `{ path; body; expectedEtag? }`                        | access + writes | As §11 `write` (256 KiB, 60 writes/hour/agent, etag/`409` rules); attributed to the agent in git                                                                                                                                                                         |
 | `knowledge.tag` `{ path; add?; remove? }` | access + writes | As §11 `tag`: adds and takes away tags, nothing else in the note |
@@ -3488,6 +3513,12 @@ type SharedWorkspace = { id: string; name: string; path: string; agentIds: Agent
   `400 bad_request`; `404`; `409 conflict` for a name in use.
 - `DELETE /api/workspaces/:id` → `204`. Rooms that used it go back to none (each emits `room.upserted`) and its assignments are
   removed. The folder on disk is never touched.
+- `GET /api/workspaces/outside` → `{ folders: OutsideFolder[] }` (RT.U5-6, decision 230): every folder with files that came from work which had met
+  words from outside, whether it is a shared workspace or an agent's own. `files`: at most 50, each with its `path` (`''`: all of the folder, where it has
+  too many to look through), `source` (`strangers` | `web`), `how` (`written` by a tool of Score's, `changed` while such work went on there) and `at`;
+  `more`: how many others. `working`: such work goes on there now. `seen` goes back with the next one. A file that is gone is no longer listed.
+- **H** `POST /api/workspaces/outside/clear { folder, seen }` → `204`: "This folder is fine". What stands there counts as the person's from then on; it starts
+  nothing. `409 conflict` while such work goes on there, and when a file came after `seen`.
 - `PUT /api/rooms/:roomId/workspace { workspaceId: string | null }` → `Room` (`room.upserted` when it changed); `404` for an
   unknown room or workspace.
 - `POST /api/workspaces/:id/use-as-folder { agentId }` → `{ root }`. For a **Hermes** agent assigned to the workspace: sets the
@@ -3746,7 +3777,8 @@ together; `asks: 'server'`: the question of the connector's server, about calls 
 `names` (`{ what; who; when }[]`: what a person recognises each thing by, in words of the server that this run read before, untrusted; draw each
 part in a place of its own), `args` (`{ name; value }[]`: every argument that `names` doesn't stand for), `shown` (the whole call), `said` (the server's question, plain text, untrusted; null: none yet), `listed` (false: it came under "the next ones"),
 `ticked`, `state` (`waiting`, `running`, `done`, `refused` by the server, `failed`, `unknown`, `left_out`) and `note` (why not). It goes on
-changing after the decision, with `approval.updated`.
+changing after the decision, with `approval.updated`. When words from outside had reached the work, the last line of `description` is
+`OUTSIDE_READ` (`approval-words.ts`, decision 230): show it with the names. It changes neither ticks nor `remember`.
 - A yes needs `ticked`, the `n` of what may be done (a list of one may leave it out only where its call has no `names`; else `400 validation_error`: draw the names, then send it); the others are `left_out` and never sent. A no is for all.
   Only calls that still wait can be ticked. `session` needs every tick (`400 validation_error`).
 - `next: true` with `once` only where `list.next` is a number: up to that many more calls of the same tool in this run that differ only in the one
@@ -4313,8 +4345,10 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 
 | Method and path | Meaning |
 | --- | --- |
-| `GET /api/home` | → `HomeResponse` `{ asOfSeq, main: { agentId, roomId, jobId } \| null, candidates: AgentId[], passed: PassedWork[], sent: HomeSent[] }` |
-| `GET /api/home/rules` | → `HomeRulesResponse` `{ asOfSeq, main: { agentId, rules: Record<ActionKind, ActionRule> } \| null }` |
+| **H** `POST /api/home/new-chat` | a clean chat with the main agent; the old one stays among its chats → `HomeResponse` |
+| **H** `PUT /api/home/start-anyway` `{ giver, agentId, on, password? }` | whether work for this agent starts also after words from outside → `HomeRulesResponse`. On takes the security password (`403 password_needed`). `422 too_many_rights`: the agent has full access or may send, buy, publish or delete without asking. It ends when what the agent may do changes |
+| `GET /api/home` | → `HomeResponse` `{ asOfSeq, main: { agentId, roomId, jobId } \| null, outside: { source: 'strangers' \| 'web', at } \| null, candidates: AgentId[], passed: PassedWork[], sent: HomeSent[] }` |
+| `GET /api/home/rules` | → `HomeRulesResponse` `{ asOfSeq, main: { agentId, rules: Record<ActionKind, ActionRule>, startAnyway: { agentId, on, problem }[] } \| null }` |
 | **H** `PUT /api/home/rules` `{ agentId, kind, rule, password? }` | sets one rule → `HomeRulesResponse`. `403 password_needed`: this one takes the security password, and none came; a wrong one is refused as in section 24. `409 conflict`: another agent is the main agent by now |
 | **H** `PUT /api/home/main` `{ agentId: AgentId \| null }` | chooses the main agent, or none → `HomeResponse`. `422 not_main`: Score doesn't run this agent itself (Codex, Claude Code and Hermes' agents). `409 conflict`: it isn't ready |
 | `GET /api/home/looking` | → `HomeLookingResponse` `{ asOfSeq, main: HomeLooking \| null }`: looking around, today's brief and the open suggestions |
@@ -4333,7 +4367,7 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
 - **A message from Home** is `POST /api/rooms/:roomId/messages` with `home: true`, to the main agent's direct chat or to another agent's. It is
   `400 bad_request` in a room of several. Only the agent of that chat answers it, whoever else its words name.
 - **Passing work on.** The main agent has the tool `tasks.give` `{ title, body?, agentId?, roomId?, startAt?, dependsOn?, startRule? }` in place of `tasks.create`, only in this chat
-  and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
+  or on a task of its own, and only in work that a message of the person began: not in a sub-agent, a repeating job or a call of a trigger. It makes a task (section 6) that starts by itself, for an
   agent, or in an open room for its lead or a named member. At most 10 for one message, and 20 an hour as for every agent. No MCP client has the tool.
   A time or other tasks (decision 229) only hold it longer: what waits for the person still does, and it waits only for tasks the agent may know.
 - **What it may do by itself** (schemas in `action-rules.ts`). `ActionKind`: `read`, `draft`, `give`, `meeting`, `send`, `publish`, `delete`, `buy`.
@@ -4348,10 +4382,11 @@ direct chat, so its messages, limits, Stop and undo are those of section 5. Nobo
   - In a sandbox the ordinary work of a project (tests, builds, scripts, installs, deleting inside its own folder) is `draft`. After words from
     outside its programs ask when they have a network, and "for this job" then covers the program with what it is told to do (`npm test`).
   - `give`: with `ask` the task is made `todo` and waits like one after words from outside, with `byRule`; with `never`, `tasks.give` and
-    `tasks.create` answer `403 rule_never`. After words from outside `tasks.create` starts nothing by itself either, also in a job it leads. A mention of another agent hands nothing on unless the rule is `do`.
+    `tasks.create` answer `403 rule_never`. After words from outside `tasks.create` starts nothing by itself either. A mention of another agent hands nothing on unless the rule is `do`.
 - **After words from outside it waits**, whatever the rule says. Once words of the web or of strangers (mail, events, whatever they went into) have reached this chat, the
   task is made `todo` and only the person starts it, by `start` of section 6 with `seen`. That holds for the whole chat from then on, as for
-  memory, also when such words came with the result of earlier work. It is asked in the transaction that makes the task, and the tool's answer
+  memory, also when such words came with the result of earlier work. A new chat begins clean, and so does a task from the board: it counts what that
+  work itself read or was given (decision 230). The agents of `startAnyway` are the exception. It is asked in the transaction that makes the task, and the tool's answer
   says `startsByItself: false` and why.
 - **The result comes back once**, in a turn of the main agent in this chat: what ended together for one message is told together. The turn and
   the note that it was told are one write, so a restart neither loses nor repeats it. What the person ended themselves isn't told, nor anything

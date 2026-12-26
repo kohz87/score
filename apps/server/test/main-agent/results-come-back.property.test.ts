@@ -169,7 +169,7 @@ test('what was given out comes back once, whatever happens in between', async ()
           }
           expect(w.errors).toEqual([])
           const told = w.told()
-          met.together += told.filter(({ input }) => (input.match(/^T-\d+: /gm) ?? []).length > 1).length // prettier-ignore
+          met.together += told.filter(({ input }) => (input.match(/^T-\d+ \(/gm) ?? []).length > 1).length // prettier-ignore
           for (const { id, chain } of passed()) {
             const last = ending(id)
             if (!last || !['review', 'blocked', 'done'].includes(w.status(id))) continue

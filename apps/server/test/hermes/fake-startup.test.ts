@@ -45,12 +45,12 @@ test('fake startup streams the story of the team, and system and hello say the s
       from.frames.flatMap(({ type, data }) =>
         type === 'task.upserted' ? [(data as { data: Task }).data] : [],
       )
-    // The three tasks end as they are told: one waits for the person's look, one for that one, and one asks.
+    // The three tasks end as they are told: one is done, so the one that waits for it goes on, and one asks.
     const last = (title: string) => tasks(replay).findLast((task) => task.title === title)
     await vi.waitFor(
       () => {
-        expect(last('Add pagination to the activity feed')?.column).toBe('in_review')
-        expect(last('Review the pagination')?.column).toBe('planned')
+        expect(last('Add pagination to the activity feed')?.column).toBe('done')
+        expect(last('Review the pagination')?.column).toBe('done')
         expect(last('Publish the pagination notes')?.column).toBe('needs_you')
       },
       { timeout: 10_000 },

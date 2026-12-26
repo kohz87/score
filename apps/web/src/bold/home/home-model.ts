@@ -1,7 +1,7 @@
 import type { AgentSummary, PassedWork, TaskSummary } from '@score/contract'
 import type { Reach } from '../../routes/chat/composer-types.ts'
 import { agentDisplayName, canTalkTo } from '../bold-agents.ts'
-import { blockedTask, taskStateLabel } from '../room/task-queries.ts'
+import { needsPerson, taskStateLabel } from '../room/task-queries.ts'
 
 /** The agent whose name stands in front of the words, by its id or its name; null when nobody of that name can be spoken to. */
 export function namedFirst(text: string, agents: readonly AgentSummary[]): AgentSummary | null {
@@ -52,18 +52,16 @@ export function reachFrom(
 
 export type WorkLook = { mark: 'busy' | 'done' | 'stopped' | 'waiting'; word: string }
 
-/**
- * It waits for the person to start it: they never did, or put it back. One that waits for another task says that itself. What the
- * main agent gave out has no other way to stand there, since else it starts by itself.
- */
+/** It waits for the person to start it: it asks for that, or they put it back. One that waits for another task says that itself. */
 export const startsByPerson = (task: TaskSummary): boolean =>
-  task.hermesStatus === 'todo' &&
-  (task.start ? !task.start.wanted : task.badge?.kind !== 'starts_after')
+  task.need?.kind === 'start' ||
+  (task.hermesStatus === 'todo' &&
+    (task.start ? !task.start.wanted : task.badge?.kind !== 'starts_after'))
 
 /** What a card says about the work it stands for, in the words of the Tasks page. */
 export function workLook(task: TaskSummary): WorkLook {
   const word = taskStateLabel(task)
-  if (blockedTask(task)) return { mark: 'stopped', word }
+  if (needsPerson(task) || task.badge?.kind === 'stopped') return { mark: 'stopped', word }
   if (task.column === 'done' || task.column === 'in_review') return { mark: 'done', word }
   if (task.column === 'planned') return { mark: 'waiting', word }
   return { mark: 'busy', word }

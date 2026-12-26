@@ -39,6 +39,8 @@ export interface WorkTerms {
   /** null: no cap. */
   spendCapUsd: number | null
   model?: PinnedModel
+  /** Of a task that is tried again: the job its work goes on in (`jobToGoOnIn`). Left out: it gets one of its own. */
+  goesOnIn?: string | null
 }
 
 export type DropReason = { by: 'person' } | { by: 'score'; reason: string }

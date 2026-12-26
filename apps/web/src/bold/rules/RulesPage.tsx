@@ -7,6 +7,8 @@ import { useLooking } from '../home/looking-queries.ts'
 import { BriefCard } from './BriefCard.tsx'
 import { LookAroundCard } from './LookAroundCard.tsx'
 import { MainAgentRules } from './MainAgentRules.tsx'
+import { StartAnyway } from './StartAnyway.tsx'
+import { TaskCheckCard } from './TaskCheckCard.tsx'
 import { useMainRules } from './rules-queries.ts'
 import './looking-cards.css'
 
@@ -35,6 +37,14 @@ export function RulesPage({ agents }: { agents: AgentSummary[] }) {
           name={name ?? main.agentId}
           rules={main.rules}
           onChanged={again}
+          afterOutside={
+            <StartAnyway
+              {...{ agents, name: name ?? main.agentId }}
+              giver={main.agentId}
+              choices={main.startAnyway}
+              onChanged={again}
+            />
+          }
         />
       )}
       {main && looks.status === 'error' && !looks.data && (
@@ -56,6 +66,7 @@ export function RulesPage({ agents }: { agents: AgentSummary[] }) {
           ? { heading: 'When the other agents ask you first', headingId: 'rules-of-the-team' }
           : { heading: 'Rules' })}
       />
+      <TaskCheckCard />
     </>
   )
 }

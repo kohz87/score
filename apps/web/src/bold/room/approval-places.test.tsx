@@ -1,4 +1,4 @@
-import type { Approval } from '@score/contract'
+import { OUTSIDE_READ, type Approval } from '@score/contract'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -128,4 +128,24 @@ test('“Allow all” shows the names of every call, what goes out and whose wor
   await waitFor(() =>
     expect(sent()).toEqual(Array.from({ length: 3 }, () => ({ choice: 'once', ticked: [1] }))),
   )
+})
+
+test('that words from outside had reached the work stands beside the names, on the card and in “Allow all”', async () => {
+  const marked = (n: number) => {
+    const plain = mailRequest(n)
+    return { ...plain, description: `${plain.description}\n${OUTSIDE_READ}` }
+  }
+  const sent = answering([marked(1), mailRequest(2), marked(3)])
+  renderChat(null, [])
+  await waitFor(() => expect(card()).not.toBeNull())
+  expect(namesIn(card())).toEqual(NAMES(1))
+  expect(card().textContent).toContain(OUTSIDE_READ)
+  // What the card says in its own way isn't said again because of it.
+  expect(card().textContent).not.toContain('asks first')
+  press('Allow all 3…')
+  const list = within(card()).getByRole('list', { name: 'What you would allow' })
+  const items = [...list.querySelectorAll('li')]
+  expect(items.map((item) => item.textContent!.includes(OUTSIDE_READ))).toEqual([true, false, true])
+  expect(items.map(namesIn)).toEqual([NAMES(1), NAMES(2), NAMES(3)])
+  expect(sent()).toEqual([])
 })

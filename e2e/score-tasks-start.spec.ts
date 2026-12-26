@@ -170,7 +170,11 @@ test('a time that passed long ago asks in Needs you, and starts there', async ({
   await page.goto('/b/tasks')
   await expect(cardOf(page, title)).toContainText(/It was due .+Start now\?/)
   await page.screenshot({ path: info.outputPath('late-board-1440.png') })
-  await cardOf(page, title).getByRole('button', { name: 'Review and decide' }).click()
+  // The card's button opens the whole text first; nothing starts before it can be read (RT.U5-6).
+  await cardOf(page, title)
+    .getByRole('button', { name: `Start now: ${title}` })
+    .click()
+  expect((await read(page, id)).runIds).toHaveLength(0)
   const asks = details(page).locator('.bold-tb-needs-block')
   await asks.getByRole('button', { name: 'Start now' }).click()
   await expect.poll(async () => (await read(page, id)).runIds.length).toBe(1)

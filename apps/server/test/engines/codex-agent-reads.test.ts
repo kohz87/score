@@ -30,7 +30,8 @@ const PATHS: Record<string, [status: number, code?: string]> = {
   '/runs-on': [404, 'not_found'],
   '/files/SOUL.md': [409, 'unsupported'],
   '/files/AGENTS.md': [409, 'unsupported'],
-  '/routines': [409, 'unsupported'],
+  // Score's own list since RT.R5-6; the server of this test had no part for it before.
+  '/routines': [200],
   '/model-settings': [409, 'unsupported'],
   '/skills': [409, 'unsupported'],
   '/channels': [409, 'unsupported'],
