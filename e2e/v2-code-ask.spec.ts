@@ -167,15 +167,15 @@ for (const [width, height] of [
       await expect(card(page)).toContainText(exactly(turned))
       await expect(card(page)).not.toContainText('\u202e')
       const yes = card(page).getByRole('button', { name: 'Push 61 commits' })
-      // The other cards come in after it and move it.
-      if (place !== PAGE)
-        await expect(async () => {
-          await yes.scrollIntoViewIfNeeded()
-          await expect(yes).toBeInViewport({ ratio: 1, timeout: 500 })
-        }).toPass()
       // The buttons are under everything that is read, never pushed out or over it.
       for (const one of [card(page).getByRole('button', { name: 'Refuse' }), yes]) {
-        await expect(one).toBeInViewport({ ratio: 1 })
+        if (place === PAGE) await expect(one).toBeInViewport({ ratio: 1 })
+        // Under the bell the other cards come in above it, at any moment, and move what nobody has scrolled to.
+        else
+          await expect(async () => {
+            await one.scrollIntoViewIfNeeded()
+            await expect(one).toBeInViewport({ ratio: 1, timeout: 500 })
+          }).toPass()
         expect(await isOnTop(one)).toBe(true)
       }
       const [body, foot] = await Promise.all(

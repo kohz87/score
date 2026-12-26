@@ -1,12 +1,12 @@
 import type { AgentSummary, Job, Message } from '@score/contract'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
-import { questionsQuery, roomQuestions } from '../../data/question-queries.ts'
+import { questionInRoom, questionsQuery, roomQuestions } from '../../data/question-queries.ts'
 import { useApprovals } from '../../routes/chat/approval-answers.ts'
 import { NeedsSlot, NeedsSlotsProvider, slotIds, useNeedsSlotsOuter } from './needs-slots.tsx'
 import { PinsProvider, usePinRegistry } from './PinCards.tsx'
 import { useQuestionAnnouncement } from './QuestionCard.tsx'
-import { approvalNeedsYou } from './room-model.ts'
+import { approvalInRoom, approvalNeedsYou } from './room-model.ts'
 import { RoomApprovals } from './ApprovalRequests.tsx'
 import { RoomExchanges } from './ExchangeRequests.tsx'
 import { NeedsFocusTracker } from './NeedsFocusTracker.tsx'
@@ -133,8 +133,11 @@ function RoomRequestsInner({
     lastVisible.current = visible
   }, [pins.cards])
 
-  // Everything whose change adds a line to the chat or takes a card out of it.
-  const drawnState = [...approvals, ...(questionsRead.data ?? [])]
+  // Everything whose change adds a line to the chat or takes a card out of it. What another chat asks draws nothing here.
+  const drawnState = [
+    ...approvals.filter((approval) => approvalInRoom(approval, roomId)),
+    ...(questionsRead.data ?? []).filter((item) => questionInRoom(item, roomId, teamRoom)),
+  ]
     .map((item) => `${item.id} ${item.status} ${item.delivery}`)
     .join()
 

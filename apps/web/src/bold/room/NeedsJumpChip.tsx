@@ -1,6 +1,6 @@
 import { useLayoutEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { FOLLOW_SLACK } from './follow-end.ts'
+import { keepsEnd } from './follow-end.ts'
 import { goToCard } from './needs-jump-dom.ts'
 import { slotIds, useNeedsSlotsOuter } from './needs-slots.tsx'
 import { useNeedsJump } from './use-needs-jump.ts'
@@ -21,8 +21,7 @@ export function NeedsJumpChip({ cardKeys }: { cardKeys: string[] }) {
     // Looked up, not taken from above: what a render derived is not ours to write to.
     const element = document.getElementById('bold-room-stream')
     if (!element || !pending) return
-    if (element.scrollHeight - element.scrollTop - element.clientHeight < FOLLOW_SLACK)
-      element.scrollTop = element.scrollHeight
+    if (keepsEnd(element)) element.scrollTop = element.scrollHeight
   }, [pending])
   if (!pending) return null
   const go = () => jump && void goToCard(jump.key)

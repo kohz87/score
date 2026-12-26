@@ -1,5 +1,5 @@
 import { Component } from 'react'
-import { FOLLOW_SLACK } from './follow-end.ts'
+import { keepsEnd } from './follow-end.ts'
 
 type Mark = { find: () => Element | null; top: number }
 type Held = { atEnd: true } | { atEnd: false; marks: Mark[] }
@@ -38,8 +38,7 @@ export class ScrollHold extends Component<{ of: string }> {
   override getSnapshotBeforeUpdate(before: { of: string }): Held | null {
     const scroller = document.getElementById('bold-room-stream')
     if (!scroller || before.of === this.props.of) return null
-    if (scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight < FOLLOW_SLACK)
-      return { atEnd: true }
+    if (keepsEnd(scroller)) return { atEnd: true }
     return { atEnd: false, marks: marksIn(scroller) }
   }
 

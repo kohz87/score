@@ -1,5 +1,8 @@
 import { flushSync } from 'react-dom'
 
+/** Told to the stream when a press folded or opened something in it (follow-end.ts). */
+export const PRESSED = 'score:pressed'
+
 /**
  * For the two frames of a change the browser doesn't move the scroller by itself: it would hold on to something below
  * what changes.
@@ -26,6 +29,7 @@ function scrollerOf(element: HTMLElement): HTMLElement | null {
  * stands. Who is still at the end stays followed; who isn't any more is left alone (follow-end.ts).
  */
 export function askPlace(inside: HTMLElement, scroller = scrollerOf(inside)) {
+  scroller?.dispatchEvent(new Event(PRESSED))
   scroller?.dispatchEvent(new Event('scroll'))
 }
 
