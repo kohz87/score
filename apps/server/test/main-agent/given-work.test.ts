@@ -143,7 +143,7 @@ test('6d: `tasks.ask_start` shows the card again and starts nothing; the personâ
     need: { kind: 'start' },
     hermesStatus: 'todo',
   })
-  w.act(id, 'start')
+  w.pressRead(id)
   await w.wake()
   expect(w.status(id)).toBe('running')
   expect(await use(askTool!, next, { taskId: id })).toBe('conflict')

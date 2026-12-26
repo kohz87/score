@@ -85,7 +85,8 @@ class Making internal constructor(private val outbox: Outbox, private val now: (
             is Told.Refused -> when (told.code) {
                 in PASSING -> told
                 // Score looked for the key and found nothing, so it doesn't have it.
-                "too_late" -> null.also { outbox.changeTask(task.key, ::late) }
+                // Its clock counts from the person's next yes on. Without that yes nothing starts, whichever of the two is wrong.
+                "too_late" -> null.also { outbox.changeTask(task.key) { late(it).copy(scoreIsAhead = maxOf(0, (ask.answeredAt ?: now()) - now())) } }
                 else -> null.also { outbox.changeTask(task.key) { it.copy(refused = told.message, mayHaveArrived = told.code == "key_used") } }
             }
             is Told.Trouble -> told.also { if (!ask.mayHaveArrived && !first.mayHaveArrived) outbox.changeTask(task.key) { it.copy(mayHaveArrived = false) } }

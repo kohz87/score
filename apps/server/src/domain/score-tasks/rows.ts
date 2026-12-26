@@ -18,6 +18,7 @@ import { parseSteps } from '../steps.ts'
 import { projectedTasks, projectTask, taskSummary, taskWithApproval } from '../tasks.ts'
 import { gaveOut } from './given-work.ts'
 import { badgeOfRow, columnOfRow, needOf } from './needs.ts'
+import { READ_FIRST, readFirst } from './read-first.ts'
 import { TASK_STATES } from './states.ts'
 
 // Reading the tasks Score keeps, and `project`, which puts a row's picture into `task_projections`.
@@ -287,6 +288,7 @@ function detailOf(sqlite: DatabaseSync, row: TaskRow, now: string): TaskDetail {
       ? { start: startOf(row, open) }
       : {}),
     ...(row.began === null ? {} : { began: row.began }),
+    ...(readFirst(sqlite, row.id) ? { readFirst: true } : {}),
     body: row.body,
     createdBy: row.created_by,
     steps,
@@ -337,13 +339,14 @@ export function listTasks(
     .map(taskSummary)
 }
 
-/** Their pictures were stored by an older Score: they don't say how the task starts (decision 229), or why it needs the person. */
+/** Their pictures were stored by an older Score: they don't say how the task starts (decision 229), why it needs the person, or that it is read first. */
 export const oldPictures = (sqlite: DatabaseSync): string[] =>
   sqlite
     .prepare(
       `SELECT t.id FROM score_tasks t JOIN task_projections p ON p.id = t.id
        WHERE (t.status IN ('todo', 'ready', 'scheduled', 'blocked') AND json_extract(p.detail, '$.start') IS NULL)
          OR ((t.status IN ('review', 'blocked') OR t.asks_start IS NOT NULL) AND json_type(p.detail, '$.need') IS NULL)
+         OR (t.status != 'archived' AND ${READ_FIRST} AND json_extract(p.detail, '$.readFirst') IS NULL)
        ORDER BY t.n`,
     )
     .all()

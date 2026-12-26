@@ -37,7 +37,12 @@ function otherwise(part: MessagePart): string | null {
   }
 }
 
-export function messageView(message: Message, shown: Pick<ShownElsewhere, 'filesIn'>): AppMessage {
+/** `beside`: with the result of a task, how many files of its work aren't in this message (`filesBeside`). */
+export function messageView(
+  message: Message,
+  shown: Pick<ShownElsewhere, 'filesIn'>,
+  beside = 0,
+): AppMessage {
   const parts: AppPart[] = []
   const steps = message.parts.filter(({ kind }) => kind === 'tool' || kind === 'thinking')
   const names = steps.flatMap((step) => (step.kind === 'tool' ? [step.tool] : []))
@@ -63,7 +68,8 @@ export function messageView(message: Message, shown: Pick<ShownElsewhere, 'files
   const told = message.parts.find((part) => part.kind === 'text' && part.toTelegram)
   if (told?.kind === 'text')
     parts.push({ kind: 'other', text: `${TO_TELEGRAM[told.toTelegram!]}.` })
-  const { files, inScore } = filesOf(message, shown)
+  const { files, inScore: ofMessage } = filesOf(message, shown)
+  const inScore = Math.max(ofMessage, beside)
   for (const [n, { name, from }] of files.entries()) {
     const own = message.parts.find((part) => 'mediaId' in from && 'mediaId' in part && part.mediaId === from.mediaId) // prettier-ignore
     parts.push({

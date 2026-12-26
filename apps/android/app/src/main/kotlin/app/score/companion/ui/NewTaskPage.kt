@@ -54,7 +54,9 @@ fun NewTaskPage(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) 
             else -> (chosen as Chosen.Good).begins.words(now, zone) { id -> inside.tasks?.find { it.id == id }?.key ?: "another task" }
         }
         if (under != null) Quiet(under, Modifier.padding(start = 4.dp, top = 8.dp))
-        SwitchRow("I want to check the result", "It counts as done when you say so", box.form.check ?: inside.check, true) { box.form = box.form.copy(check = it) }
+        val check = box.form.check ?: inside.check
+        val checkWords = if (check == null) "Score’s settings weren’t read yet. They decide, unless you choose here" else "It counts as done when you say so"
+        SwitchRow("I want to check the result", checkWords, check == true, true) { box.form = box.form.copy(check = it) }
         val isReady = box.title.text.isNotBlank() && box.title.text.length <= LONGEST_TITLE && under?.startsWith("Choose") != true && chosen is Chosen.Good
         Button("Create task", {
             dictation?.stop()

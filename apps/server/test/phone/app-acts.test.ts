@@ -130,7 +130,7 @@ test('what is signed can’t be started by another way: not by a press, an edit,
   const left = await read(id)
   expect(left.need).toBeNull()
   expect(actions(left)).toEqual(['complete', 'archive'])
-  expect(left.onlyInScore).toMatch(/words from outside/)
+  expect(left.onlyInScore).toMatch(/Nobody has started this task yet/)
   expect((await act(left, 'start')).json.error.code).toBe('only_in_score')
   expect((await edit(left, { when: { kind: 'now' } })).json.error.code).toBe('only_in_score')
 }, 60_000)

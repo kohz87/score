@@ -55,6 +55,7 @@ class MadeUpTasks(var random: Random?, private val now: () -> Long) : Road {
     }
 
     private fun does(ask: Ask): Attempt {
+        ask.answeredAt = now()
         if (ask.method == "GET") return Attempt.Answer(200, true, """{"items":[${made.joinToString(",", transform = ::card)}]}""")
         val body = Json.parseToJsonElement(ask.json!!).jsonObject
         fun text(name: String, of: JsonObject = body) = (of[name] as? JsonPrimitive)?.contentOrNull

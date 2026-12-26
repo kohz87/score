@@ -74,7 +74,11 @@ export async function newTask(
   let startFailed = false
   if ((start === 'now' || when?.kind === 'now') && created.column === 'planned') {
     try {
-      const start = TaskActionRequestSchema.parse({ taskId: created.id, action: 'start' })
+      const start = TaskActionRequestSchema.parse({
+        ...{ taskId: created.id, action: 'start' },
+        // The person has just written it, and named what it goes on after.
+        seen: created.updatedAt,
+      })
       await (still.length ? port.taskAction(start, undefined, ...still) : port.taskAction(start))
       created = await port.getTask(created.id)
     } catch {

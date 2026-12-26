@@ -74,6 +74,20 @@ const STOPS: TaskMove[] = [
  * (RT.U1-40). Hermes' tasks keep what Hermes' board takes. What waits on an approval is decided in its details.
  */
 export function taskMoves(task: TaskSummary): TaskMove[] {
+  return task.readFirst ? movesOf(task).flatMap(belowItsText) : movesOf(task)
+}
+/** Nobody has read this one, and it never began: it starts below its whole text, and by no other move (`score-tasks/read-first.ts`). */
+const NEVER_UNREAD: ReadonlySet<TaskMove['action']> = new Set(['restart', 'request_changes', 'answer']) // prettier-ignore
+const STARTS: ReadonlySet<TaskMove['action']> = new Set(['start', 'start_now', 'unblock'])
+const belowItsText = (move: TaskMove): TaskMove[] =>
+  NEVER_UNREAD.has(move.action) ? [] : [STARTS.has(move.action) ? { ...move, asks: 'text' } : move]
+const unreadWords = (task: TaskSummary, button: TaskButton) =>
+  task.readFirst === true && NEVER_UNREAD.has(button as TaskMove['action'])
+/** What its need offers, for this task. */
+export const needButtons = (task: TaskSummary): readonly TaskButton[] =>
+  task.need ? NEED_BUTTONS[task.need.kind].filter((button) => !unreadWords(task, button)) : []
+
+function movesOf(task: TaskSummary): TaskMove[] {
   const own = task.by === 'score'
   if (own && task.need && boardColumn(task) === 'needs_you') return needMoves(task)
   switch (boardColumn(task)) {
@@ -87,6 +101,8 @@ export function taskMoves(task: TaskSummary): TaskMove[] {
       return own ? [DONE, CHANGES, PUT_BACK] : [COMPLETE, BLOCK]
     case 'needs_you':
       if (task.hermesStatus !== 'blocked') return []
+      // No text stands beside it here: back in To do it has its Start.
+      if (task.readFirst) return [PUT_BACK, COMPLETE]
       return own ? [UNBLOCK, PUT_BACK, COMPLETE] : [UNBLOCK]
     case 'done':
       return own ? [REOPEN, RESTART] : []
@@ -108,6 +124,8 @@ function needMoves(task: TaskSummary): TaskMove[] {
 export const inNeedsBlock = (task: TaskSummary, move: TaskMove): boolean =>
   // Its button stands under "When it starts".
   move.action === 'start_now' ||
+  // Below its text.
+  move.asks === 'text' ||
   (task.need
     ? NEED_BUTTONS[task.need.kind].includes(move.action as TaskButton)
     : move.action === 'unblock' ||
@@ -116,7 +134,9 @@ export const inNeedsBlock = (task: TaskSummary, move: TaskMove): boolean =>
 /** The buttons of a card in Needs you: the two that its need names first. One that needs words opens the details. */
 export const cardButtons = (task: TaskSummary): readonly TaskButton[] =>
   task.need && placeOf(task) === 'needs_you'
-    ? NEED_BUTTONS[task.need.kind].filter((button) => button !== 'give').slice(0, 2)
+    ? needButtons(task)
+        .filter((button) => button !== 'give')
+        .slice(0, 2)
     : []
 export const buttonMove = (task: TaskSummary, button: TaskButton): TaskMove | undefined =>
   button === 'request_changes'

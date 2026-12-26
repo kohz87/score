@@ -49,7 +49,9 @@ class MakingTest {
     @Test
     fun `in whatever order things break, a task is made once and started once, never late and never after it was taken back`() = forAll(1_500) { random ->
         val folder = temporary.newFolder()
-        val score = MadeUpTasks(random) { now }
+        // Score's clock may be before the phone's by days.
+        val ahead = if (random.nextInt(3) == 0) random.nextLong(80 * hour) else 0
+        val score = MadeUpTasks(random) { now + ahead }
         val api = apiOf(score)
         var outbox = opened(folder)
         val written = mutableMapOf<String, NewTask>()
@@ -82,9 +84,10 @@ class MakingTest {
             }
             for (one in score.made) {
                 val (last, begins) = yes.getValue(one.key)
+                val madeAt = one.madeAt - ahead
                 assertFalse("made after it was taken back", one.key in takenBack)
-                if (begins.kind != When.MYSELF && one.madeAt >= last) {
-                    assertTrue("made late", one.madeAt < (begins.at?.let { Instant.parse(it).toEpochMilli() } ?: (last + 12 * hour)))
+                if (begins.kind != When.MYSELF && madeAt >= last) {
+                    assertTrue("made late", madeAt < (begins.at?.let { Instant.parse(it).toEpochMilli() } ?: (last + 12 * hour)))
                 }
                 assertTrue("started twice", one.starts.size <= 1)
             }
@@ -170,6 +173,36 @@ class MakingTest {
         later.making.send(apiOf(score)) { _, _ -> }
         assertEquals(listOf("mine", "soon"), score.made.map { it.title })
         assertTrue(opened(folder).tasks.value.isEmpty())
+    }
+
+    @Test
+    fun `a phone whose clock is days behind asks once more, and then its yes counts by Score's clock`() = runBlocking {
+        val folder = temporary.newFolder()
+        val behind = 49 * hour
+        val score = MadeUpTasks(null) { now + behind }
+        val outbox = opened(folder)
+        val one = task("now")
+        outbox.addTask(one)
+        outbox.making.send(apiOf(score)) { _, _ -> }
+        assertTrue(outbox.tasks.value.single().isLate)
+        assertTrue(score.made.isEmpty())
+        // Kept over a new start, and nothing goes without the yes.
+        val later = opened(folder)
+        later.making.send(apiOf(score)) { _, _ -> }
+        assertTrue(score.made.isEmpty())
+        later.making.yes(one.key)
+        // The yes counts as long as any other, and no longer.
+        assertEquals(Instant.ofEpochMilli(now + behind + 12 * hour).toString(), later.tasks.value.single().toRequest().notAfter)
+        later.making.send(apiOf(score)) { _, _ -> }
+        assertEquals(listOf("now"), score.made.map { it.title })
+    }
+
+    @Test
+    fun `whether the result is looked at is sent only when somebody chose it or this phone knew`() {
+        fun sent(check: Boolean?) = ScoreApi(Door(emptyList(), null, { error("") })).making(task("a").copy(check = check)).json!!
+        assertFalse("check" in sent(null))
+        assertTrue("\"check\":false" in sent(false))
+        assertTrue("\"check\":true" in sent(true))
     }
 
     @Test

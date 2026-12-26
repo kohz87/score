@@ -12,18 +12,17 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isScoreTask } from '../../domain/ownership.ts'
 import { TURNS_OF } from '../../domain/score-tasks/belongs.ts'
+import { readFirst } from '../../domain/score-tasks/read-first.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { isHermesRuntime } from '../../engines/engine-of.ts'
-import type { AppApiDeps } from './context.ts'
 
 // What the person can do with a task from the phone, as on the web's board (`bold-tasks-model.ts`), and what its work took. The same
 // list says what is drawn and what is let in (`task-acts.ts`).
 
-type Openings = Pick<AppApiDeps, 'openingFor'>
 export const ON_THE_WEB = {
   hermes: 'Hermes keeps this task. Change it in Score on the web.',
-  outside:
-    'An agent made this task, and it may hold words from outside. Start it in Score on the web.',
+  unread:
+    'Nobody has started this task yet, and not all that its agent gets is from you. Read it and start it in Score on the web.',
 } as const
 
 const move = (action: AppMove['action'], label: string, asks: AppMove['asks'] = null): AppMove => ({
@@ -38,17 +37,12 @@ const ASKS: Partial<Record<AppMove['action'], AppMove['asks']>> = {
   ...{ start: 'finger', answer: 'words', request_changes: 'words', give: 'agent' },
 }
 
-/**
- * An agent made it, nobody has ever started it, and words from outside are in what its agent would get. Such work is read and signed
- * (`start-tasks.ts`); once it was left there is no card to sign any more, and the way around it is shut here.
- */
-function unread(sqlite: DatabaseSync, task: TaskDetail, { openingFor }: Openings): boolean {
-  const row = readTaskRow(sqlite, task.id)
-  if (!row || row.tries > 0 || row.created_by === 'you') return false
-  return openingFor(sqlite, task.id).opening?.some(({ outside }) => outside) ?? false
-}
+/** These start it. Of a task that has to be read first only the signed Start is offered (`score-tasks/read-first.ts`). */
+const STARTS: ReadonlySet<string> = new Set(['start', 'start_now', 'unblock', 'give', 'answer', 'request_changes', 'restart']) // prettier-ignore
+export const mayPress = (unread: boolean, { action, asks }: Pick<AppMove, 'action' | 'asks'>) =>
+  !unread || asks === 'finger' || !STARTS.has(action)
 
-function movesNow(task: TaskDetail, shut: boolean): AppMove[] {
+function movesNow(task: TaskDetail): AppMove[] {
   const { need, hermesStatus: status } = task
   if (need)
     return NEED_BUTTONS[need.kind].map((action) =>
@@ -64,13 +58,13 @@ function movesNow(task: TaskDetail, shut: boolean): AppMove[] {
       const start = waits ? move('start_now', 'Start now') : move('start', 'Start')
       // One that goes by itself in a moment has nothing to press.
       const goes = !waits && task.start?.wanted === true
-      return [...(shut || goes ? [] : [start]), DONE]
+      return [...(goes ? [] : [start]), DONE]
     }
     case 'working':
       // Its question is with the agent that gave it: nothing runs that has to be stopped.
       return status === 'blocked' ? [move('leave', TASK_BUTTONS.leave), DONE] : [move('stop', 'Stop', 'sure')] // prettier-ignore
     case 'needs_you':
-      return status === 'blocked' ? [...(shut ? [] : [move('unblock', 'Unblock')]), move('reopen', 'Put back in To do'), DONE] : [] // prettier-ignore
+      return status === 'blocked' ? [move('unblock', 'Unblock'), move('reopen', 'Put back in To do'), DONE] : [] // prettier-ignore
     case 'done':
       return [
         ...(task.assignee === null ? [] : [CHANGE]),
@@ -86,17 +80,18 @@ function movesNow(task: TaskDetail, shut: boolean): AppMove[] {
 export function possible(
   sqlite: DatabaseSync,
   task: TaskDetail,
-  deps: Openings,
 ): Required<Pick<AppTaskDetail, 'moves' | 'edits' | 'onlyInScore'>> {
   if (!isScoreTask(task.id)) return { moves: [], edits: [], onlyInScore: ON_THE_WEB.hermes }
-  const shut = unread(sqlite, task, deps)
+  const unread = readFirst(sqlite, task.id)
   const asksStart = task.need?.kind === 'start' || task.need?.kind === 'late'
   const status = task.hermesStatus
   const waits = ['todo', 'ready', 'scheduled', 'blocked'].includes(status)
-  const free = !asksStart && !shut
-  const moves = movesNow(task, shut).filter(
-    // Nobody does it yet: choose who first.
-    ({ action }) => task.assignee !== null || !['start', 'start_now', 'unblock'].includes(action),
+  const free = !asksStart && !unread
+  const moves = movesNow(task).filter(
+    (one) =>
+      mayPress(unread, one) &&
+      // Nobody does it yet: choose who first.
+      (task.assignee !== null || !['start', 'start_now', 'unblock'].includes(one.action)),
   )
   return {
     moves: status === 'running' ? moves : [...moves, ARCHIVE],
@@ -105,7 +100,7 @@ export function possible(
       ...(waits && free ? (['when'] as const) : []),
       ...(status === 'done' ? [] : (['check'] as const)),
     ],
-    onlyInScore: shut && !asksStart ? ON_THE_WEB.outside : null,
+    onlyInScore: unread && !asksStart ? ON_THE_WEB.unread : null,
   }
 }
 

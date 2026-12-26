@@ -160,6 +160,11 @@ export const TASK_NEED_FIELDS = {
   resultNew: z.boolean().optional(),
   /** The person wants to look at the result before it counts as done. */
   check: z.boolean().optional(),
+  /**
+   * It has never begun, and an agent made it or words from outside are in it: it starts only below the whole text its agent gets,
+   * with the version that was read (`seen`), also after it was left or marked done.
+   */
+  readFirst: z.boolean().optional(),
   /** Its own turns are over and it waits for work it gave out: that work, and what holds each of it. */
   gaveOut: z.array(TaskGaveOutSchema).optional(),
 }

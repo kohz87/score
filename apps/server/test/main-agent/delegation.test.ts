@@ -173,7 +173,7 @@ test('6f: two agents that give each other work are stopped by the depth of the c
     turn = w.dispatch()[0]!
   }
   expect(getTask(w.db.sqlite, last!.id, w.tick())!.need?.why).toContain('many times')
-  w.act(last!.id, 'start')
+  w.pressRead(last!.id)
   expect(w.task(last!.id)).toMatchObject({ depth: 0, root: null, wanted: true })
 })
 

@@ -171,6 +171,72 @@ class ActingTest : MadeUpLive() {
     }
 
     @Test
+    fun `a comment whose answer the app didn't live to hear is said again with its key, and once Score answered nothing of it is left`() = test {
+        board += """{"id":"t","key":"T-1","title":"Mails","column":"needs_you","agentId":"lead","chatId":null,"note":null,"changedAt":"$at"}"""
+        val model = begin()
+        isLosing = true
+        model.writing.boxes.reply(boxOf("t", "comment")).setTextAndPlaceCursorAtEnd("Only this year")
+        model.acting!!.press(opens(model), "comment", "Only this year")
+        advanceTimeBy(20_000)
+        val first = posts.map { it.second }.distinct().single()
+        // Ended in the middle, without leaving the screen; and the comment had arrived, so its task changed.
+        changedAt = "2026-12-25T18:41:00Z"
+        isLosing = false
+        phone = MadeUpPhone()
+        val again = begin()
+        val box = again.writing.boxes.reply(boxOf("t", "comment"))
+        assertEquals("Only this year", box.text.toString())
+        posts.clear()
+        again.acting!!.press(opens(again), "comment", "Only this year")
+        runCurrent()
+        assertEquals(listOf(first), posts.map { it.second })
+        assertTrue(phone.outbox.comments.isEmpty())
+        // The same words said anew are another comment.
+        again.acting!!.press(again.there(), "comment", "Only this year")
+        runCurrent()
+        assertEquals(2, posts.map { it.second }.distinct().size)
+    }
+
+    @Test
+    fun `words that the person took out again are not kept for the next start, and unlinking takes all of them`() = test {
+        board += """{"id":"t","key":"T-1","title":"Mails","column":"needs_you","agentId":"lead","chatId":null,"note":null,"changedAt":"$at"}"""
+        val model = begin()
+        val task = opens(model)
+        isLosing = true
+        val box = model.writing.boxes.reply(boxOf("t", "comment"))
+        box.setTextAndPlaceCursorAtEnd("Never mind")
+        model.acting!!.press(task, "comment", "Never mind")
+        advanceTimeBy(20_000)
+        model.writing.boxes.keep()
+        assertEquals(listOf("Never mind"), phone.outbox.comments.map { it.text })
+        box.setTextAndPlaceCursorAtEnd("")
+        model.writing.boxes.keep()
+        assertTrue(phone.outbox.comments.isEmpty())
+        box.setTextAndPlaceCursorAtEnd("Never mind")
+        model.acting!!.press(task, "comment", "Never mind")
+        advanceTimeBy(20_000)
+        model.unlink()
+        advanceTimeBy(20_000)
+        assertTrue(phone.outbox.comments.isEmpty())
+    }
+
+    @Test
+    fun `a task that is written before the board was read leaves the look at its result to Score's settings`() = test {
+        isThere = false
+        val model = begin()
+        writes(model, "Compare plans", Begins.MYSELF)
+        assertNull(model.inside.value.kept.single().check)
+        isThere = true
+        advanceTimeBy(300_000)
+        assertTrue(posts.toString(), posts.isNotEmpty() && posts.none { "\"check\"" in it.second })
+        // What stood on the page counts from then on.
+        model.show(Shown(At.TASKS))
+        advanceTimeBy(5_000)
+        writes(model, "Look at the logs")
+        assertTrue(posts.last().second, "\"check\":true" in posts.last().second)
+    }
+
+    @Test
     fun `a Start is signed only for what was read to its end and stands in Score this moment`() = test {
         val model = begin()
         opens(model)

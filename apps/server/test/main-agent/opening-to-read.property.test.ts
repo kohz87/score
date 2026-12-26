@@ -30,6 +30,8 @@ test('what the person reads before Start is what the agent is told', async () =>
           for (const { note, outside } of before) {
             const { id } = w.create({ wanted: false })
             w.act(id, 'complete', `NOTE ${note}`)
+            // It was worked on: one that never began and holds such words has no second start.
+            w.db.sqlite.prepare('UPDATE score_tasks SET tries = 1 WHERE id = ?').run(id)
             if (outside) w.db.tx((tx) => markStrangers(tx, { kind: 'task', id }))
             parents.push(id)
           }

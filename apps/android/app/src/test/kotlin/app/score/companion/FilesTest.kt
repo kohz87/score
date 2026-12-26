@@ -27,9 +27,10 @@ import org.robolectric.annotation.Config
 @Config(application = android.app.Application::class)
 class FilesTest {
     private var asked = 0
+    private var last: Ask? = null
     private val bytes = painted(Bitmap.createBitmap(100, 100, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF336699.toInt()) }).first
     private val road = object : Road {
-        override suspend fun ask(ask: Ask): Attempt { asked += 1; return Attempt.Answer(200, false, "", bytes) }
+        override suspend fun ask(ask: Ask): Attempt { asked += 1; last = ask; return Attempt.Answer(200, false, "", bytes) }
         override fun close() = Unit
     }
     private fun files(room: Long) = Files(CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, room) { }
@@ -50,6 +51,12 @@ class FilesTest {
         // Gone from the screen, only as many stay as there is room for: the last ones.
         shown.forEach(files::release)
         assertEquals(shown.takeLast(5), shown.filter { files.shot(it) != null })
+    }
+
+    @Test
+    fun `a file of a task is asked for with the result it was read in`() {
+        files(room = 1L).load(FileAt("c", "m 1", 2, "p.png", "st_1"))
+        assertEquals("/app/v1/tasks/st_1/files/2" to "message=m%201", last?.run { path to query })
     }
 
     @Test

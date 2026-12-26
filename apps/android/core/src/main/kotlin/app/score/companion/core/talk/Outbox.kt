@@ -37,6 +37,7 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
     val cantRead: StateFlow<Boolean> = _cantRead.asStateFlow()
     val notes: List<Note> get() = kept.notes
     val answers: Map<String, String> get() = kept.answers
+    val comments: List<Comment> get() = kept.comments
 
     private val _tasks = MutableStateFlow<List<NewTask>>(emptyList())
     /** New tasks that Score doesn't have yet, the oldest first. */
@@ -113,6 +114,10 @@ class Outbox(private val file: SealedFile, private val vault: Vault, now: () -> 
 
     /** What stands on the page "New task". */
     suspend fun keepForm(form: () -> TaskForm?) = change { it.copy(form = form()?.takeUnless(TaskForm::isEmpty)) }
+
+    /** Before it is sent: when the app ends before the answer, the same words go with the same key again. */
+    suspend fun addComment(comment: Comment) = change { it.copy(comments = it.comments.filterNot { one -> one.box == comment.box && one.text == comment.text } + comment) }
+    suspend fun keepComments(isKept: (Comment) -> Boolean) = change { it.copy(comments = it.comments.filter(isKept)) }
 
     /** Null: too late, Score may have it. */
     suspend fun takeTask(key: String): NewTask? {

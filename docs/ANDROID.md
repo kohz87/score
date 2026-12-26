@@ -25,7 +25,7 @@ The home address that worked last comes first. When a connection ends, or the ap
 There are three doors, so that none waits for another: one asks, one hears the stream, one carries files. A phone in the pocket has one more that only hears, and a button of a notification makes one for itself. Score lets one phone have twelve.
 
 A request that got no answer is asked again over a new connection and at the next address, so it may reach Score twice. Settings, unlink, read marks and Stop may. A message carries the API's own key against doing it twice; a question
-takes one answer, and Score refuses a second. An approval has no key: Score takes one answer to it, and a lost one is looked up ("Saying yes"). New tasks and every press on a task carry a key too.
+takes one answer, and Score refuses a second. An approval has no key: Score takes one answer to it, and a lost one is looked up ("Saying yes"). New tasks and every press on a task carry a key too; the key of a comment lies in the sealed outbox with its words until Score has answered, so that it isn't written twice when the app ends in between.
 
 **Off the screen nothing runs but what the person chose** under "How this phone is told", and until they choose, nothing. Besides: what was pressed just before has ten seconds to arrive, a file the person is saving may finish, and linking that is cut off tells Score so.
 

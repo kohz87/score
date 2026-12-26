@@ -38,6 +38,10 @@ data class Note(val chatId: String, val topicId: String? = null, val text: Strin
     fun isFor(letter: Letter) = chatId == letter.chatId && topicId == letter.topicId
 }
 
+/** A comment on a task that was sent and not answered yet. Said again, all of it has to be the same, or it would be a second one. */
+@Serializable
+data class Comment(val box: String, val key: String, val seen: String, val text: String)
+
 /** All that the person wrote on this phone and that isn't in Score yet. */
 @Serializable
 data class Kept(
@@ -46,6 +50,7 @@ data class Kept(
     val answers: Map<String, String> = emptyMap(),
     /** New tasks, and the one that is being written. */
     val tasks: List<NewTask> = emptyList(), val form: TaskForm? = null,
+    val comments: List<Comment> = emptyList(),
 ) {
     val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files)).mapTo(HashSet(), Enclosed::id)
     fun toBytes(): ByteArray = json.encodeToString(serializer(), this).encodeToByteArray()

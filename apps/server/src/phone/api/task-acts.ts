@@ -12,6 +12,7 @@ import { isScoreTask } from '../../domain/ownership.ts'
 import { readTaskRow } from '../../domain/score-tasks/rows.ts'
 import { HttpError } from '../../errors.ts'
 import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
+import { dropSent } from '../store.ts'
 import { Sends } from './sends.ts'
 import { ON_THE_WEB, possible } from './task-moves.ts'
 import { assertAgent, readTask } from './tasks.ts'
@@ -29,7 +30,7 @@ export const taskActRoutes: Part = (app, deps) => {
   const Params = z.object({ taskId: z.string().min(1).max(256) })
 
   function assertPossible(sqlite: DatabaseSync, task: TaskDetail, action: AppTaskMove): void {
-    const { moves, onlyInScore } = possible(sqlite, task, deps)
+    const { moves, onlyInScore } = possible(sqlite, task)
     const found = moves.find((move) => move.action === action)
     if (found?.asks === 'finger') throw new HttpError(403, 'not_signed', SIGN)
     if (!found && onlyInScore) throw new HttpError(403, 'only_in_score', onlyInScore)
@@ -74,9 +75,15 @@ export const taskActRoutes: Part = (app, deps) => {
       if (strict && task.updatedAt !== seen) throw new HttpError(409, 'changed', CHANGED)
       assertPossible(sqlite, task, action)
     }
-    const sent = await press(request, { taskId, key, body }, look, (still) =>
-      deps.actOnTask({ taskId, action, ...(text === undefined ? {} : { text }) }, still),
-    )
+    const sent = await press(request, { taskId, key, body }, look, async (still) => {
+      try {
+        await deps.actOnTask({ taskId, action, ...(text === undefined ? {} : { text }) }, still)
+      } catch (error) {
+        // The Stop is written down and its engine didn't take it: the work may go on, and pressing again has to reach the engine.
+        if (action === 'stop') db.tx((sqlite) => dropSent(sqlite, phoneIn(request).id, key))
+        throw error
+      }
+    })
     return AppSentSchema.parse(sent)
   })
 
@@ -88,7 +95,7 @@ export const taskActRoutes: Part = (app, deps) => {
       const task = readTask(sqlite, taskId, clock())
       if (isScoreTask(taskId) && task.updatedAt !== seen)
         throw new HttpError(409, 'changed', CHANGED)
-      const { edits, onlyInScore } = possible(sqlite, task, deps)
+      const { edits, onlyInScore } = possible(sqlite, task)
       const wants = [
         ...(agentId === undefined ? [] : (['who'] as const)),
         ...(when === undefined ? [] : (['when'] as const)),

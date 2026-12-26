@@ -180,6 +180,10 @@ export function keepSent(
     .run(sent.phoneId, sent.key, sent.bodyHash, sent.made, now)
 }
 
+/** What it stands for wasn't done to its end, so the same press again does it. */
+export const dropSent = (sqlite: DatabaseSync, phoneId: string, key: string) =>
+  sqlite.prepare('DELETE FROM phone_sends WHERE phone_id = ? AND key = ?').run(phoneId, key)
+
 export const keepFile = (
   sqlite: DatabaseSync,
   { phoneId, mediaId, name }: { phoneId: string; mediaId: string; name: string },

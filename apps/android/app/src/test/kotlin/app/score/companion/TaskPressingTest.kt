@@ -2,13 +2,16 @@ package app.score.companion
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.unit.Density
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.TaskDetail
@@ -96,6 +100,20 @@ class TaskPressingTest {
         compose.onNodeWithContentDescription("Show all tasks").performClick()
         compose.onNodeWithText("Dark mode on phones").assertExists()
         compose.onNodeWithText("To do 2").assertExists()
+    }
+
+    @Test
+    fun `with the largest letters each column stands there whole, and any of them can be chosen`() {
+        inside = MadeUp.inside
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 2f)) { ScoreLook(true) { Places(inside, pressed, MadeUp.now, nav) } }
+        }
+        for (words in listOf("To do 2", "Doing 1", "Needs you 2", "Done 1")) {
+            val tab = compose.onNode(hasText(words) and hasClickAction()).fetchSemanticsNode()
+            assertEquals(words, tab.size.width.toFloat(), tab.boundsInRoot.width, 1f)
+        }
+        compose.onNodeWithText("Done 1").performClick()
+        compose.onNodeWithText("Done 1").assertIsSelected()
     }
 
     @Test

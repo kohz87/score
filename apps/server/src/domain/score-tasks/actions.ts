@@ -3,6 +3,7 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import type { TaskColumn } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import { taskStatus } from '../brief-queries.ts'
+import { assertRead } from './read-first.ts'
 import type { TaskMove } from './states.ts'
 import { getTask, readTaskRow } from './rows.ts'
 import { startNow } from './start.ts'
@@ -102,13 +103,18 @@ export function taskAction(
     answer: { taskId, action, hermesStatus: taskStatus(task) },
     drafts,
   })
+  const row = readTaskRow(sqlite, taskId)
+  // Pauses release with `unblock` (`http/task-holds.ts`): for a parked task that is the way back from the pause, which
+  // must not start what nobody started.
+  const parked = action === 'unblock' && row?.status === 'scheduled'
+  const move = action === 'comment' || action === 'opened' ? null : action === 'start_now' ? 'start' : MOVES[action] // prettier-ignore
+  // One that goes by itself already: Start changes nothing about it, unless its time has just come.
+  const goes = action === 'start' && row?.wanted && (row.start_at === null || row.start_at > now)
+  if (move && author === 'you' && !parked && !goes) assertRead(sqlite, taskId, { move, seen: req.seen }) // prettier-ignore
   if (action === 'comment') return answer(commentTask(sqlite, taskId, text ?? '', author, now))
   if (action === 'start_now') return answer(startNow(sqlite, taskId, now))
   if (action === 'opened') return answer(markTask(sqlite, taskId, { opened: true }, now))
   if (action === 'answer' && !text?.trim())
     throw new HttpError(400, 'bad_request', 'Write an answer first.')
-  // Pauses release with `unblock` (`http/task-holds.ts`): for a parked task that is the way back from the pause, which
-  // must not start what nobody started.
-  const parked = action === 'unblock' && readTaskRow(sqlite, taskId)?.status === 'scheduled'
   return answer(moveTask(sqlite, taskId, parked ? 'unpark' : MOVES[action], now, { text, author }))
 }

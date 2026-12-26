@@ -111,6 +111,9 @@ class TasksTest {
         assertEquals(1, begun().getValue(first.id))
         if (ended.column != "done") press(ended, "complete").good()
         val done = until(first.id) { it.column == "done" }
+        // Its result has no file, which is another answer than that it has another result.
+        assertEquals("not_found", refusal(api.taskFile(first.id, checkNotNull(done.result).id, 0)))
+        assertEquals("changed", refusal(api.taskFile(first.id, "another one", 0)))
         assertTrue(done.history.any { it.text == "Only this year" })
         press(done, "reopen").good()
         val again = until(first.id) { it.column == "todo" }
@@ -158,7 +161,10 @@ class TasksTest {
     fun `what came too late isn't made, and a new yes with the same key makes it once`() = runBlocking {
         val hours = 60 * 60 * 1_000L
         val late = written("Too late", When(), System.currentTimeMillis() - 12 * hours)
-        assertEquals("too_late", refusal(api.send(api.making(late))))
+        val ask = api.making(late)
+        assertEquals("too_late", refusal(api.send(ask)))
+        // A phone whose clock is wrong counts by this one.
+        assertEquals(System.currentTimeMillis().toDouble(), checkNotNull(ask.answeredAt).toDouble(), 60_000.0)
         val yes = late.copy(yesAt = System.currentTimeMillis())
         assertEquals(false, api.send(api.making(yes)).good().again)
         assertEquals(true, api.send(api.making(yes)).good().again)

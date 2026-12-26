@@ -125,8 +125,8 @@ data class Inside(
     val outcome: Outcome? = null,
     /** How far the card of its Start was read. */
     val starting: StartReview? = null,
-    /** Whether results are looked at before they count as done, unless a task says it. */
-    val check: Boolean = false,
+    /** Whether results are looked at before they count as done, unless a task says it; null: not read yet. */
+    val check: Boolean? = null,
     /** Tasks written on this phone that Score doesn't have, and what went wrong with one of them alone. */
     val kept: List<NewTask> = emptyList(),
     val keptHeld: Map<String, Told.Trouble> = emptyMap(),

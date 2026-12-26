@@ -86,3 +86,11 @@ export function createAgentWorkspaces(
     },
   }
 }
+
+/** Where the agent's own files are, as they were written down and as they really are; empty when Score can't tell. */
+export async function foldersOf(workspaces: AgentWorkspaces, agentId: string): Promise<string[]> {
+  const info = await workspaces.info(agentId)
+  if (!info.available) return []
+  const folders = [info.root, info.cwd, workspaces.alias(agentId)]
+  return folders.filter((one): one is string => one?.startsWith('/') === true)
+}

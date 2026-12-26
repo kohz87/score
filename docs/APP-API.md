@@ -94,7 +94,7 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /tasks/:taskId/change` | `{ text, seen }`: `seen` is the `changedAt` on the screen | 204; 409 when it moved on since |
 | `POST /tasks/:taskId/act` | `AppActRequestSchema` `{ key, action, seen, text? }` | `AppSentSchema` |
 | `POST /tasks/:taskId/edit` | `AppEditRequestSchema` `{ key, seen, agentId?, when?, check? }`: all of it at once or nothing | `AppSentSchema` |
-| `GET /tasks/:taskId/files/:n` | | the bytes of the file part with this `n` of its `result`, whichever chat it was done in |
+| `GET /tasks/:taskId/files/:n` | `?message=` the id of the `result` that was read | the bytes of the file part with this `n` of its `result`, whichever chat it was done in; 409 `changed` when it has another result by now |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
 | `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
@@ -120,11 +120,13 @@ phone's own time; `wanted: false`: the person starts it; `after`: the tasks it w
 each in the phone's own time ("Waits for T-7, which needs you."). `gift`: tasks with the same one were given out in one turn. An item `other` of `GET /waiting` about a task has its
 `taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered.
 
+The `result` of a task ends with "N files are only in Score." when its work made files that this message doesn't show.
+
 **What can be done with a task.** `moves` of `GET /tasks/:taskId` is the whole list, the first one first, each with the web's own label; anything else is refused. `asks` says what comes first:
 `words` (send them as `text`), `agent` (`give` is an edit with `agentId` and `when: { kind: "now" }`), `sure` (a question), `finger` (see "Starting work"; any other way is 403 `not_signed`), or null.
-`edits` says what can be changed: `who`, `when`, `check`. `onlyInScore`: a sentence why the rest is done on the web: a task that Hermes keeps, and one that an agent made with words from outside that nobody has read yet.
+`edits` says what can be changed: `who`, `when`, `check`. `onlyInScore`: a sentence why the rest is done on the web: a task that Hermes keeps, and one that nobody has started yet and of which not all is the person's own: an agent made it, or words from outside are in it or in a task before it. However such a one got where it stands (left, done, put back, blocked), nothing here starts it but the signed Start while it asks for one; `canChange` is false.
 `seen` is the `changedAt` on the screen: of a task that moved on since nothing is changed (409 `changed`). Two actions are possible at any time and look at no `seen`: `comment`, and `opened`, which says that the result was seen.
-A `stop` is for the try that ran at `seen`, for no later one. `tookSec` and `cost` are of the last try: `cost.usd` null means that nobody knows, `atLeast` that some of it is missing.
+A `stop` is for the try that ran at `seen`, for no later one; when its engine didn't take it, it is an error, and the same press sent again reaches the engine again. `tookSec` and `cost` are of the last try: `cost.usd` null means that nobody knows, `atLeast` that some of it is missing.
 
 **Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
@@ -134,7 +136,8 @@ the same again until it has an answer. `again: true` means that it had arrived b
 remembers a key for 180 days. `POST /tasks/:taskId/change` has no key: `seen` does the same.
 
 **Never late.** A new task with `notAfter` isn't made after that moment, and one whose time `at` has passed isn't either: 409 `too_late`. A task that had arrived before is found by its key all the same, so the phone may
-always send the same again and never has to judge by itself.
+always send the same again and never has to judge by itself; such a late one is only found, never started (`notStarted` when it waits). `notAfter` is measured by Score's clock, which each answer says in its `Date`: a phone
+whose own clock is behind counts from there after the person's next yes.
 
 ## Approving
 

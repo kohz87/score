@@ -98,8 +98,9 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
         ),
     ) { scoreJson.decodeFromString(it) }
 
-    /** A file of its result, whichever chat that was written in. */
-    suspend fun taskFile(taskId: String, n: Int): Told<ByteArray> = files.fetch(Ask("GET", "$ROOT/tasks/${segment(taskId)}/files/$n", wantsFile = true))
+    /** A file of its result, whichever chat that was written in. `messageId`: the result that was read; Score gives no file of a later one. */
+    suspend fun taskFile(taskId: String, messageId: String, n: Int): Told<ByteArray> =
+        files.fetch(Ask("GET", "$ROOT/tasks/${segment(taskId)}/files/$n", query = "message=${segment(messageId)}", wantsFile = true))
 
     suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
     fun uploading(name: String, type: String?, file: Outgoing) =

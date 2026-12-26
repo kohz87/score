@@ -102,7 +102,7 @@ function PlaceChoice({
       {starts && (
         <optgroup label="When it starts">
           <option value="when">{start.at ? 'Change time…' : 'Choose when…'}</option>
-          {start.at && <option value="off">Take the time off</option>}
+          {start.at && !task.readFirst && <option value="off">Take the time off</option>}
         </optgroup>
       )}
     </select>

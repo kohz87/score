@@ -5,7 +5,9 @@ import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.link.Signed
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
+import app.score.companion.core.talk.Comment
 import app.score.companion.core.talk.PASSING
+import app.score.companion.core.task.Going
 import app.score.companion.core.task.Press
 import app.score.companion.core.task.PressKeys
 import app.score.companion.core.task.TaskChange
@@ -16,7 +18,8 @@ import kotlinx.coroutines.launch
 
 /**
  * What the person does with a task that is there. It is for the task as it stood on the screen when they pressed: Score refuses it for one
- * that moved on. Nothing of it is kept for later, so that nothing starts or stops when nobody looks.
+ * that moved on. Nothing of it is kept for later, so that nothing starts or stops when nobody looks; only of a comment its key is, for one
+ * that was lost would else stand there twice.
  */
 class Acting(
     private val reading: Reading, private val live: Live, private val state: MutableStateFlow<Inside>, private val scope: CoroutineScope,
@@ -26,9 +29,16 @@ class Acting(
     private val opened = mutableSetOf<Pair<String, String>>()
 
     fun press(task: TaskDetail, action: String, text: String? = null) = once(task.id) {
-        val going = keys.of(Press(task.id, action, task.changedAt, text))
+        val press = Press(task.id, action, task.changedAt, text)
+        val comment = if (action == "comment" && text != null) boxOf(task.id, action) else null
+        val before = phone.outbox.comments.find { it.box == comment && it.text == text }
+        val going = if (before == null) keys.of(press) else Going(press.copy(seen = before.seen), before.key)
+        if (comment != null) troubleOf { phone.outbox.addComment(Comment(comment, going.key, going.press.seen, checkNotNull(text))) }?.let { return@once say("$it Nothing was sent.") }
         val told = reading.api.act(task.id, going.key, action, going.press.seen, text)
-        if (!ended(going.press, told)) return@once
+        val isGood = ended(going.press, told)
+        // Any answer of Score ends it; only of an error of its own nobody knows what it did.
+        if (comment != null && (isGood || told is Told.Refused && told.code !in PASSING)) troubleOf { phone.outbox.keepComments { it.box != comment || !isGood && it.key != going.key } }
+        if (!isGood) return@once
         if (text != null) sent(boxOf(task.id, action))
         if (action == "archive") state.update { if (it.outcome?.taskId == task.id) it.copy(outcome = Outcome.Not(task.id, "It is archived.")) else it }
         DONE[action]?.let(say)

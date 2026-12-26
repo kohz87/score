@@ -131,9 +131,11 @@ export function BlockedTaskCard({ task, agents }: { task: TaskSummary; agents: A
         <TaskActionForm task={task} action={action} onCancel={() => setAction(null)} />
       ) : (
         <span className="row wrap">
-          <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
-            Unblock
-          </button>
+          {!task.readFirst && (
+            <button type="button" className="btn sm" onClick={() => setAction('unblock')}>
+              Unblock
+            </button>
+          )}
           <button type="button" className="btn sm ghost" onClick={() => setAction('comment')}>
             Comment
           </button>

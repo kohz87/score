@@ -4,9 +4,7 @@ import { expect, test } from 'vitest'
 import { taskAction, type TaskActionName } from '../../src/domain/score-tasks/actions.ts'
 import { ASKS_START } from '../../src/domain/score-tasks/needs.ts'
 import { project } from '../../src/domain/score-tasks/rows.ts'
-import { hasBegun } from '../../src/domain/score-tasks/start.ts'
 import { patchTask } from '../../src/domain/score-tasks/store.ts'
-import { openingToRead } from '../../src/domain/score-tasks/waiting.ts'
 import { projectedTasks } from '../../src/domain/tasks.ts'
 import { possible } from '../../src/phone/api/task-moves.ts'
 import { taskWorld } from '../score/tasks-at-work-helpers.ts'
@@ -19,18 +17,16 @@ const NEEDS = [null, ...TASK_NEEDS.filter((kind) => !['start', 'late'].includes(
 const State = fc.record({
   ...{ status: fc.constantFrom(...STATES), asks: fc.constantFrom(null, ...ASKS_START) },
   ...{ need: fc.constantFrom(...NEEDS), giver: fc.boolean(), late: fc.boolean() },
-  ...{ wanted: fc.boolean(), timed: fc.boolean(), agent: fc.boolean(), outside: fc.boolean() },
+  ...{ wanted: fc.boolean(), timed: fc.boolean(), outside: fc.boolean(), tries: fc.nat(1) },
+  origin: fc.constantFrom('person', 'agent', 'plan', 'hermes'),
 })
+const MAKER: Record<string, string> = { person: 'you', agent: 'lead', plan: 'you', hermes: 'score' }
 
 test('every move that is offered goes through, for any task', async () => {
   const w = taskWorld()
   const { id } = w.create({ wanted: false })
   const undo = new Error('undone')
   const met = new Map<string, number>()
-  const deps: Parameters<typeof possible>[2] = {
-    openingFor: (sqlite, taskId) =>
-      hasBegun(w.task(taskId)) ? {} : { opening: openingToRead(sqlite, w.task(taskId), true) },
-  }
   /** Carried out, and taken back. */
   const goes = (work: (now: string) => void) => {
     const now = w.tick()
@@ -55,8 +51,8 @@ test('every move that is offered goes through, for any task', async () => {
           if (state.outside) tx.prepare("INSERT INTO outside_words (kind, id, source) VALUES ('task', ?, 'web')").run(id) // prettier-ignore
           tx.prepare(
             `UPDATE score_tasks SET status = ?1, asks_start = ?2, need = ?3, asks_giver = ?4, late_at = ?5, wanted = ?6, start_at = ?7,
-               created_by = ?8, completed_at = iif(?1 = 'done', ?9, NULL) WHERE id = ?10`,
-          ).run(state.status, state.asks, state.need, Number(state.giver), state.late ? now : null, Number(state.wanted), state.timed ? '2099-01-01T00:00:00.000Z' : null, state.agent ? 'lead' : 'you', now, id) // prettier-ignore
+               created_by = ?8, completed_at = iif(?1 = 'done', ?9, NULL), origin = ?11, tries = ?12 WHERE id = ?10`,
+          ).run(state.status, state.asks, state.need, Number(state.giver), state.late ? now : null, Number(state.wanted), state.timed ? '2099-01-01T00:00:00.000Z' : null, MAKER[state.origin]!, now, id, state.origin, state.tries) // prettier-ignore
           project(tx, id, now)
         })
       } catch (error) {
@@ -66,7 +62,7 @@ test('every move that is offered goes through, for any task', async () => {
       }
       const { sqlite } = w.db
       const task: TaskDetail = projectedTasks(sqlite, Date.parse(now), [id])[0]!
-      const { moves, edits } = possible(sqlite, task, deps)
+      const { moves, edits } = possible(sqlite, task)
       const asksStart = task.need?.kind === 'start' || task.need?.kind === 'late'
       const free = moves.filter(({ asks }) => asks !== 'finger').map(({ action }) => action)
       if (asksStart) {

@@ -79,6 +79,8 @@ class Boxes(
         isFilled = true
         for (note in phone.outbox.notes) draft(ChatKey(note.chatId, note.topicId)).let { it.text.put(joined(note.text, it.text)); it.files.addAll(0, note.files) }
         for ((id, text) in phone.outbox.answers) reply(id).let { it.put(joined(text, it)) }
+        // The app ended before the answer came, perhaps before it could store its boxes.
+        for (one in phone.outbox.comments) reply(one.box).let { if (it.text.isBlank()) it.put(one.text) }
     }
 
     fun joined(before: String, box: TextFieldState): String = when {
@@ -99,6 +101,8 @@ class Boxes(
                 drafts.map { (key, draft) -> Note(key.chatId, key.topicId, draft.text.text.toString(), draft.files.toList()) } to
                     replies.filter { (id, text) -> text.text.isNotBlank() && if (id.startsWith(OF_TASK)) now.has(id) else asked == null || id in asked }.mapValues { it.value.text.toString() }
             }
+            // One whose words the person took out, or changed, isn't said again.
+            phone.outbox.keepComments { one -> state.value.has(one.box) && replies[one.box]?.text?.trim()?.toString() == one.text }
         }?.let(say)
     }
 

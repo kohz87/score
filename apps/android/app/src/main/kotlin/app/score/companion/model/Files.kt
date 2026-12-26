@@ -46,7 +46,7 @@ class Files(private val scope: CoroutineScope, private val io: CoroutineDispatch
     var paper by mutableStateOf<Paper?>(null)
         private set
 
-    private suspend fun Reading.bytes(file: FileAt) = if (file.taskId != null) api.taskFile(file.taskId, file.n) else api.file(file.chatId, file.messageId, file.n)
+    private suspend fun Reading.bytes(file: FileAt) = if (file.taskId != null) api.taskFile(file.taskId, file.messageId, file.n) else api.file(file.chatId, file.messageId, file.n)
 
     /** As text, whatever it is: a page of HTML is only read here, and never run. */
     fun read(file: FileAt) {

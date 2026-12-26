@@ -1,5 +1,4 @@
 import {
-  NEED_BUTTONS,
   needButton,
   TASK_BUTTONS,
   type AgentSummary,
@@ -11,6 +10,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { agentDisplayName } from './bold-agents.ts'
 import { workers } from './bold-task-edit-model.ts'
 import { CleanChat } from './CleanChat.tsx'
+import { needButtons } from './bold-tasks-model.ts'
 import { taskNote, taskRefusal } from './direct-only.ts'
 import { OpeningText, useOpening } from './OpeningText.tsx'
 import { NeedFolders } from './OutsideFolders.tsx'
@@ -50,7 +50,7 @@ export function TaskNeed(props: Props) {
   return need.kind === 'start' ? <AsksStart {...props} /> : <Asks {...props} />
 }
 
-function Said({ sent, error }: { sent: string | null; error: string | null }) {
+export function Said({ sent, error }: { sent: string | null; error: string | null }) {
   return (
     <>
       {sent && <span role="status">{sent}</span>}
@@ -64,7 +64,11 @@ function Said({ sent, error }: { sent: string | null; error: string | null }) {
 }
 
 /** All that the agent gets, read before anything is started. */
-function WholeText({ task, agents, detail }: Props & { detail: ReturnType<typeof useOpening> }) {
+export function WholeText({
+  task,
+  agents,
+  detail,
+}: Pick<Props, 'task' | 'agents'> & { detail: ReturnType<typeof useOpening> }) {
   const agent = agents.find(({ id }) => id === task.assignee)
   const who = agent ? agentDisplayName(agent) : 'its agent'
   return (
@@ -139,7 +143,8 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
   const late = lateWords(task, useMinute())
   const said = late ? undefined : task.note?.trim()
   // Its button is a Start: the text stands above it, as with work that asks for one.
-  const starts = kind === 'late'
+  const unread = task.readFirst === true
+  const starts = kind === 'late' || unread
   const detail = useOpening(task, starts)
   const others = workers(agents).filter((agent) => agent.id !== task.assignee)
   return (
@@ -147,7 +152,7 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
       <p>{late ?? why}</p>
       {said && said !== why && <p className="bold-need-said">{said}</p>}
       {starts && <WholeText {...{ task, agents, detail }} />}
-      {choices.length > 0 && (
+      {choices.length > 0 && !unread && (
         <span className="bold-need-do" role="group" aria-label="Its suggestions">
           {choices.map((choice) => (
             <button
@@ -162,7 +167,7 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
           ))}
         </span>
       )}
-      {BOX[kind] && (
+      {BOX[kind] && !unread && (
         <>
           <label htmlFor={`${id}-words`} className="bold-need-label">
             {choices.length > 0 ? 'Or write your own answer' : BOX[kind]}
@@ -179,7 +184,7 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
         </>
       )}
       <span className="bold-need-do">
-        {NEED_BUTTONS[kind].map((button, index) => (
+        {needButtons(task).map((button, index) => (
           <button
             key={button}
             type="button"
@@ -224,8 +229,8 @@ function Asks({ task, agents, words = false, onWhen }: Props) {
           <button
             type="button"
             className="btn sm"
-            disabled={still || !to}
-            onClick={() => void act('give', '', to)}
+            disabled={still || !to || (unread && !detail.data)}
+            onClick={() => void act('give', '', to, unread ? detail.data?.updatedAt : undefined)}
           >
             {busy === 'give' ? 'Sending…' : 'Give and start'}
           </button>

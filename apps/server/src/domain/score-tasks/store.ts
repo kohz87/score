@@ -8,6 +8,7 @@ import { writeSteps } from '../steps.ts'
 import type { WorkOrigin } from '../work/origin.ts'
 import { checksByDefault } from './check-default.ts'
 import type { AsksStart } from './needs.ts'
+import { assertReadFor } from './read-first.ts'
 import { getTask, needTask, parentsOf } from './rows.ts'
 import { nextState, refusal } from './states.ts'
 import { askIfOutside, changeStart, planStart, startTime, type Wait } from './start.ts'
@@ -188,6 +189,7 @@ export function patchTask(
       'This task was changed since you read it. Read it again.',
     )
   if (row.status === 'archived') throw conflict(refusal('archived', 'start'))
+  assertReadFor(sqlite, id, req)
   const title = req.title === undefined ? row.title : titleOf(req.title)
   const body =
     req.body === undefined && req.steps === undefined

@@ -1329,6 +1329,10 @@ Hermes' until they are copied. One without an agent is Score's.
     ignore it.
   - `seen`: the task's `updatedAt` when the person read it (RT.U5-1). A Score task that was changed since isn't touched: `409 conflict`;
     a `start` of one that somebody has started already is no error. Hermes' tasks ignore it.
+  - **Read first.** `TaskSummary.readFirst: true`: the task has never begun, and an agent made it or words from outside are in it or in a
+    task before it. Whatever it asks for now, the person starts it only below its whole text: `start`, `start_now` and `unblock` without `seen`
+    are `409 conflict`, and so is a `when` of `now` or `wait` in `PATCH`; `restart`, `request_changes` and `answer` always are (put it
+    back in To do first). `unblock` of one that is parked and a `start` of one that goes by itself already stay as they are.
   - The text of `request_changes` stands in what the agent is told when it begins again.
 - **S** `GET /api/attempts/:attemptId` → `AttemptDetail`; `404 not_found` when attempts are off or the id is unknown. Also for an
   attempt of an earlier copy of the board, read-only.

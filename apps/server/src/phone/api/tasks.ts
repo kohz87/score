@@ -8,7 +8,6 @@ import {
   NOTHING_WRITTEN,
   TaskCreateRequestSchema,
   type AppNewTaskRequest,
-  type AppTaskDetail,
   type Message,
   type TaskDetail,
   type TaskNeedKind,
@@ -17,18 +16,12 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isScoreTask } from '../../domain/ownership.ts'
 import { checksByDefault } from '../../domain/score-tasks/check-default.ts'
+import { readFirst } from '../../domain/score-tasks/read-first.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { projectedTasks, readProjectedTask, taskWithApproval } from '../../domain/tasks.ts'
 import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
-import {
-  asked,
-  phoneIn,
-  stillAllowed,
-  type AppApiDeps,
-  type Part,
-  type ShownElsewhere,
-} from './context.ts'
+import { asked, phoneIn, stillAllowed, type AppApiDeps, type Part } from './context.ts'
 import { Sends } from './sends.ts'
 import { startCard } from './start-card.ts'
 import { costOf, possible } from './task-moves.ts'
@@ -44,8 +37,9 @@ const LATE = 'This waited too long on your phone, so it wasn’t started. Start 
 const ENDED: ReadonlySet<TaskNeedKind> = new Set(['question', 'partly', 'couldnt', 'failed', 'unclear', 'check']) // prettier-ignore
 const isDone = ({ hermesStatus }: TaskDetail) => hermesStatus === 'done'
 /** The person can say what should change, as on the page. */
-const canChange = (task: TaskDetail) =>
+const canChange = (sqlite: DatabaseSync, task: TaskDetail) =>
   isScoreTask(task.id) &&
+  !readFirst(sqlite, task.id) &&
   task.assignee !== null &&
   (isDone(task) || Boolean(task.need && NEED_BUTTONS[task.need.kind].includes('request_changes')))
 
@@ -67,14 +61,6 @@ function replyOf(sqlite: DatabaseSync, task: TaskDetail): Message | null {
     .get(run)
   return row === undefined ? null : messageFromRow(row)
 }
-function resultOf(
-  sqlite: DatabaseSync,
-  task: TaskDetail,
-  shown: Pick<ShownElsewhere, 'filesIn'>,
-): AppTaskDetail['result'] {
-  const reply = replyOf(sqlite, task)
-  return reply && messageView(reply, shown)
-}
 export function readTask(sqlite: DatabaseSync, id: string, now: number): TaskDetail {
   const task = readProjectedTask(sqlite, id)
   if (!task || task.hermesStatus === 'archived')
@@ -87,13 +73,19 @@ export const taskRoutes: Part = (app, deps) => {
   const sends = new Sends(db)
   const Params = z.object({ taskId: z.string().min(1).max(256) })
   const FileParams = Params.extend({ n: FileNumberSchema })
+  /** The result that the number was read in. A phone always says it. */
+  const FileQuery = z.object({ message: z.string().min(1).max(256).optional() }).strict()
 
-  /** What waited on the phone for longer than it may isn't made; what was made already is found by its key, however late. */
-  function assertInTime(id: string, { when, notAfter }: Omit<AppNewTaskRequest, 'key'>): void {
+  /**
+   * What waited on the phone for longer than it may isn't made. What was made already is found by its key, however late: Score ended
+   * before it could write that down, and nothing of it is started by then.
+   */
+  function madeLate(id: string, { when, notAfter }: Omit<AppNewTaskRequest, 'key'>) {
     const past = (at: string | undefined) => at !== undefined && Date.parse(at) <= clock()
     const passed = when?.kind === 'wait' && past(when.at)
-    if (!passed && !past(notAfter)) return
-    if (db.read((sqlite) => sqlite.prepare('SELECT 1 FROM score_tasks WHERE origin_key = ?').get(`phone:${id}`))) return // prettier-ignore
+    if (!passed && !past(notAfter)) return null
+    const made = db.read((sqlite) => sqlite.prepare("SELECT id, status = 'todo' AND wanted = 0 AS waits FROM score_tasks WHERE origin_key = ?").get(`phone:${id}`)) // prettier-ignore
+    if (made) return { id: String(made['id']), startFailed: made['waits'] === 1 }
     throw new HttpError(
       409,
       'too_late',
@@ -114,19 +106,26 @@ export const taskRoutes: Part = (app, deps) => {
     const items = [...data.filter(({ column }) => column !== 'done'), ...done]
     return AppTasksSchema.parse({ asOfSeq, items, check })
   })
-  app.get('/tasks/:taskId', (request) => {
+  app.get('/tasks/:taskId', async (request) => {
     const { taskId } = asked(Params, request.params)
     const approves = phoneIn(request).approvalKey !== null
-    return db.read((sqlite) => {
+    const read = (sqlite: DatabaseSync) => {
       const task = readTask(sqlite, taskId, clock())
-      const [view, result] = [taskView(sqlite, task), resultOf(sqlite, task, deps)]
+      return { task, reply: replyOf(sqlite, task) }
+    }
+    const before = db.read(read).reply
+    const beside = before ? await deps.filesBeside(taskId, filesOf(before, deps).files) : 0
+    return db.read((sqlite) => {
+      const { task, reply } = read(sqlite)
+      const view = taskView(sqlite, task)
+      const result = reply && messageView(reply, deps, reply.id === before?.id ? beside : 0)
       return AppTaskDetailSchema.parse({
         ...{ ...view, text: task.body, history: task.activity.slice(0, 100) },
         said: isDone(task) ? task.note?.trim() || (result ? null : NOTHING_WRITTEN) : view.said,
         ...{ doneAt: task.completedAt ?? null, result },
-        canChange: canChange(task),
+        canChange: canChange(sqlite, task),
         starting: startCard(sqlite, task, approves, deps),
-        ...possible(sqlite, task, deps),
+        ...possible(sqlite, task),
         ...{ check: task.check ?? false, tookSec: task.elapsedSec, cost: costOf(sqlite, taskId) },
       })
     })
@@ -134,7 +133,11 @@ export const taskRoutes: Part = (app, deps) => {
   // By the task, and not by a chat: it may have been done in one that the phone doesn't see.
   app.get('/tasks/:taskId/files/:n', async (request, reply) => {
     const { taskId, n } = asked(FileParams, request.params)
+    const { message } = asked(FileQuery, request.query)
     const result = db.read((sqlite) => replyOf(sqlite, readTask(sqlite, taskId, clock())))
+    // After another try the same number is another file.
+    if (message !== undefined && result?.id !== message)
+      throw new HttpError(409, 'changed', 'This task has another result by now. Look at it again.')
     return sendFile(deps, result ? filesOf(result, deps).files[n] : undefined, reply)
   })
   app.post('/tasks', async (request) => {
@@ -143,7 +146,7 @@ export const taskRoutes: Part = (app, deps) => {
     const still = stillAllowed(request)
     const sent = await sends.once({ phoneId, key, body }, async (id, keep) => {
       await assertAgent(deps, body.agentId)
-      assertInTime(id, body)
+      const late = madeLate(id, body)
       const wants = asked(TaskCreateRequestSchema, {
         title: body.title,
         ...(body.text ? { body: body.text } : {}),
@@ -154,7 +157,9 @@ export const taskRoutes: Part = (app, deps) => {
         ...(body.check === undefined ? {} : { check: body.check }),
       })
       // The task keeps the key too, so a crash before the next line makes no second one.
-      const { created, startFailed } = await deps.newTask(wants, `phone:${id}`, still)
+      const { created, startFailed } = late
+        ? { created: late, ...late }
+        : await deps.newTask(wants, `phone:${id}`, still)
       const now = new Date(clock()).toISOString()
       db.tx((sqlite) => {
         still(sqlite)
@@ -167,7 +172,7 @@ export const taskRoutes: Part = (app, deps) => {
   app.post('/tasks/:taskId/change', async (request, reply) => {
     const { taskId } = asked(Params, request.params)
     const { text, seen } = asked(AppChangeRequestSchema, request.body)
-    if (!canChange(db.read((sqlite) => readTask(sqlite, taskId, clock()))))
+    if (!db.read((sqlite) => canChange(sqlite, readTask(sqlite, taskId, clock()))))
       throw new HttpError(409, 'conflict', 'This task can’t take a change now. Open it in Score.')
     await deps.actOnTask({ taskId, action: 'request_changes', text, seen }, stillAllowed(request))
     return reply.code(204).send()

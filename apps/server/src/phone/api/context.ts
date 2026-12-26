@@ -104,6 +104,8 @@ export interface AppApiDeps extends ShownElsewhere {
     },
     still: (sqlite: DatabaseSync) => void,
   ): Promise<unknown>
+  /** How many files of the task's work stand in Score's pages and aren't among these. */
+  filesBeside(this: void, taskId: string, shown: readonly FileShown[]): Promise<number>
   /** Who does it, when it starts, and whether the person looks first. */
   editTask(
     this: void,

@@ -8,6 +8,7 @@ import { resolveJournalDir, type Config } from './config.ts'
 import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
+import { filesBeside } from './app-phone-files.ts'
 import { assertTakesTasks } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { HttpError } from './errors.ts'
@@ -23,6 +24,7 @@ import type { MediaStore } from './media/store.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
 import { createDoor } from './phone/door.ts'
+import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** Ports that a router must never send to this computer, whatever Score has them for now. */
 const NEVER = [8740, 8741, 8750, 8795]
@@ -48,6 +50,7 @@ export function registerPhones(
     db: ScoreDb
     ingest: Ingest
     media: MediaStore
+    workspaces: AgentWorkspaces
     shown: ShownElsewhere & Pick<AppApiDeps, 'readFile'>
     rooms: RoomRouteDeps
     outbox: ApprovalOutbox
@@ -78,6 +81,7 @@ export function registerPhones(
     newTask: (req, key, still) => newTask(port, db, req, key, still),
     whyNoTasks,
     openingFor,
+    filesBeside: filesBeside(deps),
     actOnTask: (asked, still) => port.taskAction(asked, {}, still),
     editTask: (taskId, change, still) => port.patchTask(taskId, change, {}, still),
   }
