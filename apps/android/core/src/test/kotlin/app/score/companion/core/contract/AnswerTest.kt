@@ -30,6 +30,7 @@ import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.AfterClass
@@ -108,6 +109,12 @@ class AnswerTest {
         assertEquals("conflict", refusal(api.refuse(theirs.id)))
     }
 
+    private suspend fun firstTaskEnded() {
+        fun now() = score.tell("tasks").jsonObject["tasks"]!!.jsonArray.first().jsonObject["status"]!!.jsonPrimitive.content
+        repeat(400) { if (now() in listOf("done", "review")) return else delay(25) }
+        throw AssertionError("It is ${now()}")
+    }
+
     @Test
     fun `in the pocket it rings once, also after a new connection, and is gone when Score's page answers`() = runBlocking {
         val rang = CopyOnWriteArrayList<Ring>()
@@ -124,6 +131,8 @@ class AnswerTest {
             override fun write(ledger: Ledger) { bytes = ledger.toBytes() }
         }
         val teller = Teller(store, shade)
+        // The task that this Score begins with ends by itself; one that ends during the first look rings, and rightly so.
+        firstTaskEnded()
         Pocket(door(600_000), teller).look()?.good()
         assertEquals("What waited before doesn't ring", emptyList<String>(), rang.map { it.id })
         suspend fun until(what: () -> Boolean) {

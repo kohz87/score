@@ -210,8 +210,11 @@ class SeenTest {
         compose.runOnIdle { nav.close() }
         compose.waitForIdle()
         assertTrue("Then it is there, though nothing moved", inside.starting!!.read.isNotEmpty())
-        // Straight to the buttons: of the long piece only the end was there.
-        compose.onNode(hasScrollToIndexAction()).performScrollToIndex(5)
+        // All before the long piece and its first lines, then straight to the buttons and a little up: its end was there, its middle never.
+        for (n in listOf(0, 1, 2, 3, 5)) compose.onNode(hasScrollToIndexAction()).performScrollToIndex(n)
+        drag(100f)
+        assertTrue(inside.starting!!.read.getValue(3).run { stretches.any { it.second == height } })
+        assertNull(yes())
         compose.onNodeWithText("Start now").assertIsNotEnabled()
         repeat(60) { drag(250f) }
         assertNotNull(yes())
