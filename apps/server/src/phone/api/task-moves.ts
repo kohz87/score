@@ -20,7 +20,7 @@ import { isHermesRuntime } from '../../engines/engine-of.ts'
 // list says what is drawn and what is let in (`task-acts.ts`).
 
 export const ON_THE_WEB = {
-  hermes: 'Hermes keeps this task. Change it in Score on the web.',
+  kept: 'Hermes keeps this task. Change it in Score on the web.',
   unread:
     'Nobody has started this task yet, and not all that its agent gets is from you. Read it and start it in Score on the web.',
 } as const
@@ -81,7 +81,7 @@ export function possible(
   sqlite: DatabaseSync,
   task: TaskDetail,
 ): Required<Pick<AppTaskDetail, 'moves' | 'edits' | 'onlyInScore'>> {
-  if (!isScoreTask(task.id)) return { moves: [], edits: [], onlyInScore: ON_THE_WEB.hermes }
+  if (!isScoreTask(task.id)) return { moves: [], edits: [], onlyInScore: ON_THE_WEB.kept }
   const unread = readFirst(sqlite, task.id)
   const asksStart = task.need?.kind === 'start' || task.need?.kind === 'late'
   const status = task.hermesStatus

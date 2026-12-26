@@ -79,28 +79,22 @@ const DEEDS = {
     const id = asksStart(score, { assignee: agentId, asksStart: undefined, wanted: true, when: { at: new Date(Date.now() + 86_400_000).toISOString() }, ...own }) // prettier-ignore
     score.server.db.tx((tx) => moveTask(tx, id, n % 3 ? 'block' : 'request_review', new Date().toISOString(), { text: 'Look' })) // prettier-ignore
   },
-  /** The person's own, for later: it waits for nobody until something is done with it. */
-  own: ({ score, agentId }) => void asksStart(score, { assignee: agentId, asksStart: undefined, wanted: false, origin: 'person', createdBy: 'you', depth: 0 }), // prettier-ignore
+  /** One of the person's own that nobody asked to begin: the only kind that "Start" begins without the finger. */
+  mine: ({ score, agentId }) => asksStart(score, { assignee: agentId, asksStart: undefined, origin: 'person', createdBy: 'you', depth: 0 }), // prettier-ignore
   /** What the phone offers for a task, of any task it shows: each move there is, in turn. */
   moved: async ({ phone, moves }, n) => {
     const { items } = await phone.good('GET', '/tasks')
-    if (items.length === 0) return
-    // What needs the finger isn't pressed here, and what is put away waits for nobody.
-    const mayOf = ({ moves }) => moves.filter(({ action, asks }) => (asks === null || asks === 'words') && action !== 'archive') // prettier-ignore
-    const pressed = ({ action }) => moves.get(action) ?? 0
-    const least = (task) => mayOf(task).sort((a, b) => pressed(a) - pressed(b))[0]
-    // The first task from there on that offers something never pressed; without one, the task itself.
-    const from = (n * 7) % items.length
-    let task = await phone.good('GET', `/tasks/${items[from].id}`)
-    for (const { id } of [...items.slice(from + 1), ...items.slice(0, from)]) {
-      const now = least(task)
-      if (now && pressed(now) === 0) break
-      const other = await phone.good('GET', `/tasks/${id}`)
-      const its = least(other)
-      if (its && pressed(its) === 0) task = other
+    // Of all tasks the move pressed least so far, so that each comes up whatever the made-up team does meanwhile.
+    const offered = []
+    for (let at = 0; at < items.length; at++) {
+      const one = await phone.good('GET', `/tasks/${items[(n * 7 + at) % items.length].id}`)
+      // What needs the finger isn't pressed here, and what is put away waits for nobody.
+      const may = one.moves.filter(({ action, asks }) => (asks === null || asks === 'words') && action !== 'archive') // prettier-ignore
+      offered.push(...may.map((move) => ({ task: one, move, times: moves.get(move.action) ?? 0 })))
     }
-    const move = least(task)
-    if (!move) return
+    const [least] = offered.sort((a, b) => a.times - b.times)
+    if (!least) return
+    const { task, move } = least
     moves.set(move.action, (moves.get(move.action) ?? 0) + 1)
     const text = move.asks === 'words' ? { text: 'Go on' } : {}
     const { status, json } = await phone.ask('POST', `/tasks/${task.id}/act`, { key: randomUUID(), action: move.action, seen: task.changedAt, ...text }) // prettier-ignore
