@@ -3,6 +3,9 @@ package app.score.companion.core.talk
 import app.score.companion.core.keep.CantRead
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskForm
+import java.nio.ByteBuffer
+import java.security.MessageDigest
+import java.util.UUID
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -29,7 +32,20 @@ data class Letter(
     val mayHaveArrived: Boolean = false,
     /** Score's sentence when it didn't take it. It waits for the person then, and what they wrote after it in this chat waits behind it. */
     val refused: String? = null,
+    /** What another app gave: its words, empty when it gave only `files`. Null: all of this is the person's own. */
+    val shared: String? = null,
 )
+
+/**
+ * The id that Score gives the message of this key (docs/APP-API.md, "Sending"). By its words it can't be known: the same may have been written
+ * before, and all that is shared without a word says "Look at this."
+ */
+fun messageIdOf(phoneId: String, key: String): String {
+    val hash = MessageDigest.getInstance("SHA-256").digest("phone-send $phoneId $key".encodeToByteArray())
+    hash[6] = (hash[6].toInt() and 0x0f or 0x80).toByte()
+    hash[8] = (hash[8].toInt() and 0x3f or 0x80).toByte()
+    return ByteBuffer.wrap(hash).run { UUID(long, long) }.toString()
+}
 
 /** What stands in the box of a chat and isn't sent. */
 @Serializable
@@ -51,8 +67,10 @@ data class Kept(
     /** New tasks, and the one that is being written. */
     val tasks: List<NewTask> = emptyList(), val form: TaskForm? = null,
     val comments: List<Comment> = emptyList(),
+    /** What another app handed over and the person hasn't sent. */
+    val share: Share? = null,
 ) {
-    val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files)).mapTo(HashSet(), Enclosed::id)
+    val files: Set<String> get() = (letters.flatMap(Letter::files) + notes.flatMap(Note::files) + share?.files.orEmpty()).mapTo(HashSet(), Enclosed::id)
     fun toBytes(): ByteArray = json.encodeToString(serializer(), this).encodeToByteArray()
 
     companion object {

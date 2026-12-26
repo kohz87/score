@@ -33,28 +33,32 @@ data class NewTask(
     val isLate: Boolean = false,
     /** How far Score's clock was before this phone's when it refused this as late. A phone that is far behind would never be on time. */
     val scoreIsAhead: Long = 0,
+    /** Words of another app that stand in it. Such a task starts only by the person's signed Start, whatever `begins` says. */
+    val shared: String? = null,
 ) {
+    private val starts: When get() = if (shared == null) begins else When(When.MYSELF)
+
     /** Until then it may be made and start by itself; null: it starts only when the person presses Start. */
     val deadline: Long? get() = when {
-        !begins.startsAlone -> null
+        !starts.startsAlone -> null
         begins.at != null -> instant(begins.at).toEpochMilli()
         else -> yesAt + LATE_MS
     }
 
     /** Score refuses a time that has passed by itself; of the others it is told how long they count, by its own clock. */
     internal fun toRequest() = NewTaskRequest(
-        key, title, text.ifBlank { null }, agentId, begins, check, deadline.takeIf { begins.at == null }?.let { Instant.ofEpochMilli(it + scoreIsAhead).toString() },
+        key, title, text.ifBlank { null }, agentId, starts, check, deadline.takeIf { begins.at == null }?.let { Instant.ofEpochMilli(it + scoreIsAhead).toString() }, shared,
     )
 }
 
 /** What stands on the page "New task" and isn't sent. */
 @Serializable
-data class TaskForm(val title: String = "", val text: String = "", val agentId: String? = null, val begins: WhenForm = WhenForm(), val check: Boolean? = null) {
-    val isEmpty: Boolean get() = title.isBlank() && text.isBlank()
+data class TaskForm(val title: String = "", val text: String = "", val agentId: String? = null, val begins: WhenForm = WhenForm(), val check: Boolean? = null, val shared: String? = null) {
+    val isEmpty: Boolean get() = title.isBlank() && text.isBlank() && shared == null
 }
 
 /** Back on the page, for one that was taken back. */
-fun NewTask.toForm(zone: ZoneId) = TaskForm(title, text, agentId, formOf(begins, zone), check)
+fun NewTask.toForm(zone: ZoneId) = TaskForm(title, text, agentId, formOf(begins, zone), check, shared)
 
 /** Changes to a task that is there. Null: this stays as it is. */
 data class TaskChange(val agentId: String? = null, val begins: When? = null, val check: Boolean? = null)

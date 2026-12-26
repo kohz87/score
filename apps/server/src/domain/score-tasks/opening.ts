@@ -44,7 +44,7 @@ const clipped = (text: string, most = MAX_NOTE): string =>
     .replace(/[\uD800-\uDBFF]$/, '')
     .replace(BREAK, '\n')
 /** Every line marked, so that nothing in a note reads as Score's or the person's own words. */
-export const quoted = (text: string): string => markedLines(clipped(text))
+export const quoted = (text: string, most = MAX_NOTE): string => markedLines(clipped(text, most))
 
 const TOLD = ` When your work ends, call ${modelName(FINISH)} with the result and how it went: done, partly or couldnt. If you need an answer before you can go on, call ${modelName(BLOCK)} with your question. Without one of the two nobody knows how it went, and the person has to look.`
 /** Whether an opening told the agent to end the task with the two tools. */

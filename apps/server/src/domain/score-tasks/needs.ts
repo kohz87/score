@@ -26,9 +26,20 @@ const WHY: Readonly<Record<Exclude<TaskNeed['kind'], 'start'>, string>> = {
   late: 'Its time passed, and Score couldn’t start it then.',
 }
 
+/** The person made it themselves, of something they passed on from another app. */
+const PASSED_ON = 'Words from another app are in it. Read all of it, then start it.'
+
 type Facts = Pick<
   TaskRow,
-  'status' | 'asks_start' | 'need' | 'choices' | 'asks_giver' | 'waits' | 'note' | 'late_at'
+  | 'status'
+  | 'origin'
+  | 'asks_start'
+  | 'need'
+  | 'choices'
+  | 'asks_giver'
+  | 'waits'
+  | 'note'
+  | 'late_at'
 >
 const waitsForStart = (row: Facts): row is Facts & { asks_start: AsksStart } =>
   row.asks_start !== null && (row.status === 'todo' || row.status === 'scheduled')
@@ -52,7 +63,12 @@ export function needOf(
 ): TaskNeed | null {
   if (waitsForStart(row))
     return {
-      ...{ kind: 'start', why: WHY_START[row.asks_start], choices: [], asks: row.asks_start },
+      ...{
+        kind: 'start',
+        why: row.origin === 'person' ? PASSED_ON : WHY_START[row.asks_start],
+        choices: [],
+        asks: row.asks_start,
+      },
       ...(row.asks_start === 'outside' && from.folders?.length
         ? { folders: [...from.folders] }
         : {}),

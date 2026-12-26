@@ -61,6 +61,8 @@ export function createTabsSession({ api, storage, newId, sentence, later }: Tabs
   const listeners = new Set<() => void>()
   /** Reads under way; true: something happened meanwhile, so once more. */
   const reading = new Map<string, boolean>()
+  /** Saves under way during which the person pressed Save again. */
+  const pressedAgain = new Set<string>()
   let waiting: (() => void) | undefined
   let allKept = true
 
@@ -110,8 +112,13 @@ export function createTabsSession({ api, storage, newId, sentence, later }: Tabs
     if (again) return look(key, path)
   }
 
+  /** The file may have another name by the time its save is answered. */
+  const nameOfSave = (key: FolderKey, id: string) =>
+    tabsOf(state.model, key).open.find((one) => one.saving?.id === id)?.path
+
   async function save(key: FolderKey, path: string, over = false): Promise<void> {
     const file = fileOf(state.model, key, path)
+    if (file?.saving && file.text !== file.saving.text) pressedAgain.add(file.saving.id)
     if (!file || !canSave(file)) return
     const id = newId()
     put(saveStarted(state.model, key, path, id))
@@ -120,13 +127,15 @@ export function createTabsSession({ api, storage, newId, sentence, later }: Tabs
       const etag = await api.write(key, path, {
         ...{ text: file.text!, eol, etag: file.base?.etag ?? null },
       })
+      const now = nameOfSave(key, id)
       put(saveDone(state.model, key, id, etag))
+      if (pressedAgain.has(id) && now !== undefined) return await save(key, now)
     } catch (error) {
       const conflict = conflictOf(error)
       if (!conflict) put(saveFailed(state.model, key, id, sentence(error)))
       else {
         const disk = await diskNow(key, path, conflict.etag, eol)
-        const named = tabsOf(state.model, key).open.find((one) => one.saving?.id === id)?.path
+        const named = nameOfSave(key, id)
         put(saveRefused(state.model, key, id, disk))
         // The person said "Keep mine" to something without a text, whose etag only this refusal tells.
         if (over && named !== undefined && disk.text === null && disk.etag !== null) {
@@ -134,6 +143,8 @@ export function createTabsSession({ api, storage, newId, sentence, later }: Tabs
           return save(key, named)
         }
       }
+    } finally {
+      pressedAgain.delete(id)
     }
     // Not `path`: the file may have another name by now.
     for (const one of tabsOf(state.model, key).open) if (one.path === path) void look(key, path)

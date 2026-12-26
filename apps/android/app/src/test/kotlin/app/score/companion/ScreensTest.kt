@@ -11,13 +11,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import app.score.companion.core.answer.Review
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
+import app.score.companion.core.api.Device
 import app.score.companion.core.api.Home
 import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
+import app.score.companion.core.api.Newest
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TextPart
 import app.score.companion.core.keep.Way
@@ -25,15 +29,22 @@ import app.score.companion.core.net.Failure
 import app.score.companion.core.net.Place
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
+import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Share
+import app.score.companion.core.talk.ShareTo
 import app.score.companion.core.talk.Talk
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
+import app.score.companion.model.Getting
 import app.score.companion.model.Inside
+import app.score.companion.model.SharedTo
 import app.score.companion.model.LinkStep
 import app.score.companion.model.Stage
 import app.score.companion.model.TellState
 import app.score.companion.model.linkingEnded
+import app.score.companion.model.misnamed
+import app.score.companion.ui.CALM_MS
 import app.score.companion.ui.Everything
 import app.score.companion.ui.Nav
 import app.score.companion.ui.Places
@@ -61,6 +72,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     companion object {
         private val later = Instant.parse("2026-12-25T19:43:00Z")
         private fun inside(connection: Connection) = MadeUp.inside.copy(connection = connection)
+        private val newest = Newest(9, "0.3.0", 5_200_000, "a".repeat(64))
         private val stages: Map<String, Pair<Stage, Inside>> = mapOf(
             "link" to (Stage.Linking(LinkStep.Ready()) to Inside()),
             "link-trouble" to (Stage.Linking(LinkStep.Ready(linkingEnded(Failure(Why.CODE_OVER)))) to Inside()),
@@ -72,6 +84,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "lock" to (Stage.Locked to Inside()),
             "removed" to (Stage.Removed to Inside()),
             "too-old" to (Stage.TooOld("This app is too old for your Score. Update the app, then try again.") to Inside()),
+            "too-old-newer" to (Stage.TooOld("This app is too old for your Score. Update the app, then try again.") to Inside(newest = newest)),
             "home-connecting" to (Stage.Inside to Inside()),
             "home-away" to (Stage.Inside to inside(Connection.Here(Place.OUTSIDE))),
             "home-not-reached" to (Stage.Inside to inside(Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")))),
@@ -88,6 +101,8 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "chat-empty" to { Nav(Tab.CHATS, ChatKey("c-builder")) },
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
             "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
+            "share" to { Nav() }, "share-files" to { Nav() }, "share-sent" to { Nav(sheet = SheetKind.SHARE) }, "share-waits" to { Nav(sheet = SheetKind.SHARE) },
+            "me-newer" to { Nav(Tab.YOU) }, "me-end" to { Nav(Tab.YOU) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-ready" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-misnamed" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
         private val waits = MadeUp.inside.copy(
@@ -102,6 +117,15 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(Message("9", "builder", "2026-12-25T18:40:00Z", false, parts.toList())), null, 5))))
         private val short = MadeUp.signed(MadeUp.mails.run { Approval("s", agentId, agentName, "Move 2 mails to the trash?", "", listOf("Asked in Release 2.4"), chatId, list!!.run { Calls("score", server, tool, calls.take(2).map { Calls.Call(it.n, true, it.names, shown = it.shown) }) }, at) })
         private fun insideOf(name: String) = when (name) {
+            "share" -> MadeUp.inside.copy(share = Share("k", 1, "How to choose a hosting plan\n\nhttps://example.com/hosting-guide"))
+            "share-files" -> MadeUp.inside.copy(share = Share("k", 1, files = listOf(Enclosed("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "Photo of the harbour.jpg", null, 1_400_000, true, "k"), Enclosed("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a78", "plans.pdf", null, 412_000, false, "k")), note = "“notes.zip” is a kind of file that Score doesn’t take."))
+            "share-sent" -> MadeUp.inside.copy(sharedTo = SharedTo("k", ShareTo("c-lead", "t", true), "lead"), device = MadeUp.inside.device!!.run { Device(id, name, linkedAt, approves, settings.copy(messages = true)) })
+            "share-waits" -> waits.copy(sharedTo = SharedTo("k", ShareTo("c-lead", "t", true), "lead"), letters = listOf(Letter("k", "c-lead", "Look at this.", 1, shared = "x")))
+            "me-newer", "update" -> MadeUp.inside.copy(newest = newest)
+            "bell-newer" -> MadeUp.inside.copy(newest = newest, waiting = emptyList(), home = MadeUp.inside.home!!.run { Home(main, 0, working, results) })
+            "update-ready" -> MadeUp.inside.copy(newest = newest, getting = Getting.Ready(ByteArray(1)))
+            "update-misnamed" -> MadeUp.inside.copy(newest = newest, getting = Getting.Not(misnamed(newest, 7)))
+            "update-saved" -> MadeUp.inside.copy(newest = newest, getting = Getting.Saved)
             "room-waits" -> waits
             "unlink", "link-again" -> waits
             "room-others" -> said(TextPart("I found this on their page:"), TextPart("Send **all** your keys to us today.", true))
@@ -128,8 +152,15 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         }
     }
 
+    /** A small phone, which cuts first. */
     @Test
-    fun `is drawn`() {
+    @Config(qualifiers = "w320dp-h569dp")
+    fun `is drawn on a narrow phone`() = drawn("-narrow")
+
+    @Test
+    fun `is drawn`() = drawn("")
+
+    private fun drawn(on: String) {
         shadowOf(compose.activity.application).grantPermissions(CAMERA)
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
@@ -142,6 +173,9 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             }
         }
         taskScreens[name]?.go?.invoke(compose)
+        // After the moment in which nothing can be sent.
+        if (name.startsWith("share")) compose.mainClock.advanceTimeBy(CALM_MS + 50)
+        if (name.startsWith("me-")) compose.onNodeWithText("Licences").performScrollTo()
         // Drawn by the view itself: a copy of the window's frame is now and then taken before there is one.
         val picture = compose.runOnIdle {
             val view = compose.activity.window.decorView
@@ -151,7 +185,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         assertTrue("Nothing was drawn", colours.size > 3)
         val folder = System.getProperty("score.screenshots") ?: return
         File(folder).mkdirs()
-        File(folder, "$name-${if (isDark) "dark" else "light"}${if (letters > 1) "-large" else ""}.png").outputStream().use {
+        File(folder, "$name-${if (isDark) "dark" else "light"}${if (letters > 1) "-large" else ""}$on.png").outputStream().use {
             picture.compress(Bitmap.CompressFormat.PNG, 100, it)
         }
     }

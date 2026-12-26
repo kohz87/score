@@ -21,8 +21,8 @@ import { waitingOf } from './waiting.ts'
 export const deviceRoutes: Part = (app, deps) => {
   const { db, clock, getEpoch } = deps
 
-  // The only route that answers an app of any age.
-  app.get('/hello', (request) => {
+  app.get('/hello', async (request) => {
+    const newest = await deps.newestApp.look()
     const phone = phoneIn(request)
     const build = Number(request.headers['x-score-app'] ?? 0)
     const { asOfSeq, data: epoch } = snapshot(db, getEpoch)
@@ -30,7 +30,7 @@ export const deviceRoutes: Part = (app, deps) => {
       ...{ api: APP_API, oldestApp: OLDEST_APP, score: String(CONTRACT_VERSION) },
       update: build >= OLDEST_APP ? null : APP_TOO_OLD,
       phone: { id: phone.id, name: phone.name, approves: phone.approvalKey !== null },
-      ...{ seq: asOfSeq, epoch },
+      ...{ seq: asOfSeq, epoch, newest },
     })
   })
   app.get('/home', async () => {

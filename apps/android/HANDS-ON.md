@@ -1,125 +1,95 @@
-# Try it on your phone
+# Try the app on your phone
 
-About an hour, and a day beside it. Tests on a computer can't show what is marked **(phone only)**, so these matter most.
+Do it in this order; the most important comes first. Steps 1 to 19 take about half an hour. **(phone)** means: only a real phone can show it, no test on a computer has. Look twice there.
 
-**You need:** a phone with Android 10 or newer and a screen lock (on Android 10 also a fingerprint or face), in the same Wi-Fi as the computer with Score; a Score that has **Devices** in its
-Settings; and Score's security password. If the computer has a firewall, it must let in port 8797, and for linking also a port that is another one each time
-(let in your home network while you link).
+**You need:** a phone with Android 10 or newer and a screen lock (Android 10: also a fingerprint), in the same Wi-Fi as the computer with Score, and Score's security password. A firewall on that computer must let in port 8797,
+and while you link, one more port that changes each time.
 
-**When something fails,** send the number of the step, a screenshot, and the phone's model and Android version. Under a red sentence stands a small line such as
-`Details: N4-HK-A36-1`. It says what kind of error it was; there is no address, key or secret in it. The six digits and the square code don't belong in a screenshot.
+**When a step fails,** send its number, a screenshot, and your phone's model and Android version. No screenshot of the square code or the six digits, please.
 
-## Put the app on the phone
+## Put it on the phone
 
-The file is `apps/android/app/build/outputs/apk/debug/app-debug.apk`, in the folder that Score was built in. Take one of the two ways, and no mail, chat or cloud.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.0. Nothing has to be built.
 
-**1a. By USB cable.** Connect the phone. Pull down from the top of its screen, press the message about USB and choose **File transfer**. The phone is now in the computer's file
-manager: copy the file into its folder **Download**. On the phone open the app **Files**, then **Downloads**, and press `app-debug.apk`.
+1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You it says version 0.2.0.* **(phone)**
 
-**1b. From Score, at home.** Only if you already use Score in the phone's browser. On the computer copy the file into the folder of one of your projects or agents. In the phone's browser
-open Score, **More**, then **Code**; press the name of the folder at the top and choose yours, press the file, then **Download**. Open it from the browser's downloads. Delete the copy afterwards.
-
-2. Android says that it doesn't install **unknown apps** from here. Press **Settings**, switch on **Allow from this source**, go back, press **Install**. Google's Play Protect may ask to look
-   at the app or warn that it doesn't know it: you can install without a scan. Switch "Allow from this source" off again afterwards.
-   *You see:* an app named **Score** with a dark icon.
+Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You before step 3, so that it is linked anew and approving takes your PIN too.
 
 ## Link
 
-3. In Score on the computer open **Settings**, then **Devices**. In the card **The door for the app** switch on **Linked phones can connect**, type the security password and press **Switch on**.
-4. In the card **Linked phones** press **Link a phone**, type the password again and press **Show the code**. *You see:* a square code. It is good for five minutes. Leave the page open.
-5. On the phone open Score and press the dark picture. Android asks for the camera: allow it. *You see:* the camera's picture, cut to round corners. **(phone only)**
-6. Point it at the code. *You see:* "Reaching your Score", then Android's own question for your finger, face or PIN. Give it. **(phone only)**
-7. *You see:* the same six digits on both screens. In Score, under **Is this your phone?**, press **Yes, that is my phone**. *You see:* Home on the phone, with your main agent at the top.
+3. In Score on the computer: **Settings**, **Devices**, switch on **Linked phones can connect**. Then press **Link a phone** and **Show the code**.
+4. On the phone open Score, press the dark picture, allow the camera, and point it at the code. **(phone)**
+5. Android asks for your finger, face or PIN: give it. *Both screens show the same six digits.* **(phone)**
+6. In Score press **Yes, that is my phone**. *The phone shows Home.*
 
-## Look around
+## Unlock
 
-8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks, and the last words of each room.
-9. Change the phone to light, then to dark, then to the largest letters. *You see:* all words can still be read, nothing lies over something else, and on the board you reach all four columns.
-10. Swipe back from Tasks. *You see:* Home first, then the app closes.
-11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details in notifications" is on under You. **(phone only)**
-12. Under You press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *You see:* the lock; your finger or the phone's PIN opens it. **(phone only)**
-13. Under You switch "Every message of an agent" on and off a few times, quickly. *You see:* the switch stays as you left it.
+7. On the phone, under **You**, press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *It asks for your finger or PIN.* **(phone)**
+8. Open the list of recent apps. *Nothing of Score can be read there.* **(phone)**
 
-## Write
+## Send
 
-14. On Home write something short to your main agent and press the arrow. *You see:* your words at once, and the answer growing while it is written.
-15. Ask for something long, for example a table with six columns and a piece of code. *You see:* the table and the code move sideways inside themselves, the rest of the page stands still. Press the line with the steps: it opens and folds.
-16. While an agent writes, press **Stop**. *You see:* it ends within a few seconds.
-17. Open a room under Chats, scroll up. *You see:* older messages come by themselves, and an arrow leads back to the newest. Press the room's name: who is in it.
-18. In the room's box type `@` and the first letter of a name. *You see:* a list to choose from. The keyboard never covers the box. **(phone only)**
-19. Press **+** on Home, then **To another agent or room**. *You see:* the list, and one press opens that chat.
-20. Press a link in a message. *You see:* where it leads, before the browser opens.
-21. When an agent asks you something with choices, press one, in the chat or behind the bell. *You see:* the card goes, and the agent works on.
+9. On Home write to your main agent and press the arrow. *Your words stand there at once, and the answer grows.*
+10. Press **+**, then **Photos**, and send a picture. *It arrives in Score.* **(phone)**
+11. Switch Wi-Fi and mobile data off, send a message, and swipe the app away. Switch Wi-Fi on and open Score. *It goes by itself, once.* **(phone)**
 
-## Without network
+## Approve
 
-22. Switch Wi-Fi and mobile data off, write two messages in one chat. *You see:* "Sends when Score is reached" under the first, "Waits for the message before it" under the second.
-23. Press **Take back** on the second. *You see:* its words stand in the box again.
-24. Send it again, type a few words in another chat without sending them, then swipe the app away in the list of recent apps. Switch Wi-Fi on and open Score. *You see:* both go by themselves, once each and in this order, and the few words still stand in
-    their box. Check it in Score on the computer. **(phone only)**
+12. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. *The bell shows a number.* (It makes an empty folder and deletes it.)
+13. Press the bell, read the card, press **Approve**, give your finger. *"Approved.", and the agent goes on.* **(phone)**
+14. Do step 12 again and press **Refuse**. *No finger is asked, and nothing is run.*
 
-## Pictures, files, speaking
+## Share
 
-25. Press **+**, **Photos**, and pick one that you took outside. Send it. In Score on the computer save the picture and look at its details. *You see:* no place and no time of the photo. **(phone only)**
-26. Press **+**, **Take a picture**, allow the camera, press the round button, send. *You see:* it stands upright, and it isn't in the phone's gallery. **(phone only)**
-27. Press **+**, **A file**, and pick a PDF. *You see:* its name and size above the box; the cross takes it out. A file above 25 MB is refused with a sentence.
-28. Ask an agent for a picture and a file. *You see:* the picture small, and large after a press; the arrow asks where to save. Away from home a picture loads only when you press it.
-29. Android 12 or newer only: press the microphone, allow it, speak. *You see:* "Uses your phone's own speech recognition", then your words in the box; they go to Score only when you press the arrow. If your language is missing, Android 13 and newer
-    offer to load it. Then the same in flight mode. *You see:* it still works. That shows that your phone **can** do it without a network, not that its maker's recogniser never sends anything when there is one: Android doesn't promise that, and
-    neither do we. If there is no microphone, your phone has no recogniser of its own; tell us the model. On Android 10 and 11 there is never one. **(phone only)**
+15. In the phone's browser open a page, press **Share** and choose **Score**. *After the unlock you see the page's address and your agents.* **(phone)**
+16. Choose an agent, add a word, press **Send**. *"Sent to …", and the agent answers in its chat.* **(phone)**
+17. In your photos choose two pictures and share them to Score. *Both stand there with their size.* **(phone)**
+18. Share something and close the sheet without **Send**. *Nothing was sent.*
+19. Share a text, choose **New task**, then **Go on to the task**, and create it. *It waits; it starts only when you press Start under all of its words and give your finger.* **(phone)**
 
-## When something is wrong
+## Be told
 
-30. Switch the phone's Wi-Fi and mobile data off. *You see:* "Score wasn't reached", that the phone has no network, and the next try. Wi-Fi on again: it comes back by itself.
-31. Only if you set up port forwarding: Wi-Fi off, mobile data on. *You see:* "Away from home", and the same lists. **(phone only)**
-32. In Score remove the phone while the app is open. *You see:* "This phone was removed" within half a minute, or that Score doesn't let this phone in.
-33. Link again (steps 4 to 6), but when the six digits are there press **Cancel** on the phone. *You see:* in Score, after a few seconds, "The phone stopped. Nothing was linked." and no Yes to press.
-34. The same once more, but leave the app instead of Cancel. *You see:* the same in Score, and on the phone that linking stopped because you left. **(phone only)**
-35. Link again to the end. Without network write a message, then press **Unlink this phone** under You. *You see:* it says that one waiting message will be gone. Network on, **Unlink**: the first screen, and the phone is gone from Score's list.
-
-## The bell and approvals
-
-Steps 36 to 63 are new. Was the phone linked with an earlier trial app? Unlink it and link it again first, or it can't take your PIN for an approval.
-
-36. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. It makes an empty folder and deletes it, and deleting a folder needs your OK. The steps below that need an approval take the same sentence. Press the bell. *You see:* the whole command, where and why, and "Refuse" and "Approve".
-37. Press **Approve** and close Android's question. *You see:* "Nothing was approved." Press it again and give your finger. *You see:* "Approved.", the card is gone, the agent goes on. **(phone only)**
-38. The same with the phone's PIN instead of the finger. *You see:* it works, and the app isn't locked afterwards. On Android 10 there is only the finger. **(phone only)**
-39. Only if Gmail is among your connectors. Write to an agent that may use it: `Find three old advertising mails and move them to the trash, all three at once.` *You see:* all ticked; the yes opens only when all of it was on the screen, from the top to the end. Untick one: only the others are done. Open another approval, answer it on the computer. *You see:* it goes from the phone by itself.
-
-## Notifications **(phone only)**
-
-40. On Home press **Choose**, then **At once**. Is there no such question, or did you press **No**? Then under You press **How this phone is told**. Android asks whether Score may show notifications: allow it. *You see:* a quiet line "Score can reach this phone".
-41. Lock the phone and let an agent ask for your OK. *You see:* one sound within seconds and only "Something waits in Score". Press it: after your finger the bell opens at that card.
-42. Under You switch **Hide details in notifications** off and do it again. *You see:* locked, only who wants something; unlocked, the words with "Refuse" and "Look and approve". Lock again: the words are gone.
-43. Press **Refuse** on one. *You see:* it goes, and Score has your no. Answer another on the computer: its notification goes within seconds.
-44. Write to an agent: `Ask me with your question tool: the mountain or the harbour? Offer just these two answers.` Leave the app at once, and press one on the notification itself. *You see:* the answer is given with one press. Then: `Ask me with your question tool whether to go on, with the answers Yes and No, and explain it in at least ten sentences inside the question.` *You see:* no Yes and No there, only **Open to read it all**.
-45. Switch Wi-Fi off, then mobile data on or the other way round, and let an agent ask. *You see:* it comes over the other network, if Score can be reached from outside; else as soon as you are home, once.
-46. Restart the phone, unlock it and don't open Score. Let an agent ask. *You see:* the line is back, and the notification comes.
-47. Leave the phone still and dark for two hours, not on the charger, and let an agent ask then. Note how late it comes. Then under **How this phone is told** press **Open the list**, take Score out of battery saving, and do it again. **This step decides whether "At once" keeps its name on your phone.**
-48. Choose **Now and then**. *You see:* the line goes. Let an agent ask: it comes within some 15 minutes while you use the phone, and later while it lies still.
-49. Set quiet hours to now. *You see:* it comes without a sound.
-50. Swipe the app away in the list of recent apps, with **At once**. Let an agent ask. *You see:* it still comes. Some makers end apps for good then; tell us the model.
+20. Under **You** press **How this phone is told**, choose **At once**, and allow notifications. *A quiet line says that Score can reach this phone.* **(phone)**
+21. Lock the phone and do step 12 from the computer. *Within seconds: "Something waits in Score", and no more.* **(phone)**
+22. Press it. *After your finger the bell opens at that card.* **(phone)**
+23. Leave the phone dark and still for two hours, off the charger, then do step 21 again. Note how late it comes. **(phone)**
+24. If it was late: under **How this phone is told** press **Open the list**, take Score out of battery saving, and try once more. **(phone)**
+25. Restart the phone, unlock it, don't open Score, and do step 21 again. *It still comes.* **(phone)**
 
 ## Tasks
 
-51. Open **Tasks**, press **New task**, write what needs doing, choose an agent and **Now**, then **Create task**. *You see:* it is on the board within seconds, then in Doing, then in Done or Needs you.
-52. Press the microphone beside the first box and speak; press the one beside the second box and go on speaking. *You see:* the words go to the box whose microphone you pressed last. **(phone only)**
-53. Choose **At a time** and pick a day and a time in Android's own windows. *You see:* the sentence below says it in your phone's time. **(phone only)**
-54. Switch the network off, write a task with **Now** and create it. *You see:* "Not sent yet". Close the app, open it, switch the network on. *You see:* it is made, once. **(phone only)**
-55. Switch the network off, write a task for a time in five minutes, and wait six. *You see:* at the top of the board the app asks you; nothing starts by itself, also when the network is back. Press **Start now**.
-56. Open a finished task. *You see:* its words, files, what it cost and how long it took; "New" is gone when you come back. Press an HTML file: you see its letters, not a page. Save it and look for it in the folder you chose. **(phone only)**
-57. Press **Ask for a change**, say what, and send. *You see:* the same agent goes on. Then **Stop** one that works: it asks first, and the task is back in To do.
-58. Let an agent read a web page and give out a task from it. *You see:* it waits for your Start, on its page and behind the bell. The button opens when all of it was on the screen, from the top to the end; after your finger it begins. Do it again, but press **Leave it**: *You see:* no button starts it any more, also after **Mark done**; in Score on the web it starts below its whole text. **(phone only)**
-59. Press the notification of a finished task. *You see:* after your finger its result, not only the board. **(phone only)**
-60. Scroll a board with many tasks quickly. *You see:* it doesn't stutter. **(phone only)**
+26. Under **Tasks** press **New task**, write what to do, choose an agent and **Now**. *It is on the board, then in Done or Needs you.*
+27. Open the finished task. *You see its result.* Save a file of it, and look for it in the phone's Files. **(phone)**
 
-## With TalkBack **(phone only)**
+## Look and read
 
-61. Switch on TalkBack in the phone's settings and swipe through Home and a room. *You see and hear:* every button says what it does, and an open sheet hides what lies under it. In the bell it reads each mail of a list as one, with its tick, and "disabled" for a yes that isn't open yet.
+28. Switch the phone to dark, then to its largest letters, and go through Home, Chats, Tasks and You. *All can be read. Only the round + of Tasks lies over the board, and the last card can be scrolled out from under it.* **(phone)**
+29. Turn the phone on its side and back while you write. *Your words stay.* **(phone)**
+30. If there is a microphone in the box: press it and speak. *Your words stand in the box, and nothing is sent.* **(phone)**
+31. Only if Score can be reached from outside: Wi-Fi off, mobile data on. *You see: "Away from home", and the same chats.* **(phone)**
 
-## Over a day **(phone only)**
+## A newer app
 
-62. Look at the phone's battery page and its data page for Score in the evening. *You see:* next to nothing. Write both down, with the way you chose in step 40: nobody has measured them yet.
-63. Add a new fingerprint in the phone's settings. *You see:* approving still works, with the new finger too.
+A second app lies ready for this, version 0.2.1. It differs from the first only in its number.
 
-**Later, from the trial app to your own release:** the two have different signatures, so Android doesn't put one over the other. Unlink the phone, uninstall the trial app, install the release, link again.
+32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You and behind the bell.*
+
+    ```bash
+    SCORE_FOLDER=~/.score
+    mkdir -p "$SCORE_FOLDER/android-app"
+    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.1-3.apk"
+    ```
+
+33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
+34. Open `Score-0.2.1.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You it says version 0.2.1.* **(phone)**
+35. Under **You** press **Licences**, and one of the names. *Its licence stands there.*
+
+## The end
+
+36. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**
+37. Under **You** press **Unlink this phone**. *The first screen comes, and the phone is gone from Score's list.*
+38. Link again (steps 3 to 6). *Your chats are back.*
+39. In Score remove the phone while the app is open. *Within half a minute the phone says that it was removed.*
+
+**From this trial app to your own release:** the two are signed differently, so Android doesn't put one over the other. Unlink, uninstall the trial app, install the release, and link again.

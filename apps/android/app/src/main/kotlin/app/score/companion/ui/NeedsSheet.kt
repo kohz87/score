@@ -56,6 +56,7 @@ fun NeedsSheet(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
             if (sections.size > 1 || chat != null) Section(chat ?: "Other")
             for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, now, nav, modifier) } }
         }
+        ToldOfApp(inside, presses, nav)
     }
 }
 

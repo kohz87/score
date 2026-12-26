@@ -10,7 +10,7 @@ import java.time.Instant
 
 /**
  * What a press on a notification starts. It shows nothing, says to the app which card the person came for, and opens it. Only this app can
- * start it, so the one part that others can start reads nothing from them.
+ * start it, so the screen that others can start reads nothing from them.
  */
 class OpenCard : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {

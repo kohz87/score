@@ -26,6 +26,15 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
         else -> told
     }
 
+    /** The app that Score has ready for this phone, also for one that is too old for everything else. Null: none. */
+    suspend fun newest(): Told<Newest?> = when (val told = get<Hello>("/hello")) {
+        is Told.Good -> Told.Good(told.value.newest)
+        is Told.Trouble -> told
+    }
+
+    /** Its bytes. Whoever asks looks at them before anything is done with them. */
+    suspend fun update(): Told<ByteArray> = files.fetch(Ask("GET", "$ROOT/update", wantsFile = true))
+
     suspend fun home(): Told<Home> = get("/home")
     suspend fun agents(): Told<Agents> = get("/agents")
     suspend fun chats(): Told<Chats> = get("/chats")
@@ -41,9 +50,9 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
 
     /** The caller keeps `ask` to see whether it may have arrived. */
     suspend fun send(ask: Ask): Told<Sent> = door.ask(ask) { scoreJson.decodeFromString(it) }
-    fun sending(chatId: String, key: String, text: String, files: List<String>, topicId: String?, home: Boolean) = Ask(
+    fun sending(chatId: String, key: String, text: String, files: List<String>, topicId: String?, home: Boolean, shared: String? = null) = Ask(
         "POST", "$ROOT/chats/${segment(chatId)}/messages",
-        scoreJson.encodeToString(SendRequest.serializer(), SendRequest(key, text, files, topicId, home)),
+        scoreJson.encodeToString(SendRequest.serializer(), SendRequest(key, text, files, topicId, home, shared?.let(SendRequest::Shared))),
     )
 
     suspend fun stop(chatId: String, messageId: String): Told<Unit> = post("/chats/${segment(chatId)}/messages/${segment(messageId)}/stop", "{}")

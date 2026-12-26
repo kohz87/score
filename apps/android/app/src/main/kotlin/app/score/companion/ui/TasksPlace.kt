@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -118,7 +119,7 @@ fun TasksPlace(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav, b
     NewTaskButton(nav::write, Modifier.align(Alignment.BottomEnd))
 }
 
-/** `.fab` */
+/** `.fab`. With large letters the plus alone: the words would lie over those of a card. */
 @Composable
 private fun NewTaskButton(onClick: () -> Unit, modifier: Modifier) {
     val shape = RoundedCornerShape(18.dp)
@@ -127,8 +128,9 @@ private fun NewTaskButton(onClick: () -> Unit, modifier: Modifier) {
             .background(colors.floating).clickable(role = Role.Button, onClick = onClick).heightIn(min = 56.dp).padding(horizontal = 20.dp),
         Arrangement.spacedBy(8.dp), Alignment.CenterVertically,
     ) {
-        SignIcon(Sign.PLUS, null, tint = Color.White)
-        Text("New task", color = Color.White, style = Type.strong)
+        val isLarge = LocalDensity.current.fontScale >= 1.3f
+        SignIcon(Sign.PLUS, if (isLarge) "New task" else null, tint = Color.White)
+        if (!isLarge) Text("New task", color = Color.White, style = Type.strong)
     }
 }
 

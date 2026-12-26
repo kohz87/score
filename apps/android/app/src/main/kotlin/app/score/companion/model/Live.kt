@@ -244,6 +244,7 @@ class Live(
             is Told.Trouble -> return told
         }
         if (mark == null) mark = Mark(hello.epoch, hello.seq)
+        state.update { it.withNewest(hello.newest) }
         // Older than this answer nothing is, but the chats that nobody sees now.
         staleTalks += state.value.talks.keys
         var odd: Told.Trouble? = null

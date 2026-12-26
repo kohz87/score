@@ -9,11 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import app.score.companion.core.api.Newest
 import app.score.companion.model.AppModel
 import app.score.companion.model.ChatKey
 import app.score.companion.model.FileAt
 import app.score.companion.model.MOST_FILES
 import app.score.companion.model.Picked
+import app.score.companion.ui.fileNameOf
 
 /**
  * Android's own pickers. They run outside the app and hand over what was picked, so the app needs no right to the phone's files.
@@ -22,12 +24,18 @@ import app.score.companion.model.Picked
 class Pickers(private val activity: ComponentActivity, private val model: AppModel) {
     private var chat: ChatKey? = null
     private var file: FileAt? = null
+    private var app: Newest? = null
 
     private val photos = activity.registerForActivityResult(PickMultipleVisualMedia(MOST_FILES)) { got(it) { n, uri -> activity.contentResolver.photo(uri, n + 1) } }
     private val files = activity.registerForActivityResult(OpenMultipleDocuments()) { got(it) { _, uri -> activity.contentResolver.file(uri) } }
     private val saved = activity.registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         val from = file.also { file = null }
         if (uri != null && from != null) model.files.save(from) { activity.contentResolver.openOutputStream(uri) }
+    }
+
+    private val saveApp = activity.registerForActivityResult(CreateDocument("application/vnd.android.package-archive")) { uri ->
+        val newest = app.also { app = null }
+        if (uri != null) model.updating.save(newest) { activity.contentResolver.openOutputStream(uri) }
     }
 
     fun photos(key: ChatKey) {
@@ -44,6 +52,11 @@ class Pickers(private val activity: ComponentActivity, private val model: AppMod
     fun save(from: FileAt) {
         file = from
         saved.open(nameOf(from.name))
+    }
+
+    fun save(newest: Newest) {
+        app = newest
+        saveApp.open(fileNameOf(newest))
     }
 
     private fun got(all: List<Uri>, picked: (Int, Uri) -> Picked) {

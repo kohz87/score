@@ -29,12 +29,14 @@ class Writing(
 ) {
     val boxes = Boxes(phone, state, scope, io, say)
     val tasks = NewTasks(phone, state, scope, say) { wake() }
+    val sharing = Sharing(phone, state, scope, tasks, say) { wake() }
     private val outbox get() = phone.outbox
     private var isOn = false
     private var reading: Reading? = null
 
     /** From the first moment, for as long as the app is there. */
     fun watch() {
+        sharing.watch()
         scope.launch {
             combine(outbox.letters, outbox.sending.onItsWay, outbox.sending.held, outbox.cantRead) { all, now, held, cant ->
                 { it: Inside -> it.copy(letters = all, onItsWay = now, held = held, cantReadLetters = cant) }
@@ -80,7 +82,8 @@ class Writing(
             when (end) {
                 Back.TOO_LATE -> say("It is on its way, or Score has it already.")
                 Back.UNKNOWN -> say("Score may have it already, and couldn’t be asked. Try again when it is reached.")
-                Back.DONE -> boxes.putBack(letter).also { boxes.keep() }
+                // One that came from another app stands on its own sheet again.
+                Back.DONE -> if (letter.shared == null) boxes.putBack(letter).also { boxes.keep() }
             }
             wake()
         }
@@ -159,6 +162,7 @@ class Writing(
         scope.launch {
             boxes.keep()
             tasks.keep()
+            sharing.keep()
         }
         val now = ways.mapNotNull(Way::job)
         scope.launch {
@@ -176,6 +180,7 @@ class Writing(
         for (one in ways) one.job?.run { cancel(); join() }
         boxes.forget()
         tasks.forget()
+        sharing.forget()
         // What can't be deleted can't be read any more either: its key goes too.
         troubleOf { outbox.forget() }
     }

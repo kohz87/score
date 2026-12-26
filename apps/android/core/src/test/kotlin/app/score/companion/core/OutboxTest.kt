@@ -139,7 +139,7 @@ class OutboxTest {
         assertEquals(takenBack, phone.outbox.notes.map(Note::text).toSet())
         for (one in score.made) assertEquals(bytes[one.text]?.toList(), one.files.singleOrNull()?.let { score.files.getValue(it).toList() })
         // The one who writes heard the right name for each.
-        for (one in heard) assertEquals(one.substringBefore(' '), score.made[one.substringAfter(" m").toInt()].text)
+        for (one in heard) assertEquals(one.substringBefore(' '), score.made.single { it.id == one.substringAfter(' ') }.text)
         assertEquals(phone.outbox.notes.flatMap(Note::files).map(Enclosed::id).toSet(), phone.files)
         phone.folder.deleteRecursively()
     }

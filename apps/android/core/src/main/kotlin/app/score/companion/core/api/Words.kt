@@ -14,6 +14,9 @@ fun lineOf(text: String, longest: Int = 200): String {
 fun textOf(text: String, longest: Int = 4_000): String =
     short(text.take(longest * 2).replace("\r\n", "\n").replace('\t', ' ').replace(UNSEEN, "").trim(), longest)
 
+/** All of it, as somebody else wrote it, without what nobody sees. */
+fun withoutHidden(text: String): String = text.replace("\r\n", "\n").replace('\r', '\n').replace('\u2028', '\n').replace('\u2029', '\n').replace('\t', ' ').replace(UNSEEN, "").trim()
+
 private fun short(text: String, longest: Int): String {
     if (text.length <= longest) return text
     val end = if (text[longest - 2].isHighSurrogate()) longest - 2 else longest - 1

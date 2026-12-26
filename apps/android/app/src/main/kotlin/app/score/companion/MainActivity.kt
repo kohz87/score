@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
-/** The one screen, and the only part of the app that others can start. It reads nothing from the intent that started it. */
+/** The one screen. Others can start it, and it reads nothing from the intent that started it. The other part that they can start is `ShareIn`. */
 class MainActivity : ComponentActivity() {
     private val companion get() = application as CompanionApp
     private val model by viewModels<AppModel> { viewModelFactory { initializer { AppModel(companion.phone) } } }

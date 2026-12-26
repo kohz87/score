@@ -79,7 +79,9 @@ fun ListRow(isLast: Boolean, modifier: Modifier = Modifier, content: @Composable
 /** Two lines: what it is, and in muted words what about it. */
 @Composable
 fun RowScope.TwoLines(title: String, under: String?, titleColor: Color = colors.ink, oneLine: Boolean = false) = Column(Modifier.weight(1f)) {
-    Text(title, color = titleColor, style = Type.strong, maxLines = if (oneLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
+    // Large letters beside a chip leave a name hardly any room, and it is the name that tells the rows apart.
+    val most = if (!oneLine) Int.MAX_VALUE else if (LocalDensity.current.fontScale < 1.3f) 1 else 3
+    Text(title, color = titleColor, style = Type.strong, maxLines = most, overflow = TextOverflow.Ellipsis)
     if (under != null) Text(under, color = colors.muted, style = Type.muted, maxLines = if (oneLine) 1 else Int.MAX_VALUE, overflow = TextOverflow.Ellipsis)
 }
 

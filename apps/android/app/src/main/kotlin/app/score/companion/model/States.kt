@@ -7,6 +7,7 @@ import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Chat
 import app.score.companion.core.api.Device
 import app.score.companion.core.api.Home
+import app.score.companion.core.api.Newest
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.Task
 import app.score.companion.core.api.TaskDetail
@@ -17,6 +18,7 @@ import app.score.companion.core.net.Place
 import app.score.companion.core.net.Told
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.OnItsWay
+import app.score.companion.core.talk.Share
 import app.score.companion.core.talk.Talk
 import app.score.companion.core.task.NewTask
 import java.time.Instant
@@ -138,6 +140,13 @@ data class Inside(
     val tell: TellState = TellState(),
     /** The notification they came in by, until its card stands there. */
     val cameFor: CameFor? = null,
+    /** What another app handed over, and then where it went. */
+    val share: Share? = null,
+    val sharedTo: SharedTo? = null,
+    /** An app that Score has ready and that is newer than this one; the newest that the bell told of; and how far the person is with it. */
+    val newest: Newest? = null,
+    val toldOfApp: Int = 0,
+    val getting: Getting? = null,
     /** False: this phone has no screen lock, so the app can't ask for one. */
     val canLock: Boolean = true,
     /** A short sentence at the bottom, for a moment. */

@@ -12,6 +12,7 @@ import type {
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { newestApp } from '../../app-phone-update.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { ProgramView } from '../../domain/needs-elsewhere.ts'
 import { HttpError } from '../../errors.ts'
@@ -87,7 +88,7 @@ export interface AppApiDeps extends ShownElsewhere {
   answer: AnswerQuestion
   newTask(
     this: void,
-    req: z.infer<typeof TaskCreateRequestSchema>,
+    req: z.infer<typeof TaskCreateRequestSchema> & { shared?: string },
     key: string,
     still: Still,
   ): ReturnType<typeof newTask>
@@ -118,6 +119,8 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */
   readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>
+  /** The app that a person put into Score's folder for their phones. */
+  newestApp: ReturnType<typeof newestApp>
   onError(this: void, error: unknown): void
 }
 

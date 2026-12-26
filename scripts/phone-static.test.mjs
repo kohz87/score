@@ -108,6 +108,8 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
   expect([...reached].sort()).toEqual([
     'domain/approval-store.ts',
     'domain/boards/board-room-id.ts',
+    // Marks what a person passed on from another app.
+    'domain/connector-sign-in/strangers.ts',
     'domain/main-agent/main.ts',
     'domain/needs-elsewhere.ts',
     'domain/ownership.ts',

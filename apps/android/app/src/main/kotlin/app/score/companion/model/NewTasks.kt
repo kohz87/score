@@ -27,7 +27,7 @@ class TaskBox {
     val text = TextFieldState()
     /** The rest of it; the words stand above. */
     var form by mutableStateOf(TaskForm())
-    val isEmpty: Boolean get() = title.text.isBlank() && text.text.isBlank()
+    val isEmpty: Boolean get() = title.text.isBlank() && text.text.isBlank() && form.shared == null
     fun whole() = form.copy(title = title.text.toString(), text = text.text.toString())
     fun put(new: TaskForm) {
         title.setTextAndPlaceCursorAtEnd(new.title)
@@ -78,12 +78,13 @@ class NewTasks(
             title.length > LONGEST_TITLE -> "The first box is for a short title. Write the rest below it."
             form.text.length > LONGEST_WORDS -> "This is too long for one task. Shorten it."
             chosen is Chosen.Not -> chosen.problem
+            agent == null && form.shared != null -> "Choose who does it."
             agent == null && (chosen as Chosen.Good).begins.startsAlone -> "Choose who does it, or “I start it myself”."
             else -> null
         }
         if (problem != null) return false.also { say(problem) }
         val task = NewTask(
-            UUID.randomUUID().toString(), title, form.text.trim(), agent?.id, (chosen as Chosen.Good).begins, form.check ?: state.value.check, now.toEpochMilli(),
+            UUID.randomUUID().toString(), title, form.text.trim(), agent?.id, (chosen as Chosen.Good).begins, form.check ?: state.value.check, now.toEpochMilli(), shared = form.shared,
         )
         // First off the page, so that a second press makes no second one.
         box.clear()

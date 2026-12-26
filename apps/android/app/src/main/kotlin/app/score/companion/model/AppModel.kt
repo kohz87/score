@@ -64,6 +64,7 @@ class AppModel(
         private set
     val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
+    val updating = Updating(phone, _inside, viewModelScope, io)
     var deciding: Deciding? = null
         private set
     var acting: Acting? = null
@@ -117,10 +118,11 @@ class AppModel(
         deciding = Deciding(new, live, _inside, viewModelScope, phone, ::say)
         acting = Acting(new, live, _inside, viewModelScope, phone, ::say, writing.boxes::answered)
         files.reading = new
+        updating.reading = new
         _hidesDetails.value = kept.hideDetails
         _inside.value = Inside(
             lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value, kept = phone.outbox.tasks.value,
-            way = kept.way, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
+            way = kept.way, share = phone.outbox.share.value, toldOfApp = kept.toldOfApp, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
         )
         phone.telling.follow(kept.way)
         show()
@@ -204,6 +206,7 @@ class AppModel(
             if (end is Told.TooOld) {
                 writing.leave()
                 _stage.value = Stage.TooOld(end.message)
+                updating.look()
             } else removed()
         }
     }
@@ -359,6 +362,13 @@ class AppModel(
         }
     }
 
+    /** The bell told of this app, and does so once. */
+    fun toldOfApp(build: Int) {
+        val now = record?.takeIf { it.toldOfApp < build } ?: return
+        _inside.update { it.copy(toldOfApp = build) }
+        viewModelScope.launch { keep(now.copy(toldOfApp = build)) }
+    }
+
     /** Tells Score first. When nobody answers, the phone forgets all the same, and the person hears what is left to do. */
     fun unlink() {
         val reading = reading ?: return
@@ -397,6 +407,7 @@ class AppModel(
         acting = null
         shown = Shown()
         files.forget()
+        updating.forget()
         _inside.value = Inside()
         _hidesDetails.value = true
         writing.forget()

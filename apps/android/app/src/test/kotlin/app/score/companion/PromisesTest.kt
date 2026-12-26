@@ -20,14 +20,15 @@ class PromisesTest {
     private val application = manifest.all("application").single()
 
     @Test
-    fun `other apps can start the launcher and nothing else`() {
+    fun `other apps can start the launcher and “Share to Score”, and nothing else`() {
         val parts = listOf("activity", "activity-alias", "service", "receiver", "provider").flatMap { manifest.all(it) }
-        assertEquals(listOf("app.score.companion.MainActivity"), parts.filter { it.android("exported") != "false" }.map { it.android("name") })
+        assertEquals(listOf("app.score.companion.MainActivity", "app.score.companion.share.ShareIn"), parts.filter { it.android("exported") != "false" }.map { it.android("name") })
         val filters = manifest.all("intent-filter").filter { (it.parentNode as Element).android("exported") != "false" }
-        assertEquals(listOf("android.intent.action.MAIN"), filters.flatMap { it.all("action") }.map { it.android("name") })
-        assertEquals(listOf("android.intent.category.LAUNCHER"), filters.flatMap { it.all("category") }.map { it.android("name") })
-        // No deep links, and nothing reads what came with the start.
-        assertTrue(manifest.all("data").none { (it.parentNode as Element).tagName == "intent-filter" })
+        assertEquals(listOf("MAIN", "SEND", "SEND_MULTIPLE").map { "android.intent.action.$it" }, filters.flatMap { it.all("action") }.map { it.android("name") })
+        assertEquals(listOf("LAUNCHER", "DEFAULT").map { "android.intent.category.$it" }, filters.flatMap { it.all("category") }.map { it.android("name") })
+        // No deep links: a filter names kinds of files and never an address. No list of people to share with, for it would name chats outside the lock.
+        for (data in filters.flatMap { it.all("data") }) assertEquals(1 to "mimeType", data.attributes.length to data.attributes.item(0).localName)
+        assertTrue(manifest.all("meta-data").none { "shortcuts" in it.android("name") || "chooser" in it.android("name") })
     }
 
     @Test
@@ -76,10 +77,13 @@ class PromisesTest {
         assertEquals(emptySet<String>(), where("""android\.util\.Log\b|\bLog\.[dweiv]\(|\bprintln?\(|printStackTrace|System\.(out|err)|Timber|java\.util\.logging"""))
         assertEquals(setOf("PinnedTls.kt"), where("""\bSocket\(|SSLContext|OkHttpClient\.Builder|HttpURLConnection\b.*open|URL\(|WebView|DownloadManager"""))
         assertEquals(emptySet<String>(), where("""SharedPreferences|DataStore|SQLiteDatabase|openFileOutput|externalCacheDir|getExternal|ClipboardManager|cacheDir"""))
-        assertEquals(setOf("SealedFile.kt", "Vault.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
-        // The part that others can start reads nothing of an intent. The parts of the notifications do, and none of them is exported.
-        assertEquals(setOf("AndroidShade.kt", "OpenCard.kt", "Starts.kt", "StayService.kt"), where("""onNewIntent|\bintent\b\s*[.?)]|getIntent|PendingIntent"""))
-        assertEquals(setOf("Rights.kt", "OpenCard.kt"), where("""startActivity"""))
+        // OwnApp.kt: a newer app lies there for the moment in which Android reads it. It is no secret.
+        assertEquals(setOf("SealedFile.kt", "Vault.kt", "OwnApp.kt"), where("""outputStream\(\)|writeBytes|writeText"""))
+        // Of the two parts that others can start, the screen reads nothing of an intent, and Given.kt looks at each piece for the other. The parts of the notifications do, and none of them is exported.
+        assertEquals(setOf("AndroidShade.kt", "OpenCard.kt", "Starts.kt", "StayService.kt", "Given.kt", "ShareIn.kt"), where("""onNewIntent|\bintent\b\s*[.?)]|getIntent|PendingIntent"""))
+        assertEquals(setOf("Rights.kt", "OpenCard.kt", "ShareIn.kt"), where("""startActivity"""))
+        // Nothing is installed or opened, and nothing goes back to the app that shared.
+        assertEquals(emptySet<String>(), where("""PackageInstaller|INSTALL_PACKAGE|package-archive.*Intent|setResult|ShortcutManager"""))
         // What a notification carries names its part, and nobody can change it.
         val shade = all.getValue("AndroidShade.kt")
         assertEquals(Regex("PendingIntent\\.get").findAll(shade).count(), Regex("PendingIntent\\.FLAG_IMMUTABLE").findAll(shade).count())

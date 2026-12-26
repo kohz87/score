@@ -10,6 +10,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { STRANGERS_SAID } from '../../domain/connector-sign-in/strangers.ts'
 import {
   decodeMessageCursor,
   markRoomRead,
@@ -107,12 +108,12 @@ export const chatRoutes: Part = (app, deps) => {
 
   app.post('/chats/:chatId/messages', async (request) => {
     const { chatId } = asked(ChatParams, request.params)
-    const { key, text, files, topicId, home } = asked(AppSendRequestSchema, request.body)
+    const { key, text, files, topicId, home, shared } = asked(AppSendRequestSchema, request.body)
     const elsewhere = refusedCommand(text)
     if (elsewhere !== null) throw new HttpError(403, 'only_in_score', elsewhere)
     const phone = phoneIn(request)
     const still = stillAllowed(request)
-    const body = { chatId, text, files, topicId, home }
+    const body = { chatId, text, files, topicId, home, shared }
     const sent = await sends.once({ phoneId: phone.id, key, body }, async (id, keep) => {
       const attachments = db.read((sqlite) => broughtFiles(sqlite, still(sqlite).id, files))
       const { message } = await deps.post(
@@ -125,7 +126,9 @@ export const chatRoutes: Part = (app, deps) => {
         {
           // Typed on this phone, so it can ask an agent to write to them (decision 231).
           ...{ id, still, typed: {} },
-          also(sqlite, _message, now) {
+          // Files alone are words of others too, and stand below this.
+          ...(shared ? { strangers: [STRANGERS_SAID, shared.text].filter((one) => one.trim()).join('\n\n') } : {}), // prettier-ignore
+          also(sqlite, message, now) {
             still(sqlite)
             keep(sqlite, id, now)
           },

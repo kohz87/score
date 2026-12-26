@@ -29,7 +29,7 @@ import app.score.companion.model.Connection
 import app.score.companion.model.Inside
 import java.util.Locale
 
-private val RowsPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
+internal val RowsPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp)
 
 /** You: the link, what may interrupt, and safety. */
 @Composable
@@ -57,11 +57,13 @@ fun YouPlace(inside: Inside, presses: Presses, onSheet: (SheetKind) -> Unit) {
                 val quiet = settings.quiet
                 PressRow("Quiet hours", if (quiet.on) "${quiet.from} to ${quiet.to}" else "Off", Sign.CLOCK) { onSheet(SheetKind.QUIET) }
             }
-            PressRow("Lock this app", if (inside.canLock) lockWords(inside.lockAfterMinutes) else "This phone has no screen lock, so anybody who holds it can open Score", Sign.RIGHT) {
-                if (inside.canLock) onSheet(SheetKind.LOCK)
-            }
+            if (inside.canLock) PressRow("Lock this app", lockWords(inside.lockAfterMinutes), Sign.RIGHT) { onSheet(SheetKind.LOCK) }
+            // Nothing to choose here, so nothing to press.
+            else ListRow(false) { TwoLines("Lock this app", "This phone has no screen lock, so anybody who holds it can open Score") }
             ListRow(true, Modifier.clickable(role = Role.Button) { onSheet(SheetKind.UNLINK) }) { TwoLines("Unlink this phone", null, colors.bad) }
         }
+        Section("This phone")
+        Card(padding = RowsPadding) { ThisApp(inside, onSheet) }
     }
 }
 
@@ -86,7 +88,7 @@ private fun RowScope.TwoLinesOfCard(title: String, under: String) =
     }
 
 @Composable
-private fun PressRow(title: String, under: String, sign: Sign, isLast: Boolean = false, onClick: () -> Unit) =
+internal fun PressRow(title: String, under: String, sign: Sign, isLast: Boolean = false, onClick: () -> Unit) =
     ListRow(isLast, Modifier.clickable(role = Role.Button, onClick = onClick)) {
         TwoLines(title, under)
         SignIcon(sign, null, tint = colors.muted)

@@ -19,6 +19,7 @@ import app.score.companion.core.api.Message
 import app.score.companion.core.api.Messages
 import app.score.companion.core.api.Move
 import app.score.companion.core.api.Need
+import app.score.companion.core.api.Newest
 import app.score.companion.core.api.OtherPart
 import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.PhoneSettings
@@ -34,6 +35,8 @@ import app.score.companion.core.keep.Way
 import app.score.companion.core.net.Place
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
+import app.score.companion.core.talk.Share
+import app.score.companion.core.talk.ShareTo
 import app.score.companion.core.talk.Talk
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskChange
@@ -45,6 +48,7 @@ import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
 import app.score.companion.model.Paper
+import app.score.companion.model.ShareBox
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
@@ -142,7 +146,7 @@ object MadeUp {
     ))
     /** The person named somebody who isn't there. */
     val outsider = Message("21", null, AT, false, listOf(TextPart("@designer does this look right?"), OtherPart("designer isn’t in this room.", OtherPart.Add("designer", "open"))))
-    fun waits(need: Need, said: String, taskId: String? = null) = OtherWaiting("needs:${need.kind}", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need), taskId)
+    fun waits(need: Need, said: String, taskId: String? = null) = OtherWaiting("needs:${need.kind}", "A task of builder waits for you.", null, OtherWaiting.About("Move the notes", said, need), taskId = taskId)
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 
     private val byPerson = listOf(Happened("2026-12-25T17:00:00Z", null, "You made it."), Happened("2026-12-25T17:01:00Z", "builder", "builder began."))
@@ -230,6 +234,14 @@ class Pressed : Presses {
     override fun yes(task: NewTask, begins: When?) = said("yes ${task.title} ${begins?.kind}")
     override fun takeBack(task: NewTask) = said("take back ${task.title}")
     override fun browse(address: String) = said("browse $address")
+    override val share = ShareBox()
+    override fun sendShare(share: Share, to: ShareTo, name: String) = said("share ${share.id} to ${to.chatId} $name: ${this.share.words.text}")
+    override fun shareToTask(share: Share, then: () -> Unit) { said("task of ${share.id}"); then() }
+    override fun dropShare(share: Share) = said("drop ${share.id}")
+    override fun closeShare() = said("close share")
+    override fun toldOfApp(build: Int) = said("told of $build")
+    override fun getApp(newest: Newest) = said("get ${newest.build}")
+    override fun saveApp(newest: Newest) = said("save app ${newest.build}")
 
     /** Without what the screens do by themselves. */
     val byFinger get() = all.filterNot { it.startsWith("seen") || it.startsWith("older") || it.startsWith("load") }
