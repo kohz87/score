@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
@@ -28,6 +29,7 @@ import app.score.companion.core.api.textOf
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
 import app.score.companion.model.noticeIdOf
+import java.time.LocalDateTime
 import kotlinx.coroutines.launch
 
 /** Newest first, as in Score's own bell; what has no time comes after it, in Score's order. */
@@ -41,38 +43,42 @@ fun byChat(items: List<WaitingItem>, inside: Inside): List<Pair<String?, List<Wa
 
 /** What waits, and its answers. While it is open nothing in it changes places, so that no press lands on another card. */
 @Composable
-fun NeedsSheet(inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, onClose: () -> Unit) {
+fun NeedsSheet(inside: Inside, presses: Presses, now: LocalDateTime, onChat: (ChatKey) -> Unit, onClose: () -> Unit) {
     var order by remember { mutableStateOf(emptyList<String>()) }
     val all = inside.waiting.associateBy(::noticeIdOf)
-    val now = keptOrder(order, newestFirst(inside.waiting).map(::noticeIdOf))
-    if (now != order) order = now
+    val ids = keptOrder(order, newestFirst(inside.waiting).map(::noticeIdOf))
+    if (ids != order) order = ids
     val scroll = rememberScrollState()
     Sheet(if (all.isEmpty()) "Nothing needs you" else "Needs you", onClose, scroll) {
-        val sections = byChat(now.mapNotNull(all::get), inside)
+        val sections = byChat(ids.mapNotNull(all::get), inside)
         for ((chat, items) in sections) {
             if (sections.size > 1 || chat != null) Section(chat ?: "Other")
-            for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, onChat, modifier) } }
+            for (item in items) key(noticeIdOf(item)) { CameHere(noticeIdOf(item), inside, presses, scroll) { modifier -> Waits(item, inside, presses, now, onChat, modifier) } }
         }
     }
 }
 
-/** The card that a notification was about comes to the top. It jumps there: what it would run past on the way isn't read. */
+/** The card that a notification was about comes to the top. It jumps there, and until it stands there nothing counts as seen (`Seen.kt`). */
 @Composable
 private fun CameHere(id: String, inside: Inside, presses: Presses, scroll: ScrollState, card: @Composable (Modifier) -> Unit) {
     val scope = rememberCoroutineScope()
     card(
         if (inside.cameFor?.id != id) Modifier else Modifier.onGloballyPositioned { at ->
-            scope.launch { scroll.scrollTo(at.positionInParent().y.toInt()) }
-            presses.arrived()
+            scope.launch {
+                scroll.scrollTo(at.positionInParent().y.toInt())
+                // The next picture lays it out there; after that it stands.
+                repeat(2) { withFrameNanos { } }
+                presses.arrived()
+            }
         },
     )
 }
 
 @Composable
-private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, onChat: (ChatKey) -> Unit, modifier: Modifier) = Box(modifier) {
+private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, now: LocalDateTime, onChat: (ChatKey) -> Unit, modifier: Modifier) = Box(modifier) {
     when (item) {
         is Question -> QuestionCard(item, inside, presses)
-        is Approval -> ApprovalCard(item, inside, presses)
+        is Approval -> ApprovalCard(item, inside, presses, now)
         // One sentence for TalkBack.
         else -> Card(Modifier.padding(bottom = 12.dp).semantics(mergeDescendants = true) { }, waits = true) {
             val other = item as? OtherWaiting
@@ -80,7 +86,7 @@ private fun Waits(item: WaitingItem, inside: Inside, presses: Presses, onChat: (
             val under = other?.task?.let { listOfNotNull(lineOf(it.title), it.said).joinToString("\n") }?.let { textOf(it, 600) }
             if (!under.isNullOrEmpty()) Text(under, Modifier.padding(top = 6.dp), color = colors.soft, style = Type.muted)
             other?.task?.need?.let { Choices(it) }
-            Quiet("Answer it in Score on the web.", Modifier.padding(top = 10.dp))
+            Quiet(other?.where?.let { textOf(it, 400) }?.ifEmpty { null } ?: "Answer it in Score on the web.", Modifier.padding(top = 10.dp))
             item.chatId?.let { chat -> Button("Open the chat", { onChat(ChatKey(chat)) }, Modifier.padding(top = 12.dp)) }
         }
     }

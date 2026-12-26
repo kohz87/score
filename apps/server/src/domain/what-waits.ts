@@ -108,11 +108,13 @@ export const saidOf = (what: WaitingRow['what'], who: string): string => SAID[wh
 export const lineOf = (
   sqlite: DatabaseSync,
   row: Pick<WaitingRow, 'what' | 'agent_id' | 'room_id' | 'title'>,
+  /** Something these rows don't have, in words of its own. */
+  said = saidOf(row.what, nameOf(sqlite, row.agent_id)),
 ): string => {
   const chat = row.room_id === null ? '' : ` in ${chatName(sqlite, row.room_id)}`
   // Only of one that is done, which the person asked to hear of.
   const title = row.what === 'done' && row.title !== null ? `: ${row.title}` : ''
-  return redact(`${saidOf(row.what, nameOf(sqlite, row.agent_id))}${chat}${title}.`).slice(0, 1000)
+  return redact(`${said}${chat}${title}.`).slice(0, 1000)
 }
 
 const ALL = waitingSql({ turn: '0', pause: '0' })

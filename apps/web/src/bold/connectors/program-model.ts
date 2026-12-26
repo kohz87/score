@@ -92,18 +92,7 @@ export function isAnotherProgram(program: ConnectorProgram, draft: ProgramDraft)
   )
 }
 
-/** The programs that wait for a person's yes, for the bell: the newest first. */
-export interface WaitingProgram {
-  id: string
-  name: string
-  since: string
-}
-export const waitingPrograms = (servers: readonly McpServer[]): WaitingProgram[] =>
-  servers
-    .flatMap(({ id, label, program }) =>
-      program?.state === 'approve' ? [{ id, name: label, since: program.changedAt ?? '' }] : [],
-    )
-    .sort((a, b) => b.since.localeCompare(a.since))
+export { waitingPrograms, type WaitingProgram } from '@score/contract'
 
 const MB = 1_000_000
 export const sizeText = ({ files, bytes }: { files: number; bytes: number }): string =>

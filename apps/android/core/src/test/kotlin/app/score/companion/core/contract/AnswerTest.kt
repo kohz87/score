@@ -1,6 +1,7 @@
 package app.score.companion.core.contract
 
 import app.score.companion.core.SoftApproval
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.answer.digestOf
@@ -70,7 +71,7 @@ class AnswerTest {
         }
         throw AssertionError("No card came")
     }
-    private fun read(card: Approval) = (0..<Review.piecesOf(card)).fold(Review.of(card)) { review, piece -> review.saw(piece) }
+    private fun read(card: Approval) = (0..<Review.piecesOf(card)).fold(Review.of(card)) { review, piece -> review.saw(Glimpse(card.digest, piece, 0, 100, 300, 100, 20)) }
     private fun refusal(told: Told<Unit>) = (told as? Told.Refused)?.code ?: told.toString()
 
     @Test
@@ -112,6 +113,8 @@ class AnswerTest {
         val rang = CopyOnWriteArrayList<Ring>()
         val over = CopyOnWriteArrayList<String>()
         val shade = object : Shade {
+            override val room = 40
+            override fun count(all: Int, isLoud: Boolean) = Unit
             override fun show(rings: List<Ring>) { rang += rings }
             override fun takeDown(ids: List<String>) { over += ids }
         }

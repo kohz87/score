@@ -15,6 +15,7 @@ import app.score.companion.core.told.LedgerStore
 import app.score.companion.core.told.Pocket
 import app.score.companion.core.told.Ring
 import app.score.companion.core.told.Shade
+import app.score.companion.core.told.Step
 import app.score.companion.core.told.Teller
 import java.io.IOException
 import java.net.URLDecoder
@@ -103,20 +104,27 @@ class PocketTest {
 
     private class Dies : RuntimeException()
 
-    private class Phone(val random: Random) : LedgerStore, Shade {
+    private class Phone(val random: Random, val most: Int = 40) : LedgerStore, Shade {
         var bytes: ByteArray? = null
         var dies = false
         val rang = mutableListOf<String>()
         val up = mutableSetOf<String>()
         /** Written down, and then the phone died before it could show them. */
         val lost = mutableSetOf<String>()
+        /** Told without a sound of their own: there was no room, or it was shown when there was. */
+        val held = mutableSetOf<String>()
+        var counted = 0
+        /** The person wiped some away: the app hears nothing of that, but there is room again. */
+        override val room get() = most - up.size
+        override fun count(all: Int, isLoud: Boolean) { counted = all }
         override fun read() = Ledger.read(bytes)
         override fun write(ledger: Ledger) {
             if (dies && random.nextInt(60) == 0) throw IOException("Full")
             val before = read().entries.map { it.id }.toSet()
             bytes = ledger.toBytes()
+            held += ledger.entries.filter { it.isHeld }.map { it.id }
             if (dies && random.nextInt(12) == 0) {
-                lost += ledger.entries.filter { it.up }.map { it.id } - before
+                lost += ledger.entries.filter { it.isOpen }.map { it.id } - before
                 throw Dies()
             }
         }
@@ -124,6 +132,7 @@ class PocketTest {
             // Score's own are never quiet here: those are the ones shown again after a restart.
             rang += rings.filterNot { it.isQuiet }.map { it.id }
             up += rings.map { it.id }
+            assertTrue("More than the drawer holds", up.size <= most)
         }
         override fun takeDown(ids: List<String>) { up -= ids.toSet() }
     }
@@ -131,14 +140,16 @@ class PocketTest {
     @Test
     fun `any order of events, broken connections, deaths and answers - each thing rings once at most, and what is over is gone`() {
         var (rings, gone, deaths, resets) = listOf(0, 0, 0, 0)
+        var (tight, promoted) = 0 to 0
         forAll(2_000) { random ->
             val score = Score(random)
-            val phone = Phone(random)
+            val phone = Phone(random, random.one(listOf(2, 40)))
             repeat(random.nextInt(5)) { score.happens() }
             val atFirst = score.waiting
             var teller = Teller(phone, phone)
             var first: Int? = null
             var isReset = false
+            var deathly = false
             fun connect(whole: Boolean) = runBlocking {
                 score.cut = if (whole) ({ false }) else ({ random.nextInt(40) == 0 })
                 phone.dies = !whole
@@ -148,10 +159,12 @@ class PocketTest {
                 } catch (_: IOException) {
                 } catch (_: Dies) {
                     deaths += 1
+                    deathly = true
                     teller = Teller(phone, phone)
                     // The app alone, whose notifications stay, or the whole phone, whose notifications are gone.
                     if (random.nextBoolean()) {
                         phone.up.clear()
+                        phone.counted = 0
                         runBlocking { try { teller.step(Ledger::restarted) } catch (_: Exception) { teller = Teller(phone, phone) } }
                     }
                 }
@@ -166,7 +179,7 @@ class PocketTest {
                     2 -> {
                         val (asOf, was) = score.log.size to score.waiting
                         if (random.nextBoolean()) connect(false)
-                        runBlocking { try { teller.step { it.read(was, asOf.toLong()) } } catch (_: IOException) { } catch (_: Dies) { teller = Teller(phone, phone) } }
+                        runBlocking { try { teller.step { it.read(was, asOf.toLong()) } } catch (_: IOException) { } catch (_: Dies) { deathly = true; teller = Teller(phone, phone) } }
                     }
                 }
                 connect(false)
@@ -177,16 +190,26 @@ class PocketTest {
             assertEquals("twice", phone.rang.toSet().size, phone.rang.size)
             assertTrue("over and still there", phone.up.filter { it.startsWith("approval") }.all { it in score.waiting })
             // What waits has rung, but what waited already when this phone began, and what was lost with a death.
-            val missing = score.waiting - phone.rang.toSet() - phone.lost
+            val missing = score.waiting - phone.rang.toSet() - phone.lost - phone.held
             assertTrue("$missing", missing.all { id -> id in atFirst || score.log.indexOfFirst { it.id == id } < (first ?: Int.MAX_VALUE) })
             if (!isReset && first != null) {
-                val done = score.log.drop(first).filterIsInstance<Score.Done>().map { it.id }.toSet() - phone.rang.toSet() - phone.lost
+                val done = score.log.drop(first).filterIsInstance<Score.Done>().map { it.id }.toSet() - phone.rang.toSet() - phone.lost - phone.held
                 assertEquals(emptySet<String>(), done)
             }
+            // What the ledger calls told stands there or was wiped away, what is held is counted, and nothing is held while there is room.
+            val ledger = Ledger.read(phone.bytes)
+            val held = ledger.entries.filter { it.isHeld }.map { it.id }.toSet()
+            assertTrue("told and never shown", ledger.entries.filter { it.up }.map { it.id }.toSet().let { all -> all == phone.up || deathly })
+            assertTrue("held and shown", held.none { it in phone.up })
+            assertEquals(if (held.isEmpty()) 0 else (held + ledger.open.map { it.id }.filter { it.startsWith("approval") }).size, phone.counted)
+            assertTrue("held though there is room", held.isEmpty() || phone.room <= 0)
+            if (held.isNotEmpty()) tight += 1
+            promoted += phone.held.count { it in phone.up }
             rings += phone.rang.size
             gone += phone.rang.count { it.startsWith("approval") && it !in score.waiting }
         }
         assertTrue("$rings $gone $deaths $resets", minOf(rings, gone, deaths, resets) > 500)
+        assertTrue("$tight $promoted", minOf(tight, promoted) > 100)
     }
 
     private fun notice(id: String, kind: String = "waits") = News.Told(Notice(id, kind, "T", null, About("approval", "x")))
@@ -200,7 +223,7 @@ class PocketTest {
             ledger = ledger.seen { it.id == "n$n" }.ledger
         }
         assertEquals(Ledger.MOST, ledger.entries.size)
-        assertEquals(listOf("old"), ledger.up.map { it.id })
+        assertEquals(listOf("old"), ledger.open.map { it.id })
         assertEquals(ledger, Ledger.read(ledger.toBytes()))
         assertEquals(Ledger(), Ledger.read("no".encodeToByteArray()))
         // Not a word of what was told lies on the phone.
@@ -212,7 +235,31 @@ class PocketTest {
         val told = Ledger(gap = Ledger.Gap.NONE).take(listOf(notice("a"), notice("d", "done")), Mark("e", 1)).ledger
         val step = told.restarted()
         assertEquals(listOf("a" to true), step.rings.map { it.id to it.isQuiet })
-        assertEquals(listOf("a"), step.ledger.up.map { it.id })
+        assertEquals(listOf("a"), step.ledger.open.map { it.id })
+    }
+
+    /** Android's drawer takes 50 of one app, and says nothing of the rest. */
+    @Test
+    fun `beyond the room of the drawer things are held and counted, and shown without a sound as others go`() = runBlocking {
+        val phone = Phone(Random(1), most = 3)
+        val teller = Teller(phone, phone)
+        teller.step { Step(it.copy(gap = Ledger.Gap.NONE)) }
+        teller.step { it.take(listOf(notice("d", "done")) + List(5) { n -> notice("w$n") }, Mark("e", 1)) }
+        assertEquals(setOf("w0", "w1", "w2") to 6, phone.up to phone.counted)
+        assertEquals(phone.up, teller.now().entries.filter { it.up }.map { it.id }.toSet())
+        // Answered elsewhere, one that stands there and one that is held.
+        teller.step { it.read(setOf("w0", "w2", "w3"), 1) }
+        assertEquals(setOf("w0", "w2", "w3") to 4, phone.up to phone.counted)
+        assertEquals(listOf("w0", "w1", "w2"), phone.rang)
+        teller.step { all -> all.seen { it.id == "w0" } }
+        assertEquals(setOf("d", "w2", "w3") to 0, phone.up to phone.counted)
+        // Started anew, the phone shows again what waits, as many as fit.
+        repeat(4) { n -> teller.step { it.take(listOf(notice("x$n")), Mark("e", 2)) } }
+        phone.up.clear()
+        teller.step(Ledger::restarted)
+        assertEquals(3 to 6, phone.up.size to phone.counted)
+        teller.forget()
+        assertEquals(emptySet<String>() to 0, phone.up to phone.counted)
     }
 
     @Test

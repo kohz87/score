@@ -2,12 +2,14 @@ package app.score.companion.told
 
 import android.app.ActivityManager
 import android.app.KeyguardManager
+import android.app.Notification
 import android.content.Context
 import android.os.PowerManager
 import android.os.SystemClock
 import app.score.companion.core.api.lineOf
 import app.score.companion.core.keep.LinkRecord
 import app.score.companion.core.keep.Way
+import app.score.companion.core.net.Door
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Told
 import app.score.companion.core.net.Why
@@ -44,12 +46,12 @@ typealias Linked = Pair<LinkRecord, PhoneIdentity>
 /** Tells the person while the app is in the pocket, by the way they chose. One for the whole process; the service, the job and the buttons all go through it. */
 class PhoneTelling(
     private val context: Context, store: LedgerStore, private val link: () -> Linked?,
-    private val doors: (Linked) -> Doors = { doorsOf(it.first, it.second) },
+    private val doors: (Linked) -> Doors = { doorsOf(it.first, it.second) }, private val pocketDoor: (Linked) -> Door = { pocketDoorOf(it.first, it.second) },
 ) : Telling {
-    val shade = AndroidShade(context)
+    private val awake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "score:told").apply { setReferenceCounted(false) }
+    val shade = AndroidShade(context) { awake.acquire(it.coerceAtLeast(AWAKE_MS)) }
     private val teller = Teller(store, shade)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val awake = context.getSystemService(PowerManager::class.java).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "score:told").apply { setReferenceCounted(false) }
 
     /** The service and the job never listen at the same time. */
     private val listening = Mutex()
@@ -57,6 +59,7 @@ class PhoneTelling(
     @Volatile private var pocket: Pocket? = null
     @Volatile private var staying: Job? = null
     @Volatile private var heardAt = 0L
+    @Volatile private var isThere = false
 
     override val state = MutableStateFlow(TellState())
     override val cameFor = MutableStateFlow<CameFor?>(null)
@@ -92,15 +95,23 @@ class PhoneTelling(
         withContext(Dispatchers.IO) { listening.withLock { try { teller.forget() } catch (_: IOException) { } } }
     }
 
+    /** The quiet line of the connection, as it is now. The service may be started again at any time, and has to put it there each time. */
+    @Synchronized fun line(): Notification = shade.line(isThere)
+
+    @Synchronized private fun turned(isThere: Boolean) {
+        this.isThere = isThere
+        shade.showLine(isThere)
+    }
+
     /** For the service: until it is ended, or Score says that it is over. */
-    fun stay(onState: (Boolean) -> Unit, onEnd: () -> Unit) {
+    fun stay(onEnd: () -> Unit) {
         if (staying?.isActive == true) return
         heardAt = SystemClock.elapsedRealtime()
         staying = scope.launch {
             val linked = linked()
             if (linked != null && linked.first.way == Way.AT_ONCE) listening.withLock {
                 val new = pocketOf(linked).also { pocket = it }
-                try { over(new.stay(onState)) } finally { pocket = null }
+                try { over(new.stay(::turned)) } finally { pocket = null; isThere = false }
             }
             onEnd()
         }
@@ -110,8 +121,10 @@ class PhoneTelling(
 
     fun leave() { staying?.cancel() }
 
-    /** One look, for the job. True: Score was there, or somebody listens already. */
-    suspend fun lookOnce(): Boolean {
+    /** One look, for the job. True: Score was there, or somebody listens already. What this phone can't write down now it tells the next time. */
+    suspend fun lookOnce(): Boolean = try { looked() } catch (_: IOException) { false }
+
+    private suspend fun looked(): Boolean {
         if (pocket != null) return true
         val linked = linked() ?: return true
         if (linked.first.way == null || linked.first.way == Way.NOT) return true
@@ -149,17 +162,17 @@ class PhoneTelling(
 
     private fun linked(): Linked? = try { link() } catch (_: IOException) { null }
 
-    private fun pocketOf(linked: Linked) = Pocket(pocketDoorOf(linked.first, linked.second), teller, awake = { hasNews ->
+    private fun pocketOf(linked: Linked) = Pocket(pocketDoor(linked), teller, awake = { hasNews ->
         heardAt = SystemClock.elapsedRealtime()
         if (hasNews) awake.acquire(AWAKE_MS)
     })
 
     /** A no, or an answer that Score offered. A yes never comes here. Nothing is kept for later: what doesn't arrive now is not given. */
     internal suspend fun press(it: Carried) {
-        if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return shade.say(it.id, "Unlock the phone, then press again.")
+        if (context.getSystemService(KeyguardManager::class.java).isDeviceLocked) return shade.say(it, "Unlock the phone, then press again.")
         synchronized(pressed) { if (!pressed.add(it.id)) return }
         try {
-            val linked = withContext(Dispatchers.IO) { linked() } ?: return shade.say(it.id, NOTHING)
+            val linked = withContext(Dispatchers.IO) { linked() } ?: return shade.say(it, NOTHING)
             val reading = Reading(doors(linked), Instant::now)
             val told = try {
                 withTimeoutOrNull(PRESS) {
@@ -172,9 +185,9 @@ class PhoneTelling(
             } finally { reading.close() }
             when {
                 told is Told.Good -> step { all -> all.seen { one -> one.id == it.id } }
-                told is Told.Refused -> shade.say(it.id, lineOf(told.message))
-                told is Told.NotReached && told.failure.why == Why.NO_NETWORK -> shade.say(it.id, "This phone has no network. $NOTHING")
-                else -> shade.say(it.id, "Score didn’t answer. Open it to see whether that counted.")
+                told is Told.Refused -> shade.say(it, lineOf(told.message))
+                told is Told.NotReached && told.failure.why == Why.NO_NETWORK -> shade.say(it, "This phone has no network. $NOTHING")
+                else -> shade.say(it, "Score didn’t answer. Open it to see whether that counted.")
             }
         } finally { synchronized(pressed) { pressed.remove(it.id) } }
     }

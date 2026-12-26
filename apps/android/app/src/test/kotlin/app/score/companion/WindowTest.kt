@@ -3,6 +3,15 @@ package app.score.companion
 import android.Manifest.permission.HIDE_OVERLAY_WINDOWS
 import android.app.Activity
 import android.os.Build
+import android.os.Looper
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.MotionEvent.FLAG_WINDOW_IS_OBSCURED
+import android.view.MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED
+import android.view.MotionEvent.PointerCoords
+import android.view.MotionEvent.PointerProperties
+import android.view.View
+import android.view.View.MeasureSpec
 import android.view.WindowManager.LayoutParams
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.keep.LinkRecord
@@ -93,6 +102,28 @@ class WindowTest {
         val flags = ReflectionHelpers.getField<Int>(window.attributes, "privateFlags")
         assertEquals(1 shl 19, flags and (1 shl 19))
         assertTrue(window.decorView.filterTouchesWhenObscured)
+    }
+
+    private fun touch(activity: MainActivity, what: Int, flags: Int) =
+        MotionEvent.obtain(0, 0, what, 1, arrayOf(PointerProperties().apply { id = 0 }), arrayOf(PointerCoords().apply { x = 50f; y = 50f }), 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, flags)
+            .let { activity.dispatchTouchEvent(it) }
+
+    /** Android tells that something of another app lies somewhere over the window, though not under the finger. Before Android 12 it can't be kept away. */
+    @Test
+    fun `before Android 12 a window of another app that covers only a part of it stops every press, and the person hears why`() {
+        for ((sdk, flags, stops) in listOf(Triple(30, FLAG_WINDOW_IS_PARTIALLY_OBSCURED, true), Triple(29, FLAG_WINDOW_IS_OBSCURED, true), Triple(30, 0, false))) {
+            ReflectionHelpers.setStaticField(Build.VERSION::class.java, "SDK_INT", sdk)
+            val activity = Robolectric.buildActivity(MainActivity::class.java).create().start().get()
+            var pressed = 0
+            activity.setContentView(View(activity).apply { setOnTouchListener { _, _ -> pressed += 1; true } })
+            activity.window.decorView.run { measure(MeasureSpec.makeMeasureSpec(500, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(500, MeasureSpec.EXACTLY)); layout(0, 0, 500, 500) }
+            touch(activity, MotionEvent.ACTION_DOWN, flags)
+            touch(activity, MotionEvent.ACTION_UP, flags)
+            assertEquals("Android $sdk", if (stops) 0 else 2, pressed)
+            val model = ReflectionHelpers.callInstanceMethod<AppModel>(activity, "getModel")
+            shadowOf(Looper.getMainLooper()).idle()
+            assertEquals(if (stops) "Another app shows something over Score. Close that, then press again." else null, model.inside.value.notice)
+        }
     }
 
     @Test

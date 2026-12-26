@@ -94,6 +94,7 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/approval-store.ts',
     'domain/boards/board-room-id.ts',
     'domain/main-agent/main.ts',
+    'domain/needs-elsewhere.ts',
     'domain/ownership.ts',
     'domain/plain-names.ts',
     'domain/questions.ts',

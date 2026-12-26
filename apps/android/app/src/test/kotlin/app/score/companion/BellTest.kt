@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import app.score.companion.core.answer.Review
 import app.score.companion.core.api.About
 import app.score.companion.core.api.Approval
+import app.score.companion.core.api.OtherWaiting
 import app.score.companion.core.api.WaitingItem
 import app.score.companion.core.keep.Way
 import app.score.companion.model.CameFor
@@ -55,7 +56,7 @@ class BellTest {
     private fun open() = compose.runOnIdle { nav.over(SheetKind.NEEDS) }.also { compose.waitForIdle() }
     /** What the screen has reported as seen goes into the review, as the model does it. */
     private fun take() = compose.runOnIdle {
-        inside = inside.copy(reviews = inside.reviews.mapValues { (id, one) -> pressed.saw.filter { it.first == id }.fold(one) { all, (_, n) -> all.saw(n) } })
+        inside = inside.copy(reviews = inside.reviews.mapValues { (id, one) -> pressed.saw.filter { it.first == id }.fold(one) { all, (_, now) -> all.saw(now) } })
     }.also { compose.waitForIdle() }
 
     @Test
@@ -73,6 +74,24 @@ class BellTest {
     }
 
     @Test
+    fun `a time of another day has its day`() {
+        val on = { at: String, until: String -> MadeUp.signed(MadeUp.push.run { Approval("$at$until", agentId, agentName, title, command, lines, chatId, null, at, until) }) }
+        show(on("2026-12-25T09:10:00Z", "2026-12-26T09:20:00Z"), on("2026-12-24T09:30:00Z", "2027-01-02T09:40:00Z"))
+        open()
+        fun clock(at: String) = app.score.companion.ui.clock(Instant.parse(at))
+        compose.onNodeWithText("asked at ${clock("2026-12-25T09:10:00Z")} · until 26 Dec, ${clock("2026-12-26T09:20:00Z")}", substring = true).assertExists()
+        compose.onNodeWithText("asked on 24 Dec, ${clock("2026-12-24T09:30:00Z")} · until 2 Jan 2027, ${clock("2027-01-02T09:40:00Z")}", substring = true).assertExists()
+    }
+
+    @Test
+    fun `what only Score's pages can answer says where`() {
+        show(OtherWaiting("sign-in:mail:x", "Sign in again to Mail.", null, where = "Sign in again in Score, under Connectors."), OtherWaiting("code:c", "Code waits for your approval.", null))
+        open()
+        compose.onNodeWithText("Sign in again in Score, under Connectors.", substring = true).assertExists()
+        assertEquals(1, compose.onAllNodesWithText("Answer it in Score on the web.", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun `a long list can be allowed only when its end was on the screen, and all is ticked at first`() {
         val long = MadeUp.signed(MadeUp.mails.run { Approval("l", agentId, agentName, title, command, lines, chatId, app.score.companion.core.api.Calls("server", "Gmail", "trash_thread", List(30) { n -> list!!.calls[0].run { app.score.companion.core.api.Calls.Call(n, true, names, args, shown, said) } }, list!!.yes), at) })
         show(long)
@@ -80,7 +99,7 @@ class BellTest {
         take()
         assertFalse(inside.reviews.getValue("l").isRead)
         compose.onNodeWithText("Allow 30").assertIsNotEnabled()
-        compose.onNodeWithText("Read to the end first. Then you can say yes.").assertExists()
+        compose.onNodeWithText("Read all of it first. Then you can say yes.").assertExists()
         for (n in 0 until 30) compose.onAllNodes(isToggleable())[n].performScrollTo().assertIsOn()
         compose.onNodeWithText("Allow 30").performScrollTo()
         take()
@@ -146,7 +165,7 @@ class BellTest {
     @Test
     fun `being told is asked for once, and each way says what it costs`() {
         show { copy(way = null) }
-        compose.onNodeWithText("Not now").performClick()
+        compose.onNodeWithText("No").performClick()
         assertEquals("tell NOT", pressed.all.last { it.startsWith("tell") })
         compose.onNodeWithText("Choose").performClick()
         compose.waitForIdle()

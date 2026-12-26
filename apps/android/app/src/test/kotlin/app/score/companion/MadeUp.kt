@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.digestOf
 import app.score.companion.core.api.Agent
 import app.score.companion.core.api.Approval
@@ -135,6 +136,9 @@ object MadeUp {
     val outcome = Outcome.There("t1", TaskDetail("t1", "What made search slow", "lead", "c-lead", "2026-12-25T18:41:00Z", said[1]))
 }
 
+/** All of a piece at once, as a small one stands on the screen. */
+fun whole(card: Approval, piece: Int) = Glimpse(card.digest, piece, 0, 100, 300, 100, 20)
+
 /** Writes down what was pressed. */
 class Pressed : Presses {
     val all = mutableListOf<String>()
@@ -181,8 +185,8 @@ class Pressed : Presses {
     override fun tellBy(way: Way) { all += "tell $way" }
     override fun lookAtRights() { all += "rights" }
     /** By the person's eye, not by a finger. */
-    val saw = mutableListOf<Pair<String, Int>>()
-    override fun saw(approvalId: String, piece: Int) { saw += approvalId to piece }
+    val saw = mutableListOf<Pair<String, Glimpse>>()
+    override fun saw(approvalId: String, now: Glimpse) { saw += approvalId to now }
     override fun tick(approvalId: String, n: Int, on: Boolean) { all += "tick $approvalId $n $on" }
     override fun approve(approvalId: String) { all += "approve $approvalId" }
     override fun refuse(approvalId: String) { all += "refuse $approvalId" }

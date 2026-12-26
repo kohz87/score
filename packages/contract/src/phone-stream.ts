@@ -14,7 +14,7 @@ export const AppChangedSchema = z.object({
   id: id.nullable(),
 })
 export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.string() })
-/** `other`: a pause, code or a workflow, which are answered in Score. */
+/** `other`: a pause, code, a workflow, a report, a connector or the fence, which are answered in Score. */
 const AppAboutSchema = z.object({
   what: z.enum(['approval', 'question', 'task', 'chat', 'other']),
   id,
@@ -33,6 +33,8 @@ export const AppNoticeSchema = z.object({
   at,
   /** Of a question with a few short answers, of which one is chosen. Not there while the person hides details. */
   answers: z.array(z.string()).optional(),
+  /** `text` isn't all of it. Then there are no `answers`, and nothing should be answered before it was opened and read. */
+  cut: z.literal(true).optional(),
 })
 export type AppNotice = z.infer<typeof AppNoticeSchema>
 /**

@@ -1,5 +1,6 @@
 package app.score.companion.model
 
+import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.Review
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.api.Approval
@@ -17,8 +18,7 @@ class Deciding(
     private val reading: Reading, private val live: Live, private val state: MutableStateFlow<Inside>, private val scope: CoroutineScope,
     private val phone: Phone, private val say: (String) -> Unit,
 ) {
-    /** The end of piece `n` of a card stood on the screen. */
-    fun saw(id: String, piece: Int) = review(id) { _, review -> review.saw(piece) }
+    fun saw(id: String, now: Glimpse) = review(id) { _, review -> review.saw(now) }
 
     fun tick(id: String, n: Int, on: Boolean) = review(id) { card, review -> review.tick(card, n, on) }
 

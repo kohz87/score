@@ -28,6 +28,7 @@ import app.score.companion.core.talk.nextOf
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
@@ -51,6 +52,7 @@ class BreakingTest {
     val temporary = TemporaryFolder()
 
     companion object {
+        private const val SEED = 20261226
         private val started = lazy { RealScore() }
         private val score by started
 
@@ -85,7 +87,9 @@ class BreakingTest {
 
     @Test
     fun `wherever the wire breaks and the app ends, each message is in Score once, in order, with its files`() = runBlocking {
-        val random = Random(20261226)
+        // Each thread has a seed of its own, and each connection too: shared, their turns would decide what is drawn.
+        val random = Random(SEED)
+        val connections = AtomicInteger()
         val room = score.tell("room start-page").jsonObject.let { it["id"] ?: it["room"]!!.jsonObject["id"] }!!.jsonPrimitive.content
         val own = ScoreApi(door(straight)).home().good().main!!
         Cutting(straight).use { wire ->
@@ -102,15 +106,25 @@ class BreakingTest {
                 val waiting = nextOf(box.letters.value) ?: return@runBlocking
                 if (waiting.mayHaveArrived && said().any { it.text == waiting.text }) lostAnswers += 1
             }
-            fun some() = when (random.nextInt(8)) { 0 -> Long.MAX_VALUE; in 1..3 -> 1L + random.nextInt(4_000); 4, 5 -> 1L + random.nextInt(2_000); else -> 1L + random.nextInt(90_000) }
+            fun some(random: Random) = when (random.nextInt(8)) { 0 -> Long.MAX_VALUE; in 1..3 -> 1L + random.nextInt(4_000); 4, 5 -> 1L + random.nextInt(2_000); else -> 1L + random.nextInt(90_000) }
             // The handshake takes about a thousand bytes each way, the answer to a message some hundred.
-            wire.budget = { if (random.nextInt(2) == 0) Long.MAX_VALUE to 900L + random.nextInt(700) else some() to some() }
+            wire.budget = { Random(SEED + connections.incrementAndGet()).let { if (it.nextInt(2) == 0) Long.MAX_VALUE to 900L + it.nextInt(700) else some(it) to some(it) } }
             val vault = Vault(File(temporary.root, "files"))
-            val sealer = SoftSealer(random)
+            val sealer = SoftSealer(Random(SEED - 1))
             fun starts() = runBlocking { Outbox(SealedFile(File(temporary.root, "outbox"), sealer, 1_000_000), vault, System::currentTimeMillis, Dispatchers.IO).also { it.open() } }
             var outbox = starts()
             val written = mutableListOf<Letter>()
-            repeat(rounds()) { n ->
+            suspend fun allGone() {
+                var tries = 0
+                while (outbox.letters.value.isNotEmpty()) {
+                    check(tries++ < 1_000) { "It never ends: ${outbox.letters.value.map { it.refused }}" }
+                    delay(50)
+                    sends(outbox)
+                }
+            }
+            var n = 0
+            // How the threads take turns decides how many answers are lost, so it goes on until there were enough.
+            while (n < rounds() || lostAnswers < 3 && n < rounds() + 500) {
                 val files = if (n % 4 != 0) emptyList() else listOf(bytes(n)).map {
                     val id = UUID.randomUUID().toString()
                     Enclosed(id, "a$n.txt", "text/plain", it.size.toLong(), false, vault.put(id, it.inputStream(), 100_000).key)
@@ -128,12 +142,8 @@ class BreakingTest {
                     outbox = starts()
                 }
                 if (random.nextBoolean()) sends(outbox)
-            }
-            var tries = 0
-            while (outbox.letters.value.isNotEmpty()) {
-                check(tries++ < 1_000) { "It never ends: ${outbox.letters.value.map { it.refused }}" }
-                delay(50)
-                sends(outbox)
+                n += 1
+                if (n >= rounds()) allGone()
             }
             assertTrue("$lostAnswers", lostAnswers >= 3)
             assertTrue("${wire.cuts}", wire.cuts.get() > rounds() / 2)
@@ -143,8 +153,8 @@ class BreakingTest {
             // The file is the file: read back over the same API.
             val last = written.last { it.files.isNotEmpty() }
             val api = ScoreApi(door(straight))
-            val n = last.text.substringAfter(' ').toInt()
-            assertArrayEquals(bytes(n), api.file(last.chatId, names.getValue(last.key), 0).good())
+            val nth = last.text.substringAfter(' ').toInt()
+            assertArrayEquals(bytes(nth), api.file(last.chatId, names.getValue(last.key), 0).good())
         }
     }
 
@@ -152,12 +162,12 @@ class BreakingTest {
 
     @Test
     fun `however often the stream breaks, a reply grows word by word, and in the end it is what Score has`() = runBlocking {
-        val random = Random(7)
+        val connections = AtomicInteger()
         val api = ScoreApi(door(straight))
         val main = api.home().good().main!!
         Cutting(straight).use { wire ->
             // What waits comes in one piece of up to 16 KB, which can only be read whole, so some have to be larger than that. The slow reply at the end comes in small ones.
-            wire.budget = { Long.MAX_VALUE to 1_200L + random.nextInt(if (random.nextInt(5) > 0) 1_500 else 30_000) }
+            wire.budget = { Random(SEED + connections.incrementAndGet()).let { Long.MAX_VALUE to 1_200L + it.nextInt(if (it.nextInt(5) > 0) 1_500 else 30_000) } }
             var talk = Talk()
             var mark: Mark? = null
             var pieces = 0
@@ -186,7 +196,7 @@ class BreakingTest {
                     delay(50)
                 }
             }
-            val outbox = Outbox(SealedFile(File(temporary.root, "outbox"), SoftSealer(random), 1_000_000), Vault(File(temporary.root, "files")), System::currentTimeMillis, Dispatchers.IO).also { it.open() }
+            val outbox = Outbox(SealedFile(File(temporary.root, "outbox"), SoftSealer(Random(SEED)), 1_000_000), Vault(File(temporary.root, "files")), System::currentTimeMillis, Dispatchers.IO).also { it.open() }
             repeat(25) {
                 outbox.add(Letter(UUID.randomUUID().toString(), main.chatId, if (it == 24) "Slowly [fake:slow]" else "Tell me $it", System.currentTimeMillis(), main.topicId))
                 outbox.goes(api)

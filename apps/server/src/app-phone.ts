@@ -30,7 +30,7 @@ const NEVER = [8740, 8741, 8750, 8795]
  */
 export function registerPhones(
   app: FastifyInstance,
-  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled'> & {
+  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled' | 'programOf'> & {
     db: ScoreDb
     ingest: Ingest
     media: MediaStore
@@ -48,6 +48,7 @@ export function registerPhones(
   const onError = (error: unknown) => app.log.error({ err: error }, 'The door for phones failed')
   const apiDeps: AppApiDeps = {
     ...{ db, ingest, media, clock, disabled, onError, getEpoch: deps.getEpoch, ...deps.shown },
+    programOf: deps.programOf,
     guestOf: (socket) => door.guestOf(socket),
     unlink: (id, still) => door.unlink(id, still),
     drop: (id) => door.drop(id),

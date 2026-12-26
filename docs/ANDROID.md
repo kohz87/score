@@ -68,7 +68,11 @@ Why `specialUse`: `dataSync` ends after six hours a day and may not start after 
 **Nothing twice, nothing for ever.** `Ledger` keeps, sealed, which ids were told and up to which number of Score's log; never a word. It is written before something is shown, and what is over is taken down before that is written. `standing` says what still waits, so an answer given anywhere takes the notification
 away. What waited before the first connection is in the bell and doesn't ring.
 
-**What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. The words are put in when the phone is unlocked and taken out when its screen goes dark; "Now and then" can't hear that, so it never shows them. One sound for what comes within five seconds, none in quiet hours or while
+**What it says.** Details hidden: "Something waits in Score", no buttons. Else on a locked phone only the title, and unlocked the words, "Refuse" and "Look and approve", or a question's ready answers. Of what was cut, by Score or by the phone, only "Open to read it all". The words are put in when the phone is unlocked. When its screen goes dark everything with words is cancelled, and plain ones come back one by one (`Slowly.kt`): Android drops changes above five a second and would leave the words there. "Now and then" can't hear that, so it never shows them. Nothing goes to a watch.
+
+**How many.** Android takes 50 of one app and says nothing of the rest. Up to 40 stand there one by one; beyond that one line says "60 things wait in Score", and `Ledger` keeps the others as held, not as told. They come up when there is room.
+
+**How it sounds.** One sound for what comes within five seconds, none in quiet hours or while
 the person looks at Score. Each kind has a channel, so the phone's settings can silence it too.
 
 ## A message on its way (`talk/Outbox.kt`, `talk/Sending.kt`)

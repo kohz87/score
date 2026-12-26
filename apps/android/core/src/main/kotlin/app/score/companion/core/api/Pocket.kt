@@ -21,6 +21,8 @@ class Notice(
     val quiet: Boolean = false,
     /** One of these can be given at once. */
     val answers: List<String> = emptyList(),
+    /** `text` isn't all of it. */
+    val cut: Boolean = false,
 ) { init { id(id); most(answers, 10) } }
 
 /** Everything that waits still. Whatever else the phone has told of that kind is over, wherever it was answered. */

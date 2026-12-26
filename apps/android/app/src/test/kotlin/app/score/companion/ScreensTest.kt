@@ -109,7 +109,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             // In the column that opens first, whatever they are.
             "tasks-hold" -> MadeUp.inside.copy(tasks = listOf(MadeUp.gaveOut, MadeUp.half).map { Task(it.id, it.key, it.title, "todo", it.agentId, it.chatId, it.note, it.changedAt, it.start, it.need, it.said, it.gaveOut) })
             "bell-mails" -> MadeUp.inside.copy(waiting = listOf(MadeUp.mails))
-            "bell-read" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push, short), reviews = listOf(MadeUp.push, short).associate { it.id to Review.of(it).run { copy(seen = (0..<pieces).toSet()) } })
+            "bell-read" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push, short), reviews = listOf(MadeUp.push, short).associate { it.id to (0..<Review.piecesOf(it)).fold(Review.of(it)) { all, piece -> all.saw(whole(it, piece)) } })
             "bell-refuse" -> MadeUp.inside.copy(waiting = listOf(MadeUp.push.run { Approval(id, agentId, agentName, title, "git push\u202E origin", lines, chatId, null, at) }))
             "bell-empty" -> MadeUp.inside.copy(waiting = emptyList(), home = MadeUp.inside.home!!.run { Home(main, 0, working, results) })
             "home-tell" -> MadeUp.inside.copy(way = null)

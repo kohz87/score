@@ -1,6 +1,14 @@
-import { AppStandingSchema, FIRST_PHONE_SETTINGS, type StreamEvent } from '@score/contract'
+import {
+  AppStandingSchema,
+  AppWaitingSchema,
+  FIRST_PHONE_SETTINGS,
+  type StreamEvent,
+} from '@score/contract'
 import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
+import { insertProgram, programRow } from '../../src/connector-programs/store.ts'
+import { createJob } from '../../src/domain/exchanges/job-store.ts'
+import type { ProgramView } from '../../src/domain/needs-elsewhere.ts'
 import { phoneOf } from '../../src/phone/store.ts'
 import { noticeOf } from '../../src/phone/api/notices.ts'
 import { otherNotices, standingOf } from '../../src/phone/api/standing.ts'
@@ -71,9 +79,21 @@ test('the sign of life may be rare, but only for a phone in the pocket and withi
     expect((await phone.ask('GET', `/stream${query}`)).status, query).toBe(400)
 })
 
-const WHAT = ['pause', 'code', 'step', 'node', 'stopped'] as const
+const WHAT = ['pause', 'code', 'step', 'node', 'stopped', 'report', 'program'] as const
+/** The least that is a workflow. */
+const WORKFLOW = JSON.stringify({
+  name: 'Letter',
+  inputs: [],
+  nodes: [{ id: 'e', kind: 'end', label: 'End' }],
+  edges: [],
+})
 const T = '2026-12-25T10:00:00.000Z'
 const LATER = '2026-12-25T11:00:00.000Z'
+const WORDS = { command: 'node', args: ['x.js'], env: [], network: 'none', folders: [], source: null } as const // prettier-ignore
+const programOf: ProgramView = (sqlite, id) => {
+  const row = programRow(sqlite, id)
+  return row && ({ state: row.approved ? 'ready' : 'approve', changedAt: row.changed_at } as ReturnType<ProgramView>) // prettier-ignore
+}
 function put({ server }: Joined, what: (typeof WHAT)[number], n: number): StreamEvent {
   const { sqlite } = server.db
   const run = `run${n}`
@@ -94,8 +114,33 @@ function put({ server }: Joined, what: (typeof WHAT)[number], n: number): Stream
     })
     return event('code.ask.updated', `c${n}`)
   }
+  if (what === 'report') {
+    const triggerId = `trg_${String(n).padStart(24, '0')}`
+    put('triggers', {
+      ...{ id: triggerId, name: 'Ask', app: 'Portal', secret_sealed: 'x', mapping: '{}' },
+      ...{ template: 'Answer', created_at: T, updated_at: T },
+      report_back: '{"mode":"lead_decides","tool":"add_comment","args":"{}"}',
+    })
+    const { id: roomId } = sqlite.prepare("SELECT id FROM rooms WHERE kind = 'room' LIMIT 1").get() as { id: string } // prettier-ignore
+    const { job } = createJob(sqlite, roomId, 'A question', T, {}, { allowBusy: true })
+    const source = { app: 'Portal', ref: 'q', title: null, link: null, triggerId, missing: [] }
+    sqlite.prepare('UPDATE jobs SET source = ? WHERE id = ?').run(JSON.stringify(source), job.id)
+    const reportBack = { state: 'needs_ok', tool: 'add_comment', at: null }
+    return { ...event('job.upserted', job.id), data: { id: job.id, roomId, reportBack } } as unknown as StreamEvent // prettier-ignore
+  }
+  if (what === 'program') {
+    insertProgram(
+      sqlite,
+      { id: `p${n}`, label: `Program ${n}`, base: `p${n}` },
+      { ...WORDS, args: ['x.js'], env: [], folders: [] },
+      null,
+      T,
+    )
+    return event('connector.updated', `p${n}`)
+  }
   put('orchestrations', {
-    ...{ id: run, title: 'Run', goal: 'g', lead_agent_id: 'lead', lead_incarnation: 'i' },
+    ...{ id: run, planner: what === 'node' ? 'workflow' : 'lead', title: 'Run', goal: 'g' },
+    ...(what === 'node' ? {} : { lead_agent_id: 'lead', lead_incarnation: 'i' }),
     ...{ allowed_agents: '[]', room_id: `room${n}`, brief_id: `brief${n}`, gate_policy: 'none' },
     ...{
       max_steps: 3,
@@ -111,15 +156,22 @@ function put({ server }: Joined, what: (typeof WHAT)[number], n: number): Stream
   })
   const gate = { orchestration_id: run, payload: '{}', payload_hash: 'h', status: 'open', created_at: T } // prettier-ignore
   if (what === 'step') put('orc_gates', { ...gate, id: 'g', step_id: 's', requested_by: 'lead' })
-  if (what === 'node') for (const id of ['a', 'b']) put('wf_gates', { ...gate, id, node_id: id })
-  return event('orchestration.upserted', run)
+  if (what === 'node') {
+    put('wf_runs', {
+      ...{ orchestration_id: run, workflow_id: 'w', version: 1, workflow_name: 'Letter' },
+      ...{ definition: WORKFLOW, definition_hash: 'h', inputs: '{}', gate_policy: 'gates-only' },
+      ...{ unknown_spend: 'pause', created_at: T },
+    })
+    for (const id of ['a', 'b']) put('wf_gates', { ...gate, id, node_id: id })
+  }
+  return event(what === 'node' ? 'workflow.run.upserted' : 'orchestration.upserted', run)
 }
 
 test('a pause, code and a workflow ring too, each wait by one name, and what rings is what stands', async () => {
   const { score, phone } = await linked()
   const { sqlite } = score.server.db
   sqlite.exec('PRAGMA foreign_keys = OFF')
-  const deps = { clock: () => Date.parse(T), disabled: () => [], answeredOnPhone, callsOnPhone, showsAll } // prettier-ignore
+  const deps = { clock: () => Date.parse(T), disabled: () => [], answeredOnPhone, callsOnPhone, showsAll, programOf } // prettier-ignore
   let n = 0
   fc.assert(
     fc.property(fc.array(fc.constantFrom(...WHAT), { minLength: 1, maxLength: 8 }), fc.boolean(), (all, hideDetails) => {
@@ -130,10 +182,12 @@ test('a pause, code and a workflow ring too, each wait by one name, and what rin
         const before = standingOf(sqlite, deps, me).items.length
         const rung = all.flatMap((what) => {
           const event = put(score, what, n++)
-          const first = otherNotices(sqlite, event, () => settings, 0)
+          const every = otherNotices(sqlite, deps, event, () => settings, 0)
+          // A connector's event tells of all connectors that wait, each by its name; a phone shows a name once.
+          const first = what === 'program' ? every.filter(({ id }) => id.startsWith(`program:${(event.data as { id: string }).id}:`)) : every
           expect(first).toHaveLength(what === 'node' ? 2 : 1)
-          expect(otherNotices(sqlite, event, () => settings, 0)).toEqual(first)
-          expect(otherNotices(sqlite, event, () => ({ ...settings, waits: false }), 0)).toEqual([])
+          expect(otherNotices(sqlite, deps, event, () => settings, 0)).toEqual(every)
+          expect(otherNotices(sqlite, deps, event, () => ({ ...settings, waits: false }), 0)).toEqual([])
           for (const one of first) expect(one.text === null).toBe(hideDetails)
           return first
         })
@@ -148,6 +202,77 @@ test('a pause, code and a workflow ring too, each wait by one name, and what rin
     { numRuns: 60 },
   )
   expect(rowsOf(score, 'SELECT 1 FROM code_asks')).toEqual([])
+})
+
+/** Two connectors that share a sign-in which ended, and one with its own that needs another client. */
+function signIns({ server }: Joined) {
+  const { sqlite } = server.db
+  const put = (table: string, row: object) => insertRow(sqlite, table, row as never)
+  const known = { issuer: 'https://i.example', token_endpoint: 'https://i.example/t', client_id: 'c' } // prettier-ignore
+  put('connector_sign_ins', { ...known, id: 'google:', kind: 'google', state: 'again', again_at: T, updated_at: T }) // prettier-ignore
+  put('connector_sign_ins', { ...known, id: 'desk', kind: 'service', state: 'signed_in', trouble: 'client', updated_at: LATER }) // prettier-ignore
+  for (const [id, group] of [
+    ['mail', 'google:'],
+    ['diary', 'google:'],
+    ['desk', 'desk'],
+  ] as const) {
+    put('mcp_servers', { id, label: `The ${id}`, url: `https://${id}.example/`, origin: `https://${id}.example`, auth: 'none', created_at: T, updated_at: T }) // prettier-ignore
+    put('connector_sign_in_servers', {
+      server_id: id,
+      sign_in_id: group,
+      rights: '["gmail.read"]',
+      granted: 1,
+    })
+  }
+}
+
+test('a sign-in that ended and the stop after a crash are in the bell and ring, each once, with where to go', async () => {
+  const { score, phone } = await linked()
+  const { sqlite } = score.server.db
+  const waiting = async () => AppWaitingSchema.parse(await phone.good('GET', '/waiting')).items.filter(({ kind }) => kind === 'other') // prettier-ignore
+  const before = (await waiting()).length
+  signIns(score)
+  sqlite.prepare('UPDATE orc_global SET fenced = 1, since = ?').run(T)
+  const more = (await waiting()).filter((item) => 'where' in item)
+  expect(more.map((item) => 'text' in item && item.text)).toEqual([
+    'Starting work is blocked until you review the runs it stopped.',
+    'Sign in again to The desk.',
+    'Sign in again to The diary and The mail.',
+  ])
+  for (const item of more) expect('where' in item && item.where).toMatch(/ in Score, under /)
+  expect(await waiting()).toHaveLength(before + 3)
+
+  const deps = { programOf }
+  const event = (type: string) => ({ seq: 1, ts: T, type, data: { id: 'mail' } }) as StreamEvent
+  const told = (hideDetails: boolean) =>
+    ['orchestration.fence.updated', 'connector.updated'].flatMap((type) =>
+      otherNotices(sqlite, deps, event(type), () => ({ ...FIRST_PHONE_SETTINGS, hideDetails }), 0),
+    )
+  expect(told(false).map(({ id }) => id)).toEqual(more.map((item) => 'id' in item && item.id))
+  expect(told(false).at(-1)!.title).toBe('Sign in again to The diary and The mail')
+  // Hidden details name no connector.
+  expect(JSON.stringify(told(true).map(({ title, text }) => ({ title, text })))).not.toMatch(/The /)
+})
+
+test('a run that can’t be read keeps its gate in the bell, and nothing else falls out with it', async () => {
+  const { score, phone } = await linked()
+  const { sqlite } = score.server.db
+  sqlite.exec('PRAGMA foreign_keys = OFF')
+  const ids = async () => AppWaitingSchema.parse(await phone.good('GET', '/waiting')).items.map(({ id }) => id) // prettier-ignore
+  put(score, 'node', 900)
+  put(score, 'stopped', 901)
+  const whole = await ids()
+  expect(whole).toEqual(expect.arrayContaining(['gate:run900:node:a', 'gate:run900:node:b', 'stopped:run901:budget'])) // prettier-ignore
+  sqlite.prepare("UPDATE wf_runs SET definition = '{}' WHERE orchestration_id = 'run900'").run()
+  expect(new Set(await ids())).toEqual(new Set(whole))
+})
+
+test('more than a hundred of a kind are all there', async () => {
+  const { score, phone } = await linked()
+  score.server.db.sqlite.exec('PRAGMA foreign_keys = OFF')
+  for (let n = 0; n < 130; n++) put(score, 'code', n)
+  const { items } = AppWaitingSchema.parse(await phone.good('GET', '/waiting'))
+  expect(items.filter(({ id }) => id.startsWith('code:'))).toHaveLength(130)
 })
 
 test('a question offers its answers only when they are few and short, one is chosen, and no details are hidden', async () => {
@@ -171,4 +296,48 @@ test('a question offers its answers only when they are few and short, one is cho
       if (hideDetails) expect(notice.text).toBeNull()
     }), // prettier-ignore
   )
+})
+
+test('what was cut says so and offers no answers: the end of it may be what matters', async () => {
+  const { score } = await linked()
+  const { sqlite } = score.server.db
+  sqlite.exec('PRAGMA foreign_keys = OFF')
+  const row = { id: 'q1', profile: 'lead', run_id: 'r', prompt_id: 'p', question: '-' }
+  insertRow(sqlite, 'agent_questions', { ...row, status: 'pending', delivery: 'none', created_at: T, updated_at: T } as never) // prettier-ignore
+  const ask = (question: string, hideDetails = false) => {
+    const data = { id: 'q1', agentId: 'lead', question, options: ['Yes', 'No'], multiSelect: false }
+    const event = { seq: 1, ts: T, type: 'question.requested', data } as unknown as StreamEvent
+    return noticeOf(sqlite, event, () => ({ ...FIRST_PHONE_SETTINGS, hideDetails }), 0)!
+  }
+  const cut = ask(`Shall I tidy the folder of the old customer? ${'It has many files. '.repeat(8)}This also deletes the contract for good.`) // prettier-ignore
+  expect(cut.text).not.toContain('contract')
+  expect(cut).toMatchObject({ cut: true })
+  expect(cut).not.toHaveProperty('answers')
+  fc.assert(
+    fc.property(fc.string({ minLength: 1, maxLength: 400, unit: 'grapheme' }), (question) => {
+      const notice = ask(question)
+      const isWhole = notice.text === question.replace(/\s+/g, ' ').trim()
+      expect('cut' in notice).toBe(!isWhole)
+      expect('answers' in notice).toBe(isWhole)
+      expect(ask(question, true)).not.toHaveProperty('cut')
+    }),
+  )
+})
+
+test('the title of a message never names the room; its name goes with the words, and of a direct chat not at all', async () => {
+  const { score } = await linked()
+  const { sqlite } = score.server.db
+  const rooms = sqlite.prepare("SELECT id, kind, name FROM rooms WHERE kind IN ('room', 'direct')").all() as { id: string; kind: string; name: string }[] // prettier-ignore
+  expect(new Set(rooms.map(({ kind }) => kind)).size).toBe(2)
+  for (const { id: roomId, kind, name } of rooms) {
+    const id = `m-${roomId}`
+    const parts = JSON.stringify([{ kind: 'text', text: 'All done' }])
+    insertRow(sqlite, 'messages', { id, room_id: roomId, author_kind: 'agent', author_agent_id: 'lead', to: '[]', refs: '[]', streaming: 0, created_at: T, updated_at: T, parts } as never) // prettier-ignore
+    const event = { seq: 1, ts: T, type: 'message.completed', data: { messageId: id, roomId } } as unknown as StreamEvent // prettier-ignore
+    const told = (hideDetails: boolean) => noticeOf(sqlite, event, () => ({ ...FIRST_PHONE_SETTINGS, messages: true, hideDetails }), 0)! // prettier-ignore
+    expect(told(false).title).toMatch(/ wrote something$/)
+    if (kind === 'room') expect(told(false).title).not.toContain(name)
+    expect(told(false).text).toBe(kind === 'room' ? `${name}: All done` : 'All done')
+    expect(told(true)).toMatchObject({ title: told(false).title, text: null })
+  }
 })

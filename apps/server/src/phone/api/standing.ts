@@ -1,11 +1,11 @@
 import type { AppNotice, AppStanding, PhoneSettings, StreamEvent } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
-import { nameOf } from '../../domain/plain-names.ts'
-import { isOldReview, lineOf, saidOf, waitingRows } from '../../domain/what-waits.ts'
+import { needsElsewhere, type NeedElsewhere } from '../../domain/needs-elsewhere.ts'
+import { isOldReview } from '../../domain/what-waits.ts'
 import type { DeepReadonly } from '../../hub/ingest.ts'
 import type { Phone } from '../store.ts'
 import { isQuiet } from './quiet.ts'
-import { shownChat } from './shown-chats.ts'
+import { isChatShown } from './shown-chats.ts'
 import { waitingOf, type WaitingDeps } from './waiting.ts'
 
 // What a phone in the pocket needs beside `notices.ts` (decision 232): which of its notifications still stand, and a notification for
@@ -33,32 +33,52 @@ export function standingOf(sqlite: DatabaseSync, deps: WaitingDeps, phone: Phone
   }
 }
 
-/** Pauses, code and workflows. Told again when something else about them changes, with the same id. */
+/** Which of them an event may have begun; null: none. What it is about, or everything of that kind. */
+function begunBy(
+  event: DeepReadonly<StreamEvent>,
+): { from: NeedElsewhere['from']; of: string | null } | null {
+  switch (event.type) {
+    case 'exchange.upserted':
+      return { from: 'pause', of: event.data.id }
+    case 'code.ask.updated':
+      return { from: 'code', of: event.data.id }
+    case 'orchestration.upserted':
+    case 'workflow.run.upserted':
+      return { from: 'run', of: event.data.id }
+    case 'job.upserted':
+      // Only one that a trigger began has a report.
+      return event.data.reportBack ? { from: 'report', of: event.data.id } : null
+    case 'connector.updated':
+      return { from: 'connector', of: null }
+    case 'orchestration.fence.updated':
+      return { from: 'fence', of: null }
+    default:
+      return null
+  }
+}
+export const mayWaitElsewhere = (event: DeepReadonly<StreamEvent>): boolean =>
+  begunBy(event) !== null
+
+/** What only Score's pages can answer. Told again when something else about it changes, with the same id. */
 export function otherNotices(
   sqlite: DatabaseSync,
+  deps: Pick<WaitingDeps, 'programOf'>,
   event: DeepReadonly<StreamEvent>,
   settingsNow: () => PhoneSettings | undefined,
   now: number,
 ): AppNotice[] {
-  const { type } = event
-  if (type !== 'exchange.upserted' && type !== 'orchestration.upserted' && type !== 'code.ask.updated') return [] // prettier-ignore
-  const { id } = event.data
-  const isOf = ({ what, id: of }: { what: string; id: string }) =>
-    type === 'exchange.upserted'
-      ? what === 'pause' && of === id
-      : type === 'code.ask.updated'
-        ? what === 'code' && of === id
-        : (what === 'gate' && of.startsWith(`${id}:`)) || (what === 'stopped' && of === id)
-  const settings = settingsNow()
+  const begun = begunBy(event)
+  const settings = begun && settingsNow()
   if (!settings?.waits) return []
-  return waitingRows(sqlite, '')
-    .filter(isOf)
-    .map((row) => ({
-      ...{ id: row.origin, kind: 'waits', about: { what: 'other', id: row.origin } },
-      title: saidOf(row.what, nameOf(sqlite, row.agent_id)),
+  return needsElsewhere(sqlite, deps.programOf, [begun!.from])
+    .filter(({ from, of }) => from === begun!.from && (begun!.of === null || of === begun!.of))
+    .map(({ id, roomId, title, text, where, plain }) => ({
+      ...{ id, kind: 'waits', about: { what: 'other', id } },
+      title: settings.hideDetails && plain ? plain : title,
+      // The name of a chat that this phone doesn't see isn't told.
       text: settings.hideDetails
         ? null
-        : lineOf(sqlite, { ...row, room_id: shownChat(sqlite, row.room_id) }),
+        : (where ?? (roomId !== null && isChatShown(sqlite, roomId) ? text : `${title}.`)),
       ...{ quiet: isQuiet(settings, now), at: event.ts },
     }))
 }

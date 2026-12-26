@@ -66,7 +66,7 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
                 if (chat == null) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
             }
         }
-        Over(inside, presses, nav)
+        Over(inside, presses, now, nav)
         inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
     }
     BackHandler(nav.canGoBack) {
@@ -102,10 +102,10 @@ private fun Coming(inside: Inside, presses: Presses, nav: Nav) {
 }
 
 @Composable
-private fun Over(inside: Inside, presses: Presses, nav: Nav) {
+private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     val chat = nav.chat ?: inside.mainChat
     when (nav.sheet) {
-        SheetKind.NEEDS -> NeedsSheet(inside, presses, nav::chat, nav::close)
+        SheetKind.NEEDS -> NeedsSheet(inside, presses, now, nav::chat, nav::close)
         SheetKind.TELL -> TellSheet(inside, presses, nav::close)
         SheetKind.QUIET -> QuietSheet(inside, presses, nav::close)
         SheetKind.LOCK -> LockSheet(inside, presses, nav::close)

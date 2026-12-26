@@ -116,6 +116,9 @@ phone's own time; `wanted: false`: the person starts it; `after`: the tasks it w
 each in the phone's own time ("Waits for T-7, which needs you."). `gift`: tasks with the same one were given out in one turn. An item `other` of `GET /waiting` about a task has its
 `taskId` and, in `task`, the same `title`, `said` and `need`. `canChange`: "Ask for a change" is offered. The other buttons are pressed on the web; `start` and, of a missed one, `unblock` are the next section.
 
+**What else waits.** `GET /waiting` has all that the bell of Score's pages counts, and `waiting` of `GET /home` is their number; 1,000 at most. An item `other` without `taskId` is answered on the web:
+`text` says what it is, and `where`, when it is there, what to do and in which place of Score. Without `where` it is in the bell of Score's pages.
+
 **Commands.** A message that begins with a command (`/routine …`) is 403 `only_in_score`, with a sentence that says where to do it; show it and keep the text. Only
 `/model <name> <text>` works. A path such as `/home/me/a.txt` is no command.
 
@@ -191,10 +194,11 @@ because this very request came before. One that isn't started holds up no other.
 - `beat=<25 to 600>`, only with `notices=1`: a sign of life only every so many seconds, so that the phone can sleep. Then `standing` `{ items: [{ id, about }], quiet }` comes once the
   phone has everything up to its `id:`, and again when the list changes, on an event or with the next sign of life. A notification of the kind `waits` that isn't in it is over, wherever it was answered: take it down. After a `reset`, or
   a new `epoch`, it is also the only way to know what was missed: show what the phone doesn't know by the title "Something waits in Score".
-- `about.what` is `approval`, `question`, `task`, `chat`, or `other` for a pause, code or a workflow: these are answered on the web.
-- `answers` of a notice: a question's options, when there are at most three short ones, one is chosen and no details are hidden. Any of them may be sent to `POST /waiting/questions/:questionId` as it is.
+- `about.what` is `approval`, `question`, `task`, `chat`, or `other` for what is answered on the web: a pause, code, a workflow, a result to be sent back, a sign-in that ended, a program that waits for a yes, or the stop after a crash.
+- `answers` of a notice: a question's options, when there are at most three short ones, one is chosen, no details are hidden and nothing was cut. Any of them may be sent to `POST /waiting/questions/:questionId` as it is.
 - `kind` of a notice: `waits`, `done`, `message`, or `told`: an agent wrote to the person because they asked for it (decision 231). `told` comes whatever `messages` says.
-- `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title names no chat then ("Builder wrote something").
+- `cut: true`: `text` isn't all of it. Offer no answer and no refusal then, only the way into the app: what matters may stand at its end.
+- `quiet: true`: show it without a sound. `text: null`: the person hides details; show the title alone. The title of a message never names the room ("Builder wrote something"); its name goes with the words ("Start page: All done").
 
 ## Versions
 

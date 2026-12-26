@@ -15,7 +15,7 @@ import { phoneOf } from '../store.ts'
 import { asked, phoneIn, type AppApiDeps } from './context.ts'
 import { noticeOf } from './notices.ts'
 import { isChatShown } from './shown-chats.ts'
-import { otherNotices, standingOf } from './standing.ts'
+import { mayWaitElsewhere, otherNotices, standingOf } from './standing.ts'
 
 // The stream of the app (decision 232): Score's own event log in the app's words. The numbers are the log's, so a phone goes on where
 // it stopped and misses nothing.
@@ -43,7 +43,10 @@ export function changedBy(event: DeepReadonly<StreamEvent>): Changed | null {
       return { what: 'waiting', id: event.data.id }
     case 'exchange.upserted':
     case 'orchestration.upserted':
+    case 'workflow.run.upserted':
     case 'code.ask.updated':
+    case 'connector.updated':
+    case 'orchestration.fence.updated':
       return { what: 'waiting', id: null }
     case 'task.upserted':
       return { what: 'task', id: event.data.id }
@@ -74,6 +77,8 @@ export function framesOf(
     }
     const changed = changedBy(event)
     if (changed) frames.push(['changed', changed])
+    // The work of a trigger, which is of a chat and may ask to send its result back.
+    if (changed?.what === 'chats' && mayWaitElsewhere(event)) frames.push(['changed', { what: 'waiting', id: null }]) // prettier-ignore
   }
   for (const notice of notices) frames.push(['notice', notice])
   if (standing) frames.push(['standing', standing])
@@ -128,9 +133,10 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
           // Its settings as they are now: they count from the next notice on.
           const settings = () => phoneOf(sqlite, id)?.settings
           const notice = noticeOf(sqlite, event, settings, clock())
-          const all = [...(notice ? [notice] : []), ...otherNotices(sqlite, event, settings, clock())] // prettier-ignore
+          const all = [...(notice ? [notice] : []), ...otherNotices(sqlite, deps, event, settings, clock())] // prettier-ignore
           const what = told === null ? undefined : changedBy(event)?.what
-          const standing = what === 'waiting' || what === 'task' ? standingNow(sqlite) : null
+          const mayDiffer = what === 'waiting' || what === 'task' || (told !== null && mayWaitElsewhere(event)) // prettier-ignore
+          const standing = mayDiffer ? standingNow(sqlite) : null
           return framesOf(event, all, notices !== undefined, standing)
         }),
       reset: (_reason, seq) => `id: ${seq}\nevent: reset\ndata: ${JSON.stringify({ seq })}\n\n`,

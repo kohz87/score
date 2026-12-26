@@ -235,6 +235,8 @@ export const AppOtherWaitingSchema = z.object({
   chatId: id.nullable(),
   taskId: id.nullable(),
   text: z.string(),
+  /** What to do and on which page. Not there: in the bell of Score's pages. */
+  where: z.string().optional(),
   task: AppWaitingTaskSchema.optional(),
 })
 export const AppWaitingSchema = z.object({

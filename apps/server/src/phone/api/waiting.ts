@@ -12,7 +12,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { ApprovalRowSchema, approvalView, readApprovalRow } from '../../domain/approval-store.ts'
 import { listQuestions } from '../../domain/questions.ts'
-import { lineOf, waitingRows } from '../../domain/what-waits.ts'
+import { needsElsewhere } from '../../domain/needs-elsewhere.ts'
+import { lineOf } from '../../domain/what-waits.ts'
 import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
 import { approvalSigned } from '../proofs.ts'
@@ -25,11 +26,12 @@ import { needIdOf, tasksThatWait, taskView, whatOf } from './task-view.ts'
 // What waits for the person, and their answers (decision 232). An approval counts only with a signature of the phone's second key over
 // the card as it is at that moment, and of a list also over what is ticked (decision 228).
 
-const MOST = 100
+/** In all, for the app takes no more. What is answered on the phone comes first; tasks would fall out before anything else. */
+const MOST = 1_000
 const NOT_TICKED = 'Tick what may be done, or refuse the whole list.'
 export type WaitingDeps = Pick<
   AppApiDeps,
-  'clock' | 'disabled' | 'answeredOnPhone' | 'callsOnPhone' | 'showsAll'
+  'clock' | 'disabled' | 'answeredOnPhone' | 'callsOnPhone' | 'showsAll' | 'programOf'
 >
 
 const approvalsOf = (sqlite: DatabaseSync, deps: WaitingDeps) =>
@@ -47,19 +49,16 @@ const approvalsOf = (sqlite: DatabaseSync, deps: WaitingDeps) =>
     // One that was answered is on its way.
     .filter(({ delivery, actionable }) => actionable || delivery === 'none')
 
-/** Newest first of each kind. The kinds that this app can't answer are lines, as in Telegram. */
+/** All that the bell of Score's pages counts, newest first of each kind. The kinds that this app can't answer are lines. */
 export function waitingOf(
   sqlite: DatabaseSync,
   deps: WaitingDeps,
   phone: Phone | null,
 ): AppWaiting['items'] {
-  // Those above, and the tasks, which are asked by the rule of the board and the bell: an old one of Hermes' waits too.
-  const elsewhere = ['approval', 'question', 'done', 'start', 'blocked', 'review']
   return [
     ...approvalsOf(sqlite, deps).map((one) => approvalCard(sqlite, one, phone?.approvalKey != null, deps)), // prettier-ignore
     ...listQuestions(sqlite, { status: 'pending' })
       .filter(({ delivery }) => delivery !== 'delivering')
-      .slice(0, MOST)
       .map((question) => ({
         ...{ kind: 'question' as const, id: question.id, at: question.createdAt },
         ...{
@@ -70,30 +69,26 @@ export function waitingOf(
         ...{ question: question.question, options: question.options },
         many: question.multiSelect,
       })),
-    ...waitingRows(sqlite, '')
-      .filter(({ what }) => !elsewhere.includes(what))
-      .slice(0, MOST)
-      .map((row) => ({
-        ...{ kind: 'other' as const, id: row.origin, chatId: shownChat(sqlite, row.room_id) },
-        ...{ taskId: null, text: lineOf(sqlite, row) },
-      })),
-    ...tasksThatWait(sqlite, deps.clock())
-      .slice(0, MOST)
-      .map((task) => {
-        const [what, chat] = [whatOf(task), task.askedIn ?? task.roomId]
-        const { title, said = null, need = null } = taskView(sqlite, task)
-        const row = { what, agent_id: task.assignee, room_id: chat, title: null }
-        return {
-          ...{
-            kind: 'other' as const,
-            id: needIdOf(sqlite, task),
-            chatId: shownChat(sqlite, chat),
-          },
-          ...{ taskId: task.id, text: lineOf(sqlite, row) },
-          task: { title, said, need },
-        }
-      }),
-  ]
+    ...needsElsewhere(sqlite, deps.programOf).map(({ id, roomId, text, where }) => ({
+      ...{ kind: 'other' as const, id, chatId: shownChat(sqlite, roomId) },
+      ...{ taskId: null, text, ...(where ? { where } : {}) },
+    })),
+    // By the rule of the board and the bell: an old one of Hermes' waits too.
+    ...tasksThatWait(sqlite, deps.clock()).map((task) => {
+      const [what, chat] = [whatOf(task), task.askedIn ?? task.roomId]
+      const { title, said = null, need = null } = taskView(sqlite, task)
+      const row = { what, agent_id: task.assignee, room_id: chat, title: null }
+      return {
+        ...{
+          kind: 'other' as const,
+          id: needIdOf(sqlite, task),
+          chatId: shownChat(sqlite, chat),
+        },
+        ...{ taskId: task.id, text: lineOf(sqlite, row) },
+        task: { title, said, need },
+      }
+    }),
+  ].slice(0, MOST)
 }
 
 /**

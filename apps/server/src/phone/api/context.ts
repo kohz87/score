@@ -10,6 +10,7 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
+import type { ProgramView } from '../../domain/needs-elsewhere.ts'
 import { HttpError } from '../../errors.ts'
 import type { AnswerQuestion } from '../../http/questions.ts'
 import type { postMessage, WrittenElsewhere } from '../../http/rooms/post-message.ts'
@@ -78,6 +79,8 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<Approval>
   /** Features of approvals that are switched off now. */
   disabled(this: void): readonly string[]
+  /** Of a connector that is a program on this computer. */
+  programOf: ProgramView
   answer: AnswerQuestion
   newTask(
     this: void,
