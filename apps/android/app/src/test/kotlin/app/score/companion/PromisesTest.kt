@@ -99,6 +99,19 @@ class PromisesTest {
         assertEquals(emptySet<String>(), where("""ImplementationMode\.EXTERNAL|setUnlockedDeviceRequired"""))
     }
 
+    /** A picture of an agent's screen stands in memory and nowhere else, and nothing on the phone can type or press in that screen. */
+    @Test
+    fun `a screen is only looked at, and its picture is never kept`() {
+        val all = sources()
+        fun where(words: String) = all.filterValues { Regex(words).containsMatchIn(it) }.keys
+        assertEquals(setOf("Pictures.kt", "Watching.kt"), where("""(?<!\.)\bscreenPicture\(\w+: ByteArray|screenPicture\(it\.png"""))
+        val mine = listOf("Watching.kt", "Rhythm.kt", "Zoom.kt", "ScreenShapes.kt", "LivePicture.kt", "ScreenPage.kt", "ScreensPlace.kt", "StopSheet.kt", "WideScreen.kt")
+        for (name in mine) assertFalse(name, Regex("""\bFile\(|Vault|SealedFile|\bvault\b|\boutbox\b|compress\(|Parcel|rememberSaveable.*picture""").containsMatchIn(all.getValue(name)))
+        val asks = Regex("""(GET|POST|PUT|PATCH|DELETE)?[^\n]*/screens[^\n]*""").findAll(all.getValue("ScoreApi.kt")).map { it.value }.toList()
+        assertEquals(asks.toString(), 4, asks.size)
+        assertEquals(asks.toString(), 1, asks.count { "stop" in it })
+    }
+
     @Test
     fun `files stay under 450 lines`() {
         val long = listOf("src", "../core/src").flatMap { File(app, it).walk().filter { f -> f.extension == "kt" && f.readLines().size > 450 } }

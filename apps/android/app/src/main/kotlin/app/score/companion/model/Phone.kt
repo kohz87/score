@@ -27,6 +27,9 @@ interface Phone {
     /** Goes on evenly, whatever the person does with the clock. */
     val time: TimeSource.WithComparableMarks get() = TimeSource.Monotonic
 
+    /** Android says that this network counts what is loaded. */
+    val isMetered: Boolean get() = false
+
     /** What waits to be sent, and its files. Sealed like the link. */
     val outbox: Outbox
     val vault: Vault
@@ -52,8 +55,8 @@ interface Phone {
     fun forget()
 }
 
-/** Three connections at most: what is asked, what is heard, and files, so that none waits for another. */
-class Doors(val asks: Door, val stream: Door?, val files: Door)
+/** Four connections at most: what is asked, what is heard, files, and pictures of screens, so that none waits for another. */
+class Doors(val asks: Door, val stream: Door?, val files: Door, val screens: Door)
 
 private const val STREAM_READ_MS = 60_000L
 /** Longer than the sign of life of a phone in the pocket takes to come. */
@@ -75,5 +78,6 @@ fun doorsOf(record: LinkRecord, identity: PhoneIdentity): Doors {
         // A sign of life comes every 25 seconds; after 60 without one it is connected anew.
         door { Line.Times(it.connectMs, STREAM_READ_MS, 0) },
         door { Line.Times(it.connectMs, FILE_READ_MS, FILE_MS) },
+        door { Line.Times(it.connectMs, it.readMs) },
     )
 }

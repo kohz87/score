@@ -202,9 +202,32 @@ Reports are read again at most every 30 seconds while something changes, agents 
 Pausing goes at once; resuming and another model go through the finger, with `core/answer/AgentsYes.kt`. Each names what the page showed, and the question for the finger names the connection of a model when two have it or it is another than now. After 409 `changed` the page is read again and says so. Only one of these acts is on its way at a time.
 A Score without these routes answers 404 `not_found` "Couldn’t find that."; then the page says that Score is older than the app, and the rest goes on.
 
+## Screens (decision 237; `core/screen/`, `model/Watching.kt`, `ui/screen/`)
+
+The live picture of an agent's screen: a list under You, a card on Home while one is in use, a line "Watch …" in a chat and on a task, and one page with the steps and Stop. That page lies over all others (`Nav.screen`), so Back leads to where the person came from. Nobody can type into a screen from here.
+
+**How often is asked** (`Rhythm.kt`; `Spot` is the table):
+
+| | Free network | One that Android counts |
+|---|---|---|
+| On its page | 1 s, small | 3 s, small |
+| Zoomed, or the whole phone | 1 s, full | 4 s, full |
+| On Home, in the list | 5 s, small | 15 s, small |
+| Nothing has changed for 30 s, or no answer | 3 s at least | 6 s at least |
+
+One question at a time for all of them, over a fourth connection (`Doors.screens`), so nothing waits behind a picture. Of several that are due, the one that has waited longest goes first, so each has its turn on a slow line. With each third picture the page's steps are read too. Asked only for what somebody can see: the page on top, no sheet over it but Stop's, a part of the picture in the window, the app open and in front. Else the question is dropped at once, and the connection closed after 15 seconds. On a network that counts it says "Slower on mobile data", and after ten minutes without a touch "Paused to save data. Press to go on."
+"Live" stands there only while Score has answered within twice that time and 5 seconds; "still the same" (204) is an answer. After that: "Not live, 19:38", and the last picture stays.
+
+**What a picture weighs,** measured with six made-up pages at 1440 × 900: small 76 to 766 KB, 126 in the middle; full 130 KB to 3 MB, 220 in the middle. Making one costs Score 2 to 15 ms (small) or 7 to 56 ms (full), once for all phones that look. One phone that looks at a screen that changes all the time takes about 2% of one core. So an hour of constant change on mobile data is about 150 MB, and an hour of a page that is read almost nothing.
+
+**Memory only.** The last picture of each screen in view, nothing in a file, and all of it gone when the app leaves the screen. It must be a PNG of at most 4096 × 4096 dots, which is looked at before anything is unpacked. While a screen is on the phone there is no picture of the app in the recent apps, whatever "Hide details" says. **On Android 10 to 12 that also stops the owner's own screenshots of these pages.**
+
+**Stop** is for the work that stood there when the button was pressed; another one that began while the sheet was open isn't ended. It carries a key, so pressed again after a lost answer it is one Stop. While the work goes on it says "Stopping…", and after 10 seconds "Stop again": the same key, and Score asks the engine once more. That a work has finished is said only when Score said so; while somebody has control, or without an answer, the sheet says that instead.
+Over the list stands "Live now" only when all in it can be watched, else "In use", as under You.
+
 ## Seams for the next parts
 
-- Knowledge and Screens get a line each on "You", and Home the live screen; until then nothing of them is shown, nor "What it remembers" on an agent's page.
+- Knowledge gets a line on "You"; until then nothing of it is shown, nor "What it remembers" on an agent's page.
 
 - What a newer Score offers that this app doesn't know (a move that asks something new, a Start card with a new field) is not shown as a button; the page says that it is for the web.
 
@@ -218,6 +241,8 @@ In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Tras
 In "Share to Score": also rooms and "New task", the microphone, "Read all of it", "Open the chat", and "On its way" while Score isn't reached. That a notification comes is said only when one will. With large letters the name of a chat takes up to three lines.
 Under You: "in 7 days" for "this week", for that is what is counted. "You pay your plan, not this amount." for "Your subscription covers it.", which Score can't know; "≈" before that amount. The question before Pause all says what waits (tasks that haven't begun, repeating work, agents made later) and that a running task finishes its current step.
 While everyone is paused, an agent's page has a way to Resume all in the place of its switch. A model's line names its connection, how much it takes at once and when its price isn't known; more than twelve models can be searched. With large letters the bars are lines with an amount. Unlink, lock and "This app" look as before.
+
+Screens: "34 earlier" folds the steps above the last six, else the newest would lie below the edge. The sheet of Stop names the work. "Open the task" where a work has no chat. A tablet that stays upright has the buttons of the whole screen under the picture.
 
 ## Tests, and what they can't show
 

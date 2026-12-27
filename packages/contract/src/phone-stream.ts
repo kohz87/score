@@ -10,7 +10,8 @@ const id = z.string().min(1).max(256)
  * `notice` is a notification. `reset`: too much has happened; read everything again and go on from `seq`.
  */
 export const AppChangedSchema = z.object({
-  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home']),
+  /** `screen`: an agent began to work on its screen, or isn't any more. */
+  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home', 'screen']),
   id: id.nullable(),
 })
 export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.string() })

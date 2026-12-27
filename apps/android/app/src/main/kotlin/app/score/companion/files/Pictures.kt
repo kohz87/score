@@ -53,6 +53,16 @@ fun shownPicture(bytes: ByteArray): Bitmap? = try {
     null
 }
 
+private val PNG = byteArrayOf(0x89.toByte(), 'P'.code.toByte(), 'N'.code.toByte(), 'G'.code.toByte(), 13, 10, 26, 10)
+private const val WIDEST_SCREEN = 4_096
+
+/** The picture of an agent's screen: a PNG and nothing else, and its size is looked at before anything is unpacked. Null: it isn't one. */
+fun screenPicture(bytes: ByteArray): Bitmap? {
+    if (bytes.size < 24 || !PNG.indices.all { bytes[it] == PNG[it] }) return null
+    val (width, height) = ByteBuffer.wrap(bytes, 16, 8).run { getInt() to getInt() }
+    return if (width in 1..WIDEST_SCREEN && height in 1..WIDEST_SCREEN) shownPicture(bytes) else null
+}
+
 /** Its bytes and the end of its name. */
 fun painted(picture: Bitmap): Pair<ByteArray, String> {
     // Drawings and pictures of a screen stay sharp, unless they become too large that way.

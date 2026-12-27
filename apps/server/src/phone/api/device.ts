@@ -16,6 +16,7 @@ import { setSettings } from '../store.ts'
 import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
 import { isTimezone } from './quiet.ts'
 import { newestResults } from './results.ts'
+import { homeScreen } from './screens.ts'
 import { waitingOf } from './waiting.ts'
 
 export const deviceRoutes: Part = (app, deps) => {
@@ -34,6 +35,7 @@ export const deviceRoutes: Part = (app, deps) => {
     })
   })
   app.get('/home', async () => {
+    const screen = await homeScreen(deps)
     const working = (await deps.agents()).filter(({ status }) => status === 'working').length
     const { asOfSeq, data } = snapshot(db, (sqlite) => {
       const main = mainAgent(sqlite)
@@ -43,7 +45,7 @@ export const deviceRoutes: Part = (app, deps) => {
         results: newestResults(sqlite, clock()),
       }
     })
-    return AppHomeSchema.parse({ asOfSeq, ...data, working })
+    return AppHomeSchema.parse({ asOfSeq, ...data, working, screen })
   })
   app.get('/agents', async () => {
     const agents = await deps.agents()

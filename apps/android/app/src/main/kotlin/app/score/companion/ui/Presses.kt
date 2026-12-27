@@ -9,6 +9,7 @@ import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
+import app.score.companion.core.screen.Spot
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Share
@@ -24,9 +25,10 @@ import app.score.companion.model.ShareBox
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
+import app.score.companion.model.Watched
 
 /** What a press on the screen can do. The screens know the model by this alone. */
-interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPresses {
+interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPresses, ScreenPresses {
     fun scanned(text: String): Boolean
     fun cancelLinking()
     fun unlock()
@@ -137,6 +139,19 @@ interface AgentPresses {
     fun resumeAll()
     fun resume(agentId: String)
     fun model(agentId: String, to: AgentModels.Item)
+}
+
+/** Of the agents' screens: looking, and Stop. Nothing here reaches into one. */
+interface ScreenPresses {
+    fun watched(agentId: String): Watched
+
+    /** `who`: one place on the phone that shows it. `isSeen`: it lies open before the person. */
+    fun watch(who: Any, agentId: String, spot: Spot, isSeen: Boolean)
+    fun unwatch(who: Any)
+    fun goOn()
+
+    /** Ends this one work. */
+    fun stopScreen(agentId: String, run: String)
 }
 
 /** A newer app: from Score, then to where the person says. */

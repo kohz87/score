@@ -108,7 +108,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "banner" to { Nav() }, "banner-many" to { Nav(Tab.TASKS) }, "banner-hidden" to { Nav(Tab.CHATS, MadeUp.room) }, "banner-sheet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
-        private val pages = taskScreens + youScreens
+        private val pages = taskScreens + youScreens + screenScreens
         private val waits = MadeUp.inside.copy(
             connection = Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")),
             letters = listOf(
@@ -162,10 +162,10 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     @Config(qualifiers = "w320dp-h569dp")
     fun `is drawn on a narrow phone`() = drawn("-narrow")
 
-    /** On its side: what stands under You. */
+    /** On its side: what stands under You, and the agents' screens. */
     @Test
     @Config(qualifiers = "w640dp-h320dp-land")
-    fun `is drawn on a turned phone`() { if (name in youScreens) drawn("-turned") }
+    fun `is drawn on a turned phone`() { if (name in youScreens || name in screenScreens) drawn("-turned") }
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")

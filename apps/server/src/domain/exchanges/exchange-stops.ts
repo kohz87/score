@@ -186,6 +186,8 @@ const ReplyRowSchema = TurnToStopSchema.extend({
   job_id: z.string().nullable(),
   exchange_id: z.string().nullable(),
 })
+/** Set by the first Stop of a reply that goes on for a while after it. */
+const StopAskedSchema = z.object({ stop_requested_at: z.string().nullable() })
 
 /**
  * Stop on one reply. It ends the talk whichever side wins: a reply still being written is marked before its engine is asked,
@@ -198,14 +200,16 @@ export function stopReply(
 ): { drafts: DomainEventDraft[]; running: { agentId: string; runId: string }[] } {
   const found = sqlite
     .prepare(
-      `SELECT mr.turn_id, mr.state, mr.run_id, mr.agent_id, mr.job_id, mr.exchange_id
+      `SELECT mr.turn_id, mr.state, mr.run_id, mr.agent_id, mr.job_id, mr.exchange_id, mr.stop_requested_at
        FROM message_runs mr JOIN messages m ON m.id = mr.message_id
        WHERE mr.message_id = ? AND mr.room_id = ? AND m.deleted_at IS NULL`,
     )
     .get(messageId, roomId)
   if (!found) throw new HttpError(404, 'not_found', 'Couldn’t find that message.')
   const reply = ReplyRowSchema.parse(found)
-  const waited = dropWaiting(sqlite, roomId, reply)
+  // Pressed again while it ends: what was written since the first Stop is no part of it, and is answered.
+  const isAgain = StopAskedSchema.parse(found).stop_requested_at !== null
+  const waited = isAgain ? [] : dropWaiting(sqlite, roomId, reply)
   if (reply.state === 'active' && reply.run_id)
     return { drafts: waited, running: stopTurns(sqlite, [reply], now) }
   const after = z.array(ReplyRowSchema).parse(

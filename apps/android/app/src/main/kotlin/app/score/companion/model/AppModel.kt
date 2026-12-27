@@ -64,6 +64,7 @@ class AppModel(
         private set
     val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
+    val watching = Watching(phone, viewModelScope, io, ::say) { live?.touch(null, Part.HOME, Part.CHATS, Part.TASKS) }
     val updating = Updating(phone, _inside, viewModelScope, io)
     val arriving = Arriving(_inside, phone)
     var deciding: Deciding? = null
@@ -77,7 +78,7 @@ class AppModel(
     private var opening: Job? = null
     private var loop: Job? = null
     private var linking: Job? = null
-    private var notice: Job? = null
+    private val notices = Notices(_inside, viewModelScope)
     private val changing = Mutex()
     /** Goes up when a change begins and when it ends: settings read before the last of these are old. The door takes one request at a time,
      *  so a reading that began during a change ends after it. */
@@ -123,6 +124,7 @@ class AppModel(
         settling = Settling(new, live, _inside, viewModelScope, phone, ::say)
         files.reading = new
         updating.reading = new
+        watching.reading = new
         _hidesDetails.value = kept.hideDetails
         _inside.value = Inside(
             lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value, kept = phone.outbox.tasks.value,
@@ -163,6 +165,7 @@ class AppModel(
         loop?.cancel()
         writing.leave()
         files.stop()
+        watching.leave()
         // Nobody sees the number any more, and nobody may say yes to it.
         if (linking?.isActive == true) stopLinking(Ended("Linking stopped, because you left the app. Make a new code in Score and scan it."))
     }
@@ -205,6 +208,7 @@ class AppModel(
         if (!isVisible || _stage.value != Stage.Inside) return
         phone.telling.isLooking = true
         live.show(shown)
+        watching.begin()
         writing.begin(checkNotNull(reading))
         loop = viewModelScope.launch {
             val end = live.run()
@@ -218,6 +222,7 @@ class AppModel(
 
     override fun reached() = writing.reached()
     override val timezone get() = phone.timezone
+    override fun screenMoved(agentId: String?) = watching.moved(agentId)
 
     override suspend fun waitingRead(inside: Inside) {
         arriving.read(inside)
@@ -409,6 +414,7 @@ class AppModel(
         settling = null
         shown = Shown()
         files.forget()
+        watching.forget()
         updating.forget()
         _inside.value = Inside()
         arriving.left()
@@ -430,17 +436,9 @@ class AppModel(
     }
 
     /** One sentence at the bottom of the screen, for a while. */
-    fun say(sentence: String) {
-        notice?.cancel()
-        notice = viewModelScope.launch {
-            _inside.update { it.copy(notice = sentence) }
-            delay(NOTICE_MS.milliseconds)
-            _inside.update { it.copy(notice = null) }
-        }
-    }
+    fun say(sentence: String) = notices.say(sentence)
 
     private companion object {
-        const val NOTICE_MS = 6_000
         const val TAKE_BACK_MS = 4_000
     }
 }

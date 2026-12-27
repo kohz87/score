@@ -20,6 +20,8 @@ export interface BotScreenStatus {
   agent?: { id: string; name: string }
   control?: { takeoverId: string; since: string; idleExpiresAt: string; expiresAt: string }
 }
+/** `small`: half as wide and half as high, for a phone. */
+export type BotScreenSize = 'small' | 'full'
 export interface BotScreenFrame {
   seq: number
   png: Buffer

@@ -25,7 +25,7 @@ import okio.BufferedSink
 
 /** What one try at one address brought. */
 sealed interface Attempt {
-    class Answer(val status: Int, val isJson: Boolean, val body: String, val file: ByteArray? = null) : Attempt
+    class Answer(val status: Int, val isJson: Boolean, val body: String, val file: ByteArray? = null, val tag: String? = null) : Attempt
 
     /** Nobody there who answers in time and is Score. A stranger at this address, a computer of another network, heard nothing. */
     data class Silence(val failure: Failure) : Attempt
@@ -33,6 +33,9 @@ sealed interface Attempt {
     /** It was Score, by its key, and it hung up without a word: this phone isn't linked any more, or it was that moment. */
     data object ShutOut : Attempt
 }
+
+/** What Score takes and gives, and a little room. */
+private const val LARGEST_FILE = 26L * 1024 * 1024
 
 /** The bytes of a file on their way to Score, written anew for each try. */
 interface Outgoing {
@@ -48,6 +51,8 @@ class Ask(
     val file: Outgoing? = null, val wantsFile: Boolean = false,
     /** Only one page shows it, and when Score takes too long over it, the phone doesn't ask it again right away. */
     val isOfOnePage: Boolean = false,
+    /** A larger file isn't taken. */
+    val mostBytes: Long = LARGEST_FILE,
 ) {
     /** At least its first line went to Score, and to nobody else. While this is false Score knows nothing of it, whatever went wrong. */
     @Volatile
@@ -154,11 +159,11 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
 
     private fun read(response: Response, ask: Ask): Attempt {
         ask.answeredAt = response.headers.getDate("date")?.time
-        if (response.code == HttpURLConnection.HTTP_NO_CONTENT) return Attempt.Answer(response.code, false, "")
+        if (response.code == HttpURLConnection.HTTP_NO_CONTENT) return Attempt.Answer(response.code, false, "", tag = response.header("etag"))
         val source = response.body.source()
         if (ask.wantsFile && response.isSuccessful) {
-            if (source.request(LARGEST_FILE + 1)) throw IOException("Too large")
-            return Attempt.Answer(response.code, false, "", source.readByteArray())
+            if (source.request(ask.mostBytes + 1)) throw IOException("Too large")
+            return Attempt.Answer(response.code, false, "", source.readByteArray(), response.header("etag"))
         }
         if (source.request(LARGEST + 1)) throw IOException("Too large")
         val isJson = response.body.contentType()?.let { it.type == "application" && it.subtype == "json" } == true
@@ -167,8 +172,6 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
 
     private companion object {
         const val LARGEST = 4L * 1024 * 1024
-        /** What Score takes and gives, and a little room. */
-        const val LARGEST_FILE = 26L * 1024 * 1024
         const val LONGEST_LINE = 1024L * 1024
         val JSON = "application/json".toMediaType()
         val BYTES = "application/octet-stream".toMediaType()

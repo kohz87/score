@@ -41,7 +41,9 @@ enum class Sign(path: String) {
     BARS("M4 20h16M7 16v-5M12 16V6M17 16v-8"),
     TEAM("M9 11a3.500 3.500 0 1 0 0-7 3.500 3.500 0 0 0 0 7zM3 19c.6-3.200 2.800-4.500 6-4.500s5.400 1.300 6 4.500M16 4.500a3.500 3.500 0 0 1 0 6M18 14.800c1.700.7 2.700 2 3 4.200"),
     PHONE("M7 3h10v18H7zM11 18h2"),
-    LOCK("M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3");
+    LOCK("M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3"),
+    SCREEN("M3 5h18v11H3zM9 20h6M12 16v4"),
+    FULL("M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5");
 
     val image: ImageVector = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).addPath(
         addPathNodes(path),

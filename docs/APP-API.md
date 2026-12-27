@@ -97,6 +97,10 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /tasks/:taskId/edit` | `AppEditRequestSchema` `{ key, seen, agentId?, when?, check? }`: all of it at once or nothing | `AppSentSchema` |
 | `GET /tasks/:taskId/files/:n` | `?message=` the id of the `result` that was read | the bytes of the file part with this `n` of its `result`, whichever chat it was done in; 409 `changed` when it has another result by now |
 | `GET /reports` | `range=today\|7d\|4w`, `tz`: the phone's time zone | `AppReportSchema`: the figures of the page Reports |
+| `GET /screens` | | `AppScreensSchema` `{ live, rest }`: the agents that have a screen, those in use first |
+| `GET /screens/:agentId` | | `AppScreenDetailSchema`: the work that is shown (`run`, `title`), its steps, the number and size of the picture that is there now, the way to its chat or task, and `stop`; 503 `not_known` when Score can’t say who has control right now: that isn’t the end of the work |
+| `GET /screens/:agentId/picture` | `size=small\|full`, `after`: the number of the picture the phone has | PNG, its number in `etag`; 204 while it is still the same one; 409 `not_shown` with `state`; 413; 429 `busy` |
+| `POST /screens/:agentId/stop` | `{ key, run }`: the work on the screen | `{ state }`: `stopped`, or `stopping` when its engine hasn't said yet that it ended |
 | `GET /settings/agents` | | `AppAgentsSettingsSchema`: who is paused since when, and what each runs on |
 | `POST /settings/pause-all` | `{ seen }` | `AppAgentsActedSchema` `{ agents, left }`; no signature |
 | `POST /settings/resume-all` | `{ seen, signature }` | the same |
@@ -234,13 +238,27 @@ no key, address, permission, connector, instruction or price. Each of these acts
 
 A Score from before this has none of these routes: 404 `not_found`, "Couldn’t find that." Say that Score is older than the app.
 
+## Screens
+
+`state` of a screen: `live`: an agent works on it, and only then there are pictures. `person`: somebody has control of it on the web. `starting`. `off`. `web`: the shared browser is watched on the web; its steps are here and no picture. `why` is the sentence to show for one that isn't live.
+A person's own hands are never shown: while somebody has control there is no picture, no step and no `run`, whoever asks; Score asks who has control last, right before each answer leaves. `run` null under `person` doesn't say that the work is over. While somebody has control of the shared browser, whoever works in it is `person` too. In the list a screen of which Score can't say that is `off`, with `why`. **A phone only looks.**
+A step says what was done in the browser, without an address's query, name or password. Of a command, a script or a file it says only the kind: "Ran a command", "Edited a file". No route takes a screen over, types, presses, turns it on or off.
+
+Ask for one picture at a time, over a connection of its own, and only while somebody looks. The number of a picture is never used again for another one, also after a restart. `small` is half as wide and half as high. A phone with two questions for pictures open, or that asks for a fourth within a second, gets 429 `busy`, and the rest of the API isn't slowed by it.
+A picture over 4 MB is 413. An unknown `state` belongs to a newer Score: show no picture.
+
+**Stop** ends the one work `run` names, like the Stop of its chat or of its task on the web, and needs no finger. What its agent does next is `stop.next`, null when nothing waits. `stop: null`: this one is stopped on the web. The same `key` is one press and one line in Devices, however often it is sent; while the work goes on after `stopping` it asks the engine once more to end that one run and does nothing else: what was written since is answered. So offer that after a while. 409 `over`: that work had finished, and nothing was done, whatever runs now;
+409 `changed`: it can't be stopped from a phone. Each Stop stands in Settings › Devices with the phone's name.
+
+`screen` of `GET /home`: `{ agentId, what, more }`, the newest of the live ones, what it does, and how many more there are; null when there is none. A message that is being written, and a task that is being done, have `screen`, the agent whose screen it uses. A Score from before this has no such field, and answers 404 `not_found` on the routes.
+
 ## The stream
 
 `GET /stream` is `text/event-stream`. The first event is `hello` `{ epoch, seq }`. Then:
 
 | Event | Data | |
 |---|---|---|
-| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home` |
+| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, `screen` (the screen of the agent `id` went on or off; not each step) |
 | `text` | `{ chatId, messageId, append }` | a piece of a reply that is being written |
 | `notice` | `AppNoticeSchema` | a notification, by the settings of this phone. The same thing has the same `id`: show it once |
 | `standing` | `AppStandingSchema` | only with `beat`: every notice of the kind `waits` that is still so |

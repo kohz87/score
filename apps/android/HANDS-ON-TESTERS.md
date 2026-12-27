@@ -158,3 +158,14 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 81. Network off, open **Reports**. *You see:* the last figures with their time, or that Score wasn't reached; never $0 in their place.
 82. Set the phone to its largest letters and to dark, then turn it, and go through You, Reports, Agents, an agent and Model. *You see:* no amount and no name is cut, and every button can be reached.
 83. With TalkBack swipe through Reports. *You hear:* each day with its amount, "not known" where nobody knows, and each line of "Went wrong" as one. **(phone only)**
+
+## Screens
+
+84. Go through steps 44 to 48 of HANDS-ON.md. *You see:* what stands there.
+85. Watch a screen and take it over on the computer. *You see:* the picture goes within seconds, and a sentence says why; it comes back after you hand it back.
+86. Watch a page with a video, then one that is only read. *You see:* the first one jumps from picture to picture; the second one goes on saying "Live".
+87. Turn on the phone's rotation lock and press **Full screen**. *You see:* it turns on its side all the same, and back when you leave. **(phone only)**
+88. Zoom with two fingers, drag, and look at small letters. *You see:* they can be read. **(phone only)**
+89. Watch for an hour on mobile data, touching the phone now and then. Write down the data and the battery that Android shows for Score. **(phone only)**
+90. Network off while you watch. *You see:* after some seconds "Not live" with the time, and the last picture. Switch it on: "Live" again by itself.
+91. With TalkBack open a screen and touch the picture. *You hear:* "Live picture of …", what the agent does, and "Zoom in". **(phone only)**

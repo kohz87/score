@@ -90,6 +90,7 @@ abstract class MadeUpLive {
         val signed = mutableListOf<Pair<String, ByteArray>>()
         var asks: suspend () -> Signed? = { null }
         override suspend fun approve(title: String, bytes: ByteArray): Signed = asks() ?: Signed.Good(byteArrayOf(1)).also { signed += title to bytes }
+        override var isMetered = false
         override val telling = MadeUpTelling()
         var looks: (ByteArray, Int) -> Looked = { _, _ -> Looked.Strange }
         override fun looksAt(file: ByteArray, build: Int) = looks(file, build)
@@ -139,6 +140,7 @@ abstract class MadeUpLive {
         "/home" -> ok("""{"main":{"agentId":"lead","chatId":"c","topicId":"t"},"waiting":1,"working":0}""")
         "/chats" -> ok("""{"items":[{"id":"c","kind":"agent","name":"lead","agentId":"lead","members":[],"unread":$unread,"working":[],"archived":false},{"id":"r","kind":"room","name":"Room","agentId":null,"members":["lead"],"unread":0,"working":[],"archived":false}],"asOfSeq":$seq}""")
         "/waiting" -> ok("""{"items":[${waits.joinToString(",")}],"asOfSeq":$seq}""")
+        "/screens" -> ok("""{"live":[],"rest":[]}""")
         else -> when {
             ask.method == "POST" && path.endsWith("/messages") -> { sent += ask.json!!; ok("""{"id":"new${sent.size}","again":false}""") }
             ask.method == "POST" && (path.endsWith("/stop") || path.endsWith("/add") || path.endsWith("/read") || path.contains("/questions/")) -> Attempt.Answer(204, false, "")
@@ -168,7 +170,7 @@ abstract class MadeUpLive {
 
     protected fun TestScope.start(): AppModel {
         fun door() = Door(listOf(Address("10.0.0.1", 1)), null, { road })
-        return AppModel(phone, { _, _ -> Reading(Doors(door(), door(), door()), phone::now) }, clock).also { models += it; it.cameToScreen(); runCurrent() }
+        return AppModel(phone, { _, _ -> Reading(Doors(door(), door(), door(), door()), phone::now) }, clock).also { models += it; it.cameToScreen(); runCurrent() }
     }
 
     protected fun event(name: String, data: String) {

@@ -73,7 +73,7 @@ enum class At { HOME, CHATS, TASKS, YOU }
 data class ChatKey(val chatId: String, val topicId: String? = null)
 
 /** What the person looks at. Only that is kept up to date; the rest is read when they go there. */
-data class Shown(val at: At = At.HOME, val chat: ChatKey? = null, val task: String? = null, val page: Page? = null)
+data class Shown(val at: At = At.HOME, val chat: ChatKey? = null, val task: String? = null, val page: Page? = null, val screen: String? = null)
 
 /** One task, while its page is open. */
 sealed interface Outcome {

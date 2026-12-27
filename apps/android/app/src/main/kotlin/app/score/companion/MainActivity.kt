@@ -20,6 +20,7 @@ import app.score.companion.ui.ScoreScreen
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 
@@ -36,7 +37,8 @@ class MainActivity : ComponentActivity() {
         guardFromOthers()
         // From the first moment, and before anything of Score is on the screen.
         hideFromRecents(true)
-        lifecycleScope.launch { model.hidesDetails.collect(::hideFromRecents) }
+        // Nor an agent's screen, whatever is switched on.
+        lifecycleScope.launch { combine(model.hidesDetails, model.watching.isShowing) { hides, shows -> hides || shows }.collect(::hideFromRecents) }
         // The question comes by itself, once each time the app is locked; after a no the person presses.
         lifecycleScope.launch { model.stage.collect { if (it == Stage.Locked) unlock() } }
         // While the system asked, going away didn't count: whoever isn't back a moment later has left.
@@ -89,6 +91,7 @@ class MainActivity : ComponentActivity() {
 
     /** Before Android 12 other windows can't be kept away, and Android itself stops only a finger that lands on one, not one beside it that covers what is said yes to. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) model.watching.touched()
         val isCovered = event.flags and (MotionEvent.FLAG_WINDOW_IS_OBSCURED or MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED) != 0
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S || !isCovered) return super.dispatchTouchEvent(event)
         if (event.actionMasked == MotionEvent.ACTION_DOWN) model.say("Another app shows something over Score. Close that, then press again.")

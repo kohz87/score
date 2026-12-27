@@ -4499,7 +4499,7 @@ question or MCP call has any of them, and no linked phone.
 - `putBack`: Score's folder was put back from a backup, copied or moved, so at the start the door was shut and every phone removed. True until the door is opened.
 - The page has to go on reading while the code is shown: 20 seconds without a `GET` end it.
 - `LinkedPhone` `{ id, name, linkedAt, lastSeenAt, lastPlace, here, approves }`. `lastPlace` is `home` or `outside`; no address is kept.
-- `acts`: the last 20 things that phones changed about the agents (decision 235), the newest first: `PhoneAct` `{ at, phone, act, agent, detail }`. They stay when the phone is removed.
+- `acts`: the last 20 things that phones changed about the agents (decisions 235 and 237), the newest first: `PhoneAct` `{ at, phone, act, agent, detail }`. `act` `stop`: a phone ended the work on this agent’s screen, one line for one press. They stay when the phone is removed.
 - Reports, pause, resume and the model on a phone go through the functions of `GET /api/reports`, the agents' and the team's pause, and `PATCH /api/agents/:id/profile` with `model` alone; a phone sees no other field of a profile.
 - What a phone does goes through the functions of the routes above: a message as `POST /api/rooms/:id/messages`, an approval as `POST /api/approvals/:id` with `once`
   or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions, "Add" as `POST /api/rooms/:roomId/messages/:messageId/add`.

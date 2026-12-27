@@ -20,6 +20,7 @@ import app.score.companion.core.keep.Vault
 import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.link.Signed
 import app.score.companion.core.net.PhoneIdentity
+import app.score.companion.core.screen.Spot
 import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Phone
@@ -77,6 +78,21 @@ class WindowTest {
     fun `nothing of Score is in the list of recent apps from the first moment`() {
         window()
         assertTrue("$said", said.isNotEmpty() && said.none { it })
+    }
+
+    /** Even where the person has switched off that details are hidden. */
+    @Test
+    fun `while an agent's screen stands there, nothing of it is in the list of recent apps`() {
+        val activity = Robolectric.buildActivity(MainActivity::class.java).create().start().get()
+        val model = ReflectionHelpers.callInstanceMethod<AppModel>(activity, "getModel")
+        shadowOf(Looper.getMainLooper()).idle()
+        said.clear()
+        model.watching.watch("x", "designer", Spot.CARD, isSeen = true)
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(model.watching.isShowing.value)
+        assertTrue("$said", said.none { it })
+        model.watching.unwatch("x")
+        assertFalse(model.watching.isShowing.value)
     }
 
     @Test

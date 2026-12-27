@@ -111,7 +111,7 @@ enum class ButtonLook { PLAIN, INK, YOU }
 
 /** `.b`, `.b.p`, `.b.a` */
 @Composable
-fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null, isOn: Boolean = true) {
+fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, look: ButtonLook = ButtonLook.PLAIN, ink: Color? = null, isOn: Boolean = true, sign: Sign? = null) {
     val (ground, words) = when (look) {
         ButtonLook.PLAIN -> Color.Transparent to colors.ink
         ButtonLook.INK -> colors.ink to colors.ground
@@ -122,7 +122,12 @@ fun Button(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, loo
         modifier.alpha(if (isOn) 1f else .45f).clip(shape).background(ground).border(BorderStroke(1.dp, if (look == ButtonLook.PLAIN) colors.line else ground), shape)
             .clickable(isOn, role = Role.Button, onClick = onClick).heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 8.dp),
         Alignment.Center,
-    ) { Text(text, color = ink ?: words, style = Type.strong, textAlign = TextAlign.Center) }
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (sign != null) SignIcon(sign, null, 18.dp, ink ?: words)
+            Text(text, color = ink ?: words, style = Type.strong, textAlign = TextAlign.Center)
+        }
+    }
 }
 
 /** `.sw`: the whole row is the switch, for the finger and for TalkBack. */

@@ -258,6 +258,8 @@ test('what a phone changed stands there with its name, also when it is gone', as
     ...{ ...open, phones },
     acts: [
       { ...act, act: 'model', detail: 'from large (one) to small (one)' },
+      { ...act, act: 'stop', detail: 'Compare three offers' },
+      { ...act, act: 'stop' },
       { ...act, act: 'resume' },
       { ...act, act: 'pause' },
       { ...act, act: 'pause_all', agent: null },
@@ -266,6 +268,7 @@ test('what a phone changed stands there with its name, also when it is gone', as
   await screen.findByText('What phones changed')
   const lines = [
     'Builder got another model, from large (one) to small (one)',
+    'Builder was stopped: Compare three offers',
     'Builder may work again',
     'Builder was paused',
     'Everyone was paused',

@@ -31,6 +31,7 @@ import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.TaskDetail
 import app.score.companion.core.keep.Way
+import app.score.companion.core.screen.Spot
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Share
@@ -117,6 +118,11 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun resumeAll() = model.settling?.resumeAll() ?: Unit
         override fun resume(agentId: String) = model.settling?.resume(agentId) ?: Unit
         override fun model(agentId: String, to: AgentModels.Item) = model.settling?.model(agentId, to) ?: Unit
+        override fun watched(agentId: String) = model.watching.of(agentId)
+        override fun watch(who: Any, agentId: String, spot: Spot, isSeen: Boolean) = model.watching.watch(who, agentId, spot, isSeen)
+        override fun unwatch(who: Any) = model.watching.unwatch(who)
+        override fun goOn() = model.watching.touched()
+        override fun stopScreen(agentId: String, run: String) = model.watching.stop(agentId, run)
         override fun browse(address: String) {
             if (!context.browse(address)) model.say("This phone has no browser for it.")
         }

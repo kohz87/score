@@ -101,6 +101,75 @@ test('a picture made while another caller finds the screen elsewhere is dropped'
   }
 })
 
+test('taken over and given back between two looks: nothing of the time in between is ever shown', async () => {
+  const red = await screenIn('one', RED)
+  let lease = AGENT
+  const bot = viewer({ place: async () => red.place, lease: async () => lease })
+  try {
+    await fc.assert(
+      fc.asyncProperty(
+        fc.array(fc.tuple(fc.constantFrom('hands', 'none'), fc.constantFrom('small', 'full', 'status')), { minLength: 1, maxLength: 5 }), // prettier-ignore
+        async (looks) => {
+          for (const [between, how] of looks) {
+            const before = red.clients.length
+            const epoch = lease.epoch
+            // Nobody asked while the person had it: only the number says so.
+            if (between === 'hands') lease = { ...AGENT, epoch: epoch + 2 }
+            const seen = how === 'status' ? await bot.status('builder') : await bot.frame('builder', undefined, how) // prettier-ignore
+            if (!('png' in seen)) expect(seen.state).toBe('running')
+            const opened = red.clients.length - before
+            expect(opened).toBe(between === 'hands' || before === 0 ? 1 : 0)
+          }
+        },
+      ),
+      { numRuns: 20 },
+    )
+  } finally {
+    bot.close()
+  }
+})
+
+test.each(['status', 'frame'] as const)(
+  'taken over while the first picture loads: a %s says so, and one that was given back again is asked for anew',
+  async (ask) => {
+    const folder = join(dir, 'slow')
+    mkdirSync(folder)
+    const clients: Socket[] = []
+    const server = createServer((socket) => {
+      clients.push(socket)
+      socket.on('error', () => undefined)
+      socket.resume()
+    })
+    servers.push(server)
+    const place = { folder, socket: join(folder, 'screen.sock') }
+    await new Promise<void>((resolve) => server.listen(place.socket, resolve))
+    let lease = AGENT
+    const bot = viewer({ place: async () => place, lease: async () => lease })
+    try {
+      const first = bot[ask]('builder')
+      await expect.poll(() => clients.length).toBe(1)
+      lease = { holder: 'human', viewerId: 'desk:me', epoch: 1 }
+      clients[0]!.write(screenOf(4, 2, RED))
+      expect(await first).toEqual({ state: 'human' })
+      expect(await bot.held('builder')).toBe(true)
+
+      lease = { ...AGENT, epoch: 2 }
+      const second = bot[ask]('builder')
+      await expect.poll(() => clients.length).toBe(2)
+      lease = { ...AGENT, epoch: 4 }
+      clients[1]!.write(screenOf(4, 2, RED))
+      await expect.poll(() => clients.length).toBe(3)
+      clients[2]!.write(screenOf(4, 2, BLUE))
+      const seen = await second
+      if ('png' in seen) expect(colour(seen)).toEqual(BLUE)
+      else expect(seen.state).toBe('running')
+      expect(await bot.held('builder')).toBe(false)
+    } finally {
+      bot.close()
+    }
+  },
+)
+
 test('a screen that is gone closes the connection and passes on the reason', async () => {
   const red = await screenIn('one', RED)
   let gone = false

@@ -18,9 +18,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 /**
- * The part of docs/APP-API.md that the app uses. Files have a door of their own, so that a large one holds up nothing else.
+ * The part of docs/APP-API.md that the app uses. Files and the pictures of screens each have a door of their own, so that a large one holds up nothing else.
  */
-class ScoreApi(private val door: Door, private val files: Door = door) {
+class ScoreApi(private val door: Door, private val files: Door = door, private val pictures: Door = door) {
     suspend fun hello(): Told<Hello> = when (val told = get<Hello>("/hello")) {
         // The one route that answers an app of any age.
         is Told.Good -> told.value.update?.let { Told.TooOld(lineOf(it, 300)) } ?: told
@@ -133,6 +133,26 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
     private fun jsonOf(model: ModelChoice) = scoreJson.encodeToJsonElement(ModelChoice.serializer(), model)
     private suspend fun acts(path: String, json: String): Told<AgentsActed> = door.ask(Ask("POST", "$ROOT/settings/$path", json)) { scoreJson.decodeFromString(it) }
 
+    /** The list is of one page; everything about one screen goes over the way of its pictures. */
+    suspend fun screens(): Told<Screens> = page("/screens")
+    suspend fun screen(agentId: String): Told<ScreenDetail> = pictures.ask(Ask("GET", "$ROOT/screens/${segment(agentId)}", isOfOnePage = true)) { scoreJson.decodeFromString(it) }
+
+    /** `after`: the number of the one that the phone has. Null: that is still the one. */
+    suspend fun screenPicture(agentId: String, isFull: Boolean, after: Long?): Told<ScreenPicture?> {
+        val query = "size=${if (isFull) "full" else "small"}" + (after?.let { "&after=$it" } ?: "")
+        return when (val told = pictures.fetchTagged(Ask("GET", "$ROOT/screens/${segment(agentId)}/picture", query = query, wantsFile = true, isOfOnePage = true, mostBytes = LARGEST_PICTURE))) {
+            is Told.Good -> {
+                val (png, tag) = told.value ?: return Told.Good(null)
+                tag.trim('"').toLongOrNull()?.let { Told.Good(ScreenPicture(it, png)) } ?: Told.NotUnderstood
+            }
+            is Told.Trouble -> told
+        }
+    }
+
+    /** Ends this work and no other. The same key again is the same press. */
+    suspend fun stopScreen(agentId: String, key: String, run: String): Told<Stopped> =
+        door.ask(Ask("POST", "$ROOT/screens/${segment(agentId)}/stop", scoreJson.encodeToString(StopRequest.serializer(), StopRequest(key, run)))) { scoreJson.decodeFromString(it) }
+
     suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
     fun uploading(name: String, type: String?, file: Outgoing) =
         Ask("POST", "$ROOT/files", query = "name=${segment(name)}" + (type?.let { "&type=${segment(it)}" } ?: ""), file = file)
@@ -158,6 +178,7 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
 
     companion object {
         private const val ROOT = "/app/v1"
+        private const val LARGEST_PICTURE = 4L * 1024 * 1024
 
         /** What has changed since `from`, and then what changes. Without it: from now on. */
         fun stream(from: Mark?, inPocket: Boolean = false) = Ask(
