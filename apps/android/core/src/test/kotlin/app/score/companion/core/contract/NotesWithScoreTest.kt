@@ -156,12 +156,12 @@ class NotesWithScoreTest {
     }
 
     @Test
-    fun `the copy of a note that no agent may read is closed to them, and Score says so`() = runBlocking {
+    fun `the copy of a note that no agent may read is closed to them too`() = runBlocking {
         wrote("Inbox/Mine.md", "For me alone\n")
         score.tell("closed Inbox/Mine.md")
         assertTrue(read("Inbox/Mine.md").hidden)
         val copy = notes.make(NewNote(key(), "Inbox", "Mine, from this phone", "For me alone\n", from = "Inbox/Mine.md")).good()
-        assertTrue(copy.nowHidden)
+        assertFalse("Its text was closed to agents before, so nothing changed for them", copy.nowHidden)
         assertTrue(read(copy.id).hidden)
         assertFalse(read(copy.id).mainAgentReads)
     }
