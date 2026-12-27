@@ -41,10 +41,9 @@ test('a home at 0159 with tasks keeps every row, and a new one gets the same tab
   migrate(db, chainTo('app_door', 'before'))
   expect(tables(db.sqlite)).not.toContain('phones')
   const ids = fill(db)
-  const rows = () =>
-    tables(db.sqlite)
-      .filter((name) => !/^phone|migration/.test(name))
-      .map((name) => [name, db.sqlite.prepare(`SELECT * FROM "${name}"`).all()])
+  // The tables of that day: a later migration may add its own.
+  const old = tables(db.sqlite).filter((name) => !/migration/.test(name))
+  const rows = () => old.map((name) => [name, db.sqlite.prepare(`SELECT * FROM "${name}"`).all()])
   const pictures = () => ids.map((id) => getTask(db.sqlite, id, NOW))
   const before = JSON.stringify([rows(), pictures()])
   expect(pictures().map((task) => task!.need?.kind ?? null)).toEqual([null, 'start', 'problem', null]) // prettier-ignore
