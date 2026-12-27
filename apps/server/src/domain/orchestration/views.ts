@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import type {
   AttemptView,
   GateView,
@@ -32,6 +33,7 @@ import {
   type OrchRow,
   type StepRow,
 } from './store.ts'
+import { stuckIn } from './unreadable-runs.ts'
 
 // Read models: everything the browser sees is built here from rows, so the contract mapping lives in one place.
 
@@ -66,13 +68,17 @@ export function cancelFenceAttempts(o: OrchRow, attempts: AttemptRow[]): Attempt
   )
 }
 
-/** Attempts of unknown fate that fence admission (retired ones are covered by the cancel fence and its waiver). */
+/**
+ * Attempts of unknown fate that fence admission (retired ones are covered by the cancel fence and its waiver). A waiver lets a
+ * run go on beside them; one that stops waits for each of them, so the person has to see each.
+ */
 export function unknownFenceAttempts(o: OrchRow, attempts: AttemptRow[]): AttemptRow[] {
   return attempts.filter(
     (attempt) =>
       attempt.state === 'unknown' &&
       attempt.abandoned_at === null &&
       !(
+        o.status !== 'stopping' &&
         attempt.retired &&
         o.waiver_at !== null &&
         attempt.stop_requested_at !== null &&
@@ -170,9 +176,11 @@ export function summaryOf(sqlite: DatabaseSync, o: OrchRow): OrchestrationSummar
   const attempts = attemptsOf(sqlite, o.id)
   const gates = gatesOf(sqlite, o.id)
   const inquiries = inquiriesOf(sqlite, o.id)
+  const stuck = stuckIn(sqlite, o.id)
   return {
     id: o.id,
     title: o.title,
+    ...stuck.shown,
     status: o.status,
     pauseReason:
       o.status === 'paused' ? (o.pause_reason as OrchestrationSummary['pauseReason']) : null,
@@ -193,7 +201,7 @@ export function summaryOf(sqlite: DatabaseSync, o: OrchRow): OrchestrationSummar
     leadTurnsUsed: o.lead_turns_used,
     maxLeadTurns: leadTurnLimit(o),
     untilStopped: o.until_stopped === 1,
-    needsYou: needsYouOf(sqlite, o, gates, attempts, inquiries),
+    needsYou: [...needsYouOf(sqlite, o, gates, attempts, inquiries), ...stuck.needs],
     createdAt: o.created_at,
     updatedAt: o.updated_at,
     endedAt: o.ended_at,
@@ -226,7 +234,7 @@ export function gateView(g: GateRow): GateView {
     stepId: g.step_id,
     requestedBy: g.requested_by,
     status: g.status,
-    payload: JSON.parse(g.payload) as GateView['payload'],
+    payload: storedAs(AnyObject, g.payload) as GateView['payload'],
     payloadHash: g.payload_hash,
     revision: g.revision,
     note: g.note,
@@ -319,7 +327,7 @@ export function detailOf(sqlite: DatabaseSync, o: OrchRow): OrchestrationDetail 
       attemptId: a.id,
     })),
     waiverAt: o.waiver_at,
-    acknowledgedAt: (JSON.parse(o.acknowledgement) as { at: string }).at,
+    acknowledgedAt: o.acknowledgement.at ?? o.created_at,
     endReason: o.end_reason,
     storage: { reserveBytes: o.reserve_bytes, storedBytes: o.stored_bytes },
     quotaFloorPercent: o.quota_floor_percent,

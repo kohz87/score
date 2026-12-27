@@ -113,24 +113,24 @@ test('Home names what was finished within a day, newest first, three at most', a
   const made: string[] = []
   for (const title of ['One', 'Two', 'Three', 'Four'])
     made.push((await phone.good('POST', '/tasks', { key: randomUUID(), title, agentId, start: 'later' })).id) // prettier-ignore
-  const now = Date.now()
+  // In two days, when what the made-up team finishes meanwhile is no longer of the last day.
+  const now = Date.now() + 2 * 86_400_000
   const at = (hours: number) => new Date(now - hours * 3_600_000).toISOString()
   const finish = (n: number, hours: number) =>
     score.server.db.tx(
       (sqlite) =>
       projectTask(sqlite, { ...readProjectedTask(sqlite, made[n]!)!, hermesStatus: 'done', column: 'done', completedAt: at(hours) }, 1e6), // prettier-ignore
     )
-  const mine = () =>
-    score.server.db.read((sqlite) => newestResults(sqlite, now)).filter(({ taskId }) => made.includes(taskId)) // prettier-ignore
+  const results = () => score.server.db.read((sqlite) => newestResults(sqlite, now))
   finish(0, 25)
-  expect(mine()).toEqual([])
+  expect(results()).toEqual([])
   finish(1, 3)
   finish(2, 1)
-  expect(mine().map(({ title }) => title)).toEqual(['Three', 'Two'])
+  expect(results().map(({ title }) => title)).toEqual(['Three', 'Two'])
   finish(0, 0.5)
   finish(3, 0.1)
-  expect(mine().map(({ title }) => title)).toEqual(['Four', 'One', 'Three'])
+  expect(results().map(({ title }) => title)).toEqual(['Four', 'One', 'Three'])
   const home = AppHomeSchema.parse(await phone.good('GET', '/home'))
-  expect(home.results).toHaveLength(3)
+  expect(home.results?.map(({ title }) => title)).toEqual(['Four', 'One', 'Three'])
   expect(home.results).toContainEqual({ taskId: made[3], title: 'Four', agentId, doneAt: at(0.1) })
 })

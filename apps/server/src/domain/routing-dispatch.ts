@@ -2,6 +2,7 @@ import { effortForTurn } from './chat-efforts.ts'
 import { modelForTurn } from './chat-models.ts'
 import { startRoomThreadCount } from './subagents.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { readApart, Troubles } from '../db/row-by-row.ts'
 import { actsInProcess, isCodingId } from '../engines/engine-of.ts'
 import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
@@ -35,6 +36,7 @@ export class RoutingDispatcher {
   private summaries: Promise<void> = Promise.resolve()
   /** When each turn first found its continued outside session busy. */
   private readonly busySince = new Map<string, number>()
+  private readonly troubles: Troubles
   private readonly unsubscribe: () => void
   private readonly timer: NodeJS.Timeout
 
@@ -46,6 +48,7 @@ export class RoutingDispatcher {
     private readonly onError: (error: unknown) => void,
   ) {
     this.port = enginePort({ port, db })
+    this.troubles = new Troubles(onError)
     this.unsubscribe = ingest.onCommitted((events) => {
       const completed = events.flatMap((event) =>
         event.type === 'message.completed' ? [event.data.messageId] : [],
@@ -101,7 +104,7 @@ export class RoutingDispatcher {
       while (!this.closed) {
         // A frozen home sends no chat reply (decision 72); the replies stay queued until the history is reset.
         if (this.port.executionHold?.() != null) break
-        const pending = this.db.read(queuedTurns)
+        const pending = this.db.read((sqlite) => queuedTurns(sqlite, undefined, this.troubles))
         const queued = new Set(pending.map((row) => row.turn_id))
         for (const turnId of tried.keys()) if (!queued.has(turnId)) tried.delete(turnId)
         const job = pending.find(
@@ -111,7 +114,7 @@ export class RoutingDispatcher {
             !compactingSessions.has(compactingKey(row.room_id, row.agent_id)) &&
             // Its engine is full: the turn stays queued, untried, and the next pass asks again. Those behind it go on.
             // A turn that will be refused needs no place: it is refused now.
-            (this.port.engines.hasPlace(row.agent_id) || this.refusal(row) !== null),
+            this.canGoOn(row),
         )
         if (!job) break
         tried.set(job.turn_id, Date.now())
@@ -256,6 +259,15 @@ export class RoutingDispatcher {
       // Here, in the same step as the last look: one promise step later a turn queued in between would be missed.
       this.passing = false
     }
+  }
+
+  /** Asked of each turn before one is chosen: one about which it can't be said stays queued, and those behind it go on. */
+  private canGoOn(turn: MessageRun): boolean {
+    const asked = readApart(
+      () => this.port.engines.hasPlace(turn.agent_id) || this.refusal(turn) !== null,
+    )
+    if (!asked.ok) this.troubles.tell(`Turn ${turn.turn_id}`, asked.error)
+    return asked.ok && asked.value
   }
 
   private refusal(turn: MessageRun): string | null {

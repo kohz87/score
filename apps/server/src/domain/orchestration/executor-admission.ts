@@ -37,11 +37,11 @@ import {
   inquiriesOf,
   leadOf,
   leadTurnLimit,
-  listOrchs,
   readOrch,
   stepsOf,
   type OrchRow,
 } from './store.ts'
+import { liveRunIds, runHead } from './unreadable-runs.ts'
 import { cancelFenceAttempts, unknownFenceAttempts } from './views.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
@@ -55,13 +55,16 @@ export const admissionMethods = {
     const { sqlite } = ctx
     // A frozen home (unresolved or copied installation, lost journal) dispatches nothing (decision 71).
     if (isFenced(sqlite) || this.options.fence.executionFrozenIn(sqlite) !== null) return []
-    const counts = activeStepCounts(sqlite)
-    for (const o of listOrchs(sqlite).reverse()) {
-      // The manual hold is checked on its own, whatever the status says (fix-i 3).
-      if (o.status !== 'running' || o.manual_paused_at !== null) continue
-      if ((this.cooldown.get(o.id) ?? 0) > this.nowMs()) continue
-      this.admitRun(ctx, o, counts)
-    }
+    // The oldest first.
+    const open = liveRunIds(sqlite)
+      .reverse()
+      .filter((id) => {
+        const head = runHead(sqlite, id)!
+        // The manual hold is checked on its own, whatever the status says (fix-i 3).
+        if (head.status !== 'running' || head.manual_paused_at !== null) return false
+        return (this.cooldown.get(id) ?? 0) <= this.nowMs()
+      })
+    this.admitEach(ctx, open, (o, counts) => this.admitRun(ctx, o, counts))
     // Everything admitted and not yet sent, including attempts that waited out a pause or a fence.
     return z
       .array(z.object({ id: z.string(), orchestration_id: z.string() }))

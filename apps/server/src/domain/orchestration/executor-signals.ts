@@ -3,7 +3,7 @@ import { valueHasCapability } from './capability.ts'
 import { runCommand, type ToolName, parseToolArgs } from './commands.ts'
 import { touch } from './ctx.ts'
 import { bumpAdmission } from './ops.ts'
-import { isTerminalStatus, listOrchs } from './store.ts'
+import { liveRunIds } from './unreadable-runs.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
@@ -23,7 +23,7 @@ export const signalMethods = {
         )
         .run(agentId)
       bumpAdmission(ctx.sqlite)
-      for (const o of listOrchs(ctx.sqlite)) if (!isTerminalStatus(o.status)) touch(ctx, o.id)
+      for (const id of liveRunIds(ctx.sqlite)) touch(ctx, id)
     })
     this.kick()
   },
@@ -32,7 +32,7 @@ export const signalMethods = {
   async admissionChanged(this: OrchestratorRuntime): Promise<void> {
     await this.mutate((ctx) => {
       bumpAdmission(ctx.sqlite)
-      for (const o of listOrchs(ctx.sqlite)) if (!isTerminalStatus(o.status)) touch(ctx, o.id)
+      for (const id of liveRunIds(ctx.sqlite)) touch(ctx, id)
     })
     this.kick()
   },

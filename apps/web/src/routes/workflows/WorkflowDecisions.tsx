@@ -1,3 +1,4 @@
+import { StuckCard } from '../orchestrations/UnreadableRun.tsx'
 import { Arrival } from '../../motion/Arrival.tsx'
 import type { AgentSummary, WorkflowRunDetail } from '@score/contract'
 import { useCallback, useMemo } from 'react'
@@ -205,6 +206,8 @@ export function WorkflowNeeds({
                 actions={actions}
               />
             )
+          case 'stuck':
+            return <StuckCard key="stuck" run={run} actions={actions} />
           case 'paused':
             return (
               <Arrival

@@ -28,6 +28,7 @@ import { readWorkerPolicy } from './coding-policy.ts'
 import { decideNodeGate, remapWorkflow, retryNode, tryAgain } from '../workflows/decisions.ts'
 import { nodesOf, requireWfRun } from '../workflows/store.ts'
 
+import { requireHead } from './unreadable-runs.ts'
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
 export const workflowDecisionMethods = {
@@ -36,10 +37,15 @@ export const workflowDecisionMethods = {
     id: string,
     fn: (ctx: Ctx) => void,
   ): Promise<WorkflowRunSummary> {
-    this.db.read((sqlite) => this.requireWorkflowOrch(sqlite, id))
-    await this.mutate((ctx) => {
-      fn(ctx)
-    })
+    this.db.read((sqlite) => requireHead(sqlite, id, 'workflow'))
+    this.askedAgain(id)
+    try {
+      await this.mutate((ctx) => {
+        fn(ctx)
+      })
+    } catch (error) {
+      throw this.undecided(id, error)
+    }
     this.kick()
     return this.workflowSummary(id)
   },

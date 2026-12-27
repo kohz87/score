@@ -70,6 +70,14 @@ export function parseSchedule(text: string): ParsedSchedule | null {
   }
 }
 
+export function knowsZone(timeZone: string): boolean {
+  try {
+    return Boolean(new Intl.DateTimeFormat('en-US', { timeZone }))
+  } catch {
+    return false
+  }
+}
+
 const formatters = new Map<string, Intl.DateTimeFormat>()
 /** One formatter per zone: building one is the expensive part of every offset. */
 function formatter(timeZone: string): Intl.DateTimeFormat {

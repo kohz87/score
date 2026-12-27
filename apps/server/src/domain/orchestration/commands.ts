@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import type { OrchReceipt } from '@score/contract'
 import { agentAdmits, lifecycleOf } from '../agent-lifecycle.ts'
 import { hashCapability } from './capability.ts'
@@ -101,7 +102,7 @@ export function runCommand(
       kind: 'receipt',
       changed: false,
       receipt: row
-        ? (JSON.parse(row.receipt) as OrchReceipt)
+        ? (storedAs(AnyObject, row.receipt) as OrchReceipt)
         : {
             status: 'not_found',
             commandId: lookup,
@@ -114,7 +115,11 @@ export function runCommand(
   const hash = payloadHash(tool, args)
   if (stored) {
     if (stored.tool === tool && stored.payload_hash === hash)
-      return { kind: 'receipt', changed: false, receipt: JSON.parse(stored.receipt) as OrchReceipt }
+      return {
+        kind: 'receipt',
+        changed: false,
+        receipt: storedAs(AnyObject, stored.receipt) as OrchReceipt,
+      }
     return {
       kind: 'receipt',
       changed: false,

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
+import { Troubles } from '../../db/row-by-row.ts'
 import { enginePort, type EnginePort } from '../../engines/registry.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { CheckProcess } from '../../runtimes/check/spawn-check.ts'
@@ -47,6 +48,10 @@ const OrchestratorCore = class Orchestrator {
   /** Check ids between "marked running" and "recorded": a running row outside this set is stuck (review P2). */
   private readonly checksInFlight = new Set<string>()
   private readonly resetWakes = new Set<string>()
+  /** What couldn't be read of which run, told once each. */
+  private readonly troubles = new Troubles((error) => this.options.onError?.(error))
+  /** Runs that an error of Score's own keeps from going on: since when, and when last. */
+  private readonly failing = new Map<string, { from: number; at: number; fine: number }>()
 
   constructor(private readonly options: OrchestratorOptions) {
     this.db = options.db

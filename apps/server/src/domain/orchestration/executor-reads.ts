@@ -9,8 +9,9 @@ import { HttpError } from '../../errors.ts'
 import { headSeq } from '../../hub/snapshot.ts'
 import { type GlobalFenceStore } from './fence.ts'
 import { timelineOf } from './timeline.ts'
-import { listLeadOrchs, requireOrch, type OrchRow } from './store.ts'
-import { detailOf, summaryOf } from './views.ts'
+import { requireOrch, type OrchRow } from './store.ts'
+import { requireHead } from './unreadable-runs.ts'
+import { detailOf } from './views.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
@@ -28,27 +29,33 @@ export const readMethods = {
   list(this: OrchestratorRuntime): OrchestrationList {
     return this.db.read((sqlite) => ({
       asOfSeq: headSeq(sqlite),
-      items: listLeadOrchs(sqlite).map((o) => summaryOf(sqlite, o)),
+      items: this.shownRuns<OrchestrationSummary>(sqlite, 'lead'),
     }))
   },
 
   snapshot(this: OrchestratorRuntime, id: string): OrchestrationSnapshot {
-    return this.db.read((sqlite) => ({
-      asOfSeq: headSeq(sqlite),
-      orchestration: detailOf(sqlite, requireLeadOrch(sqlite, id)),
-    }))
+    return this.db.read((sqlite) =>
+      this.wholeRun(sqlite, id, 'lead', () => ({
+        asOfSeq: headSeq(sqlite),
+        orchestration: detailOf(sqlite, requireOrch(sqlite, id)),
+      })),
+    )
   },
 
   /** Event history for the live diagram, log and replay (contract §14 "Events"). */
   events(this: OrchestratorRuntime, id: string): OrchestrationEvents {
-    return this.db.read((sqlite) => ({
-      asOfSeq: headSeq(sqlite),
-      events: timelineOf(sqlite, requireLeadOrch(sqlite, id)),
-    }))
+    return this.db.read((sqlite) =>
+      this.wholeRun(sqlite, id, 'lead', () => ({
+        asOfSeq: headSeq(sqlite),
+        events: timelineOf(sqlite, requireOrch(sqlite, id)),
+      })),
+    )
   },
 
   summary(this: OrchestratorRuntime, id: string): OrchestrationSummary {
-    return this.db.read((sqlite) => summaryOf(sqlite, requireLeadOrch(sqlite, id)))
+    return this.db.read(
+      (sqlite) => this.shownRun(sqlite, requireHead(sqlite, id, 'lead')) as OrchestrationSummary,
+    )
   },
 
   /**

@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import type { WorkerPolicy } from '../../runtimes/coding/policy.ts'
@@ -35,7 +36,7 @@ const parse = (row: unknown): StoredWorkerPolicy => {
     agentId: r.agent_id,
     policyId: r.policy_id,
     // Written by Score from `WorkerPolicy`; the id is checked against its hash wherever it matters.
-    policy: JSON.parse(r.policy) as WorkerPolicy,
+    policy: storedAs(AnyObject, r.policy) as unknown as WorkerPolicy,
     reach: r.reach,
     reachBeyondWorkspace: r.reach_beyond_workspace === 1,
     acknowledgedAt: r.acknowledged_at,
@@ -121,7 +122,7 @@ export function policyBindingProblem(
     .get(orchId, stepId) as { status: string; payload: string } | undefined
   if (!gate) return undefined
   if (gate.status !== 'approved') return 'the step’s approval isn’t current'
-  const payload = JSON.parse(gate.payload) as { policyId?: string }
-  if (payload.policyId !== stored.policyId) return 'the approval was for other settings'
+  const payload = storedAs(AnyObject, gate.payload)
+  if (payload['policyId'] !== stored.policyId) return 'the approval was for other settings'
   return undefined
 }

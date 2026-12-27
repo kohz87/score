@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { eachWritten, toConsole, type Troubles } from '../../db/row-by-row.ts'
 import { applyClosure } from './coding-attempts.ts'
 import { applyCodingEvidence } from './coding-checkpoint.ts'
 import { insertAttemptRows } from './attempt-rows.ts'
@@ -21,6 +22,7 @@ export function applyJournalEvidence(
   sqlite: DatabaseSync,
   entries: readonly JournalEntry[],
   now: string,
+  troubles: Troubles = toConsole,
 ): number {
   let changed = 0
   for (const [attemptId, latest] of journalDispatches(entries)) {
@@ -146,10 +148,12 @@ export function applyJournalEvidence(
       .run(entry.runId, now, entry.attemptId)
     changed += Number(result.changes)
   }
-  changed += applyRenewals(sqlite, entries, now)
+  changed += applyRenewals(sqlite, entries, now, troubles)
   changed += applyCodingEvidence(sqlite, entries, now)
   return changed
 }
+
+type Renewal = Extract<JournalEntry, { kind: 'renewal' }>
 
 /**
  * 7.7c F2 #1: replays the newest journaled Try again (dispatch renewal) of each coding node. The node's renewal count never
@@ -161,64 +165,74 @@ function applyRenewals(
   sqlite: DatabaseSync,
   entries: readonly JournalEntry[],
   now: string,
+  troubles: Troubles,
 ): number {
-  const newest = new Map<string, Extract<JournalEntry, { kind: 'renewal' }>>()
+  const newest = new Map<string, Renewal>()
   for (const entry of entries)
     if (entry.kind === 'renewal') newest.set(`${entry.orchestrationId}:${entry.nodeId}`, entry)
+  // One of a run that can't be read is left as it is.
+  return eachWritten(
+    sqlite,
+    [...newest.values()],
+    ({ orchestrationId, nodeId }) => `The Try again of run ${orchestrationId}, step ${nodeId}`,
+    (entry) => [applyRenewal(sqlite, entry, now)],
+    troubles,
+  ).reduce((sum, changed) => sum + changed, 0)
+}
+
+function applyRenewal(sqlite: DatabaseSync, entry: Renewal, now: string): number {
   let changed = 0
-  for (const entry of newest.values()) {
-    const node = sqlite
-      .prepare('SELECT renewals, step_id FROM wf_nodes WHERE orchestration_id = ? AND node_id = ?')
-      .get(entry.orchestrationId, entry.nodeId) as
-      { renewals: number; step_id: string | null } | undefined
-    const o = readOrch(sqlite, entry.orchestrationId)
-    if (!node || !o) continue
-    const predecessor = readAttempt(sqlite, entry.predecessorId)
-    if (
-      predecessor &&
-      predecessor.state === 'created' &&
-      node.step_id !== null &&
-      predecessor.step_id === node.step_id &&
-      !readAttempt(sqlite, entry.successorId) &&
-      readStep(sqlite, o.id, node.step_id)
-    ) {
-      refuseAttempt(sqlite, predecessor, 'not dispatched: renewed', now)
+  const node = sqlite
+    .prepare('SELECT renewals, step_id FROM wf_nodes WHERE orchestration_id = ? AND node_id = ?')
+    .get(entry.orchestrationId, entry.nodeId) as
+    { renewals: number; step_id: string | null } | undefined
+  const o = readOrch(sqlite, entry.orchestrationId)
+  if (!node || !o) return 0
+  const predecessor = readAttempt(sqlite, entry.predecessorId)
+  if (
+    predecessor &&
+    predecessor.state === 'created' &&
+    node.step_id !== null &&
+    predecessor.step_id === node.step_id &&
+    !readAttempt(sqlite, entry.successorId) &&
+    readStep(sqlite, o.id, node.step_id)
+  ) {
+    refuseAttempt(sqlite, predecessor, 'not dispatched: renewed', now)
+    sqlite
+      .prepare(
+        "UPDATE orc_attempts SET reserved_usd = 0, input = '', suspended = 0, updated_at = ? WHERE id = ?",
+      )
+      .run(now, predecessor.id)
+    const n = (
       sqlite
         .prepare(
-          "UPDATE orc_attempts SET reserved_usd = 0, input = '', suspended = 0, updated_at = ? WHERE id = ?",
+          'SELECT COUNT(*) AS c FROM orc_attempts WHERE orchestration_id = ? AND step_id = ?',
         )
-        .run(now, predecessor.id)
-      const n = (
-        sqlite
-          .prepare(
-            'SELECT COUNT(*) AS c FROM orc_attempts WHERE orchestration_id = ? AND step_id = ?',
-          )
-          .get(o.id, node.step_id) as { c: number }
-      ).c
-      insertAttemptRows({ sqlite, now }, o, {
-        id: entry.successorId,
-        kind: 'step',
-        stepId: node.step_id,
-        n: n + 1,
-        agentId: predecessor.agent_id,
-        incarnation: predecessor.agent_incarnation,
-        input: predecessor.input,
-        reserved: predecessor.reserved_usd,
-        claim: null,
-        suspended: true,
-        policyId: predecessor.policy_id,
-      })
-      setStepStatus(sqlite, o.id, node.step_id, 'blocked', 'held_back', now)
-      changed++
-    }
-    if (node.renewals < entry.renewals) {
-      sqlite
-        .prepare(
-          'UPDATE wf_nodes SET renewals = ?, revision = revision + 1 WHERE orchestration_id = ? AND node_id = ?',
-        )
-        .run(entry.renewals, entry.orchestrationId, entry.nodeId)
-      changed++
-    }
+        .get(o.id, node.step_id) as { c: number }
+    ).c
+    insertAttemptRows({ sqlite, now }, o, {
+      id: entry.successorId,
+      kind: 'step',
+      stepId: node.step_id,
+      n: n + 1,
+      agentId: predecessor.agent_id,
+      incarnation: predecessor.agent_incarnation,
+      input: predecessor.input,
+      reserved: predecessor.reserved_usd,
+      claim: null,
+      suspended: true,
+      policyId: predecessor.policy_id,
+    })
+    setStepStatus(sqlite, o.id, node.step_id, 'blocked', 'held_back', now)
+    changed++
+  }
+  if (node.renewals < entry.renewals) {
+    sqlite
+      .prepare(
+        'UPDATE wf_nodes SET renewals = ?, revision = revision + 1 WHERE orchestration_id = ? AND node_id = ?',
+      )
+      .run(entry.renewals, entry.orchestrationId, entry.nodeId)
+    changed++
   }
   return changed
 }

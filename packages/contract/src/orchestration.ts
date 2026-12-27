@@ -93,6 +93,8 @@ export const PauseReasonSchema = z.enum([
   'agent_unavailable',
   'abandonment',
   'subagent_total',
+  /** What Score stored of the run can't be read: it keeps everything, and can be tried again (Resume) or stopped. */
+  'unreadable',
 ])
 export type PauseReason = z.infer<typeof PauseReasonSchema>
 
@@ -537,6 +539,8 @@ export const NeedsYouSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('inquiry'), inquiryId: z.string() }),
   z.object({ kind: z.literal('budget'), reason: PauseReasonSchema }),
   z.object({ kind: z.literal('paused'), reason: PauseReasonSchema }),
+  /** An error of Score's own keeps the run from going on, for ten minutes and more. It is tried again at every pass. */
+  z.object({ kind: z.literal('stuck'), since: z.iso.datetime() }),
   z.object({ kind: z.literal('unknown'), attemptId: z.string() }),
   z.object({ kind: z.literal('cancel_fence'), stepId: z.string(), attemptId: z.string() }),
   z.object({ kind: z.literal('fence'), reason: z.string() }),
@@ -577,6 +581,8 @@ export const OrchestrationSummarySchema = z.object({
   title: z.string(),
   status: OrchestrationStatusSchema,
   pauseReason: PauseReasonSchema.nullable(),
+  /** Since when an error of Score's own keeps the run from going on; only once that has lasted ten minutes. */
+  stuckSince: z.iso.datetime().optional(),
   leadAgentId: AgentIdSchema,
   roomId: z.string().min(1),
   briefId: z.string().min(1),

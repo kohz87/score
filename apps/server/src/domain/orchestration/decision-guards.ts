@@ -1,14 +1,14 @@
 import { HttpError } from '../../errors.ts'
 import { isTerminalStatus, type OrchRow } from './store.ts'
 
-export function expectRevision(o: OrchRow, revision: number): void {
+export function expectRevision(o: Pick<OrchRow, 'revision'>, revision: number): void {
   if (o.revision !== revision)
     throw new HttpError(
       409,
       'conflict',
       'This run changed while you were looking. Reload and try again.',
       {
-        currentRevision: o.revision,
+        currentRevision: Number(o.revision),
       },
     )
 }

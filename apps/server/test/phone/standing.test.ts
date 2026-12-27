@@ -5,7 +5,7 @@ import {
   type StreamEvent,
 } from '@score/contract'
 import fc from 'fast-check'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
 import { insertProgram, programRow } from '../../src/connector-programs/store.ts'
 import { createJob } from '../../src/domain/exchanges/job-store.ts'
 import type { ProgramView } from '../../src/domain/needs-elsewhere.ts'
@@ -269,9 +269,15 @@ test('a run that can’t be read keeps its gate in the bell, and nothing else fa
   expect(whole).toEqual(expect.arrayContaining(mine))
   sqlite.prepare("UPDATE wf_runs SET definition = '{}' WHERE orchestration_id = 'run900'").run()
   expect(new Set(ids())).toEqual(new Set(whole))
-  // And so the phone gets it.
-  const { items } = AppWaitingSchema.parse(await phone.good('GET', '/waiting'))
-  expect(items.map(({ id }) => id)).toEqual(expect.arrayContaining(mine))
+  // The server's next look pauses that run: it then waits once, for the person to try again or stop it, and the phone gets that.
+  await vi.waitFor(
+    async () => {
+      const { items } = AppWaitingSchema.parse(await phone.good('GET', '/waiting'))
+      const own = items.map(({ id }) => id).filter((id) => /:run90[01]:/.test(id))
+      expect(own.sort()).toEqual(['stopped:run900:unreadable', 'stopped:run901:budget'])
+    },
+    { timeout: 20_000, interval: 200 },
+  )
 })
 
 test('more than a hundred of a kind are all there', async () => {

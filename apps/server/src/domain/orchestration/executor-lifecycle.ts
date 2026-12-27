@@ -1,14 +1,16 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { type DomainEventDraft } from '../../hub/ingest.ts'
 import { emitBriefChange } from '../briefs.ts'
-import { type Ctx } from './ctx.ts'
+import { runApart, type Ctx } from './ctx.ts'
 import { fenceView } from './fence.ts'
 import { compactControlHistory } from './ops.ts'
-import { workflowDetailOf, workflowSummaryOf } from '../workflows/views.ts'
-import { addHistory, attemptsOf, isTerminalStatus, listOrchs, readOrch } from './store.ts'
-import { detailOf, ownershipOf, summaryOf } from './views.ts'
+import { workflowDetailOf } from '../workflows/views.ts'
+import { addHistory, attemptsOf, requireOrch } from './store.ts'
+import { liveRunIds, runHead } from './unreadable-runs.ts'
+import { detailOf, ownershipOf } from './views.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
+import type { Staged } from './executor-unreadable.ts'
 
 const SWEEP_MS = 10_000
 
@@ -120,10 +122,7 @@ export const lifecycleMethods = {
     if (this.readinessWaiting()) await this.observeReadiness()
     for (let round = 0; round < 100 && !this.closed; round++) {
       let progressed = await this.reconcile()
-      const live = this.db.read((sqlite) =>
-        listOrchs(sqlite).some((o) => !isTerminalStatus(o.status)),
-      )
-      if (live) await this.mutate((ctx) => this.sweep(ctx))
+      if (this.db.read(liveRunIds).length > 0) await this.mutate((ctx) => this.sweep(ctx))
       const jobs = await this.mutate((ctx) => this.admit(ctx))
       for (const id of jobs) progressed = (await this.dispatch(id)) || progressed
       progressed = (await this.serviceStops()) || progressed
@@ -148,7 +147,7 @@ export const lifecycleMethods = {
     let failure: string | undefined
     // Cache updates are staged and published only once the transaction has committed; a rollback must not leave
     // "already seen" marks behind for projections that were never stored.
-    const staged = { fingerprints: new Map<string, string>(), ownership: new Map<string, string>() }
+    const staged: Staged = { fingerprints: new Map(), ownership: new Map() }
     await this.ingest.submit({
       source: 'orchestration',
       identity: randomUUID(),
@@ -163,6 +162,8 @@ export const lifecycleMethods = {
         result = fn(ctx)
         const events = [...ctx.events, ...this.finalize(ctx, staged)]
         failure = ctx.journalFailure
+        if (ctx.journalRefused)
+          this.troubles.tell('What a run wants in the journal', ctx.journalRefused)
         return events
       },
     })
@@ -180,67 +181,67 @@ export const lifecycleMethods = {
     }
   },
 
-  /** Settles each touched run, bumps its revision when anything changed and emits its summary. */
-  finalize(
-    this: OrchestratorRuntime,
-    ctx: Ctx,
-    staged: { fingerprints: Map<string, string>; ownership: Map<string, string> },
-  ): DomainEventDraft[] {
-    const { sqlite, now } = ctx
-    const events: DomainEventDraft[] = []
+  /**
+   * Settles each touched run and emits its summary when anything changed. Each by itself: one that can't be read is paused,
+   * and the others end as they would without it.
+   */
+  finalize(this: OrchestratorRuntime, ctx: Ctx, staged: Staged): DomainEventDraft[] {
     for (let pass = 0; pass < 4; pass++) {
       let changed = false
-      for (const id of [...ctx.touched]) changed = this.settle(ctx, id) || changed
+      for (const id of [...ctx.touched]) changed = this.settleApart(ctx, id) || changed
       if (!changed) break
     }
-    for (const id of ctx.touched) {
-      const o = readOrch(sqlite, id)
-      if (!o) continue
-      const workflow = o.planner === 'workflow'
-      const fingerprint = createHash('sha1')
-        .update(
-          JSON.stringify({
-            ...(workflow
-              ? workflowDetailOf(sqlite, o, now, {
-                  lineageProvable: this.lineageProvable,
-                  skipStorage: true,
-                  ...(this.options.codingFacts ? { facts: this.options.codingFacts } : {}),
-                })
-              : detailOf(sqlite, o)),
-            revision: 0,
-            updatedAt: '',
-          }),
-        )
-        .digest('hex')
-      if ((staged.fingerprints.get(id) ?? this.fingerprints.get(id)) === fingerprint) continue
-      staged.fingerprints.set(id, fingerprint)
+    return [...ctx.touched].flatMap((id) => this.announceApart(ctx, staged, id))
+  },
+
+  /**
+   * The run's summary, with its next revision, when anything about it changed. `plainly` is for a run that can't be read:
+   * only what is always there.
+   */
+  upsertOf(
+    this: OrchestratorRuntime,
+    ctx: Ctx,
+    staged: Staged,
+    id: string,
+    plainly = false,
+  ): DomainEventDraft[] {
+    const { sqlite, now } = ctx
+    const shown = () =>
+      (plainly ? this.shownRun : this.readSummary).call(this, sqlite, runHead(sqlite, id)!)
+    const o = plainly ? undefined : requireOrch(sqlite, id)
+    const seen = !o
+      ? shown()
+      : o.planner === 'workflow'
+        ? workflowDetailOf(sqlite, o, now, {
+            lineageProvable: this.lineageProvable,
+            skipStorage: true,
+            ...(this.options.codingFacts ? { facts: this.options.codingFacts } : {}),
+          })
+        : detailOf(sqlite, o)
+    const fingerprint = createHash('sha1')
+      .update(JSON.stringify({ ...seen, revision: 0, updatedAt: '' }))
+      .digest('hex')
+    if ((staged.fingerprints.get(id) ?? this.fingerprints.get(id)) === fingerprint) return []
+    staged.fingerprints.set(id, fingerprint)
+    if (o) {
       // Ownership transitions (owned, draining, released) are part of the recorded history.
-      const ownership = ownershipOf(o, attemptsOf(sqlite, o.id))
+      const ownership = ownershipOf(o, attemptsOf(sqlite, id))
       if ((staged.ownership.get(id) ?? this.ownershipSeen.get(id)) !== ownership) {
         staged.ownership.set(id, ownership)
         addHistory(sqlite, id, 'ownership', { state: ownership }, now)
       }
       compactControlHistory(sqlite, id)
-      sqlite
-        .prepare('UPDATE orchestrations SET revision = revision + 1, updated_at = ? WHERE id = ?')
-        .run(now, id)
-      const fresh = readOrch(sqlite, id)!
-      events.push(
-        workflow
-          ? {
-              type: 'workflow.run.upserted',
-              data: workflowSummaryOf(
-                sqlite,
-                fresh,
-                this.options.fence.journal,
-                this.options.codingFacts,
-              ),
-            }
-          : { type: 'orchestration.upserted', data: summaryOf(sqlite, fresh) },
-      )
-      events.push(...emitBriefChange(sqlite, o.brief_id))
     }
-    return events
+    const row = sqlite
+      .prepare(
+        'UPDATE orchestrations SET revision = CASE WHEN revision BETWEEN 0 AND 9007199254740990 THEN revision + 1 ELSE 1 END, updated_at = ? WHERE id = ? RETURNING planner, brief_id',
+      )
+      .get(now, id)!
+    const type = row['planner'] === 'workflow' ? 'workflow.run.upserted' : 'orchestration.upserted'
+    const event = { type, data: shown() } as DomainEventDraft
+    const brief = runApart(ctx, () => emitBriefChange(sqlite, row['brief_id'] as string))
+    if (!brief.ok) this.troubles.tell(`The brief of run ${id}`, brief.error)
+    return [event, ...(brief.ok ? brief.value : [])]
   },
 
   /** Emits the global fence to the stream (set at start, by a journal failure, or lifted by the person). */

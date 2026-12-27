@@ -1,7 +1,11 @@
 import { enginePort } from '../../src/engines/registry.ts'
 import { ORCH_ACKNOWLEDGEMENT_TEXT, type RecipeScheduleRequest } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { recipeSchedule, setRecipeSchedule } from '../../src/domain/recipe-schedules.ts'
+import {
+  recipeSchedule,
+  recipeSchedules,
+  setRecipeSchedule,
+} from '../../src/domain/recipe-schedules.ts'
 import { repeatingRunner } from '../../src/domain/repeating-runner.ts'
 import { setTeamPaused } from '../../src/domain/team-pause.ts'
 import { stepTuning } from '../../src/domain/workflows/step-tuning.ts'
@@ -49,8 +53,9 @@ const request = (over: Partial<RecipeScheduleRequest> = {}): RecipeScheduleReque
   acknowledgement: { text: ORCH_ACKNOWLEDGEMENT_TEXT },
   ...over,
 })
-const runner = () =>
+const runner = (onError?: (message: string) => void) =>
   repeatingRunner({
+    ...(onError ? { onError } : {}),
     orchestrator: h.orch,
     db: h.db,
     ingest: h.ingest,
@@ -74,6 +79,33 @@ test('a due fire starts one run as a job in the schedule’s chat, and the sched
   expect(topics).toHaveLength(1)
   expect(topics[0]!.title).toMatch(/^Test workflow · /)
 })
+
+test.each([60, 100])(
+  'a schedule that can’t be read stops no other, %i minutes later',
+  async (minutes) => {
+    const ids = [recipe(), recipe(), recipe()]
+    for (const id of ids) {
+      const hourly = request({ schedule: '0 * * * *' })
+      h.db.tx((sqlite) => setRecipeSchedule(sqlite, id, hourly, now()))
+    }
+    h.db.sqlite
+      .prepare("UPDATE recipe_schedules SET timezone = 'Nowhere/Nothing' WHERE workflow_id = ?")
+      .run(ids[0]!)
+    await h.scheduler.advance(minutes * 60_000)
+    const said: string[] = []
+    const { tick } = runner((message) => said.push(message))
+    for (let n = 0; n < 3; n++) await tick()
+    // The list shows all three, the bad one as off and with its reason.
+    const listed = h.db.read(recipeSchedules)
+    const shown = ids.map((id) => listed.find((one) => one.workflowId === id)!)
+    expect(shown[0]).toMatchObject({
+      enabled: false,
+      lastRun: { outcome: 'failed', reason: expect.stringContaining('can’t read this schedule') },
+    })
+    expect(shown[1]!.lastRun!.outcome).toBe(minutes === 60 ? 'started' : 'missed')
+    expect(said).toEqual([expect.stringContaining(ids[0]!)])
+  },
+)
 
 test('a fire found late (Score wasn’t running) is recorded as missed and not run', async () => {
   const id = recipe()

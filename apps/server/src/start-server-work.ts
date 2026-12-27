@@ -3,7 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type { ScoreDb } from './db/index.ts'
 import { getScoreAgent } from './domain/score-agents/store.ts'
 import { isScoreTask } from './domain/ownership.ts'
-import { runningTasks } from './domain/score-tasks/rows.ts'
+import { someUnlinked } from './domain/score-tasks/rows.ts'
 import { taskRunner, type StartFacts, type TaskRunner } from './domain/score-tasks/runner.ts'
 import { ownWork, type OwnWork, type OwnWorkDeps } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
@@ -119,7 +119,7 @@ export function buildScoreWork(deps: ScoreWorkDeps): ScoreWork {
       else if (type === 'run.updated') began ||= data.status === 'running'
     }
     // A task's link to its run is stored when the run begins.
-    began &&= db.read((sqlite) => runningTasks(sqlite).some((task) => task.run_id === null))
+    began &&= db.read(someUnlinked)
     if (ended || changed || began) wake()
     if (ended) look('settle')
   })

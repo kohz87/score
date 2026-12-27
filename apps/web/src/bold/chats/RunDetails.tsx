@@ -7,6 +7,7 @@ import { CheckCard } from '../../routes/orchestrations/CheckCard.tsx'
 import { HelpersCard } from '../../routes/orchestrations/HelpersCard.tsx'
 import { orchCoding, usd } from '../../routes/orchestrations/orch-model.ts'
 import { useRun, useRunActions } from '../../routes/orchestrations/orchestration-queries.ts'
+import { RunNotShown } from '../../routes/orchestrations/UnreadableRun.tsx'
 import { ownText } from '../../routes/workflows/workflow-model.ts'
 import { useWorkflowRun } from '../../routes/workflows/workflow-queries.ts'
 import { ClassicPaper } from '../ClassicPaper.tsx'
@@ -146,12 +147,15 @@ function Requests({ detail }: { detail: OrchestrationDetail | WorkflowRunDetail 
 }
 
 function OrchestrationDetailsLoader({ id, open }: { id: string; open: boolean }) {
-  const detail = useRun(id).data?.snapshot.orchestration
+  const run = useRun(id)
+  const detail = run.data?.snapshot.orchestration
   return detail ? (
     <>
       <OrchestrationDetails detail={detail} />
       {open && <Requests detail={detail} />}
     </>
+  ) : run.unreadable ? (
+    <RunNotShown run={run} />
   ) : (
     <p className="small muted" role="status">
       Loading the details…
@@ -160,12 +164,15 @@ function OrchestrationDetailsLoader({ id, open }: { id: string; open: boolean })
 }
 
 function WorkflowDetailsLoader({ id, open }: { id: string; open: boolean }) {
-  const detail = useWorkflowRun(id).data?.snapshot.run
+  const run = useWorkflowRun(id)
+  const detail = run.data?.snapshot.run
   return detail ? (
     <>
       <WorkflowDetails detail={detail} />
       {open && <Requests detail={detail} />}
     </>
+  ) : run.unreadable ? (
+    <RunNotShown run={run} />
   ) : (
     <p className="small muted" role="status">
       Loading the details…

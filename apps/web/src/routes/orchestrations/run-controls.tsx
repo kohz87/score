@@ -7,7 +7,7 @@ export function RunControls({
   run,
   actions,
 }: {
-  run: Pick<OrchestrationDetail, 'status' | 'revision'>
+  run: Pick<OrchestrationDetail, 'status' | 'revision' | 'pauseReason'>
   actions: Pick<DecisionActions, 'pause' | 'resume' | 'stop'>
 }) {
   const [confirming, setConfirming] = useState(false)
@@ -32,7 +32,7 @@ export function RunControls({
           disabled={actions.resume.isPending}
           onClick={() => actions.resume.mutate(control)}
         >
-          Resume
+          {run.pauseReason === 'unreadable' ? 'Try again' : 'Resume'}
         </button>
       )}
       {run.status !== 'stopping' &&

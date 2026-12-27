@@ -2,11 +2,11 @@ import type { Ctx } from '../orchestration/ctx.ts'
 import { admissionRevision } from '../orchestration/ops.ts'
 import { readOrch, type OrchRow } from '../orchestration/store.ts'
 import { assign } from './planner-assign.ts'
-import { defOf, isFinalNode, load } from './planner-context.ts'
+import { defOf, load } from './planner-context.ts'
 import { maybeFinish } from './planner-finish.ts'
 import { agentAncestors, openNodeGate, resolve } from './planner-graph.ts'
 import { observe } from './planner-observe.ts'
-import { nodesOf, requireWfRun, setNode } from './store.ts'
+import { nodesOf } from './store.ts'
 
 // ----------------------------------------------------------------------------------------------------- entry point
 
@@ -70,21 +70,20 @@ export function planWorkflow(ctx: Ctx, o: OrchRow): boolean {
   return any
 }
 
-/** At the run's end: the graph's own outcome and any node that never resolved. */
+/** At the run's end: the graph's own outcome and any node that never resolved. Reads no row: every run can end. */
 export function finalizeGraph(ctx: Ctx, orchId: string, status: string): void {
   const { sqlite, now } = ctx
-  const wf = requireWfRun(sqlite, orchId)
-  if (wf.graph_outcome === null)
-    sqlite
-      .prepare('UPDATE wf_runs SET graph_outcome = ? WHERE orchestration_id = ?')
-      .run(status === 'stopped' ? 'stopped' : 'failed', orchId)
-  for (const node of nodesOf(sqlite, orchId))
-    if (!isFinalNode(node.state) && node.state !== 'unresolved')
-      setNode(sqlite, orchId, node.node_id, {
-        state: 'cancelled',
-        reason: 'the run ended',
-        ended_at: now,
-      })
+  sqlite
+    .prepare(
+      'UPDATE wf_runs SET graph_outcome = ? WHERE orchestration_id = ? AND graph_outcome IS NULL',
+    )
+    .run(status === 'stopped' ? 'stopped' : 'failed', orchId)
+  sqlite
+    .prepare(
+      `UPDATE wf_nodes SET state = 'cancelled', reason = 'the run ended', ended_at = ?, revision = revision + 1
+       WHERE orchestration_id = ? AND state NOT IN ('succeeded', 'failed', 'skipped', 'cancelled', 'unresolved')`,
+    )
+    .run(now, orchId)
   sqlite
     .prepare(
       "UPDATE wf_gates SET status = 'withdrawn', revision = revision + 1, decided_at = ? WHERE orchestration_id = ? AND status = 'open'",

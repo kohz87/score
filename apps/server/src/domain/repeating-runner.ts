@@ -4,6 +4,7 @@ import { appsRenewedBy } from '../apps/store.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { isOfTheRow, Troubles } from '../db/row-by-row.ts'
 import { redactBounded } from '../redact.ts'
 import type { Orchestrator } from './orchestration/executor.ts'
 import {
@@ -14,7 +15,7 @@ import {
   recordFire,
   scheduledRun,
 } from './recipe-schedules.ts'
-import { correctSchedule, schedulesAhead } from './recipe-schedule-clock.ts'
+import { correctSchedule, scheduleOf, schedulesAhead } from './recipe-schedule-clock.ts'
 import { dueJobs } from './repeating/due.ts'
 import { endedFires, failFire, fireJob, settleFire } from './repeating/fire.ts'
 import { correctJob, dueRows, jobsAhead } from './repeating/rows.ts'
@@ -49,6 +50,9 @@ export function repeatingRunner(deps: {
   const now = () => new Date(deps.clock()).toISOString()
   const onError = deps.onError ?? ((message: string) => console.error(message))
 
+  /** One row that can't be read keeps none of the others waiting, and is told of once, not at every tick. */
+  const troubles = new Troubles((error) => onError(redactBounded(error.message, 500)))
+
   /** One write of Score's own jobs. What goes wrong is noted and stops nothing else: false then. */
   async function write(
     what: string,
@@ -60,15 +64,17 @@ export function repeatingRunner(deps: {
         identity: randomUUID(),
         apply: ({ sqlite }) => apply(sqlite),
       })
+      troubles.forget(what)
       return true
     } catch (error) {
-      onError(redactBounded(`${what} went wrong: ${String(error)}`, 500))
+      if (!isOfTheRow(error) || troubles.isNew(what, error))
+        onError(redactBounded(`${what} went wrong: ${String(error)}`, 500))
       return false
     }
   }
 
   async function settle(stopped = never): Promise<void> {
-    for (const fire of db.read(endedFires)) {
+    for (const fire of db.read((sqlite) => endedFires(sqlite, troubles))) {
       if (stopped()) return
       // An open app that this job renews says at once how it went.
       await write(`Storing how repeating job ${fire.id} ended`, (sqlite) => [
@@ -80,14 +86,16 @@ export function repeatingRunner(deps: {
 
   /** Ends first: a job whose last run has ended is free for its next time, and so is its chat. */
   async function ownJobs(stopped: () => boolean): Promise<void> {
-    if (db.read((sqlite) => jobsAhead(sqlite, now())).length)
+    if (db.read((sqlite) => jobsAhead(sqlite, now(), troubles)).length)
       await write('Correcting the times of repeating jobs', (sqlite) => {
-        for (const job of jobsAhead(sqlite, now())) correctJob(sqlite, job, now())
+        for (const job of jobsAhead(sqlite, now(), troubles)) correctJob(sqlite, job, now())
         return []
       })
     await settle(stopped)
     let started = false
-    for (const { id, dueAt } of db.read((sqlite) => dueJobs(dueRows(sqlite, now()), now()))) {
+    for (const { id, dueAt } of db.read((sqlite) =>
+      dueJobs(dueRows(sqlite, now()), now(), troubles),
+    )) {
       if (stopped()) break
       const ok = await write(`Repeating job ${id}`, (sqlite) => {
         // Read here: a hold may have begun while the job before it was stored.
@@ -137,41 +145,57 @@ export function repeatingRunner(deps: {
     }
   }
 
+  async function apart(what: string, work: () => Promise<void>): Promise<void> {
+    try {
+      await work()
+    } catch (error) {
+      if (!isOfTheRow(error)) throw error
+      troubles.tell(what, error)
+    }
+  }
+
   async function tick(stopped = never): Promise<void> {
     await ownJobs(stopped).catch((error: unknown) =>
       onError(redactBounded(`Repeating jobs went wrong: ${String(error)}`, 500)),
     )
-    if (db.read((sqlite) => schedulesAhead(sqlite, now())).length)
+    if (db.read((sqlite) => schedulesAhead(sqlite, now(), troubles)).length)
       db.tx((sqlite) => {
-        for (const one of schedulesAhead(sqlite, now())) correctSchedule(sqlite, one, now())
+        for (const one of schedulesAhead(sqlite, now(), troubles))
+          correctSchedule(sqlite, one, now())
       })
-    for (const due of db.read((sqlite) => dueFires(sqlite, now()))) {
+    for (const due of db.read((sqlite) => dueFires(sqlite, now(), troubles))) {
       if (stopped()) return
-      if (due.late)
-        db.tx((sqlite) =>
-          recordFire(
-            sqlite,
-            due.workflowId,
-            { at: due.at, outcome: 'missed', missed: due.missed },
-            now(),
-          ),
-        )
-      else await fire(due.workflowId, due.at)
+      await apart(scheduleOf(due.workflowId), async () => {
+        if (due.late)
+          db.tx((sqlite) =>
+            recordFire(
+              sqlite,
+              due.workflowId,
+              { at: due.at, outcome: 'missed', missed: due.missed },
+              now(),
+            ),
+          )
+        else await fire(due.workflowId, due.at)
+      })
     }
     for (const target of db.read((sqlite) => targets(sqlite))) {
       if (stopped()) return
-      const outputs = await port.readRoutineOutputs(target.routineId, target.since).catch(() => [])
-      for (const output of outputs)
-        await ingest.submit({
-          source: 'routines',
-          identity: `routine-output:${target.routineId}:${output.file}`,
-          apply: ({ sqlite, now: stamp }) => {
-            const drafts = postOutput(sqlite, target, output, stamp)
-            // The next look starts here: a backlog longer than one page is worked through in order.
-            advanceTarget(sqlite, target.routineId, output.at)
-            return drafts
-          },
-        })
+      await apart(`The results of repeating job ${target.routineId}`, async () => {
+        const outputs = await port
+          .readRoutineOutputs(target.routineId, target.since)
+          .catch(() => [])
+        for (const output of outputs)
+          await ingest.submit({
+            source: 'routines',
+            identity: `routine-output:${target.routineId}:${output.file}`,
+            apply: ({ sqlite, now: stamp }) => {
+              const drafts = postOutput(sqlite, target, output, stamp)
+              // The next look starts here: a backlog longer than one page is worked through in order.
+              advanceTarget(sqlite, target.routineId, output.at)
+              return drafts
+            },
+          })
+      })
     }
   }
 

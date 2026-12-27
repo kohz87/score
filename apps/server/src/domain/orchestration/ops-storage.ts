@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { ORCH_LIMITS, WORKFLOW_LIMITS } from '@score/contract'
+import { readApart } from '../../db/row-by-row.ts'
 import type { OrchRow } from './store.ts'
 
 export const utf8Bytes = (text: string): number => new TextEncoder().encode(text).length
@@ -103,14 +104,16 @@ export const codingItemsFor = (maxSteps: number, codingSteps: number): number =>
  * obligation evidence is never spent here): the writer then drops the row. Runs outside any orchestration are unbounded.
  */
 export function chargeObservation(sqlite: DatabaseSync, runId: string, bytes: number): boolean {
-  const owner = sqlite
-    .prepare(
-      `SELECT o.id AS id, o.reserve_bytes AS reserve_bytes, o.stored_bytes AS stored_bytes,
+  const found = sqlite.prepare(
+    `SELECT o.id AS id, o.reserve_bytes AS reserve_bytes, o.stored_bytes AS stored_bytes,
               o.coding_reserve_bytes AS coding_reserve_bytes, o.coding_stored_bytes AS coding_stored_bytes FROM message_runs m
        JOIN orc_attempts a ON a.id = m.orchestration_attempt_id JOIN orchestrations o ON o.id = a.orchestration_id
        WHERE m.run_id = ?`,
-    )
-    .get(runId) as
+  )
+  // What may still be kept of a run with a damaged allowance can't be told: nothing, and the run goes on.
+  const read = readApart(() => found.get(runId))
+  if (!read.ok) return false
+  const owner = read.value as
     | {
         id: string
         reserve_bytes: number

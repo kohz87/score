@@ -117,6 +117,11 @@ export const runningIds = (sqlite: DatabaseSync): string[] =>
     .prepare("SELECT id FROM score_tasks WHERE status = 'running' ORDER BY n")
     .all()
     .map((row) => String(row['id']))
+/** Whether a task runs whose run isn't stored yet. Asked at every event, so it reads no whole task. */
+export const someUnlinked = (sqlite: DatabaseSync): boolean =>
+  sqlite
+    .prepare("SELECT 1 FROM score_tasks WHERE status = 'running' AND run_id IS NULL LIMIT 1")
+    .get() !== undefined
 export const runningTasks = (sqlite: DatabaseSync): TaskRow[] =>
   rowsWhere(sqlite, "status = 'running' ORDER BY n")
 

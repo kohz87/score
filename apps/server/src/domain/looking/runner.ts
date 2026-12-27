@@ -1,4 +1,5 @@
 import type { ScoreDb } from '../../db/index.ts'
+import { Troubles } from '../../db/row-by-row.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import type { ScoreEngine } from '../../engines/registry.ts'
 import type { LookAsk, LookEnd } from '../../runtimes/score/looking/run.ts'
@@ -53,6 +54,7 @@ export interface LookingDeps {
 
 export function createLooking(deps: LookingDeps): LookingRunner {
   const { db, ingest, engine, clock, hold, phone, onError, calendarMs = CALENDAR_MS } = deps
+  const troubles = new Troubles(onError)
   const running = new Map<string, { agentId: string; kind: LookKind }>()
   const under = new Set<Promise<unknown>>()
   let making: string | null = null
@@ -232,7 +234,7 @@ export function createLooking(deps: LookingDeps): LookingRunner {
         return lookingOfMain(sqlite)
       })
       if (!main) return
-      if (db.tx((sqlite) => endOld(sqlite, main.agentId, now)) > 0)
+      if (db.tx((sqlite) => endOld(sqlite, main.agentId, now, troubles)) > 0)
         await write((sqlite) => [homeChanged(sqlite)])
       if (hold() !== null || db.read(teamPausedAt) !== null) return
       const day = db.tx((sqlite) => dayDue(sqlite, main, now))

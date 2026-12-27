@@ -2,11 +2,17 @@ import type { ApprovalChoice } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { eachRow, eachWritten, type Troubles } from '../db/row-by-row.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { redactBounded } from '../redact.ts'
 import { approvalMessage } from './message-runs.ts'
 import { endLists } from './approval-lists.ts'
-import { patchApproval, touchedApprovalIds, type ApprovalReadOptions } from './approval-store.ts'
+import {
+  patchApproval,
+  readApprovalRow,
+  touchedApprovalIds,
+  type ApprovalReadOptions,
+} from './approval-store.ts'
 import { IdSchema } from './approval-schemas.ts'
 import { byRequest, replaySignals } from './approval-signals.ts'
 import { insertApproval, mutate, recordChoice } from './approval-writes.ts'
@@ -102,7 +108,6 @@ function closeWaiting(
   which:
     | 'id = ?'
     | 'run_id = ?'
-    | 'expires_at <= ?'
     | typeof OF_SCORE_AGENT
     | typeof OF_ITS_BROWSER
     | typeof OF_SHARED_BROWSER,
@@ -130,8 +135,26 @@ function closeWaiting(
 }
 export const closeRunApprovals = (sqlite: DatabaseSync, runId: string, at: string) =>
   closeWaiting(sqlite, 'run_id = ?', runId, 'run_ended', at, () => endLists(sqlite, runId))
-export const expireApprovals = (sqlite: DatabaseSync, at: string) =>
-  closeWaiting(sqlite, 'expires_at <= ?', at, 'expired', at)
+const EXPIRED = `SELECT id FROM approvals WHERE phase IN ('guardian_evaluating', 'human_pending') AND expires_at <= ?`
+const approvalName = (id: string) => `Approval ${id}`
+const expiredIds = (sqlite: DatabaseSync, at: string) =>
+  sqlite
+    .prepare(EXPIRED)
+    .all(at)
+    .map(({ id }) => String(id))
+/** Whether `expireApprovals` has something to do. One that can't be read stays as it is. */
+export const someExpired = (sqlite: DatabaseSync, at: string, troubles?: Troubles): boolean =>
+  eachRow(expiredIds(sqlite, at), approvalName, (id) => [readApprovalRow(sqlite, id)], troubles)
+    .length > 0
+/** Each by itself, so that one that can't be read keeps no other open. */
+export const expireApprovals = (sqlite: DatabaseSync, at: string, troubles?: Troubles) =>
+  eachWritten(
+    sqlite,
+    expiredIds(sqlite, at),
+    approvalName,
+    (id) => closeWaiting(sqlite, 'id = ?', id, 'expired', at),
+    troubles,
+  )
 export const closeAgentApprovals = (sqlite: DatabaseSync, agentId: string, at: string) =>
   closeWaiting(sqlite, OF_SCORE_AGENT, agentId, SETTINGS_CHANGED, at)
 /** Its screen was turned off: only the cards of a browser, its own or the shared one. */

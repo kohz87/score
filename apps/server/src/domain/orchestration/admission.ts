@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { runSubagentTotalReached } from './subagent-scope.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -32,15 +33,16 @@ export function recoveredOnly(attempts: AttemptRow[], stepId: string): boolean {
 /** The result revisions a step's input was built from (recorded at claim); undefined for an attempt claimed before. */
 function frozenRevisions(
   sqlite: DatabaseSync,
+  orchId: string,
   attemptId: string,
 ): Record<string, number> | undefined {
   const row = sqlite
     .prepare(
-      "SELECT detail FROM orc_history WHERE kind = 'step_input_frozen' AND json_extract(detail, '$.attemptId') = ? ORDER BY id DESC LIMIT 1",
+      "SELECT detail FROM orc_history WHERE orchestration_id = ? AND kind = 'step_input_frozen' AND json_extract(detail, '$.attemptId') = ? ORDER BY id DESC LIMIT 1",
     )
-    .get(attemptId) as { detail: string } | undefined
+    .get(orchId, attemptId) as { detail: string } | undefined
   if (!row) return undefined
-  return (JSON.parse(row.detail) as { revisions?: Record<string, number> }).revisions
+  return (storedAs(AnyObject, row.detail) as { revisions?: Record<string, number> }).revisions
 }
 
 /**
@@ -85,7 +87,7 @@ export function inputWithdrawn(
     if (producerStep && c.kind === 'output' && recoveredOnly(attempts, producerStep.id))
       return `${c.producer} only ended on recovered text`
   }
-  const frozen = frozenRevisions(sqlite, attempt.id)
+  const frozen = frozenRevisions(sqlite, attempt.orchestration_id, attempt.id)
   for (const dep of step.after_steps) {
     const current = steps.find((s) => s.id === dep)
     if (!current || current.status !== 'succeeded' || current.result === null)

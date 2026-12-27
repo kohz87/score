@@ -1,4 +1,6 @@
+import { readApart, rowOf, rowsOf, storedAs } from '../../db/row-by-row.ts'
 import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
 import { verifyCoding } from './coding-checkpoint.ts'
 import { foldCodingLaunches } from './coding-records.ts'
 import { foldHistory, journalDispatches, type JournalEntry, type LaunchFolder } from './journal.ts'
@@ -16,9 +18,10 @@ function acceptedSet(entries: readonly JournalEntry[]): Set<number> {
 export function verifyJournal(sqlite: DatabaseSync, entries: readonly JournalEntry[]): Mismatch[] {
   const accepted = acceptedSet(entries)
   const mismatches: Mismatch[] = []
-  const attempt = sqlite.prepare(
+  const attemptRow = sqlite.prepare(
     'SELECT state, run_id, sent_at, abandoned_at, dispatch_generation, refused_generation FROM orc_attempts WHERE id = ?',
   )
+  const attempt = { get: (id: string) => rowOf(attemptRow, id) }
   const orchestration = sqlite.prepare(
     'SELECT stop_requested_at, finish_requested_at, waiver_at, status, manual_paused_at FROM orchestrations WHERE id = ?',
   )
@@ -91,7 +94,7 @@ export function verifyJournal(sqlite: DatabaseSync, entries: readonly JournalEnt
     const kind = entry.kind === 'tombstone' ? entry.of : entry.kind
     if (entry.kind === 'authorization') {
       if (authorization.get(entry.orchestrationId) !== entry) continue
-      const row = limits.get(entry.orchestrationId) as
+      const row = rowOf(limits, entry.orchestrationId) as
         | {
             budget_usd: number | null
             deadline_at: string | null
@@ -118,11 +121,12 @@ export function verifyJournal(sqlite: DatabaseSync, entries: readonly JournalEnt
         // 7.7b: a lowered coding step limit, or an unknown-cost acceptance taken back, that this database lacks.
         if (entry.codingSteps !== undefined && row.coding_steps > entry.codingSteps)
           lost.push('a lowered coding step limit')
+        // One that can't be read is paused for it, and must not keep Score from starting.
+        const costs = readApart(() => storedAs(z.array(z.string()), row.accepted_unknown_cost))
         if (
           entry.acceptUnknownCost !== undefined &&
-          (JSON.parse(row.accepted_unknown_cost) as string[]).some(
-            (source) => !entry.acceptUnknownCost!.includes(source),
-          )
+          costs.ok &&
+          costs.value.some((source) => !entry.acceptUnknownCost!.includes(source))
         )
           lost.push('an unknown-cost acceptance that was taken back')
       }
@@ -149,9 +153,11 @@ export function verifyJournal(sqlite: DatabaseSync, entries: readonly JournalEnt
         })
     } else if (entry.kind === 'renewal') {
       if (renewal.get(`${entry.orchestrationId}:${entry.nodeId}`) !== entry) continue
-      const node = sqlite
-        .prepare('SELECT renewals FROM wf_nodes WHERE orchestration_id = ? AND node_id = ?')
-        .get(entry.orchestrationId, entry.nodeId) as { renewals: number } | undefined
+      const node = rowOf(
+        sqlite.prepare('SELECT renewals FROM wf_nodes WHERE orchestration_id = ? AND node_id = ?'),
+        entry.orchestrationId,
+        entry.nodeId,
+      ) as { renewals: number } | undefined
       const successor = attempt.get(entry.successorId)
       if (!node || node.renewals < entry.renewals || !successor)
         mismatches.push({
@@ -350,17 +356,22 @@ export function unjournaledAttempts(
 ): Mismatch[] {
   const known = journalDispatches(entries.filter((entry) => entry.scope === scope))
   const resetAt = foldHistory(entries, scope).resetAt
-  const rows = sqlite
-    .prepare(
+  const rows = rowsOf(
+    sqlite.prepare(
       `SELECT id, created_at, dispatch_generation FROM orc_attempts WHERE dispatch_generation > 0 AND unknown_reason IS NOT 'history_reset'`,
-    )
-    .all() as { id: string; created_at: string; dispatch_generation: number }[]
+    ),
+  ) as { id: string; created_at: string; dispatch_generation: number }[]
   // The journal is written before the database commits a dispatch, so it can never hold an older generation of an
   // attempt than the database does: a surviving older word (a refusal, an earlier send) is a truncated journal, not a
   // match (re-review 6 #7). A generation of 0 is a tombstone that kept no number.
   const lostWitness = (row: { id: string; dispatch_generation: number }): boolean => {
     const witness = known.get(row.id)
-    return !witness || (witness.generation > 0 && witness.generation < row.dispatch_generation)
+    // A number that Score can't have written is that run's trouble and says nothing of the journal.
+    const isKnown = Number.isSafeInteger(row.dispatch_generation)
+    return (
+      !witness ||
+      (isKnown && witness.generation > 0 && witness.generation < row.dispatch_generation)
+    )
   }
   return rows
     .filter((row) => lostWitness(row) && (resetAt === null || row.created_at >= resetAt))

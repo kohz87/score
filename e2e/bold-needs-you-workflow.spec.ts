@@ -72,5 +72,27 @@ for (const viewport of sizes) {
         ]),
       )
     })
+
+    test(`a run that can’t be read says so and is tried again in place at ${label}`, async ({
+      page,
+    }) => {
+      const state = await openBoldRoom(page, {
+        jobs: roomJobs({ kind: 'workflow', ref: 'wfrun-needs' }),
+        approvals: [],
+        exchanges: [],
+        handle: workflowRun([{ kind: 'paused', reason: 'unreadable' }]),
+      })
+      await showAllJobsOnPhone(page)
+      const card = page.getByRole('article', { name: /A run can’t be read/ })
+      await expect(card).toHaveCount(1)
+      await expect(card.getByRole('heading', { name: /Score can’t read this run/ })).toBeVisible()
+      await expect(card.getByRole('button', { name: 'Stop' })).toBeVisible()
+      await page.waitForTimeout(650)
+      await card.getByRole('button', { name: 'Try again' }).click()
+      await expect(card).toHaveCount(0)
+      expect(state.requests.map((request) => request.path)).toContain(
+        '/api/workflow-runs/wfrun-needs/resume',
+      )
+    })
   })
 }

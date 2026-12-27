@@ -1,3 +1,5 @@
+import { z } from 'zod'
+import { storedAs } from '../../db/row-by-row.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { journalSoft, touch, type Ctx } from './ctx.ts'
 import { addStored, utf8Bytes } from './ops-storage.ts'
@@ -76,12 +78,12 @@ export function compactControlHistory(sqlite: DatabaseSync, orchId: string, limi
     )
     .get(orchId) as { id: number; detail: string } | undefined
   if (row)
-    sqlite
-      .prepare('UPDATE orc_history SET detail = ? WHERE id = ?')
-      .run(
-        JSON.stringify({ count: (JSON.parse(row.detail) as { count: number }).count + extra }),
-        row.id,
-      )
+    sqlite.prepare('UPDATE orc_history SET detail = ? WHERE id = ?').run(
+      JSON.stringify({
+        count: storedAs(z.looseObject({ count: z.number() }), row.detail).count + extra,
+      }),
+      row.id,
+    )
   else
     sqlite
       .prepare(

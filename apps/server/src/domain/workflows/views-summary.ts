@@ -23,6 +23,7 @@ import {
   type OrchRow,
 } from '../orchestration/store.ts'
 import { cancelFenceAttempts, ownershipOf, unknownFenceAttempts } from '../orchestration/views.ts'
+import { stuckIn } from '../orchestration/unreadable-runs.ts'
 import type { ExecutionJournal } from '../orchestration/journal.ts'
 import { remapPlan } from './views-remap.ts'
 import {
@@ -269,6 +270,7 @@ export function workflowSummaryOf(
   const count = (state: string) => nodes.filter((n) => n.state === state).length
   const unconfirmed = unconfirmedOf(attempts)
   const coding = codingBlockOf(sqlite, o)
+  const stuck = stuckIn(sqlite, o.id)
   const outcomeNote =
     wf.graph_outcome === 'reached_end'
       ? unconfirmed > 0
@@ -285,6 +287,7 @@ export function workflowSummaryOf(
     workflowId: wf.workflow_id,
     workflowName: wf.workflow_name,
     version: wf.version,
+    ...stuck.shown,
     status: o.status,
     pauseReason:
       o.status === 'paused' ? (o.pause_reason as WorkflowRunSummary['pauseReason']) : null,
@@ -306,7 +309,7 @@ export function workflowSummaryOf(
       skipped: count('skipped'),
       unresolved: count('unresolved'),
     },
-    needsYou: needsYouOf(sqlite, o, wf, nodes, attempts, journal, facts),
+    needsYou: [...needsYouOf(sqlite, o, wf, nodes, attempts, journal, facts), ...stuck.needs],
     ...(coding === undefined ? {} : { coding }),
     unconfirmed,
     rerunOf: wf.rerun_of,

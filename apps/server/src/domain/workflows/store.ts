@@ -1,3 +1,4 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import {
   WorkflowDefinitionSchema,
   type WorkflowDefinition,
@@ -11,7 +12,13 @@ import { z } from 'zod'
 
 const bool = z.int().transform((v) => v === 1)
 const json = <T extends z.ZodType>(schema: T) =>
-  z.string().transform((text) => schema.parse(JSON.parse(text)) as z.infer<T>)
+  z.string().transform((text) => storedAs(schema, text) as z.infer<T>)
+
+/** What decisions and withdrawals go by in the payload of a gate. */
+export const NodeGatePayload = z.looseObject({
+  nodeRevision: z.number(),
+  consumed: z.array(z.looseObject({ nodeId: z.string(), outputRevision: z.number() })),
+})
 
 export const WfRunRowSchema = z.object({
   orchestration_id: z.string(),

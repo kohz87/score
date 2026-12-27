@@ -32,6 +32,7 @@ import { personRunsCheck, waiveCheck } from './checks.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 import { requireLeadOrch } from './executor-reads.ts'
+import { requireHead } from './unreadable-runs.ts'
 
 export const decisionMethods = {
   // ---------------------------------------------------------------------------------------------- human decisions
@@ -42,10 +43,15 @@ export const decisionMethods = {
     fn: (ctx: Ctx) => void,
   ): Promise<OrchestrationSummary> {
     // A workflow run answers 404 before anything changes: its controls are /api/workflow-runs/:id/….
-    this.db.read((sqlite) => requireLeadOrch(sqlite, id))
-    await this.mutate((ctx) => {
-      fn(ctx)
-    })
+    this.db.read((sqlite) => requireHead(sqlite, id, 'lead'))
+    this.askedAgain(id)
+    try {
+      await this.mutate((ctx) => {
+        fn(ctx)
+      })
+    } catch (error) {
+      throw this.undecided(id, error)
+    }
     this.kick()
     return this.summary(id)
   },

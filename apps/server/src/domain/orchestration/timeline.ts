@@ -1,7 +1,8 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import type { OrchEvent, OrchReceipt } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { redact } from '../../redact.ts'
-import { attemptsOf, gatesOf, inquiriesOf, stepsOf, type OrchRow } from './store.ts'
+import { attemptsOf, gatesOf, inquiriesOf, stepsOf, StoredParts, type OrchRow } from './store.ts'
 
 // Event history for the live diagram, the live log and the replay (PLAN 7.5b). Derived on read from rows that are
 // written in the same transactions as the changes they describe, so the history is exactly what the engine did.
@@ -42,6 +43,8 @@ const CONTROL_TEXT: Record<string, string> = {
     'Hermes forgot a run; its text was recovered from the history but does not prove it ended',
   finish_requested: 'The lead asked to finish',
   ended: 'Run ended',
+  stuck: 'Score ran into an error of its own and keeps trying',
+  unstuck: 'The error is over',
   late_result: 'A late result arrived and was recorded, not used',
   recovered_unknown: 'After a restart a step run is not confirmed as ended',
 }
@@ -163,7 +166,7 @@ export function timelineOf(sqlite: DatabaseSync, o: OrchRow): OrchEvent[] {
     created_at: string
   }[]
   for (const c of commands) {
-    const receipt = JSON.parse(c.receipt) as OrchReceipt
+    const receipt = storedAs(AnyObject, c.receipt) as OrchReceipt
     const result = receipt.result ?? {}
     const stepId = typeof result.stepId === 'string' ? result.stepId : null
     const verdict = receipt.status === 'ok' ? 'accepted' : receipt.status
@@ -201,7 +204,7 @@ export function timelineOf(sqlite: DatabaseSync, o: OrchRow): OrchEvent[] {
       const row = sqlite
         .prepare('SELECT parts FROM messages WHERE id = ?')
         .get(String(result.messageId ?? '')) as { parts: string } | undefined
-      const parts = row ? (JSON.parse(row.parts) as { kind: string; text?: string }[]) : []
+      const parts = row ? storedAs(StoredParts, row.parts) : []
       const text = parts.find((p) => p.kind === 'text')?.text
       summary = text ? `Note: ${clip(text)}` : 'The lead posted a note'
     }
@@ -265,7 +268,7 @@ export function timelineOf(sqlite: DatabaseSync, o: OrchRow): OrchEvent[] {
   for (const h of history) {
     const quota = quotaText[h.kind]
     if (quota) {
-      const detail = JSON.parse(h.detail) as QuotaHistory
+      const detail = storedAs(AnyObject, h.detail) as Partial<QuotaHistory> as QuotaHistory
       add({
         id: `hist:${h.id}`,
         at: h.at,
@@ -279,10 +282,10 @@ export function timelineOf(sqlite: DatabaseSync, o: OrchRow): OrchEvent[] {
     if (!(h.kind in CONTROL_TEXT)) continue
     let text = CONTROL_TEXT[h.kind]!
     if (h.kind === 'ended') {
-      const detail = JSON.parse(h.detail) as { status?: string; reason?: string }
+      const detail = storedAs(AnyObject, h.detail) as { status?: string; reason?: string }
       text = `Run ended: ${detail.status ?? ''}${detail.reason ? ` (${detail.reason})` : ''}`
     } else if (h.kind === 'paused') {
-      const detail = JSON.parse(h.detail) as { by?: string; reason?: string }
+      const detail = storedAs(AnyObject, h.detail) as { by?: string; reason?: string }
       text = `Run paused${detail.by ? ' by you' : detail.reason ? ` (${detail.reason})` : ''}`
     }
     add({ id: `hist:${h.id}`, at: h.at, kind: 'control', verdict: h.kind, summary: clip(text) })

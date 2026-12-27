@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
+import { Troubles } from '../db/row-by-row.ts'
 import { endJob } from '../domain/exchanges/decisions.ts'
 import { jobDeleted } from '../domain/exchanges/job-life.ts'
 import { jobFromRow, jobRow } from '../domain/exchanges/store.ts'
@@ -80,6 +81,9 @@ export function registerOneJobRoutes(
     }
   }
 
+  const troubles = new Troubles((error) =>
+    app.log.error({ err: error }, 'A call in Next up can’t be read'),
+  )
   const hold = () => port.executionHold?.() ?? null
   /** Rooms that got free while Score held all agent work. */
   const held = new Set<string>()
@@ -108,7 +112,7 @@ export function registerOneJobRoutes(
           continue
         }
         // Nothing is written for a room that the tick finds busy, archived or being rewound.
-        if (!db.read((sqlite) => canStartQueued(sqlite, roomId))) continue
+        if (!db.read((sqlite) => canStartQueued(sqlite, roomId, {}, troubles))) continue
         await ingest.submit({
           source: 'triggers',
           identity: randomUUID(),

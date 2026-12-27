@@ -22,26 +22,29 @@ export function AgentWarnings({ entries }: { entries: WorkflowRunDetail['agentMa
 }
 
 function OrchestrationControls({ id }: { id: string }) {
-  const detail = useRun(id).data?.snapshot.orchestration
+  const { data, unreadable } = useRun(id)
+  const run = data?.snapshot.orchestration ?? unreadable
   const actions = useRunActions(id)
-  if (!detail) return null
+  if (!run) return null
   return (
     <ClassicPaper tone="plain">
-      <RunControls run={detail} actions={actions} />
+      <RunControls run={run} actions={actions} />
     </ClassicPaper>
   )
 }
 
 function WorkflowControls({ id }: { id: string }) {
-  const detail = useWorkflowRun(id).data?.snapshot.run
+  const { data, unreadable } = useWorkflowRun(id)
+  const detail = data?.snapshot.run
+  const run = detail ?? unreadable
   const actions = useWorkflowRunActions(id)
-  if (!detail) return null
-  const changed = detail.agentMap.filter((entry) => entry.status !== 'current')
+  if (!run) return null
+  const changed = detail?.agentMap.filter((entry) => entry.status !== 'current') ?? []
   return (
     <>
       {changed.length > 0 && <AgentWarnings entries={changed} />}
       <ClassicPaper tone="plain">
-        <RunControls run={detail} actions={actions} />
+        <RunControls run={run} actions={actions} />
       </ClassicPaper>
     </>
   )

@@ -3,7 +3,7 @@ import { Fragment } from 'react'
 import { Link } from 'react-router'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { orchestrationsQuery, useRun } from '../../routes/orchestrations/orchestration-queries.ts'
-import { isRunOver, statusLabel } from '../../routes/orchestrations/orch-model.ts'
+import { isRunOver, runStatusText } from '../../routes/orchestrations/orch-model.ts'
 import { briefHasRun } from '../../routes/runs/brief-run.ts'
 import { useWorkflowRun, workflowRunsQuery } from '../../routes/workflows/workflow-queries.ts'
 import { boldRunLink } from '../bold-links.ts'
@@ -94,7 +94,7 @@ export function RunCard({
       ? match.summary.steps.total
       : match.summary.nodes.total
     : 0
-  const status = match ? statusLabel[match.summary.status] : null
+  const status = match ? runStatusText(match.summary) : null
   return (
     <section className="bold-run-card" aria-label={`Run: ${match?.summary.title ?? job.title}`}>
       <div className="bold-run-card-head">
@@ -123,7 +123,7 @@ export function RunCard({
             <span style={{ width: `${percent(done, total)}%` }} />
           </span>
           <span className="bold-run-card-who">
-            {crewSteps.length === 0
+            {crewSteps.length === 0 || match.summary.stuckSince
               ? status && <span>{status}</span>
               : crewSteps.map((step, index) => {
                   const agent = agents.find((item) => item.id === step.agentId)

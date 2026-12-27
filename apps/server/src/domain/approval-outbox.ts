@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { z } from 'zod'
 import type { ScoreDb } from '../db/index.ts'
+import { eachRow, eachWritten, isOfTheRow, rowsOf, Troubles } from '../db/row-by-row.ts'
 import { HttpError } from '../errors.ts'
 import { enginePort, type EnginePort } from '../engines/registry.ts'
 import type { HermesPort } from '../hermes/index.ts'
@@ -79,6 +80,32 @@ function firstBridgeNotPending(
   return approvalDraft(sqlite, delivery.approval_id, { now: Date.parse(at) })
 }
 
+/** How an answer ends that nobody takes any more; null while somebody may. */
+function lapsed(
+  sqlite: DatabaseSync,
+  delivery: DeliveryRow,
+  now: number,
+): { state: 'failed' | 'unknown'; error: string } | null {
+  const row = readApprovalRow(sqlite, delivery.approval_id)!
+  if (delivery.state === 'intent')
+    return deliverable(row, delivery, now) ? null : { state: 'failed', error: 'not_deliverable' }
+  if (delivery.route !== 'bridge' || (delivery.lease_until ?? Infinity) > now) return null
+  const value = sqlite
+    .prepare('SELECT last_seen_at FROM producers WHERE id = ?')
+    .get(delivery.producer_id ?? '')
+  const seen = value
+    ? Date.parse(z.object({ last_seen_at: z.iso.datetime() }).parse(value).last_seen_at)
+    : -Infinity
+  return seen < now - 120_000 || !deliverable(row, delivery, now)
+    ? { state: 'unknown', error: 'lease_expired' }
+    : null
+}
+
+const answerName = (row: Record<string, unknown>) =>
+  `The answer to approval ${String(row['approval_id'])}`
+/** Answers in one reply to the plugin. */
+const MOST_AT_ONCE = 20
+
 export class ApprovalOutbox {
   readonly notifier = new ApprovalNotifier()
   private timer: NodeJS.Timeout | undefined
@@ -86,6 +113,7 @@ export class ApprovalOutbox {
   private stopped = false
   private started = false
   private readonly port: EnginePort
+  private readonly troubles: Troubles
   constructor(
     private readonly deps: {
       db: ScoreDb
@@ -97,6 +125,7 @@ export class ApprovalOutbox {
     },
   ) {
     this.port = enginePort(deps)
+    this.troubles = new Troubles((error) => deps.onError?.(error))
   }
   private clock(): number {
     return (this.deps.clock ?? Date.now)()
@@ -137,16 +166,12 @@ export class ApprovalOutbox {
         .get()
     )
       await this.change((sqlite, at) => {
-        const rows = z
-          .array(DeliveryRowSchema)
-          .parse(
-            sqlite
-              .prepare(
-                `SELECT * FROM approval_deliveries WHERE route = 'port' AND state = 'delivering'`,
-              )
-              .all(),
+        const rows = sqlite
+          .prepare(
+            `SELECT * FROM approval_deliveries WHERE route = 'port' AND state = 'delivering'`,
           )
-        return rows.flatMap((row) => {
+          .all()
+        return this.eachDelivery(sqlite, rows, (row) => {
           // The gate of a Score agent's call ended with the server, so nothing took this answer and nothing will.
           if (readApprovalRow(sqlite, row.approval_id)!.origin === 'score-agent')
             return finishDelivery(sqlite, row, 'not_pending', at)
@@ -191,88 +216,100 @@ export class ApprovalOutbox {
     }
   }
   private async dispatch(): Promise<void> {
-    const due = z
-      .array(DeliveryRowSchema)
-      .parse(
-        this.deps.db.sqlite
-          .prepare(
-            `SELECT * FROM approval_deliveries WHERE route = 'port' AND state = 'intent' AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, id LIMIT 20`,
-          )
-          .all(this.clock()),
+    // All of them: with a limit, the ones that can't be read would take the places of the others.
+    const due = this.deps.db.sqlite
+      .prepare(
+        `SELECT * FROM approval_deliveries WHERE route = 'port' AND state = 'intent' AND (next_attempt_at IS NULL OR next_attempt_at <= ?) ORDER BY created_at, id`,
       )
-    for (const candidate of due) {
+      .all(this.clock())
+    for (const row of due) {
       if (this.stopped) break
-      let claim: DeliveryRow | undefined
+      try {
+        await this.deliver(DeliveryRowSchema.parse(row))
+      } catch (error) {
+        if (!isOfTheRow(error)) throw error
+        this.troubles.tell(answerName(row), error)
+      }
+    }
+  }
+  private async deliver(candidate: DeliveryRow): Promise<void> {
+    let claim: DeliveryRow | undefined
+    await this.change((sqlite, at) => {
+      const current = readDelivery(sqlite, candidate.approval_id)!
+      if (current.state !== 'intent') return []
+      const row = readApprovalRow(sqlite, current.approval_id)!
+      if (!deliverable(row, current, Date.parse(at)))
+        return finishDelivery(sqlite, current, 'failed', at, 'not_deliverable')
+      if (current.cycle_attempts >= 4)
+        return finishDelivery(sqlite, current, 'failed', at, 'attempts_exhausted')
+      sqlite
+        .prepare(
+          `UPDATE approval_deliveries SET state = 'delivering', cycle_attempts = cycle_attempts + 1, updated_at = ? WHERE id = ?`,
+        )
+        .run(at, current.id)
+      claim = readDelivery(sqlite, current.approval_id)!
+      refreshApproval(sqlite, current.approval_id, at)
+      return approvalDraft(sqlite, current.approval_id, { now: Date.parse(at) })
+    })
+    if (!claim) return
+    const delivery = claim
+    const row = readApprovalRow(this.deps.db.sqlite, delivery.approval_id)!
+    try {
+      const outcome = await this.port.engines.engineOfRun(row.run_id, row.profile).deliverDecision({
+        approvalId: row.id,
+        origin: row.origin,
+        profile: row.profile,
+        runId: row.run_id,
+        requestId: row.request_id!,
+        choice: delivery.choice,
+      })
+      await this.change((sqlite, at) =>
+        finishDelivery(
+          sqlite,
+          delivery,
+          outcome,
+          at,
+          outcome === 'failed' ? 'delivery_failed' : null,
+        ),
+      )
+    } catch (error) {
+      const classified =
+        error instanceof ApprovalDeliveryError
+          ? error
+          : new ApprovalDeliveryError('delivery_error', true, true)
       await this.change((sqlite, at) => {
-        const current = readDelivery(sqlite, candidate.approval_id)!
-        if (current.state !== 'intent') return []
-        const row = readApprovalRow(sqlite, current.approval_id)!
-        if (!deliverable(row, current, Date.parse(at)))
-          return finishDelivery(sqlite, current, 'failed', at, 'not_deliverable')
-        if (current.cycle_attempts >= 4)
-          return finishDelivery(sqlite, current, 'failed', at, 'attempts_exhausted')
+        const current = readDelivery(sqlite, delivery.approval_id)!
+        if (current.state === 'applied') return []
+        if (classified.maybeApplied)
+          sqlite
+            .prepare('UPDATE approval_deliveries SET maybe_applied = 1 WHERE id = ?')
+            .run(current.id)
+        const operation = readApprovalRow(sqlite, current.approval_id)!
+        const delay = [1000, 5000, 30_000][current.cycle_attempts - 1]
+        if (
+          !classified.retryable ||
+          delay === undefined ||
+          (operation.expires_at && this.clock() + delay >= Date.parse(operation.expires_at))
+        )
+          return finishDelivery(sqlite, current, 'failed', at, classified.code)
         sqlite
           .prepare(
-            `UPDATE approval_deliveries SET state = 'delivering', cycle_attempts = cycle_attempts + 1, updated_at = ? WHERE id = ?`,
+            `UPDATE approval_deliveries SET state = 'intent', next_attempt_at = ?, error = ?, updated_at = ? WHERE id = ?`,
           )
-          .run(at, current.id)
-        claim = readDelivery(sqlite, current.approval_id)!
+          .run(this.clock() + delay, classified.code, at, current.id)
         refreshApproval(sqlite, current.approval_id, at)
         return approvalDraft(sqlite, current.approval_id, { now: Date.parse(at) })
       })
-      if (!claim) continue
-      const delivery = claim
-      const row = readApprovalRow(this.deps.db.sqlite, delivery.approval_id)!
-      try {
-        const outcome = await this.port.engines
-          .engineOfRun(row.run_id, row.profile)
-          .deliverDecision({
-            approvalId: row.id,
-            origin: row.origin,
-            profile: row.profile,
-            runId: row.run_id,
-            requestId: row.request_id!,
-            choice: delivery.choice,
-          })
-        await this.change((sqlite, at) =>
-          finishDelivery(
-            sqlite,
-            delivery,
-            outcome,
-            at,
-            outcome === 'failed' ? 'delivery_failed' : null,
-          ),
-        )
-      } catch (error) {
-        const classified =
-          error instanceof ApprovalDeliveryError
-            ? error
-            : new ApprovalDeliveryError('delivery_error', true, true)
-        await this.change((sqlite, at) => {
-          const current = readDelivery(sqlite, delivery.approval_id)!
-          if (current.state === 'applied') return []
-          if (classified.maybeApplied)
-            sqlite
-              .prepare('UPDATE approval_deliveries SET maybe_applied = 1 WHERE id = ?')
-              .run(current.id)
-          const operation = readApprovalRow(sqlite, current.approval_id)!
-          const delay = [1000, 5000, 30_000][current.cycle_attempts - 1]
-          if (
-            !classified.retryable ||
-            delay === undefined ||
-            (operation.expires_at && this.clock() + delay >= Date.parse(operation.expires_at))
-          )
-            return finishDelivery(sqlite, current, 'failed', at, classified.code)
-          sqlite
-            .prepare(
-              `UPDATE approval_deliveries SET state = 'intent', next_attempt_at = ?, error = ?, updated_at = ? WHERE id = ?`,
-            )
-            .run(this.clock() + delay, classified.code, at, current.id)
-          refreshApproval(sqlite, current.approval_id, at)
-          return approvalDraft(sqlite, current.approval_id, { now: Date.parse(at) })
-        })
-      }
     }
+  }
+  /** Each answer by itself: one that can't be read, or whose approval can't, stays as it is, and the others go on. */
+  private eachDelivery(
+    sqlite: DatabaseSync,
+    rows: Record<string, unknown>[],
+    work: (delivery: DeliveryRow) => DomainEventDraft[],
+  ): DomainEventDraft[] {
+    const one = (row: Record<string, unknown>) => work(DeliveryRowSchema.parse(row))
+    return eachWritten(sqlite, rows, answerName, one, this.troubles)
   }
   async claimBridge(producerId: string): Promise<BridgeDecision[]> {
     const items: BridgeDecision[] = []
@@ -289,16 +326,15 @@ export class ApprovalOutbox {
           .get(producerId)
       )
         return []
-      const rows = z
-        .array(DeliveryRowSchema)
-        .parse(
-          sqlite
-            .prepare(
-              `SELECT * FROM approval_deliveries WHERE route = 'bridge' AND producer_id = ? AND (state = 'intent' OR (state = 'delivering' AND lease_until <= ?)) ORDER BY created_at, id LIMIT 20`,
-            )
-            .all(producerId, now),
-        )
-      return rows.flatMap((delivery) => {
+      const rows = rowsOf(
+        sqlite.prepare(
+          `SELECT * FROM approval_deliveries WHERE route = 'bridge' AND producer_id = ? AND (state = 'intent' OR (state = 'delivering' AND lease_until <= ?)) ORDER BY created_at, id`,
+        ),
+        producerId,
+        now,
+      )
+      return this.eachDelivery(sqlite, rows, (delivery) => {
+        if (items.length === MOST_AT_ONCE) return []
         const row = readApprovalRow(sqlite, delivery.approval_id)!
         if (!deliverable(row, delivery, now))
           return finishDelivery(sqlite, delivery, 'failed', at, 'not_deliverable')
@@ -316,6 +352,9 @@ export class ApprovalOutbox {
             'INSERT INTO approval_delivery_leases (lease_id, delivery_id, cycle, issued_at) VALUES (?, ?, ?, ?)',
           )
           .run(leaseId, delivery.id, delivery.cycle, now)
+        refreshApproval(sqlite, row.id, at)
+        const drafts = approvalDraft(sqlite, row.id, { now })
+        // Last: what is told to the plugin must have been stored.
         items.push({
           deliveryId: delivery.id,
           leaseId,
@@ -325,8 +364,7 @@ export class ApprovalOutbox {
           choice: delivery.choice,
           reason: null,
         })
-        refreshApproval(sqlite, row.id, at)
-        return approvalDraft(sqlite, row.id, { now })
+        return drafts
       })
     })
     return items
@@ -372,59 +410,19 @@ export class ApprovalOutbox {
     this.notifier.wake(producerId)
   }
   async sweep(): Promise<void> {
-    const now = this.clock()
-    const candidates = z
-      .array(DeliveryRowSchema)
-      .parse(
-        this.deps.db.sqlite
-          .prepare("SELECT * FROM approval_deliveries WHERE state IN ('intent','delivering')")
-          .all(),
-      )
-    if (
-      !candidates.some((delivery) => {
-        const row = readApprovalRow(this.deps.db.sqlite, delivery.approval_id)!
-        if (delivery.state === 'intent') return !deliverable(row, delivery, now)
-        if (delivery.route !== 'bridge' || (delivery.lease_until ?? Infinity) > now) return false
-        const value = this.deps.db.sqlite
-          .prepare('SELECT last_seen_at FROM producers WHERE id = ?')
-          .get(delivery.producer_id ?? '')
-        const seen = value
-          ? Date.parse(z.object({ last_seen_at: z.iso.datetime() }).parse(value).last_seen_at)
-          : -Infinity
-        return seen < now - 120_000 || !deliverable(row, delivery, now)
-      })
+    const open = "SELECT * FROM approval_deliveries WHERE state IN ('intent','delivering')"
+    const { sqlite: db } = this.deps.db
+    const over = (row: Record<string, unknown>) => {
+      const delivery = DeliveryRowSchema.parse(row)
+      return lapsed(db, delivery, this.clock()) ? [delivery] : []
+    }
+    if (eachRow(rowsOf(db.prepare(open)), answerName, over, this.troubles).length === 0) return
+    await this.change((sqlite, at) =>
+      this.eachDelivery(sqlite, rowsOf(sqlite.prepare(open)), (delivery) => {
+        const end = lapsed(sqlite, delivery, Date.parse(at))
+        return end ? finishDelivery(sqlite, delivery, end.state, at, end.error) : []
+      }),
     )
-      return
-    await this.change((sqlite, at) => {
-      const now = Date.parse(at)
-      const rows = z
-        .array(DeliveryRowSchema)
-        .parse(
-          sqlite
-            .prepare(`SELECT * FROM approval_deliveries WHERE state IN ('intent','delivering')`)
-            .all(),
-        )
-      return rows.flatMap((delivery) => {
-        const row = readApprovalRow(sqlite, delivery.approval_id)!
-        if (delivery.state === 'intent' && !deliverable(row, delivery, now))
-          return finishDelivery(sqlite, delivery, 'failed', at, 'not_deliverable')
-        if (
-          delivery.route !== 'bridge' ||
-          delivery.state !== 'delivering' ||
-          (delivery.lease_until ?? Infinity) > now
-        )
-          return []
-        const value = sqlite
-          .prepare('SELECT last_seen_at FROM producers WHERE id = ?')
-          .get(delivery.producer_id ?? '')
-        const seen = value
-          ? Date.parse(z.object({ last_seen_at: z.iso.datetime() }).parse(value).last_seen_at)
-          : -Infinity
-        return seen < now - 120_000 || !deliverable(row, delivery, now)
-          ? finishDelivery(sqlite, delivery, 'unknown', at, 'lease_expired')
-          : []
-      })
-    })
   }
   async stop(): Promise<void> {
     this.stopped = true

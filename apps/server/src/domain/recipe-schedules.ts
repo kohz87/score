@@ -9,7 +9,9 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
-import { nextFire } from './schedule-next.ts'
+import { eachRow, readApart, rowOf, rowsOf, toConsole, type Troubles } from '../db/row-by-row.ts'
+import { scheduleOf } from './recipe-schedule-clock.ts'
+import { knowsZone, nextFire } from './schedule-next.ts'
 import { teamPausedAt } from './team-pause.ts'
 import { readVersion } from './workflows/definitions.ts'
 
@@ -67,16 +69,33 @@ function toSchedule(row: Row): RecipeSchedule {
   })
 }
 
-export function recipeSchedules(sqlite: DatabaseSync): RecipeSchedule[] {
-  return z
-    .array(RowSchema)
-    .parse(sqlite.prepare(`${SELECT} ORDER BY d.name`).all())
-    .map(toSchedule)
+const CANT_READ = 'Score can’t read this schedule. Set it again.'
+
+/** One that can't be read is off and says why, as its last run. */
+function shownSchedule(row: Record<string, unknown>): RecipeSchedule {
+  const read = readApart(() => {
+    const { agent_map, timezone } = RowSchema.parse(row)
+    agentMapOf(agent_map)
+    if (!knowsZone(timezone)) throw new RangeError(`the time zone ${timezone} is unknown`)
+    return toSchedule(RowSchema.parse(row))
+  })
+  if (read.ok) return read.value
+  toConsole.tell(`The schedule of recipe ${String(row['workflow_id'])}`, read.error)
+  const last = { last_at: row['set_at'], last_outcome: 'failed', last_reason: CANT_READ }
+  return toSchedule(RowSchema.parse({ ...row, enabled: 0, next_run_at: null, ...last }))
 }
 
+export const recipeSchedules = (sqlite: DatabaseSync): RecipeSchedule[] =>
+  eachRow(
+    rowsOf(sqlite.prepare(`${SELECT} ORDER BY d.name`)),
+    (row) => `What is shown of the schedule of recipe ${String(row['workflow_id'])}`,
+    (row) => [shownSchedule(row)],
+    toConsole,
+  )
+
 export function recipeSchedule(sqlite: DatabaseSync, workflowId: string): RecipeSchedule | null {
-  const row = sqlite.prepare(`${SELECT} WHERE s.workflow_id = ?`).get(workflowId)
-  return row ? toSchedule(RowSchema.parse(row)) : null
+  const row = rowOf(sqlite.prepare(`${SELECT} WHERE s.workflow_id = ?`), workflowId)
+  return row ? shownSchedule(row) : null
 }
 
 function latestVersion(sqlite: DatabaseSync, workflowId: string): number {
@@ -248,6 +267,7 @@ export function recordFire(
 export function dueFires(
   sqlite: DatabaseSync,
   now: string,
+  troubles?: Troubles,
 ): { workflowId: string; at: string; late: boolean; missed: number }[] {
   const rows = sqlite
     .prepare(
@@ -255,15 +275,12 @@ export function dueFires(
        WHERE enabled = 1 AND next_run_at IS NOT NULL AND next_run_at <= ? ORDER BY next_run_at`,
     )
     .all(now) as { workflow_id: string; next_run_at: string }[]
-  return rows.map((row) => {
+  const due = (row: (typeof rows)[number]) => {
     const late = Date.parse(now) - Date.parse(row.next_run_at) > GRACE_MS
-    return {
-      workflowId: row.workflow_id,
-      at: row.next_run_at,
-      late,
-      missed: late ? missedCount(sqlite, row.workflow_id, row.next_run_at, now) : 0,
-    }
-  })
+    const missed = late ? missedCount(sqlite, row.workflow_id, row.next_run_at, now) : 0
+    return [{ workflowId: row.workflow_id, at: row.next_run_at, late, missed }]
+  }
+  return eachRow(rows, (row) => scheduleOf(row.workflow_id), due, troubles)
 }
 
 /** How many fires fell between the first missed one and now (bounded: a long outage reads "100 runs"). */

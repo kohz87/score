@@ -1,6 +1,7 @@
 import type { EnginePort } from '../../engines/registry.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../db/index.ts'
+import type { Troubles } from '../../db/row-by-row.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { CheckProcess } from '../../runtimes/check/spawn-check.ts'
 import type { SpendReader } from './budget.ts'
@@ -24,6 +25,7 @@ import { type SettlingMethods, settlingMethods } from './executor-settling.ts'
 import { type SignalMethods, signalMethods } from './executor-signals.ts'
 import { type StopMethods, stopMethods } from './executor-stops.ts'
 import type { OrchestratorOptions } from './executor-types.ts'
+import { type UnreadableMethods, unreadableMethods } from './executor-unreadable.ts'
 import { type WorkflowCreateMethods, workflowCreateMethods } from './executor-workflow-create.ts'
 import {
   type WorkflowDecisionMethods,
@@ -49,6 +51,7 @@ export interface OrchestratorRuntime
     RecoveryRepairMethods,
     RecoveryMethods,
     SettlingMethods,
+    UnreadableMethods,
     AdmissionMethods,
     DispatchMethods,
     SendMethods,
@@ -84,6 +87,8 @@ export interface OrchestratorRuntime
   readonly checkJobs: Map<string, { orchId: string; proc: CheckProcess }>
   readonly checksInFlight: Set<string>
   readonly resetWakes: Set<string>
+  readonly troubles: Troubles
+  readonly failing: Map<string, { from: number; at: number; fine: number }>
   readonly options: OrchestratorOptions
   readonly storageFits: (sqlite: DatabaseSync, extra: number) => boolean
 }
@@ -166,6 +171,7 @@ const executorMethods = {
   ...recoveryRepairMethods,
   ...recoveryMethods,
   ...settlingMethods,
+  ...unreadableMethods,
   ...admissionMethods,
   ...dispatchMethods,
   ...sendMethods,

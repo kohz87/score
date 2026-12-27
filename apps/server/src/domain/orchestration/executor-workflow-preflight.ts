@@ -16,7 +16,7 @@ import { HttpError } from '../../errors.ts'
 import { headSeq } from '../../hub/snapshot.ts'
 import { agentAdmits, lifecycleOf } from '../agent-lifecycle.ts'
 import { codingItemsFor, codingUnsentBytes } from './ops.ts'
-import { workflowDetailOf, workflowEventsOf, workflowSummaryOf } from '../workflows/views.ts'
+import { workflowDetailOf, workflowEventsOf } from '../workflows/views.ts'
 import { readVersion } from '../workflows/definitions.ts'
 import { validateDefinition } from '../workflows/definition.ts'
 import {
@@ -27,7 +27,8 @@ import {
 } from '../workflows/agents.ts'
 import { type WorkerReport } from './supported-agents.ts'
 import { agentIdsOf, defaultCodingSteps, stepBudgetOf, workflowReserve } from '../workflows/runs.ts'
-import { listWorkflowOrchs, requireOrch, type OrchRow } from './store.ts'
+import { requireOrch, type OrchRow } from './store.ts'
+import { requireHead } from './unreadable-runs.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 import { capacityUsed, quotaUsed } from './executor-capacity.ts'
@@ -44,43 +45,40 @@ export const workflowPreflightMethods = {
   workflowRuns(this: OrchestratorRuntime): WorkflowRunList {
     return this.db.read((sqlite) => ({
       asOfSeq: headSeq(sqlite),
-      items: listWorkflowOrchs(sqlite).map((o) =>
-        workflowSummaryOf(sqlite, o, this.options.fence.journal, this.options.codingFacts),
-      ),
+      items: this.shownRuns<WorkflowRunSummary>(sqlite, 'workflow'),
     }))
   },
 
   workflowSnapshot(this: OrchestratorRuntime, id: string): WorkflowRunSnapshot {
-    return this.db.read((sqlite) => ({
-      asOfSeq: headSeq(sqlite),
-      run: workflowDetailOf(
-        sqlite,
-        this.requireWorkflowOrch(sqlite, id),
-        new Date(this.nowMs()).toISOString(),
-        {
-          lineageProvable: this.lineageProvable,
-          journal: this.options.fence.journal,
-          ...(this.options.codingFacts ? { facts: this.options.codingFacts } : {}),
-        },
-      ),
-    }))
+    return this.db.read((sqlite) =>
+      this.wholeRun(sqlite, id, 'workflow', () => ({
+        asOfSeq: headSeq(sqlite),
+        run: workflowDetailOf(
+          sqlite,
+          requireOrch(sqlite, id),
+          new Date(this.nowMs()).toISOString(),
+          {
+            lineageProvable: this.lineageProvable,
+            journal: this.options.fence.journal,
+            ...(this.options.codingFacts ? { facts: this.options.codingFacts } : {}),
+          },
+        ),
+      })),
+    )
   },
 
   workflowEvents(this: OrchestratorRuntime, id: string): WorkflowRunEvents {
-    return this.db.read((sqlite) => ({
-      asOfSeq: headSeq(sqlite),
-      events: workflowEventsOf(sqlite, this.requireWorkflowOrch(sqlite, id)),
-    }))
+    return this.db.read((sqlite) =>
+      this.wholeRun(sqlite, id, 'workflow', () => ({
+        asOfSeq: headSeq(sqlite),
+        events: workflowEventsOf(sqlite, requireOrch(sqlite, id)),
+      })),
+    )
   },
 
   workflowSummary(this: OrchestratorRuntime, id: string): WorkflowRunSummary {
-    return this.db.read((sqlite) =>
-      workflowSummaryOf(
-        sqlite,
-        this.requireWorkflowOrch(sqlite, id),
-        this.options.fence.journal,
-        this.options.codingFacts,
-      ),
+    return this.db.read(
+      (sqlite) => this.shownRun(sqlite, requireHead(sqlite, id, 'workflow')) as WorkflowRunSummary,
     )
   },
 

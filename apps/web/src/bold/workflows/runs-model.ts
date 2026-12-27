@@ -2,7 +2,7 @@
 import type { OrchestrationSummary, WorkflowRunSummary } from '@score/contract'
 import { boldRunLink } from '../bold-links.ts'
 import { workflowNeedEntries } from '../room/run-safety-entries.ts'
-import { statusLabel } from '../../routes/orchestrations/orch-model.ts'
+import { runStatusText } from '../../routes/orchestrations/orch-model.ts'
 
 export type RunRow = {
   id: string
@@ -14,13 +14,10 @@ export type RunRow = {
   to: string
 }
 
-type RunLike = {
-  id: string
-  status: WorkflowRunSummary['status']
-  briefId: string
-  createdAt: string
-  endedAt: string | null
-}
+type RunLike = Pick<
+  WorkflowRunSummary,
+  'id' | 'status' | 'pauseReason' | 'stuckSince' | 'briefId' | 'createdAt' | 'endedAt'
+>
 
 function rowFrom(run: RunLike, name: string, waiting: boolean): RunRow {
   const tone: RunRow['tone'] = waiting
@@ -30,10 +27,11 @@ function rowFrom(run: RunLike, name: string, waiting: boolean): RunRow {
       : run.status === 'failed'
         ? 'bad'
         : 'quiet'
+  const isNamed = run.pauseReason === 'unreadable' || run.stuckSince
   return {
     id: run.id,
     name,
-    status: waiting ? 'Needs you' : statusLabel[run.status],
+    status: waiting && !isNamed ? 'Needs you' : runStatusText(run),
     tone,
     startedAt: run.createdAt,
     endedAt: run.endedAt,
