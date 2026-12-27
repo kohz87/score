@@ -59,6 +59,7 @@ const WAYS: { readonly [K in Method]: Ways | typeof NO_AGENT } = {
   readOutsideSession: first,
   botScreenStatus: first,
   botScreenFrame: first,
+  botScreenHeld: first,
   botScreenTake: first,
   botScreenInput: first,
   botScreenHeartbeat: first,

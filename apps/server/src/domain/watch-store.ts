@@ -80,6 +80,8 @@ export function recordFrame(
     payload: FrameDraft['payload']
     caption: string
     marker?: MarkerKind
+    /** Beside a step of the surface browser: a page that was fetched is on no screen. */
+    isFetched?: boolean
     /** A coding agent's sub-agent step: the Agent call it ran under (C1). */
     parentCallId?: string | null
   },
@@ -116,8 +118,8 @@ export function recordFrame(
         ).seq + 1
     sqlite
       .prepare(
-        `INSERT INTO watch_frames (agent_id, seq, at, run_id, surface, payload, caption, marker_kind, call_key, parent_call_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO watch_frames (agent_id, seq, at, run_id, surface, payload, caption, marker_kind, call_key, parent_call_id, screen)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         input.agentId,
@@ -130,6 +132,11 @@ export function recordFrame(
         input.marker ?? markerFor[input.surface],
         input.callKey,
         input.parentCallId ?? null,
+        input.surface !== 'browser' || input.isFetched
+          ? null
+          : 'shared' in payload
+            ? 'shared'
+            : 'own',
       )
   }
   return toFrame(

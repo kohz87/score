@@ -12,6 +12,8 @@ import type { ScoreDb } from './db/index.ts'
 import { filesBeside } from './app-phone-files.ts'
 import { modelsForPhones } from './app-phone-models.ts'
 import { newestApp } from './app-phone-update.ts'
+import { SHARED_DESK } from './desks/types.ts'
+import { whyNoScreen } from './engines/own-screens.ts'
 import { assertTakesTasks } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { HttpError } from './errors.ts'
@@ -92,6 +94,7 @@ export function registerPhones(
       postMessage({ ...rooms, screen: () => app.code?.screen, log: app.log }, roomId, body, from),
     add: (at, still) => addMentioned({ ...rooms, log: app.log }, at, still),
     stop: (roomId, messageId, still) => stopMessage(rooms, roomId, messageId, still),
+    stopRun: async (run) => port.engines.engineOfRun(run.runId, run.agentId).stopRun(run),
     async decide(asked, also) {
       const answered = await decideApproval({ db, ingest, outbox, disabled, clock }, asked, also)
       return (await outbox.settled(asked.approvalId)) ?? answered
@@ -103,6 +106,13 @@ export function registerPhones(
     filesBeside: filesBeside(deps),
     newestApp: newestApp(config.home),
     actOnTask: (asked, still) => port.taskAction(asked, {}, still),
+    screens: {
+      has: (sqlite, id) => whyNoScreen(sqlite, id, port.engines.engineOf(id)) === null,
+      status: async (id) => port.botScreenStatus(id),
+      held: async (id) => (await port.botScreenHeld?.(id)) ?? false,
+      sharedHeld: async () => (await port.desks?.botScreenHeld(SHARED_DESK)) ?? false,
+      frame: async (id, size) => port.botScreenFrame(id, undefined, size),
+    },
     editTask: (taskId, change, still) => port.patchTask(taskId, change, {}, still),
   }
   let api: Promise<FastifyInstance> | undefined

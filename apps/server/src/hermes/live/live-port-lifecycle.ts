@@ -2,6 +2,7 @@ import type { BotInputEvent } from '@score/contract'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { z } from 'zod'
+import type { BotScreenSize } from '../../desks/view/types.ts'
 import { HttpError } from '../../errors.ts'
 import type { BotTakeResult, HermesPort, ObservationSink } from '../port.ts'
 import { CredentialsUnavailable } from './credentials.ts'
@@ -69,8 +70,11 @@ export const lifecycleMethods = {
   botScreenStatus(this: LivePortRuntime, agentId: string, viewer?: string) {
     return this.botScreens.status(agentId, viewer)
   },
-  botScreenFrame(this: LivePortRuntime, agentId: string, viewer?: string) {
-    return this.botScreens.frame(agentId, viewer)
+  botScreenFrame(this: LivePortRuntime, agentId: string, viewer?: string, size?: BotScreenSize) {
+    return this.botScreens.frame(agentId, viewer, size)
+  },
+  botScreenHeld(this: LivePortRuntime, agentId: string) {
+    return this.botScreens.held(agentId)
   },
   async botScreenTake(
     this: LivePortRuntime,

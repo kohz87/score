@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.mutableStateMapOf
 import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.digestOf
 import app.score.companion.core.answer.startDigestOf
@@ -34,6 +35,7 @@ import app.score.companion.core.api.TextPart
 import app.score.companion.core.keep.Sealer
 import app.score.companion.core.keep.Way
 import app.score.companion.core.net.Place
+import app.score.companion.core.screen.Spot
 import app.score.companion.core.talk.Enclosed
 import app.score.companion.core.talk.Letter
 import app.score.companion.core.talk.Share
@@ -53,6 +55,7 @@ import app.score.companion.model.ShareBox
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
+import app.score.companion.model.Watched
 import app.score.companion.ui.Presses
 import java.io.File
 import java.nio.file.Files
@@ -249,6 +252,15 @@ class Pressed : Presses {
     override fun resumeAll() = said("resume all")
     override fun resume(agentId: String) = said("resume $agentId")
     override fun model(agentId: String, to: AgentModels.Item) = said("model $agentId ${to.model}")
+
+    val screens = mutableStateMapOf<String, Watched>()
+    /** Who looks at what now. */
+    val watching = mutableMapOf<Any, Triple<String, Spot, Boolean>>()
+    override fun watched(agentId: String) = screens[agentId] ?: Watched()
+    override fun watch(who: Any, agentId: String, spot: Spot, isSeen: Boolean) { watching[who] = Triple(agentId, spot, isSeen) }
+    override fun unwatch(who: Any) { watching -= who }
+    override fun goOn() = said("go on")
+    override fun stopScreen(agentId: String, run: String) = said("stop screen $agentId $run")
 
     /** Without what the screens do by themselves. */
     val byFinger get() = all.filterNot { it.startsWith("seen") || it.startsWith("older") || it.startsWith("load") }

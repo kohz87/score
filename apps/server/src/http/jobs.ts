@@ -55,6 +55,7 @@ import { freeRoomName, insertRoom, readRoom, roomChanged, roomRow } from '../dom
 import { listPins, pinMessage, shareMessage, unpinMessage } from '../domain/exchanges/sharing.ts'
 import { removedChats, teamIds } from '../domain/removed-chats.ts'
 import { teamRoomId } from '../domain/team-room.ts'
+import { UNNAMED_CHAT } from '../domain/work-of-run.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
 import { snapshot } from '../hub/snapshot.ts'
@@ -332,7 +333,7 @@ export function registerJobRoutes(
           )
           drafts.push(...roomChanged(sqlite, roomId, now))
         }
-        const made = createJob(sqlite, roomId, body.title ?? 'New chat', now)
+        const made = createJob(sqlite, roomId, body.title ?? UNNAMED_CHAT, now)
         created = made.job
         return [...drafts, ...made.drafts]
       },

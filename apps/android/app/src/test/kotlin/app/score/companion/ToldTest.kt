@@ -196,7 +196,7 @@ class ToldTest {
         val own = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }
         val record = LinkRecord(app.score.companion.core.Base64Url.of(ByteArray(32)), listOf(Address("10.0.0.1", 1)), null, way = Way.AT_ONCE)
         val store = object : LedgerStore { var kept = ledger; override fun read() = kept; override fun write(ledger: Ledger) { kept = ledger } }
-        return PhoneTelling(context, store, { record to own }, { Doors(door(), null, door()) }).apply { shade.isWatched = true }
+        return PhoneTelling(context, store, { record to own }, { Doors(door(), null, door(), door()) }).apply { shade.isWatched = true }
     }
     private val up = Ledger("e", 1, listOf(Ledger.Entry("approval:a", "waits", About("approval", "a"), 1, true)), Ledger.Gap.NONE)
 

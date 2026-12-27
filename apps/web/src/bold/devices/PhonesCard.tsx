@@ -65,6 +65,7 @@ function actLine({ act, agent, detail }: PhoneAct): string {
   if (act === 'pause_all') return 'Everyone was paused'
   if (act === 'resume_all') return 'The pause of everyone ended'
   if (act === 'model') return `${agent} got another model, ${detail}`
+  if (act === 'stop') return `${agent} was stopped${detail ? `: ${detail}` : ''}`
   return `${agent} ${act === 'pause' ? 'was paused' : 'may work again'}`
 }
 

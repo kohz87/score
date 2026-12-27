@@ -2,6 +2,7 @@ package app.score.companion
 
 import android.app.Activity
 import android.app.Application
+import android.net.ConnectivityManager
 import android.os.Build
 import android.os.SystemClock
 import app.score.companion.core.AppBuild
@@ -85,6 +86,7 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
     override val hasScreenLock: Boolean get() = Finger.hasScreenLock(app)
     override val lock = AppLock(SystemClock::elapsedRealtime)
     override fun now(): Instant = Instant.now()
+    override val isMetered: Boolean get() = app.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered
 
     override fun link(): LinkRecord? = store.read()
     override fun keep(record: LinkRecord) = store.write(record)

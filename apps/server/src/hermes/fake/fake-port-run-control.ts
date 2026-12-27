@@ -77,6 +77,9 @@ export abstract class FakePortRunControl extends FakePortRuns {
   async botScreenFrame(agentId: string, viewer?: string) {
     return this.botTakeovers.frame(agentId, viewer, this.scheduler.now())
   }
+  async botScreenHeld(agentId: string) {
+    return (await this.botScreenStatus(agentId)).state === 'human'
+  }
   async botScreenTake(agentId: string, owner: string) {
     return this.botTakeovers.take(agentId, owner, this.scheduler.now(), randomUUID())
   }

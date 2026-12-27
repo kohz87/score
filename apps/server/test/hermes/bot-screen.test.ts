@@ -131,6 +131,8 @@ function clientMessageTypes(received: Buffer[]): number[] {
   bytes = bytes.subarray(14)
   const types: number[] = []
   while (bytes.length) {
+    // After a change of hands Score connects anew.
+    if (bytes.subarray(0, 12).toString('latin1') === 'RFB 003.008\n') bytes = bytes.subarray(14)
     const type = bytes[0]!
     const length =
       type === 0

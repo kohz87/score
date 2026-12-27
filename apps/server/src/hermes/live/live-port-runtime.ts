@@ -78,6 +78,7 @@ export type LivePortPublicMethods = PublicMethods<
   | 'executionHold'
   | 'botScreenStatus'
   | 'botScreenFrame'
+  | 'botScreenHeld'
   | 'botScreenTake'
   | 'botScreenInput'
   | 'botScreenHeartbeat'

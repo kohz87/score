@@ -43,6 +43,8 @@ interface LiveOwner {
     suspend fun waitingRead(inside: Inside)
     /** Score answers again. */
     fun reached()
+    /** The screen of an agent went on or off. */
+    fun screenMoved(agentId: String?)
     /** Whose days Reports counts by. */
     val timezone: String
 }
@@ -361,12 +363,19 @@ class Live(
                 }
                 "agent" -> stale += setOf(Part.AGENTS, Part.HOME)
                 "home" -> stale += Part.HOME
+                // The messages and the task that lead there say so themselves.
+                "screen" -> {
+                    stale += Part.HOME
+                    staleTalks += state.value.talks.keys
+                    isTaskStale = shown.task != null
+                    owner.screenMoved(news.id)
+                }
             }
             // The bell is read anew when something waits; notifications come over a connection of their own (`told/`).
             is News.Told, is News.Stands -> Unit
         }
         // Not the models: whoever offers them is asked each time, and agents begin and end all day.
-        if (news is News.Moved && news.what in setOf("agent", "home", "task")) staleLooks += shown.looks.filter { it !is Look.Models }
+        if (news is News.Moved && news.what in setOf("agent", "home", "task", "screen")) staleLooks += shown.looks.filter { it !is Look.Models }
         wake.trySend(Unit)
     }
 

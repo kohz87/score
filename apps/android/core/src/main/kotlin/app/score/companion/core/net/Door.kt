@@ -1,5 +1,6 @@
 package app.score.companion.core.net
 
+import java.net.HttpURLConnection
 import app.score.companion.core.api.lineOf
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
@@ -86,6 +87,16 @@ class Door(
     /** The bytes of a file. */
     suspend fun fetch(ask: Ask): Told<ByteArray> = answerTo({ it.ask(ask) }, { false }) { answer ->
         answer.file?.let { Told.Good(it) } ?: told(answer) { throw IllegalArgumentException("no file") }
+    }
+
+    /** The same with its number, unless it is still the one that the phone has: then null. One that is slow isn't asked for again at once. */
+    suspend fun fetchTagged(ask: Ask): Told<Pair<ByteArray, String>?> = answerTo({ it.ask(ask) }, ask::isOver) { answer ->
+        val (file, tag) = answer.file to answer.tag
+        when {
+            answer.status == HttpURLConnection.HTTP_NO_CONTENT -> Told.Good(null)
+            file != null && tag != null -> Told.Good(file to tag)
+            else -> told(answer) { throw IllegalArgumentException("no file") }
+        }
     }
 
     /** Good when the stream had begun and then ended. Until then this door does nothing else, and it begins at home each time. */

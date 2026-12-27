@@ -69,6 +69,7 @@ import type {
   TaskFilter,
 } from '../hermes/index.ts'
 import type { ScreenPort } from '../desks/screen-port.ts'
+import type { BotScreenSize } from '../desks/view/types.ts'
 import type { EngineRegistry } from './registry.ts'
 
 // What the server needs of the engines behind it. Hermes' port is defined by this one (hermes/port.ts), so it goes on without
@@ -117,7 +118,10 @@ export interface ServerPort extends ProfileManagementPort, SubagentSetupPort {
   botScreenFrame(
     agentId: string,
     viewer?: string,
+    size?: BotScreenSize,
   ): Promise<{ seq: number; png: Buffer } | BotScreenStatus>
+  /** Whether a person has control now. Unlike the status it never waits for the screen itself. */
+  botScreenHeld?(agentId: string): Promise<boolean>
   /** 3.17.0: take over the screen through Hermes' lease for this browser session (docs/briefs/3.17.0-take-over.md). */
   botScreenTake?(agentId: string, owner: string): Promise<BotTakeResult>
   /** One batch of keyboard/pointer input; `lost` when this session no longer holds the screen. */

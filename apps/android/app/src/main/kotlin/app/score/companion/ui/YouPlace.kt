@@ -13,6 +13,7 @@ import app.score.companion.model.Inside
 import app.score.companion.model.Look
 import app.score.companion.model.Page
 import app.score.companion.model.PageKind
+import app.score.companion.ui.screen.screensLine
 
 /** You: the ways to what stands under it, one line each, and the line on the link. */
 @Composable
@@ -22,6 +23,7 @@ fun YouPlace(inside: Inside, presses: Presses, nav: Nav) {
         val here = inside.connection as? Connection.Here
         if (here == null) ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) }
         Card(Modifier.padding(bottom = 12.dp), padding = RowsPadding) {
+            WayRow(Sign.SCREEN, "Screens", screensLine(inside)) { nav.page(Page(PageKind.SCREENS)) }
             WayRow(Sign.BARS, "Reports", reportsLine(inside), isLast = true) { nav.page(Page(PageKind.REPORTS, Page.WEEK)) }
         }
         Section("Settings", top = 8.dp)

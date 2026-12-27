@@ -41,8 +41,12 @@ class Hello(val api: Int, val update: String? = null, val phone: Phone, val seq:
 }
 
 @Serializable
-class Home(val main: Main?, val waiting: Int, val working: Int, val results: List<Result> = emptyList()) {
+class Home(val main: Main?, val waiting: Int, val working: Int, val results: List<Result> = emptyList(), val screen: Screen? = null) {
     init { count(waiting); count(working); most(results, 20) }
+
+    /** The live screen that was worked on last; `more`: so many others are live too. */
+    @Serializable
+    class Screen(val agentId: String, val what: String? = null, val more: Int = 0) { init { id(agentId); count(more) } }
 
     /** A task that was finished lately. */
     @Serializable
@@ -95,8 +99,10 @@ class Chats(val items: List<Chat>, val asOfSeq: Long = 0) { init { most(items, M
 @Serializable
 class Message(
     val id: String, val agentId: String?, val at: String, val writing: Boolean, val parts: List<Part>, val chatId: String? = null,
+    /** While it is written: the agent whose screen shows the work. */
+    val screen: String? = null,
 ) {
-    init { id(id); most(parts, 1_000) }
+    init { id(id); most(parts, 1_000); screen?.let(::id) }
 
     @Transient
     val written: Instant = instant(at)
@@ -105,7 +111,7 @@ class Message(
     fun plus(append: String): Message {
         val last = parts.indexOfLast { it is TextPart }
         val more = if (last < 0) parts + TextPart(append) else parts.toMutableList().also { it[last] = (it[last] as TextPart).run { TextPart(text + append, fromOthers) } }
-        return Message(id, agentId, at, writing, more, chatId)
+        return Message(id, agentId, at, writing, more, chatId, screen)
     }
 }
 
@@ -266,7 +272,7 @@ class Upload(val id: String) { init { require(UUID.matches(id)) { "file id" } } 
 @Serializable
 class StreamHello(val epoch: String, val seq: Long)
 
-/** Read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, or something of a newer Score. */
+/** Read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, `screen`, or something of a newer Score. */
 @Serializable
 class Changed(val what: String, val id: String?)
 

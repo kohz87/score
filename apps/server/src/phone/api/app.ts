@@ -12,6 +12,8 @@ import { deviceRoutes } from './device.ts'
 import { fileRoutes } from './files.ts'
 import { reportRoutes } from './reports.ts'
 import { doorRoutes } from './routes.ts'
+import { screenStopRoute } from './screens-stop.ts'
+import { screenRoutes } from './screens.ts'
 import { streamRoute } from './stream.ts'
 import { startRoute } from './start-tasks.ts'
 import { taskActRoutes } from './task-acts.ts'
@@ -40,6 +42,8 @@ const PARTS: readonly Part[] = [
     taskActRoutes,
     startRoute,
     reportRoutes,
+    screenRoutes,
+    screenStopRoute,
     agentRoutes,
     fileRoutes,
     streamRoute,

@@ -3,18 +3,19 @@ package app.score.companion.model
 import app.score.companion.core.api.AgentModels
 import app.score.companion.core.api.AgentsSettings
 import app.score.companion.core.api.Report
+import app.score.companion.core.api.Screens
 import app.score.companion.core.net.Told
 
 // The pages under You (decision 235), and what each of them reads of Score.
 
-/** `THIS_PHONE`, `REPORTS` and `AGENTS` stand one level under You, the others under Agents. */
-enum class PageKind { THIS_PHONE, REPORTS, AGENTS, AGENT, MODEL }
+/** `THIS_PHONE`, `SCREENS`, `REPORTS` and `AGENTS` stand one level under You, the others under Agents. */
+enum class PageKind { THIS_PHONE, SCREENS, REPORTS, AGENTS, AGENT, MODEL }
 
 /** `about`: the range of Reports, or the agent. */
 data class Page(val kind: PageKind, val about: String = "") {
     /** Where Back leads; null: to You. */
     val above: Page? get() = when (kind) {
-        PageKind.THIS_PHONE, PageKind.REPORTS, PageKind.AGENTS -> null
+        PageKind.THIS_PHONE, PageKind.SCREENS, PageKind.REPORTS, PageKind.AGENTS -> null
         PageKind.AGENT -> Page(PageKind.AGENTS)
         PageKind.MODEL -> Page(PageKind.AGENT, about)
     }
@@ -28,14 +29,16 @@ data class Page(val kind: PageKind, val about: String = "") {
 /** One thing to read. */
 sealed interface Look {
     data object Agents : Look
+    data object Screens : Look
     data class Reports(val range: String) : Look
     data class Models(val agentId: String) : Look
 }
 
-/** What the page on the screen needs. A task or a chat over it needs none of that. */
-val Shown.looks: Set<Look> get() = if (at != At.YOU || chat != null || task != null) emptySet() else when (page?.kind) {
-    null -> setOf(Look.Agents, Look.Reports(Page.WEEK))
+/** What the page on the screen needs. A task, a chat or an agent's screen over it needs none of that; `Watching` reads the last. */
+val Shown.looks: Set<Look> get() = if (at != At.YOU || chat != null || task != null || screen != null) emptySet() else when (page?.kind) {
+    null -> setOf(Look.Agents, Look.Screens, Look.Reports(Page.WEEK))
     PageKind.THIS_PHONE -> emptySet()
+    PageKind.SCREENS -> setOf(Look.Screens)
     PageKind.REPORTS -> setOf(Look.Reports(page.about))
     PageKind.AGENTS, PageKind.AGENT -> setOf(Look.Agents)
     PageKind.MODEL -> setOf(Look.Agents, Look.Models(page.about))
@@ -49,6 +52,7 @@ data class UnderYou(
     val troubles: Map<Look, String> = emptyMap(),
     /** Whose last Pause from here left tasks that weren't held; `ALL`: that of everyone. */
     val notHeld: Set<String> = emptySet(),
+    val screens: Screens? = null,
 ) {
     companion object {
         /** No agent has this id. */
@@ -56,7 +60,7 @@ data class UnderYou(
     }
 }
 
-private const val OLDER = "Your Score is older than this app and can’t do this yet. Update Score, then look again."
+internal const val OLDER = "Your Score is older than this app and can’t do this yet. Update Score, then look again."
 
 /** Score says exactly this of a request it doesn't know; of an agent that is gone it says another sentence. */
 internal fun wordsOf(told: Told.Trouble): String =
@@ -71,6 +75,7 @@ suspend fun Reading.look(what: Look, timezone: String): Told<UnderYou.() -> Unde
     }
     return when (what) {
         Look.Agents -> api.agentsSettings().then { copy(agents = it) }
+        Look.Screens -> api.screens().then { copy(screens = it) }
         is Look.Reports -> api.report(what.range, timezone).then { copy(reports = reports + (what.range to it)) }
         is Look.Models -> api.models(what.agentId).then { copy(models = mapOf(what.agentId to it)) }
     }

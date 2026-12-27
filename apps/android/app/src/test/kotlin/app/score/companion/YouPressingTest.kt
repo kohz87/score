@@ -75,8 +75,8 @@ class YouPressingTest {
     fun `You leads to every page, Back goes one step at a time, and the bar stands one level under You`() {
         show()
         compose.onNodeWithText("$2.57 in 7 days, 6 problems").assertExists()
-        for (soon in listOf("Knowledge", "Screens")) compose.onNodeWithText(soon).assertDoesNotExist()
-        for ((row, name) in listOf("Reports" to "Reports", "This phone" to "This phone", "Agents" to "Agents")) {
+        compose.onNodeWithText("Knowledge").assertDoesNotExist()
+        for ((row, name) in listOf("Screens" to "Screens", "Reports" to "Reports", "This phone" to "This phone", "Agents" to "Agents")) {
             press(row)
             title(name)
             assertEquals(true, hasTabs())

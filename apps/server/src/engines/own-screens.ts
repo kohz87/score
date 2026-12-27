@@ -45,7 +45,10 @@ export function screensByEngine(
   return {
     botScreenStatus: async (id, viewer) =>
       mixedUp(id) ? none : of(id).botScreenStatus!(id, viewer),
-    botScreenFrame: async (id, viewer) => (mixedUp(id) ? none : of(id).botScreenFrame!(id, viewer)),
+    botScreenFrame: async (id, viewer, size) =>
+      mixedUp(id) ? none : of(id).botScreenFrame!(id, viewer, size),
+    // An engine that can't tell has nobody who took over.
+    botScreenHeld: async (id) => !mixedUp(id) && ((await of(id).botScreenHeld?.(id)) ?? false),
     botScreenTake: async (id, owner) => (await of(id).botScreenTake?.(id, owner)) ?? refused,
     botScreenInput: async (id, owner, takeoverId, events) =>
       (await of(id).botScreenInput?.(id, owner, takeoverId, events)) ?? 'lost',

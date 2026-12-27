@@ -82,6 +82,15 @@ const starting = {
   ...{ late: null, rule: 'done', after: [], folders: [], digest, onlyInScore: null },
   parts: [{ kind: 'text', from: null, lead: '', text: 'All of it', quoted: false, outside: true }],
 }
+const row = {
+  ...{ agentId: 'designer', state: 'live', what: 'Compare three offers', step: 'Read the page' },
+  ...{ lastUsed: at, stopped: false, why: null },
+}
+const screen = {
+  ...{ ...row, run: 'r1', title: 'Compare three offers', seq: 12, width: 1440, height: 900 },
+  steps: [{ at, words: 'Read the page', kind: 'browser' }],
+  ...{ chat: { chatId: 'garden', messageId: 'm1' }, taskId: null, stop: { next: null } },
+}
 const act = { at, phone: 'My phone', act: 'pause', agent: 'Builder', detail: null }
 const spend = { usd: 1.5, estimated: false, unknownRuns: 1, counted: true, openRuns: 0 }
 const wrong = {
@@ -214,6 +223,14 @@ export const phoneCases = [
   ],
   ['AppStreamQuerySchema', { since: '12', epoch: 'e', notices: '1', beat: '240' }, { beat: '240' }],
   ['PhoneActSchema', act, { ...act, act: 'delete' }],
+  ['AppScreenStateSchema', 'live', 'human'],
+  ['AppScreenRowSchema', row, { ...row, state: 'running' }],
+  ['AppScreensSchema', { live: [row], rest: [] }, { live: [row] }],
+  ['AppScreenStepSchema', { at, words: 'Read the page', kind: 'browser' }, { at, words: 'Read the page', kind: 'terminal' }], // prettier-ignore
+  ['AppScreenDetailSchema', screen, { ...screen, steps: Array(31).fill(screen.steps[0]) }],
+  ['AppPictureQuerySchema', { size: 'small', after: '12' }, { size: 'large' }],
+  ['AppStopRequestSchema', { key, run: 'r1' }, { key, run: 'r1', all: true }],
+  ['AppStoppedSchema', { state: 'stopping' }, { state: 'over' }],
   ['AppReportRangeSchema', '4w', '30d'],
   ['AppReportQuerySchema', { range: 'today', tz: 'Asia/Singapore' }, { range: 'today' }],
   ['AppSpendSchema', spend, { ...spend, usd: -1 }],

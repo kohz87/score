@@ -110,7 +110,8 @@ function frames(
       const payload =
         inBrowser?.desk === 'shared' ? { ...frame.payload, shared: true as const } : frame.payload
       const caption = (inBrowser && page && stepWords(inBrowser, page.url)) ?? frame.caption
-      const row = { agentId, runId, at, callKey, surface, payload, caption }
+      const isFetched = call.tool === 'web_fetch'
+      const row = { agentId, runId, at, callKey, surface, payload, caption, isFetched }
       return { type: 'watch.frame', data: recordFrame(sqlite, row) }
     })
   } catch (error) {
