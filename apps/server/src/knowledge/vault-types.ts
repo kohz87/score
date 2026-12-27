@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { KnowledgeChanged, KnowledgeHistoryStatus } from '@score/contract'
-import { KnowledgeAuthorSchema } from '@score/contract'
+import { KnowledgeAccessSchema, KnowledgeAuthorSchema } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../db/index.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
@@ -36,6 +36,21 @@ export interface VaultOptions {
   ) => DomainEventDraft[]
   /** Tests: first retry delay for an interrupted move that couldn't be finished (doubles up to 5 minutes). */
   moveRetryMs?: number
+}
+
+/** What somebody saw of a note, and whether they may still change it: looked at under the lock, right before the file changes. */
+export interface NoteGuard {
+  etag?: string
+  /** Throws when they may not any more. */
+  assertStill?: () => void
+}
+
+/** What a save may say beside the text. */
+export interface SavedBy {
+  /** Where the author writes, when that isn't the web: a phone, say. The saves of two such places are never one version. */
+  writer?: string | undefined
+  /** For a new note: the one its text came from. When agents can't read that, they can't read this. */
+  textFrom?: string | undefined
 }
 
 export const NoteRowSchema = z.object({
@@ -83,6 +98,10 @@ export const MovePlanSchema = z.object({
   ),
   /** Older versions parked the old name while removing it; such a plan is only reported, never interpreted. */
   parked: z.string().optional(),
+  /** The right of the new place before the move, which a move that never happened puts back; null: none of its own. */
+  rightBefore: KnowledgeAccessSchema.nullable().optional(),
+  /** Agents could not see the new place already. */
+  wasHidden: z.boolean().optional(),
   /** What the source was before the move; recovery accepts the destination as the moved file only if it matches. */
   identity: FileIdentitySchema.optional(),
   /** `conflicted`: recovery found the evidence doesn't add up; the plan is kept, shown, and not retried. */

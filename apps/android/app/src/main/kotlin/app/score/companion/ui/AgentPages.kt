@@ -155,7 +155,8 @@ fun AgentPage(agentId: String, inside: Inside, presses: Presses, nav: Nav) {
             if (all.everyonePausedAt != null) PressRow("Everyone is paused", "Resume all under Agents", Sign.RIGHT) { nav.back() }
             else SwitchRow("Pause $name", if (Settling.isBusy(inside)) ONE_MOMENT else "A running task finishes its current step", one.pausedAt != null, false) { on -> if (on) presses.pause(agentId) else presses.resume(agentId) }
             val model = lineOf(one.runsOn, 120)
-            if (one.model == null) ListRow(true) { TwoLines("Model", model) } else PressRow("Model", model, Sign.RIGHT, isLast = true) { nav.page(Page(PageKind.MODEL, agentId)) }
+            if (one.model == null) ListRow(false) { TwoLines("Model", model) } else PressRow("Model", model, Sign.RIGHT) { nav.page(Page(PageKind.MODEL, agentId)) }
+            PressRow("What it remembers", presses.notes.all?.memory?.find { it.agentId == agentId }?.let { things(it.count, "memory", "memories") } ?: "Look, correct, forget", Sign.RIGHT, isLast = true) { nav.page(Page(PageKind.MEMORY, agentId)) }
         }
         OnlyPause(inside)
     }

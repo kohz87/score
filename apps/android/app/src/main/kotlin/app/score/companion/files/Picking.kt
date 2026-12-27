@@ -11,6 +11,7 @@ import app.score.companion.model.Picked
 import java.io.BufferedInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.nio.ByteBuffer
 
 /** What Score takes besides pictures. */
 val DOCUMENTS = arrayOf(
@@ -67,10 +68,13 @@ fun ContentResolver.file(uri: Uri): Picked = nameOf(uri).let { name ->
 }
 
 /** A photo. Its name goes too: cameras write the time into it. */
-fun ContentResolver.photo(uri: Uri, n: Int) = Picked("Photo $n") { clean("Photo $n", cleaned(ImageDecoder.createSource(this, uri))) }
+fun ContentResolver.photo(uri: Uri, n: Int, fit: Fit = FOR_CHAT) = Picked("Photo $n") { clean("Photo $n", cleaned(ImageDecoder.createSource(this, uri), fit)) }
 
 /** Taken in this app. It was never stored but sealed. */
-fun taken(picture: Bitmap) = Picked("Photo") { clean("Photo", painted(picture)) }
+fun taken(picture: Bitmap, fit: Fit = FOR_CHAT) = Picked("Photo") { clean("Photo", painted(picture, fit)) }
+
+/** One that lies in this app already, for a note. */
+fun forNote(name: String, bytes: () -> ByteArray) = Picked(name) { clean("Photo", cleaned(ImageDecoder.createSource(ByteBuffer.wrap(bytes())), FOR_NOTE)) }
 
 private fun clean(name: String, picture: Pair<ByteArray, String>) = Content("$name.${picture.second}", true, picture.first.inputStream())
 private const val FIRST = 16

@@ -7,7 +7,7 @@ import type {
 } from '@score/contract'
 import { KnowledgeTextStatusSchema } from '@score/contract'
 import { HttpError } from '../errors.ts'
-import { authorFromColumn, parseVaultPath } from './note.ts'
+import { authorFromColumn, dateOf, parseVaultPath } from './note.ts'
 
 export type TextStatus = z.infer<typeof KnowledgeTextStatusSchema>
 
@@ -64,7 +64,7 @@ export const toSummary = (row: DocRow, access: KnowledgeAccess): KnowledgeDocume
   path: row.path,
   type: row.type,
   size: row.size,
-  mtime: new Date(row.mtime_ms).toISOString(),
+  mtime: dateOf(row.mtime_ms),
   lastAuthor: authorFromColumn(row.last_author),
   versioned: row.versioned === 1,
   textStatus: row.text_status,

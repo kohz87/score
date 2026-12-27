@@ -21,6 +21,7 @@ import app.score.companion.core.link.ApprovalKey
 import app.score.companion.core.link.Signed
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.screen.Spot
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Phone
@@ -153,6 +154,7 @@ class WindowTest {
             private val folder = newFolder()
         override val vault = Vault(File(folder, "files"))
         override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 1_000), vault, { 0 }, Dispatchers.IO)
+        override val drafts = Drafts(SealedFile(File(folder, "notes"), NoSealer, 9_000_000), Vault(File(folder, "note-files")), Dispatchers.IO)
         override fun link(): LinkRecord? = null
             override fun keep(record: LinkRecord) = Unit
             override fun identity(): PhoneIdentity? = null

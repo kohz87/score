@@ -2,13 +2,12 @@ import { KNOWLEDGE_IMAGE_MAX_BYTES, KNOWLEDGE_IMAGE_TYPES } from '@score/contrac
 import { HttpError } from '../errors.ts'
 import { MAX_NOTE_BYTES } from './note.ts'
 import { sniffImage } from '../media/sniff.ts'
+import { inRanges } from './code-ranges.ts'
 import { codeRanges } from './links.ts'
 
 // Images embedded in a note (PLAN 6.8): `![alt](data:image/png;base64,...)`. The browser makes them; the server
 // checks every one on each write, and keeps the base64 away from agents, search and snippets.
 
-/** `![alt](data:<mime>;base64,<payload>)`; the destination has no spaces or parentheses. */
-const IMAGE = /!\[([^\]\n]*)\]\((data:[^)\s]*)\)/g
 const DATA_URI = /^data:([^;,]*)(;[^,]*)?,(.*)$/s
 /** Any long base64 data URI left in text (outside image syntax); indexing drops these too. */
 const LOOSE = /data:[A-Za-z0-9/+.-]+;base64,[A-Za-z0-9+/=]{64,}/g
@@ -20,17 +19,84 @@ export interface NoteImage {
   uri: string
 }
 
+const ADDRESS = '](data:'
+
+/**
+ * Every `![alt](data:<mime>;base64,<payload>)`. The alt text has no `]` and stays on its line; the address ends at the first `)`
+ * and has no blank. `last`: with several `![` before one address the alt text begins at the last of them, else at the first.
+ * One pass, linear in the text: a pattern that looks for the end anew from each beginning takes the square of it.
+ */
+function* imagesOf(text: string, last: boolean): Generator<NoteImage> {
+  if (!text.includes(ADDRESS)) return
+  const marks = /!\[|\]|\n/g
+  const ends = /[)\s]/g
+  /** Where the address found last ends: the same place for all that begin before it. */
+  let stop = -1
+  let open = -1
+  for (let mark; (mark = marks.exec(text));) {
+    if (mark[0] === '![') {
+      if (open === -1 || last) open = mark.index
+      continue
+    }
+    const start = open
+    open = -1
+    if (start === -1 || !text.startsWith(ADDRESS, mark.index)) continue
+    const from = mark.index + 2
+    if (stop < from) {
+      ends.lastIndex = from
+      stop = ends.exec(text)?.index ?? text.length
+    }
+    if (text[stop] !== ')') continue
+    yield {
+      ...{ start, end: stop + 1 },
+      ...{ alt: text.slice(start + 2, mark.index), uri: text.slice(from, stop) },
+    }
+    marks.lastIndex = stop + 1
+  }
+}
+
 /** The embedded-image syntax in `text`, outside code. */
 export function findNoteImages(text: string): NoteImage[] {
-  if (!text.includes('](data:')) return []
+  const images = [...imagesOf(text, false)]
+  if (images.length === 0) return []
   const code = codeRanges(text)
-  const found: NoteImage[] = []
-  for (const match of text.matchAll(IMAGE)) {
-    const start = match.index
-    if (code.some(([from, to]) => start >= from && start < to)) continue
-    found.push({ start, end: start + match[0].length, alt: match[1]!, uri: match[2]! })
-  }
-  return found
+  return images.filter(({ start }) => !inRanges(code, start))
+}
+
+export interface AnyImage extends NoteImage {
+  /** As it says itself. */
+  type: string
+  /** 0: it isn't readable. */
+  bytes: number
+}
+
+/**
+ * Every embedded picture as text, also in code, for who may not change one by writing beside it (decision 238): text written before a
+ * picture never becomes a part of it.
+ */
+export const allNoteImages = (text: string): AnyImage[] =>
+  Array.from(imagesOf(text, true), (image) => {
+    const [, type, , payload] = DATA_URI.exec(image.uri) ?? []
+    return { ...image, type: type?.toLowerCase() ?? '', bytes: base64Bytes(payload ?? '') ?? 0 }
+  })
+
+/** The picture itself; null when it isn't one of the four kinds a note may have, or isn't what it says. */
+export function imageBytes({ uri, type }: AnyImage): Buffer | null {
+  const match = DATA_URI.exec(uri)
+  if (match?.[2]?.toLowerCase() !== ';base64' || base64Bytes(match[3]!) === null) return null
+  if (!(KNOWLEDGE_IMAGE_TYPES as readonly string[]).includes(type)) return null
+  const bytes = Buffer.from(match[3]!, 'base64')
+  return sniffImage(bytes) === type ? bytes : null
+}
+
+/** How the web's editor writes a picture down (`knowledge-images.ts` there). */
+export function writtenImage(name: string, type: string, bytes: Buffer): string {
+  const alt = name
+    .replace(/\.[^.]+$/, '')
+    .replace(/[[\]\n\r]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return `![${alt || 'image'}](data:${type};base64,${bytes.toString('base64')})`
 }
 
 export const hasNoteImages = (text: string) => findNoteImages(text).length > 0

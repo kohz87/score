@@ -10,9 +10,9 @@ const id = z.string().min(1).max(256)
  * `notice` is a notification. `reset`: too much has happened; read everything again and go on from `seq`.
  */
 export const AppChangedSchema = z.object({
-  /** `screen`: an agent began to work on its screen, or isn't any more. */
-  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home', 'screen']),
-  id: id.nullable(),
+  /** `screen`: an agent began to work on its screen, or isn't any more. `note`: `id` is its path; a note that moved is told by both. */
+  what: z.enum(['chat', 'chats', 'waiting', 'task', 'agent', 'home', 'screen', 'note']),
+  id: z.string().min(1).max(1024).nullable(),
 })
 export const AppTextSchema = z.object({ chatId: id, messageId: id, append: z.string() })
 /** `other`: a pause, code, a workflow, a report, a connector or the fence, which are answered in Score. */

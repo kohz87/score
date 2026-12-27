@@ -8,6 +8,12 @@ import app.score.companion.core.net.Why
 /** What went wrong, in a sentence, and the small line under it that a person can read out: see "The short codes" in docs/ANDROID.md. */
 data class Ended(val sentence: String, val details: String? = null)
 
+/** What is left to do after the phone gave up its link. `isKnown`: Score knows of it. `isForgotten`: and has forgotten all that was to be forgotten. */
+fun unlinkedWith(isKnown: Boolean, isForgotten: Boolean): Ended? = listOfNotNull(
+    if (isKnown) null else "This phone forgot its link, but Score wasn’t reached. Remove the phone there too: Settings › Devices.",
+    if (isForgotten) null else "Something you pressed Forget on may still be remembered. Look for it on the web, under Knowledge.",
+).ifEmpty { null }?.let { Ended(it.joinToString(" ")) }
+
 /** Android's number and the app's are added, for they decide most. No address, no name, no key. */
 fun detailsOf(failure: Failure): String = "${failure.code}-A${Build.VERSION.SDK_INT}-${BuildConfig.VERSION_CODE}"
 

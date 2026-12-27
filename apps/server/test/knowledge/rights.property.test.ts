@@ -267,7 +267,7 @@ test('a right that changes while a write waits stops the write', async () => {
   }
 })
 
-test('a new note is as the switch says, also under the name of one that was hidden; a restored one stays hidden', async () => {
+test('a new note is as the switch says; under the name of one that was hidden it is hidden until the person opens it', async () => {
   const { h, api } = await world({ 'a.md': 'old\n' })
   expect((await h.vault.readNote('a.md')).access).toBe('edit')
   await h.vault.setAccess('a.md', 'none')
@@ -277,7 +277,11 @@ test('a new note is as the switch says, also under the name of one that was hidd
   expect((await h.vault.readNote('a.md')).access).toBe('none')
   await h.vault.deleteNote('a.md')
   await h.vault.writeNote('a.md', { body: 'new\n', etag: null })
+  await expect(api.read('builder', 'a.md')).rejects.toMatchObject({ status: 404 })
+  await h.vault.setAccess('a.md', 'edit')
   expect(await api.read('builder', 'a.md')).toMatchObject({ body: 'new\n', mayEdit: true })
+  await h.vault.writeNote('b.md', { body: 'new\n', etag: null })
+  expect(await api.read('builder', 'b.md')).toMatchObject({ body: 'new\n', mayEdit: true })
 })
 
 test('with Knowledge off for agents, nobody without a paired browser reads a note', async () => {

@@ -238,6 +238,30 @@ export function versionText(sqlite: DatabaseSync, path: string, commit: string):
   return found && found.hash !== GONE ? found.text : null
 }
 
+export interface FactOrigin {
+  at: string
+  author: KnowledgeAuthor
+  /** The chat it was learned in. */
+  roomId: string | null
+}
+
+/** How each line that the newest version says got there, the last time that it did; by `hashOfFact`. */
+export function originsOf(sqlite: DatabaseSync, path: string): Map<string, FactOrigin> {
+  const chat = sqlite.prepare('SELECT room_id FROM message_runs WHERE run_id = ?')
+  const origins = new Map<string, FactOrigin>()
+  for (const { at, author, run_id: run, text } of versionsOf(sqlite, path)) {
+    const says = new Set(factsOf(text).map(hashOfFact))
+    for (const hash of [...origins.keys()]) if (!says.has(hash)) origins.delete(hash)
+    const fresh = [...says].filter((hash) => !origins.has(hash))
+    if (fresh.length === 0) continue
+    const row = run === null ? undefined : chat.get(run)
+    const roomId = row === undefined ? null : z.string().parse(row['room_id'])
+    for (const hash of fresh)
+      origins.set(hash, { at, author: authorFromColumn(author) ?? 'outside', roomId })
+  }
+  return origins
+}
+
 const ChatRow = z.object({ room_id: z.string(), name: z.string() })
 
 /** The chat a note was first written in. */

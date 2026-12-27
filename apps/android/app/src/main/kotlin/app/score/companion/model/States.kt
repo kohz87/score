@@ -120,6 +120,9 @@ data class Inside(
     val held: Map<String, Told.Trouble> = emptyMap(),
     /** What waits can't be read now. */
     val cantReadLetters: Boolean = false,
+    /** Notes that were written on here and aren't in Score yet. */
+    val unsavedNotes: Int = 0,
+    val cantReadNotes: Boolean = false,
     /** Score has these, by the id it gave them; the chat doesn't show them yet. */
     val sent: Map<String, Letter> = emptyMap(),
     /** Questions and approvals whose answer is on its way. */

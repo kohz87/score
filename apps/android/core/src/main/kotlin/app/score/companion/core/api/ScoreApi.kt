@@ -21,6 +21,8 @@ import kotlinx.serialization.json.JsonPrimitive
  * The part of docs/APP-API.md that the app uses. Files and the pictures of screens each have a door of their own, so that a large one holds up nothing else.
  */
 class ScoreApi(private val door: Door, private val files: Door = door, private val pictures: Door = door) {
+    val notes = NoteCalls(door, files)
+
     suspend fun hello(): Told<Hello> = when (val told = get<Hello>("/hello")) {
         // The one route that answers an app of any age.
         is Told.Good -> told.value.update?.let { Told.TooOld(lineOf(it, 300)) } ?: told
@@ -177,7 +179,7 @@ class ScoreApi(private val door: Door, private val files: Door = door, private v
     private suspend fun post(path: String, json: String): Told<Unit> = door.ask(Ask("POST", ROOT + path, json)) { }
 
     companion object {
-        private const val ROOT = "/app/v1"
+        internal const val ROOT = "/app/v1"
         private const val LARGEST_PICTURE = 4L * 1024 * 1024
 
         /** What has changed since `from`, and then what changes. Without it: from now on. */
@@ -189,6 +191,6 @@ class ScoreApi(private val door: Door, private val files: Door = door, private v
         private fun jsonOf(vararg fields: Pair<String, JsonElement>) = JsonObject(mapOf(*fields)).toString()
 
         /** An id is anything up to 256 signs; none of them may become a path of its own. */
-        private fun segment(id: String): String = java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+        internal fun segment(id: String): String = java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
     }
 }

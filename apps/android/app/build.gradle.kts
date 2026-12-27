@@ -109,6 +109,7 @@ dependencies {
     testImplementation(libs.compose.test)
     testImplementation(libs.coroutines.test)
     testImplementation(libs.okhttp.tls)
+    testImplementation(libs.serialization.json)
     debugImplementation(libs.compose.test.manifest)
     androidForTests(libs.android.tests)
 }

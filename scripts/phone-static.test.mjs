@@ -143,6 +143,13 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'hub/fanout.ts',
     'hub/snapshot.ts',
     'hub/sse.ts',
+    // Knowledge (decision 238). Of these only what the last test but one names: they read, or turn one text into another.
+    'knowledge/memory/lines.ts',
+    'knowledge/memory/places.ts',
+    'knowledge/memory/versions.ts',
+    'knowledge/note-images.ts',
+    'knowledge/note.ts',
+    'knowledge/rights.ts',
     'net/address.ts',
     'redact.ts',
   ])
@@ -206,6 +213,47 @@ test('of the agents and their figures the app API takes only what reads, by its 
     'score-agents/store.ts getScoreAgent',
     'team-pause.ts teamPausedAt',
   ])
+})
+
+/** Notes are written through `context.ts` alone, whose `NotesForPhones` names each way. Who may read a note is only read. */
+test('of Knowledge the app API takes only what reads, by its name, and no way to a right or a folder', () => {
+  const home = `${ROOT}/knowledge/`
+  const taken = inside.flatMap((path) =>
+    read
+      .get(path)
+      .imports.filter(({ types, name }) => !types && name.startsWith(home))
+      .flatMap(({ name, names }) => names.map((one) => `${name.slice(home.length)} ${one}`)),
+  )
+  expect([...new Set(taken)].sort()).toEqual([
+    'memory/lines.ts factOf',
+    'memory/lines.ts factsOf',
+    'memory/lines.ts hashOfFact',
+    'memory/lines.ts withFact',
+    'memory/places.ts ABOUT',
+    'memory/places.ts MEMORY',
+    'memory/places.ts SUMMARIES',
+    'memory/places.ts foldPath',
+    'memory/places.ts folderOfAgent',
+    'memory/places.ts isMemory',
+    'memory/places.ts isUnderMemory',
+    'memory/places.ts memoryFolders',
+    'memory/places.ts readerOf',
+    'memory/versions.ts originsOf',
+    'note-images.ts allNoteImages',
+    'note-images.ts imageBytes',
+    'note-images.ts writtenImage',
+    'note.ts dateOf',
+    'note.ts noteTitle',
+    'note.ts parseNote',
+    'note.ts parseNotePath',
+    'rights.ts readAgentAccess',
+    'rights.ts readRights',
+  ])
+  const seam = readFileSync(`${HOME}api/context.ts`, 'utf8')
+  const ways = /type NotesForPhones = Pick<([^>]+)>/.exec(seam)[1]
+  expect([...ways.matchAll(/'(\w+)'/g)].map(([, name]) => name).sort()).toEqual(
+    ['bringBack', 'deleteNote', 'deletedNotes', 'forgetFact', 'history', 'linkedFrom', 'memoryInGit', 'memoryOf', 'moveNote', 'noteFile', 'readNote', 'restoreNote', 'searchNotes', 'tagNote', 'tree', 'version', 'wasBroughtBack', 'wasMoved', 'wasWritten', 'writeNote'], // prettier-ignore
+  )
 })
 
 /** Whatever Score's pages offer behind a slash has a line in the hand-written list for phones, also when only a page knows it. */

@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.score.companion.R
@@ -63,7 +64,7 @@ private val Inter = FontFamily(
 private val WholeLines = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None)
 
 private fun style(size: Double, weight: FontWeight = FontWeight.Normal, line: Double = 1.42, spacing: Double = 0.0) =
-    TextStyle(fontFamily = Inter, fontSize = size.sp, fontWeight = weight, lineHeight = (size * line).sp, letterSpacing = spacing.em, lineHeightStyle = WholeLines)
+    TextStyle(fontFamily = Inter, fontSize = size.sp, fontWeight = weight, lineHeight = (size * line).sp, letterSpacing = spacing.em, lineHeightStyle = WholeLines, textDirection = TextDirection.Content)
 
 /** The sizes of the mock-up, each named for where it stands. */
 object Type {
@@ -81,6 +82,8 @@ object Type {
     val writer = style(14.0, FontWeight.Bold)
     val tab = style(12.5)
     val input = style(16.0, line = 1.4)
+    val title = style(22.0, FontWeight.SemiBold, line = 1.3, spacing = -0.01)
+    val note = style(16.0, line = 1.55)
     val badge = style(12.0, FontWeight.Bold, line = 1.58)
     val amount = style(40.0, FontWeight.SemiBold, line = 1.1, spacing = -0.03)
     val price = style(19.0, FontWeight.Bold)

@@ -11,6 +11,7 @@ import app.score.companion.core.net.Line
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.PinnedTls
 import app.score.companion.core.net.Try
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import java.time.Instant
 import kotlin.time.TimeSource
@@ -34,6 +35,9 @@ interface Phone {
     val outbox: Outbox
     val vault: Vault
 
+    /** What was written on notes and isn't in Score yet, with a vault of its own. Sealed too. */
+    val drafts: Drafts
+
     /** Null: not linked. Throws CantRead when nobody can say it now; `identity` too. */
     fun link(): LinkRecord?
     fun keep(record: LinkRecord)
@@ -51,7 +55,7 @@ interface Phone {
     /** Whether this file is this very app, with that build number and signed by whoever signed this one. Where nobody can say it, it isn't. */
     fun looksAt(file: ByteArray, build: Int): Looked = Looked.Strange
 
-    /** The link and the keys. What waits to be sent goes by `outbox.forget()`. */
+    /** The link and the keys. What waits to be sent goes by `outbox.forget()` and `drafts.forget()`. */
     fun forget()
 }
 

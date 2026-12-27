@@ -7,6 +7,7 @@ import {
   KnowledgeSearchResponseSchema,
   KnowledgeTreeSchema,
   KnowledgeVersionSchema,
+  KnowledgeSavedSchema,
   KnowledgeWriteResponseSchema,
   type KnowledgeChanged,
   type KnowledgeNote,
@@ -16,7 +17,13 @@ import {
   type KnowledgeTagsRequest,
   KnowledgeFolderMoveResponseSchema,
 } from '@score/contract'
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  useIsMutating,
+  useMutationState,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream } from '../../data/query-client.ts'
@@ -136,8 +143,11 @@ export function conflictOf(error: unknown): { etag: string | null } | null {
   return parsed.success ? parsed.data : null
 }
 
-/** What the server says about a note in memory is said as it is: why it wasn't kept, or what to do. */
-const MEMORY_CODES = new Set(['memory_folder', 'memory_full', 'memory_away', 'bad_request'])
+/** What the server says is said as it is: why something wasn't kept or forgotten, or what to do. Trying again wouldn't help. */
+const SAID_CODES = new Set([
+  ...['memory_folder', 'memory_full', 'memory_away', 'bad_request'],
+  ...['read_only', 'not_forgotten'],
+])
 
 export function knowledgeFailure(error: unknown, action: string): string {
   if (error instanceof UnsavedDraftError)
@@ -150,7 +160,7 @@ export function knowledgeFailure(error: unknown, action: string): string {
     if (error.code === 'unsupported_type' || error.code === 'export_too_large') return error.message
     if (error.code === 'properties_unreadable' || error.code === 'inbox_in_use')
       return error.message
-    if (MEMORY_CODES.has(error.code)) return error.message
+    if (SAID_CODES.has(error.code)) return error.message
     if (error.code === 'bad_path' || error.code === 'not_a_note') return error.message
     if (error.code === 'payload_too_large')
       return 'That note is too large (8 MB at most, and 1.5 MB for each image).'
@@ -158,6 +168,14 @@ export function knowledgeFailure(error: unknown, action: string): string {
   }
   return `Couldn’t ${action}. Try again.`
 }
+
+const restoringKey = [...knowledgeKey, 'restoring']
+/** An older version of this note came back a moment ago. The page builds itself anew then, so it is kept here. */
+export const useWasRestored = (path: string) =>
+  useMutationState({
+    filters: { mutationKey: restoringKey, status: 'success' },
+    select: ({ state }) => (state.variables as { path: string }).path,
+  }).includes(path)
 
 const movingKey = [...knowledgeKey, 'moving']
 /** Notes are on their way to another folder: until that is done, the open one may be gone from its old place. */
@@ -235,8 +253,9 @@ export function useKnowledgeActions() {
       onSuccess: refresh,
     }),
     restore: useMutation({
+      mutationKey: restoringKey,
       mutationFn: async (req: { path: string; commit: string }) =>
-        KnowledgeWriteResponseSchema.parse(
+        KnowledgeSavedSchema.parse(
           await apiFetch(apiNote(req.path, '/restore'), {
             method: 'POST',
             body: JSON.stringify({ commit: req.commit }),

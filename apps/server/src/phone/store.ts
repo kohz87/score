@@ -180,6 +180,39 @@ export function keepSent(
     .run(sent.phoneId, sent.key, sent.bodyHash, sent.made, now)
 }
 
+/** Where the phone began to write under this key, when that was never said to be done; null: it didn't. */
+export function begunBefore(
+  sqlite: DatabaseSync,
+  { phoneId, key, bodyHash }: { phoneId: string; key: string; bodyHash: string },
+): { place: string; at: string } | null {
+  const row = sqlite
+    .prepare('SELECT body_hash, place, at FROM phone_begun WHERE phone_id = ? AND key = ?')
+    .get(phoneId, key)
+  if (row === undefined) return null
+  if (row['body_hash'] !== bodyHash)
+    throw new HttpError(409, 'key_used', 'This key was already used for something else.')
+  return { place: String(row['place']), at: String(row['at']) }
+}
+/** Before the file changes. A phone that was removed begins nothing. */
+export function keepBegun(
+  sqlite: DatabaseSync,
+  begun: { phoneId: string; key: string; bodyHash: string; place: string },
+  now: string,
+): void {
+  if (phoneOf(sqlite, begun.phoneId) === null)
+    throw new HttpError(401, 'not_linked', 'This phone isn’t linked.')
+  const old = new Date(Date.parse(now) - SENDS_KEPT_MS).toISOString()
+  sqlite.prepare('DELETE FROM phone_begun WHERE phone_id = ? AND at < ?').run(begun.phoneId, old)
+  sqlite
+    .prepare(
+      `INSERT INTO phone_begun (phone_id, key, body_hash, place, at) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (phone_id, key) DO UPDATE SET place = excluded.place, at = excluded.at`,
+    )
+    .run(begun.phoneId, begun.key, begun.bodyHash, begun.place, now)
+}
+export const dropBegun = (sqlite: DatabaseSync, phoneId: string, key: string) =>
+  sqlite.prepare('DELETE FROM phone_begun WHERE phone_id = ? AND key = ?').run(phoneId, key)
+
 /** What it stands for wasn't done to its end, so the same press again does it. */
 export const dropSent = (sqlite: DatabaseSync, phoneId: string, key: string) =>
   sqlite.prepare('DELETE FROM phone_sends WHERE phone_id = ? AND key = ?').run(phoneId, key)

@@ -3,14 +3,20 @@ package app.score.companion.files
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.util.Size
+import androidx.core.graphics.scale
 import app.score.companion.model.NoPicture
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 
+/** How large a picture may leave this phone: its longest side in dots, and its bytes. */
+class Fit(val side: Int, val bytes: Int)
+
 /** Large enough to read a page of text on it, and small enough for Score (8 MB) and for what the models are known to take (7.5 MB). */
-private const val LONGEST_SIDE = 3_000
-private const val LARGEST = 7_000_000 - 1
+val FOR_CHAT = Fit(3_000, 7_000_000 - 1)
+
+/** In a note it stands for good, and comes along whenever the note is opened. */
+val FOR_NOTE = Fit(1_600, 1_500_000)
 private const val ON_SCREEN = 1_600
 private const val MOST_DOTS = 200L * 1000 * 1000
 
@@ -33,15 +39,15 @@ fun pictureOf(source: ImageDecoder.Source, side: Int): Bitmap = ImageDecoder.dec
  * The picture painted anew: only its dots go into the new file. Where and when it was taken, with which phone, and whatever else a
  * camera or another app had written beside them, stays behind.
  */
-fun cleaned(source: ImageDecoder.Source): Pair<ByteArray, String> {
+fun cleaned(source: ImageDecoder.Source, fit: Fit = FOR_CHAT): Pair<ByteArray, String> {
     val picture = try {
-        pictureOf(source, LONGEST_SIDE)
+        pictureOf(source, fit.side)
     } catch (_: IOException) {
         throw NoPicture()
     } catch (_: IllegalArgumentException) {
         throw NoPicture()
     }
-    return painted(picture).also { picture.recycle() }
+    return painted(picture, fit).also { picture.recycle() }
 }
 
 /** One that came from Score, for the screen. Null: this phone can't show it. */
@@ -64,10 +70,12 @@ fun screenPicture(bytes: ByteArray): Bitmap? {
 }
 
 /** Its bytes and the end of its name. */
-fun painted(picture: Bitmap): Pair<ByteArray, String> {
+fun painted(picture: Bitmap, fit: Fit = FOR_CHAT): Pair<ByteArray, String> {
+    val size = fitting(Size(picture.width, picture.height), fit.side)
+    val fitted = if (size.width == picture.width && size.height == picture.height) picture else picture.scale(size.width, size.height)
     // Drawings and pictures of a screen stay sharp, unless they become too large that way.
-    if (picture.hasAlpha()) written(picture, Bitmap.CompressFormat.PNG, 100).let { if (it.size <= LARGEST) return it to "png" }
-    for (quality in listOf(88, 75, 50)) written(picture, Bitmap.CompressFormat.JPEG, quality).let { if (it.size <= LARGEST) return it to "jpg" }
+    if (fitted.hasAlpha()) written(fitted, Bitmap.CompressFormat.PNG, 100).let { if (it.size <= fit.bytes) return it to "png" }
+    for (quality in listOf(88, 75, 50)) written(fitted, Bitmap.CompressFormat.JPEG, quality).let { if (it.size <= fit.bytes) return it to "jpg" }
     throw NoPicture()
 }
 

@@ -22,6 +22,7 @@ interface LastCommit {
   author: KnowledgeAuthor
   /** Set for single-note saves only; moves, deletes and restores never amend. */
   notePath: string
+  writer: string
   at: number
 }
 
@@ -32,6 +33,8 @@ export interface CommitOptions {
   author: KnowledgeAuthor
   /** Allows amending Score's own last commit for this note (rapid edits within 60 s). */
   amendNote?: string
+  /** Where the author writes, when that isn't the web: a phone, say. Two of them never share a commit (`amendNote`). */
+  writer?: string | undefined
 }
 
 // Git for the vault (design 6.0 § 6.2, review item 7). Every call is `git -C <vault>` through execFile with an
@@ -57,6 +60,8 @@ export class VaultGit {
       env?: Record<string, string>
       input?: string
       timeout?: number
+      /** Each byte as one sign, so that none is lost. */
+      isBytes?: boolean
     } = {},
   ): Promise<string> {
     const identity = gitIdentity(options.author ?? 'you')
@@ -80,6 +85,7 @@ export class VaultGit {
       ],
       {
         maxBuffer: 32 * 1024 * 1024,
+        encoding: options.isBytes ? 'latin1' : 'utf8',
         timeout: options.timeout ?? 60_000,
         env: {
           ...process.env,
@@ -104,6 +110,11 @@ export class VaultGit {
   /** Only looks: for `memory/git-look.ts`. */
   look(args: string[], options: { input?: string; timeout?: number } = {}): Promise<string> {
     return this.git(args, options)
+  }
+
+  /** The file as this commit has it, byte for byte. */
+  async bytes(commit: string, path: string): Promise<Buffer> {
+    return Buffer.from(await this.git(['show', `${commit}:${path}`], { isBytes: true }), 'latin1')
   }
 
   /** Which of these Git tracks. */
@@ -267,7 +278,7 @@ export class VaultGit {
   /** Commits (or amends) the given paths. Resolves to the commit hash, or null when nothing changed or git failed. */
   async commit(options: CommitOptions): Promise<string | null> {
     if (!this.available) return null
-    const { paths, message, author, amendNote } = options
+    const { paths, message, author, amendNote, writer = '' } = options
     await this.stage(paths)
     const staged = await this.git(['diff', '--cached', '--name-only', '--', ...paths])
     if (staged.trim() === '') return null
@@ -278,6 +289,8 @@ export class VaultGit {
       this.last.sha === head &&
       this.last.notePath === amendNote &&
       sameAuthor(this.last.author, author) &&
+      // The person may write in two places at once, and then the text of one is all that says what the other replaced.
+      this.last.writer === writer &&
       this.now() - this.last.at < AMEND_WINDOW_MS &&
       // Once a remote has it, made anew it would be a second history there.
       (
@@ -300,7 +313,9 @@ export class VaultGit {
     )
     const sha = (await this.git(['rev-parse', 'HEAD'])).trim()
     this.last =
-      amendNote === undefined ? undefined : { sha, author, notePath: amendNote, at: this.now() }
+      amendNote === undefined
+        ? undefined
+        : { sha, author, writer, notePath: amendNote, at: this.now() }
     return sha
   }
 
@@ -340,16 +355,19 @@ export class VaultGit {
     return items
   }
 
-  /** The raw file at `commit`, only when that commit is in the note's own history. */
-  async version(notePath: string, commit: string): Promise<string | null> {
+  /** The file at `commit` and its place then, only when that commit is in the note's own history. */
+  async version(
+    notePath: string,
+    commit: string,
+  ): Promise<{ commit: string; path: string; bytes: Buffer } | null> {
     const items = await this.history(notePath)
     const match = items.find((item) => item.commit === commit || item.commit.startsWith(commit))
     if (!match) return null
-    try {
-      return await this.git(['show', `${match.commit}:${match.path}`])
-    } catch {
-      return null
-    }
+    const { commit: whole, path } = match
+    return this.bytes(whole, path).then(
+      (bytes) => ({ commit: whole, path, bytes }),
+      () => null,
+    )
   }
 
   /** Paths git tracks (HEAD's index), or null when git is off or cannot say. One call per rebuild. */

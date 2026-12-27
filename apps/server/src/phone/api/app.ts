@@ -10,6 +10,9 @@ import { stillAllowed, type AppApiDeps, type Part } from './context.ts'
 import { agentRoutes } from './agents.ts'
 import { deviceRoutes } from './device.ts'
 import { fileRoutes } from './files.ts'
+import { memoryRoutes } from './memory.ts'
+import { noteWriteRoutes } from './notes-write.ts'
+import { noteRoutes } from './notes.ts'
 import { reportRoutes } from './reports.ts'
 import { doorRoutes } from './routes.ts'
 import { screenStopRoute } from './screens-stop.ts'
@@ -45,6 +48,9 @@ const PARTS: readonly Part[] = [
     screenRoutes,
     screenStopRoute,
     agentRoutes,
+    noteRoutes,
+    noteWriteRoutes,
+    memoryRoutes,
     fileRoutes,
     streamRoute,
   ],

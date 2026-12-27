@@ -355,6 +355,7 @@ export function Pane({
         <div className="kn-notices">
           <NoteNotices
             note={note}
+            agentAccess={agentAccess}
             status={status}
             historyStatus={historyStatus}
             saveError={saveError}

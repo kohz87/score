@@ -263,6 +263,10 @@ test('what a phone changed stands there with its name, also when it is gone', as
       { ...act, act: 'resume' },
       { ...act, act: 'pause' },
       { ...act, act: 'pause_all', agent: null },
+      { ...act, act: 'note_save', agent: null, detail: 'Work/Offer.md' },
+      { ...act, act: 'note_delete', agent: null, detail: 'Old.md' },
+      { ...act, act: 'fact_correct' },
+      { ...act, act: 'fact_forget' },
     ],
   })
   await screen.findByText('What phones changed')
@@ -272,6 +276,10 @@ test('what a phone changed stands there with its name, also when it is gone', as
     'Builder may work again',
     'Builder was paused',
     'Everyone was paused',
+    'The note Work/Offer.md was changed',
+    'The note Old.md was deleted',
+    'What Builder remembers was corrected',
+    'Something Builder remembered was forgotten',
   ]
   for (const line of lines) expect(text()).toContain(line)
   expect(text()).toContain('from Old phone')

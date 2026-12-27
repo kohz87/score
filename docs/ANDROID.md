@@ -225,9 +225,36 @@ One question at a time for all of them, over a fourth connection (`Doors.screens
 **Stop** is for the work that stood there when the button was pressed; another one that began while the sheet was open isn't ended. It carries a key, so pressed again after a lost answer it is one Stop. While the work goes on it says "Stopping…", and after 10 seconds "Stop again": the same key, and Score asks the engine once more. That a work has finished is said only when Score said so; while somebody has control, or without an answer, the sheet says that instead.
 Over the list stands "Live now" only when all in it can be watched, else "In use", as under You.
 
-## Seams for the next parts
+## Knowledge (decision 238; `core/note/`, `model/Notes.kt`, `model/NoteSaving.kt`, `ui/note/`)
 
-- Knowledge gets a line on "You"; until then nothing of it is shown, nor "What it remembers" on an agent's page.
+A line on You leads to the folders, a search box and the tags; a note, "Quick note", "Older versions", "Recently deleted" and what an agent remembers (also from the agent's page) are pages under it. Back from a note leads to the list. The list stays in memory and is read again when the stream says `note`, at most every few seconds.
+
+**The text is the only truth.** A note is its Markdown as Score sent it; a picture in it is one sign, U+FFFC. `piecesOf` tiles it: properties, tables, code, HTML, pictures, and between them stretches of up to some 3,000 signs. Each piece is a line of the list; a stretch is one ordinary Android field (`StretchField.kt`), a cell of a table too. So the keyboard, autocorrect and TalkBack work as anywhere. A field only *hides* its marks (`marksOf`), except those the caret stands at. What a field says becomes the smallest change of the text (`Shown.changeTo`): the line ends, odd spaces and all that wasn't touched stay byte for byte, and a table that isn't regular is shown as it is written. Nothing is ever written from a parsed form.
+**A letter goes to the place its caret was in when it was typed.** That place is a number in the text, and every change from elsewhere moves it (`Change.moved`); `Laid` says which piece and which field it is in then. A piece that is written in keeps its field, and stays a grid, a field or code until it is left. **Nothing is cut anew under a finger or a word:** leaving a field only marks the note, and the cut comes when nothing is pressed and no word is composed; the field written in keeps its identity through it, and earlier cuts stay where they were. When lines come in above, the field is fetched back into the list and the page stays where one reads. Long code (over some 3,000 signs) is several fields, and a table one item of the list for each row, so only what is seen is drawn.
+Between keyboard and field stands `Keys.kt`: Backspace over the edge of a field or behind a drawn mark, line ends for keyboards that read the text, and pictures.
+
+**Saving, so that no letter is lost.** 300 ms after a letter it lies sealed on the phone (`Drafts`), a second after the last one it is on its way, and at least every ten seconds. One save at a time for each note.
+
+| What happens | What the phone does |
+|---|---|
+| no answer to a save | reads the note; when the words are in it, all is well and nobody is asked |
+| somebody else changed it (409 `changed`) | joins by lines (`joined`) and saves against the new text; the page says that both are in it |
+| both changed the same place | a sheet, once: "Keep both", "Use mine", "Use theirs"; put away, a line on the page leads back to it. Until then both are kept. When Score couldn't keep the other text in Older versions (`history`) the page says so |
+| the note is gone | what was written can become a new note |
+| a text becomes a note of its own by one of these two ways | the draft keeps which note it came from (`from`) and Score is told, so the copy of a hidden note is hidden too |
+| no network, or Knowledge is off | the words wait, also through the end of the app; Knowledge and Unlink say how many notes do |
+| a yes with `nowHidden` (a new note, another folder or name, an older version, one brought back) | said once, in one sentence with the rest: agents can't read this note now, and it is opened to them on the web. Missing: false |
+| Score refuses the words | its sentence, and "Save as a new note" |
+
+While a word is composed nothing that came from Score moves under the keyboard: it is taken in when the word is done, or has rested for three seconds; nor does it under a finger. Who writes without a pause gets it within ten seconds. A name is changed only when its field is left with other words in it; a title is cut to Score's 300 signs. "Saved in Inbox" is said when Score has the note, before that "Kept on this phone". Unlinking first sends the memories to be forgotten, for at most four seconds, and says when one may still be remembered; then it ends all that is under way (`Jobs.kt`), also a picture that is being painted, and tells Score. New notes, moving, deleting and bringing back carry a key and count once.
+
+**Pictures** come from the photo button (Android's picker, or the camera), from the clipboard, from the keyboard, and by "Share to Score" as a new note. Each is painted anew, at most 1,600 dots and 1.5 MB, so its place and its name are gone; then it lies sealed beside the draft, is shown at once, and goes to Score before the text that has it. One that Score refuses twice is left out with a sentence, and the words go. Pictures of a note are asked for when they are seen, and are in memory only.
+
+**What an agent remembers** can be corrected or forgotten line by line. Forgetting is final in Score, so the phone waits eight seconds with it while "Undo" stands there, for each line by itself; leaving the page sends it. An app that ends in between does it at its next start and says so. The same words twice in one note go only together, for Score forgets words: when one of them is undone both stay, and the page says why. So a forget is written down only when all of them were pressed, with how many there were; at the next start the memory is read first, and when the words stand there more often than that nothing is forgotten, and the app says so. Score may answer 409 `not_forgotten`: then the line stays, says so, and has "Try again" with a new key.
+
+**Not here:** words on the same line as a picture (the page says so), renaming folders, files other than notes, properties, who may read a note, clearing the bin. Notes over 256,000 signs, and those that aren't clean text, are only read.
+
+## Seams for the next parts
 
 - What a newer Score offers that this app doesn't know (a move that asks something new, a Start card with a new field) is not shown as a button; the page says that it is for the web.
 
@@ -244,9 +271,13 @@ While everyone is paused, an agent's page has a way to Resume all in the place o
 
 Screens: "34 earlier" folds the steps above the last six, else the newest would lie below the edge. The sheet of Stop names the work. "Open the task" where a work has no chat. A tablet that stays upright has the buttons of the whole screen under the picture.
 
+Knowledge: folders by their names, with Memory last. In the bar over the keyboard Photo stands behind Checkbox, not at the end: there it was out of sight. Both bars begin with Undo, and the space between the signs is such that the edge cuts one of them in half, so it is seen that the bar slides. Turned, with large letters, the bar under a note has its signs without words. A picture that was pressed has "Keep it" and "Remove". When somebody else wrote meanwhile the page says so without a name, for the API has none. "New note" in "Share to Score" when only words and pictures came. "Older versions" shows a version as it is written, marks and all.
+
 ## Tests, and what they can't show
 
-`:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
+For notes: `NoteTest`, `JoinTest`, `SavingTest` and `OddNotesTest` in `core` (random texts, writers and lost answers; the odd notes are those of the server's tests), `NoteWritingTest` (a made-up keyboard over the field's own connection), `NotesTest` (the model, with ends of the app) and `NotePressingTest`; `LaidTest` and `OpenNoteTest` for the place of the caret, `NoteCaretTest`, `NoteRepairsTest`, `NoteKeepingTest` and `NoteForgetTest` for what reviews found, `NotePressTest` for the keyboard staying where one pressed (any order of writing, pressing and leaving; `score.rounds` sets how many), `NoteBarsTest` for the bars at each width, `NoteLongTest` for long tables and code (it prints what a letter takes). How long one letter takes was measured on an emulator only; `Measure.kt` in the tests has the means for a phone.
+
+`:core:test` and `:app:testDebugUnitTest` run on the JVM; `:core:contractTest` starts Score's real door (`apps/android/door/open-door.session.mjs`) under the server's own test guards. `NotesWithScoreTest` there asks each route of notes and memory; it is skipped as long as `packages/contract/src/phone-notes.ts` isn't in the repository. The screens are drawn by Robolectric with Android's own graphics, in both looks and two sizes of
 letters. `BreakingTest` sends 60 messages through a wire that breaks at any byte while the app "ends" now and then, and finds each once, in order, with its files. `SendingTest` does the same with a store that fails at any reading or writing. **Only a real phone shows:** the Keystore and its secure chip (above all whether Android's TLS signs with such a key), the finger, the camera, the picture in the recent apps, windows laid over the app, the pickers, the recogniser, the keyboard, the release build at work, sharing from other apps and Android's list of apps to share with, Android's installer, the battery, and all of being told: Doze, a restart, makers' battery savers.
 
 **On an emulated Android.** The JVM lets a program do what Android ends it for, so before an app goes to a person it is linked and used once on Android itself: the emulator with `system-images;android-34;aosp_atd;x86_64` against `open-door.session.mjs`, without a camera (a build for that one try takes the code from its starting intent; it is never committed). That found NEW A6-1: ending a TLS connection writes to the network, and on the thread of the screen Android ends the app for it. `Line` ends its connections on a thread of its own, and `ScreenThreadTest` holds that. That image has no screen lock, so approving isn't tried there.

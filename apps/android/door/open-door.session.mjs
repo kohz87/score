@@ -3,7 +3,8 @@
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
 // given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones), `mute <on|off>` (every connection but the agent's own takes the question for its models and says nothing), `works` (an agent
-// opens a page on its made-up screen, reads it and waits), `over` (whether that work has ended). It ends with the connection.
+// opens a page on its made-up screen, reads it and waits), `over` (whether that work has ended), `note <json>` (somebody writes `body` into the note at `path`), `written <path>` (a note as the web has it), `closed <path>` (no agent may read it),
+// `fact <words>` (the agent remembers it). It ends with the connection.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
@@ -28,6 +29,8 @@ test('a door for the app', async () => {
   let link = null
   let screenRun = null
   const { listModels } = FakeProvider.prototype
+  const noteAt = (path) =>
+    `/api/knowledge/notes/${path.split('/').map(encodeURIComponent).join('/')}`
   const commands = {
     code: async () => (link = await beginLink(score)),
     asks: async () => ({ asks: (await devicesOf(score)).link?.asks ?? null }),
@@ -128,6 +131,18 @@ test('a door for the app', async () => {
       screenRun = await atWork(score, await screened(score))
       return { id: 'writer', run: screenRun }
     },
+    async note(json) {
+      const { path, body } = JSON.parse(json)
+      const now = await score.request('GET', noteAt(path))
+      const etag = now.statusCode === 200 ? now.json().etag : null
+      return score.api('PUT', noteAt(path), { body, etag })
+    },
+    async written(path) {
+      const now = await score.request('GET', noteAt(path))
+      return now.statusCode === 200 ? { body: now.json().body, access: now.json().access } : null
+    },
+    closed: (path) => score.api('PUT', '/api/knowledge/access', { path, access: 'none' }),
+    fact: (text) => score.api('POST', '/api/agents/helper/memory-folder/facts', { text }),
     over: async () => ({ over: statusOf(score, screenRun) === 'cancelled' }),
     calm: async () => {
       const runs = rowsOf(

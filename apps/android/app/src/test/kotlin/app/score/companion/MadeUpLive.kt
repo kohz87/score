@@ -20,6 +20,7 @@ import app.score.companion.core.net.Failure
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Road
 import app.score.companion.core.net.Why
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.core.told.Ledger
 import app.score.companion.core.told.Step
@@ -82,6 +83,7 @@ abstract class MadeUpLive {
         override val time = clock.scheduler.timeSource
         override val vault = Vault(File(folder, "files"))
         override val outbox = Outbox(SealedFile(File(folder, "outbox"), sealer, 1_000_000), vault, { clock.scheduler.currentTime }, clock)
+        override val drafts = Drafts(SealedFile(File(folder, "notes"), sealer, 9_000_000), Vault(File(folder, "note-files")), clock)
         override fun link() = if (sealer.works || readsLink) record else throw CantRead()
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity(): PhoneIdentity = HeldCertificate.Builder().ecdsa256().build().let { PhoneIdentity(it.certificate, it.keyPair.private) }

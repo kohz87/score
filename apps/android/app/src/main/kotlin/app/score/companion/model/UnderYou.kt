@@ -8,16 +8,18 @@ import app.score.companion.core.net.Told
 
 // The pages under You (decision 235), and what each of them reads of Score.
 
-/** `THIS_PHONE`, `SCREENS`, `REPORTS` and `AGENTS` stand one level under You, the others under Agents. */
-enum class PageKind { THIS_PHONE, SCREENS, REPORTS, AGENTS, AGENT, MODEL }
+/** `KNOWLEDGE`, `THIS_PHONE`, `SCREENS`, `REPORTS` and `AGENTS` stand one level under You, the others under Agents or under Knowledge. */
+enum class PageKind { THIS_PHONE, SCREENS, REPORTS, AGENTS, AGENT, MODEL, KNOWLEDGE, NOTE, QUICK_NOTE, MEMORY, VERSIONS, DELETED }
 
-/** `about`: the range of Reports, or the agent. */
+/** `about`: the range of Reports, the agent, or the note: its path, or on a new one what the phone calls it. */
 data class Page(val kind: PageKind, val about: String = "") {
     /** Where Back leads; null: to You. */
     val above: Page? get() = when (kind) {
-        PageKind.THIS_PHONE, PageKind.SCREENS, PageKind.REPORTS, PageKind.AGENTS -> null
+        PageKind.THIS_PHONE, PageKind.SCREENS, PageKind.REPORTS, PageKind.AGENTS, PageKind.KNOWLEDGE -> null
         PageKind.AGENT -> Page(PageKind.AGENTS)
         PageKind.MODEL -> Page(PageKind.AGENT, about)
+        PageKind.NOTE, PageKind.QUICK_NOTE, PageKind.MEMORY, PageKind.DELETED -> Page(PageKind.KNOWLEDGE)
+        PageKind.VERSIONS -> Page(PageKind.NOTE, about)
     }
 
     companion object {
@@ -38,6 +40,8 @@ sealed interface Look {
 val Shown.looks: Set<Look> get() = if (at != At.YOU || chat != null || task != null || screen != null) emptySet() else when (page?.kind) {
     null -> setOf(Look.Agents, Look.Screens, Look.Reports(Page.WEEK))
     PageKind.THIS_PHONE -> emptySet()
+    // `Notes` reads these.
+    PageKind.KNOWLEDGE, PageKind.NOTE, PageKind.QUICK_NOTE, PageKind.MEMORY, PageKind.VERSIONS, PageKind.DELETED -> emptySet()
     PageKind.SCREENS -> setOf(Look.Screens)
     PageKind.REPORTS -> setOf(Look.Reports(page.about))
     PageKind.AGENTS, PageKind.AGENT -> setOf(Look.Agents)

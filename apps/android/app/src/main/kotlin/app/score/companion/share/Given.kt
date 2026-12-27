@@ -4,9 +4,11 @@ import android.content.ContentResolver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import app.score.companion.files.FOR_NOTE
 import app.score.companion.files.file
 import app.score.companion.files.firstOf
 import app.score.companion.files.nameOf
+import app.score.companion.files.photo
 import app.score.companion.model.Content
 import app.score.companion.model.Handed
 import app.score.companion.model.MOST_FILES
@@ -14,6 +16,7 @@ import app.score.companion.model.NotTaken
 import app.score.companion.model.Picked
 import java.io.BufferedInputStream
 import java.io.IOException
+import java.lang.ref.Reference
 
 // What another app hands over is data of a stranger: every part of it may be missing, wrong, far too much, or made to look like something else.
 
@@ -49,6 +52,13 @@ internal fun Context.isOfOthers(uri: Uri): Boolean {
     // Android itself takes what stands before the last @ as the number of a user.
     val authority = uri.authority?.substringAfterLast('@')?.ifEmpty { null } ?: return false
     return !authority.startsWith(packageName, ignoreCase = true) && packageManager.resolveContentProvider(authority, 0)?.packageName != packageName
+}
+
+/** From the keyboard or the clipboard, for a note. Android lets this app read it as long as `held` lives. */
+fun Context.pasted(uri: Uri, held: Any): Picked {
+    if (!isOfOthers(uri)) return Picked("Photo") { throw IOException("Not of another app") }
+    val picked = contentResolver.photo(uri, 1, FOR_NOTE)
+    return Picked(picked.name) { try { picked.open() } finally { Reference.reachabilityFence(held) } }
 }
 
 /** A picture is painted anew; of the rest only what Score takes, by its first bytes and its name. Nothing is opened. */

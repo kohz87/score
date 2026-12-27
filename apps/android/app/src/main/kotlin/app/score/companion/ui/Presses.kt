@@ -1,6 +1,7 @@
 package app.score.companion.ui
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.api.AgentModels
@@ -20,15 +21,17 @@ import app.score.companion.core.task.When
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Draft
 import app.score.companion.model.FileAt
+import app.score.companion.model.Notes
 import app.score.companion.model.Paper
 import app.score.companion.model.ShareBox
 import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
 import app.score.companion.model.Watched
+import app.score.companion.model.WrittenNote
 
 /** What a press on the screen can do. The screens know the model by this alone. */
-interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPresses, ScreenPresses {
+interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPresses, ScreenPresses, NotePresses {
     fun scanned(text: String): Boolean
     fun cancelLinking()
     fun unlock()
@@ -128,6 +131,9 @@ interface SharePresses {
 
     /** `then`: once it stands on the page "New task". */
     fun shareToTask(share: Share, then: () -> Unit)
+
+    /** A note of its own, in the Inbox. `then`: with its name, once it is kept as one. */
+    fun shareToNote(share: Share, then: (String) -> Unit)
     fun dropShare(share: Share)
     fun closeShare()
 }
@@ -152,6 +158,19 @@ interface ScreenPresses {
 
     /** Ends this one work. */
     fun stopScreen(agentId: String, run: String)
+}
+
+/** Under You › Knowledge, and "What it remembers" of an agent. */
+interface NotePresses {
+    /** What stands on those pages, and what is written on them. */
+    val notes: Notes
+
+    /** Android's own picker, for pictures inside this note. */
+    fun notePhotos(one: WrittenNote)
+    fun noteTook(one: WrittenNote, picture: Bitmap)
+
+    /** One that came by the keyboard or the clipboard. `held`: as long as that lives, Android lets this app read the address. */
+    fun notePicture(one: WrittenNote, uri: Uri, held: Any)
 }
 
 /** A newer app: from Score, then to where the person says. */

@@ -6,6 +6,7 @@ import { parseNote } from '../note.ts'
 // The lines of a memory note: what a fact is, whatever mark stands in front of it.
 
 const LINE_END = /\r\n|[\n\r\v\f\u0085\u2028\u2029]/
+const ALL_LINE_ENDS = new RegExp(LINE_END.source, 'g')
 const MARK = /^(?:[-*+]|\d+[.)]) (?:\[[ xX]\] )?/
 
 export const linesOf = (text: string): string[] => text.split(LINE_END)
@@ -21,13 +22,37 @@ export const factsOf = (raw: string): string[] =>
 export const hashOfFact = (fact: string): string =>
   createHash('sha256').update(fact).digest('hex').slice(0, 32)
 
+/** The very lines that `linesOf` gives, each with its end: what is listed as a fact is found again. */
+function withEnds(text: string): { line: string; end: string }[] {
+  const ends = [...(text.match(ALL_LINE_ENDS) ?? []), '']
+  return linesOf(text).map((line, n) => ({ line, end: ends[n]! }))
+}
+
+const says = (line: string, hash: string): boolean => {
+  const fact = factOf(line)
+  return fact !== '' && hashOfFact(fact) === hash
+}
+
+export const saysFact = (raw: string, hash: string): boolean =>
+  factsOf(raw).some((fact) => hashOfFact(fact) === hash)
+
 /** The note without each line that says this. Everything else keeps every character. */
 export function withoutFact(raw: string, hash: string): string {
   const { prefix, body } = parseNote(raw)
-  const kept = body
-    .split(/(?<=\n)/)
-    .filter((line) => factOf(line) === '' || hashOfFact(factOf(line)) !== hash)
-  return prefix + kept.join('')
+  const kept = withEnds(body).flatMap(({ line, end }) => (says(line, hash) ? [] : [line + end]))
+  const next = prefix + kept.join('')
+  // Lines that stood below it would become properties: an empty line stays above them.
+  return parseNote(next).prefix === prefix ? next : `${prefix}\n${kept.join('')}`
+}
+
+/** The note with other words in each line that says this; the mark in front and all other lines keep every character. */
+export function withFact(raw: string, hash: string, words: string): string {
+  const { prefix, body } = parseNote(raw)
+  const lines = withEnds(body).map(({ line, end }) => {
+    if (!says(line, hash)) return line + end
+    return /^\s*(?:(?:[-*+]|\d+[.)]) (?:\[[ xX]\] )?)?/.exec(line)![0] + words + end
+  })
+  return prefix + lines.join('')
 }
 
 /** Also as a model would get it: a key can be broken up by characters that are left out there. */

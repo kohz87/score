@@ -173,7 +173,12 @@ describe('document routes', () => {
       to: 'm/b.png',
       updateLinks: true,
     })
-    expect(moved.json()).toEqual({ path: 'm/b.png', updatedNotes: 0, skipped: [] })
+    expect(moved.json()).toEqual({
+      path: 'm/b.png',
+      updatedNotes: 0,
+      skipped: [],
+      nowHidden: false,
+    })
     const unpaired = await app.inject({
       method: 'DELETE',
       url: `/api/knowledge/documents/${enc('m/b.png')}`,
