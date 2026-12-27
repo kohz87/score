@@ -90,9 +90,11 @@ export const folderMethods = {
     updatedNotes: number
     skipped: MoveSkipped[]
     leftBehind: LeftBehind[]
+    /** One of them at least: agents could read it, and can't now. */
+    nowHidden: boolean
   }> {
     const moved: { from: string; to: string }[] = []
-    let updatedNotes = 0
+    let [updatedNotes, nowHidden] = [0, false]
     const skipped: MoveSkipped[] = []
     const leftBehind = unmanaged.map(leftAlone)
     for (const { from, to: target } of items) {
@@ -107,7 +109,8 @@ export const folderMethods = {
           const result = await this.moveNote(from, to, updateLinks, author)
           updatedNotes += result.updatedNotes
           skipped.push(...result.skipped)
-        } else await this.docs.move(from, to, author)
+          nowHidden ||= result.nowHidden
+        } else nowHidden = (await this.docs.move(from, to, author)).nowHidden || nowHidden
         moved.push({ from, to })
       } catch (error) {
         leftBehind.push({
@@ -116,7 +119,7 @@ export const folderMethods = {
         })
       }
     }
-    return { moved, updatedNotes, skipped, leftBehind }
+    return { moved, updatedNotes, skipped, leftBehind, nowHidden }
   },
 
   /**
@@ -134,6 +137,8 @@ export const folderMethods = {
     updatedNotes: number
     skipped: MoveSkipped[]
     leftBehind: LeftBehind[]
+    /** One of them at least: agents could read it, and can't now. */
+    nowHidden: boolean
   }> {
     const fromSegments = parseVaultPath(fromInput)
     const toSegments = parseVaultPath(toInput)
@@ -187,6 +192,8 @@ export const folderMethods = {
     updatedNotes: number
     skipped: MoveSkipped[]
     leftBehind: LeftBehind[]
+    /** One of them at least: agents could read it, and can't now. */
+    nowHidden: boolean
   }> {
     const segments = parseVaultPath(input)
     if (segments.some((segment) => segment.startsWith('.')))

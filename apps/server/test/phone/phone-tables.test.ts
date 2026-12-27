@@ -108,6 +108,35 @@ test('migration 0162 on a full database: every line and step stays, a step knows
   )
 }, 60_000)
 
+test('migration 0163 keeps every line of what phones did, and lets in what they do to notes, never what was forgotten', () => {
+  dir = mkdtempSync(join(tmpdir(), 'score-phones-'))
+  db = openDatabase(join(dir, 'score.db'))
+  migrate(db, chainTo('phone_notes', 'before'))
+  const { sqlite } = db
+  const by = { at, phone_id: id, phone_name: 'My phone' }
+  const agent = { agent_id: 'builder', agent_name: 'Builder' }
+  const nobody = { agent_id: null, agent_name: null }
+  const note = { ...by, ...nobody, act: 'note_move', detail: 'Plan.md' }
+  insertRow(sqlite, 'phone_acts', { n: 7, ...by, ...agent, act: 'stop', detail: null })
+  insertRow(sqlite, 'phone_acts', { n: 9, ...by, ...nobody, act: 'pause_all', detail: null })
+  const all = () => sqlite.prepare('SELECT * FROM phone_acts ORDER BY n').all()
+  const before = all()
+  expect(() => insertRow(sqlite, 'phone_acts', note)).toThrow(/CHECK/)
+  migrate(db, chainTo('phone_notes', 'with'))
+  expect(all()).toEqual(before)
+  insertRow(sqlite, 'phone_acts', note)
+  insertRow(sqlite, 'phone_acts', { ...by, ...agent, act: 'fact_forget', detail: null })
+  for (const wrong of [
+    { ...note, detail: null },
+    { ...note, ...agent },
+    { ...note, act: 'note_share' },
+    { ...by, ...agent, act: 'fact_forget', detail: 'What it said' },
+    { ...by, ...nobody, act: 'fact_correct', detail: null },
+  ])
+    expect(() => insertRow(sqlite, 'phone_acts', wrong)).toThrow(/CHECK/)
+  expect(() => sqlite.exec("UPDATE phone_acts SET detail = 'other'")).toThrow(/stays as it was/)
+})
+
 test('migration 0162 keeps every line of what phones did, and lets in a Stop with or without a name', () => {
   dir = mkdtempSync(join(tmpdir(), 'score-phones-'))
   db = openDatabase(join(dir, 'score.db'))

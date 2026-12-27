@@ -149,6 +149,8 @@ export const KnowledgeUnzipResultSchema = z.object({
 export const KnowledgeFolderRequestSchema = z.object({ path: z.string().min(1).max(1024) })
 /** A file a folder move or delete left where it was, with a short plain reason (3.14.5). */
 const LeftBehindSchema = z.object({ path: z.string(), reason: z.string() })
+/** Agents could read this text before (of a folder: one of its files) and can't now. The person opens it again with `PUT /api/knowledge/access`. */
+const nowHidden = z.boolean().default(false)
 /** 3.14.5: rename or move a folder with everything in it. */
 export const KnowledgeFolderMoveRequestSchema = z.object({
   from: z.string().min(1).max(1024),
@@ -162,6 +164,7 @@ export const KnowledgeFolderMoveResponseSchema = z.object({
   updatedNotes: z.number().int().nonnegative(),
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })).default([]),
   leftBehind: z.array(LeftBehindSchema).default([]),
+  nowHidden,
 })
 export type KnowledgeFolderMoveResponse = z.infer<typeof KnowledgeFolderMoveResponseSchema>
 /** 3.14.5: `DELETE /api/knowledge/folders/*?contents=1`. */
@@ -180,6 +183,7 @@ export const KnowledgeFolderToInboxResponseSchema = z.object({
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })).default([]),
   /** What could not move; it stays where it is, and so does its folder. */
   leftBehind: z.array(LeftBehindSchema).default([]),
+  nowHidden,
 })
 export type KnowledgeFolderToInboxResponse = z.infer<typeof KnowledgeFolderToInboxResponseSchema>
 export const KnowledgeFromMediaRequestSchema = z.object({
@@ -251,6 +255,8 @@ export const KnowledgeWriteResponseSchema = z.object({
   /** The one status of the save; `versioned` and `historyUpdated` follow from it. */
   history: KnowledgeHistoryStatusSchema.default('committed'),
 })
+/** The same for a person: of a save (a new note at a hidden place), and of an older version that came back. */
+export const KnowledgeSavedSchema = KnowledgeWriteResponseSchema.extend({ nowHidden })
 export const KnowledgeTagsResponseSchema = KnowledgeWriteResponseSchema.extend({
   tags: z.array(z.string()),
 })
@@ -266,6 +272,7 @@ export const KnowledgeMoveResponseSchema = z.object({
   updatedNotes: z.number().int().nonnegative(),
   /** Notes whose links to the moved note were left as they are, with a short plain reason each. */
   skipped: z.array(z.object({ path: z.string(), reason: z.string() })).default([]),
+  nowHidden,
 })
 export const KnowledgeSearchHitSchema = z.object({
   path: z.string(),

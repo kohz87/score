@@ -29,6 +29,8 @@ test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothi
     // Not on a folder of Code: the vault, Score's own checkout, and today's `gitStatus`.
     ...[
       'domain/about.ts',
+      // The same repository as `knowledge/git.ts`: whether it has a note, before the app deletes it (decision 238).
+      'knowledge/git-deleted.ts',
       'knowledge/git.ts',
       // The same repository of Score's own: it looks whether an older copy is there.
       'knowledge/memory/git-look.ts',

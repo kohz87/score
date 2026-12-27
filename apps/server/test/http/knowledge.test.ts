@@ -155,6 +155,7 @@ describe('writes', () => {
     expect(created.json()).toEqual({
       etag: expect.any(String),
       path: 'New ideas/Idea one.md',
+      nowHidden: false,
       versioned: true,
       historyUpdated: true,
       history: 'committed',
@@ -227,7 +228,12 @@ describe('writes', () => {
       to: 'Reference/Terms.md',
       updateLinks: true,
     })
-    expect(moved.json()).toEqual({ path: 'Reference/Terms.md', updatedNotes: 3, skipped: [] })
+    expect(moved.json()).toEqual({
+      path: 'Reference/Terms.md',
+      updatedNotes: 3,
+      skipped: [],
+      nowHidden: false,
+    })
     const roadmap = (await call('GET', `${N}${enc('Projects/Roadmap.md')}`)).json()
     expect(roadmap.body).toContain('[[Terms#Handoff|glossary]]')
     expect(roadmap.links).toContainEqual({ target: 'Terms#Handoff', path: 'Reference/Terms.md' })
@@ -278,6 +284,7 @@ describe('writes', () => {
     expect(restored.json()).toEqual({
       etag: expect.any(String),
       path: 'h.md',
+      nowHidden: false,
       versioned: true,
       historyUpdated: true,
       history: 'committed',

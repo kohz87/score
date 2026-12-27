@@ -1,6 +1,6 @@
 # The API of the Score app (`/app/v1`)
 
-For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`, `phone-tasks.ts`, `phone-task-acts.ts` and `phone-shared.ts`; their names stand below.
+For whoever builds the app. The shapes are zod schemas in `packages/contract/src/phone-app.ts`, `phone-tasks.ts`, `phone-task-acts.ts`, `phone-shared.ts` and `phone-notes.ts`; their names stand below.
 `apps/server/test/phone/made-up-phone.ts` is a small phone in Node that does all of this over real TLS, and
 `apps/server/test/fixtures/phone/proofs.json` and `start.json` have worked examples of every byte string, without the private key: a signature is another one each time, so make your own to test yours. Decision 232.
 
@@ -36,10 +36,14 @@ Every request carries `x-score-app: <build number>`. Every answer is JSON, but f
 | 403 `only_in_score`, `not_signed` | an approval or a command that can't be given here; the signature is wrong |
 | 404 `not_found` | it isn't there (any more) |
 | 409 `changed`, `conflict`, `key_used`, `only_in_score` | read again, then ask the person again |
+| 409 `read_only`, `no_version`, `exists` | a note that can't be changed, deleted or named so from here |
+| 409 `not_forgotten` | the words are still there, for somebody wrote them again just then: read the memory again and ask the person |
+| 422 `not_possible` | this change of a note is made on the web |
 | 409 `too_late` | a new task that waited too long: nothing was made. Ask the person when it should start |
 | 413 `payload_too_large`, 415 | the file or the text is too large, or not a kind Score takes |
 | 426 `app_too_old` | show the message; every route but `/hello` and `/update` answers this |
-| 429 `busy` | three files are on their way, or another phone gets the app; try again in a moment |
+| 429 `busy` | three files are on their way, another phone gets the app, or too many saves; try again in a moment |
+| 503 `knowledge_off` | Knowledge isn't on in this Score |
 | 500 `internal`, 503 `closing` | try again later |
 
 ## Linking
@@ -108,6 +112,23 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /settings/agents/:agentId/resume` | `{ seen, signature }` | the same |
 | `GET /settings/agents/:agentId/models` | | `AppAgentModelsSchema`: the models that can be chosen for one of Score's own agents; 409 `unsupported` for a coding agent |
 | `POST /settings/agents/:agentId/model` | `AppModelRequestSchema` `{ from, seen, to, signature }` | `AppAgentsActedSchema` |
+| `GET /notes` | | `AppNotesSchema`: folders, notes (the one that changed last first, 3,000 at most, then `more`), tags, how much each agent remembers, and the other files, which open on the web |
+| `GET /notes/search` | `q`: words, and tags as `#tag` | `AppNoteSearchSchema`: 50 at most, each with the line it was found in, in pieces, and `count` of all |
+| `GET /notes/one` | `path` | `AppNoteSchema` |
+| `GET /notes/picture` | `path`, `etag`, `n` | the bytes of picture `n` of that very text; 409 `changed` |
+| `POST /notes/save` | `AppNoteSaveRequestSchema` `{ path, etag, changes: [{ from, to, insert, picture? }] }` | `AppNoteSavedSchema` `{ etag, history }`; 409 `changed` with `etag` |
+| `POST /notes` | `{ key, folder, title, text, from? }` | `{ id, nowHidden }`: its path |
+| `POST /notes/tag` | `{ path, add?, remove? }` | `{ etag, tags }` |
+| `POST /notes/move` | `{ key, path, etag, to }`: another folder, another name, or both | `{ path, etag, nowHidden }`; links to it are written anew |
+| `POST /notes/delete` | `{ key, path, etag }` | `{ commit }`: with it the note comes back |
+| `GET /notes/deleted` | | `AppNotesDeletedSchema`: of the last 30 days, 50 at most |
+| `POST /notes/bring-back` | `{ key, path, commit }` | `{ path, etag, nowHidden }` |
+| `GET /notes/versions` | `path` | `AppNoteVersionsSchema` |
+| `GET /notes/version` | `path`, `commit` | `{ text }` |
+| `POST /notes/restore` | `{ key, path, etag, commit }` | `{ etag, nowHidden }` |
+| `GET /memory/:agentId` | | `AppMemorySchema`: what it remembers, a line each |
+| `POST /memory/:agentId/correct` | `{ key, path, line, etag, text }` | `{ etag }` |
+| `POST /memory/:agentId/forget` | `{ key, path, line }` | 204, also when it was gone |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
 | `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
@@ -252,13 +273,44 @@ A picture over 4 MB is 413. An unknown `state` belongs to a newer Score: show no
 
 `screen` of `GET /home`: `{ agentId, what, more }`, the newest of the live ones, what it does, and how many more there are; null when there is none. A message that is being written, and a task that is being done, have `screen`, the agent whose screen it uses. A Score from before this has no such field, and answers 404 `not_found` on the routes.
 
+## Knowledge
+
+**The text.** `text` is the note without its properties (the part between `---` at the top), with its own line ends. A picture that stands in the note is one sign, U+FFFC, listed in `pictures` by its place `at`. All places count UTF-16 units of this
+text, as Kotlin and JavaScript do. `GET /notes/picture` gives the bytes. `odd-notes.json` has 27 notes with what is shown of each: test yours with it.
+
+**Saving.** Send only what changed, against the text of `etag`: `changes` in the order of the text, none over another, up to 500, each `insert` up to 64,000 signs. Score puts them into the file and leaves every other byte, the properties and the pictures
+as they are. A picture goes away only when its sign lies between `from` and `to`. The answer has the etag for the next save. 409 `changed` has `etag`, the one of now: read the note again, put the person's words into it, and save against that; nothing was
+written. When the person chooses “Use mine”, the other text stays under Older versions: a save joins only this phone's own version of the last 60 seconds. A save has no key: sent again after a lost answer it is 409 `changed`, and the note already has the words. One save a second for a phone; two more wait their turn, then 429 `busy`.
+
+**A picture.** Bring it with `POST /files`, then save a change with `picture`: the `id`. It goes in the place of the one U+FFFC in `insert`, or behind `insert` when there is none. PNG, JPEG, GIF or WebP (415), at most 1.5 MB (413). It then stands in the note itself, as
+the web's editor writes it. **Paint it anew first**, at most 1,600 dots on its longer side: Score keeps the bytes as they are, with the place where they were taken.
+
+**What isn't written here.** `readOnly`: `long` (over 256,000 signs; `text` is its beginning), `coding` (not clean UTF-8), `memory`; a write is 409 `read_only`. A change that would make something into properties or into a picture by its letters alone is 422 `not_possible`, with a sentence. Nothing here
+opens a note to agents: `hidden` and `mainAgentReads` only say it. The right goes along when a note is moved. A text that comes back, or an older version, is at least as hidden as it was; when Score can't know that, it is hidden, and so is a new note at the
+place of a hidden one. **`nowHidden: true`** in the answer of `bring-back`, `restore`, `move` and `POST /notes`: agents could read this text before and can't now. Say it: "Agents can't read this note now. You can open it to them on the web." It is false when the note was hidden
+already, and the same for the same key again. Versions from before the update that brought notes to the phone are such a case: Score didn't write down who could read them, and a phone opens nothing.
+
+**A new note** takes its name from `title` without signs that a file name can't have; when that is taken " 2" is added. `Memory` is for agents only. **`from`** is the path of the note the text came from: always send it when the text was read from a note (“Keep both”, or a copy). The new note is hidden when that one is hidden or was hidden once; also when it is gone,
+unless Score deleted it and knows that agents could read it. Without `from` such a text would be open to agents. Leave it out for words the person typed.
+
+**The same key.** Send `POST /notes`, `move`, `delete` and `bring-back` again with the same key and the same body after a lost answer, also when Score stopped in between: it is done once and the answer is the same. After a 503 nothing was done, and the same key does it then. `restore`, `tag` and `correct` may answer 409 `changed` then: read again.
+
+**Odd notes.** One whose path is longer than the contract allows is left out of a list, and `more` is true; a link to it has `path: null`. A note that isn't clean UTF-8 keeps its links as they are when another note is moved, and comes back byte for byte.
+
+**Deleting** goes only when the history has this very text, else 409 `no_version`. "Undo" is `bring-back` with the `commit` of the answer; 409 `exists` when another note has the name now.
+
+**What an agent remembers.** `line` names one fact by its words, so it holds while others change. `kept: "outside"`: Hermes keeps it, and it is only read here (409 `only_in_score`). `state: "away"`: it can't be read right now; never say that the agent remembers nothing. `forget` takes the
+words out of the note, its older versions and the search, for good; `git` says whether the history of the folder may still have them: say so before the person answers. 204 only when they are really gone, else 409 `not_forgotten`. Summaries of chats are only read here (409 `read_only`).
+
+Each change stands in Settings › Devices with the note's path, saves of one note within ten minutes as one line; of a memory only whose it was. When Knowledge is off every route is 503 `knowledge_off`. A Score from before this answers 404 `not_found`.
+
 ## The stream
 
 `GET /stream` is `text/event-stream`. The first event is `hello` `{ epoch, seq }`. Then:
 
 | Event | Data | |
 |---|---|---|
-| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, `screen` (the screen of the agent `id` went on or off; not each step) |
+| `changed` | `{ what, id }` | read it again: `chat`, `chats`, `waiting`, `task`, `agent`, `home`, `screen` (the screen of the agent `id` went on or off; not each step), `note` (the note at the path `id` changed, came or went; a moved one is told by both paths) |
 | `text` | `{ chatId, messageId, append }` | a piece of a reply that is being written |
 | `notice` | `AppNoticeSchema` | a notification, by the settings of this phone. The same thing has the same `id`: show it once |
 | `standing` | `AppStandingSchema` | only with `beat`: every notice of the kind `waits` that is still so |

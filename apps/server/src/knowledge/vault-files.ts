@@ -7,7 +7,7 @@ import { MAX_READ_BYTES, MAX_STORE_BYTES } from './doc-types.ts'
 import { moveNoReplace, syncDir } from './move-file.ts'
 import { HttpError } from '../errors.ts'
 import { isAway, unreachable } from './memory/places.ts'
-import { READ_CHUNK_BYTES } from './vault-types.ts'
+import { isNotFound, READ_CHUNK_BYTES } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
 
 export const fileMethods = {
@@ -251,6 +251,25 @@ export const fileMethods = {
       await handle.close()
       throw error
     }
+  },
+
+  /** A text that is read and written back would change every byte that isn't clean UTF-8: such a file is left alone. */
+  async isClean(this: VaultRuntime, abs: string): Promise<boolean> {
+    const bytes = await this.readContainedBuffer(abs)
+    return Buffer.from(bytes.toString('utf8')).equals(bytes)
+  },
+
+  async assertClean(this: VaultRuntime, abs: string): Promise<void> {
+    const isClean = await this.isClean(abs).catch((error: unknown) => {
+      if (!isNotFound(error)) throw error
+      throw new HttpError(412, 'precondition_failed', 'The note was removed.', { etag: null })
+    })
+    if (!isClean)
+      throw new HttpError(
+        409,
+        'read_only',
+        'This file isn’t written in UTF-8, so Score would spoil it. Save it as UTF-8 in another program first.',
+      )
   },
 
   async readRaw(this: VaultRuntime, abs: string, stat: Stats): Promise<string> {

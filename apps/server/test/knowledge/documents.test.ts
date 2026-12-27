@@ -228,6 +228,7 @@ describe('move and delete', () => {
       path: 'b/new.pdf',
       updatedNotes: 0,
       skipped: [],
+      nowHidden: false,
     })
     expect(h.vault.search('mulberry', 5)[0]?.path).toBe('b/new.pdf')
     expect(fs.existsSync(path.join(h.vaultDir, 'a/old.pdf'))).toBe(false)

@@ -5,6 +5,7 @@ import type {
   ApprovalChoice,
   BotScreenStatus,
   ListAnswer,
+  MemoryItem,
   MessagePart,
   TaskColumn,
   TaskCreateRequestSchema,
@@ -28,6 +29,7 @@ import type { ChangeModel } from '../../http/score-agents.ts'
 import type { newTask, openingFor } from '../../http/tasks.ts'
 import type { TeamPause } from '../../http/team-pause.ts'
 import type { Ingest } from '../../hub/ingest.ts'
+import type { KnowledgeVault } from '../../knowledge/vault.ts'
 import type { MediaStore } from '../../media/store.ts'
 import type { Guest } from '../listener.ts'
 import { phoneOf, type Phone } from '../store.ts'
@@ -52,6 +54,26 @@ export interface ShownElsewhere {
     agentId: string,
   ): { files: FileShown[]; inScore: number }
 }
+
+/**
+ * All that the app does with Knowledge (decision 238), written out by hand: who may read or change what, folders, and what is read
+ * in every chat stay on the web, so no route can touch them.
+ */
+export type NotesForPhones = Pick<
+  KnowledgeVault,
+  | ('tree' | 'searchNotes' | 'readNote' | 'noteFile' | 'linkedFrom' | 'deletedNotes')
+  | ('history' | 'version' | 'memoryOf' | 'memoryInGit')
+  | (
+      | 'writeNote'
+      | 'tagNote'
+      | 'moveNote'
+      | 'deleteNote'
+      | 'bringBack'
+      | 'restoreNote'
+      | ('wasWritten' | 'wasBroughtBack' | 'wasMoved')
+      | 'forgetFact'
+    )
+>
 
 /**
  * What the app's API needs of Score: the very functions that Score's pages use, so the same rules count (decision 232). Approvals,
@@ -143,6 +165,10 @@ export interface AppApiDeps extends ShownElsewhere {
       size: BotScreenSize,
     ): Promise<BotScreenFrame | BotScreenStatus>
   }
+  /** Undefined while Knowledge is off. */
+  notes: NotesForPhones | undefined
+  /** What an agent remembers that Score doesn't keep itself, to read only. */
+  outsideMemory(this: void, agentId: string): Promise<MemoryItem[]>
   /** The figures of the page Reports, by its very function. */
   report: ReportLoader['load']
   /** Pause and Resume as the page has them, for one agent and for everyone. */

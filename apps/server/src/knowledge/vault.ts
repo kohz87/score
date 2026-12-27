@@ -36,6 +36,7 @@ const KnowledgeVaultCore = class KnowledgeVault {
   private dirty = new Set<string>()
   private verifyNext = false
   private writing: { rel: string; runId: string | null; apart: boolean } | null = null
+  private readonly lastWriter = new Map<string, string>()
   private excluded = new Set<string>()
 
   constructor(private readonly options: VaultOptions) {

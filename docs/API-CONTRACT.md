@@ -2110,7 +2110,7 @@ tools (§11, task 6.4) and are attributed in git and in `knowledge.changed`.
 path | null }[]; backlinks: { path; title }[]; lastAuthor; versioned; history }`. `versioned` is `false` when the note's path is Git-ignored and untracked (a `.gitignore` or global ignore rule excludes it): Score saves it but never force-adds it, so it has no history (owner decision 80); it is also `false` when Git is unavailable (the same truth as a save's `git_unavailable`). Tracked notes keep history even if a rule later matches them. `history` (same values as a save's) says where the current content stands: `git_unavailable`, `not_versioned`, `failed` when the file differs from Git's last commit (a save's commit did not land, or the file was edited outside Score and not yet recorded), else `unchanged`. The editor shows "Save to history again" for `failed`, also after a reload. Title: frontmatter `title`, else the first `# H1`, else
   the file name. Wikilinks `[[Target]]`, `[[Target|alias]]`, `[[Target#heading]]` resolve Obsidian-style (exact path,
   then a unique basename, case-insensitive); unresolved links have `path: null`.
-- **H** `PUT /api/knowledge/notes/*path` `{ body; frontmatter?; etag | null }` → `{ etag; path; history; versioned; historyUpdated }`. `history` is the one status of the save: `committed` (a new history
+- **H** `PUT /api/knowledge/notes/*path` `{ body; frontmatter?; etag | null }` → `{ etag; path; history; versioned; historyUpdated; nowHidden }`. `history` is the one status of the save: `committed` (a new history
   entry), `unchanged` (the saved content is already in history for that path), `not_versioned` (the path is Git-ignored and
   untracked, saved without history, decision 80; Score never force-adds), `git_unavailable` (there is no working git
   repository: saved, nothing recorded) or `failed` (the git commit failed: saved, logged, history pending). A save whose
@@ -2120,11 +2120,11 @@ path | null }[]; backlinks: { path; title }[]; lastAuthor; versioned; history }`
   `committed`, `unchanged` and `not_versioned`; ``412
   precondition_failed`with`details.etag`on a stale etag;`etag: null` creates and refuses an existing note (`409
   exists`); missing folders are created. Atomic write, then a git commit (author `You`); rapid edits of one note by one
-author within 60 s amend Score's own last commit when it is still `HEAD`. Before any save, move, delete or restore Score
+author within 60 s amend Score's own last commit when it is still `HEAD` and from the same place (the web, or one phone). Before any save, move, delete or restore Score
 commits outside edits as "Outside changes"; if that snapshot fails the operation is refused `503 git_unavailable`(nothing
 is overwritten), and a save whose note changed on disk meanwhile gets`412`with the new etag. Agent`write`/`append`
 from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
-- **H** `POST /api/knowledge/move` `{ from; to; updateLinks }` → `{ path; updatedNotes; skipped: { path; reason }[] }` (`skipped` lists notes whose links were left as they are because they changed or were removed meanwhile; two commits: the pure rename, then the link edits, so
+- **H** `POST /api/knowledge/move` `{ from; to; updateLinks }` → `{ path; updatedNotes; skipped: { path; reason }[]; nowHidden }` (`skipped` lists notes whose links were left as they are because they changed or were removed meanwhile, or because the note isn't written in UTF-8; two commits: the pure rename, then the link edits, so
   git follows the file; `409 exists` (decided by one atomic no-replace rename, so a destination created meanwhile survives untouched); `500 rename_unsupported` where the system can't do that (Linux with python3 needed); `413` and nothing moved when a link rewrite would push a note over 8 MiB; links added
   outside Score since the last scan are included).
 - **H** `DELETE /api/knowledge/notes/*path` → `204` (owner only; agents have no delete).
@@ -2134,7 +2134,13 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   words beside it must be in the note too.
 - `GET /api/knowledge/notes/*path/history` → `{ items: { commit; at; author; message }[] }` (newest first; empty with
   `gitAvailable: false`). `GET /api/knowledge/notes/*path/versions/:commit` → `{ commit; body }`.
-- **H** `POST /api/knowledge/notes/*path/restore` `{ commit }` → `{ etag; path }` (a new commit with that version).
+- **H** `POST /api/knowledge/notes/*path/restore` `{ commit }` → as a save (a new commit with that version, byte for byte). Agents may do with
+  it at most what they could with that text. How versions were read that ended before migration 0163 isn't written down: such a one takes the right
+  of now when Git shows one note since then (changed, moved by Score, at the very end deleted by Score), else it is hidden (`access: 'none'`). A
+  note, file or upload that takes the place of a hidden one is hidden too. `PUT /api/knowledge/access` opens it.
+- **`nowHidden`** (boolean, `false` when it isn't said) stands in the answer of a save, a restore and a move, also of a folder (one of its files): agents
+  could read this text before and can't now. The page says after a restore whether they can.
+- A note that isn't written in UTF-8 is not saved or tagged, by a person or an agent: `409 read_only`. An upload may replace it.
 - **H** `PUT /api/knowledge/settings` `{ agentAccess?: boolean; memoryNotes?: boolean }` (at least one) → `KnowledgeInfo`. `KnowledgeInfo`
   also carries `memoryNotes: boolean` (default `true`): Settings › Knowledge › "Save compacted summaries as memory notes".
 - **Memory notes** (PLAN 8.2, decision 83). When a compaction Score requested finishes with a summary (§11 `compact`) and
@@ -2159,7 +2165,7 @@ from an observe-only producer (`isolation: 'unknown'`) → `403 observe_only`.
   - **History** has no Git commits: `commit` is an id of Score's own. Correcting a note keeps the older version until the note or the line is
     forgotten; what a person saves within a minute is one version, and over 4 MB for one note the oldest go. **H** `POST /api/knowledge/memory/forget`
     `{ path, line? }` → `{ path }` (without `line` as `DELETE` of the note): it goes from the file, its versions, the index, and the step in the chat that wrote
-    it. `line` is an `id` of `kept`; `404` when the note never said it.
+    it. `line` is an `id` of `kept`; `404` when the note never said it. `409 not_forgotten` when it is still there afterwards, for somebody wrote it again.
   - **Git.** Score never changes the Git history of Knowledge. **H** `GET /api/knowledge/memory/kept?path=` → `{ path, git: 'yes' | 'no' | 'maybe', tracked, lines: { id, text,
     now }[] }`, for every note, so the person hears before they answer: `yes`: a commit of a branch or tag has an older copy; `maybe`: Git has the text elsewhere, or can't say.
     `tracked`: Git had the note before it was memory, and goes on with it. New notes of memory stay outside of Git (a line for each agent's folder in `.git/info/exclude`).
@@ -2222,7 +2228,7 @@ written[]; skipped[]; history }` in one commit "Unzipped <name>.zip". The zip is
   3.14.5 (owner): `?contents=1` deletes the folder with what is in it -> `{ deleted; leftBehind: { path; reason }[] }`
   (`KnowledgeFolderDeleteResponseSchema`): each note through the note delete (kept in history), each document through the
   document delete; a file Knowledge doesn't manage stays, and so does the folder holding it. **H** `POST
-  /api/knowledge/folders/move` `{ from; to; updateLinks }` -> `{ path; moved; updatedNotes; skipped; leftBehind }`
+  /api/knowledge/folders/move` `{ from; to; updateLinks }` -> `{ path; moved; updatedNotes; skipped; leftBehind; nowHidden }`
   (`KnowledgeFolderMoveResponseSchema`): renames or moves a folder; each note moves as `POST /api/knowledge/move` moves one
   (crash-safe, its links rewritten), each document likewise, empty subfolders come along; `400 bad_path` into itself, `404`,
   `409 exists`. Not one transaction: each item moves safely on its own and a failure is reported in `leftBehind`. Hidden
@@ -4514,7 +4520,7 @@ question or MCP call has any of them, and no linked phone.
 - `putBack`: Score's folder was put back from a backup, copied or moved, so at the start the door was shut and every phone removed. True until the door is opened.
 - The page has to go on reading while the code is shown: 20 seconds without a `GET` end it.
 - `LinkedPhone` `{ id, name, linkedAt, lastSeenAt, lastPlace, here, approves }`. `lastPlace` is `home` or `outside`; no address is kept.
-- `acts`: the last 20 things that phones changed about the agents (decisions 235 and 237), the newest first: `PhoneAct` `{ at, phone, act, agent, detail }`. `act` `stop`: a phone ended the work on this agent’s screen, one line for one press. They stay when the phone is removed.
+- `acts`: the last 20 things that phones changed about the agents (decisions 235 and 237), the newest first: `PhoneAct` `{ at, phone, act, agent, detail }`. `act` `stop`: a phone ended the work on this agent’s screen, one line for one press. `note_save`, `note_new`, `note_tag`, `note_move`, `note_delete`, `note_back`, `note_restore` (decision 238): `detail` is the path of the note and `agent` null; saves of one note within ten minutes are one line. `fact_correct`, `fact_forget`: `agent` is whose memory it was; its words are never said. They stay when the phone is removed.
 - Reports, pause, resume and the model on a phone go through the functions of `GET /api/reports`, the agents' and the team's pause, and `PATCH /api/agents/:id/profile` with `model` alone; a phone sees no other field of a profile.
 - What a phone does goes through the functions of the routes above: a message as `POST /api/rooms/:id/messages`, an approval as `POST /api/approvals/:id` with `once`
   or `deny` only, a question as `POST /api/questions/:id/answer`, a task as `POST /api/tasks` and its actions, "Add" as `POST /api/rooms/:roomId/messages/:messageId/add`.

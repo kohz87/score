@@ -7,6 +7,9 @@ const LIST_MARKER = /^([-*+]|\d{1,9}[.)])(?:[ \t]|$)/
 const THEMATIC = /^([-*_])(?:[ \t]*\1){2,}[ \t]*\r?$/
 const SETEXT = /^(?:=+|-+)[ \t]*\r?$/
 const ATX = /^#{1,6}(?:[ \t]|$)/
+/** Lists and quotes inside one another: what is deeper is text. Each line asks all of them, so without an end a note of marks alone
+ *  takes the square of its length. */
+const MAX_CONTAINERS = 100
 
 /** A fence opener (a backtick fence's info string cannot contain a backtick), or null. */
 function fenceOpening(line: string): { char: string; length: number } | null {
@@ -135,7 +138,7 @@ function scanBlocks(text: string): Blocks {
 
     // 3. New containers opening on this line.
     const opened: Container[] = []
-    for (;;) {
+    while (matched + opened.length < MAX_CONTAINERS) {
       const lead = leading(line, pos, col)
       if (lead.cols > 3) break
       const char = line[lead.pos]

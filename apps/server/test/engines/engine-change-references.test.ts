@@ -250,7 +250,7 @@ const NONE =
   command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
-  knowledge_rights knowledge_tags
+  knowledge_rights knowledge_rights_before phone_begun knowledge_tags
     mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility
     orc_checks orc_generations orc_global orc_inquiries orc_votes outside_files outside_folders outside_windows
     passkeys plan_start_runs price_versions program_folders refused_gives remote_sessions request_receipts

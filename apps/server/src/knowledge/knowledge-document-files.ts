@@ -36,6 +36,7 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
     path: string
     updatedNotes: number
     skipped: Array<{ path: string; reason: string }>
+    nowHidden: boolean
   }> {
     const from = this.knownPath(fromInput)
     const to = cleanSegments(toInput).join('/')
@@ -51,8 +52,15 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
       await this.vault.commitOutside()
       const row = this.db.read((sqlite) => this.row(sqlite, from))
       const abs = await this.vault.prepareParent(to)
-      copyRight(this.db, from, to)
-      await this.vault.moveNoReplace(source.abs, abs)
+      const wasOpen = this.vault.isOpen(from)
+      const putRightBack = copyRight(this.db, from, to)
+      try {
+        await this.vault.moveNoReplace(source.abs, abs)
+      } catch (error) {
+        // Whatever stands there now keeps what was copied: too little is safe.
+        if (!(await this.vault.lookup(to.split('/'))).stat) putRightBack()
+        throw error
+      }
       if (row === undefined || row.versioned === 1)
         await this.vault.commitPaths([from, to], `Move ${from} to ${to}`, author)
       this.db.tx((sqlite) => {
@@ -63,7 +71,12 @@ export class KnowledgeDocumentFiles extends KnowledgeDocumentUploads {
         this.writeText(sqlite, row.id, to, text)
       })
       await this.vault.publishChange({ path: from, kind: 'moved', to, by: author })
-      return { path: to, updatedNotes: 0, skipped: [] }
+      return {
+        path: to,
+        updatedNotes: 0,
+        skipped: [],
+        nowHidden: wasOpen && !this.vault.isOpen(to),
+      }
     })
   }
 
