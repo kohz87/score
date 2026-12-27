@@ -24,7 +24,7 @@ data class TellState(
 /** How the phone is told of something while nobody looks at the app. The model only says what the person wishes, and what they have seen. */
 interface Telling {
     val state: StateFlow<TellState>
-    val cameFor: StateFlow<CameFor?>
+    val cameFor: MutableStateFlow<CameFor?>
 
     /** The card stands on the screen now. */
     fun arrived()

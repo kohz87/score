@@ -50,13 +50,15 @@ import androidx.compose.ui.unit.sp
 
 // The pieces of the mock-up; its class names stand beside them.
 
+internal val CardShape = RoundedCornerShape(20.dp)
+
 /** `.cd`, and `.cd.w` for what waits for the person. */
 @Composable
 fun Card(
     modifier: Modifier = Modifier, waits: Boolean = false, padding: PaddingValues = PaddingValues(16.dp),
     onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val shape = CardShape
     val line = if (waits) colors.you.copy(alpha = .55f).compositeOver(colors.line) else colors.line
     Column(
         modifier.fillMaxWidth().clip(shape).background(colors.card).border(1.dp, line, shape)

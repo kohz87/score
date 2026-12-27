@@ -1,5 +1,6 @@
 import type { ModelProviderKind, ProviderModel, SessionSize } from '@score/contract'
 import type { JSONSchema7 } from 'json-schema'
+import type { HeldPictures, PersonPicture } from './picture-rules.ts'
 import type { SearchReply, SearchRequest } from './search-types.ts'
 import { MAX_STEPS } from './tools/limits.ts'
 
@@ -146,6 +147,8 @@ export interface ModelTarget {
   windowTokens: number | null
   /** It takes pictures. Left out: nobody knows, so it gets none. */
   pictures?: boolean
+  /** What its vendor takes of them. Left out: as an unknown server. */
+  kind?: ProviderKind | undefined
 }
 
 export interface StoredCall {
@@ -171,6 +174,8 @@ export interface Entry {
   text: string
   calls?: readonly StoredCall[]
   results?: readonly StoredResult[]
+  /** Of the person's messages; for the user only. */
+  pictures?: readonly PersonPicture[]
   /** Only the summary of the earlier part has it: how many turns it stands for. It is no turn itself. */
   standsFor?: number
 }
@@ -224,16 +229,28 @@ export interface TurnStore {
   history(maxBytes: number | null): Promise<History>
   /** The same without a limit, for a summary. */
   wholeHistory(): Promise<Entry[]>
+  /** The person's pictures of these turns as they are now: a message may be deleted while a turn works. Left out: none. */
+  pictures?(turnIds: readonly string[]): Promise<ReadonlyMap<string, readonly PersonPicture[]>>
+  /** What this model refused in the turn's session, or had no room for. Left out: nothing. */
+  heldPictures?(target: ModelTarget): Promise<HeldPictures>
   /** Writes the `started` row and answers its number. */
   beginCall(target: ModelTarget, purpose?: 'turn' | 'compact' | 'search'): Promise<number>
   endCall(
     n: number,
     end: { outcome: 'rejected' | 'failed' | 'cancelled'; code: ModelErrorCode | null },
   ): Promise<void>
-  /** The `ok` row, the entry with the calls the model asked for, and the run's totals. */
+  /**
+   * The `ok` row, the entry with the calls the model asked for, and the run's totals. `held`: pictures it answered without, because
+   * it had refused them or had no room for them.
+   */
   commitStep(
     n: number,
-    step: { text: string; usage: Usage | null; calls?: readonly ToolCall[] },
+    step: {
+      text: string
+      usage: Usage | null
+      calls?: readonly ToolCall[]
+      held?: HeldPictures
+    },
   ): Promise<void>
   /** False when it can't count any more, such as after a rewind: then nothing was stored. */
   saveSummary(summary: NewSummary): Promise<boolean>

@@ -262,6 +262,8 @@ class Pressed : Presses {
     override fun tick(approvalId: String, n: Int, on: Boolean) { all += "tick $approvalId $n $on" }
     override fun approve(approvalId: String) { all += "approve $approvalId" }
     override fun refuse(approvalId: String) { all += "refuse $approvalId" }
+    override fun look(id: String) { all += "look $id" }
+    override fun sawNew() { all += "saw new" }
     var arrivals = 0
     override fun arrived() { arrivals += 1 }
     override fun say(sentence: String) { all += "say $sentence" }

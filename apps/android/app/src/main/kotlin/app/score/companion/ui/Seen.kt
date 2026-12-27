@@ -39,7 +39,7 @@ fun Modifier.seen(card: Approval, piece: Int, review: Review, inside: Inside, pr
     return seen(card.digest, piece, !isJumping) { now -> if (review.saw(now) != review) presses.saw(card.id, now) }
 }
 
-/** A piece of the card of a Start. What lies under an open sheet can't be read. */
+/** A piece of the card of a Start. What lies under an open sheet or a banner can't be read. */
 @Composable
 fun Modifier.seen(card: StartCard, piece: Int, review: StartReview, isCovered: Boolean, presses: Presses): Modifier =
     seen(card.digest, piece, !isCovered) { now -> if (review.saw(now) != review) presses.sawStart(card.id, now) }

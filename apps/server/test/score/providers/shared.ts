@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { ProviderKeys } from '../../../src/auth/provider-keys.ts'
 import { createProvider, type ProviderRow } from '../../../src/runtimes/score/providers/create.ts'
+import type { ReadPicture } from '../../../src/runtimes/score/providers/sdk-request.ts'
 import { PRESETS } from '../../../src/runtimes/score/presets.ts'
 import {
   LIMITS,
@@ -121,10 +122,16 @@ export interface Outcome {
 export async function read(
   kind: ProviderKind,
   fetch: typeof globalThis.fetch,
-  change: { row?: Partial<ProviderRow>; ask?: Partial<ModelRequest>; key?: string | null } = {},
+  change: {
+    row?: Partial<ProviderRow>
+    ask?: Partial<ModelRequest>
+    key?: string | null
+    readPicture?: ReadPicture
+  } = {},
 ): Promise<Outcome> {
-  const { key = KEY } = change
-  const provider = createProvider(rowOf(kind, change.row), { keys: keysWith(key), fetch })
+  const { key = KEY, readPicture } = change
+  const deps = { keys: keysWith(key), fetch, readPicture }
+  const provider = createProvider(rowOf(kind, change.row), deps)
   const events: ModelEvent[] = []
   try {
     for await (const event of provider.stream(ask(change.ask))) events.push(event)

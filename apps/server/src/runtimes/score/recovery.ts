@@ -3,6 +3,7 @@ import type { ScoreDb } from '../../db/index.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { TOOL_CUT } from '../../domain/open-tools.ts'
 import type { Ingest } from '../../hub/ingest.ts'
+import type { ModelFacts } from './admission.ts'
 import { finishRun } from './finish.ts'
 import { totalsOf } from './run-row.ts'
 import { endUnknown } from './tool-views.ts'
@@ -12,7 +13,11 @@ import { endUnknown } from './tool-views.ts'
  * a call without a result becomes one of unknown cost, and a tool that never said how it ended one that nobody knows about,
  * also of a run that something else ended (`reset-history`). A second time finds nothing. The sandboxes come before this.
  */
-export async function recoverRuns(db: ScoreDb, ingest: Pick<Ingest, 'submit'>): Promise<void> {
+export async function recoverRuns(
+  db: ScoreDb,
+  ingest: Pick<Ingest, 'submit'>,
+  models: Partial<ModelFacts> = {},
+): Promise<void> {
   const open = db.read((sqlite) =>
     sqlite
       .prepare(
@@ -22,7 +27,12 @@ export async function recoverRuns(db: ScoreDb, ingest: Pick<Ingest, 'submit'>): 
       .all(),
   ) as { id: string }[]
   for (const { id } of open)
-    await finishRun(ingest, id, { status: 'interrupted', code: 'interrupted', leftOutTurns: 0 })
+    await finishRun(
+      ingest,
+      id,
+      { status: 'interrupted', code: 'interrupted', leftOutTurns: 0 },
+      models,
+    )
   const cutTools = db.read((sqlite) =>
     sqlite
       .prepare(

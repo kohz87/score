@@ -1,5 +1,13 @@
 import { pairTools, resultBytes, type Message, type ToolEntry } from './tool-pairs.ts'
-import { LIMITS, type Entry, type ModelTarget, type ToolSpec } from './types.ts'
+import {
+  fatesOf,
+  PICTURE_TOKENS,
+  pictureRules,
+  type Fates,
+  type HeldPictures,
+  type PersonPicture,
+} from './picture-rules.ts'
+import { LIMITS, type Entry, type ModelTarget, type ProviderKind, type ToolSpec } from './types.ts'
 
 /** The part of a model's window that system, history and input may fill together. */
 const WINDOW_SHARE = 0.8
@@ -44,6 +52,22 @@ export const requestTokens = (
   toolBytes = 0,
 ): number => estimateTokens(Buffer.byteLength(system) + toolBytes + sizeOf(messages))
 
+/** What of a request decides which of the person's pictures go. */
+export interface Pictured {
+  /** The model takes pictures. Left out: they are named and not sent. */
+  pictures?: boolean
+  kind?: ProviderKind | undefined
+  /** Those of the messages that the input holds. */
+  inputPictures?: readonly PersonPicture[]
+  /** Those that this model gets no more, a tool's too (`held-pictures.ts`). */
+  held?: HeldPictures
+}
+const fatesFor = (
+  said: { earlier: readonly ToolEntry[]; own: readonly ToolEntry[] },
+  { pictures, kind, held }: Pictured,
+  windowTokens: number | null,
+): Fates<ToolEntry> => fatesOf(said, pictures ? pictureRules(kind, windowTokens) : null, held)
+
 /** Whether the request, with all earlier turns, passes the share of the window that it may fill. */
 export function needsCompaction(
   request: {
@@ -54,7 +78,7 @@ export function needsCompaction(
     olderTurns: number
     input: string
     steps?: readonly Entry[]
-  },
+  } & Pictured,
   windowTokens: number | null,
 ): boolean {
   if (windowTokens === null) return false
@@ -62,6 +86,9 @@ export function needsCompaction(
   const { system, toolBytes = 0, history, input, steps = [] } = request
   let bytes = Buffer.byteLength(system) + toolBytes + Buffer.byteLength(input)
   for (const entry of [...history, ...steps]) bytes += entryBytes(entry)
+  const said = { earlier: history, own: [inputEntry(input, request.inputPictures)] }
+  for (const own of fatesFor(said, request, windowTokens).values())
+    bytes += own.filter((fate) => fate === 'sent').length * PICTURE_BYTES
   return estimateTokens(bytes) > windowTokens * WINDOW_SHARE
 }
 
@@ -77,35 +104,38 @@ export function outputLimit(windowTokens: number | null): number {
  * current turn's older steps, and the summary of the earlier part last, because nothing else says what it says. A call never
  * loses its result, and the input is always there.
  */
-export function fitHistory(input: {
-  system: string
-  /** The size of the tool specs that go with the request (`specBytes`). Left out: there are none. */
-  toolBytes?: number
-  history: readonly ToolEntry[]
-  input: string
-  /** What the current turn did so far, oldest first. */
-  steps?: readonly ToolEntry[]
-  windowTokens: number | null
-  /** Not part of the 80% rule: the other 20% of the window is what is left for the answer. */
-  maxOutputTokens: number
-  /** `half`: the vendor said that the last request was too long. */
-  drop: 'none' | 'half'
-  /** The model takes pictures. Left out: they are named and not sent. */
-  pictures?: boolean
-}): { messages: Message[]; leftOutTurns: number; tooBig: boolean } {
-  const { history, windowTokens, pictures } = input
+export function fitHistory(
+  input: {
+    system: string
+    /** The size of the tool specs that go with the request (`specBytes`). Left out: there are none. */
+    toolBytes?: number
+    history: readonly ToolEntry[]
+    input: string
+    /** What the current turn did so far, oldest first. */
+    steps?: readonly ToolEntry[]
+    windowTokens: number | null
+    /** Not part of the 80% rule: the other 20% of the window is what is left for the answer. */
+    maxOutputTokens: number
+    /** `half`: the vendor said that the last request was too long. */
+    drop: 'none' | 'half'
+  } & Pictured,
+): { messages: Message[]; leftOutTurns: number; tooBig: boolean } {
+  const { history, windowTokens, pictures, held } = input
   const current: ToolEntry[] = [
-    { seq: 0, turnId: '', role: 'user', text: input.input },
+    inputEntry(input.input, input.inputPictures),
     ...(input.steps ?? []),
   ]
+  // Once for the whole request: the newest go, so leaving out old turns changes nothing for the others.
+  const fates = fatesFor({ earlier: history, own: current }, input, windowTokens)
+  const how = { pictures, fates, held }
   const summary = history.find((entry) => entry.standsFor !== undefined) ?? null
   const turns = turnsOf(
     history.filter((entry) => entry !== summary),
-    pictures,
+    how,
   )
   const systemBytes = Buffer.byteLength(input.system) + (input.toolBytes ?? 0)
   const summaryBytes = summary ? Buffer.byteLength(summary.text) : 0
-  const now = pairTools(current, { pictures })
+  const now = pairTools(current, how)
   let currentBytes = sizeOf(now)
   const most = windowTokens === null ? Infinity : windowTokens * WINDOW_SHARE
   let start = fromUser(turns, 0)
@@ -121,7 +151,7 @@ export function fitHistory(input: {
 
   const kept = new Set(turns.slice(start).map((turn) => turn.turnId))
   const sentTurns = history.filter((entry) => kept.has(entry.turnId))
-  const messages = pairTools([...sentTurns, ...current], { pictures })
+  const messages = pairTools([...sentTurns, ...current], how)
   const older = olderResults(messages, now.filter(isTool).length)
   const leaveOutNext = (): boolean => {
     const result = older.shift()
@@ -170,8 +200,12 @@ function olderResults(messages: readonly Message[], ofThisTurn: number): Result[
 }
 const LONGEST_NOTE = 48
 const isTool = (message: Message): boolean => message.role === 'tool'
-/** About 1,500 tokens, whatever the vendor counts for a screen. */
-const PICTURE_BYTES = 4500
+const PICTURE_BYTES = PICTURE_TOKENS * 3
+
+const inputEntry = (text: string, pictures?: readonly PersonPicture[]): ToolEntry => ({
+  ...{ seq: 0, turnId: '', role: 'user', text },
+  ...(pictures?.length ? { pictures } : {}),
+})
 
 function sizeOf(messages: readonly Message[]): number {
   let bytes = 0
@@ -191,7 +225,7 @@ interface Turn {
   bytes: number
 }
 
-function turnsOf(history: readonly ToolEntry[], pictures?: boolean): Turn[] {
+function turnsOf(history: readonly ToolEntry[], how: Parameters<typeof pairTools>[1]): Turn[] {
   const turns = new Map<string, ToolEntry[]>()
   for (const entry of history) {
     const turn = turns.get(entry.turnId)
@@ -202,7 +236,7 @@ function turnsOf(history: readonly ToolEntry[], pictures?: boolean): Turn[] {
   return [...turns].map(([turnId, entries]) => ({
     turnId,
     firstRole: entries[0]!.role,
-    bytes: sizeOf(pairTools(entries, { pictures })),
+    bytes: sizeOf(pairTools(entries, how)),
   }))
 }
 

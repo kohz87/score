@@ -87,6 +87,7 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 37. Press **Approve** and close Android's question. *You see:* "Nothing was approved." Press it again and give your finger. *You see:* "Approved.", the card is gone, the agent goes on. **(phone only)**
 38. The same with the phone's PIN instead of the finger. *You see:* it works, and the app isn't locked afterwards. On Android 10 there is only the finger. **(phone only)**
 39. Only if Gmail is among your connectors. Write to an agent that may use it: `Find three old advertising mails and move them to the trash, all three at once.` *You see:* all ticked; the yes opens only when all of it was on the screen, from the top to the end. Untick one: only the others are done. Open another approval, answer it on the computer. *You see:* it goes from the phone by itself.
+    Then ask for an approval once more and stay in the app: on Home, in a chat while you type, on "New task", with an open sheet, on its side, with the largest letters, and with "Not on this phone" under **How this phone is told**. *You see:* each time a small card at the top, never over what you type. It goes after about eight seconds, with its x, or when you answer on the computer. **Look** opens the bell at the card; over an open sheet there is no **Look**. With TalkBack on it is read aloud once. **(phone only)**
 
 ## Notifications **(phone only)**
 

@@ -145,6 +145,19 @@ class PicturesTest {
     }
 
     @Test
+    fun `a picture stays under 7 MB, for a model may not take a larger one`() {
+        val random = Random(3)
+        // Sharp it would have between 7 and 8 MB.
+        fun noise(width: Int, height: Int) = Bitmap.createBitmap(IntArray(width * height) { random.nextInt() or (0xff shl 24) }, width, height, Bitmap.Config.ARGB_8888)
+        val dots = 7_600_000L * 10_000 / bytesOf(noise(100, 100), Bitmap.CompressFormat.PNG).size
+        val drawing = noise(1_600, (dots / 1_600).toInt())
+        val sharp = bytesOf(drawing, Bitmap.CompressFormat.PNG).size
+        assertTrue("$sharp", sharp in 7_000_000..8 * 1024 * 1024)
+        assertTrue(painted(drawing).first.size < 7_000_000)
+        assertTrue(painted(noise(3_000, 3_000)).first.size < 7_000_000)
+    }
+
+    @Test
     fun `a name from another app becomes a plain name`() {
         assertEquals("_.._.._etc_passwd", nameOf("/../../etc/passwd"))
         assertEquals("file", nameOf(null))

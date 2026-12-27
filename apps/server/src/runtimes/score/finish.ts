@@ -12,7 +12,8 @@ import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { SUMMARISED } from './compaction-plan.ts'
-import { PICTURES_NOT_READ, picturesOf } from './pictures.ts'
+import type { ModelFacts } from './admission.ts'
+import { unseenPictures } from './pictures.ts'
 import { setRun, totalsOf } from './run-row.ts'
 import { sentenceOf } from './sentences.ts'
 import { endUnknown } from './tool-views.ts'
@@ -91,6 +92,8 @@ export async function finishRun(
   ingest: Pick<Ingest, 'submit'>,
   runId: string,
   end: RunEnd,
+  /** Left out: no run that answers a person. */
+  models: Partial<ModelFacts> = {},
 ): Promise<void> {
   await ingest.submit({
     source: 'score:runs',
@@ -140,13 +143,13 @@ export async function finishRun(
       // A step of a workflow is judged by its whole reply. A stopped run has none that counts.
       if (end.status === 'completed' || end.status === 'failed')
         recordRunResult(sqlite, runId, reply, now)
-      const unread = reply !== null && picturesOf(sqlite, { runId }) !== 'none'
+      const unseen = unseenPictures(sqlite, runId, models)
       // The reason first: by its beginning the chat knows a reply that failed, and offers Retry.
       const notice = [
         reason,
         madeSummary(sqlite, runId) ? SUMMARISED : null,
         leftOut(end.leftOutTurns),
-        unread ? PICTURES_NOT_READ : null,
+        ...(reply === null ? [] : unseen),
       ].filter((line) => line !== null)
       return [
         ...drafts,

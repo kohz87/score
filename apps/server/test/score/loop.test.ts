@@ -362,7 +362,7 @@ test('the system text leaves out empty parts', () => {
 
 test('the loop imports only its own pure parts, and none of them has an effect', () => {
   const files = ['loop', 'read-reply', 'retry', 'prompt', 'context', 'tool-pairs']
-  files.push('make-room', 'compact', 'compaction-plan')
+  files.push('make-room', 'compact', 'compaction-plan', 'picture-rules', 'held-pictures')
   const allowed = ['./types.ts', ...files.map((file) => `./${file}.ts`)]
   // Takes keys out of a text, and does nothing else.
   allowed.push('../../redact-keys.ts')

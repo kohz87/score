@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import type { ScoreDb } from '../../src/db/index.ts'
 import type { FakeStep } from '../../src/runtimes/score/fake-provider.ts'
-import { ONLY_PICTURES, PICTURES_NOT_READ } from '../../src/runtimes/score/pictures.ts'
+import { ONLY_PICTURES, PICTURES_NOT_READ } from '../../src/runtimes/score/picture-rules.ts'
 import {
   chatTexts,
   copyOf,
