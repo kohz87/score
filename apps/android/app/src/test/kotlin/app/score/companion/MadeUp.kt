@@ -6,6 +6,7 @@ import app.score.companion.core.answer.Glimpse
 import app.score.companion.core.answer.digestOf
 import app.score.companion.core.answer.startDigestOf
 import app.score.companion.core.api.Agent
+import app.score.companion.core.api.AgentModels
 import app.score.companion.core.api.Approval
 import app.score.companion.core.api.Calls
 import app.score.companion.core.api.Chat
@@ -242,6 +243,12 @@ class Pressed : Presses {
     override fun toldOfApp(build: Int) = said("told of $build")
     override fun getApp(newest: Newest) = said("get ${newest.build}")
     override fun saveApp(newest: Newest) = said("save app ${newest.build}")
+
+    override fun pauseAll() = said("pause all")
+    override fun pause(agentId: String) = said("pause $agentId")
+    override fun resumeAll() = said("resume all")
+    override fun resume(agentId: String) = said("resume $agentId")
+    override fun model(agentId: String, to: AgentModels.Item) = said("model $agentId ${to.model}")
 
     /** Without what the screens do by themselves. */
     val byFinger get() = all.filterNot { it.startsWith("seen") || it.startsWith("older") || it.startsWith("load") }

@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.score.companion.core.answer.Glimpse
+import app.score.companion.core.api.AgentModels
 import app.score.companion.core.api.Newest
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
@@ -111,6 +112,11 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun toldOfApp(build: Int) = model.toldOfApp(build)
         override fun getApp(newest: Newest) = model.updating.get(newest)
         override fun saveApp(newest: Newest) = pickers.save(newest)
+        override fun pauseAll() = model.settling?.pauseAll() ?: Unit
+        override fun pause(agentId: String) = model.settling?.pause(agentId) ?: Unit
+        override fun resumeAll() = model.settling?.resumeAll() ?: Unit
+        override fun resume(agentId: String) = model.settling?.resume(agentId) ?: Unit
+        override fun model(agentId: String, to: AgentModels.Item) = model.settling?.model(agentId, to) ?: Unit
         override fun browse(address: String) {
             if (!context.browse(address)) model.say("This phone has no browser for it.")
         }

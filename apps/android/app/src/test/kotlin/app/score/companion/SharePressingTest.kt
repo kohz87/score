@@ -199,6 +199,7 @@ class SharePressingTest {
         isnt("A newer Score app is ready")
         back()
         compose.onNodeWithText("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         press("A newer Score app is ready")
         press("Get it from Score")
         compose.runOnIdle { inside = inside.copy(getting = Getting.Coming) }
@@ -228,6 +229,7 @@ class SharePressingTest {
     fun `the licences are a page with every library and its text`() {
         show(MadeUp.inside)
         compose.onNodeWithText("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         press("Licences")
         val list = compose.onNode(hasScrollToIndexAction())
         list.performScrollToNode(hasText("okhttp-jvm", substring = true).or(hasText("okhttp-android", substring = true)))

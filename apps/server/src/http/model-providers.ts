@@ -4,7 +4,6 @@ import {
   ModelProviderSchema,
   ModelProvidersResponseSchema,
   PatchModelProviderRequestSchema,
-  ProviderModelSchema,
   ProviderModelsResponseSchema,
   PutModelKeyRequestSchema,
   type ModelPricing,
@@ -30,7 +29,6 @@ import {
   type ModelProviderRow,
   type ProviderFields,
 } from '../domain/model-providers.ts'
-import { keepProviderWindows } from '../domain/prices/provider-windows.ts'
 import { HttpError } from '../errors.ts'
 import { withoutKnownSecrets } from '../redact.ts'
 import { presetOf } from '../runtimes/score/presets.ts'
@@ -45,10 +43,10 @@ import {
   keyDoor,
   type KeyDoorDeps,
 } from './key-door.ts'
+import { listedModels } from './provider-model-list.ts'
 
 const ROOT = '/api/model-providers'
 const Params = z.object({ id: z.string().min(1).max(64) })
-const MOST_MODELS = 2000
 const badRequest = (status: number, message: string) =>
   new HttpError(status, 'bad_request', message)
 const notFound = () => new HttpError(404, 'not_found', 'Couldn’t find that model provider.')
@@ -255,18 +253,8 @@ export function registerModelProviderRoutes(
     const left = new AbortController()
     reply.raw.once('close', () => left.abort())
     try {
-      const listed = await provider(id).listModels(left.signal)
-      // One odd entry must not cost the person the whole list, and a provider may repeat a key it was sent.
-      const items = listed.filter(
-        (entry) =>
-          ProviderModelSchema.safeParse(entry).success &&
-          !holdsSecret(entry.model) &&
-          !holdsSecret(entry.label),
-      )
-      const answer = ProviderModelsResponseSchema.parse({ items: items.slice(0, MOST_MODELS) })
-      // The address may have changed while the provider answered: this list is of the one that was asked.
-      keepProviderWindows(db, { id, origin }, answer.items)
-      return answer
+      const items = await listedModels({ db, provider }, { id, origin }, left.signal)
+      return ProviderModelsResponseSchema.parse({ items })
     } catch (error) {
       if (error instanceof ModelError || error instanceof TurnError)
         throw new HttpError(502, 'provider_error', sentenceOf(error.code))

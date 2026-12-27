@@ -3,12 +3,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { decideApproval } from './domain/approval-decision.ts'
 import { homeSealer } from './auth/sealing.ts'
+import type { ProviderKeys } from './auth/provider-keys.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
 import { resolveJournalDir, type Config } from './config.ts'
 import { legacyJournalScope } from './installation-identity.ts'
 import { realHome } from './start-server-state.ts'
 import type { ScoreDb } from './db/index.ts'
 import { filesBeside } from './app-phone-files.ts'
+import { modelsForPhones } from './app-phone-models.ts'
 import { newestApp } from './app-phone-update.ts'
 import { assertTakesTasks } from './engines/own-work.ts'
 import type { EnginePort } from './engines/registry.ts'
@@ -25,6 +27,7 @@ import type { MediaStore } from './media/store.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
 import { createDoor } from './phone/door.ts'
+import type { ProviderFor } from './runtimes/score/types.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
 
 /** Ports that a router must never send to this computer, whatever Score has them for now. */
@@ -47,7 +50,19 @@ function whyNoTasks(sqlite: DatabaseSync, agentId: string): string | null {
  */
 export function registerPhones(
   app: FastifyInstance,
-  deps: Pick<AppApiDeps, 'clock' | 'getEpoch' | 'disabled' | 'programOf'> & {
+  deps: Pick<
+    AppApiDeps,
+    | 'clock'
+    | 'getEpoch'
+    | 'disabled'
+    | 'programOf'
+    | 'report'
+    | 'pauseAgent'
+    | 'pauseAll'
+    | 'changeModel'
+  > & {
+    keys: Pick<ProviderKeys, 'describe'>
+    provider: ProviderFor
     db: ScoreDb
     ingest: Ingest
     media: MediaStore
@@ -66,7 +81,9 @@ export function registerPhones(
   const onError = (error: unknown) => app.log.error({ err: error }, 'The door for phones failed')
   const apiDeps: AppApiDeps = {
     ...{ db, ingest, media, clock, disabled, onError, getEpoch: deps.getEpoch, ...deps.shown },
-    programOf: deps.programOf,
+    ...{ programOf: deps.programOf, report: deps.report, changeModel: deps.changeModel },
+    ...{ pauseAgent: deps.pauseAgent, pauseAll: deps.pauseAll },
+    modelsFor: modelsForPhones({ db, clock, keys: deps.keys, provider: deps.provider }),
     guestOf: (socket) => door.guestOf(socket),
     unlink: (id, still) => door.unlink(id, still),
     drop: (id) => door.drop(id),

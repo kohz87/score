@@ -46,6 +46,8 @@ interface Outgoing {
 class Ask(
     val method: String, val path: String, val json: String? = null, val query: String? = null,
     val file: Outgoing? = null, val wantsFile: Boolean = false,
+    /** Only one page shows it, and when Score takes too long over it, the phone doesn't ask it again right away. */
+    val isOfOnePage: Boolean = false,
 ) {
     /** At least its first line went to Score, and to nobody else. While this is false Score knows nothing of it, whatever went wrong. */
     @Volatile
@@ -56,6 +58,10 @@ class Ask(
     @Volatile
     var answeredAt: Long? = null
         internal set
+
+    /** Score has it, and the time for it is over. Begun anew, here or at another address, it would only take as long again. */
+    internal fun isOver(with: Attempt): Boolean = mayHaveArrived && with is Attempt.Silence &&
+        ((isOfOnePage && with.failure.isLate) || (file != null && with.failure.isTooSlow))
 }
 
 /** What happened on the way, since an IOException doesn't say how far it got. */
@@ -106,7 +112,7 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
     private suspend fun twice(ask: Ask, read: (Response) -> Attempt): Attempt {
         val (attempt, trace) = once(ask, read)
         // A connection that lay still may have ended meanwhile, and that says nothing. A new one does.
-        if (attempt is Attempt.Answer || trace.isNew) return attempt
+        if (attempt is Attempt.Answer || trace.isNew || (ask.isOfOnePage && ask.isOver(attempt))) return attempt
         withContext(Dispatchers.IO) { client.connectionPool.evictAll() }
         return once(ask, read).first
     }

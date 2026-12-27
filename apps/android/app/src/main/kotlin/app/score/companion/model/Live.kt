@@ -26,6 +26,7 @@ private val AGAIN = 30.seconds
 private val SHUT_OUT = 60.seconds
 /** A connection that lasted this long was a good one, and the next is made at once. */
 private val LASTED = 60.seconds
+private const val TOO_LONG = "Score took too long to answer this. Everything else goes on."
 private const val ODD = "Score said something this app doesn’t understand. An update may help."
 /** Chats that are kept in memory besides those on the screen. */
 private const val MOST_TALKS = 8
@@ -42,6 +43,8 @@ interface LiveOwner {
     suspend fun waitingRead(inside: Inside)
     /** Score answers again. */
     fun reached()
+    /** Whose days Reports counts by. */
+    val timezone: String
 }
 
 /**
@@ -58,6 +61,7 @@ class Live(
     private val readLast = mutableMapOf<Any, ComparableTimeMark>()
     private var everything = true
     private var isTaskStale = false
+    private val staleLooks = mutableSetOf<Look>()
 
     /** Messages of another conversation in the same chat: their words aren't shown here, and reading again wouldn't bring them. */
     private val elsewhere = mutableSetOf<Pair<ChatKey, String>>()
@@ -72,6 +76,8 @@ class Live(
         private set
 
     fun show(what: Shown) {
+        // Whoever goes there sees it as it is now.
+        staleLooks += what.looks - shown.looks
         shown = what
         what.chat?.let { if (it !in state.value.talks) staleTalks += it }
         if (what.task != state.value.outcome?.taskId) {
@@ -85,6 +91,12 @@ class Live(
     fun touchTask() {
         isTaskStale = true
         touch(null, Part.TASKS, Part.WAITING, Part.HOME)
+    }
+
+    /** The person paused or resumed agents, or gave one another model. */
+    fun touchAgents() {
+        staleLooks += Look.Agents
+        touch(null, Part.AGENTS, Part.HOME)
     }
 
     /** The person did something that changes this. */
@@ -170,10 +182,14 @@ class Live(
         Part.AGENTS -> 5_000
         Part.CHATS, Part.TASKS -> 3_000
         Part.HOME -> 2_000
+        // One that took too long isn't asked all the time.
+        Look.Agents -> if (Look.Agents in state.value.you.troubles) 30_000 else 2_000
+        // Score counts all runs of the range for it.
+        is Look.Reports -> 30_000
         else -> 1_000
     }.milliseconds
 
-    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }, OpenTask.takeIf { isTaskStale && shown.task != null }) + needed().filter { it in stale }).map { what ->
+    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }, OpenTask.takeIf { isTaskStale && shown.task != null }) + needed().filter { it in stale } + shown.looks.filter { it in staleLooks }).map { what ->
         what to (readLast[what]?.let { gapOf(what) - it.elapsedNow() } ?: Duration.ZERO).coerceAtLeast(Duration.ZERO)
     }
 
@@ -183,6 +199,7 @@ class Live(
         for ((what, wait) in due()) if (wait == Duration.ZERO) when (what) {
             is ChatKey -> talk(what)
             OpenTask -> task()
+            is Look -> look(what)
             else -> part(what as Part)
         }?.let { return it }
         return null
@@ -200,6 +217,22 @@ class Live(
                 told.takeUnless { it is Told.Refused }?.also { isTaskStale = true }
             }
         }
+    }
+
+    /** What Score says no to stands on its page, as with a task. So does silence, while Score answers other questions: only without those is it gone. */
+    private suspend fun look(what: Look): Told.Trouble? {
+        staleLooks -= what
+        readLast[what] = time.markNow()
+        val told = reading.look(what, owner.timezone)
+        if (told is Told.Good) return null.also { state.update { it.copy(you = told.value(it.you)) } }
+        val lost = if (told is Told.NotReached) reading.api.hello() as? Told.Trouble else told as Told.Trouble
+        // Whoever offers models is asked again only when the person wants it.
+        if (lost != null || what !is Look.Models) staleLooks += what
+        if (lost == null) {
+            readLast[what] = time.markNow()
+            state.update { it.copy(you = it.you.run { copy(troubles = troubles + (what to TOO_LONG)) }) }
+        }
+        return lost
     }
 
     private suspend fun part(part: Part): Told.Trouble? {
@@ -265,6 +298,12 @@ class Live(
         }
         if (odd == null) state.update { it.copy(readAt = now(), connection = Connection.Here(reading.place)) }
         if (device is Told.Good && changes == owner.changes) owner.settingsRead(device.value.settings, odd == null)
+        // The last, for one of these can take long, and the rest is there already.
+        for (what in shown.looks) when (val trouble = look(what)) {
+            null -> Unit
+            is Told.Refused, Told.NotUnderstood -> odd = trouble
+            else -> return trouble
+        }
         return odd
     }
 
@@ -326,6 +365,8 @@ class Live(
             // The bell is read anew when something waits; notifications come over a connection of their own (`told/`).
             is News.Told, is News.Stands -> Unit
         }
+        // Not the models: whoever offers them is asked each time, and agents begin and end all day.
+        if (news is News.Moved && news.what in setOf("agent", "home", "task")) staleLooks += shown.looks.filter { it !is Look.Models }
         wake.trySend(Unit)
     }
 

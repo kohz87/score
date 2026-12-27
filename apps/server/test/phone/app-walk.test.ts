@@ -1,4 +1,4 @@
-import { AppChatsSchema, AppMessagesSchema, AppTasksSchema, AppWaitingSchema, FIRST_PHONE_SETTINGS, type AppApproval } from '@score/contract' // prettier-ignore
+import { AppAgentModelsSchema, AppChatsSchema, AppMessagesSchema, AppTasksSchema, AppWaitingSchema, FIRST_PHONE_SETTINGS, type AppApproval } from '@score/contract' // prettier-ignore
 import { randomUUID } from 'node:crypto'
 import { existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -43,6 +43,10 @@ const folderOf = (agentId: string) => {
   const folder = join(tmpdir(), 'score-workspaces', agentId)
   return existsSync(folder) ? readdirSync(folder, { recursive: true }).map(String).sort() : []
 }
+
+const everyone = (score: Joined) =>
+  rowsOf(score, 'SELECT paused_at FROM team_state')[0]!['paused_at']
+const acts = (score: Joined) => count(score, 'phone_acts')
 
 /** A press on a task that nobody has started. */
 async function pressOn(
@@ -178,6 +182,54 @@ const WALKS: Record<Changing, Walk> = {
     prepare: ({ phone, worker }) => pressOn(phone, worker, 'edit', { check: true }),
     trace: ({ score }, { path }) =>
       rowsOf(score, 'SELECT check_result FROM score_tasks WHERE id = ?', idIn(path, 2)),
+  },
+  'POST /settings/pause-all': {
+    prepare: async () => ({ path: '/settings/pause-all', body: { seen: null } }),
+    trace: ({ score }) => [everyone(score), acts(score)],
+  },
+  'POST /settings/resume-all': {
+    async prepare({ score, phone }) {
+      await score.api('POST', '/api/team/pause')
+      const seen = String(everyone(score))
+      const signature = phone.yes({ act: 'resume_all', seen })
+      return { path: '/settings/resume-all', body: { seen, signature } }
+    },
+    trace: ({ score }) => [everyone(score), acts(score)],
+  },
+  'POST /settings/agents/:agentId/pause': {
+    prepare: async ({ worker }) => ({
+      path: `/settings/agents/${worker}/pause`,
+      body: { seen: null },
+    }),
+    trace: ({ score }) => [rowsOf(score, 'SELECT * FROM agent_pauses'), acts(score)],
+  },
+  'POST /settings/agents/:agentId/resume': {
+    async prepare({ score, phone, worker: agentId }) {
+      await score.api('POST', `/api/agents/${agentId}/pause`)
+      const [pause] = rowsOf(
+        score,
+        'SELECT paused_at FROM agent_pauses WHERE agent_id = ?',
+        agentId,
+      )
+      const seen = String(pause!['paused_at'])
+      const signature = phone.yes({ act: 'resume', agentId, seen })
+      return { path: `/settings/agents/${agentId}/resume`, body: { seen, signature } }
+    },
+    trace: ({ score }) => [rowsOf(score, 'SELECT * FROM agent_pauses'), acts(score)],
+  },
+  'POST /settings/agents/:agentId/model': {
+    async prepare({ phone, worker: agentId }) {
+      const path = `/settings/agents/${agentId}`
+      const { now: from, changedAt: seen, items } = AppAgentModelsSchema.parse(await phone.good('GET', `${path}/models`)) // prettier-ignore
+      const other = items.find((one) => one.providerId === from.providerId && one.model !== from.model)! // prettier-ignore
+      const to = { providerId: other.providerId, model: other.model }
+      const signature = phone.yes({ act: 'model', agentId, seen, from, to })
+      return { path: `${path}/model`, body: { from, seen, to, signature } }
+    },
+    trace: ({ score, worker }) => [
+      rowsOf(score, 'SELECT provider_id, model FROM agent_profiles WHERE id = ?', worker),
+      acts(score),
+    ],
   },
   'POST /files': {
     prepare: async () => ({ path: '/files?name=new.txt', body: Buffer.from('New for the walk') }),

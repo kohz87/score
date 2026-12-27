@@ -190,7 +190,7 @@ test('U36-d: only Reports and an agent’s list of runs can read these amounts, 
     ...['domain/coding-gauge.ts', 'domain/coding-tokens.ts', 'http/agent-history.ts'],
   ])
   expect(naming(/\b(?:codingGauge|codingDayPrice)\(/)).toEqual([
-    ...['domain/coding-gauge.ts', 'http/reports.ts'],
+    ...['domain/coding-gauge.ts', 'http/report-loader.ts'],
   ])
   // Nor does the database pass them on.
   const db = migrated()

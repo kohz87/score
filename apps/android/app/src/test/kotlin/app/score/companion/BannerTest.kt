@@ -37,6 +37,8 @@ import app.score.companion.core.keep.Way
 import app.score.companion.core.told.Ledger
 import app.score.companion.model.CameFor
 import app.score.companion.model.Inside
+import app.score.companion.model.Page
+import app.score.companion.model.PageKind
 import app.score.companion.model.noticeIdOf
 import app.score.companion.ui.BANNER_MS
 import app.score.companion.ui.Nav
@@ -67,6 +69,7 @@ class BannerTest {
     private var letters by mutableStateOf(1f)
 
     private fun shown(hides: Boolean = false, way: Way = Way.AT_ONCE) = MadeUp.inside.copy(way = way, device = MadeUp.inside.device!!.run { app.score.companion.core.api.Device(id, name, linkedAt, approves, settings.copy(hideDetails = hides)) })
+    private val pages = listOf(Page(PageKind.THIS_PHONE), Page(PageKind.REPORTS, Page.WEEK), Page(PageKind.AGENTS), Page(PageKind.AGENT, "builder"), Page(PageKind.MODEL, "builder"))
     private fun Inside.with(vararg all: WaitingItem) = copy(waiting = all.toList(), fresh = all.map(::noticeIdOf).toSet())
     private val asks = Question("q", "designer", "Which photo do you like?", "r2", listOf("The mountain"))
     private val push = MadeUp.push
@@ -84,7 +87,8 @@ class BannerTest {
     fun `it says who needs what in every place, by every way of being told, and never says yes`() {
         show()
         assertFalse(isThere())
-        val all = listOf<() -> Nav>({ Nav() }, { Nav(Tab.CHATS) }, { Nav(Tab.TASKS) }, { Nav(Tab.YOU) }, { Nav(Tab.CHATS, MadeUp.room) }, { Nav(isNew = true) }, { Nav(task = "t1") }, { Nav(Tab.YOU, sheet = SheetKind.QUIET) })
+        val all = listOf<() -> Nav>({ Nav() }, { Nav(Tab.CHATS) }, { Nav(Tab.TASKS) }, { Nav(Tab.YOU) }, { Nav(Tab.CHATS, MadeUp.room) }, { Nav(isNew = true) }, { Nav(task = "t1") }, { Nav(Tab.YOU, sheet = SheetKind.QUIET) }) +
+            pages.map { page -> { Nav(Tab.YOU, page = page) } } + { Nav(Tab.YOU, page = Page(PageKind.AGENTS), sheet = SheetKind.PAUSE_ALL) }
         for (way in Way.entries) for (place in all) {
             change { nav = place(); inside = shown(way = way).with(push) }
             assertTrue("$way ${nav.shown}", isThere())
@@ -104,6 +108,32 @@ class BannerTest {
         assertEquals("look approval:a", pressed.all.last { it.startsWith("look") })
         compose.onNodeWithContentDescription("Put this away").assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp).performClick()
         assertEquals("saw new", pressed.all.last())
+    }
+
+    @Test
+    fun `from every page under You, Look opens the bell over it, and Back leads to the page again`() {
+        show()
+        for (page in pages) {
+            change { nav = Nav(Tab.YOU, page = page); inside = shown().copy(you = MadeUpYou.inside.you).with(push) }
+            compose.onNodeWithText("Look").performClick()
+            assertEquals("look approval:a", pressed.all.last { it.startsWith("look") })
+            change { inside = inside.copy(fresh = emptySet(), cameFor = CameFor(noticeIdOf(push), Ledger.WAITS, About("other", "x"), java.time.Instant.EPOCH)) }
+            assertEquals(SheetKind.NEEDS to page, nav.sheet to nav.page)
+            compose.onNodeWithText("Push the release branch", substring = true).assertExists()
+            change { inside = inside.copy(cameFor = null); compose.activity.onBackPressedDispatcher.onBackPressed() }
+            assertEquals(null to page, nav.sheet to nav.page)
+        }
+    }
+
+    @Test
+    fun `the question before Pause all stays open under it`() {
+        nav = Nav(Tab.YOU, page = Page(PageKind.AGENTS), sheet = SheetKind.PAUSE_ALL)
+        inside = shown().with(push)
+        show()
+        assertTrue(isThere())
+        compose.onAllNodesWithText("Look").assertCountEquals(0)
+        compose.onNodeWithText("Pause all").performClick()
+        assertEquals("pause all", pressed.byFinger.last())
     }
 
     @Test

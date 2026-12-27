@@ -12,14 +12,19 @@ import type {
 import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import type { ModelsFor } from '../../app-phone-models.ts'
 import type { newestApp } from '../../app-phone-update.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { ProgramView } from '../../domain/needs-elsewhere.ts'
 import { HttpError } from '../../errors.ts'
+import type { AgentPause } from '../../http/agent-pause.ts'
 import type { AnswerQuestion } from '../../http/questions.ts'
+import type { ReportLoader } from '../../http/report-loader.ts'
 import type { postMessage, WrittenElsewhere } from '../../http/rooms/post-message.ts'
 import type { MessageBody } from '../../http/rooms/route-schemas.ts'
+import type { ChangeModel } from '../../http/score-agents.ts'
 import type { newTask, openingFor } from '../../http/tasks.ts'
+import type { TeamPause } from '../../http/team-pause.ts'
 import type { Ingest } from '../../hub/ingest.ts'
 import type { MediaStore } from '../../media/store.ts'
 import type { Guest } from '../listener.ts'
@@ -119,6 +124,14 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */
   readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>
+  /** The figures of the page Reports, by its very function. */
+  report: ReportLoader['load']
+  /** Pause and Resume as the page has them, for one agent and for everyone. */
+  pauseAgent: AgentPause
+  pauseAll: TeamPause
+  changeModel: ChangeModel
+  /** What an agent of Score's own can answer with: the models of the connections that work, as the page lists them. */
+  modelsFor: ModelsFor
   /** The app that a person put into Score's folder for their phones. */
   newestApp: ReturnType<typeof newestApp>
   onError(this: void, error: unknown): void

@@ -50,6 +50,7 @@ import {
 } from '../workspace/made-folders.ts'
 import { checkRoot, type RootPolicy } from '../workspace/policy.ts'
 import { requestIdempotency } from './idempotency.ts'
+import type { PauseGuard } from './pause-guard.ts'
 import { textsOutsideReceipts } from './score-agent-receipts.ts'
 import { sessionKey } from './session.ts'
 
@@ -121,8 +122,18 @@ export interface ScoreAgentRouteDeps {
   localOffer: (network: boolean) => LocalOffer
 }
 
+/** A change of the model from elsewhere than the page (decision 235). `guard` is asked in the transaction that writes. */
+export type ChangeModel = (
+  agentId: string,
+  model: ModelChoice,
+  guard: PauseGuard,
+) => Promise<AgentProfile>
+
 /** Score agents and their profiles (contract section 23). No turn is run here. */
-export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentRouteDeps): void {
+export function registerScoreAgentRoutes(
+  app: FastifyInstance,
+  deps: ScoreAgentRouteDeps,
+): ChangeModel {
   const { db, ingest, port } = deps
   const clock = deps.clock ?? Date.now
   const now = () => new Date(clock()).toISOString()
@@ -272,12 +283,14 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
     agentId: string,
     patch: ScoreAgentPatch,
     withPassword: boolean,
+    guard?: PauseGuard,
   ): Promise<AgentProfile> {
     let profile: AgentProfile | undefined
     await ingest.submit({
       source: 'score-agents',
       identity: `profile:${randomUUID()}`,
       apply({ sqlite }) {
+        guard?.still(sqlite)
         const current = scoreAgent(sqlite, agentId)
         assertProviders(sqlite, [...(patch.model ? [patch.model] : []), ...(patch.fallbacks ?? [])])
         if (patch.model || patch.fallbacks)
@@ -302,6 +315,7 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
             .prepare('UPDATE agent_lifecycle SET display_name = NULL WHERE agent_id = ?')
             .run(agentId)
         profile = profileOf(sqlite, getScoreAgent(sqlite, agentId)!)
+        guard?.done(sqlite, now())
         if (moved) return closeAgentApprovals(sqlite, agentId, now())
         return next.screen ? [] : closeBrowserApprovals(sqlite, agentId, now())
       },
@@ -388,4 +402,5 @@ export function registerScoreAgentRoutes(app: FastifyInstance, deps: ScoreAgentR
       return ProfileTextSchema.parse({ text, revision })
     },
   )
+  return (agentId, model, guard) => change(agentId, { model }, false, guard)
 }

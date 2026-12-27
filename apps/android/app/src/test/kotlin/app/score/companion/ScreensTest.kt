@@ -40,6 +40,8 @@ import app.score.companion.model.Getting
 import app.score.companion.model.Inside
 import app.score.companion.model.SharedTo
 import app.score.companion.model.LinkStep
+import app.score.companion.model.Page
+import app.score.companion.model.PageKind
 import app.score.companion.model.Stage
 import app.score.companion.model.TellState
 import app.score.companion.model.linkingEnded
@@ -92,7 +94,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "home-cant-read" to (Stage.Inside to MadeUp.inside.copy(cantReadLetters = true)),
         )
         private val places: Map<String, () -> Nav> = mapOf(
-            "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "tasks-hold" to { Nav(Tab.TASKS) }, "bell-tasks" to { Nav(sheet = SheetKind.NEEDS) }, "me" to { Nav(Tab.YOU) },
+            "home" to { Nav() }, "chats" to { Nav(Tab.CHATS) }, "tasks" to { Nav(Tab.TASKS) }, "tasks-hold" to { Nav(Tab.TASKS) }, "bell-tasks" to { Nav(sheet = SheetKind.NEEDS) }, "me" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) },
             "bell" to { Nav(sheet = SheetKind.NEEDS) }, "bell-mails" to { Nav(sheet = SheetKind.NEEDS) }, "bell-read" to { Nav(sheet = SheetKind.NEEDS) }, "bell-refuse" to { Nav(sheet = SheetKind.NEEDS) }, "bell-empty" to { Nav(sheet = SheetKind.NEEDS) },
             "home-tell" to { Nav() }, "tell" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "tell-trouble" to { Nav(Tab.YOU, sheet = SheetKind.TELL) }, "room-outsider" to { Nav(Tab.CHATS, MadeUp.room) }, "quiet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) }, "lock-after" to { Nav(Tab.YOU, sheet = SheetKind.LOCK) },
             "unlink" to { Nav(Tab.YOU, sheet = SheetKind.UNLINK) }, "link-again" to { Nav(sheet = SheetKind.AGAIN) },
@@ -102,10 +104,11 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "add" to { Nav(sheet = SheetKind.ADD) }, "to" to { Nav(sheet = SheetKind.TO) }, "members" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.MEMBERS) },
             "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
             "share" to { Nav() }, "share-files" to { Nav() }, "share-sent" to { Nav(sheet = SheetKind.SHARE) }, "share-waits" to { Nav(sheet = SheetKind.SHARE) },
-            "me-newer" to { Nav(Tab.YOU) }, "me-end" to { Nav(Tab.YOU) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-ready" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-misnamed" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
+            "me-newer" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) }, "me-end" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-ready" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-misnamed" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
             "banner" to { Nav() }, "banner-many" to { Nav(Tab.TASKS) }, "banner-hidden" to { Nav(Tab.CHATS, MadeUp.room) }, "banner-sheet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
+        private val pages = taskScreens + youScreens
         private val waits = MadeUp.inside.copy(
             connection = Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")),
             letters = listOf(
@@ -149,7 +152,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
 
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0} dark={1} letters={2}")
-        fun all(): List<Array<Any>> = (stages.keys + places.keys + taskScreens.keys).flatMap {
+        fun all(): List<Array<Any>> = (stages.keys + places.keys + pages.keys).flatMap {
             listOf(arrayOf<Any>(it, true, 1f), arrayOf<Any>(it, false, 1f), arrayOf<Any>(it, true, 1.5f), arrayOf<Any>(it, false, 1.5f))
         }
     }
@@ -158,6 +161,11 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     @Test
     @Config(qualifiers = "w320dp-h569dp")
     fun `is drawn on a narrow phone`() = drawn("-narrow")
+
+    /** On its side: what stands under You. */
+    @Test
+    @Config(qualifiers = "w640dp-h320dp-land")
+    fun `is drawn on a turned phone`() { if (name in youScreens) drawn("-turned") }
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")
@@ -171,14 +179,14 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
         compose.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
                 ScoreLook(isDark) {
-                    val (place, task) = places[name] to taskScreens[name]
+                    val (place, task) = places[name] to pages[name]
                     if (task != null) Box(Modifier.background(colors.ground)) { Places(task.inside, Pressed().also(task.pressed), MadeUp.now, remember(task.nav)) }
                     else if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
                     else Box(Modifier.background(colors.ground)) { Places(insideOf(name), Pressed(), MadeUp.now, place()) }
                 }
             }
         }
-        taskScreens[name]?.go?.invoke(compose)
+        pages[name]?.go?.invoke(compose)
         // After the moment in which nothing can be sent.
         if (name.startsWith("share")) compose.mainClock.advanceTimeBy(CALM_MS + 50)
         if (name.startsWith("me-")) compose.onNodeWithText("Licences").performScrollTo()

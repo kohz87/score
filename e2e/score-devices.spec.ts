@@ -1,4 +1,9 @@
-import { AppChatsSchema, AppMessagesSchema } from '../packages/contract/src/index.ts'
+import {
+  AppAgentsActedSchema,
+  AppAgentsSettingsSchema,
+  AppChatsSchema,
+  AppMessagesSchema,
+} from '../packages/contract/src/index.ts'
 import { expect, test, type Page } from '@playwright/test'
 import { createServer, type AddressInfo } from 'node:net'
 import { MadeUpPhone } from '../apps/server/test/phone/made-up-phone.ts'
@@ -109,8 +114,18 @@ for (const { width, colorScheme } of [
       await phone.good('POST', `/chats/${room.id}/messages`, { key: `e2e-${Date.now()}-${width}`, text }) // prettier-ignore
       const said = AppMessagesSchema.parse(await phone.good('GET', `/chats/${room.id}/messages`))
       expect(said.items.find(({ agentId }) => agentId === null)?.parts).toContainEqual({ kind: 'text', text, fromOthers: false }) // prettier-ignore
+      // It pauses an agent and, with its finger, lets it go on; both stand here.
+      const { items: agents } = AppAgentsSettingsSchema.parse(await phone.good('GET', '/settings/agents')) // prettier-ignore
+      const { id: agentId, name, pausedAt } = agents[0]!
+      const way = `/settings/agents/${agentId}`
+      const acted = AppAgentsActedSchema.parse(await phone.good('POST', `${way}/pause`, { seen: pausedAt })) // prettier-ignore
+      const seen = acted.agents.items.find(({ id }) => id === agentId)!.pausedAt!
+      await phone.good('POST', `${way}/resume`, { seen, signature: phone.yes({ act: 'resume', agentId, seen }) }) // prettier-ignore
       await page.reload()
       await expect(phones(page)).toContainText(/connected now at home/)
+      await phones(page).getByText('What phones changed').click()
+      await expect(phones(page).getByText(`${name} was paused`).first()).toBeVisible()
+      await expect(phones(page).getByText(`${name} may work again`).first()).toBeVisible()
       await shot('6-linked')
 
       const socket = await phone.connect(phone.door!.port, phone.door!.key)

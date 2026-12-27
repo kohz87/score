@@ -30,7 +30,8 @@ import { registerReportRoutes } from './http/reports.ts'
 import { registerRoutineRoutes } from './http/routines.ts'
 import { registerRulesRoutes } from './http/rules.ts'
 import { registerRunsOnRoutes } from './http/agent-runs-on.ts'
-import { registerScoreAgentRoutes } from './http/score-agents.ts'
+import type { ReportLoader } from './http/report-loader.ts'
+import { registerScoreAgentRoutes, type ChangeModel } from './http/score-agents.ts'
 import { registerAgentEngineRoutes } from './http/agent-engine.ts'
 import { registerHermesCopyRoutes } from './http/hermes-copy.ts'
 import { registerSandboxStatusRoute } from './http/sandbox-status.ts'
@@ -61,6 +62,13 @@ export interface DataRouteDeps {
   getSecurityPassword: () => SecurityPassword | undefined
 }
 
+/** What a linked phone asks for too, by the page's own functions (decision 235). */
+export interface DataRoutes {
+  report: ReportLoader['load']
+  /** Undefined without Score's own runtime. */
+  changeModel: ChangeModel | undefined
+}
+
 export function registerDataRoutes({
   app,
   port,
@@ -77,9 +85,10 @@ export function registerDataRoutes({
   coding,
   hermesCopy,
   getSecurityPassword,
-}: DataRouteDeps): void {
+}: DataRouteDeps): DataRoutes {
+  let changeModel: ChangeModel | undefined
   registerTaskRoutes(app, port, ingest, db, clock)
-  registerReportRoutes(app, port, db, clock)
+  const report = registerReportRoutes(app, port, db, clock)
   registerAgentRoutes(app, port, ingest, db, clock)
   if (db && ingest)
     registerProfileRoutes(app, {
@@ -91,7 +100,7 @@ export function registerDataRoutes({
     })
   if (score && db && ingest) {
     const { sandboxes, endScreen } = score.tools
-    registerScoreAgentRoutes(app, {
+    changeModel = registerScoreAgentRoutes(app, {
       ...{ db, ingest, port, clock, endScreen, onRemoved: desks?.removed },
       security: getSecurityPassword,
       policy: rootPolicyFor(config, db),
@@ -160,4 +169,5 @@ export function registerDataRoutes({
     })
   registerCurrencyRoutes(app, db)
   registerRulesRoutes(app, port, ingest, db, clock)
+  return { report, changeModel }
 }

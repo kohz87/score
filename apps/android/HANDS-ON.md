@@ -9,12 +9,12 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.3. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.4. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You it says version 0.2.3.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.2.4.* **(phone)**
 
-Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You before step 3, so that it is linked anew and approving takes your PIN too.
+Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You (in a newer app: You, **This phone**) before step 3, so that it is linked anew and approving takes your PIN too.
 
 ## Link
 
@@ -25,7 +25,7 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## Unlock
 
-7. On the phone, under **You**, press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *It asks for your finger or PIN.* **(phone)**
+7. On the phone, under **You**, open **This phone**, press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *It asks for your finger or PIN.* **(phone)**
 8. Open the list of recent apps. *Nothing of Score can be read there.* **(phone)**
 
 ## Send
@@ -50,7 +50,7 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## Be told
 
-20. Under **You** press **How this phone is told**, choose **At once**, and allow notifications. *A quiet line says that Score can reach this phone.* **(phone)**
+20. Under **You**, **This phone** press **How this phone is told**, choose **At once**, and allow notifications. *A quiet line says that Score can reach this phone.* **(phone)**
 21. Lock the phone and do step 12 from the computer. *Within seconds: "Something waits in Score", and no more.* **(phone)**
 22. Press it. *After your finger the bell opens at that card.* **(phone)**
 23. Leave the phone dark and still for two hours, off the charger, then do step 21 again. Note how late it comes. **(phone)**
@@ -71,25 +71,38 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## A newer app
 
-A second app lies ready for this, version 0.2.4. It differs from the first only in its number.
+A second app lies ready for this, version 0.2.5. It differs from the first only in its number.
 
-32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You and behind the bell.*
+32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You, This phone, and behind the bell.*
 
     ```bash
     SCORE_FOLDER=~/.score
     mkdir -p "$SCORE_FOLDER/android-app"
-    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.4-6.apk"
+    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.5-7.apk"
     ```
 
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
-34. Open `Score-0.2.4.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You it says version 0.2.4.* **(phone)**
-35. Under **You** press **Licences**, and one of the names. *Its licence stands there.*
+34. Open `Score-0.2.5.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You, This phone, it says version 0.2.5.* **(phone)**
+35. Under **You**, **This phone** press **Licences**, and one of the names. *Its licence stands there.*
+
+## Reports and agents
+
+This needs an app and a Score that both have them: You then shows **Reports** and **Agents**.
+
+36. Under **You** press **Reports**. On the computer open Score's page Reports for the last 7 days. *Both say the same amount. What coding agents would cost stands by itself and isn't in it.*
+37. Press **Today**, then **4 weeks**, then a line under "Went wrong" that has an arrow. *Its task or chat opens, and Back leads to Reports again.*
+38. Under **You**, **Agents** press an agent and switch **Pause** on. *No finger is asked, and Score on the computer says that it is paused.*
+39. Switch it off again. *Now your finger is asked. Close the question first: it stays paused. Then give your finger.* **(phone)**
+40. Under **Agents** press **Pause all agents**, then **Pause all**. *Everyone is paused, on the computer too.* Press **Resume all** and give your finger. **(phone)**
+41. Press one of Score's own agents, then **Model**, and choose another. *After your finger Score on the computer shows it too.* Put it back in the same way. A coding agent has no such choice. **(phone)**
+42. On the computer open **Settings**, **Devices**, **What phones changed**. *Steps 38 to 41 stand there with your phone's name.*
+43. Open **Reports**, turn the phone, leave the app until it locks, and come back. *You are still on Reports.* **(phone)**
 
 ## The end
 
-36. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**
-37. Under **You** press **Unlink this phone**. *The first screen comes, and the phone is gone from Score's list.*
-38. Link again (steps 3 to 6). *Your chats are back.*
-39. In Score remove the phone while the app is open. *Within half a minute the phone says that it was removed.*
+44. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**
+45. Under **You**, **This phone** press **Unlink this phone**. *The first screen comes, and the phone is gone from Score's list.*
+46. Link again (steps 3 to 6). *Your chats are back.*
+47. In Score remove the phone while the app is open. *Within half a minute the phone says that it was removed.*
 
 **From this trial app to your own release:** the two are signed differently, so Android doesn't put one over the other. Unlink, uninstall the trial app, install the release, and link again.

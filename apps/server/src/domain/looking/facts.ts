@@ -8,6 +8,7 @@ import { needTask } from '../score-tasks/rows.ts'
 import { lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
 import { nextTime } from '../repeating/due.ts'
 import { recipeSchedules } from '../recipe-schedules.ts'
+import { failures } from './failures.ts'
 import { taskLink } from './links.ts'
 import { addDays, dayKey, startOfDay } from '../reports-time.ts'
 
@@ -115,43 +116,13 @@ export const done = (sqlite: DatabaseSync, since: string): BriefLine[] =>
     ({ id }) => taskLink(id),
   )
 
+const WRONG = { task: 'it went wrong', job: 'it didn’t run', recipe: 'it couldn’t start' } as const
 /** Went wrong after `since` and wasn't put right: a task whose last word is a failure, a repeating job, a recipe. */
-export const failed = (sqlite: DatabaseSync, since: string): BriefLine[] => [
-  ...linesOf(
-    sqlite
-      .prepare(
-        `SELECT t.id, t.title, t.assignee AS agentId, t.room_id AS roomId, NULL AS jobId FROM score_tasks t
-         JOIN score_task_activity a ON a.task_id = t.id
-         WHERE a.kind = 'fail' AND a.at > ? AND t.need IS NOT 'question' AND t.status NOT IN ('done', 'archived')
-           AND a.n = (SELECT max(n) FROM score_task_activity WHERE task_id = t.id AND kind IN ('finish', 'fail', 'begin'))
-         ORDER BY a.at, t.n`,
-      )
-      .all(since),
-    ({ title }) => `${title}: it went wrong`,
-    ({ id }) => taskLink(id),
-  ),
-  ...linesOf(
-    sqlite
-      .prepare(
-        // One line for a job, however often it was: with the chat of the last time.
-        `SELECT 'fire:' || f.repeating_id AS id, j.title, j.agent_id AS agentId, j.room_id AS roomId, f.job_id AS jobId,
-           COUNT(*) AS count, MAX(f.due_at) AS last FROM score_fires f JOIN score_repeating j ON j.id = f.repeating_id
-         WHERE f.outcome = 'failed' AND f.noted_at > ? AND j.removed_at IS NULL GROUP BY f.repeating_id ORDER BY last`,
-      )
-      .all(since),
-    ({ title }) => `${title}: it didn’t run`,
-  ),
-  ...linesOf(
-    sqlite
-      .prepare(
-        `SELECT 'recipe:' || s.workflow_id AS id, d.name AS title, NULL AS agentId, s.room_id AS roomId, NULL AS jobId
-         FROM recipe_schedules s JOIN workflow_definitions d ON d.id = s.workflow_id
-         WHERE s.last_outcome = 'failed' AND s.last_at > ? ORDER BY d.name`,
-      )
-      .all(since),
-    ({ title }) => `${title}: it couldn’t start`,
-  ),
-]
+export const failed = (sqlite: DatabaseSync, since: string): BriefLine[] =>
+  failures(sqlite, since).map(({ id, kind, title, agentId, roomId, jobId, count }) => ({
+    ...{ id, agentId, over: false, count, text: redact(`${title}: ${WRONG[kind]}`) },
+    link: kind === 'task' ? taskLink(id) : (roomLink(roomId, jobId) ?? TASKS),
+  }))
 
 const TimedSchema = z.object({
   title: z.string(),

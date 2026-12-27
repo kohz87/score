@@ -5,6 +5,7 @@ import type { Sealer } from '../auth/sealing.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { HttpError } from '../errors.ts'
 import { forgetKnownSecret, registerKnownSecret } from '../redact.ts'
+import { actsOf } from './acts.ts'
 import { DOOR_LIMITS, Gate, type GateLimits } from './gate.ts'
 import { identityOf, makeIdentity } from './identity.ts'
 import { DoorMark, newMark } from './mark.ts'
@@ -194,6 +195,7 @@ export function createDoor(options: DoorOptions) {
           ...{ here: listener?.has(phone.id) ?? false, approves: phone.approvalKey !== null },
         })),
         link: mine(owner)?.look() ?? null,
+        acts: db.read(actsOf),
       }
     },
     beginLink: (owner: string): Promise<PhoneLinkCode> =>

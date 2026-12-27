@@ -144,8 +144,8 @@ fun SwitchRow(title: String, under: String, isOn: Boolean, isLast: Boolean, onCh
 
 /** `.sec` */
 @Composable
-fun Section(text: String) =
-    Text(text, Modifier.padding(start = 4.dp, top = 20.dp, end = 4.dp, bottom = 8.dp).semantics { heading() }, color = colors.muted, style = Type.section)
+fun Section(text: String, top: Dp = 20.dp) =
+    Text(text, Modifier.padding(start = 4.dp, top = top, end = 4.dp, bottom = 8.dp).semantics { heading() }, color = colors.muted, style = Type.section)
 
 /** `.ib` with `.ib em`: the bell and how much waits. */
 @Composable

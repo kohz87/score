@@ -81,8 +81,7 @@ class Door(
     suspend fun lookAround() = oneAtATime.withLock { drop() }
 
     suspend fun <T> ask(ask: Ask, read: (String) -> T): Told<T> =
-        // Score was there and the file is too large for this connection: at another address it would only begin anew.
-        answerTo({ it.ask(ask) }, { ask.file != null && ask.mayHaveArrived && it is Attempt.Silence && it.failure.isTooSlow }) { told(it, read) }
+        answerTo({ it.ask(ask) }, ask::isOver) { told(it, read) }
 
     /** The bytes of a file. */
     suspend fun fetch(ask: Ask): Told<ByteArray> = answerTo({ it.ask(ask) }, { false }) { answer ->

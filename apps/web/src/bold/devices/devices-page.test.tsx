@@ -28,7 +28,7 @@ const shut: Devices = {
     ...{ on: false, open: false, port: 8797, trouble: null, outside: null },
     ...{ home: ['192.168.1.20'], strangers: null, putBack: false },
   },
-  ...{ phones: [], link: null },
+  ...{ phones: [], link: null, acts: [] },
 }
 const open: Devices = {
   ...shut,
@@ -248,4 +248,29 @@ test('no look of a theme hides or covers the switch, the code or the question', 
   }
   expect(at('DoorCard.tsx')).toMatch(/className="bold-devices-switch" data-protected="flex"/)
   expect(at('LinkPhone.tsx')).toMatch(/className="bold-telegram-ask"\s+data-protected="flex"/)
+})
+
+test('what a phone changed stands there with its name, also when it is gone', async () => {
+  const at = '2026-12-25T10:00:00.000Z'
+  const act = { at, phone: 'Old phone', agent: 'Builder', detail: null }
+  const { phones } = open
+  show({
+    ...{ ...open, phones },
+    acts: [
+      { ...act, act: 'model', detail: 'from large (one) to small (one)' },
+      { ...act, act: 'resume' },
+      { ...act, act: 'pause' },
+      { ...act, act: 'pause_all', agent: null },
+    ],
+  })
+  await screen.findByText('What phones changed')
+  const lines = [
+    'Builder got another model, from large (one) to small (one)',
+    'Builder may work again',
+    'Builder was paused',
+    'Everyone was paused',
+  ]
+  for (const line of lines) expect(text()).toContain(line)
+  expect(text()).toContain('from Old phone')
+  expect(text()).toContain('It can’t change rules, permissions, keys, passwords or devices')
 })

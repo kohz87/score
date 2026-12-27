@@ -1,5 +1,11 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual, verify } from 'node:crypto'
-import type { AppApproval, AppCalls, AppStartCard, AppStartRequest } from '@score/contract'
+import type {
+  AppApproval,
+  AppCalls,
+  AppStartCard,
+  AppStartRequest,
+  ModelChoice,
+} from '@score/contract'
 import { readSpki } from './keys.ts'
 
 // What Score and a phone prove to each other above TLS (decision 232). node:crypto does the cryptography; here is only which bytes go
@@ -136,3 +142,27 @@ export const startBytes = ({ phoneId, now, tasks }: ToStart) =>
   ])
 export const startSigned = (key: Uint8Array, asked: ToStart, signature: string) =>
   signed(key, startBytes(asked), signature)
+
+/**
+ * What the finger says yes to about the agents (decision 235). Each act has a purpose of its own and names what the phone showed: the
+ * `pausedAt` it ends, or the model and the time of the settings that it changes.
+ */
+export type AgentsYes =
+  | { act: 'resume_all'; seen: string }
+  | { act: 'resume'; agentId: string; seen: string }
+  | { act: 'model'; agentId: string; seen: string; from: ModelChoice; to: ModelChoice }
+export function agentsYesBytes(phoneId: string, yes: AgentsYes): Buffer {
+  if (yes.act === 'resume_all') return canonical('score resume all v1', [phoneId, yes.seen])
+  if (yes.act === 'resume')
+    return canonical('score resume agent v1', [phoneId, yes.agentId, yes.seen])
+  return canonical('score change model v1', [
+    ...[phoneId, yes.agentId, yes.seen, yes.from.providerId, yes.from.model],
+    ...[yes.to.providerId, yes.to.model],
+  ])
+}
+export const agentsYesSigned = (
+  key: Uint8Array,
+  phoneId: string,
+  yes: AgentsYes,
+  signature: string,
+) => signed(key, agentsYesBytes(phoneId, yes), signature)

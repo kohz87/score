@@ -1,4 +1,4 @@
-import type { Devices, LinkedPhone } from '@score/contract'
+import type { Devices, LinkedPhone, PhoneAct } from '@score/contract'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { TelegramAsk as Ask } from '../telegram/TelegramAsk.tsx'
@@ -21,7 +21,7 @@ function seenLine({ here, lastSeenAt, lastPlace }: LinkedPhone): string {
 
 /** The phones that are linked, and linking one more. */
 export function PhonesCard({ devices }: { devices: Devices }) {
-  const { phones, door, link } = devices
+  const { phones, door, link, acts } = devices
   return (
     <section className="card" aria-labelledby="devices-phones">
       <h3 id="devices-phones">Linked phones</h3>
@@ -36,11 +36,36 @@ export function PhonesCard({ devices }: { devices: Devices }) {
       )}
       <LinkPhone open={door.open} outside={door.outside !== null} link={link} phones={phones} />
       <p className="small muted">
-        A phone can’t change settings, rules, keys, passwords or devices, and it reaches no terminal
-        and no files of your code.
+        Of your settings a phone changes three things: it can pause agents, and with a fingerprint
+        let them go on or give one another of your models. It can’t change rules, permissions, keys,
+        passwords or devices, and it reaches no terminal and no files of your code.
       </p>
+      {acts.length > 0 && (
+        <details>
+          <summary>What phones changed</summary>
+          <ul className="bold-devices-phones">
+            {acts.map((one, n) => (
+              <li key={`${one.at} ${n}`}>
+                <span className="grow">
+                  <span>{actLine(one)}</span>
+                  <span className="small muted">
+                    {moment(one.at)} · from {one.phone}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </section>
   )
+}
+
+function actLine({ act, agent, detail }: PhoneAct): string {
+  if (act === 'pause_all') return 'Everyone was paused'
+  if (act === 'resume_all') return 'The pause of everyone ended'
+  if (act === 'model') return `${agent} got another model, ${detail}`
+  return `${agent} ${act === 'pause' ? 'was paused' : 'may work again'}`
 }
 
 function Phone({ phone }: { phone: LinkedPhone }) {
@@ -56,7 +81,7 @@ function Phone({ phone }: { phone: LinkedPhone }) {
           </span>
           {!phone.approves && (
             <span className="small muted">
-              It has no fingerprint reader, so it can only refuse.
+              It has no fingerprint reader, so it can only refuse, and pause agents.
             </span>
           )}
         </span>

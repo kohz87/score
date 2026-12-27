@@ -33,9 +33,9 @@ The app is then at `apps/android/app/build/outputs/apk/debug/app-debug.apk`. It 
 **A newer app to try** what happens then: the same command with a higher number. The phone takes it only from the same computer, for the test signature is that computer's own, and never in the place of the app to keep:
 
 ```bash
-apps/android/gradlew -p apps/android :app:assembleDebug -Pscore.build=6 -Pscore.version=0.2.4
+apps/android/gradlew -p apps/android :app:assembleDebug -Pscore.build=7 -Pscore.version=0.2.5
 mkdir -p ~/.score/android-app
-cp apps/android/app/build/outputs/apk/debug/app-debug.apk ~/.score/android-app/score-0.2.4-6.apk
+cp apps/android/app/build/outputs/apk/debug/app-debug.apk ~/.score/android-app/score-0.2.5-7.apk
 ```
 
 `~/.score` is Score's own folder; if Score was started with another `SCORE_HOME`, take that one.
@@ -88,10 +88,10 @@ Bring Score itself up to date first: an older one doesn't take what is shared fr
 
    ```bash
    mkdir -p ~/.score/android-app
-   cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.2.4-6.apk
+   cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.2.5-7.apk
    ```
 
-The app then says "A newer Score app is ready" under You and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.
+The app then says "A newer Score app is ready" under You, This phone, and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.
 
 ## Check it
 

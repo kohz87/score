@@ -177,6 +177,20 @@ test('a refused park is reported and stays pending; a later pause retries it', a
   expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
 })
 
+test('NEW A7-15: a task that a resume couldn’t free is freed by one more pause and resume, for one agent and for all', async () => {
+  const task = await port.createTask({ title: 'Stuck', assignee: 'builder', roomId }, 'a')
+  for (const [n, who] of ['agents/builder', 'team'].entries()) {
+    expect((await post(`/api/${who}/pause`, {}, `p${n}`)).statusCode).toBe(200)
+    const actions = vi.spyOn(own, 'taskAction').mockRejectedValueOnce(new Error('hermes down'))
+    expect((await post(`/api/${who}/resume`, {}, `r${n}`)).statusCode).toBe(502)
+    expect((await port.getTask(task.id)).hermesStatus).toBe('scheduled')
+    actions.mockRestore()
+    expect((await post(`/api/${who}/pause`, {}, `q${n}`)).statusCode).toBe(200)
+    expect((await post(`/api/${who}/resume`, {}, `s${n}`)).statusCode).toBe(200)
+    expect((await port.getTask(task.id)).hermesStatus).toBe('todo')
+  }
+})
+
 test('pause never parks a task that has already started', async () => {
   const task = await port.createTask({ title: 'Going', assignee: 'builder', roomId }, 'a')
   // Hermes claimed it between Score's snapshot and the park.

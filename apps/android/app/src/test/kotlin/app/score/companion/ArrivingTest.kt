@@ -4,10 +4,16 @@ import app.score.companion.core.api.About
 import app.score.companion.core.keep.Way
 import app.score.companion.core.told.Ledger
 import app.score.companion.model.AppModel
+import app.score.companion.model.At
 import app.score.companion.model.CameFor
+import app.score.companion.model.Connection
+import app.score.companion.model.Page
+import app.score.companion.model.PageKind
+import app.score.companion.model.Shown
 import app.score.companion.model.noticeIdOf
 import kotlin.random.Random
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
@@ -46,6 +52,29 @@ class ArrivingTest : MadeUpLive() {
             model.leftScreen()
             assertEquals(emptySet<String>(), model.fresh)
         }
+    }
+
+    @Test
+    fun `pausing an agent, and a page that Score takes too long over, take nothing of what came away`() = test {
+        val agents = { at: String -> """{"everyonePausedAt":null,"items":[{"id":"a","name":"a","role":"","color":"#aabbcc","shape":"ball","pausedAt":$at,"runsOn":"m","model":{"providerId":"p","model":"m"},"changedAt":null}]}""" }
+        says = {
+            when {
+                it.path.endsWith("/models") -> { delay(8_000); silence }
+                it.path.endsWith("/settings/agents") -> ok(agents("null"))
+                it.path.endsWith("/pause") -> ok("""{"agents":${agents("\"2026-12-27T08:00:00Z\"")},"left":[]}""")
+                else -> null
+            }
+        }
+        val model = start()
+        model.show(Shown(At.YOU, page = Page(PageKind.MODEL, "a")))
+        asksOf(20_000)
+        wait("q", "a")
+        model.settling!!.pause("a")
+        asksOf(1_000)
+        assertEquals(setOf("question:a"), model.fresh)
+        asksOf(20_000)
+        assertEquals(setOf("question:a"), model.fresh)
+        assertTrue(model.inside.value.connection is Connection.Here)
     }
 
     @Test

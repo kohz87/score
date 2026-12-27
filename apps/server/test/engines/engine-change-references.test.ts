@@ -151,6 +151,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   home_suggestions: { agent_id: 'moves along' },
   main_agent_rules: { agent_id: 'moves along' }, // counts again when the agent has an engine that can be the main agent
   passed_tasks: { agent_id: 'moves along' }, // who gave the work out; the result comes back into the same chat
+  phone_acts: { agent_id: 'history only', agent_name: 'history only', detail: 'history only' }, // what a phone paused or changed
   producers: { profile: 'hermes only' },
   profile_operations: { target_name: 'hermes only', target_identity: 'hermes only' },
   recipe_schedules: { agent_map: 'checked' },

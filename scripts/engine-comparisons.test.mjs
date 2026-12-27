@@ -81,7 +81,7 @@ const LOOKUPS = {
   'domain/orchestration/quota-guard.ts': [1, "the agent's quota floor"],
   'http/agents.ts': [1, "the coding agent's own style"],
   'http/coding-agents.ts': [7, "the coding agents' own routes"],
-  'http/reports.ts': [1, 'the coding agents behind stored spend, removed ones too'],
+  'http/report-loader.ts': [1, 'the coding agents behind stored spend, removed ones too'],
   'mcp/access.ts': [1, 'a removed coding agent loses its access'],
 }
 

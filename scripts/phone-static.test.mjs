@@ -66,7 +66,8 @@ test('only Settings › Devices and the app that joins them reach the door', () 
 })
 
 test('its tables are named in its own folder only', () => {
-  const tables = /\b(?:phone_(?:door|sends|files)\b|(?:FROM|INTO|UPDATE|JOIN|DELETE FROM) phones\b)/
+  const tables =
+    /\b(?:phone_(?:door|sends|files|acts)\b|(?:FROM|INTO|UPDATE|JOIN|DELETE FROM) phones\b)/
   const named = naming(({ texts }) => texts.some((text) => tables.test(text)))
   expect(named.filter(outside)).toEqual([])
   expect(named).toContain(`${HOME}store.ts`)
@@ -106,25 +107,35 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
       .map((name) => name.slice(ROOT.length + 1)),
   )
   expect([...reached].sort()).toEqual([
+    // Reports and pausing agents (decision 235). Of these only what the test after the next names.
+    'domain/agent-lifecycle.ts',
+    'domain/agents.ts',
     'domain/approval-store.ts',
     'domain/boards/board-room-id.ts',
     // Marks what a person passed on from another app.
     'domain/connector-sign-in/strangers.ts',
+    'domain/looking/failures.ts',
     'domain/main-agent/main.ts',
     'domain/needs-elsewhere.ts',
     'domain/ownership.ts',
     'domain/plain-names.ts',
     'domain/questions.ts',
+    'domain/reports-time.ts',
     'domain/rooms.ts',
+    'domain/run-spend.ts',
+    'domain/run-tokens.ts',
+    'domain/score-agents/store.ts',
     // Of these only what the next test names.
     'domain/score-tasks/belongs.ts',
     'domain/score-tasks/check-default.ts',
     'domain/score-tasks/read-first.ts',
     'domain/score-tasks/rows.ts',
     'domain/tasks.ts',
+    'domain/team-pause.ts',
     'domain/what-waits.ts',
     'domain/work/direct-chat.ts',
     'engines/engine-of.ts',
+    'engines/labels.ts',
     'errors.ts',
     'hub/fanout.ts',
     'hub/snapshot.ts',
@@ -147,6 +158,29 @@ test('of the board the app API takes only what reads, by its name', () => {
     'check-default.ts checksByDefault',
     'read-first.ts readFirst',
     'rows.ts readTaskRow',
+  ])
+})
+
+/** Agents are paused, resumed and given a model through `context.ts` alone; here is only how they are, and what they cost. */
+test('of the agents and their figures the app API takes only what reads, by its name', () => {
+  const homes = ['agent-lifecycle.ts', 'agents.ts', 'team-pause.ts', 'score-agents/store.ts', 'run-spend.ts', 'run-tokens.ts', 'reports-time.ts', 'looking/failures.ts'].map((name) => `${ROOT}/domain/${name}`) // prettier-ignore
+  const taken = inside.flatMap(
+    (path) =>
+    read
+      .get(path)
+      .imports.filter(({ types, name }) => !types && homes.includes(name))
+      .flatMap(({ name, names }) => names.map((one) => `${name.slice(`${ROOT}/domain/`.length)} ${one}`)), // prettier-ignore
+  )
+  expect([...new Set(taken)].sort()).toEqual([
+    'agent-lifecycle.ts agentPausedAt',
+    'agents.ts readAgent',
+    'looking/failures.ts failures',
+    'reports-time.ts startOfDay',
+    'reports-time.ts todayKey',
+    'run-spend.ts runSpendInWindow',
+    'run-tokens.ts runTokensInWindow',
+    'score-agents/store.ts getScoreAgent',
+    'team-pause.ts teamPausedAt',
   ])
 })
 
