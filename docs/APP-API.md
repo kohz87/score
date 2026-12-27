@@ -96,6 +96,14 @@ All base64url is without padding. Signatures are ECDSA with SHA-256 over P-256, 
 | `POST /tasks/:taskId/act` | `AppActRequestSchema` `{ key, action, seen, text? }` | `AppSentSchema` |
 | `POST /tasks/:taskId/edit` | `AppEditRequestSchema` `{ key, seen, agentId?, when?, check? }`: all of it at once or nothing | `AppSentSchema` |
 | `GET /tasks/:taskId/files/:n` | `?message=` the id of the `result` that was read | the bytes of the file part with this `n` of its `result`, whichever chat it was done in; 409 `changed` when it has another result by now |
+| `GET /reports` | `range=today\|7d\|4w`, `tz`: the phone's time zone | `AppReportSchema`: the figures of the page Reports |
+| `GET /settings/agents` | | `AppAgentsSettingsSchema`: who is paused since when, and what each runs on |
+| `POST /settings/pause-all` | `{ seen }` | `AppAgentsActedSchema` `{ agents, left }`; no signature |
+| `POST /settings/resume-all` | `{ seen, signature }` | the same |
+| `POST /settings/agents/:agentId/pause` | `{ seen }` | the same; no signature |
+| `POST /settings/agents/:agentId/resume` | `{ seen, signature }` | the same |
+| `GET /settings/agents/:agentId/models` | | `AppAgentModelsSchema`: the models that can be chosen for one of Score's own agents; 409 `unsupported` for a coding agent |
+| `POST /settings/agents/:agentId/model` | `AppModelRequestSchema` `{ from, seen, to, signature }` | `AppAgentsActedSchema` |
 | `POST /files` | the bytes, `application/octet-stream`; `?name=&type=`; 25 MB | `AppUploadSchema`; `id` goes into `files` of a message |
 | `GET /device` | | `AppDeviceSchema`: this phone as Score has it |
 | `PUT /device/settings` | `PhoneSettingsSchema` | `PhoneSettingsSchema`: the settings as they are now |
@@ -199,6 +207,31 @@ get. Show **all** of it: the title, for whom it is and in which room, `why`, the
 
 Score makes each card again in the transaction that starts it. `changed`: some word of it is another one now; read it again and ask again, never sign by yourself. `moved_on`: it doesn't wait for a Start any more, also
 because this very request came before. One that isn't started holds up no other. A wrong signature is 403 `not_signed` and starts nothing. `start.json` is an example.
+
+## Reports
+
+The figures are those of the web's page, made by the same functions, for the days of `tz`: today, the last 7 days, or the last 28, today among them. `billed` is what was billed to the person's API keys. `coding` is what the
+coding agents' tokens would cost at API prices; the person pays their plan, not this amount. **Never add the two.** `usd: null` means that nobody knows: say so, never "$0". `unknownRuns` and `openRuns` are the runs that an amount leaves out; when `counted` is
+false, say only that something isn't known. `tokens.some`: "at least". `bars` can be empty. `wrong` lists what went wrong and wasn't put right since; one whose `taskId` and `chatId` are null leads nowhere on this phone. `more`: that many more are on the web.
+
+## Agents: pause, resume, model
+
+A paused agent finishes what it has begun and starts nothing new; its tasks on the board are held. `everyonePausedAt` counts for all agents, those made later too, and apps ask no model then. Resume all ends only that: an agent paused by itself stays paused.
+`left` names agents with tasks that couldn't be held, or let go: say it.
+
+Every request says what the phone showed. `seen` is the `pausedAt` (for all: `everyonePausedAt`) on the screen, null when it wasn't paused; for the model it is `changedAt`, and `from` is `now`, both of the list of models. If it moved on, the answer is 409 `changed` and nothing
+was done: read again and let the person press again. Pausing needs no finger. Resuming can undo a stop that the person made for safety, and another model can cost more, so both are signed with the approval key, over canonical of:
+
+| | Purpose | Fields |
+|---|---|---|
+| Resume all | `score resume all v1` | phone's id, seen |
+| Resume | `score resume agent v1` | phone's id, agentId, seen |
+| Model | `score change model v1` | phone's id, agentId, seen, from.providerId, from.model, to.providerId, to.model |
+
+A wrong signature, or a phone without that key, is 403 `not_signed`. A model that isn't in the list is refused with 422, also when its connection has no key (`provider_missing`). `agents.json` is an example. Nothing else of an agent can be changed or read here:
+no key, address, permission, connector, instruction or price. Each of these acts stands in Settings › Devices, "What phones changed", with the phone's name.
+
+A Score from before this has none of these routes: 404 `not_found`, "Couldn’t find that." Say that Score is older than the app.
 
 ## The stream
 

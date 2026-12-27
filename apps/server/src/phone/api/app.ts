@@ -7,8 +7,10 @@ import { hangUp } from '../linking.ts'
 import { phoneOf, seen } from '../store.ts'
 import { chatRoutes } from './chats.ts'
 import { stillAllowed, type AppApiDeps, type Part } from './context.ts'
+import { agentRoutes } from './agents.ts'
 import { deviceRoutes } from './device.ts'
 import { fileRoutes } from './files.ts'
+import { reportRoutes } from './reports.ts'
 import { doorRoutes } from './routes.ts'
 import { streamRoute } from './stream.ts'
 import { startRoute } from './start-tasks.ts'
@@ -37,6 +39,8 @@ const PARTS: readonly Part[] = [
     taskRoutes,
     taskActRoutes,
     startRoute,
+    reportRoutes,
+    agentRoutes,
     fileRoutes,
     streamRoute,
   ],

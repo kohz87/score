@@ -42,6 +42,8 @@ interface LiveOwner {
     suspend fun waitingRead(inside: Inside)
     /** Score answers again. */
     fun reached()
+    /** Whose days Reports counts by. */
+    val timezone: String
 }
 
 /**
@@ -58,6 +60,7 @@ class Live(
     private val readLast = mutableMapOf<Any, ComparableTimeMark>()
     private var everything = true
     private var isTaskStale = false
+    private val staleLooks = mutableSetOf<Look>()
 
     /** Messages of another conversation in the same chat: their words aren't shown here, and reading again wouldn't bring them. */
     private val elsewhere = mutableSetOf<Pair<ChatKey, String>>()
@@ -72,6 +75,8 @@ class Live(
         private set
 
     fun show(what: Shown) {
+        // Whoever goes there sees it as it is now.
+        staleLooks += what.looks - shown.looks
         shown = what
         what.chat?.let { if (it !in state.value.talks) staleTalks += it }
         if (what.task != state.value.outcome?.taskId) {
@@ -85,6 +90,12 @@ class Live(
     fun touchTask() {
         isTaskStale = true
         touch(null, Part.TASKS, Part.WAITING, Part.HOME)
+    }
+
+    /** The person paused or resumed agents, or gave one another model. */
+    fun touchAgents() {
+        staleLooks += Look.Agents
+        touch(null, Part.AGENTS, Part.HOME)
     }
 
     /** The person did something that changes this. */
@@ -169,11 +180,13 @@ class Live(
     private fun gapOf(what: Any): Duration = when (what) {
         Part.AGENTS -> 5_000
         Part.CHATS, Part.TASKS -> 3_000
-        Part.HOME -> 2_000
+        Part.HOME, Look.Agents -> 2_000
+        // Score counts all runs of the range for it.
+        is Look.Reports -> 30_000
         else -> 1_000
     }.milliseconds
 
-    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }, OpenTask.takeIf { isTaskStale && shown.task != null }) + needed().filter { it in stale }).map { what ->
+    private fun due(): List<Pair<Any, Duration>> = (listOfNotNull(neededTalk()?.takeIf { it in staleTalks }, OpenTask.takeIf { isTaskStale && shown.task != null }) + needed().filter { it in stale } + shown.looks.filter { it in staleLooks }).map { what ->
         what to (readLast[what]?.let { gapOf(what) - it.elapsedNow() } ?: Duration.ZERO).coerceAtLeast(Duration.ZERO)
     }
 
@@ -183,6 +196,7 @@ class Live(
         for ((what, wait) in due()) if (wait == Duration.ZERO) when (what) {
             is ChatKey -> talk(what)
             OpenTask -> task()
+            is Look -> look(what)
             else -> part(what as Part)
         }?.let { return it }
         return null
@@ -199,6 +213,16 @@ class Live(
                 state.update { if (it.outcome?.taskId != id || it.outcome is Outcome.There && told !is Told.Refused) it else it.copy(outcome = Outcome.Not(id, sentenceOf(told))) }
                 told.takeUnless { it is Told.Refused }?.also { isTaskStale = true }
             }
+        }
+    }
+
+    /** What Score says no to stands on its page, as with a task. */
+    private suspend fun look(what: Look): Told.Trouble? {
+        staleLooks -= what
+        readLast[what] = time.markNow()
+        return when (val told = reading.look(what, owner.timezone)) {
+            is Told.Good -> null.also { state.update { it.copy(you = told.value(it.you)) } }
+            is Told.Trouble -> told.also { staleLooks += what }
         }
     }
 
@@ -257,7 +281,7 @@ class Live(
             is Told.Refused, Told.NotUnderstood -> odd = device as Told.Trouble
             is Told.Trouble -> return device
         }
-        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } } + { task() }
+        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } } + { task() } + shown.looks.map<Look, suspend () -> Told.Trouble?> { { look(it) } }
         for (step in steps) when (val trouble = step()) {
             null -> Unit
             is Told.Refused, Told.NotUnderstood -> odd = trouble
@@ -326,6 +350,8 @@ class Live(
             // The bell is read anew when something waits; notifications come over a connection of their own (`told/`).
             is News.Told, is News.Stands -> Unit
         }
+        // Not the models: whoever offers them is asked each time, and agents begin and end all day.
+        if (news is News.Moved && news.what in setOf("agent", "home", "task")) staleLooks += shown.looks.filter { it !is Look.Models }
         wake.trySend(Unit)
     }
 

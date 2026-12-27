@@ -13,12 +13,12 @@ import type { BriefControl } from './http/brief-control.ts'
 import { createPlanStarter } from './http/plan-start.ts'
 import { registerAgentContextRoutes } from './http/agent-context.ts'
 import { registerAgentHistoryRoutes } from './http/agent-history.ts'
-import { registerAgentPauseRoutes } from './http/agent-pause.ts'
+import { registerAgentPauseRoutes, type AgentPause } from './http/agent-pause.ts'
 import { registerAttemptRoutes } from './http/attempts.ts'
 import { registerBriefRoutes } from './http/briefs.ts'
 import { registerNowRoutes } from './http/now.ts'
 import { registerOrchestrationRoutes } from './http/orchestrations.ts'
-import { registerTeamPauseRoutes } from './http/team-pause.ts'
+import { registerTeamPauseRoutes, type TeamPause } from './http/team-pause.ts'
 import { registerWatchRoutes } from './http/watch.ts'
 import { registerWorkflowRoutes } from './http/workflows.ts'
 import { registerRepeatingRoutes } from './http/repeating.ts'
@@ -41,6 +41,12 @@ export interface WorkRouteDeps {
   getSecurityPassword: () => SecurityPassword | undefined
 }
 
+/** Pause and Resume, for the phones too (decision 235). */
+export interface Pauses {
+  pauseAgent: AgentPause
+  pauseAll: TeamPause
+}
+
 export function registerWorkRoutes({
   app,
   port,
@@ -56,8 +62,8 @@ export function registerWorkRoutes({
   resumed,
   work,
   getSecurityPassword,
-}: WorkRouteDeps): void {
-  if (!db || !ingest) return
+}: WorkRouteDeps): Pauses | undefined {
+  if (!db || !ingest) return undefined
   const plans = createPlanStarter({ port, db, ingest })
   app.decorate('recoverPlanStarts', () => plans.recover())
   registerBriefRoutes(app, {
@@ -91,7 +97,7 @@ export function registerWorkRoutes({
     })
     app.decorate('repeating', repeating)
   }
-  registerTeamPauseRoutes(app, {
+  const pauseAll = registerTeamPauseRoutes(app, {
     db,
     ingest,
     control,
@@ -104,7 +110,7 @@ export function registerWorkRoutes({
   registerAgentHistoryRoutes(app, { port, db })
   registerAttemptRoutes(app, { db })
   registerAgentContextRoutes(app, { port, db })
-  registerAgentPauseRoutes(app, {
+  const pauseAgent = registerAgentPauseRoutes(app, {
     db,
     ingest,
     port,
@@ -120,4 +126,5 @@ export function registerWorkRoutes({
     disabled: () => bridge?.getCompatibility().disabled ?? port.status().compatibility.disabled,
     ...(clock ? { clock } : {}),
   })
+  return { pauseAgent, pauseAll }
 }

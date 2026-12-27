@@ -91,7 +91,7 @@ Bring Score itself up to date first: an older one doesn't take what is shared fr
    cp apps/android/app/build/outputs/apk/release/app-release.apk ~/.score/android-app/score-0.2.3-5.apk
    ```
 
-The app then says "A newer Score app is ready" under You and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.
+The app then says "A newer Score app is ready" under You, This phone, and behind the bell. Score needs no restart, and takes the highest build number that lies there (at most 25 MB). To take it back, delete the file.
 
 ## Check it
 

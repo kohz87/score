@@ -188,6 +188,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'outside_words',
     'passed_tasks',
     'passkeys',
+    'phone_acts',
     'phone_door',
     'phone_files',
     'phone_sends',

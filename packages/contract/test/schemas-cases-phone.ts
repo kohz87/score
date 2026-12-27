@@ -82,12 +82,45 @@ const starting = {
   ...{ late: null, rule: 'done', after: [], folders: [], digest, onlyInScore: null },
   parts: [{ kind: 'text', from: null, lead: '', text: 'All of it', quoted: false, outside: true }],
 }
+const act = { at, phone: 'My phone', act: 'pause', agent: 'Builder', detail: null }
+const spend = { usd: 1.5, estimated: false, unknownRuns: 1, counted: true, openRuns: 0 }
+const wrong = {
+  ...{
+    id: 't1',
+    title: 'Plan',
+    why: 'Stopped at the time limit',
+    at,
+    agentId: 'builder',
+    count: 1,
+  },
+  ...{ taskId: 't1', chatId: null, topicId: null },
+}
+const report = {
+  ...{ range: '7d', timezone: 'Asia/Singapore', at, billed: { ...spend, usd: null } },
+  ...{ tokens: { read: 9, written: 1, some: true }, coding: null },
+  bars: [{ label: 'Mon', usd: null, some: false }],
+  agents: [
+    { id: 'builder', name: 'Builder', color: '#19C39A', shape: 'hexagon', finished: 2, spend },
+  ],
+  wrong: { items: [wrong], more: 3 },
+}
+const choice = { providerId: 'one', model: 'large' }
+const agentSettings = {
+  ...{ id: 'builder', name: 'Builder', role: 'Builds', color: '#19C39A', shape: 'hexagon' },
+  ...{ pausedAt: null, runsOn: 'Large', model: choice, changedAt: at },
+}
+const models = {
+  ...{ now: choice, changedAt: at, more: 0, unread: ['Far away'] },
+  items: [
+    { ...choice, label: 'Large', connection: 'One', contextTokens: 9, price: 'free', fallback: false }, // prettier-ignore
+  ],
+}
 export const phoneCases = [
   ['OutsideHostSchema', 'home.example.org', 'https://home.example.org'],
   ['PhoneSettingsSchema', settings, { ...settings, quiet: { ...quiet, from: '24:00' } }],
   ['LinkedPhoneSchema', phone, { ...phone, lastPlace: 'Singapore' }],
   ['PhoneLinkSchema', link, { ...link, asks: { name: 'My phone', number: '12' } }],
-  ['DevicesSchema', { door, phones: [phone], link }, { door, phones: [phone] }],
+  ['DevicesSchema', { door, phones: [phone], link, acts: [act] }, { door, phones: [phone], link }],
   ['PutDoorRequestSchema', { on: true, password }, { on: true }],
   ['PutDoorAddressRequestSchema', { port: 8797, outside: null, password }, { port: 80, outside: null, password }], // prettier-ignore
   ['DevicesPasswordRequestSchema', { password }, { password, more: 1 }],
@@ -180,6 +213,19 @@ export const phoneCases = [
     { items: [{ id: 'approval:a1' }], quiet: true },
   ],
   ['AppStreamQuerySchema', { since: '12', epoch: 'e', notices: '1', beat: '240' }, { beat: '240' }],
+  ['PhoneActSchema', act, { ...act, act: 'delete' }],
+  ['AppReportRangeSchema', '4w', '30d'],
+  ['AppReportQuerySchema', { range: 'today', tz: 'Asia/Singapore' }, { range: 'today' }],
+  ['AppSpendSchema', spend, { ...spend, usd: -1 }],
+  ['AppGaugeSchema', { usd: null, atMost: false }, { usd: null }],
+  ['AppReportSchema', report, { ...report, wrong: { items: [{ ...wrong, title: 'Two\nlines' }], more: 0 } }], // prettier-ignore
+  ['AppAgentSettingsSchema', agentSettings, { ...agentSettings, pausedAt: 'now' }],
+  ['AppAgentsSettingsSchema', { everyonePausedAt: null, items: [agentSettings] }, { items: [] }],
+  ['AppAgentsActedSchema', { agents: { everyonePausedAt: at, items: [] }, left: [{ agentId: null, name: 'Nobody’s', tasks: 1 }] }, { left: [] }], // prettier-ignore
+  ['AppAgentModelsSchema', models, { ...models, items: [{ ...choice, label: 'Large' }] }],
+  ['AppPauseRequestSchema', { seen: null }, {}],
+  ['AppResumeRequestSchema', { seen: at, signature }, { seen: null, signature }],
+  ['AppModelRequestSchema', { from: choice, seen: at, to: { ...choice, model: 'small' }, signature }, { from: choice, seen: at, to: choice, signature, effort: 'high' }], // prettier-ignore
   ['PhoneNameSchema', 'My phone', 'My\u202Ephone'],
   [
     'AppLinkRequestSchema',

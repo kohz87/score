@@ -38,9 +38,9 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 8. Press "Fold" on Home's first card, then "Open". Go through Home, Chats, Tasks and You. *You see:* your real chats and tasks, and the last words of each room.
 9. Change the phone to light, then to dark, then to the largest letters. *You see:* all words can still be read, nothing lies over something else, and on the board you reach all four columns.
 10. Swipe back from Tasks. *You see:* Home first, then the app closes.
-11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details in notifications" is on under You. **(phone only)**
-12. Under You press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *You see:* the lock; your finger or the phone's PIN opens it. **(phone only)**
-13. Under You switch "Every message of an agent" on and off a few times, quickly. *You see:* the switch stays as you left it.
+11. Leave the app and open the list of recent apps. *You see:* nothing of Score's content, as long as "Hide details in notifications" is on under You, This phone. **(phone only)**
+12. Under You, **This phone** press **Lock this app** and choose **Each time you leave it**. Leave the app and come back. *You see:* the lock; your finger or the phone's PIN opens it. **(phone only)**
+13. Under You, **This phone** switch "Every message of an agent" on and off a few times, quickly. *You see:* the switch stays as you left it.
 
 ## Write
 
@@ -77,7 +77,7 @@ open Score, **More**, then **Code**; press the name of the folder at the top and
 32. In Score remove the phone while the app is open. *You see:* "This phone was removed" within half a minute, or that Score doesn't let this phone in.
 33. Link again (steps 4 to 6), but when the six digits are there press **Cancel** on the phone. *You see:* in Score, after a few seconds, "The phone stopped. Nothing was linked." and no Yes to press.
 34. The same once more, but leave the app instead of Cancel. *You see:* the same in Score, and on the phone that linking stopped because you left. **(phone only)**
-35. Link again to the end. Without network write a message, then press **Unlink this phone** under You. *You see:* it says that one waiting message will be gone. Network on, **Unlink**: the first screen, and the phone is gone from Score's list.
+35. Link again to the end. Without network write a message, then press **Unlink this phone** under You, **This phone**. *You see:* it says that one waiting message will be gone. Network on, **Unlink**: the first screen, and the phone is gone from Score's list.
 
 ## The bell and approvals
 
@@ -90,9 +90,9 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 
 ## Notifications **(phone only)**
 
-40. On Home press **Choose**, then **At once**. Is there no such question, or did you press **No**? Then under You press **How this phone is told**. Android asks whether Score may show notifications: allow it. *You see:* a quiet line "Score can reach this phone".
+40. On Home press **Choose**, then **At once**. Is there no such question, or did you press **No**? Then under You, **This phone** press **How this phone is told**. Android asks whether Score may show notifications: allow it. *You see:* a quiet line "Score can reach this phone".
 41. Lock the phone and let an agent ask for your OK. *You see:* one sound within seconds and only "Something waits in Score". Press it: after your finger the bell opens at that card.
-42. Under You switch **Hide details in notifications** off and do it again. *You see:* locked, only who wants something; unlocked, the words with "Refuse" and "Look and approve". Lock again: the words are gone.
+42. Under You, **This phone** switch **Hide details in notifications** off and do it again. *You see:* locked, only who wants something; unlocked, the words with "Refuse" and "Look and approve". Lock again: the words are gone.
 43. Press **Refuse** on one. *You see:* it goes, and Score has your no. Answer another on the computer: its notification goes within seconds.
 44. Write to an agent: `Ask me with your question tool: the mountain or the harbour? Offer just these two answers.` Leave the app at once, and press one on the notification itself. *You see:* the answer is given with one press. Then: `Ask me with your question tool whether to go on, with the answers Yes and No, and explain it in at least ten sentences inside the question.` *You see:* no Yes and No there, only **Open to read it all**.
 45. Switch Wi-Fi off, then mobile data on or the other way round, and let an agent ask. *You see:* it comes over the other network, if Score can be reached from outside; else as soon as you are home, once.
@@ -137,8 +137,8 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 
 ## A newer app **(phone only)**
 
-72. Put the newer trial app into Score's folder as in step 32 of HANDS-ON.md, or make one yourself (README, "A newer app to try"). Open the app anew. *You see:* one line under You, and one behind the bell that is gone the next time. The bell's number doesn't count it.
-73. Get it, save it, open it in Files. *You see:* Android's question, then the new version under You; the link, drafts and settings are still there.
+72. Put the newer trial app into Score's folder as in step 32 of HANDS-ON.md, or make one yourself (README, "A newer app to try"). Open the app anew. *You see:* one line under You, This phone, and one behind the bell that is gone the next time. The bell's number doesn't count it.
+73. Get it, save it, open it in Files. *You see:* Android's question, then the new version under You, This phone; the link, drafts and settings are still there.
 74. Put beside it one signed by another key (made on another computer), with a still higher number. *You see:* the app says that it isn't from whoever made it, and offers nothing to save. Do the same on a phone with Android 10 or 13, if you have one: there Android reads signatures in its own way.
 75. Give a file a number in its name that isn't its own. *You see:* the app says which number it has. Take the files away again.
 76. Open **Licences** and read three of them. Turn the phone. *You see:* the page scrolls without stuttering.
@@ -149,3 +149,11 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 78. Write a message at home, leave the house while an agent answers. *You see:* the answer goes on over mobile data, if Score can be reached from outside, and nothing stands there twice.
 
 **Later, from the trial app to your own release:** the two have different signatures, so Android doesn't put one over the other. Unlink the phone, uninstall the trial app, install the release, link again.
+
+## Reports and agents
+
+79. Go through steps 36 to 43 of HANDS-ON.md. *You see:* what stands there.
+80. Open an agent's page on the phone and pause that agent on the computer. *You see:* the switch follows within seconds. Do it once without a network on the phone, then switch the network on and press the switch at once. *You see:* either it does what you see, or it says that this changed and nothing was done.
+81. Network off, open **Reports**. *You see:* the last figures with their time, or that Score wasn't reached; never $0 in their place.
+82. Set the phone to its largest letters and to dark, then turn it, and go through You, Reports, Agents, an agent and Model. *You see:* no amount and no name is cut, and every button can be reached.
+83. With TalkBack swipe through Reports. *You hear:* each day with its amount, "not known" where nobody knows, and each line of "Went wrong" as one. **(phone only)**

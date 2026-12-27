@@ -14,6 +14,7 @@ import { connect, type ConnectionOptions, type TLSSocket } from 'node:tls'
 import { certificateFor } from '../../src/phone/certificate.ts'
 import { keyHash, spkiOf } from '../../src/phone/keys.ts'
 import {
+  agentsYesBytes,
   approvalBytes,
   canonical,
   cardDigest,
@@ -23,6 +24,7 @@ import {
   scoreProof,
   startBytes,
   startDigest,
+  type AgentsYes,
   type Linking,
 } from '../../src/phone/proofs.ts'
 
@@ -150,6 +152,10 @@ export class MadeUpPhone {
     const tasks = cards.map((card) => ({ id: card.id, digest: startDigest(card) }))
     const signature = this.#finger(startBytes({ phoneId: this.id, now, tasks }))
     return { tasks, now, signature }
+  }
+  /** Resume, or another model, for exactly what its screen shows. */
+  yes(act: AgentsYes): string {
+    return this.#finger(agentsYesBytes(this.id, act))
   }
   #finger(bytes: Buffer): string {
     const { privateKey } = this.approval

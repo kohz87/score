@@ -156,14 +156,14 @@ fun OnlySheet(inside: Inside, board: Board, onClose: () -> Unit) = Sheet("Whose 
 
 /** `.sg`. As wide as the screen; what large letters leave no room for stands in a second line, so that no column is cut or hidden. */
 @Composable
-private fun Segments(all: List<Pair<String, String>>, now: String, onPick: (String) -> Unit) = FlowRow(
+internal fun Segments(all: List<Pair<String, String>>, now: String, onPick: (String) -> Unit, isEven: Boolean = false) = FlowRow(
     Modifier.padding(bottom = 14.dp).fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(colors.raised).padding(4.dp).selectableGroup(),
     Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically,
 ) {
     for ((id, label) in all) {
         val isOn = id == now
         Box(
-            Modifier.clip(RoundedCornerShape(19.dp)).background(if (isOn) colors.card else Color.Transparent)
+            (if (isEven && LocalDensity.current.fontScale < 1.3f) Modifier.weight(1f) else Modifier).clip(RoundedCornerShape(19.dp)).background(if (isOn) colors.card else Color.Transparent)
                 .selectable(isOn, role = Role.Tab) { onPick(id) }.heightIn(min = 38.dp).padding(horizontal = 11.dp),
             Alignment.Center,
         ) {

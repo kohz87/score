@@ -49,7 +49,7 @@ Yes: read `/waiting` anew; if the card is gone or another one, say so and stop. 
 
 ## Told in good time (`core/told/`, `told/`)
 
-There is no Firebase, so the app hears by a connection of its own. The person chooses on Home or under You; nothing is chosen for them, for a line that stays among the notifications would surprise. Read on developer.android.com in December 2026:
+There is no Firebase, so the app hears by a connection of its own. The person chooses on Home or under You › This phone; nothing is chosen for them, for a line that stays among the notifications would surprise. Read on developer.android.com in December 2026:
 
 | | At once | Now and then |
 |---|---|---|
@@ -127,7 +127,7 @@ The person chooses the main agent, an agent, a room or a new task, and may add w
 
 ## A newer app (`model/Updating.kt`, `keys/OwnApp.kt`, `files/Licences.kt`, `ui/AboutApp.kt`)
 
-The owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
+The owner puts `score-<version>-<build>.apk` into `android-app` in Score's folder. `hello` names the newest with its size and SHA-256; the app shows one line under You › This phone, and one behind the bell until it was seen. It isn't counted there, for it waits for nobody. Nobody but the owner's Score is asked.
 
 At a press the app gets the file over its pinned connection, compares size and SHA-256, and then package, build number and signer with its own. **The signer:** Android is asked in the old way and in the new one, for Android 10 and 13 look at the signature only then. All that sign the file now must be those that sign the running app. A file with a wrong number in its name is refused with its right name. What came belongs to the one app that Score named; when Score has another, it is begun anew. Only a file that passes can be saved, where the person says by Android's picker. They open it in the phone's Files app, where Android asks, and checks the signer once more.
 
@@ -136,7 +136,7 @@ At a press the app gets the file over its pinned connection, compares size and S
 
 **An app that is too old** (426) shows Score's sentence and the same steps, for `/hello` and `/update` answer an app of any age.
 
-**The licences** under You are made by the build from the list of what goes into the release (`app/licences.gradle.kts`): each library with its licence and text. A test compares the page with that list, and the build stops at a licence that isn't allowed. OkHttp brought Mozilla's list of public suffixes, under the MPL and named in no POM; the app needs no cookies, so the list was taken out.
+**The licences** under You › This phone are made by the build from the list of what goes into the release (`app/licences.gradle.kts`): each library with its licence and text. A test compares the page with that list, and the build stops at a licence that isn't allowed. OkHttp brought Mozilla's list of public suffixes, under the MPL and named in no POM; the app needs no cookies, so the list was taken out.
 
 ## Files, pictures, speaking
 
@@ -187,18 +187,31 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 
 **The place of the reader** (`ui/Keeping.kt`): at the end the list follows; anywhere else the line that is read stays where it is while an answer grows. **Pictures** on the screen are held; the rest gives way above 64 MB, and none is asked for again while it is seen.
 
+## You, Reports and Agents (decision 235; `model/UnderYou.kt`, `model/Settling.kt`, `ui/YouPlace.kt`)
+
+"You" is a list of ways: Reports, then Settings with Agents and This phone; what stood under You before is This phone. Each page is a `Page` (a kind, and what it is about) with the page above it, so Back goes one step at a time, and the place outlives a turn, the end of the app and the lock.
+The bar stays one level under You. **A new page** is a `PageKind`, a line in `YouPlace.kt` and one in `UnderYou` of `Places.kt`; what it reads is a `Look`, which `Live.kt` reads while it is on the screen.
+
+Reports are read again at most every 30 seconds while something changes, agents every 2, models only when their page opens. A figure from before stays, with its time, while Score isn't reached. The app adds nothing up: every amount is Score's.
+Pausing goes at once; resuming and another model go through the finger, with `core/answer/AgentsYes.kt`. Each names what the page showed. After 409 `changed` the page is read again and says so. Only one of these acts is on its way at a time.
+A Score without these routes answers 404 `not_found` "Couldn’t find that."; then the page says that Score is older than the app, and the rest goes on.
+
 ## Seams for the next parts
+
+- Knowledge and Screens get a line each on "You", and Home the live screen; until then nothing of them is shown, nor "What it remembers" on an agent's page.
 
 - What a newer Score offers that this app doesn't know (a move that asks something new, a Start card with a new field) is not shown as a button; the page says that it is for the web.
 
 ## Different from the mock-up, on purpose
 
 No "Type the address instead" (Score can't link without the code), no calendar or mail in the day's card (the API has none). "Unlink this phone" for "Remove this phone".
-On the board: a sign to search beside the bell. A new task has a second box for more words, "I want to check the result" for "Tell me when it is done" (the latter is a wish of the whole phone, under You), and "At a time" and "After other tasks" for one ready time and one ready task. A file is saved, not shared.
+On the board: a sign to search beside the bell. A new task has a second box for more words, "I want to check the result" for "Tell me when it is done" (the latter is a wish of the whole phone, under This phone), and "At a time" and "After other tasks" for one ready time and one ready task. A file is saved, not shared.
 One more line, "Lock this app": the mock-up says the time can be changed. Agents have Score's own shapes. The steps line says "5 steps" without a time, for the API has none; opened it names the tools, not what they did. The arrow to send is grey while there is nothing to send. A result has its words and files, without
 the mock-up's figures and without "Checked by reviewer": the API has neither. Code is in the phone's own font.
 In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Trash 2"; each call as it is sent stands under its names. A notification has "Look and approve" for "Approve", and no words on a locked phone. New are the row "How this phone is told" and the card on Home that asks for it once.
 In "Share to Score": also rooms and "New task", the microphone, "Read all of it", "Open the chat", and "On its way" while Score isn't reached. That a notification comes is said only when one will. With large letters the name of a chat takes up to three lines.
+Under You: "in 7 days" for "this week", for that is what is counted. "You pay your plan, not this amount." for "Your subscription covers it.", which Score can't know; "≈" before that amount. The question before Pause all also says that apps ask no model and that agents made later wait too.
+While everyone is paused, an agent's page has a way to Resume all in the place of its switch. A model's line names its connection, how much it takes at once and when its price isn't known; more than twelve models can be searched. With large letters the bars are lines with an amount. Unlink, lock and "This app" look as before.
 
 ## Tests, and what they can't show
 

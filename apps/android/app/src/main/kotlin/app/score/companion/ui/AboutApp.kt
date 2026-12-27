@@ -44,7 +44,7 @@ fun ToldOfApp(inside: Inside, presses: Presses, nav: Nav) {
     val newest = inside.newest?.takeIf { it.build > inside.toldOfApp } ?: return
     DisposableEffect(newest.build) { onDispose { presses.toldOfApp(newest.build) } }
     Card(Modifier.padding(top = 4.dp), padding = RowsPadding) {
-        PressRow("A newer Score app is ready", "Version ${newest.version}. You find it under You, too", Sign.SAVE, isLast = true) { nav.over(SheetKind.UPDATE) }
+        PressRow("A newer Score app is ready", "Version ${newest.version}. You find it under You › This phone, too", Sign.SAVE, isLast = true) { nav.over(SheetKind.UPDATE) }
     }
 }
 

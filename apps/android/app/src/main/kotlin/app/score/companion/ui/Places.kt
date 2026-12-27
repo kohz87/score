@@ -37,6 +37,8 @@ import app.score.companion.model.Connection
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
+import app.score.companion.model.Page
+import app.score.companion.model.PageKind
 import app.score.companion.model.detailsOf
 import app.score.companion.model.notReached
 import app.score.companion.model.noticeIdOf
@@ -45,7 +47,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-/** The four places and the chats, the bar under them and the sheets over them. Back closes a sheet, then the chat, then goes Home, then leaves the app. */
+/** The four places and the chats, the bar under them and the sheets over them. Back closes a sheet, then the chat, then the pages under You, then goes Home, then leaves the app. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
@@ -68,11 +70,11 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
                         nav.tab == Tab.HOME -> HomePlace(inside, presses, nav, now)
                         nav.tab == Tab.CHATS -> ChatsPlace(inside, presses, now, nav::over, nav::chat)
                         nav.tab == Tab.TASKS -> TasksPlace(inside, presses, now, nav, board)
-                        else -> YouPlace(inside, presses, nav::over)
+                        else -> UnderYou(nav.page, inside, presses, nav, now)
                     }
                 }
                 // The keyboard takes its room.
-                if (chat == null && task == null && !nav.isNew) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
+                if (nav.hasTabs) if (WindowInsets.isImeVisible) Spacer(Modifier.windowInsetsBottomHeight(WindowInsets.safeDrawing)) else TabBar(nav.tab, nav::go)
             }
         }
         Over(inside, presses, now, nav, board)
@@ -80,6 +82,16 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
     }
     // That sheet has a Back of its own.
     BackHandler(nav.canGoBack && nav.sheet != SheetKind.SHARE, nav::back)
+}
+
+@Composable
+private fun UnderYou(page: Page?, inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = when (page?.kind) {
+    null -> YouPlace(inside, presses, nav)
+    PageKind.THIS_PHONE -> PhonePage(inside, presses, nav::back, nav::over)
+    PageKind.REPORTS -> ReportsPage(page.about, inside, presses, nav, now)
+    PageKind.AGENTS -> AgentsPage(inside, presses, nav)
+    PageKind.AGENT -> key(page.about) { AgentPage(page.about, inside, presses, nav) }
+    PageKind.MODEL -> ModelPage(page.about, inside, presses, nav)
 }
 
 /** In by a notification: to its card, its chat or its result. One that was answered meanwhile says so. */
@@ -126,6 +138,7 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.SHARE -> ShareSheet(inside, presses, nav)
         SheetKind.UPDATE -> UpdateSheet(inside, presses, nav::close)
         SheetKind.LICENCES -> LicencesSheet(nav::close)
+        SheetKind.PAUSE_ALL -> PauseAllSheet(presses, nav::close)
         SheetKind.WHO, SheetKind.GIVE, SheetKind.WHEN, SheetKind.WORDS, SheetKind.SURE -> TaskSheets(inside, presses, nav, now)
         null -> Unit
     }

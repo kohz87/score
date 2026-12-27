@@ -69,6 +69,8 @@ class AppModel(
         private set
     var acting: Acting? = null
         private set
+    var settling: Settling? = null
+        private set
     private var shown = Shown()
     private var isVisible = false
     private var opening: Job? = null
@@ -117,6 +119,7 @@ class AppModel(
         talking = Talking(new, live, _inside, viewModelScope, ::say, writing.boxes::answered)
         deciding = Deciding(new, live, _inside, viewModelScope, phone, ::say)
         acting = Acting(new, live, _inside, viewModelScope, phone, ::say, writing.boxes::answered)
+        settling = Settling(new, live, _inside, viewModelScope, phone, ::say)
         files.reading = new
         updating.reading = new
         _hidesDetails.value = kept.hideDetails
@@ -212,6 +215,7 @@ class AppModel(
     }
 
     override fun reached() = writing.reached()
+    override val timezone get() = phone.timezone
 
     override suspend fun waitingRead(inside: Inside) {
         val ids = inside.waiting.mapTo(HashSet()) { noticeIdOf(it) }
@@ -405,6 +409,7 @@ class AppModel(
         talking = null
         deciding = null
         acting = null
+        settling = null
         shown = Shown()
         files.forget()
         updating.forget()

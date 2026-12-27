@@ -82,6 +82,8 @@ object Type {
     val tab = style(12.5)
     val input = style(16.0, line = 1.4)
     val badge = style(12.0, FontWeight.Bold, line = 1.58)
+    val amount = style(40.0, FontWeight.SemiBold, line = 1.1, spacing = -0.03)
+    val price = style(19.0, FontWeight.Bold)
     val digits = style(44.0, FontWeight.Bold, line = 1.2, spacing = 0.02)
 }
 

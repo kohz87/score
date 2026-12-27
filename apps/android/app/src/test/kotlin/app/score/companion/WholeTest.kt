@@ -54,6 +54,7 @@ class WholeTest {
         compose.onNodeWithText("Refuse").assertExists()
         repeat(3) { back() }
         compose.onNodeWithText("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         compose.onNodeWithText("Lock this app").performScrollTo().assert(hasClickAction().not())
     }
 

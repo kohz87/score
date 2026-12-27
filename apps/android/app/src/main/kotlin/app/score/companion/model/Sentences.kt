@@ -38,6 +38,6 @@ fun notReached(failure: Failure): String = when (failure.why) {
     Why.NO_NETWORK -> "This phone has no network."
     Why.STRANGER -> "Another computer answered at Score’s address, not your Score. This phone may be in another network."
     Why.NOT_SECURED -> "The computer was reached, but the secure connection failed."
-    Why.CANT_SIGN -> "This phone’s key can’t sign any more. Restart the phone. If that doesn’t help, unlink it under You and link it again."
+    Why.CANT_SIGN -> "This phone’s key can’t sign any more. Restart the phone. If that doesn’t help, unlink it under You › This phone and link it again."
     else -> "Score didn’t answer. Your computer may be off, or this phone is in another network."
 }

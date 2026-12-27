@@ -16,7 +16,7 @@ import app.score.companion.core.told.Ledger
 import app.score.companion.core.told.Ring
 import app.score.companion.core.told.Shade
 
-/** What can be switched off one by one in the phone's own settings, besides the switches under You. */
+/** What can be switched off one by one in the phone's own settings, besides the switches under You › This phone. */
 internal enum class Kind(val label: String, val importance: Int) {
     WAITS("Something needs you", NotificationManager.IMPORTANCE_HIGH),
     DONE("A task is finished", NotificationManager.IMPORTANCE_DEFAULT),
@@ -208,7 +208,7 @@ class AndroidShade(private val context: Context, private val awake: (Long) -> Un
     /** The quiet line of the connection. */
     fun line(isThere: Boolean): Notification = plain(Kind.LINE)
         .setContentTitle(if (isThere) "Score can reach this phone" else "Score isn’t reached now")
-        .setContentText(if (isThere) "Change this under You in Score." else "It tries again by itself.")
+        .setContentText(if (isThere) "Change this under You › This phone in Score." else "It tries again by itself.")
         .setContentIntent(PendingIntent.getActivity(context, 0, Intent(context, OpenCard::class.java).setIdentifier("line"), PendingIntent.FLAG_IMMUTABLE))
         .setOngoing(true).setShowWhen(false).setOnlyAlertOnce(true).setVisibility(Notification.VISIBILITY_PUBLIC).setCategory(Notification.CATEGORY_SERVICE).build()
 

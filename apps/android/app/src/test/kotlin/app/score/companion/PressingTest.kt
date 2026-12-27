@@ -82,6 +82,7 @@ class PressingTest {
     fun `a switch says what it is and how it stands, and the whole row is one`() {
         show()
         tab("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         compose.onNodeWithText("Something needs me").assertIsOn().assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText("Every message of an agent").assertIsOff().performClick()
         assertTrue(pressed.settings.messages)
@@ -106,6 +107,7 @@ class PressingTest {
     fun `unlinking asks once more`() {
         show()
         tab("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         compose.onNodeWithText("Unlink this phone").performScrollTo().performClick()
         assertTrue(pressed.byFinger.isEmpty())
         compose.onNodeWithText("Keep it").performClick()
@@ -161,6 +163,7 @@ class PressingTest {
         val stage = mutableStateOf<Stage>(Stage.Inside)
         compose.setContent { ScoreLook(true) { Everything(stage.value, MadeUp.inside, pressed, MadeUp.now) } }
         tab("You").performClick()
+        compose.onNodeWithText("This phone").performClick()
         compose.onNodeWithText("Quiet hours").performScrollTo().performClick()
         compose.onNodeWithText("22:00").performClick()
         compose.waitForIdle()

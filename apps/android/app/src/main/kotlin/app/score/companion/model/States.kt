@@ -73,7 +73,7 @@ enum class At { HOME, CHATS, TASKS, YOU }
 data class ChatKey(val chatId: String, val topicId: String? = null)
 
 /** What the person looks at. Only that is kept up to date; the rest is read when they go there. */
-data class Shown(val at: At = At.HOME, val chat: ChatKey? = null, val task: String? = null)
+data class Shown(val at: At = At.HOME, val chat: ChatKey? = null, val task: String? = null, val page: Page? = null)
 
 /** One task, while its page is open. */
 sealed interface Outcome {
@@ -125,6 +125,8 @@ data class Inside(
     /** Agents that are being added to a room, by their message. */
     val adding: Set<Pair<String, String>> = emptySet(),
     val outcome: Outcome? = null,
+    /** What the pages under You show. */
+    val you: UnderYou = UnderYou(),
     /** How far the card of its Start was read. */
     val starting: StartReview? = null,
     /** Whether results are looked at before they count as done, unless a task says it; null: not read yet. */

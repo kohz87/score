@@ -3,6 +3,7 @@ package app.score.companion.ui
 import android.graphics.Bitmap
 import androidx.compose.foundation.text.input.TextFieldState
 import app.score.companion.core.answer.Glimpse
+import app.score.companion.core.api.AgentModels
 import app.score.companion.core.api.Newest
 import app.score.companion.core.api.PhoneSettings
 import app.score.companion.core.api.Question
@@ -25,7 +26,7 @@ import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
 
 /** What a press on the screen can do. The screens know the model by this alone. */
-interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses {
+interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPresses {
     fun scanned(text: String): Boolean
     fun cancelLinking()
     fun unlock()
@@ -123,6 +124,15 @@ interface SharePresses {
     fun shareToTask(share: Share, then: () -> Unit)
     fun dropShare(share: Share)
     fun closeShare()
+}
+
+/** Under You › Agents. The last two and the model need the finger. */
+interface AgentPresses {
+    fun pauseAll()
+    fun pause(agentId: String)
+    fun resumeAll()
+    fun resume(agentId: String)
+    fun model(agentId: String, to: AgentModels.Item)
 }
 
 /** A newer app: from Score, then to where the person says. */

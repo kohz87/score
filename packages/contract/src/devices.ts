@@ -69,6 +69,19 @@ export const PhoneLinkSchema = z.object({
 })
 export type PhoneLink = z.infer<typeof PhoneLinkSchema>
 
+/** What a phone changed about the agents (decision 235). It stays when the phone is removed. */
+export const PhoneActSchema = z.object({
+  at: z.iso.datetime(),
+  /** The phone's name at that moment. */
+  phone: z.string(),
+  act: z.enum(['pause', 'resume', 'pause_all', 'resume_all', 'model']),
+  /** The agent's name; null: everyone. */
+  agent: z.string().nullable(),
+  /** Of `model`: "from … to …". */
+  detail: z.string().nullable(),
+})
+export type PhoneAct = z.infer<typeof PhoneActSchema>
+
 export const DevicesSchema = z.object({
   door: z.object({
     on: z.boolean(),
@@ -86,6 +99,8 @@ export const DevicesSchema = z.object({
   }),
   phones: z.array(LinkedPhoneSchema),
   link: PhoneLinkSchema.nullable(),
+  /** The newest of what phones changed, the last one first. */
+  acts: z.array(PhoneActSchema).max(20),
 })
 export type Devices = z.infer<typeof DevicesSchema>
 

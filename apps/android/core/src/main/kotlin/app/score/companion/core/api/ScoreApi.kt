@@ -1,6 +1,7 @@
 package app.score.companion.core.api
 
 import app.score.companion.core.Base64Url
+import app.score.companion.core.answer.AgentsYes
 import app.score.companion.core.answer.StartYes
 import app.score.companion.core.answer.Yes
 import app.score.companion.core.net.Ask
@@ -110,6 +111,27 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
     /** A file of its result, whichever chat that was written in. `messageId`: the result that was read; Score gives no file of a later one. */
     suspend fun taskFile(taskId: String, messageId: String, n: Int): Told<ByteArray> =
         files.fetch(Ask("GET", "$ROOT/tasks/${segment(taskId)}/files/$n", query = "message=${segment(messageId)}", wantsFile = true))
+
+    /** Reports, by the days of this phone's time zone. */
+    suspend fun report(range: String, timezone: String): Told<Report> = get("/reports", "range=${segment(range)}&tz=${segment(timezone)}")
+    suspend fun agentsSettings(): Told<AgentsSettings> = get("/settings/agents")
+    suspend fun models(agentId: String): Told<AgentModels> = get("/settings/agents/${segment(agentId)}/models")
+
+    /** Makes things calmer, so it needs no finger. `seen`: since when the phone showed it as paused; null: not. */
+    suspend fun pauseAll(seen: String?): Told<AgentsActed> = acts("pause-all", jsonOf("seen" to JsonPrimitive(seen)))
+    suspend fun pause(agentId: String, seen: String?): Told<AgentsActed> = acts("agents/${segment(agentId)}/pause", jsonOf("seen" to JsonPrimitive(seen)))
+
+    /** With the signature of the key that needs the finger or the PIN. */
+    suspend fun agents(yes: AgentsYes, signature: ByteArray): Told<AgentsActed> {
+        val signed = "signature" to JsonPrimitive(Base64Url.of(signature))
+        return when (yes) {
+            is AgentsYes.ResumeAll -> acts("resume-all", jsonOf("seen" to JsonPrimitive(yes.seen), signed))
+            is AgentsYes.Resume -> acts("agents/${segment(yes.agentId)}/resume", jsonOf("seen" to JsonPrimitive(yes.seen), signed))
+            is AgentsYes.Model -> acts("agents/${segment(yes.agentId)}/model", jsonOf("from" to jsonOf(yes.from), "seen" to JsonPrimitive(yes.seen), "to" to jsonOf(yes.to), signed))
+        }
+    }
+    private fun jsonOf(model: ModelChoice) = scoreJson.encodeToJsonElement(ModelChoice.serializer(), model)
+    private suspend fun acts(path: String, json: String): Told<AgentsActed> = door.ask(Ask("POST", "$ROOT/settings/$path", json)) { scoreJson.decodeFromString(it) }
 
     suspend fun upload(ask: Ask): Told<Upload> = files.ask(ask) { scoreJson.decodeFromString(it) }
     fun uploading(name: String, type: String?, file: Outgoing) =

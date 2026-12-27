@@ -105,6 +105,6 @@ class Deciding(
 /** `end`: what didn't happen. */
 internal fun notSigned(failure: Failure, end: String) = when (failure.why) {
     Why.FINGER_LOCKED -> "The fingerprint reader is locked after too many tries. Lock the phone and unlock it with your PIN. $end"
-    Why.FINGER_KEY -> "This phone’s key for approvals doesn’t work any more. Unlink the phone under You and link it again. $end"
+    Why.FINGER_KEY -> "This phone’s key for approvals doesn’t work any more. Unlink the phone under You › This phone and link it again. $end"
     else -> end
 }

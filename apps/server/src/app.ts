@@ -27,7 +27,7 @@ import { enginePort } from './engines/registry.ts'
 import { registerDataRoutes } from './app-routes-data.ts'
 import { registerCollaborationRoutes } from './app-routes-collaboration.ts'
 import { registerTaskHoldParking } from './app-task-parking.ts'
-import { registerWorkRoutes } from './app-routes-work.ts'
+import { registerWorkRoutes, type Pauses } from './app-routes-work.ts'
 import { registerSystemAndSessionRoutes } from './app-routes-system.ts'
 import { keyDoorOf } from './app-key-door.ts'
 import { registerLooking } from './app-looking.ts'
@@ -184,7 +184,7 @@ export function buildApp({
   // Start-up cleanups delete what the database doesn't name, so they only run against the home that database lives in:
   // a server built with a test database and the default home must never clear the owner's real ~/.score (2026-10-19).
   const ownsHome = db ? databaseInHome(db, config.home) : false
-  registerDataRoutes({
+  const data = registerDataRoutes({
     app,
     port,
     db,
@@ -220,9 +220,10 @@ export function buildApp({
     work,
     getSecurityPassword: () => securityPassword,
   })
+  let pauses: Pauses | undefined
   if (collaboration && ingest) {
     registerTaskHoldParking(app, ingest, collaboration.holds, collaboration.ownerPaused)
-    registerWorkRoutes({
+    pauses = registerWorkRoutes({
       app,
       port,
       db,
@@ -293,8 +294,11 @@ export function buildApp({
       ...{ ...shared, score, keyDoor: keyDoorOf(score, freshPort, securityPassword) },
       madeUp: madeUpTelegram,
     })
-    if (answerQuestion && securityPassword && getEpoch)
+    const { changeModel, report } = data
+    if (answerQuestion && securityPassword && getEpoch && pauses && changeModel)
       registerPhones(app, {
+        ...{ ...pauses, changeModel, report },
+        ...{ keys: score.keys, provider: score.provider },
         ...{ ...shared, config, port, answerQuestion, securityPassword, getEpoch },
         shown: shownElsewhere({ media: mediaStore, workspaces }),
         programOf: (sqlite, id) => score.tools.mcp.programs?.view(sqlite, id) ?? null,
