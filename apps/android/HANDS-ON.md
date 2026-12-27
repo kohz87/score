@@ -9,10 +9,10 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.4. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.3.0. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.2.4.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.3.0.* **(phone)**
 
 Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You (in a newer app: You, **This phone**) before step 3, so that it is linked anew and approving takes your PIN too.
 
@@ -69,20 +69,25 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 30. If there is a microphone in the box: press it and speak. *Your words stand in the box, and nothing is sent.* **(phone)**
 31. Only if Score can be reached from outside: Wi-Fi off, mobile data on. *You see: "Away from home", and the same chats.* **(phone)**
 
+## Knowledge (new in 0.3.0)
+
+- Under **You** open **Knowledge**. *Your folders and notes, sorted by name, with Memory last.*
+- Press **Quick note**, write a line, press **Checkbox**, and **Save**. *It lies in Knowledge on the web too.*
+- Open a note, press **Write** and type with your own keyboard. *There is no Save button: it saves by itself.* **(phone)**
+- Press **Photo**, then **Photos** or **Take a picture**. *The picture stands in the note, here and on the web.* **(phone)**
+- Tick a box without pressing **Write**, and change a number in a table.
+- Write in the same note on the web and on the phone at once, in different lines. *Both stay.*
+- Switch Wi-Fi off, write a line, close the app, switch Wi-Fi on and open it. *The line comes by itself.* **(phone)**
+- In a note press **More**: older versions, move, a tag, delete. *After Delete you can press Undo.*
+- In **Memory** open an agent. *What it remembers, with Correct and Forget.*
+
 ## A newer app
 
-A second app lies ready for this, version 0.2.5. It differs from the first only in its number.
+When a newer app lies in Score's folder `android-app` (`apps/android/README.md`), the app says so.
 
-32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You, This phone, and behind the bell.*
-
-    ```bash
-    SCORE_FOLDER=~/.score
-    mkdir -p "$SCORE_FOLDER/android-app"
-    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.5-7.apk"
-    ```
-
+32. *"A newer Score app is ready" stands under You and behind the bell.*
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
-34. Open `Score-0.2.5.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You, This phone, it says version 0.2.5.* **(phone)**
+34. Open that file in Files. *Android asks whether to update Score. After that you are still linked, and under You, This phone, it says the new version.* **(phone)**
 35. Under **You**, **This phone** press **Licences**, and one of the names. *Its licence stands there.*
 
 ## Reports and agents
