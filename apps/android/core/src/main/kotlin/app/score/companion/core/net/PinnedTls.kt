@@ -52,7 +52,7 @@ class WrongKeyException : CertificateException("Another key")
  * TLS 1.3 to the holder of one key. No authority, no name and no date counts, only the key: that is stricter than the web's
  * way, for nobody can hand out a certificate that passes here. There is no other way into the network in this app.
  */
-class PinnedTls(private val scoreKey: ByteArray, private val identity: PhoneIdentity, private val isOnline: () -> Boolean = ::hasNetwork) {
+class PinnedTls(private val scoreKey: ByteArray, private val identity: PhoneIdentity, private val plain: SocketFactory = Straight, private val isOnline: () -> Boolean = ::hasNetwork) {
     private val trust = OnlyScore(scoreKey)
     private val sockets = SSLContext.getInstance("TLSv1.3")
         .apply { init(arrayOf(OneKey(identity)), arrayOf(trust), null) }
@@ -67,7 +67,7 @@ class PinnedTls(private val scoreKey: ByteArray, private val identity: PhoneIden
             .connectionSpecs(listOf(ONLY_TLS13))
             .protocols(listOf(Protocol.HTTP_1_1))
             .proxy(Proxy.NO_PROXY)
-            .socketFactory(Straight)
+            .socketFactory(plain)
             .cookieJar(CookieJar.NO_COOKIES)
             .cache(null)
             .followRedirects(false)
