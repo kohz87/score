@@ -108,6 +108,15 @@ This too needs an app and a Score that both have it, and an agent with a screen 
 47. Open the list of recent apps, then come back. *Nothing of the screen can be seen there.* **(phone)**
 48. Press **Stop**, read what it says, press **Stop it**. *The agent stops, on the computer too, and the last picture stays.*
 
+## Knowledge
+
+This too needs an app and a Score that both have it.
+
+- **a.** Under **You** open **Knowledge**, a folder, then a note. Press the pen and write in the middle of it, with your own keyboard. *A second after your last letter it is on the computer too.* **(phone)**
+- **b.** Press the photo sign and pick a picture; then hold a finger on the text and paste one that you copied elsewhere. *Both stand in the note, on the computer too.* **(phone)**
+- **c.** Network off, write a line, swipe the app away, network on, open it. *The line is in the note, once.* **(phone)**
+- **d.** Press **More**, **Delete**, then **Undo** on the list. *The note is back.*
+
 ## The end
 
 49. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**

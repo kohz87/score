@@ -14,8 +14,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -34,6 +34,8 @@ import app.score.companion.core.words.addressOf
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
 import app.score.companion.model.LONGEST_MESSAGE
+import app.score.companion.model.Page
+import app.score.companion.model.PageKind
 import app.score.companion.model.SharedTo
 import app.score.companion.voice.rememberDictation
 import kotlinx.coroutines.delay
@@ -80,13 +82,17 @@ private fun Chosen(share: Share, inside: Inside, presses: Presses, nav: Nav) = C
     share.note?.let { Text(textOf(it, 1_000), Modifier.padding(start = 4.dp, top = 8.dp), color = colors.bad, style = Type.muted) }
     val all = destinations(inside)
     var isTask by rememberSaveable(share.id) { mutableStateOf(false) }
+    var isNote by rememberSaveable(share.id) { mutableStateOf(false) }
+    val isMaking = share.id in presses.notes.busy
     val to = if (box.to == null) all.firstOrNull()?.takeIf { it.to.home } else all.find { it.to == box.to }
     Column(Modifier.padding(top = 12.dp, bottom = 12.dp)) {
         Choices {
-            for (one in all) Choice(one.name, !isTask && one === to, { isTask = false; box.to = one.to }) { Face(one.face, 24.dp) }
-            if (share.files.isEmpty()) Choice("New task", isTask, { isTask = true }) { SignIcon(Sign.TASKS, null) }
+            for (one in all) Choice(one.name, !isTask && !isNote && one === to, { isTask = false; isNote = false; box.to = one.to }) { Face(one.face, 24.dp) }
+            if (share.files.isEmpty()) Choice("New task", isTask, { isTask = true; isNote = false }) { SignIcon(Sign.TASKS, null) }
+            if (share.files.all { it.isPicture }) Choice("New note", isNote, { isNote = true; isTask = false }) { SignIcon(Sign.BOOK, null) }
         }
         val quiet = when {
+            isNote -> "It becomes a note in your Inbox."
             all.isEmpty() -> "Score wasn’t reached yet, so this phone doesn’t know your chats. What you shared stays here until you send it or close this."
             isTask -> "It starts nothing. You see the task first, and it begins only when you start it."
             share.files.isNotEmpty() -> "A task takes words only, so files go to a chat."
@@ -97,7 +103,7 @@ private fun Chosen(share: Share, inside: Inside, presses: Presses, nav: Nav) = C
     SpokenField(box.words, "What should happen with it?", dictation)
     Heard(dictation)
     val own = box.words.text
-    val isLong = own.length > LONGEST_MESSAGE / 3 && own.toString().encodeToByteArray().size > LONGEST_MESSAGE
+    val isLong = !isNote && own.length > LONGEST_MESSAGE / 3 && own.toString().encodeToByteArray().size > LONGEST_MESSAGE
     if (isLong) Quiet("Too long for one message", Modifier.padding(start = 4.dp, top = 8.dp))
     // Another app can put a new thing in the place of this one at any moment, also under a finger that is on its way.
     var isCalm by remember(share.id) { mutableStateOf(false) }
@@ -105,11 +111,12 @@ private fun Chosen(share: Share, inside: Inside, presses: Presses, nav: Nav) = C
         delay(CALM_MS)
         isCalm = true
     }
-    val words = if (isTask) "Go on to the task" else to?.let { "Send to ${it.name}" } ?: "Choose where it goes"
+    val words = if (isMaking) "One moment…" else if (isNote) "Make a note of it" else if (isTask) "Go on to the task" else to?.let { "Send to ${it.name}" } ?: "Choose where it goes"
     Button(words, {
         dictation?.stop()
-        if (isTask) presses.shareToTask(share) { nav.write() } else if (to != null) presses.sendShare(share, to.to, to.name)
-    }, Modifier.fillMaxWidth().padding(top = 14.dp), ButtonLook.INK, isOn = isCalm && !isLong && (isTask || to != null))
+        if (isNote) presses.shareToNote(share) { nav.page(Page(PageKind.NOTE, it)) }
+        else if (isTask) presses.shareToTask(share) { nav.write() } else if (to != null) presses.sendShare(share, to.to, to.name)
+    }, Modifier.fillMaxWidth().padding(top = 14.dp), ButtonLook.INK, isOn = isCalm && !isLong && !isMaking && (isTask || isNote || to != null))
 }
 
 /** Long enough to see that it changed. */

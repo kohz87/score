@@ -169,3 +169,15 @@ Was the phone linked with an earlier trial app? Unlink it and link it again firs
 89. Watch for an hour on mobile data, touching the phone now and then. Write down the data and the battery that Android shows for Score. **(phone only)**
 90. Network off while you watch. *You see:* after some seconds "Not live" with the time, and the last picture. Switch it on: "Live" again by itself.
 91. With TalkBack open a screen and touch the picture. *You hear:* "Live picture of …", what the agent does, and "Zoom in". **(phone only)**
+
+## Knowledge
+
+92. Go through "Knowledge" of HANDS-ON.md. *You see:* what stands there.
+93. Write half a page with your own keyboard: by swiping, with autocorrect, by its microphone, with an emoji. *You see:* no letter is lost, doubled or put elsewhere, and the caret stays above the keyboard. Tell us the keyboard. **(phone only)**
+94. Try each sign of the bar: a list, a box, a heading, bold, a link, a tag, a table; then **Undo** until nothing is left of it. *You see:* the note as it was.
+95. In a table go from cell to cell, add a row and a column and take them away. *You see on the computer:* only the table changed. Then press from cell to cell and into the text while somebody writes on the computer. *You see:* the keyboard stays, and the letters go where you pressed. Hold a word: the menu with **Copy** comes.
+96. Send a GIF or a sticker from your keyboard into a note, and take a picture with the camera sign. *You see:* both stand there; of a moving one its first picture. **(phone only)**
+97. Share a picture from the gallery to Score and choose **New note**. *You see:* a note in Inbox with it, and in its details on the computer no place. **(phone only)**
+98. Open one note on the phone and on the computer. Write in different lines at once, then in the same line with the phone's network off, and switch it on. *You see:* first both are in it; then the phone asks, once. Put the question away and write on: a line with **Choose** leads back to it. **Keep both** makes a second note.
+99. Under an agent open **What it remembers**, correct one line, forget one and press **Undo**, then forget it and leave the page. *You see on the computer:* the correction, and only the last one is gone.
+100. Set the largest letters, turn the phone and write. With TalkBack go through a note. *You hear:* headings, boxes with their state, and cells with row and column. **(phone only)**

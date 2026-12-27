@@ -1,6 +1,7 @@
 package app.score.companion.ui
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -39,6 +40,7 @@ import app.score.companion.core.talk.ShareTo
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskChange
 import app.score.companion.core.task.When
+import app.score.companion.files.FOR_NOTE
 import app.score.companion.files.Pickers
 import app.score.companion.files.taken
 import app.score.companion.model.AppModel
@@ -47,6 +49,8 @@ import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.Shown
 import app.score.companion.model.Stage
+import app.score.companion.model.WrittenNote
+import app.score.companion.share.pasted
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -108,6 +112,7 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override val share get() = model.writing.sharing.box
         override fun sendShare(share: Share, to: ShareTo, name: String) = model.writing.sharing.send(share, to, name)
         override fun shareToTask(share: Share, then: () -> Unit) = model.writing.sharing.toTask(share, then)
+        override fun shareToNote(share: Share, then: (String) -> Unit) = model.notes.take(share, model.writing.sharing.box.words.text.toString(), then)
         override fun dropShare(share: Share) = model.writing.sharing.drop(share)
         override fun closeShare() = model.writing.sharing.close()
         override fun toldOfApp(build: Int) = model.toldOfApp(build)
@@ -123,6 +128,10 @@ fun ScoreScreen(model: AppModel, pickers: Pickers, onUnlock: () -> Unit) {
         override fun unwatch(who: Any) = model.watching.unwatch(who)
         override fun goOn() = model.watching.touched()
         override fun stopScreen(agentId: String, run: String) = model.watching.stop(agentId, run)
+        override val notes get() = model.notes
+        override fun notePhotos(one: WrittenNote) = pickers.notePhotos(one.draft.id)
+        override fun noteTook(one: WrittenNote, picture: Bitmap) = model.notes.put(one, listOf(taken(picture, FOR_NOTE)))
+        override fun notePicture(one: WrittenNote, uri: Uri, held: Any) = model.notes.put(one, listOf(context.pasted(uri, held)))
         override fun browse(address: String) {
             if (!context.browse(address)) model.say("This phone has no browser for it.")
         }

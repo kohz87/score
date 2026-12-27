@@ -11,6 +11,8 @@ import app.score.companion.core.api.money
 import app.score.companion.model.Connection
 import app.score.companion.model.Inside
 import app.score.companion.model.Look
+import app.score.companion.model.Notes
+import app.score.companion.model.OLDER
 import app.score.companion.model.Page
 import app.score.companion.model.PageKind
 import app.score.companion.ui.screen.screensLine
@@ -23,6 +25,7 @@ fun YouPlace(inside: Inside, presses: Presses, nav: Nav) {
         val here = inside.connection as? Connection.Here
         if (here == null) ConnectionStrip(inside, presses) { nav.over(SheetKind.AGAIN) }
         Card(Modifier.padding(bottom = 12.dp), padding = RowsPadding) {
+            WayRow(Sign.BOOK, "Knowledge", knowledgeLine(inside, presses.notes)) { nav.page(Page(PageKind.KNOWLEDGE)) }
             WayRow(Sign.SCREEN, "Screens", screensLine(inside)) { nav.page(Page(PageKind.SCREENS)) }
             WayRow(Sign.BARS, "Reports", reportsLine(inside), isLast = true) { nav.page(Page(PageKind.REPORTS, Page.WEEK)) }
         }
@@ -42,6 +45,13 @@ private fun WayRow(sign: Sign, title: String, under: String, isLast: Boolean = f
         TwoLines(title, under)
         SignIcon(Sign.RIGHT, null, 18.dp, colors.muted)
     }
+
+private fun knowledgeLine(inside: Inside, notes: Notes): String = when {
+    inside.cantReadNotes -> "This phone can’t read what you wrote on notes"
+    notes.saving.waiting.isNotEmpty() -> notes.saving.waiting.size.let { if (it == 1) "1 note isn’t saved yet" else "$it notes aren’t saved yet" }
+    notes.all == null && notes.trouble == OLDER -> "This needs a newer Score"
+    else -> "Notes, and what agents remember"
+}
 
 private fun reportsLine(inside: Inside): String = inside.you.run {
     val isOld = Look.Reports(Page.WEEK) in troubles

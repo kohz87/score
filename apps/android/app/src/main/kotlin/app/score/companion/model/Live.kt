@@ -45,6 +45,8 @@ interface LiveOwner {
     fun reached()
     /** The screen of an agent went on or off. */
     fun screenMoved(agentId: String?)
+    /** A note was written, moved or deleted; its path. */
+    fun noteMoved(path: String?)
     /** Whose days Reports counts by. */
     val timezone: String
 }
@@ -363,6 +365,7 @@ class Live(
                 }
                 "agent" -> stale += setOf(Part.AGENTS, Part.HOME)
                 "home" -> stale += Part.HOME
+                "note" -> owner.noteMoved(news.id)
                 // The messages and the task that lead there say so themselves.
                 "screen" -> {
                     stale += Part.HOME

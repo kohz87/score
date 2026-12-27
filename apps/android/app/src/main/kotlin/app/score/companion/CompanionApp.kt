@@ -18,6 +18,7 @@ import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Why
 import app.score.companion.core.net.traceOf
 import app.score.companion.core.keep.Way
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.core.told.Ledger
 import app.score.companion.core.told.LedgerStore
@@ -61,11 +62,13 @@ open class CompanionApp : Application() {
 private class AndroidPhone(private val app: CompanionApp) : Phone {
     private val keys = PhoneKeys(app)
     // Not in any backup, besides the rules of the manifest.
-    private val sealed = listOf("link", "outbox", "told").map { File(app.noBackupFilesDir, it) }
+    private val sealed = listOf("link", "outbox", "told", "notes").map { File(app.noBackupFilesDir, it) }
     private val sealer = KeystoreSealer { sealed.any(File::exists) }
     private val store = LinkStore(sealed[0], sealer)
     override val vault = Vault(File(app.noBackupFilesDir, "files"))
     override val outbox = Outbox(SealedFile(sealed[1], sealer, OUTBOX), vault, System::currentTimeMillis, Dispatchers.IO)
+
+    override val drafts = Drafts(SealedFile(sealed[3], sealer, NOTES), Vault(File(app.noBackupFilesDir, "note-files")), Dispatchers.IO)
 
     /** The ledger of what was told. Without a word of it, and sealed all the same. */
     private val told = SealedFile(sealed[2], sealer, TOLD)
@@ -112,6 +115,8 @@ private class AndroidPhone(private val app: CompanionApp) : Phone {
         /** A thousand long messages; then the phone says that it can't store more. */
         const val OUTBOX = 16L * 1024 * 1024
         const val TOLD = 1024L * 1024
+        /** Each unsaved note with the text it came from. */
+        const val NOTES = 32L * 1024 * 1024
     }
 
     override suspend fun approve(title: String, bytes: ByteArray): Signed = sign(title, "This says yes to it once.", bytes)

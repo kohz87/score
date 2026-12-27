@@ -23,10 +23,19 @@ import app.score.companion.ui.fileNameOf
  */
 class Pickers(private val activity: ComponentActivity, private val model: AppModel) {
     private var chat: ChatKey? = null
+    private var note: String? = null
     private var file: FileAt? = null
     private var app: Newest? = null
 
     private val photos = activity.registerForActivityResult(PickMultipleVisualMedia(MOST_FILES)) { got(it) { n, uri -> activity.contentResolver.photo(uri, n + 1) } }
+    private val notePhotos = activity.registerForActivityResult(PickMultipleVisualMedia(MOST_FILES)) { all ->
+        val one = note.also { note = null }?.let(model.notes.saving::find)
+        when {
+            all.isEmpty() -> Unit
+            one == null -> model.say("The app was started anew meanwhile. Please pick it again.")
+            else -> model.notes.put(one, all.mapIndexed { n, uri -> activity.contentResolver.photo(uri, n + 1, FOR_NOTE) })
+        }
+    }
     private val files = activity.registerForActivityResult(OpenMultipleDocuments()) { got(it) { _, uri -> activity.contentResolver.file(uri) } }
     private val saved = activity.registerForActivityResult(CreateDocument("application/octet-stream")) { uri ->
         val from = file.also { file = null }
@@ -41,6 +50,12 @@ class Pickers(private val activity: ComponentActivity, private val model: AppMod
     fun photos(key: ChatKey) {
         chat = key
         photos.open(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+    }
+
+    /** `id`: of the note that they go into. */
+    fun notePhotos(id: String) {
+        note = id
+        notePhotos.open(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
     }
 
     fun files(key: ChatKey) {

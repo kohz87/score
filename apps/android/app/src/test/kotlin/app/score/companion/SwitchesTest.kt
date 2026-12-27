@@ -14,6 +14,7 @@ import app.score.companion.core.net.Attempt
 import app.score.companion.core.net.Door
 import app.score.companion.core.net.PhoneIdentity
 import app.score.companion.core.net.Road
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.model.AppModel
 import app.score.companion.model.Ended
@@ -63,6 +64,7 @@ class SwitchesTest {
         override fun now(): Instant = Instant.EPOCH
         override val vault = Vault(File(folder, "files"))
         override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 1_000_000), vault, { 0 }, io)
+        override val drafts = Drafts(SealedFile(File(folder, "notes"), NoSealer, 9_000_000), Vault(File(folder, "note-files")), io)
         override fun link() = record
         override fun keep(record: LinkRecord) { this.record = record }
         override fun identity() = own

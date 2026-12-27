@@ -107,7 +107,7 @@ fun TopBar(
 }
 
 @Composable
-private fun Modifier.bar(hasBack: Boolean) = fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
+internal fun Modifier.bar(hasBack: Boolean) = fillMaxWidth().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top))
     // The number at the bell grows upwards with the letters, and has to stay clear of the edge.
     .heightIn(min = 64.dp).padding(start = if (hasBack) 8.dp else 16.dp, top = 10.dp + 24.dp * (LocalDensity.current.fontScale - 1).coerceIn(0f, 1f), end = 16.dp, bottom = 12.dp)
 
@@ -146,9 +146,9 @@ fun UnderSheet(isUnder: Boolean, content: @Composable () -> Unit) =
     Box(if (isUnder) Modifier.clearAndSetSemantics { } else Modifier) { content() }
 
 @Composable
-fun Sheet(title: String, onClose: () -> Unit, scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
+fun Sheet(title: String, onClose: () -> Unit, scroll: ScrollState = rememberScrollState(), saysTitle: Boolean = true, content: @Composable ColumnScope.() -> Unit) = SheetFrame(title, onClose) {
     Column(Modifier.verticalScroll(scroll).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(InSheet)) {
-        SheetTitle(title)
+        SheetTitle(title.takeIf { saysTitle })
         content()
     }
 }
@@ -165,9 +165,9 @@ fun LongSheet(title: String, onClose: () -> Unit, content: LazyListScope.() -> U
 private val InSheet = PaddingValues(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 26.dp)
 
 @Composable
-private fun SheetTitle(title: String) = Column(Modifier.fillMaxWidth()) {
+private fun SheetTitle(title: String?) = Column(Modifier.fillMaxWidth()) {
     Box(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 14.dp).size(36.dp, 4.dp).alpha(.6f).clip(RoundedCornerShape(2.dp)).background(colors.muted))
-    Text(title, Modifier.padding(start = 4.dp, bottom = 10.dp).semantics { heading() }, style = Type.sheet)
+    if (title != null) Text(title, Modifier.padding(start = 4.dp, bottom = 10.dp).semantics { heading() }, style = Type.sheet)
 }
 
 @Composable

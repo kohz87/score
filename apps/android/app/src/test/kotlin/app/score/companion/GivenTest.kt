@@ -14,6 +14,7 @@ import app.score.companion.core.link.Signed
 import app.score.companion.core.keep.AppLock
 import app.score.companion.core.net.Address
 import app.score.companion.core.net.PhoneIdentity
+import app.score.companion.core.note.Drafts
 import app.score.companion.core.talk.Outbox
 import app.score.companion.core.talk.fitsBeside
 import app.score.companion.model.Content
@@ -64,6 +65,7 @@ class GivenTest {
         override fun now(): Instant = Instant.EPOCH
         override val vault = Vault(File(folder, "files"))
         override val outbox = Outbox(SealedFile(File(folder, "outbox"), NoSealer, 9_000_000), vault, { 0 }, Dispatchers.Unconfined)
+        override val drafts = Drafts(SealedFile(File(folder, "notes"), NoSealer, 9_000_000), Vault(File(folder, "note-files")), Dispatchers.Unconfined)
         override fun link() = if (isLinked) LinkRecord(Base64Url.of(ByteArray(32)), listOf(Address("10.0.0.1", 1)), null) else null
         override fun keep(record: LinkRecord) = Unit
         override fun identity(): PhoneIdentity? = null

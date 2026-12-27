@@ -156,7 +156,16 @@ fun LinkAgainSheet(presses: Presses, inside: Inside, onClose: () -> Unit) = AskS
 )
 
 /** What goes with the link, before it goes. */
-fun lossOf(inside: Inside): String? = when {
+fun lossOf(inside: Inside): String? = listOfNotNull(lettersOf(inside), notesOf(inside)).joinToString(" ").ifEmpty { null }
+
+private fun notesOf(inside: Inside): String? = when {
+    inside.cantReadNotes -> "Notes may wait on this phone that aren’t in Score yet; it can’t read them now. They would be lost."
+    inside.unsavedNotes == 0 -> null
+    inside.unsavedNotes == 1 -> "1 note isn’t in Score yet. What you wrote on it would be lost."
+    else -> "${inside.unsavedNotes} notes aren’t in Score yet. What you wrote on them would be lost."
+}
+
+private fun lettersOf(inside: Inside): String? = when {
     // On the screen that can't read the link nobody has looked yet.
     inside.cantReadLetters || inside.connection == Connection.Connecting && inside.readAt == null && inside.letters.isEmpty() ->
         "Messages may wait on this phone that weren’t sent yet; it can’t read them now. They would be lost."

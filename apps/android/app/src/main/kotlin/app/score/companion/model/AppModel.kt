@@ -65,6 +65,7 @@ class AppModel(
     val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
     val watching = Watching(phone, viewModelScope, io, ::say) { live?.touch(null, Part.HOME, Part.CHATS, Part.TASKS) }
+    val notes = Notes(phone, _inside, viewModelScope, io, ::say)
     val updating = Updating(phone, _inside, viewModelScope, io)
     val arriving = Arriving(_inside, phone)
     var deciding: Deciding? = null
@@ -86,7 +87,7 @@ class AppModel(
         private set
 
     init {
-        writing.watch()
+        writing.watch().also { notes.watch() }
         viewModelScope.launch { phone.telling.state.collect { now -> _inside.update { it.copy(tell = now) } } }
         viewModelScope.launch { phone.telling.cameFor.collect { now -> _inside.update { it.copy(cameFor = now) } } }
         open()
@@ -104,7 +105,7 @@ class AppModel(
                     val kept = withContext(io) { phone.link()?.let { it to (phone.identity() ?: throw CantRead()) } }
                     if (kept != null) return@launch enter(kept.first, kept.second)
                     // Without the link nobody could be told what waits.
-                    writing.forget()
+                    writing.forget().also { notes.forget() }
                     return@launch ready(null)
                 } catch (_: CantRead) {
                     _stage.value = Stage.CantRead
@@ -128,7 +129,7 @@ class AppModel(
         _hidesDetails.value = kept.hideDetails
         _inside.value = Inside(
             lockAfterMinutes = kept.lockAfterMinutes, canLock = phone.hasScreenLock, letters = phone.outbox.letters.value, cantReadLetters = phone.outbox.cantRead.value, kept = phone.outbox.tasks.value,
-            way = kept.way, share = phone.outbox.share.value, toldOfApp = kept.toldOfApp, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
+            unsavedNotes = _inside.value.unsavedNotes, cantReadNotes = _inside.value.cantReadNotes, way = kept.way, share = phone.outbox.share.value, toldOfApp = kept.toldOfApp, tell = phone.telling.state.value, cameFor = phone.telling.cameFor.value,
         )
         phone.telling.follow(kept.way)
         show()
@@ -163,7 +164,7 @@ class AppModel(
         if (_stage.value == Stage.CantRead) opening?.cancel()
         phone.lock.left()
         loop?.cancel()
-        writing.leave()
+        writing.leave().also { notes.leave() }
         files.stop()
         watching.leave()
         // Nobody sees the number any more, and nobody may say yes to it.
@@ -175,7 +176,7 @@ class AppModel(
     /** What the person looks at now. */
     fun show(what: Shown) {
         shown = what
-        live?.show(what)
+        live?.show(what).also { notes.show(what.at == At.YOU, what.page.takeIf { what.run { chat == null && task == null && screen == null } }) }
         what.chat?.let { chat -> told { it.about.what == "chat" && it.about.id == chat.chatId } }
         what.task?.let { id -> told { it.about.what == "task" && it.about.id == id } }
     }
@@ -209,20 +210,21 @@ class AppModel(
         phone.telling.isLooking = true
         live.show(shown)
         watching.begin()
-        writing.begin(checkNotNull(reading))
+        checkNotNull(reading).let { writing.begin(it); notes.begin(it) }
         loop = viewModelScope.launch {
             val end = live.run()
             if (end is Told.TooOld) {
-                writing.leave()
+                writing.leave().also { notes.leave() }
                 _stage.value = Stage.TooOld(end.message)
                 updating.look()
             } else removed()
         }
     }
 
-    override fun reached() = writing.reached()
+    override fun reached() = writing.reached().also { notes.reached() }
     override val timezone get() = phone.timezone
     override fun screenMoved(agentId: String?) = watching.moved(agentId)
+    override fun noteMoved(path: String?) = notes.moved(path)
 
     override suspend fun waitingRead(inside: Inside) {
         arriving.read(inside)
@@ -375,15 +377,16 @@ class AppModel(
         viewModelScope.launch { keep(now.copy(toldOfApp = build)) }
     }
 
-    /** Tells Score first. When nobody answers, the phone forgets all the same, and the person hears what is left to do. */
+    /** Sends what was to be forgotten, for after it nobody can, and tells Score. When nobody answers, the phone forgets all the same, and the person hears what is left to do. */
     fun unlink() {
         val reading = reading ?: return
         loop?.cancel()
         viewModelScope.launch {
+            val isForgotten = notes.remembered.finish()
             val told = reading.api.unlink()
             val isKnown = told is Told.Good || told == Told.Removed || told == Told.ShutOut
             forget()
-            ready(if (isKnown) null else Ended("This phone forgot its link, but Score wasn’t reached. Remove the phone there too: Settings › Devices."))
+            ready(unlinkedWith(isKnown, isForgotten))
         }
     }
 
@@ -419,7 +422,7 @@ class AppModel(
         _inside.value = Inside()
         arriving.left()
         _hidesDetails.value = true
-        writing.forget()
+        writing.forget().also { notes.forget() }
         phone.telling.follow(null)
         phone.telling.forget()
         // What the disk doesn't give up is worth nothing without its key.

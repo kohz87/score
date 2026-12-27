@@ -108,7 +108,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "banner" to { Nav() }, "banner-many" to { Nav(Tab.TASKS) }, "banner-hidden" to { Nav(Tab.CHATS, MadeUp.room) }, "banner-sheet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
-        private val pages = taskScreens + youScreens + screenScreens
+        private val pages = taskScreens + youScreens + screenScreens + noteScreens
         private val waits = MadeUp.inside.copy(
             connection = Connection.NotReached(later, Failure(Why.NO_ANSWER, "C")),
             letters = listOf(
@@ -165,7 +165,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     /** On its side: what stands under You, and the agents' screens. */
     @Test
     @Config(qualifiers = "w640dp-h320dp-land")
-    fun `is drawn on a turned phone`() { if (name in youScreens || name in screenScreens) drawn("-turned") }
+    fun `is drawn on a turned phone`() { if (name in youScreens || name in screenScreens || name in noteScreens) drawn("-turned") }
 
     @Test
     @Config(qualifiers = "w740dp-h360dp-land")
@@ -180,7 +180,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, letters)) {
                 ScoreLook(isDark) {
                     val (place, task) = places[name] to pages[name]
-                    if (task != null) Box(Modifier.background(colors.ground)) { Places(task.inside, Pressed().also(task.pressed), MadeUp.now, remember(task.nav)) }
+                    if (task != null) Box(Modifier.background(colors.ground)) { Places(task.inside, remember { Pressed().also(task.pressed) }, MadeUp.now, remember(task.nav)) }
                     else if (place == null) stages.getValue(name).let { Everything(it.first, it.second, Pressed(), MadeUp.now) }
                     else Box(Modifier.background(colors.ground)) { Places(insideOf(name), Pressed(), MadeUp.now, place()) }
                 }

@@ -42,6 +42,13 @@ import app.score.companion.model.PageKind
 import app.score.companion.model.detailsOf
 import app.score.companion.model.notReached
 import app.score.companion.model.noticeIdOf
+import app.score.companion.ui.note.DeletedPage
+import app.score.companion.ui.note.KnowledgePlace
+import app.score.companion.ui.note.MemoryPage
+import app.score.companion.ui.note.NotePage
+import app.score.companion.ui.note.NoteSheets
+import app.score.companion.ui.note.QuickNotePage
+import app.score.companion.ui.note.VersionsPage
 import app.score.companion.ui.screen.ScreenPage
 import app.score.companion.ui.screen.ScreensPlace
 import app.score.companion.ui.screen.StopSheet
@@ -100,6 +107,12 @@ private fun UnderYou(page: Page?, inside: Inside, presses: Presses, nav: Nav, no
     PageKind.AGENTS -> AgentsPage(inside, presses, nav)
     PageKind.AGENT -> key(page.about) { AgentPage(page.about, inside, presses, nav) }
     PageKind.MODEL -> ModelPage(page.about, inside, presses, nav)
+    PageKind.KNOWLEDGE -> KnowledgePlace(inside, presses, nav, now)
+    PageKind.NOTE -> NotePage(page.about, inside, presses, nav, now)
+    PageKind.QUICK_NOTE -> QuickNotePage(inside, presses, nav)
+    PageKind.MEMORY -> key(page.about) { MemoryPage(page.about, inside, presses, nav) }
+    PageKind.VERSIONS -> VersionsPage(page.about, inside, presses, nav, now)
+    PageKind.DELETED -> DeletedPage(inside, presses, nav, now)
 }
 
 /** In by a notification: to its card, its chat or its result. One that was answered meanwhile says so. */
@@ -150,6 +163,7 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.PAUSE_ALL -> PauseAllSheet(presses, nav::close)
         SheetKind.WHO, SheetKind.GIVE, SheetKind.WHEN, SheetKind.WORDS, SheetKind.SURE -> TaskSheets(inside, presses, nav, now)
         null -> Unit
+        else -> NoteSheets(checkNotNull(nav.sheet), inside, presses, nav)
     }
 }
 

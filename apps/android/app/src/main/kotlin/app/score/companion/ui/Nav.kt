@@ -11,7 +11,7 @@ import app.score.companion.model.PageKind
 import app.score.companion.model.Shown
 
 /** What may lie over a place. `about` names what a sheet is about: an address, a task. */
-enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL, STOP }
+enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL, STOP, NOTE_LINK, NOTE_FIND, NOTE_FILES, NOTE_MORE, NOTE_MOVE, NOTE_TAG, NOTE_PHOTO, NOTE_CAMERA, NOTE_CHOICE }
 
 /** Where the person is. It outlives the lock, so that they are there again after it. */
 @Stable
@@ -66,8 +66,14 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         tab = Tab.YOU
         chat = null
         leavePages()
+        // What an agent remembers stands under Knowledge, and on the page of the agent too: Back leads to where the person came from.
+        cameFrom = page.takeIf { to.kind == PageKind.MEMORY && it?.kind == PageKind.AGENT }
         page = to
     }
+    private var cameFrom: Page? = null
+
+    /** The note on the page has another name now. */
+    fun renamed(from: String, to: String) { page?.let { if (it.about == from && from != to) page = it.copy(about = to) } }
 
     /** From Home, the list, a chat or a task: Back leads there again. */
     fun watch(agentId: String) {
@@ -124,7 +130,7 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         isNew -> isNew = false
         task != null -> task = null
         chat != null -> chat = null
-        page != null -> page = page?.above
+        page != null -> { page = cameFrom?.takeIf { page?.kind == PageKind.MEMORY } ?: page?.above; cameFrom = null }
         else -> tab = Tab.HOME
     }
 

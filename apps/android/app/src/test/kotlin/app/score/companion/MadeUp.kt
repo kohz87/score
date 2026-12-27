@@ -1,6 +1,7 @@
 package app.score.companion
 
 import android.graphics.Bitmap
+import android.net.Uri
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.runtime.mutableStateMapOf
 import app.score.companion.core.answer.Glimpse
@@ -44,6 +45,7 @@ import app.score.companion.core.talk.Talk
 import app.score.companion.core.task.NewTask
 import app.score.companion.core.task.TaskChange
 import app.score.companion.core.task.When
+import app.score.companion.model.At
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Connection
 import app.score.companion.model.Draft
@@ -56,6 +58,7 @@ import app.score.companion.model.Shot
 import app.score.companion.model.Shown
 import app.score.companion.model.TaskBox
 import app.score.companion.model.Watched
+import app.score.companion.model.WrittenNote
 import app.score.companion.ui.Presses
 import java.io.File
 import java.nio.file.Files
@@ -202,7 +205,17 @@ class Pressed : Presses {
     var shown: Shown? = null
     var picture: Shot? = Shot.There(Bitmap.createBitmap(300, 220, Bitmap.Config.ARGB_8888).also { it.eraseColor(0xFF6E8FB0.toInt()) })
     private fun said(what: String) { all += what }
-    override fun show(what: Shown) { shown = what }
+    /** The real model of the notes, over a made-up Score. */
+    val here by lazy { NotesHere { said("say $it") } }
+    override val notes get() = here.notes
+    override fun notePhotos(one: WrittenNote) = said("photos for ${one.title}")
+    override fun noteTook(one: WrittenNote, picture: Bitmap) = said("took for ${one.title}")
+    override fun notePicture(one: WrittenNote, uri: Uri, held: Any) = said("picture $uri")
+    override fun shareToNote(share: Share, then: (String) -> Unit) = said("note of ${share.id}: ${this.share.words.text}")
+    override fun show(what: Shown) {
+        shown = what
+        notes.show(what.at == At.YOU, what.page.takeIf { what.chat == null && what.task == null && what.screen == null })
+    }
     override fun draft(key: ChatKey) = drafts.getOrPut(key, ::Draft)
     override fun send(key: ChatKey, isHome: Boolean) = said("send ${key.chatId} ${draft(key).text.text}${if (isHome) " from Home" else ""}")
     override fun takeBack(letter: Letter) = said("take back ${letter.text}")
