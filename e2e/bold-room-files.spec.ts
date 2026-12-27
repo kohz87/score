@@ -57,8 +57,10 @@ test('the composer attaches an image, rejects a non-image, and the sent message 
   await expect
     .poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth))
     .toBe(1)
-  // Score's own engine sends no pictures to a model yet, and says so with the answer.
-  await expect(streamOf(page).getByText(/This agent can.t read pictures yet/)).toBeVisible({
+  // The made-up model isn't known to take pictures, and the answer comes with what to do about it.
+  await expect(
+    streamOf(page).getByText(/this agent's model doesn't take pictures.*choose another model/),
+  ).toBeVisible({
     timeout: 20_000,
   })
 })

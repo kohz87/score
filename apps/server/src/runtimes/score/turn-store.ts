@@ -7,6 +7,7 @@ import type { SearchServiceId } from '../../domain/web-search/services.ts'
 import type { DomainEventDraft, Ingest } from '../../hub/ingest.ts'
 import { redactBounded, withoutCutSecret } from '../../redact.ts'
 import type { DatabaseSync } from 'node:sqlite'
+import { heldPictures, personPictures } from './pictures.ts'
 import { setRun, totalsOf } from './run-row.ts'
 import { spendState } from './spend.ts'
 import { showEnd, showStart, thinkingSeq } from './tool-views.ts'
@@ -209,6 +210,14 @@ export function createTurnStore(
       assertOpen()
       return Promise.resolve(db.read((sqlite) => liveEntries(sqlite, run, run.runId, null).entries))
     },
+    pictures: (turnIds) => {
+      assertOpen()
+      return Promise.resolve(db.read((sqlite) => personPictures(sqlite, run, turnIds)))
+    },
+    heldPictures: (target) => {
+      assertOpen()
+      return Promise.resolve(db.read((sqlite) => heldPictures(sqlite, run, target)))
+    },
     async beginCall(target, purpose = 'turn') {
       assertOpen()
       await flush(true)
@@ -269,9 +278,9 @@ export function createTurnStore(
         if (!settle(sqlite, now)) return []
         // A reply that reached its length limit may stop in the middle of a key.
         const text = withoutCutSecret(step.text)
-        const { calls = [] } = step
+        const { calls = [], held = new Map() } = step
         if (text.trim() || calls.length > 0)
-          addEntry(sqlite, { ...run, role: 'assistant', text, step: n, calls }, now)
+          addEntry(sqlite, { ...run, role: 'assistant', text, step: n, calls, held }, now)
         // The model that answered: after a fallback it isn't the one the turn began with.
         setRun(sqlite, run.runId, now, { ...totalsOf(sqlite, run.runId), model })
         return [runDraft(sqlite, run.runId)]

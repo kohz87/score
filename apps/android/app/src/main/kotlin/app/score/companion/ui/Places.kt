@@ -76,6 +76,7 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
             }
         }
         Over(inside, presses, now, nav, board)
+        Banner(inside, presses, nav)
         inside.notice?.let { Notice(it, Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)).padding(bottom = 80.dp)) }
     }
     // That sheet has a Back of its own.

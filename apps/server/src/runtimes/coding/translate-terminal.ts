@@ -5,8 +5,10 @@ import { completeRunMessage } from '../../domain/message-runs.ts'
 import { endProgramTools } from '../../domain/open-tools.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
+import { CANT_SEE, picturesSaidTo } from '../../domain/turn-pictures.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
+import type { DatabaseSync } from 'node:sqlite'
 import type { Observation } from '../../hub/ingest.ts'
 import { redact, redactBounded } from '../../redact.ts'
 import { setRun } from './translate-runs.ts'
@@ -71,6 +73,7 @@ export function terminalObservation(
         ...(own ? { input_tokens: own.input, output_tokens: own.output } : {}),
         ...(share ? { cost_usd: share.costUsd } : {}),
       })
+      const notice = withPictures(sqlite, runId, info)
       return [
         // After the run's own end, which says why they closed.
         ...closeRunApprovals(sqlite, runId, now),
@@ -82,9 +85,24 @@ export function terminalObservation(
           status: info.status,
           error: info.error ?? null,
           ...(info.reply === undefined ? {} : { reply: info.reply }),
-          ...(info.notice === undefined ? {} : { notice: info.notice }),
+          ...(notice === undefined ? {} : { notice }),
         }),
       ]
     },
   }
+}
+
+/** What Score says under the reply; with a line about the pictures of the message, for no program gets them. */
+function withPictures(
+  sqlite: DatabaseSync,
+  runId: string,
+  { status, notice, reply, output }: TerminalInfo,
+): string | undefined {
+  // Without a notice, a run that failed gets a sentence of its own there.
+  if (notice === undefined && status !== 'completed') return undefined
+  const turn = sqlite.prepare('SELECT turn_id FROM message_runs WHERE run_id = ?').get(runId)
+  const isAnswer = (reply ?? output ?? '').trim() !== ''
+  if (!turn || !isAnswer || picturesSaidTo(sqlite, String(turn['turn_id'])) === 'none')
+    return notice
+  return notice === undefined ? CANT_SEE : `${notice}\n\n${CANT_SEE}`
 }

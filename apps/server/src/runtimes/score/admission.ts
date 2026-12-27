@@ -7,13 +7,15 @@ import { attachRunMessage } from '../../domain/message-runs.ts'
 import type { ReadMemory } from '../../knowledge/memory/agent-memory.ts'
 import { mainSection } from '../../domain/main-agent/team-text.ts'
 import { getScoreAgent, profileTexts, type ScoreAgentRow } from '../../domain/score-agents/store.ts'
+import { providerRow } from '../../domain/model-providers.ts'
 import { skillsSection } from '../../domain/skills/store.ts'
 import { subagentRule } from '../../domain/subagents.ts'
+import { picturesSaidTo } from '../../domain/turn-pictures.ts'
 import type { AgentEngine } from '../../engines/registry.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { redactKeys } from '../../redact-keys.ts'
-import { ONLY_PICTURES, picturesOf } from './pictures.ts'
+import { ONLY_PICTURES } from './picture-rules.ts'
 import { hasOpenRun } from './run-row.ts'
 import { helperJob } from './sub-agents/limits.ts'
 import { addEntry, upsertSession } from './transcript.ts'
@@ -45,6 +47,7 @@ export function admissible(
   sqlite: DatabaseSync,
   req: StartRequest,
   held: string | null,
+  { takesPictures }: Pick<ModelFacts, 'takesPictures'>,
 ): Admissible {
   if (held !== null) refuse('execution_frozen', held)
   const agent =
@@ -64,7 +67,8 @@ export function admissible(
                          WHERE a.id = m.orchestration_attempt_id AND a.agent_id = m.agent_id))`,
     )
     .get(req.turnId, req.agentId) as { roomId: string; jobId: string } | undefined
-  if (picturesOf(sqlite, { turnId: req.turnId }) === 'only') refuse('only_pictures', ONLY_PICTURES)
+  if (!takesPictures?.(firstModel(agent, req)) && picturesSaidTo(sqlite, req.turnId) === 'only')
+    refuse('only_pictures', ONLY_PICTURES)
   return {
     agent,
     ...(room ?? refuse('not_member', 'This agent isn’t in this room, so it can’t answer here.')),
@@ -84,15 +88,17 @@ export interface TurnSources extends ModelFacts {
   memory?: ReadMemory | undefined
 }
 
+const firstModel = (agent: ScoreAgentRow, req: StartRequest) =>
+  req.model ? { providerId: req.provider ?? agent.model.providerId, model: req.model } : agent.model
+
 /** The agent's model, or the one asked for, then its fallbacks. */
 function targetsOf(
+  sqlite: DatabaseSync,
   agent: ScoreAgentRow,
   req: StartRequest,
   { windowOf, takesPictures }: ModelFacts,
 ): ModelTarget[] {
-  const first = req.model
-    ? { providerId: req.provider ?? agent.model.providerId, model: req.model }
-    : agent.model
+  const first = firstModel(agent, req)
   const fallbacks = agent.fallbacks.filter(
     (target) => target.providerId !== first.providerId || target.model !== first.model,
   )
@@ -100,7 +106,9 @@ function targetsOf(
     providerId,
     model,
     windowTokens: windowOf({ providerId, model }),
-    ...(takesPictures?.({ providerId, model }) ? { pictures: true } : {}),
+    ...(takesPictures?.({ providerId, model })
+      ? { pictures: true, kind: providerRow(sqlite, providerId)?.kind }
+      : {}),
   }))
 }
 
@@ -141,7 +149,7 @@ export function planTurn(
       turnId: req.turnId,
       input: redactKeys(req.input),
       ...agentTexts(sqlite, agent.id, helperJob(sqlite, req.turnId), models.memory, jobId),
-      targets: targetsOf(agent, req, models),
+      targets: targetsOf(sqlite, agent, req, models),
       effort: req.effort ?? agent.effort,
       signal: run.signal,
     },

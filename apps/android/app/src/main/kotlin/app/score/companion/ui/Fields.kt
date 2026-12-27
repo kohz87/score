@@ -43,7 +43,7 @@ import app.score.companion.voice.Dictation
 fun Field(text: TextFieldState, says: String, modifier: Modifier = Modifier, hint: String = says, least: Int = 1, most: Int = 5) {
     val shape = RoundedCornerShape(16.dp)
     BasicTextField(
-        text, modifier.semantics { contentDescription = says }, textStyle = Type.input.copy(color = colors.ink), cursorBrush = SolidColor(colors.violet),
+        text, modifier.typedIn().semantics { contentDescription = says }, textStyle = Type.input.copy(color = colors.ink), cursorBrush = SolidColor(colors.violet),
         lineLimits = if (most == 1) TextFieldLineLimits.SingleLine else TextFieldLineLimits.MultiLine(least, most),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         decorator = { field ->

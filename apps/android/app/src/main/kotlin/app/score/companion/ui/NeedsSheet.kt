@@ -45,7 +45,8 @@ fun byChat(items: List<WaitingItem>, inside: Inside): List<Pair<String?, List<Wa
 /** What waits, and its answers. While it is open nothing in it changes places, so that no press lands on another card. */
 @Composable
 fun NeedsSheet(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
-    var order by remember { mutableStateOf(emptyList<String>()) }
+    // A task has no time, so it would stand behind everything older: the one that the person came for stands first.
+    var order by remember { mutableStateOf(inside.waiting.filter { it !is Approval && it !is Question }.map(::noticeIdOf).filter { it == inside.cameFor?.id }) }
     val all = inside.waiting.associateBy(::noticeIdOf)
     val ids = keptOrder(order, newestFirst(inside.waiting).map(::noticeIdOf))
     if (ids != order) order = ids

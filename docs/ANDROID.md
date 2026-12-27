@@ -47,6 +47,12 @@ Yes: read `/waiting` anew; if the card is gone or another one, say so and stop. 
 
 **The key takes the finger, the face or the PIN** (each use anew) on Android 11 and later. Android 10 can't do that for the PIN, so there it is the finger or face. Phones linked with an app before A3 have a key without the PIN; they keep it until they are linked again.
 
+## Something new while the app is open (`model/Arriving.kt`, `ui/Banner.kt`)
+
+What begins to wait while somebody looks is told by a small card over the bar of the place they are in, also over a sheet: what it is and who asks, in the words of its card, "Look" and an x. Over an open sheet there is no "Look", for the bell would take its place and lose what was chosen there. `Arriving` compares each reading of `/waiting` with the one before; the first after the app was opened tells nothing. So it needs no notification and is there for every way of being told, also "Not". It is silent when "Something needs me" is off.
+It goes after eight seconds (longer for those who told Android so), or when the thing is answered anywhere. "Look" goes the way of a notification (`cameFor`), so the bell opens at that card; a task, which has no time and else stands at the end, comes first then. Several are one card with their number, and "Look" leads to the one that came last. Leaving the app forgets it. With hidden details it says "Something waits in Score". No yes is given there, and what lies under it doesn't count as read (`Seen.kt`).
+It lies over the place and moves nothing. Each field says where it stands while somebody types (`typedIn`): then the card is one line above the field, and where there is no room it waits until they are done. On a low screen it is always one line.
+
 ## Told in good time (`core/told/`, `told/`)
 
 There is no Firebase, so the app hears by a connection of its own. The person chooses on Home or under You; nothing is chosen for them, for a line that stays among the notifications would surprise. Read on developer.android.com in December 2026:
@@ -140,7 +146,7 @@ At a press the app gets the file over its pinned connection, compares size and S
 
 ## Files, pictures, speaking
 
-Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and 8 MB: place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
+Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and under 7 MB (Score takes 8, Anthropic 7.5): place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
 that a PDF or Word file says about its writer.** A picture taken in the app goes from the camera's memory into the sealed store and never to the gallery. Files that wait lie each under a key of its own; those keys are in the sealed list.
 
 "Speak now. Uses your phone's own speech recognition." The microphone is there only when Android says that it can recognise speech on the phone (`isOnDeviceRecognitionAvailable`, from Android 12), and only that recogniser is used. Android 10 and 11 can merely be asked to stay offline, and some phones don't,

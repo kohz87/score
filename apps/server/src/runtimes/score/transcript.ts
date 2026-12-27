@@ -3,6 +3,8 @@ import { z } from 'zod'
 import { redactKeys, valueWithoutKeys } from '../../redact-keys.ts'
 import { summaryEntry } from './compaction-plan.ts'
 import { entryBytes } from './context.ts'
+import type { HeldPictures } from './picture-rules.ts'
+import { personPictures } from './pictures.ts'
 import { STEP_GAP, type Entry, type History, type ToolCall } from './types.ts'
 
 // What the model said and heard (RT-runtime.md 8.1): the real text without keys. The chat has a redaction of its own.
@@ -43,12 +45,20 @@ interface NewEntry extends SessionKey {
 /** Call it inside a transaction: the next number is read and written together. */
 export function addEntry(
   sqlite: DatabaseSync,
-  entry: NewEntry & { role: 'user' | 'assistant'; text: string; calls?: readonly ToolCall[] },
+  entry: NewEntry & {
+    role: 'user' | 'assistant'
+    text: string
+    calls?: readonly ToolCall[]
+    /** Pictures that this step was answered without (`heldPictures`). */
+    held?: HeldPictures
+  },
   now: string,
 ): void {
+  const held = [...(entry.held ?? [])].map(([mediaId, why]) => ({ mediaId, why }))
   insert(sqlite, entry, entry.role, now, [
     { kind: 'text', text: redactKeys(entry.text) },
     ...callsWithoutKeys(entry.calls ?? []).map((call) => ({ kind: 'tool_call', ...call })),
+    ...(held.length > 0 ? [{ kind: 'pictures_held', held }] : []),
   ])
 }
 
@@ -161,6 +171,8 @@ const PartSchema = z.discriminatedUnion('kind', [
     text: z.string(),
     picture: z.string().optional(),
   }),
+  // For `heldPictures` only.
+  z.object({ kind: z.literal('pictures_held') }),
 ])
 type Part = z.infer<typeof PartSchema>
 const PartsSchema = z
@@ -205,6 +217,17 @@ function entryOf(sqlite: DatabaseSync, row: unknown): Entry {
   return entry
 }
 
+/** The entries with the pictures of the person's messages they stand for. */
+function withPictures(sqlite: DatabaseSync, session: SessionKey, entries: Entry[]): Entry[] {
+  const said = entries.flatMap(({ role, turnId }) => (role === 'user' ? [turnId] : []))
+  const found = personPictures(sqlite, session, said)
+  if (found.size === 0) return entries
+  return entries.map((entry) => {
+    const pictures = entry.role === 'user' ? found.get(entry.turnId) : undefined
+    return pictures ? { ...entry, pictures } : entry
+  })
+}
+
 const TurnIdSchema = z.object({ turn_id: z.string() })
 const TurnSchema = z.object({
   turn_id: z.string().nullable(),
@@ -240,10 +263,11 @@ function failedSince(sqlite: DatabaseSync, session: SessionKey, newest: number):
  */
 export function liveEntries(
   sqlite: DatabaseSync,
-  { agentId, sessionId }: SessionKey,
+  session: SessionKey,
   runId: string,
   maxBytes: number | null,
 ): History {
+  const { agentId, sessionId } = session
   const live = 'agent_id = ? AND session_id = ? AND rewound_at IS NULL'
   /** One pass over the chat: `rewound_at` lies behind the text, so a pass costs time. */
   const turns = sqlite
@@ -299,12 +323,16 @@ export function liveEntries(
     // This entry's turn doesn't fit, so none of it is sent.
     const older = (turnId: string) => begins.get(turnId)! <= entry.seq
     return {
-      entries: [...summary, ...newestFirst.filter(({ turnId }) => !older(turnId)).reverse()],
+      entries: withPictures(sqlite, session, [
+        ...summary,
+        ...newestFirst.filter(({ turnId }) => !older(turnId)).reverse(),
+      ]),
       olderTurns: [...begins.keys()].filter(older).length,
       ...failed,
     }
   }
-  return { entries: [...summary, ...newestFirst.reverse()], olderTurns: 0, ...failed }
+  const entries = withPictures(sqlite, session, [...summary, ...newestFirst.reverse()])
+  return { entries, olderTurns: 0, ...failed }
 }
 
 /** The session a run was started in. Its helpers have others. */

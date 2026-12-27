@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { providerRow } from '../../domain/model-providers.ts'
 import { getScoreAgent } from '../../domain/score-agents/store.ts'
 import type { ScoreEngine } from '../../engines/registry.ts'
 import { agentTexts, type TurnSources } from './admission.ts'
@@ -26,7 +27,7 @@ export interface SessionCalls extends Required<
 }
 
 export function createSessionCalls(
-  deps: CompactDeps & Pick<TurnSources, 'memory'>,
+  deps: CompactDeps & Pick<TurnSources, 'memory' | 'takesPictures'>,
   /** What a turn that starts now would have, as far as that is known without one. */
   now: (agentId: string) => LastSent,
 ): SessionCalls {
@@ -89,6 +90,8 @@ export function createSessionCalls(
           window: deps.windowOf(agent.model),
           system,
           tools,
+          ...(deps.takesPictures?.(agent.model) ? { pictures: true } : {}),
+          kind: providerRow(sqlite, agent.model.providerId)?.kind,
         })
       })
     },

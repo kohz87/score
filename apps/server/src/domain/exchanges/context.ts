@@ -4,7 +4,7 @@ import { XTC_CAPABILITY_PLACEHOLDER } from '@score/contract'
 import { redact, redactBounded } from '../../redact.ts'
 import type { MessageRun } from '../message-runs.ts'
 import { ANSWERS, instructionOf, messagesOf } from '../turn-messages.ts'
-import { agentText } from '../message-text.ts'
+import { agentText, picturesSaid } from '../message-text.ts'
 import { HAS_SUMMARY } from '../message-reads.ts'
 import { messageFromRow } from '../rooms.ts'
 import { summaryContext } from '../room-summaries.ts'
@@ -104,11 +104,11 @@ const leftOut = (kept: string[], dropped: number, more = false) =>
     ? [`(${more ? 'more than ' : ''}${dropped} earlier messages left out)`, ...kept]
     : kept
 
-const lineOf = (message: ReturnType<typeof messageFromRow>) =>
-  `${speaker(message)}: ${textOf(message)}`
+const lineOf = (message: ReturnType<typeof messageFromRow>, pictures: boolean) =>
+  `${speaker(message)}: ${textOf(message)}${pictures ? picturesSaid(message.parts) : ''}`
 
-function* lines(rows: Iterable<unknown>): Generator<string> {
-  for (const row of rows) yield lineOf(messageFromRow(row))
+function* lines(rows: Iterable<unknown>, pictures: boolean): Generator<string> {
+  for (const row of rows) yield lineOf(messageFromRow(row), pictures)
 }
 
 /**
@@ -132,9 +132,14 @@ function lastReply(sqlite: DatabaseSync, turn: MessageRun, jobId: string) {
 
 /**
  * The job's messages since this agent's last turn in the job, or a fresh session's view of it: the newest that fit.
- * Only those are read, not the whole conversation.
+ * Only those are read, not the whole conversation. `pictures`: a message with pictures says so.
  */
-function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): string[] {
+function jobMessages(
+  sqlite: DatabaseSync,
+  turn: MessageRun,
+  jobId: string,
+  pictures: boolean,
+): string[] {
   const last = lastReply(sqlite, turn, jobId)
   // A turn the person started carries their message as its instruction; a hand-over keeps the other agent's reply.
   const repeated = turn.hop === 0 ? messagesOf(sqlite, turn) : []
@@ -157,7 +162,9 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
       ...[last.created_at, last.id],
       ...(missed ? [JSON.stringify(missed.ids)] : []),
     ]
-    const kept = fit(lines(sqlite.prepare(`SELECT * ${since} ${NEWEST}`).iterate(...sinceArgs)))
+    const kept = fit(
+      lines(sqlite.prepare(`SELECT * ${since} ${NEWEST}`).iterate(...sinceArgs), pictures),
+    )
     const { n } = sqlite
       .prepare(`SELECT count(*) AS n FROM (SELECT 1 ${since} LIMIT ?)`)
       .get(...sinceArgs, kept.length + LEFT_OUT_MAX + 1) as { n: number }
@@ -178,7 +185,7 @@ function jobMessages(sqlite: DatabaseSync, turn: MessageRun, jobId: string): str
         .prepare(`SELECT * FROM messages WHERE ${visible} ORDER BY created_at, id LIMIT 1`)
         .get(...args)!,
     )
-  const kept = fit(lines(newest))
+  const kept = fit(lines(newest, pictures))
   return leftOut(kept, newest.length - kept.length)
 }
 
@@ -216,7 +223,7 @@ export function jobRunInput(
   ]
     .filter(Boolean)
     .join('\n')
-  const messages = jobMessages(sqlite, turn, job.id)
+  const messages = jobMessages(sqlite, turn, job.id, inProcess)
   const cross = crossContext(sqlite, turn.room_id, ...messagesOf(sqlite, turn))
   return [
     preamble,

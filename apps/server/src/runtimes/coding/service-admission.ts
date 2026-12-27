@@ -4,6 +4,7 @@ import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
 import { attachRunMessage, isCancelledTurn } from '../../domain/message-runs.ts'
 import { turnWitnessed } from '../../domain/orchestration/coding-checkpoint.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
+import { CANT_SEE_ANY, picturesSaidTo } from '../../domain/turn-pictures.ts'
 import { HttpError } from '../../errors.ts'
 import { runDraft } from '../../domain/engine/run-records.ts'
 import { checkRoot } from '../../workspace/policy.ts'
@@ -103,6 +104,11 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
     const notItsWork = this.originRefusal(agent, req.turnId)
     if (notItsWork !== null)
       throw new HttpError(422, 'not_its_work', notItsWork, { notice: notItsWork, cause: 'origin' })
+    if (picturesSaidTo(db.sqlite, req.turnId) === 'only')
+      throw new HttpError(422, 'only_pictures', CANT_SEE_ANY, {
+        notice: CANT_SEE_ANY,
+        cause: 'pictures',
+      })
     // Refuse before anything is stored: a missing or untested CLI is the person's to fix, not a retry loop.
     const refusal = await this.cliRefusal(agent, driver, false)
     if (refusal)

@@ -1,5 +1,6 @@
 import { inspect } from 'node:util'
 import { afterEach, describe, expect, test, vi } from 'vitest'
+import { pictureRules } from '../../../src/runtimes/score/picture-rules.ts'
 import { createProvider } from '../../../src/runtimes/score/providers/create.ts'
 import { IMAGE_NOT_SHOWN } from '../../../src/runtimes/score/providers/sdk-request.ts'
 import { LIMITS, ModelError, TurnError } from '../../../src/runtimes/score/types.ts'
@@ -77,6 +78,24 @@ describe.each(KINDS)('requests of %s', (kind) => {
     expect(fromUser).not.toContain('SYSTEM-TEXT')
     expect(fromUser).toContain(IMAGE_NOT_SHOWN)
     expect(JSON.stringify(body)).not.toContain('media-1')
+  })
+
+  test('a picture goes with its type, in the words of the vendor, in every type that Score sends it', async () => {
+    const bytes = Uint8Array.of(137, 80, 78, 71)
+    for (const contentType of pictureRules(kind).types) {
+      const served = whole()
+      const parts = [
+        { kind: 'text' as const, text: 'What is this?' },
+        { kind: 'image' as const, mediaId: 'media-1' },
+      ]
+      const readPicture = () => ({ bytes, contentType })
+      const ask = { messages: [{ role: 'user' as const, parts }] }
+      expect((await read(kind, served.fetch, { ask, readPicture })).error).toBeNull()
+      const body = JSON.stringify(bodyOf(served))
+      expect(body).toContain(Buffer.from(bytes).toString('base64'))
+      expect(body).toContain(contentType)
+      expect(body).not.toContain('media-1')
+    }
   })
 
   test('a known effort is sent, an unknown one is not', async () => {

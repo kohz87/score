@@ -217,7 +217,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   const finish = async (runId: string, end: RunEnd): Promise<void> => {
     for (const wait of [...FINISH_RETRY_MS, null]) {
       try {
-        return await finishRun(ingest, runId, end)
+        return await finishRun(ingest, runId, end, deps)
       } catch (error) {
         onError(error)
         // A server that is closing waits for this: it doesn't try for long, and the next start ends the run.
@@ -254,7 +254,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
   }
 
   const admit = async (req: StartRequest): Promise<{ runId: string }> => {
-    const check = () => db.read((sqlite) => admissible(sqlite, req, deps.frozen()))
+    const check = () => db.read((sqlite) => admissible(sqlite, req, deps.frozen(), deps))
     const where = check()
     if (agentIsStopping(db.sqlite, req.agentId))
       throw new HttpError(
@@ -291,7 +291,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         identity: `score:${runId}:admitted`,
         // Asked again: other writes went first.
         apply: ({ sqlite, now }) =>
-          admitTurn(sqlite, turn, admissible(sqlite, req, deps.frozen()), now),
+          admitTurn(sqlite, turn, admissible(sqlite, req, deps.frozen(), deps), now),
       })
       const stored = runOfTurn(db.sqlite, req.turnId)
       if (stored !== runId) {
@@ -389,7 +389,7 @@ export const createScoreEngine = (deps: ScoreEngineDeps): ScoreEngine => {
         // The rows of what wasn't removed stay open, and keep those agents from working. The others start.
         onError(error)
       }
-      await recoverRuns(db, ingest)
+      await recoverRuns(db, ingest, deps)
       db.tx(forgetCutLooks)
     },
     async close() {
