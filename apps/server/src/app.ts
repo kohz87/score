@@ -298,7 +298,7 @@ export function buildApp({
     if (answerQuestion && securityPassword && getEpoch && pauses && changeModel)
       registerPhones(app, {
         ...{ ...pauses, changeModel, report },
-        ...{ keys: score.keys, provider: score.provider },
+        ...{ keys: score.keys, provider: score.provider, knowledge },
         ...{ ...shared, config, port, answerQuestion, securityPassword, getEpoch },
         shown: shownElsewhere({ media: mediaStore, workspaces }),
         programOf: (sqlite, id) => score.tools.mcp.programs?.view(sqlite, id) ?? null,

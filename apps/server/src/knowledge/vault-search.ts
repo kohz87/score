@@ -32,7 +32,15 @@ export function parseQuery(query: string): { words: string[]; tags: string[] } {
 const TAGGED =
   'EXISTS (SELECT 1 FROM knowledge_tags t WHERE t.path = f.path AND substr(t.tag, 1, length(?)) = ?)'
 
-function* noteHits(sqlite: DatabaseSync, words: string[], tags: string[]) {
+/** Stand around what was found, where the text itself may have `[[` in it. */
+const HIT = { from: '\x02', to: '\x03' } as const
+
+function* noteHits(
+  sqlite: DatabaseSync,
+  words: string[],
+  tags: string[],
+  marks: { from: string; to: string } = { from: '[[', to: ']]' },
+) {
   const tagged = tags.map(() => TAGGED).join(' AND ')
   const given = tags.flatMap((tag) => [tag, tag])
   const rows =
@@ -44,7 +52,7 @@ function* noteHits(sqlite: DatabaseSync, words: string[], tags: string[]) {
           .iterate(...given)
       : sqlite
           .prepare(
-            `${SELECT}, snippet(knowledge_fts, -1, '[[', ']]', '…', 16) AS snippet,
+            `${SELECT}, snippet(knowledge_fts, -1, '${marks.from}', '${marks.to}', '…', 16) AS snippet,
                     bm25(knowledge_fts, 0.0, 8.0, 2.0, 4.0, 1.0) AS rank
              FROM knowledge_fts f WHERE knowledge_fts MATCH ?${tagged && ` AND ${tagged}`} ORDER BY rank`,
           )
@@ -97,7 +105,56 @@ function foundAgain(texts: string[], words: string[]): string | null {
   return ''
 }
 
+/** A piece of a note, cut where something was found. */
+type FoundPiece = { text: string; hit: boolean }
+interface FoundNote {
+  path: string
+  title: string
+  mtimeMs: number
+  line: FoundPiece[]
+}
+const piecesOf = (snippet: string): FoundPiece[] =>
+  snippet
+    .split(HIT.from)
+    .flatMap((part, n) => {
+      const [hit, ...rest] = n === 0 ? ['', part] : part.split(HIT.to)
+      return [
+        { text: hit!, hit: true },
+        { text: rest.join(''), hit: false },
+      ]
+    })
+    .filter(({ text }) => text !== '')
+
+const CountRow = z.object({ count: z.int() })
+
 export const searchMethods = {
+  /** The notes a person finds, without files, and how many there are in all. */
+  searchNotes(
+    this: VaultRuntime,
+    query: string,
+    limit: number,
+  ): { items: FoundNote[]; count: number } {
+    const { words, tags } = parseQuery(query)
+    if (words.length === 0 && tags.length === 0) return { items: [], count: 0 }
+    return this.options.db.read((sqlite) => {
+      const items: FoundNote[] = []
+      for (const { path, title, snippet } of noteHits(sqlite, words, tags, HIT)) {
+        if (items.length === limit) break
+        const mtimeMs = this.noteRow(sqlite, path)?.mtime_ms ?? 0
+        items.push({ path, title, mtimeMs, line: piecesOf(snippet) })
+      }
+      const all = [
+        ...(words.length > 0 ? ['knowledge_fts MATCH ?'] : []),
+        ...tags.map(() => TAGGED),
+      ]
+      const given = [...(words.length > 0 ? [matchOf(words)] : []), ...tags.flatMap((tag) => [tag, tag])] // prettier-ignore
+      const row = sqlite
+        .prepare(`SELECT count(*) AS count FROM knowledge_fts f WHERE ${all.join(' AND ')}`)
+        .get(...given)
+      return { items, count: CountRow.parse(row).count }
+    })
+  },
+
   /** Title, text, folder and tags; `#tag` finds tags only. With `hidden`, as somebody sees it who may not see all. */
   search(
     this: VaultRuntime,

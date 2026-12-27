@@ -5,9 +5,10 @@ import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { hashContent, parseNotePath } from '../note.ts'
+import type { NoteGuard } from '../vault-types.ts'
 import type { VaultRuntime } from '../vault-runtime.ts'
 import { holdsOlder } from './git-look.ts'
-import { factsOf, hashOfFact, withoutFact } from './lines.ts'
+import { factsOf, hashOfFact, saysFact, withoutFact } from './lines.ts'
 import { readerOf } from './places.ts'
 import {
   dropIfOnlyGone,
@@ -33,6 +34,13 @@ const ForgetRow = z.object({
   file_done: z.int(),
 })
 type Forget = z.infer<typeof ForgetRow>
+
+const notGone = (what: string) =>
+  new HttpError(
+    409,
+    'not_forgotten',
+    `Score couldn’t take ${what} out for good: somebody may have written it again just now. Look at the note, and forget it once more.`,
+  )
 
 /** The agents whose chats may hold the step that wrote one of these. */
 function writersOf(sqlite: DatabaseSync, rel: string, versions: readonly MemoryVersion[]) {
@@ -84,20 +92,25 @@ export const forgetMethods = {
   },
 
   /** The whole note. */
-  forgetNote(this: VaultRuntime, input: string): Promise<void> {
+  forgetNote(this: VaultRuntime, input: string, guard: NoteGuard = {}): Promise<void> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
       if (!this.inMemory(rel)) throw new HttpError(400, 'bad_request', 'This note isn’t in memory.')
-      await this.beginForget(rel, null)
+      await this.beginForget(rel, null, 'you', guard)
     })
   },
 
   /** One fact, for good, also when only an older version says it. `hash`: `hashOfFact`. False when the note never said it. */
-  forgetFact(this: VaultRuntime, input: string, hash: string): Promise<boolean> {
+  forgetFact(
+    this: VaultRuntime,
+    input: string,
+    hash: string,
+    guard: NoteGuard = {},
+  ): Promise<boolean> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
       if (!this.inMemory(rel)) return false
-      return this.beginForget(rel, hash)
+      return this.beginForget(rel, hash, 'you', guard)
     })
   },
 
@@ -116,7 +129,7 @@ export const forgetMethods = {
       const { abs, stat } = await this.lookup(rel.split('/'))
       if (!this.inMemory(rel) || !stat?.isFile()) return 'missing'
       const raw = await this.readRaw(abs, stat)
-      if (!factsOf(raw).some((fact) => hashOfFact(fact) === hash)) return 'missing'
+      if (!saysFact(raw, hash)) return 'missing'
       await this.completeHistory(rel)
       this.keepNow(rel, raw)
       if (this.options.db.read((sqlite) => isPersonsLine(sqlite, rel, hash))) {
@@ -124,8 +137,7 @@ export const forgetMethods = {
         await this.save({ rel, content, current: raw, author, assertStill }, null)
         return 'kept'
       }
-      assertStill()
-      return (await this.beginForget(rel, hash, author)) ? 'forgotten' : 'missing'
+      return (await this.beginForget(rel, hash, author, { assertStill })) ? 'forgotten' : 'missing'
     })
   },
 
@@ -139,16 +151,22 @@ export const forgetMethods = {
     rel: string,
     hash: string | null,
     author: KnowledgeAuthor = 'you',
+    guard: NoteGuard = {},
   ): Promise<boolean> {
     const { abs, stat } = await this.lookup(rel.split('/'))
     if (!stat?.isFile()) throw new HttpError(404, 'not_found', 'Couldn’t find that note.')
     const raw = await this.readRaw(abs, stat)
     await this.completeHistory(rel)
+    if (hash !== null && saysFact(raw, hash)) {
+      await this.assertClean(abs)
+      // Before anything is written: a line that this can't take out isn't forgotten.
+      if (saysFact(withoutFact(raw, hash), hash)) throw notGone('this line')
+    }
+    await this.assertAsSeen(abs, guard)
     this.keepNow(rel, raw)
-    const says = (text: string) => factsOf(text).some((fact) => hashOfFact(fact) === hash)
     const row = this.options.db.durableTx((sqlite) => {
-      if (hash !== null && !says(raw) && !versionsOf(sqlite, rel).some(({ text }) => says(text)))
-        return null
+      const says = ({ text }: { text: string }) => saysFact(text, hash!)
+      if (hash !== null && !says({ text: raw }) && !versionsOf(sqlite, rel).some(says)) return null
       const { lastInsertRowid } = sqlite
         .prepare(
           'INSERT INTO memory_forgets (path, line_hash, file_hash, up_to) VALUES (?, ?, ?, ?)',
@@ -160,7 +178,7 @@ export const forgetMethods = {
     })
     if (row === null) return false
     try {
-      await this.forgetInFile(row)
+      await this.forgetInFile(row, guard.assertStill)
     } catch (error) {
       // Nothing is forgotten then, and the person hears so: a row left behind would do it at a moment nobody expects.
       this.options.db.tx((sqlite) =>
@@ -169,7 +187,26 @@ export const forgetMethods = {
       throw error
     }
     await this.forgetInScore(row, author)
+    await this.assertForgotten(rel, hash)
     return true
+  },
+
+  /** "Forgotten" is a promise, so it is looked at: the file, every version and the search. */
+  async assertForgotten(this: VaultRuntime, rel: string, hash: string | null): Promise<void> {
+    const { abs, stat } = await this.lookup(rel.split('/'))
+    if (hash === null) {
+      if (stat) throw notGone('this note')
+      return
+    }
+    const texts = this.options.db.read((sqlite) => [
+      ...versionsOf(sqlite, rel).map(({ text }) => text),
+      ...z
+        .array(z.object({ body: z.string() }))
+        .parse(sqlite.prepare('SELECT body FROM knowledge_fts WHERE path = ?').all(rel))
+        .map(({ body }) => body),
+    ])
+    if (stat?.isFile()) texts.push(await this.readRaw(abs, stat))
+    if (texts.some((text) => saysFact(text, hash))) throw notGone('this line')
   },
 
   /** What a stop left open. What still fails waits for the next round. */
@@ -187,15 +224,17 @@ export const forgetMethods = {
   },
 
   /** Only the file that was meant: another one at its place, or a changed one, stays as it is. */
-  async forgetInFile(this: VaultRuntime, row: Forget): Promise<void> {
+  async forgetInFile(this: VaultRuntime, row: Forget, assertStill?: () => void): Promise<void> {
     const { path: rel, line_hash: hash } = row
     const { abs, stat } = await this.lookup(rel.split('/'))
+    assertStill?.()
     if (stat?.isFile()) {
       const raw = await this.readRaw(abs, stat)
       if (hashContent(raw) === row.file_hash) {
         const next = hash === null ? null : withoutFact(raw, hash)
+        const expect = { hash: row.file_hash, assertStill }
         if (next === null) await fs.unlink(abs)
-        else if (next !== raw) await this.atomicWrite(abs, next, { hash: row.file_hash }, true)
+        else if (next !== raw) await this.atomicWrite(abs, next, expect, true)
       }
     }
     this.options.db.tx((sqlite) =>

@@ -28,6 +28,7 @@ import { newTask, openingFor } from './http/tasks.ts'
 import type { MediaStore } from './media/store.ts'
 import { buildAppApi } from './phone/api/app.ts'
 import type { AppApiDeps, ShownElsewhere } from './phone/api/context.ts'
+import { allPages } from './phone/api/outside-memory.ts'
 import { createDoor } from './phone/door.ts'
 import type { ProviderFor } from './runtimes/score/types.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
@@ -69,6 +70,7 @@ export function registerPhones(
     ingest: Ingest
     media: MediaStore
     workspaces: AgentWorkspaces
+    knowledge: AppApiDeps['notes']
     shown: ShownElsewhere & Pick<AppApiDeps, 'readFile'>
     rooms: RoomRouteDeps
     outbox: ApprovalOutbox
@@ -105,6 +107,9 @@ export function registerPhones(
     openingFor,
     filesBeside: filesBeside(deps),
     newestApp: newestApp(config.home),
+    notes: deps.knowledge,
+    outsideMemory: (id) =>
+      allPages((cursor) => port.listMemory(id, cursor === null ? {} : { cursor })),
     actOnTask: (asked, still) => port.taskAction(asked, {}, still),
     screens: {
       has: (sqlite, id) => whyNoScreen(sqlite, id, port.engines.engineOf(id)) === null,

@@ -37,8 +37,9 @@ export function PhonesCard({ devices }: { devices: Devices }) {
       <LinkPhone open={door.open} outside={door.outside !== null} link={link} phones={phones} />
       <p className="small muted">
         Of your settings a phone changes three things: it can pause agents, and with a fingerprint
-        let them go on or give one another of your models. It can’t change rules, permissions, keys,
-        passwords or devices, and it reaches no terminal and no files of your code.
+        let them go on or give one another of your models. It reads and writes your notes, and what
+        agents remember. It can’t change rules, permissions, keys, passwords or devices, nor who may
+        read a note, and it reaches no terminal and no files of your code.
       </p>
       {acts.length > 0 && (
         <details>
@@ -61,11 +62,25 @@ export function PhonesCard({ devices }: { devices: Devices }) {
   )
 }
 
+const NOTE_ACTS: Partial<Record<PhoneAct['act'], string>> = {
+  note_save: 'was changed',
+  note_new: 'was written',
+  note_tag: 'got other tags',
+  note_move: 'was moved or renamed',
+  note_delete: 'was deleted',
+  note_back: 'was brought back',
+  note_restore: 'went back to an older version',
+}
+
 function actLine({ act, agent, detail }: PhoneAct): string {
   if (act === 'pause_all') return 'Everyone was paused'
   if (act === 'resume_all') return 'The pause of everyone ended'
   if (act === 'model') return `${agent} got another model, ${detail}`
   if (act === 'stop') return `${agent} was stopped${detail ? `: ${detail}` : ''}`
+  const note = NOTE_ACTS[act]
+  if (note) return `The note ${detail} ${note}`
+  if (act === 'fact_correct') return `What ${agent} remembers was corrected`
+  if (act === 'fact_forget') return `Something ${agent} remembered was forgotten`
   return `${agent} ${act === 'pause' ? 'was paused' : 'may work again'}`
 }
 

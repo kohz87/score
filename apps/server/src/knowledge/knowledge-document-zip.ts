@@ -19,7 +19,6 @@ import {
   type OnConflict,
   type Unpacked,
 } from './knowledge-document-model.ts'
-import { clearRight } from './rights.ts'
 
 /** Zip previews and zip imports for documents in the vault. */
 export class KnowledgeDocumentZip extends KnowledgeDocumentFiles {
@@ -124,9 +123,11 @@ export class KnowledgeDocumentZip extends KnowledgeDocumentFiles {
               await this.place({ ...item.facts, path: item.path, bytes }, author, expect, committed)
             } else {
               const abs = await this.vault.prepareParent(item.path)
-              await this.vault.atomicWrite(abs, await fs.readFile(item.file, 'utf8'), expect)
+              const text = await fs.readFile(item.file, 'utf8')
+              const write = () => this.vault.atomicWrite(abs, text, expect)
+              if (expect.hash === null) await this.vault.newPlace(item.path, text, write)
+              else await write()
               await this.vault.indexNote(item.path, author)
-              if (expect.hash === null) this.db.tx((sqlite) => clearRight(sqlite, item.path))
               committed.push(item.path)
             }
           } catch (error) {

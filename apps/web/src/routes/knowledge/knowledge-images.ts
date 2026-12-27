@@ -205,9 +205,33 @@ export function chipLabel(uri: string): string {
   return `data:${type} · ${formatBytes(dataUriBytes(uri))}`
 }
 
-/** `![alt](data:image/...)` as it appears in Markdown; the same shape the server checks. */
-export const EMBEDDED_IMAGE =
-  /!\[([^\]\n]*)\]\((data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]*)\)/g
+const IMAGE_ADDRESS = /\]\((data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=]*)\)/y
+export interface EmbeddedImage {
+  from: number
+  to: number
+  alt: string
+  uri: string
+}
+/**
+ * Every `![alt](data:image/...)` as it appears in Markdown; the same shape the server checks. In one go, for a pattern alone starts anew
+ * at every `![` and holds up the page for seconds on a long odd line.
+ */
+export function embeddedImages(text: string): EmbeddedImage[] {
+  const found: EmbeddedImage[] = []
+  const altEnd = /[\]\n]/g
+  for (let from = text.indexOf('!['); from !== -1;) {
+    altEnd.lastIndex = from + 2
+    // All `![` up to there have this very end, so they fail or hold together.
+    const end = altEnd.exec(text)?.index
+    if (end === undefined) break
+    IMAGE_ADDRESS.lastIndex = end
+    const uri = IMAGE_ADDRESS.exec(text)?.[1]
+    const to = uri === undefined ? end : IMAGE_ADDRESS.lastIndex
+    if (uri !== undefined) found.push({ from, to, alt: text.slice(from + 2, end), uri })
+    from = text.indexOf('![', to)
+  }
+  return found
+}
 
 /** Text for people to read (diffs): every embedded image shortened to its chip label. */
 export function collapseDataUris(text: string): string {

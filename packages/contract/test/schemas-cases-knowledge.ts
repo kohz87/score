@@ -198,7 +198,7 @@ export const knowledgeCases = [
   ],
   [
     'KnowledgeFolderMoveResponseSchema',
-    { path: 'b', moved: 2, updatedNotes: 1, skipped: [], leftBehind: [] },
+    { path: 'b', moved: 2, updatedNotes: 1, skipped: [], leftBehind: [], nowHidden: false },
     { path: 'b', moved: -1, updatedNotes: 0 },
   ],
   [
@@ -250,6 +250,18 @@ export const knowledgeCases = [
   ],
   ['KnowledgeWriteRequestSchema', { body: 'x', etag: null }, { body: 'x' }],
   [
+    'KnowledgeSavedSchema',
+    {
+      etag: 'e',
+      path: 'a.md',
+      versioned: true,
+      historyUpdated: true,
+      history: 'committed',
+      nowHidden: true,
+    },
+    { etag: 'e', path: 'a.md', nowHidden: 'yes' },
+  ],
+  [
     'KnowledgeWriteResponseSchema',
     { etag: 'e', path: 'a.md', versioned: false, historyUpdated: true, history: 'not_versioned' },
     { etag: 'e' },
@@ -261,7 +273,12 @@ export const knowledgeCases = [
   ],
   [
     'KnowledgeMoveResponseSchema',
-    { path: 'b.md', updatedNotes: 2, skipped: [{ path: 'c.md', reason: 'it changed' }] },
+    {
+      path: 'b.md',
+      updatedNotes: 2,
+      skipped: [{ path: 'c.md', reason: 'it changed' }],
+      nowHidden: true,
+    },
     { path: 'b.md', updatedNotes: 2, skipped: [{ path: 'c.md' }] },
   ],
   [
@@ -344,6 +361,7 @@ export const knowledgeCases = [
     'KnowledgeFolderToInboxResponseSchema',
     {
       inbox: 'Inbox',
+      nowHidden: false,
       moved: [{ from: 'a/b.md', to: 'Inbox/b.md' }],
       updatedNotes: 1,
       skipped: [],

@@ -7,7 +7,7 @@ import { HttpError } from '../errors.ts'
 import { syncDir } from './move-file.ts'
 import { hashContent } from './note.ts'
 import { MAX_STORE_BYTES } from './doc-types.ts'
-import { clearRight, finishRight } from './rights.ts'
+import { finishRight, putRight } from './rights.ts'
 import {
   isNotFound,
   MovePlanSchema,
@@ -195,7 +195,7 @@ export const movePlanMethods = {
     if (rewritten.length > 0)
       await this.commit([...new Set(rewritten)], `Update links after moving ${from}`, author)
     this.options.db.tx((sqlite) => {
-      this.afterMemoryMove(sqlite, from, to)
+      this.afterMemoryMove(sqlite, from, to, plan.wasHidden)
       this.remove(sqlite, from)
       finishRight(sqlite, from, to)
     })
@@ -353,8 +353,10 @@ export const movePlanMethods = {
     const target = await this.lookup(plan.to.split('/'))
     if (!target.stat) {
       // The rename is one atomic call and the destination was never created: nothing moved.
-      const to = plan.to
-      this.options.db.tx((sqlite) => clearRight(sqlite, to))
+      const { to, rightBefore } = plan
+      // A plan of an older Score doesn't say what stood there: what was copied stays, too little is safe.
+      if (rightBefore !== undefined)
+        this.options.db.tx((sqlite) => putRight(sqlite, to, rightBefore))
       await this.clearPlan()
       this.setIssue(null)
       return

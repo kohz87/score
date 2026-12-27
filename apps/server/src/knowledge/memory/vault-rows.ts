@@ -90,6 +90,7 @@ export const rowMethods = {
         continue
       }
       const abs = await this.prepareParent(rel)
+      if (before !== null) await this.assertClean(abs)
       await this.atomicWrite(abs, now, { hash: before === null ? null : hashContent(before) }, true)
       this.options.db.tx((sqlite) => replay(sqlite, rel, before, added))
       await this.indexFile(rel, null)

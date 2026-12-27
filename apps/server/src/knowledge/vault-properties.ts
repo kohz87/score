@@ -6,7 +6,7 @@ import { changeTags } from './note-tags.ts'
 import { prepareNoteContent } from './note-images.ts'
 import { etagOf, hashContent, parseNote, parseNotePath, parseVaultPath } from './note.ts'
 import { chooseRight, readRights } from './rights.ts'
-import type { HistoryOutcome } from './vault-types.ts'
+import type { HistoryOutcome, SavedBy } from './vault-types.ts'
 import type { VaultRuntime } from './vault-runtime.ts'
 
 /** The properties of a note that Score's page changes: its tags, and what agents may do with it. */
@@ -51,6 +51,7 @@ export const propertyMethods = {
     author: KnowledgeAuthor = 'you',
     /** Throws when the author may not write any more. */
     assertStill?: () => void,
+    { writer }: SavedBy = {},
   ): Promise<{ etag: string; path: string; tags: string[] } & HistoryOutcome> {
     const rel = parseNotePath(input)
     return this.serial(async () => {
@@ -61,15 +62,16 @@ export const propertyMethods = {
       const hash = hashContent(content)
       const tags = tagsOfFrontmatter(parseNote(content).frontmatter)
       if (this.inMemory(rel) && content !== raw) {
-        const saved = await this.save({ rel, content, current: raw, author, assertStill }, null)
+        const saved = await this.save({ rel, content, current: raw, author, assertStill, writer }, null) // prettier-ignore
         return { ...saved, tags }
       }
       if (content !== raw) {
         prepareNoteContent(content)
         await this.commitOutside()
+        await this.assertClean(abs)
         await this.atomicWrite(abs, content, { hash: hashContent(raw), assertStill })
       } else assertStill?.()
-      const history = await this.commit([rel], `Update ${rel}`, author, rel)
+      const history = await this.commit([rel], `Update ${rel}`, author, rel, writer)
       if (content !== raw) {
         await this.indexFile(rel, author)
         await this.publish({ path: rel, kind: 'written', to: null, by: author })

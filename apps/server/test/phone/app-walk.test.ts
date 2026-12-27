@@ -10,6 +10,7 @@ import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
 import { addWorker } from '../score/tools-join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 import type { MadeUpPhone } from './made-up-phone.ts'
+import { filesIn, newNote, open, rootOf } from './note-helpers.ts'
 import { asksStart, cardOf } from './start-helpers.ts'
 
 // Invariant A0-10 for every route that changes something: the person removes the phone at any moment after its request was let in, and
@@ -60,7 +61,67 @@ async function pressOn(
   return { path: `/tasks/${id}/${route}`, body: { key: randomUUID(), seen: changedAt, ...body } }
 }
 
+/** The folder of Knowledge of each made-up Score. */
+const roots = new WeakMap<Joined, string>()
+/** Asks something of a note of its own. */
+const onNote = (
+  way: string,
+  more: (phone: MadeUpPhone, path: string) => object | Promise<object>,
+): Walk => ({
+  // prettier-ignore
+  async prepare({ score, phone }) {
+    roots.set(score, await rootOf(score))
+    const path = await newNote(phone, 'For the walk')
+    const { etag } = await open(phone, path)
+    return { path: `/notes/${way}`, body: { path, etag, ...(await more(phone, path)) } }
+  },
+  trace: ({ score }) => [filesIn(roots.get(score)!), count(score, 'knowledge_rights')],
+})
+const withKey = () => ({ key: randomUUID() })
+/** Asks something of a line that the agent remembers. */
+const onFact = (way: string, more: object): Walk => ({
+  async prepare({ score, phone, worker }) {
+    roots.set(score, await rootOf(score))
+    await score.api('POST', `/api/agents/${worker}/memory-folder/facts`, { text: 'For the walk' })
+    const { path, line, etag } = (await phone.good('GET', `/memory/${worker}`)).facts[0]
+    const body = { key: randomUUID(), path, line, ...(way === 'correct' ? { etag } : {}), ...more }
+    return { path: `/memory/${worker}/${way}`, body }
+  },
+  trace: ({ score }) => filesIn(roots.get(score)!),
+})
+
 const WALKS: Record<Changing, Walk> = {
+  'POST /notes': {
+    async prepare({ score }) {
+      roots.set(score, await rootOf(score))
+      const body = { key: randomUUID(), folder: 'New', title: 'For the walk', text: 'Written' }
+      return { path: '/notes', body }
+    },
+    trace: ({ score }) => filesIn(roots.get(score)!),
+  },
+  'POST /notes/save': onNote('save', () => ({ changes: [{ from: 0, to: 0, insert: 'x' }] })),
+  'POST /notes/tag': {
+    ...onNote('tag', () => ({ add: ['walked'], etag: undefined })),
+  },
+  'POST /notes/move': onNote('move', () => ({ ...withKey(), to: 'Walked.md' })),
+  'POST /notes/delete': onNote('delete', withKey),
+  'POST /notes/restore': onNote('restore', async (phone, path) => {
+    // Moved in between, or what is written now would become a part of the first version.
+    const to = 'Restored on the walk.md'
+    const { etag } = await open(phone, path)
+    const moved = await phone.good('POST', '/notes/move', { ...withKey(), path, etag, to })
+    const changes = [{ from: 0, to: 0, insert: 'newer ' }]
+    const saved = await phone.good('POST', '/notes/save', { path: to, etag: moved.etag, changes })
+    const { items } = await phone.good('GET', `/notes/versions?path=${encodeURIComponent(to)}`)
+    return { ...withKey(), path: to, etag: saved.etag, commit: items.at(-1).commit }
+  }),
+  'POST /notes/bring-back': onNote('bring-back', async (phone, path) => {
+    const { etag } = await open(phone, path)
+    const { commit } = await phone.good('POST', '/notes/delete', { ...withKey(), path, etag })
+    return { ...withKey(), etag: undefined, commit }
+  }),
+  'POST /memory/:agentId/correct': onFact('correct', { text: 'Walked over' }),
+  'POST /memory/:agentId/forget': onFact('forget', {}),
   'POST /chats/:chatId/messages': {
     async prepare({ phone, chatId }) {
       const file = await phone.good('POST', '/files?name=walk.txt', Buffer.from('For the walk'))

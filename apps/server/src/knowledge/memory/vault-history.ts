@@ -86,10 +86,17 @@ export const memoryHistoryMethods = {
   },
 
   /** In the write that ends a move. Out of Memory agents may only read a note, until the person says more. */
-  afterMemoryMove(this: VaultRuntime, sqlite: DatabaseSync, from: string, to: string): void {
+  afterMemoryMove(
+    this: VaultRuntime,
+    sqlite: DatabaseSync,
+    from: string,
+    to: string,
+    /** Agents could not see the new place before: that stays so. */
+    wasHidden = false,
+  ): void {
     moveVersions(sqlite, from, to)
     if (isMemory(sqlite, to)) clearRight(sqlite, to)
-    else if (isMemory(sqlite, from)) chooseRight(sqlite, to, 'read')
+    else if (isMemory(sqlite, from) && !wasHidden) chooseRight(sqlite, to, 'read')
   },
 
   /** Files somebody moved outside of Score: a file that is gone and a new one that says the same are one. */

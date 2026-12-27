@@ -4,6 +4,7 @@ import matter from 'gray-matter'
 import { KNOWLEDGE_NOTE_MAX_BYTES, type KnowledgeAuthor } from '@score/contract'
 import { HttpError } from '../errors.ts'
 import { parseRelativePath } from '../workspace/policy.ts'
+import { inRanges } from './code-ranges.ts'
 import { codeRanges } from './links.ts'
 
 export const MAX_NOTE_BYTES = KNOWLEDGE_NOTE_MAX_BYTES
@@ -37,6 +38,10 @@ export function parseNotePath(input: string): string {
   return segments.join('/')
 }
 
+/** The date of a file. A disk may say any number, and one that no calendar has must not end a list. */
+export const dateOf = (ms: number): string =>
+  new Date(Math.min(Math.max(Math.trunc(ms) || 0, 0), Date.UTC(9999, 11, 31))).toISOString()
+
 export function hashContent(raw: Buffer | string): string {
   return createHash('sha256').update(raw).digest('hex')
 }
@@ -44,10 +49,6 @@ export function hashContent(raw: Buffer | string): string {
 /** The etag is the content hash, so an outside edit changes it too. */
 export function etagOf(hash: string): string {
   return hash.slice(0, 32)
-}
-
-const noScripts = () => {
-  throw new Error('Executable frontmatter is not supported')
 }
 
 const FRONTMATTER = /^\uFEFF?---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/
@@ -85,6 +86,21 @@ function assertBounded(value: unknown, blockLength: number): void {
   walk(value)
 }
 
+const { yaml } = (matter as unknown as { engines: { yaml: { parse(block: string): unknown } } })
+  .engines
+
+/**
+ * What the lines between the fences say, by gray-matter's own YAML reader. Its `matter()` isn't asked: that looks for comments with a
+ * pattern that takes the square of a run of empty lines. A block of comments alone says nothing.
+ */
+function readBlock(block: string): unknown {
+  const inside = block.slice(block.indexOf('---') + 3)
+  const end = inside.indexOf('\n---')
+  const lines = end === -1 ? inside : inside.slice(0, end)
+  const isEmpty = lines.split('\n').every((line) => /^(?:#[^]|$)/.test(line.trimStart()))
+  return isEmpty ? {} : yaml.parse(lines)
+}
+
 export interface ParsedNote {
   frontmatter: Record<string, unknown>
   body: string
@@ -92,18 +108,15 @@ export interface ParsedNote {
   prefix: string
 }
 
-/** Splits a note into frontmatter and body. Unparseable or script frontmatter, and one that repeats itself without end, count as plain text. */
+/** Splits a note into frontmatter and body. Unparseable frontmatter, and one that repeats itself without end, count as plain text. */
 export function parseNote(raw: string): ParsedNote {
   const block = FRONTMATTER.exec(raw)
   if (!block) return { frontmatter: {}, body: raw, prefix: '' }
   try {
     assertFewRepeats(block[0])
-    // Passing options skips gray-matter's global cache; the js/coffee engines would eval, so they throw.
-    const parsed = matter(block[0], {
-      engines: { js: noScripts, javascript: noScripts, coffee: noScripts, json: JSON.parse },
-    })
-    assertBounded(parsed.data, block[0].length)
-    const data: unknown = JSON.parse(JSON.stringify(parsed.data))
+    const read = readBlock(block[0])
+    assertBounded(read, block[0].length)
+    const data: unknown = JSON.parse(JSON.stringify(read))
     const frontmatter =
       typeof data === 'object' && data !== null && !Array.isArray(data)
         ? (data as Record<string, unknown>)
@@ -120,6 +133,19 @@ export function serialiseNote(body: string, frontmatter: Record<string, unknown>
   return matter.stringify('', frontmatter).replace(/\n\n$/, '\n') + body
 }
 
+/** The text from `at` to the end of its line, without the `#` that may close a heading. Null: nothing stands there. */
+function headingAt(body: string, at: number, isSpaced: boolean): string | null {
+  const ends = /[\n\r\u2028\u2029]/g
+  ends.lastIndex = at
+  const line = body.slice(at, ends.exec(body)?.index ?? body.length)
+  // Of blanks alone one is the text, when the mark can spare it.
+  if (line === '') return isSpaced ? '' : null
+  let end = line.trimEnd().length
+  while (end > 0 && line[end - 1] === '#') end -= 1
+  // Of signs alone the first one is the text.
+  return line.slice(0, Math.max(1, line.slice(0, end).trimEnd().length)).trim()
+}
+
 /** Frontmatter `title`, else the first `# H1` outside code, else the file name. */
 export function noteTitle(
   notePath: string,
@@ -130,8 +156,9 @@ export function noteTitle(
   if (typeof fromFrontmatter === 'string' && fromFrontmatter.trim() !== '')
     return fromFrontmatter.trim()
   const code = codeRanges(body)
-  for (const match of body.matchAll(/^# +(.+?)\s*#*\s*$/gm)) {
-    if (!code.some(([from, to]) => match.index >= from && match.index < to)) return match[1]!.trim()
+  for (const { index, 0: mark } of body.matchAll(/^# +/gm)) {
+    const heading = headingAt(body, index + mark.length, mark.length > 2)
+    if (heading !== null && !inRanges(code, index)) return heading
   }
   return path.posix.basename(notePath).replace(/\.md$/i, '')
 }

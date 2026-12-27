@@ -1,7 +1,15 @@
 import { createHash } from 'node:crypto'
 import type { AppSent } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
-import { keepSent, sentBefore } from '../store.ts'
+import { HttpError } from '../../errors.ts'
+import { begunBefore, dropBegun, keepBegun, keepSent, sentBefore } from '../store.ts'
+
+/** What is made in a file, not in the database: where it began is written down before, so that after a stop it is looked for there. */
+export interface Begun {
+  /** Where and when this key began before; null: it didn't, or was refused. **It may have written nothing:** look, and else do it. */
+  before: { place: string; at: string } | null
+  begin(place: string): void
+}
 
 /**
  * Exactly once (decision 232): the phone makes a key for each thing it sends, and sends it again until it has an answer. What was made
@@ -17,6 +25,7 @@ export class Sends {
     make: (
       id: string,
       keep: (sqlite: Parameters<typeof keepSent>[0], made: string, now: string) => void,
+      begun: Begun,
     ) => Promise<Omit<AppSent, 'again'>>,
   ): Promise<AppSent> {
     const { phoneId, key } = asked
@@ -26,10 +35,26 @@ export class Sends {
     const work = (async () => {
       const made = this.db.read((sqlite) => sentBefore(sqlite, phoneId, key, bodyHash))
       if (made !== null) return { id: made, again: true }
-      const sent = await make(idFor(phoneId, key), (sqlite, id, now) =>
-        keepSent(sqlite, { phoneId, key, bodyHash, made: id }, now),
-      )
-      return { ...sent, again: false }
+      const mine = { phoneId, key, bodyHash }
+      const before = this.db.read((sqlite) => begunBefore(sqlite, mine))
+      const begin = (at: string) =>
+        this.db.tx((sqlite) => keepBegun(sqlite, { ...mine, place: at }, new Date().toISOString()))
+      try {
+        const sent = await make(
+          idFor(phoneId, key),
+          (sqlite, id, now) => {
+            keepSent(sqlite, { ...mine, made: id }, now)
+            dropBegun(sqlite, phoneId, key)
+          },
+          { before, begin },
+        )
+        return { ...sent, again: false }
+      } catch (error) {
+        // Refused: nothing was written then, so nothing is looked for when it is sent again.
+        if (error instanceof HttpError && error.status < 500)
+          this.db.tx((sqlite) => dropBegun(sqlite, phoneId, key))
+        throw error
+      }
     })()
     this.#under.set(place, work)
     try {

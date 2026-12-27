@@ -2,6 +2,7 @@ import type { FSWatcher } from 'node:fs'
 import type { KnowledgeDocuments } from './documents.ts'
 import type { VaultGit } from './git.ts'
 import type { MoveIssue, VaultOptions } from './vault-types.ts'
+import { type AppMethods, appMethods } from './vault-app.ts'
 import { type FileMethods, fileMethods } from './vault-files.ts'
 import { type FolderMethods, folderMethods } from './vault-folders.ts'
 import { type IndexMethods, indexMethods } from './vault-index.ts'
@@ -13,6 +14,7 @@ import { type RowMethods, rowMethods } from './memory/vault-rows.ts'
 import { type MovePlanMethods, movePlanMethods } from './vault-move-plan.ts'
 import { type PropertyMethods, propertyMethods } from './vault-properties.ts'
 import { type ReadMethods, readMethods } from './vault-reads.ts'
+import { type RestoreMethods, restoreMethods } from './vault-restore.ts'
 import { type SearchMethods, searchMethods } from './vault-search.ts'
 import { type WriteMethods, writeMethods } from './vault-writes.ts'
 
@@ -30,7 +32,9 @@ export interface VaultRuntime
     MemoryMethods,
     MemoryHistoryMethods,
     ForgetMethods,
-    RowMethods {
+    RowMethods,
+    RestoreMethods,
+    AppMethods {
   readonly git: VaultGit
   readonly docs: KnowledgeDocuments
   root: string
@@ -49,6 +53,8 @@ export interface VaultRuntime
   verifyNext: boolean
   /** The memory note that is being saved, and the run that writes it. */
   writing: { rel: string; runId: string | null; apart: boolean } | null
+  /** Where the person last wrote each of these memories. After a start nobody knows. */
+  readonly lastWriter: Map<string, string>
   /** The folders of memory that Git was told to leave out. */
   excluded: Set<string>
 }
@@ -86,7 +92,18 @@ export type VaultPublicMethods = {
     | 'history'
     | 'version'
   > &
-  PublicMethods<SearchMethods, 'search'> &
+  PublicMethods<SearchMethods, 'search' | 'searchNotes'> &
+  PublicMethods<AppMethods, 'noteFile' | 'linkedFrom' | 'deletedNotes' | 'memoryInGit'> &
+  PublicMethods<
+    RestoreMethods,
+    | 'restoreNote'
+    | 'bringBack'
+    | 'wasWritten'
+    | 'wasBroughtBack'
+    | 'wasMoved'
+    | 'newPlace'
+    | 'isOpen'
+  > &
   PublicMethods<PropertyMethods, 'access' | 'hidden' | 'setAccess' | 'tagNote'> &
   PublicMethods<
     WriteMethods,
@@ -97,7 +114,6 @@ export type VaultPublicMethods = {
     | 'writeNote'
     | 'moveNote'
     | 'deleteNote'
-    | 'restoreNote'
   > &
   PublicMethods<
     MemoryMethods,
@@ -125,6 +141,8 @@ const vaultMethods = {
   ...memoryHistoryMethods,
   ...forgetMethods,
   ...rowMethods,
+  ...restoreMethods,
+  ...appMethods,
 }
 
 /** Installs the vault's method modules on the class prototype with class-method descriptors. */

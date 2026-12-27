@@ -1,7 +1,7 @@
 import { syntaxTree } from '@codemirror/language'
 import { StateField, type EditorState, type Extension, type Range } from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, type DecorationSet } from '@codemirror/view'
-import { chipLabel, escapeAlt, EMBEDDED_IMAGE } from './knowledge-images.ts'
+import { chipLabel, embeddedImages, escapeAlt } from './knowledge-images.ts'
 
 /**
  * Embedded images (PLAN 6.8): `![alt](data:image/...;base64,...)` is replaced as a whole, so the base64 never shows.
@@ -134,18 +134,16 @@ function scan(state: EditorState, mode: ImageMode): DecorationSet {
     const line = doc.line(n)
     // Cheap test first: most lines are short and have no data URI.
     if (line.length < 40 || !line.text.includes('](data:image/')) continue
-    EMBEDDED_IMAGE.lastIndex = 0
-    for (const found of line.text.matchAll(EMBEDDED_IMAGE)) {
-      const from = line.from + found.index
-      const to = from + found[0].length
+    for (const found of embeddedImages(line.text)) {
+      const [from, to] = [line.from + found.from, line.from + found.to]
       if (inCode(state, from)) continue
       if (mode === 'chip' && selection.some((range) => range.to > from && range.from < to)) continue
       out.push(
         Decoration.replace({
           widget:
             mode === 'widget'
-              ? new ImageWidget(found[1]!, found[2]!)
-              : new ChipWidget(chipLabel(found[2]!)),
+              ? new ImageWidget(found.alt, found.uri)
+              : new ChipWidget(chipLabel(found.uri)),
         }).range(from, to),
       )
     }

@@ -41,7 +41,7 @@ export async function textsOf(git: VaultGit, notePath: string): Promise<GitVersi
 }
 
 /** The name Git has for a content, in a repository of this object format. */
-const blobName = (text: string, format: string): string =>
+export const blobName = (text: string | Buffer, format: string): string =>
   createHash(format === 'sha256' ? 'sha256' : 'sha1')
     .update(`blob ${Buffer.byteLength(text)}\0`)
     .update(text)

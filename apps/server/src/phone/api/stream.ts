@@ -53,6 +53,8 @@ export function changedBy(event: DeepReadonly<StreamEvent>): Changed | null {
       return { what: 'task', id: event.data.id }
     case 'agent.updated':
       return { what: 'agent', id: event.data.id }
+    case 'knowledge.changed':
+      return { what: 'note', id: event.data.path }
     case 'home.changed':
       return { what: 'home', id: null }
     default:
@@ -80,6 +82,8 @@ export function framesOf(
     }
     const changed = changedBy(event)
     if (changed) frames.push(['changed', changed])
+    if (event.type === 'knowledge.changed' && event.data.to !== null)
+      frames.push(['changed', { what: 'note', id: event.data.to }])
     if (screenOf !== null) frames.push(['changed', { what: 'screen', id: screenOf }])
     // The work of a trigger, which is of a chat and may ask to send its result back.
     if (changed?.what === 'chats' && mayWaitElsewhere(event)) frames.push(['changed', { what: 'waiting', id: null }]) // prettier-ignore

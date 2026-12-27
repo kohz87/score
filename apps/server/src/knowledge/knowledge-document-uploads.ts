@@ -33,7 +33,6 @@ import {
 } from './knowledge-document-model.ts'
 import { hashContent, MAX_NOTE_BYTES } from './note.ts'
 import { prepareNoteContent } from './note-images.ts'
-import { clearRight } from './rights.ts'
 
 /** Prepares, validates and writes uploaded documents (PLAN 6.6); shared by uploads, moves and zip imports. */
 export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
@@ -263,7 +262,9 @@ export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
     // A batch snapshots outside changes once, before its first file; later files are Score's own.
     if (!batch) await this.vault.commitOutside()
     const abs = await this.vault.prepareParent(rel)
-    await this.vault.atomicWrite(abs, document.bytes, expect)
+    const write = () => this.vault.atomicWrite(abs, document.bytes, expect)
+    if (existed) await write()
+    else await this.vault.newPlace(rel, document.bytes, write)
     const stat = await fs.lstat(abs)
     const versioned = await this.keptInHistory(
       rel,
@@ -271,8 +272,6 @@ export abstract class KnowledgeDocumentUploads extends KnowledgeDocumentIndex {
       previous?.versioned === 1,
     )
     this.db.tx((sqlite) => {
-      // A new file under the name of a deleted one is as the switch says, not as that one was.
-      if (!existed) clearRight(sqlite, rel)
       this.writeIndex(
         sqlite,
         rel,

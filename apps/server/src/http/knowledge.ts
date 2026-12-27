@@ -24,7 +24,7 @@ import {
   KnowledgeZipPreviewSchema,
   KnowledgeVersionSchema,
   KnowledgeWriteRequestSchema,
-  KnowledgeWriteResponseSchema,
+  KnowledgeSavedSchema,
   KnowledgeFolderDeleteResponseSchema,
   KnowledgeFolderMoveRequestSchema,
   KnowledgeFolderMoveResponseSchema,
@@ -138,14 +138,14 @@ export function registerKnowledgeRoutes(
     if (typeof raw?.body === 'string' && raw.body.length > MAX_NOTE_BYTES)
       throw new HttpError(413, 'payload_too_large', 'That note is too large.')
     const body = KnowledgeWriteRequestSchema.parse(request.body)
-    return KnowledgeWriteResponseSchema.parse(await vault.writeNote(rest(request), body))
+    return KnowledgeSavedSchema.parse(await vault.writeNote(rest(request), body))
   })
 
   app.post('/api/knowledge/notes/*', guard, async (request) => {
     const restore = /^(.+)\/restore$/.exec(rest(request))
     if (!restore) throw new HttpError(404, 'not_found', 'Couldn’t find that address.')
     const { commit } = KnowledgeRestoreRequestSchema.parse(request.body)
-    return KnowledgeWriteResponseSchema.parse(await vault.restoreNote(restore[1]!, commit))
+    return KnowledgeSavedSchema.parse(await vault.restoreNote(restore[1]!, commit))
   })
 
   app.delete('/api/knowledge/notes/*', guard, async (request, reply) => {

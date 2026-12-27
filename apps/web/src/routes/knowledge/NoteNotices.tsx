@@ -5,7 +5,8 @@ import type {
   KnowledgeNote,
 } from '@score/contract'
 import { Link } from 'react-router'
-import { knowledgeFailure } from './knowledge-queries.ts'
+import { isMemory } from './memory/memory-places.ts'
+import { knowledgeFailure, useKnowledgeTree, useWasRestored } from './knowledge-queries.ts'
 import { noteUrl } from './knowledge-paths.ts'
 import type { Status } from './note-workspace-types.ts'
 import { AuthorLabel } from './NoteAbout.tsx'
@@ -13,6 +14,7 @@ import { DiffView } from './NoteHistory.tsx'
 
 export function NoteNotices({
   note,
+  agentAccess,
   status,
   historyStatus,
   saveError,
@@ -31,6 +33,7 @@ export function NoteNotices({
   onOpenPath,
 }: {
   note: KnowledgeNote
+  agentAccess: boolean | undefined
   status: Status
   historyStatus: KnowledgeHistoryStatus
   saveError: unknown
@@ -48,8 +51,19 @@ export function NoteNotices({
   onCompare: () => void
   onOpenPath?: (path: string) => void
 }) {
+  const tree = useKnowledgeTree().data
+  const wasRestored = useWasRestored(note.path)
   return (
     <>
+      {/* With Knowledge off for agents, or a note that one of them remembers, “Agents may” says all there is. */}
+      {wasRestored && agentAccess !== false && !isMemory(tree, note.path) && (
+        <p className="kn-banner" role="status" data-testid="after-restore">
+          {note.access === 'none'
+            ? 'Agents can’t read this note now.'
+            : 'Agents can read this note.'}{' '}
+          You can change that in Properties, under “Agents may”.
+        </p>
+      )}
       {!note.versioned && (
         <p className="kn-banner" role="note">
           <span>

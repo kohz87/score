@@ -2,7 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { tagsOfFrontmatter } from '@score/contract'
 import type { KnowledgeCommit, KnowledgeInfo, KnowledgeNote, KnowledgeTree } from '@score/contract'
-import { authorFromColumn, etagOf, hashContent, parseNote, parseNotePath } from './note.ts'
+import { authorFromColumn, dateOf, etagOf, hashContent, parseNote, parseNotePath } from './note.ts'
 import { HttpError } from '../errors.ts'
 import { allFolders, claimMissing } from './memory/places.ts'
 import { historyOf, versionText } from './memory/versions.ts'
@@ -91,7 +91,7 @@ export const readMethods = {
       notes: notes.map((row) => ({
         path: row.path,
         title: row.title,
-        mtime: new Date(row.mtime_ms).toISOString(),
+        mtime: dateOf(row.mtime_ms),
         lastAuthor: authorFromColumn(row.last_author),
         tags: tags.get(row.path) ?? [],
         access: rights.of(row.path),
@@ -147,7 +147,7 @@ export const readMethods = {
       frontmatter: parsed.frontmatter,
       body: parsed.body,
       etag: etagOf(hash),
-      mtime: new Date(mtimeMs).toISOString(),
+      mtime: dateOf(mtimeMs),
       links,
       backlinks,
       lastAuthor: authorFromColumn(row.last_author),
@@ -170,7 +170,8 @@ export const readMethods = {
   /** The file as it was: from Git, or from the time it was memory. The caller holds the lock. */
   async rawVersion(this: VaultRuntime, rel: string, commit: string): Promise<string | null> {
     const own = this.options.db.read((sqlite) => versionText(sqlite, rel, commit))
-    return own ?? (this.inMemory(rel) ? null : this.git.version(rel, commit))
+    if (own !== null || this.inMemory(rel)) return own
+    return (await this.git.version(rel, commit))?.bytes.toString('utf8') ?? null
   },
 
   async version(

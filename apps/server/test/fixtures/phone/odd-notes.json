@@ -1,0 +1,236 @@
+{
+  "about": "Odd notes for the tests of Score and of the app: `raw` is the file, `text` what a phone is shown, `pictures` where its pictures stand in `text`.",
+  "notes": [
+    {
+      "name": "empty",
+      "raw": "",
+      "text": "",
+      "pictures": []
+    },
+    {
+      "name": "one line without an end",
+      "raw": "Buy milk",
+      "text": "Buy milk",
+      "pictures": []
+    },
+    {
+      "name": "plain",
+      "raw": "# Plan\n\nFirst **bold**, then [[Other note|another]].\n\n- one\n- two\n",
+      "text": "# Plan\n\nFirst **bold**, then [[Other note|another]].\n\n- one\n- two\n",
+      "pictures": []
+    },
+    {
+      "name": "CRLF",
+      "raw": "# Plan\r\n\r\n- [ ] one\r\n- [x] two\r\n\r\nEnd\r\n",
+      "text": "# Plan\r\n\r\n- [ ] one\r\n- [x] two\r\n\r\nEnd\r\n",
+      "pictures": []
+    },
+    {
+      "name": "mixed ends",
+      "raw": "one\r\ntwo\nthree\rfour\n\r\nfive",
+      "text": "one\r\ntwo\nthree\rfour\n\r\nfive",
+      "pictures": []
+    },
+    {
+      "name": "BOM without properties",
+      "raw": "﻿# With a mark in front\n\ntext\n",
+      "text": "﻿# With a mark in front\n\ntext\n",
+      "pictures": []
+    },
+    {
+      "name": "BOM before properties",
+      "raw": "﻿---\ntitle: Marked\ntags: [a, b]\n---\n# Heading\n",
+      "text": "# Heading\n",
+      "pictures": []
+    },
+    {
+      "name": "properties",
+      "raw": "---\ntitle: \"Quoted: yes\"\ntags:\n  - one\n  - two/three\nweight: 3   # a remark\naliases: [x,  y]\n---\n\nBody\n",
+      "text": "\nBody\n",
+      "pictures": []
+    },
+    {
+      "name": "properties with CRLF",
+      "raw": "---\r\ntitle: Ends\r\n---\r\nBody\r\nmore\r\n",
+      "text": "Body\r\nmore\r\n",
+      "pictures": []
+    },
+    {
+      "name": "properties to the end of the file",
+      "raw": "---\ntitle: Nothing below\n---",
+      "text": "",
+      "pictures": []
+    },
+    {
+      "name": "properties that can’t be read",
+      "raw": "---\ntitle: [open\n: : :\n---\nBody stays\n",
+      "text": "---\ntitle: [open\n: : :\n---\nBody stays\n",
+      "pictures": []
+    },
+    {
+      "name": "a line instead of properties",
+      "raw": "---\n\nA rule at the start, and nothing else\n",
+      "text": "---\n\nA rule at the start, and nothing else\n",
+      "pictures": []
+    },
+    {
+      "name": "tabs",
+      "raw": "-\tone\n\t-\ttwo\n\t\t- three\n\tcode by a tab\n",
+      "text": "-\tone\n\t-\ttwo\n\t\t- three\n\tcode by a tab\n",
+      "pictures": []
+    },
+    {
+      "name": "HTML",
+      "raw": "<details><summary>More</summary>\n\n<b>bold</b> &amp; <img src=x onerror=alert(1)>\n</details>\n\n<!-- hidden\nremark -->\n",
+      "text": "<details><summary>More</summary>\n\n<b>bold</b> &amp; <img src=x onerror=alert(1)>\n</details>\n\n<!-- hidden\nremark -->\n",
+      "pictures": []
+    },
+    {
+      "name": "uneven tables",
+      "raw": "| a | b |\n|---|:-:|\n| 1 |\n| 1 | 2 | 3 |\n| `x|y` | \\| |\n\na | b\n--|--\n1 | 2",
+      "text": "| a | b |\n|---|:-:|\n| 1 |\n| 1 | 2 | 3 |\n| `x|y` | \\| |\n\na | b\n--|--\n1 | 2",
+      "pictures": []
+    },
+    {
+      "name": "nested code",
+      "raw": "````md\n```js\nlet a = \"[[not a link]]\"\n```\n````\n\n~~~\n# no heading\n~~~\n\n    indented\n\n`` a ` b ``\n",
+      "text": "````md\n```js\nlet a = \"[[not a link]]\"\n```\n````\n\n~~~\n# no heading\n~~~\n\n    indented\n\n`` a ` b ``\n",
+      "pictures": []
+    },
+    {
+      "name": "pictures",
+      "raw": "Before\n\n![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)\n\nbetween ![](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)![](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7) close together\n\n![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)",
+      "text": "Before\n\n￼\n\nbetween ￼￼ close together\n\n￼",
+      "pictures": [
+        {
+          "at": 8,
+          "n": 0,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        },
+        {
+          "at": 19,
+          "n": 1,
+          "alt": "",
+          "type": "image/gif",
+          "bytes": 42
+        },
+        {
+          "at": 20,
+          "n": 2,
+          "alt": "",
+          "type": "image/gif",
+          "bytes": 42
+        },
+        {
+          "at": 38,
+          "n": 3,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        }
+      ]
+    },
+    {
+      "name": "a picture alone",
+      "raw": "![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)",
+      "text": "￼",
+      "pictures": [
+        {
+          "at": 0,
+          "n": 0,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        }
+      ]
+    },
+    {
+      "name": "a real sign beside a picture",
+      "raw": "￼![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)￼\n￼",
+      "text": "￼￼￼\n￼",
+      "pictures": [
+        {
+          "at": 1,
+          "n": 0,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        }
+      ]
+    },
+    {
+      "name": "a picture in code",
+      "raw": "```\n![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==)\n```\nafter\n",
+      "text": "```\n￼\n```\nafter\n",
+      "pictures": [
+        {
+          "at": 4,
+          "n": 0,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        }
+      ]
+    },
+    {
+      "name": "a picture behind brackets",
+      "raw": "![a [b] ![c![a dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==) ](data:x) [link](data:text/plain,hi)\n",
+      "text": "![a [b] ![c￼ ](data:x) [link](data:text/plain,hi)\n",
+      "pictures": [
+        {
+          "at": 11,
+          "n": 0,
+          "alt": "a dot",
+          "type": "image/png",
+          "bytes": 70
+        }
+      ]
+    },
+    {
+      "name": "pictures and properties",
+      "raw": "---\ntags: [p]\n---\n![](data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7)\r\nend",
+      "text": "￼\r\nend",
+      "pictures": [
+        {
+          "at": 0,
+          "n": 0,
+          "alt": "",
+          "type": "image/gif",
+          "bytes": 42
+        }
+      ]
+    },
+    {
+      "name": "not quite a picture",
+      "raw": "![a](data:image/png;base64,AA AA) ![b](https://example.invalid/a.png) !\\[c](data:)\n",
+      "text": "![a](data:image/png;base64,AA AA) ![b](https://example.invalid/a.png) !\\[c](data:)\n",
+      "pictures": []
+    },
+    {
+      "name": "emoji",
+      "raw": "👩‍👩‍👧 family, 🇸🇬 flag, 👍🏽 thumb, é mark\n- 🎉\n",
+      "text": "👩‍👩‍👧 family, 🇸🇬 flag, 👍🏽 thumb, é mark\n- 🎉\n",
+      "pictures": []
+    },
+    {
+      "name": "right to left",
+      "raw": "مرحبا بالعالم **نص** 123\n‏שלום [[עולם]]\n1. 中文，标点。\n",
+      "text": "مرحبا بالعالم **نص** 123\n‏שלום [[עולם]]\n1. 中文，标点。\n",
+      "pictures": []
+    },
+    {
+      "name": "strange spaces",
+      "raw": "a b c de\ff\u000bg\n",
+      "text": "a b c de\ff\u000bg\n",
+      "pictures": []
+    },
+    {
+      "name": "long line",
+      "raw": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\n",
+      "text": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word\n",
+      "pictures": []
+    }
+  ]
+}
