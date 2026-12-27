@@ -9,10 +9,10 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.2. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.4. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.2.2.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You, This phone, it says version 0.2.4.* **(phone)**
 
 Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You (in a newer app: You, **This phone**) before step 3, so that it is linked anew and approving takes your PIN too.
 
@@ -31,14 +31,14 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 ## Send
 
 9. On Home write to your main agent and press the arrow. *Your words stand there at once, and the answer grows.*
-10. Press **+**, then **Photos**, and send a picture. *It arrives in Score.* **(phone)**
+10. Press **+**, then **Photos**, send a picture and ask what is on it. *The agent says it. If its model takes no pictures, a line says so and what to do.* **(phone)**
 11. Switch Wi-Fi and mobile data off, send a message, and swipe the app away. Switch Wi-Fi on and open Score. *It goes by itself, once.* **(phone)**
 
 ## Approve
 
-12. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. *The bell shows a number.* (It makes an empty folder and deletes it.)
+12. Write to an agent: `Run exactly this command and nothing else: mkdir -p score-test && rm -rf score-test`. *A small card at the top says who asks for what, and the bell shows a number. Leave it alone: it goes after about eight seconds.* (It makes an empty folder and deletes it.)
 13. Press the bell, read the card, press **Approve**, give your finger. *"Approved.", and the agent goes on.* **(phone)**
-14. Do step 12 again and press **Refuse**. *No finger is asked, and nothing is run.*
+14. Do step 12 again, press **Look** on that small card, then **Refuse**. *No finger is asked, and nothing is run.*
 
 ## Share
 
@@ -71,18 +71,18 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## A newer app
 
-A second app lies ready for this, version 0.2.3. It differs from the first only in its number.
+A second app lies ready for this, version 0.2.5. It differs from the first only in its number.
 
 32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You, This phone, and behind the bell.*
 
     ```bash
     SCORE_FOLDER=~/.score
     mkdir -p "$SCORE_FOLDER/android-app"
-    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.3-5.apk"
+    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.5-7.apk"
     ```
 
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
-34. Open `Score-0.2.3.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You, This phone, it says version 0.2.3.* **(phone)**
+34. Open `Score-0.2.5.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You, This phone, it says version 0.2.5.* **(phone)**
 35. Under **You**, **This phone** press **Licences**, and one of the names. *Its licence stands there.*
 
 ## Reports and agents

@@ -105,6 +105,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             "open-link" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.LINK, "https://example.org/notes?part=2") }, "result" to { Nav(task = "t1") },
             "share" to { Nav() }, "share-files" to { Nav() }, "share-sent" to { Nav(sheet = SheetKind.SHARE) }, "share-waits" to { Nav(sheet = SheetKind.SHARE) },
             "me-newer" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) }, "me-end" to { Nav(Tab.YOU, page = Page(PageKind.THIS_PHONE)) }, "bell-newer" to { Nav(sheet = SheetKind.NEEDS) }, "update" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-ready" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-misnamed" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "update-saved" to { Nav(Tab.YOU, sheet = SheetKind.UPDATE) }, "licences" to { Nav(Tab.YOU, sheet = SheetKind.LICENCES) },
+            "banner" to { Nav() }, "banner-many" to { Nav(Tab.TASKS) }, "banner-hidden" to { Nav(Tab.CHATS, MadeUp.room) }, "banner-sheet" to { Nav(Tab.YOU, sheet = SheetKind.QUIET) },
             "picture" to { Nav(Tab.CHATS, MadeUp.room, SheetKind.PICTURE, "12\n1") },
         )
         private val pages = taskScreens + youScreens
@@ -120,6 +121,7 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
             MadeUp.inside.copy(talks = mapOf(MadeUp.room to Talk().newest(Messages(listOf(Message("9", "builder", "2026-12-25T18:40:00Z", false, parts.toList())), null, 5))))
         private val short = MadeUp.signed(MadeUp.mails.run { Approval("s", agentId, agentName, "Move 2 mails to the trash?", "", listOf("Asked in Release 2.4"), chatId, list!!.run { Calls("score", server, tool, calls.take(2).map { Calls.Call(it.n, true, it.names, shown = it.shown) }) }, at) })
         private fun insideOf(name: String) = when (name) {
+            "banner", "banner-many", "banner-hidden", "banner-sheet" -> MadeUp.inside.run { copy(fresh = if (name == "banner-many") setOf("approval:a", "question:q") else setOf("approval:a"), device = device!!.run { Device(id, this.name, linkedAt, approves, settings.copy(hideDetails = name == "banner-hidden")) }) }
             "share" -> MadeUp.inside.copy(share = Share("k", 1, "How to choose a hosting plan\n\nhttps://example.com/hosting-guide"))
             "share-files" -> MadeUp.inside.copy(share = Share("k", 1, files = listOf(Enclosed("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a77", "Photo of the harbour.jpg", null, 1_400_000, true, "k"), Enclosed("5b1f3b46-55de-4a53-8d0a-2f0f7c0f9a78", "plans.pdf", null, 412_000, false, "k")), note = "“notes.zip” is a kind of file that Score doesn’t take."))
             "share-sent" -> MadeUp.inside.copy(sharedTo = SharedTo("k", ShareTo("c-lead", "t", true), "lead"), device = MadeUp.inside.device!!.run { Device(id, name, linkedAt, approves, settings.copy(messages = true)) })
@@ -164,6 +166,10 @@ class ScreensTest(private val name: String, private val isDark: Boolean, private
     @Test
     @Config(qualifiers = "w640dp-h320dp-land")
     fun `is drawn on a turned phone`() { if (name in youScreens) drawn("-turned") }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-land")
+    fun `is drawn on its side`() = drawn("-side")
 
     @Test
     fun `is drawn`() = drawn("")

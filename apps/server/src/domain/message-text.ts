@@ -18,3 +18,11 @@ export function agentText(parts: MessagePart[]): string {
     })
     .join('\n')
 }
+
+/** Said behind a message in a list of messages, for an agent that would get its pictures with its own turn. */
+export function picturesSaid(parts: MessagePart[]): string {
+  const n = parts.filter((part) => part.kind === 'image').length
+  return n === 0
+    ? ''
+    : ` (came with ${n === 1 ? 'a picture' : `${n} pictures`}, not shown in this list)`
+}

@@ -83,6 +83,7 @@ class ReportsTest {
         val all = listOf(AgentsYes.ResumeAll(seen), AgentsYes.Resume("builder", "Builder", seen), AgentsYes.Model("builder", "Builder", "Small", seen, ModelChoice("one", "café-large"), ModelChoice("other", "vendor/small:free")))
         assertEquals(example.getValue("all").jsonArray.map { it.jsonObject.getValue("bytes").jsonPrimitive.content }, all.map { yes -> yes.bytes(phoneId).joinToString("") { "%02x".format(it) } })
         assertEquals(listOf("Resume all agents", "Resume Builder", "Give Builder the model Small"), all.map { it.title })
+        assertEquals("Give Builder the model Small of Work", AgentsYes.Model("b", "Builder", "Small", seen, ModelChoice("one", "l"), ModelChoice("two", "s"), "Work").title)
         // A name with signs that nobody sees, here one that turns the text around, can't make the question say something else.
         assertEquals("Resume a b", AgentsYes.Resume("a", "a${0x202e.toChar()}\nb", seen).title)
     }
@@ -96,7 +97,7 @@ class ReportsTest {
         assertThrows(IllegalArgumentException::class.java) { scoreJson.decodeFromString<AgentsSettings>(settings("\"now\"")) }
         fun left(n: Int) = scoreJson.decodeFromString<AgentsActed>("""{"agents":${settings("null")},"left":[${List(n) { """{"agentId":"a","name":"A$it","tasks":${it + 1}}""" }.joinToString(",")}]}""").leftWords(isPause = true)
         assertNull(left(0))
-        assertEquals("Paused, but these tasks couldn’t be held: 1 of A0, 2 of A1, 3 of A2 and 2 more. Look on the web.", left(5))
+        assertEquals("Paused, but these tasks couldn’t be held: 1 of A0, 2 of A1, 3 of A2 and 2 more. Press “Pause again” here.", left(5))
         val item = scoreJson.decodeFromString<AgentModels.Item>("""{"providerId":"p","model":"m","label":"M","connection":"One","contextTokens":200000,"price":"unknown","fallback":false}""")
         assertEquals("One · takes 200,000 tokens at once · its cost will be “not known” in Reports", item.about())
     }

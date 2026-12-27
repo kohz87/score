@@ -43,6 +43,8 @@ class SettlingTest : MadeUpLive() {
     private var changedAt = stamp(0)
     private var ticks = 0
     private var approves = true
+    private var left = ""
+    private var others = ""
     private val acts = mutableListOf<String>()
 
     private fun stamp(n: Int) = Instant.parse("2026-12-25T08:00:00Z").plusSeconds(n.toLong()).toString()
@@ -58,7 +60,7 @@ class SettlingTest : MadeUpLive() {
         if (path == "/device" && !approves) return ok("""{"id":"$id","name":"x","linkedAt":"$at","approves":false,"settings":$settings}""")
         if (path == "/reports") return ok("""{"range":"7d","timezone":"UTC","at":"$at","billed":{"usd":1,"estimated":false,"unknownRuns":0,"counted":true,"openRuns":0},"tokens":null,"bars":[],"coding":null,"agents":[],"wrong":{"items":[],"more":0}}""")
         if (path == "/settings/agents") return ok(agents())
-        if (path.endsWith("/models")) return ok("""{"now":${choice(model)},"changedAt":${said(changedAt)},"items":[${listOf("large", "small").joinToString(",") { """{"providerId":"one","model":"$it","label":"$it","connection":"One","contextTokens":null,"price":"known","fallback":false}""" }}],"more":0,"unread":[]}""")
+        if (path.endsWith("/models")) return ok("""{"now":${choice(model)},"changedAt":${said(changedAt)},"items":[${listOf("large", "small").joinToString(",") { """{"providerId":"one","model":"$it","label":"$it","connection":"One","contextTokens":null,"price":"known","fallback":false}""" }}$others],"more":0,"unread":[]}""")
         if (ask.method != "POST" || !path.startsWith("/settings/")) return null
         val body = ask.json!!
         val seen = Regex("\"seen\":\"([^\"]+)\"").find(body)?.groupValues?.get(1)
@@ -69,12 +71,13 @@ class SettlingTest : MadeUpLive() {
             "pause" -> if (seen != paused[who]) return changed else paused[who] = paused[who] ?: next()
             "resume" -> if (seen != paused[who]) return changed else paused[who] = null
             "model" -> if (seen != changedAt || "\"from\":${choice(model)}" !in body) return changed else {
-                model = ModelChoice("one", Regex("\"to\":\\{\"providerId\":\"one\",\"model\":\"(\\w+)\"").find(body)!!.groupValues[1])
+                val (by, name) = Regex("\"to\":\\{\"providerId\":\"(\\w+)\",\"model\":\"(\\w+)\"").find(body)!!.destructured
+                model = ModelChoice(by, name)
                 changedAt = next()
             }
         }
         acts += path.removePrefix("/settings/")
-        return ok("""{"agents":${agents()},"left":[]}""")
+        return ok("""{"agents":${agents()},"left":[$left]}""")
     }
 
     private fun TestScope.on(page: Page?, before: suspend (Ask) -> Attempt? = { null }): AppModel {
@@ -115,6 +118,75 @@ class SettlingTest : MadeUpLive() {
         model.show(Shown(At.YOU, page = Page(PageKind.AGENTS)))
         advanceTimeBy(1_000)
         assertTrue(model.inside.value.you.troubles.getValue(Look.Agents).startsWith("Your Score is older than this app"))
+    }
+
+    @Test
+    fun `NEW A7-14, silence about one page is a trouble of that page, on You too, and only that of Score is one of the connection`() = test {
+        val hangs = mutableSetOf("/models")
+        val model = on(Page(PageKind.AGENTS)) { ask -> if (hangs.any { ask.path.endsWith(it) }) { delay(8_000); silence } else null }
+        fun troubles() = model.inside.value.you.troubles.keys
+        fun isHere() = model.inside.value.connection is Connection.Here
+        model.show(Shown(At.YOU, page = Page(PageKind.MODEL, "a")))
+        repeat(60) { advanceTimeBy(1_000); runCurrent(); assertTrue("$it", isHere()) }
+        assertEquals(setOf<Look>(Look.Models("a")), troubles())
+        // Not again by itself, but when the person wants it. (This road can't say that Score has the question, so the door asks twice.)
+        assertEquals(2, asked.count { it.second.endsWith("/models") })
+        hangs.clear()
+        model.again()
+        advanceTimeBy(1_000)
+        assertEquals(2, model.inside.value.you.models["a"]?.items?.size)
+        assertEquals(emptySet<Look>(), troubles())
+        // Reports on You, also when that is where the app opens.
+        hangs += "/reports"
+        val from = asked.size
+        val opened = start().also { it.show(Shown(At.YOU)) }
+        advanceTimeBy(2_000)
+        assertTrue(opened.inside.value.connection is Connection.Here)
+        assertEquals(2, opened.inside.value.you.agents?.items?.size)
+        repeat(120) { advanceTimeBy(1_000); runCurrent(); assertTrue("$it", opened.inside.value.connection is Connection.Here) }
+        assertEquals(setOf<Look>(Look.Reports(Page.WEEK)), opened.inside.value.you.troubles.keys)
+        // It tries again by itself, now and then.
+        assertTrue(asked.drop(from).count { it.second.endsWith("/reports") } in 4..8)
+        hangs.clear()
+        advanceTimeBy(40_000)
+        assertEquals(emptySet<Look>(), opened.inside.value.you.troubles.keys)
+        // Score itself is gone while the page waits: said at once.
+        opened.show(Shown(At.YOU, page = Page(PageKind.MODEL, "a")))
+        isThere = false
+        advanceTimeBy(1_000)
+        assertTrue(opened.inside.value.connection is Connection.NotReached)
+    }
+
+    @Test
+    fun `NEW A7-15, a Pause that left tasks can be pressed again until all are held`() = test {
+        val model = on(Page(PageKind.AGENTS))
+        left = """{"agentId":"a","name":"a","tasks":2}"""
+        press(model) { pause("a") }
+        assertEquals("Paused, but these tasks couldn’t be held: 2 of a. Press “Pause again” here.", model.said)
+        assertEquals(setOf("a"), model.inside.value.you.notHeld)
+        press(model) { pauseAll() }
+        assertEquals(setOf("a", ""), model.inside.value.you.notHeld)
+        left = ""
+        press(model) { pause("a") }
+        press(model) { pauseAll() }
+        assertEquals(emptySet<String>(), model.inside.value.you.notHeld)
+        assertEquals(listOf("agents/a/pause", "pause-all", "agents/a/pause", "pause-all"), acts)
+        left = """{"agentId":"a","name":"a","tasks":1}"""
+        press(model) { resumeAll() }
+        assertEquals("Resumed, but these tasks are still held: 1 of a. Pause and resume once more to free them.", model.said)
+        assertEquals(emptySet<String>(), model.inside.value.you.notHeld)
+    }
+
+    @Test
+    fun `the finger's question names the connection when the model's name alone doesn't say which`() = test {
+        others = listOf("small", "tiny").joinToString("") { """,{"providerId":"two","model":"$it","label":"$it","connection":"Work","contextTokens":null,"price":"known","fallback":false}""" }
+        val model = on(Page(PageKind.MODEL, "a"))
+        fun item(connection: String, name: String) = model.inside.value.you.models.getValue("a").items.first { it.connection == connection && it.model == name }
+        val large = item("One", "large")
+        press(model) { model("a", item("One", "small")) }
+        press(model) { model("a", large) }
+        press(model) { model("a", item("Work", "tiny")) }
+        assertEquals(listOf("small of One", "large", "tiny of Work").map { "Give a the model $it" }, phone.signed.map { it.first })
     }
 
     @Test

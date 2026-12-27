@@ -23,12 +23,12 @@ class Settling(
     private val reading: Reading, private val live: Live, private val state: MutableStateFlow<Inside>, private val scope: CoroutineScope,
     private val phone: Phone, private val say: (String) -> Unit,
 ) {
-    fun pauseAll() = once { now -> ended(reading.api.pauseAll(now.everyonePausedAt), isPause = true) { "All agents are paused." } }
+    fun pauseAll() = once { now -> ended(reading.api.pauseAll(now.everyonePausedAt), UnderYou.ALL, isPause = true) { "All agents are paused." } }
 
-    fun pause(agentId: String) = ofOne(agentId) { agent -> ended(reading.api.pause(agentId, agent.pausedAt), isPause = true) { "${nameOf(agent)} is paused." } }
+    fun pause(agentId: String) = ofOne(agentId) { agent -> ended(reading.api.pause(agentId, agent.pausedAt), agentId, isPause = true) { "${nameOf(agent)} is paused." } }
 
     fun resumeAll() = once { now ->
-        signed(AgentsYes.ResumeAll(now.everyonePausedAt ?: return@once)) { after ->
+        signed(AgentsYes.ResumeAll(now.everyonePausedAt ?: return@once), UnderYou.ALL) { after ->
             // Paused one by one they stay so, and nobody should wait for them.
             val still = after.items.filter(after::isPaused)
             when (still.size) { 0 -> "All may work again."; 1 -> "Resumed. ${nameOf(still[0])} was paused alone and stays so."; else -> "Resumed. ${still.size} were paused alone and stay so." }
@@ -36,16 +36,19 @@ class Settling(
     }
 
     fun resume(agentId: String) = ofOne(agentId) { agent ->
-        signed(AgentsYes.Resume(agentId, agent.name, agent.pausedAt ?: return@ofOne)) { "${nameOf(agent)} may work again." }
+        signed(AgentsYes.Resume(agentId, agent.name, agent.pausedAt ?: return@ofOne), agentId) { "${nameOf(agent)} may work again." }
     }
 
     fun model(agentId: String, to: AgentModels.Item) = ofOne(agentId) { agent ->
         val from = agent.model
         if (from == null || from == to.choice) return@ofOne
-        signed(AgentsYes.Model(agentId, agent.name, to.label, agent.changedAt ?: return@ofOne, from, to.choice)) { "Saved. It counts from the next answer on." }
+        // The same name can stand under two connections, and each has its own price and its own reader of the chats.
+        val isTwice = state.value.you.models[agentId]?.items.orEmpty().any { it.providerId != to.providerId && (it.model == to.model || it.label == to.label) }
+        val connection = to.connection.takeIf { isTwice || to.providerId != from.providerId }
+        signed(AgentsYes.Model(agentId, agent.name, to.label, agent.changedAt ?: return@ofOne, from, to.choice, connection), agentId) { "Saved. It counts from the next answer on." }
     }
 
-    private suspend fun signed(yes: AgentsYes, words: (AgentsSettings) -> String) {
+    private suspend fun signed(yes: AgentsYes, who: String, words: (AgentsSettings) -> String) {
         val device = state.value.device ?: return say("Score wasn’t reached yet. $NOTHING")
         if (!device.approves) return say("$NO_KEY $NOTHING")
         when (val signed = phone.approve(yes.title, yes.bytes(device.id))) {
@@ -53,14 +56,14 @@ class Settling(
             is Signed.Good -> {
                 // The person has just shown who they are.
                 phone.lock.opened()
-                ended(reading.api.agents(yes, signed.signature), isPause = false, words)
+                ended(reading.api.agents(yes, signed.signature), who, isPause = false, words)
             }
         }
     }
 
-    private fun ended(told: Told<AgentsActed>, isPause: Boolean, words: (AgentsSettings) -> String) = when (told) {
+    private fun ended(told: Told<AgentsActed>, who: String, isPause: Boolean, words: (AgentsSettings) -> String) = when (told) {
         is Told.Good -> {
-            state.update { it.copy(you = it.you.copy(agents = told.value.agents, troubles = it.you.troubles - Look.Agents)) }
+            state.update { it.copy(you = it.you.run { copy(agents = told.value.agents, troubles = troubles - Look.Agents, notHeld = if (isPause && told.value.left.isNotEmpty()) notHeld + who else notHeld - who) }) }
             say(told.value.leftWords(isPause) ?: words(told.value.agents))
         }
         is Told.NotReached -> say(if (told.failure.why == Why.NO_NETWORK) "This phone has no network. $NOTHING" else "Score didn’t answer. Look here again before you press once more.")

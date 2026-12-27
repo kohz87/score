@@ -218,6 +218,26 @@ class DoorTest {
     }
 
     @Test
+    fun `NEW A7-14, what one page asks ends when Score takes too long, and isn't begun anew at another address`() {
+        val (home, outside) = server() to server()
+        home.enqueue(json("{}"))
+        val slow = { MockResponse.Builder().headersDelay(5, TimeUnit.SECONDS).code(200).build() }
+        home.enqueue(slow())
+        home.enqueue(json("{}"))
+        val door = door(listOf(at(home.port)), at(outside.port))
+        val page = { runBlocking { door.ask(Ask("GET", "/app/v1/reports", isOfOnePage = true)) { it } } }
+        assertEquals(Told.Good("{}"), door.get())
+        assertNotReached(page(), Why.NO_ANSWER)
+        assertEquals(2 to 0, home.requestCount to outside.requestCount)
+        // Score is still there.
+        assertEquals(Told.Good("{}"), door.get())
+        // Where nobody is at home, the other address is tried as ever.
+        outside.enqueue(json("{}"))
+        val away = door(listOf(nobody()), at(outside.port))
+        assertEquals(Told.Good("{}"), runBlocking { away.ask(Ask("GET", "/app/v1/reports", isOfOnePage = true)) { it } })
+    }
+
+    @Test
     fun `each error by the contract's table`() {
         fun error(status: Int, code: String, message: String = "A sentence.") =
             told(Attempt.Answer(status, true, """{"error":{"code":"$code","message":"$message"}}""")) { it }

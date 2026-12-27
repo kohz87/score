@@ -1,4 +1,5 @@
 import { AppReportSchema } from '@score/contract'
+import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { failed } from '../../src/domain/looking/facts.ts'
 import { moveTask } from '../../src/domain/score-tasks/store.ts'
@@ -86,4 +87,96 @@ test('a reason is one short line, and no key is in it', () => {
   const line = AppReportSchema.shape.wrong.shape.items.element.shape.title
   for (const text of ['a'.repeat(5000), 'one\rtwo\r\nthree', '😀'.repeat(400), ' ', '\n\nx'])
     expect(line.safeParse(lineFrom(text)).success, text.slice(0, 20)).toBe(true)
+})
+
+test('NEW A7-13: a reason names no address and no file of the computer', () => {
+  for (const [text, said] of [
+    ['connect ECONNREFUSED 192.168.1.20:11434', 'connect ECONNREFUSED an address'],
+    ['POST http://10.0.0.5:11434/v1/chat failed.', 'POST an address failed.'],
+    ['getaddrinfo ENOTFOUND nas', 'getaddrinfo ENOTFOUND an address'],
+    ['fetch failed: nas:11434, [fe80::1]:80', 'fetch failed: an address, an address'],
+    [
+      "ENOENT: no such file, open '/home/someone/My clients/plan.docx'",
+      'ENOENT: no such file, open a file',
+    ],
+    ['ENOENT /home/someone/My clients/secret plan.docx', 'ENOENT a file'],
+    ['Error at (/tmp/x/y.ts:1:2)', 'Error at (a file)'],
+    ['No "My clients/plan.docx" here', 'No a file here'],
+    [String.raw`C:\Users\some one\plan.docx is missing`, 'a file is missing'],
+    [String.raw`\\nas\share\x is gone`, 'a file is gone'],
+  ] as const)
+    // prettier-ignore
+    expect(lineFrom(text)).toBe(said)
+  // What only looks a little like it stays.
+  for (const text of [
+    'Read and/or write 24/7 at 12:30, 12:30:15 (1/2).',
+    'HTTP 404: Not found. status:500',
+    'It costs $5/month w/o tax. Use /help',
+    'Since 2026-12-27T08:15 and 2026-12-27T08:15:30.123Z',
+    'std::string of v1.2/v1.3',
+  ])
+    expect(lineFrom(text)).toBe(text)
+})
+
+test('NEW A7-13: wherever they stand in a reason, nothing of an address or a path is left', () => {
+  const byte = fc.integer({ min: 0, max: 255 })
+  const port = fc.option(fc.integer({ min: 10, max: 65535 }), { nil: null })
+  const withPort = (host: string, n: number | null) => (n === null ? host : `${host}:${n}`)
+  // Each piece begins with "zq", which no other word here has.
+  const name = fc.stringMatching(/^zq[a-z0-9]{1,8}$/)
+  const ip = fc.tuple(byte, byte, byte, byte).map((all) => all.join('.'))
+  const ip6 = fc
+    .array(fc.integer({ min: 0x1000, max: 0xffff }), { minLength: 1, maxLength: 6 })
+    .map((all) => `fd00::${all.map((n) => n.toString(16)).join(':')}`)
+  const folder = fc.oneof(
+    name,
+    fc.tuple(name, name).map((two) => two.join(' ')),
+  )
+  const root = fc.constantFrom('/home/', '/', '~/', './', '../', '$HOME/', 'C:\\', 'D:/', '\\\\')
+  const path = fc
+    .tuple(root, fc.array(folder, { minLength: 1, maxLength: 4 }), name, fc.constantFrom('docx', 'ts', 'md', 'sqlite'))
+    .map(([start, folders, last, ending]) => {
+      const mark = start.endsWith('\\') ? '\\' : '/'
+      return `${start}${[...folders, last].join(mark)}.${ending}`
+    }) // prettier-ignore
+  const host = fc.oneof(
+    fc.tuple(name, fc.integer({ min: 10, max: 65535 })).map(([one, n]) => withPort(one, n)),
+    fc.tuple(name, fc.constantFrom('local', 'lan', 'internal', 'ts.net'), port).map(([one, end, n]) => withPort(`${one}.${end}`, n)),
+    fc.tuple(fc.constantFrom('http', 'https', 'ws', 'postgres'), name, port, name).map(([way, one, n, at]) => `${way}://${withPort(one, n)}/${at}`),
+  ) // prettier-ignore
+  const place = fc.oneof(
+    fc.tuple(ip, port).map(([one, n]) => withPort(one, n)),
+    ip6,
+    host,
+    path,
+  )
+  const word = fc.constantFrom(
+    'It',
+    'failed',
+    'while',
+    'and/or',
+    'at',
+    '12:30',
+    '(again)',
+    'twice.',
+  )
+  const around = fc.constantFrom(['', ''], ['(', ')'], ["'", "'"], ['"', '"'], ['', '.'], ['', ':'])
+  fc.assert(
+    fc.property(fc.array(word), place, around, fc.array(word), (before, one, [open, close], after) => {
+      const said = lineFrom([...before, open + one + close, ...after].join(' '))
+      expect(said).toMatch(/an address|a file/)
+      expect(said).not.toMatch(/zq|fd00|\d+\.\d+\.\d+/)
+      expect(said.startsWith(before.join(' '))).toBe(true)
+    }),
+    { numRuns: 2000 },
+  ) // prettier-ignore
+  // And it is quick, whatever is in it.
+  fc.assert(
+    fc.property(fc.array(fc.constantFrom('/', 'a', ' ', '.', ':', "'", '\\', '1', '$', '[', '~'), { minLength: 1500, maxLength: 3000 }), (signs) => {
+      const from = performance.now()
+      lineFrom(signs.join(''))
+      expect(performance.now() - from).toBeLessThan(500)
+    }),
+    { numRuns: 100 },
+  ) // prettier-ignore
 })

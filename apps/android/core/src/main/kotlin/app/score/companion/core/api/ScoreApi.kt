@@ -113,9 +113,9 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
         files.fetch(Ask("GET", "$ROOT/tasks/${segment(taskId)}/files/$n", query = "message=${segment(messageId)}", wantsFile = true))
 
     /** Reports, by the days of this phone's time zone. */
-    suspend fun report(range: String, timezone: String): Told<Report> = get("/reports", "range=${segment(range)}&tz=${segment(timezone)}")
-    suspend fun agentsSettings(): Told<AgentsSettings> = get("/settings/agents")
-    suspend fun models(agentId: String): Told<AgentModels> = get("/settings/agents/${segment(agentId)}/models")
+    suspend fun report(range: String, timezone: String): Told<Report> = page("/reports", "range=${segment(range)}&tz=${segment(timezone)}")
+    suspend fun agentsSettings(): Told<AgentsSettings> = page("/settings/agents")
+    suspend fun models(agentId: String): Told<AgentModels> = page("/settings/agents/${segment(agentId)}/models")
 
     /** Makes things calmer, so it needs no finger. `seen`: since when the phone showed it as paused; null: not. */
     suspend fun pauseAll(seen: String?): Told<AgentsActed> = acts("pause-all", jsonOf("seen" to JsonPrimitive(seen)))
@@ -149,6 +149,10 @@ class ScoreApi(private val door: Door, private val files: Door = door) {
 
     private suspend inline fun <reified T> get(path: String, query: String? = null): Told<T> =
         door.ask(Ask("GET", ROOT + path, query = query)) { scoreJson.decodeFromString<T>(it) }
+
+    /** What only one page under You shows. */
+    private suspend inline fun <reified T> page(path: String, query: String? = null): Told<T> =
+        door.ask(Ask("GET", ROOT + path, query = query, isOfOnePage = true)) { scoreJson.decodeFromString<T>(it) }
 
     private suspend fun post(path: String, json: String): Told<Unit> = door.ask(Ask("POST", ROOT + path, json)) { }
 

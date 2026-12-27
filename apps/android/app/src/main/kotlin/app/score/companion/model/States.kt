@@ -105,6 +105,8 @@ data class Inside(
     val chats: List<Chat>? = null,
     val tasks: List<Task>? = null,
     val waiting: List<WaitingItem> = emptyList(),
+    /** Those that came while the person looks, by their notifications' names, until they are seen. */
+    val fresh: Set<String> = emptySet(),
     /** When that was read, and up to which number of Score's log it holds. */
     val waitingAt: Instant? = null,
     val waitingSeq: Long = 0,
@@ -154,6 +156,9 @@ data class Inside(
     /** A short sentence at the bottom, for a moment. */
     val notice: String? = null,
 ) {
+    /** Of those that came, what still waits: an answer given anywhere takes it away. */
+    val arrived: List<WaitingItem> get() = waiting.associateBy(::noticeIdOf).let { fresh.mapNotNull(it::get) }
+
     fun approval(id: String): Approval? = waiting.firstOrNull { it.id == id } as? Approval
 
     /** As it was read now. One that isn't open any more is nobody's. */

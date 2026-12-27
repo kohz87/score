@@ -7,6 +7,7 @@ import { readProjectedTask } from '../../domain/tasks.ts'
 import { isHermesRuntime } from '../../engines/engine-of.ts'
 import { redact } from '../../redact.ts'
 import { shownChat } from './shown-chats.ts'
+import { withoutPlaces } from './without-places.ts'
 
 // How a phone sees Reports (decision 235). Every amount is one that the page's function counted; here they are only put together in
 // other widths, and what isn't known stays unknown.
@@ -86,11 +87,14 @@ export const rangeFrom = (range: AppReportRange, today: string): string =>
 
 const MOST_WRONG = 10
 const LINE = 200
-/** One line of it, without what Score must not tell. */
+/** More of it nobody reads, and looking for places in it takes time. */
+const READ = 2000
+/** One line of it, without what Score must not tell and without the places of the computer. */
 export const lineFrom = (text: string): string => {
-  const line = redact(text.trim().split(/\r?\n/)[0]!)
-    .replace(/[\r\n]+/g, ' ')
-    .trim()
+  const all = redact(text.trim().split(/\r?\n/)[0]!).replace(/[\r\n]+/g, ' ')
+  // The last word of what was cut may be half a path, which nobody would know as one.
+  const read = all.length > READ ? `${all.slice(0, READ).replace(/\S+$/, '')}…` : all
+  const line = withoutPlaces(read).trim()
   return [...line].length > LINE ? `${[...line].slice(0, LINE - 1).join('')}…` : line
 }
 export function wrongSince(sqlite: DatabaseSync, day: string, tz: string): AppReport['wrong'] {

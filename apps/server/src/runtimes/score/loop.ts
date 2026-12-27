@@ -6,6 +6,7 @@ import {
   requestTokens,
   specBytes,
 } from './context.ts'
+import { PictureHold, sentPictures } from './held-pictures.ts'
 import { makeRoom } from './make-room.ts'
 import { buildSystem } from './prompt.ts'
 import { bookFailure, problemOf, readReply } from './read-reply.ts'
@@ -119,10 +120,15 @@ async function callUntilDone(
   let summarised = false
   /** Targets for which there was nothing worth a summary. */
   const nothingFor = new Set<number>()
+  /** By target: what one model refuses, another may take. */
+  const holds = new Map<number, PictureHold>()
 
-  const failed = (code: TurnErrorCode): TurnEnd => ({ status: 'failed', code, leftOutTurns })
+  const ending = (status: TurnEnd['status'], code: TurnErrorCode | null = null): TurnEnd => ({
+    ...{ status, code, leftOutTurns },
+  })
+  const failed = (code: TurnErrorCode) => ending('failed', code)
   const halted = (): TurnEnd | null => {
-    if (spec.signal.aborted) return { status: 'cancelled', code: null, leftOutTurns }
+    if (spec.signal.aborted) return ending('cancelled')
     if (time.over()) return failed('turn_timeout')
     return null
   }
@@ -153,9 +159,19 @@ async function callUntilDone(
 
     // Read once, for the largest window of the turn, and again after a summary.
     history ??= await store.history(historyBytes(spec.targets))
+    // Asked before each request: a message may be deleted while the turn works.
+    const seen = await store.pictures?.([
+      ...history.entries.flatMap((entry) => (entry.pictures ? [entry.turnId] : [])),
+      spec.turnId,
+    ])
     const at = spec.targets.length - 1 - state.targetsLeft
     const target = spec.targets[at]
     if (!target) throw new Error('A turn needs at least one model')
+    const takesPictures = target.pictures === true
+    const hold =
+      holds.get(at) ??
+      new PictureHold(takesPictures ? await store.heldPictures?.(target) : undefined)
+    holds.set(at, hold)
     const maxOutputTokens = outputLimit(target.windowTokens)
     // Before the request is fitted: the tools take a part of the window too.
     const offered = tools?.offer(target) ?? null
@@ -163,18 +179,31 @@ async function callUntilDone(
     const request = {
       system,
       toolBytes,
-      history: history.entries,
+      history: history.entries.map((entry) =>
+        entry.pictures ? { ...entry, pictures: seen?.get(entry.turnId) ?? [] } : entry,
+      ),
       input: spec.input,
+      inputPictures: seen?.get(spec.turnId) ?? [],
       steps,
       windowTokens: target.windowTokens,
       maxOutputTokens,
-      pictures: target.pictures === true,
+      ...{ pictures: takesPictures, kind: target.kind, held: hold.held },
     }
-    let fitted = fitHistory({ ...request, drop: smallerAt === null ? 'none' : 'half' })
-    // A fallback with a small window may have no turn left to halve, and so may a later step. Neither was refused yet.
-    if (fitted.tooBig && (smallerAt !== at || smallerWith !== steps.length))
-      fitted = fitHistory({ ...request, drop: 'none' })
+    const fit = () => {
+      const made = fitHistory({ ...request, drop: smallerAt === null ? 'none' : 'half' })
+      // A fallback with a small window may have no turn left to halve, and so may a later step. Neither was refused yet.
+      return made.tooBig && (smallerAt !== at || smallerWith !== steps.length)
+        ? fitHistory({ ...request, drop: 'none' })
+        : made
+    }
+    let fitted = fit()
+    while (fitted.tooBig && hold.forRoom(sentPictures(fitted.messages, request))) {
+      // It is another request than the one that was too long.
+      smallerWith = -1
+      fitted = fit()
+    }
     if (fitted.tooBig) return failed('context_full')
+    const sent = sentPictures(fitted.messages, request)
     // Not `nothing`: calls were made, so everything is looked at again.
     if (
       !summarised &&
@@ -220,10 +249,15 @@ async function callUntilDone(
       // Always, also after Stop: the reply is complete and was paid for. With its calls, before anybody is asked about one:
       // after a restart it is known what was wanted.
       const { usage } = finish
-      await store.commitStep(n, { text, usage, ...(asked.length > 0 ? { calls: asked } : {}) })
+      const held = hold.answered(sent)
+      await store.commitStep(n, {
+        ...{ text, usage },
+        ...(asked.length > 0 ? { calls: asked } : {}),
+        ...(held.size > 0 ? { held } : {}),
+      })
       if (!offered || asked.length === 0) {
         const code = problemOf(finish, reply.shown.any)
-        return code ? failed(code) : { status: 'completed', code: null, leftOutTurns }
+        return code ? failed(code) : ending('completed')
       }
       const over = halted()
       if (over) return over
@@ -235,7 +269,7 @@ async function callUntilDone(
       })
       if (end === 'not_allowed') return failed('not_allowed')
       // Stopped without a signal: somebody else ended the run.
-      if (end === 'stopped') return halted() ?? { status: 'cancelled', code: null, leftOutTurns }
+      if (end === 'stopped') return halted() ?? ending('cancelled')
       steps.push(...entries)
       replay = finish.state
       shown = reply.shown
@@ -254,8 +288,17 @@ async function callUntilDone(
     }
     const { code, answered, retryAfterMs } = await bookFailure(store, n, reply, spec.signal)
     const { textShown } = reply
+    // Which pictures a vendor takes, and how it counts them, isn't known for sure: rather an answer without some than none.
+    const mayRepeat = !textShown && calls < kind.turnCalls
+    if (mayRepeat && code === 'bad_request' && hold.afterRefusal(sent)) continue
+    if (mayRepeat && code === 'context_full' && hold.withoutEarlier(sent)) continue
     const step = next({ ...state, textShown, answered }, code, retryAfterMs)
-    if (step.do === 'end') return halted() ?? failed(code)
+    if (step.do === 'end') {
+      if (!mayRepeat || code !== 'context_full' || !hold.forRoom(sent))
+        return halted() ?? failed(code)
+      smallerWith = -1
+      continue
+    }
     if (calls >= kind.turnCalls) return halted() ?? failed('step_limit')
     if (step.do === 'smaller') {
       const refused = requestTokens(system, fitted.messages, toolBytes)

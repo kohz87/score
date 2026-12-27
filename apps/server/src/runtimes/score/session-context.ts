@@ -8,9 +8,11 @@ import {
   outputLimit,
   requestTokens,
   specBytes,
+  type Pictured,
 } from './context.ts'
 import { buildSystem, type SystemTexts } from './prompt.ts'
 import { pairTools } from './tool-pairs.ts'
+import { heldPictures } from './pictures.ts'
 import { liveEntries, type SessionKey } from './transcript.ts'
 import type { Entry, ToolSpec } from './types.ts'
 
@@ -37,7 +39,7 @@ export function sessionContextOf(
     window: number | null
     system: SystemTexts
     tools: readonly ToolSpec[]
-  },
+  } & Pick<Pictured, 'pictures' | 'kind'>,
 ): SessionContextReading | null {
   const { agentId, sessionId, window } = facts
   const session = sqlite
@@ -48,11 +50,14 @@ export function sessionContextOf(
   const share = historyBytes([{ windowTokens: window }])
   // No run has this id, so every entry is an earlier one.
   const { entries } = liveEntries(sqlite, facts, '', share)
+  const model = getScoreAgent(sqlite, agentId)?.model
+  const held = model && heldPictures(sqlite, { agentId, sessionId, runId: '', turnId: '' }, model)
   const { messages } = fitHistory({
     // As the loop calls it: what is left out here must be what is left out there.
     ...{ system: buildSystem(facts.system), history: entries, input: '', windowTokens: window },
     ...{ maxOutputTokens: outputLimit(window), drop: 'none' },
     toolBytes: specBytes(facts.tools),
+    ...{ pictures: facts.pictures === true, kind: facts.kind, ...(held ? { held } : {}) },
   })
   const parts = partsOf(facts.system, facts.tools, messages)
   const estimate = parts.reduce((sum, part) => sum + part.tokens, 0)
@@ -61,7 +66,7 @@ export function sessionContextOf(
     // The contract's word for a window that isn't known.
     window: window ?? 0,
     used: reported ?? estimate,
-    model: getScoreAgent(sqlite, agentId)?.model.model ?? '',
+    model: model?.model ?? '',
     source: reported === null ? 'local_estimate' : 'provider_usage_plus_estimate',
     // The share of the window that a request may fill, by the same rule.
     autoCompactAt: share === null || share < 3 ? null : share / 3,

@@ -1,3 +1,4 @@
+import { pictureNote, pictureWasHere, type Fates, type HeldPictures } from './picture-rules.ts'
 import type { Entry, ModelPart, ModelRequest, StoredResult } from './types.ts'
 
 // A vendor refuses a request in which a tool call has no result, or two. What is stored can be like that: a crash, a Stop
@@ -31,13 +32,23 @@ export const resultBytes = (result: StoredResult): number =>
  * The messages of these entries, with the roles taking turns. Right after a message with calls comes one `tool` message with
  * one result per call, in the order of the calls. Ids are `c<step>_<call>`, counted in this request: another vendor may refuse
  * the id of the one that made the call. `pictures`: the model takes them; the newest 3 come right after their results.
+ * `held`: but none of these. `fates`: which of the person's pictures go (`fatesOf`), right after the words of their message; left
+ * out: it only says that they were there.
  */
 export function pairTools(
   entries: readonly ToolEntry[],
-  { pictures = false }: { pictures?: boolean | undefined } = {},
+  {
+    pictures = false,
+    fates,
+    held,
+  }: {
+    pictures?: boolean | undefined
+    fates?: Fates<ToolEntry> | undefined
+    held?: HeldPictures | undefined
+  } = {},
 ): Message[] {
   const messages: Message[] = []
-  const shown = pictures ? newestPictures(entries) : new Set<StoredResult>()
+  const shown = pictures ? newestPictures(entries, held) : new Set<StoredResult>()
   let step = 0
   for (const [at, entry] of entries.entries()) {
     // Read together with its calls; anywhere else it answers nothing.
@@ -49,7 +60,8 @@ export function pairTools(
       messages.push(message)
     }
     // Some vendors refuse blank text, and a call may come without a word.
-    if (calls.length === 0 || entry.text.trim() !== '') addText(message.parts, entry.text)
+    if (entry.pictures?.length) addPictures(message.parts, entry, fates)
+    else if (calls.length === 0 || entry.text.trim() !== '') addText(message.parts, entry.text)
     if (calls.length === 0) continue
 
     step += 1
@@ -78,12 +90,16 @@ export function pairTools(
   return messages
 }
 
-const newestPictures = (entries: readonly ToolEntry[]): ReadonlySet<StoredResult> =>
+const newestPictures = (
+  entries: readonly ToolEntry[],
+  held: HeldPictures = new Map(),
+): ReadonlySet<StoredResult> =>
   new Set(
     entries
       .flatMap(({ role, results = [] }) => (role === 'tool' ? results : []))
       .filter(({ picture }) => picture !== undefined)
-      .slice(-MAX_PICTURES),
+      .slice(-MAX_PICTURES)
+      .filter(({ picture = '' }) => !held.has(picture)),
   )
 
 /** The results stored right after the calls at `at`, by the id they name. */
@@ -99,6 +115,20 @@ function resultsAfter(entries: readonly ToolEntry[], at: number): Map<string, St
     }
   }
   return found
+}
+
+/** The words of a message, a line about its pictures, and those that go. */
+function addPictures(
+  parts: ModelPart[],
+  entry: ToolEntry,
+  fates: Fates<ToolEntry> | undefined,
+): void {
+  const { pictures = [], text } = entry
+  const own = fates?.get(entry) ?? []
+  const note = fates ? pictureNote(own) : pictureWasHere(pictures.length)
+  addText(parts, [text, note].filter((words) => words.trim() !== '').join('\n\n'))
+  for (const [index, { mediaId }] of pictures.entries())
+    if (own[index] === 'sent') parts.push({ kind: 'image', mediaId })
 }
 
 /** The input of a turn that got no answer is joined with the next one. */

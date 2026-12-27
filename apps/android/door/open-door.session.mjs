@@ -2,13 +2,14 @@
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
-// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones). It ends with the connection.
+// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones), `mute <on|off>` (every connection but the agent's own takes the question for its models and says nothing). It ends with the connection.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import { expect, test } from 'vitest'
 import { chooseMain } from '../../server/src/domain/main-agent/main.ts'
+import { FakeProvider } from '../../server/src/runtimes/score/fake-provider.ts'
 import { beginLink, devicesOf, ROOT, withDoor } from '../../server/test/phone/door-helpers.ts'
 import { giveGmail } from '../../server/test/phone/mail-helpers.ts'
 import { asksStart, givenBy } from '../../server/test/phone/start-helpers.ts'
@@ -22,6 +23,7 @@ test('a door for the app', async () => {
   await score.api('POST', '/api/tasks', { title: 'Compare three hosting plans' })
 
   let link = null
+  const { listModels } = FakeProvider.prototype
   const commands = {
     code: async () => (link = await beginLink(score)),
     asks: async () => ({ asks: (await devicesOf(score)).link?.asks ?? null }),
@@ -104,6 +106,19 @@ test('a door for the app', async () => {
       const folder = join(score.home, 'android-app')
       mkdirSync(folder, { recursive: true })
       writeFileSync(join(folder, `score-0.2.0-${build}.apk`), Buffer.alloc(Number(size), build))
+    },
+    async mute(word) {
+      FakeProvider.prototype.listModels = listModels
+      if (word === 'off') return
+      await score.api('POST', '/api/model-providers', {
+        ...{ id: 'mute', kind: 'openai-compatible', label: 'The mute one', local: true },
+        ...{ pricing: 'none', baseUrl: 'http://127.0.0.1:9/v1' },
+      })
+      // The agent's own is asked first.
+      let asked = 0
+      FakeProvider.prototype.listModels = function (signal) {
+        return asked++ === 0 ? listModels.call(this, signal) : new Promise(() => {})
+      }
     },
     calm: async () => {
       const runs = rowsOf(

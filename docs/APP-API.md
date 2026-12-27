@@ -216,8 +216,9 @@ false, say only that something isn't known. `tokens.some`: "at least". `bars` ca
 
 ## Agents: pause, resume, model
 
-A paused agent finishes what it has begun and starts nothing new; its tasks on the board are held. `everyonePausedAt` counts for all agents, those made later too, and apps ask no model then. Resume all ends only that: an agent paused by itself stays paused.
-`left` names agents with tasks that couldn't be held, or let go: say it.
+A paused agent's running tasks finish their current step, and it starts nothing new; its tasks on the board that haven't begun are held. `everyonePausedAt` counts for all agents, those made later too, and apps ask no model then. Resume all ends only that: an agent paused by itself stays paused.
+`left` names agents with tasks that couldn't be held, or let go: say it. The same Pause again, with `seen` as it is now, tries again to hold them; those that a Resume didn't let go are let go by one more Pause and Resume.
+The list of models comes in about 4 seconds, whatever a connection does: `unread` names those that didn't answer.
 
 Every request says what the phone showed. `seen` is the `pausedAt` (for all: `everyonePausedAt`) on the screen, null when it wasn't paused; for the model it is `changedAt`, and `from` is `now`, both of the list of models. If it moved on, the answer is 409 `changed` and nothing
 was done: read again and let the person press again. Pausing needs no finger. Resuming can undo a stop that the person made for safety, and another model can cost more, so both are signed with the approval key, over canonical of:

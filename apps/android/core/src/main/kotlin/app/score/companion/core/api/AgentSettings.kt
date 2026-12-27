@@ -44,7 +44,7 @@ class AgentsActed(val agents: AgentsSettings, val left: List<Left> = emptyList()
     /** Whose couldn't be held, or let go; null: all of them followed. */
     fun leftWords(isPause: Boolean): String? = left.ifEmpty { null }?.let { all ->
         val names = all.take(3).joinToString(", ") { it.words } + if (all.size > 3) " and ${all.size - 3} more" else ""
-        if (isPause) "Paused, but these tasks couldn’t be held: $names. Look on the web." else "Resumed, but these tasks are still held: $names. Look on the web."
+        if (isPause) "Paused, but these tasks couldn’t be held: $names. Press “Pause again” here." else "Resumed, but these tasks are still held: $names. Pause and resume once more to free them."
     }
 }
 

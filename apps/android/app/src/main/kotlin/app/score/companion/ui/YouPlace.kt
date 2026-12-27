@@ -42,7 +42,8 @@ private fun WayRow(sign: Sign, title: String, under: String, isLast: Boolean = f
     }
 
 private fun reportsLine(inside: Inside): String = inside.you.run {
-    reports[Page.WEEK]?.let(::weekWords) ?: if (Look.Reports(Page.WEEK) in troubles) "Not read" else "What was spent, done, and went wrong"
+    val isOld = Look.Reports(Page.WEEK) in troubles
+    reports[Page.WEEK]?.let { weekWords(it) + if (isOld) ", read earlier" else "" } ?: if (isOld) "Not read" else "What was spent, done, and went wrong"
 }
 
 private fun weekWords(report: Report): String {

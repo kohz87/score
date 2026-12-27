@@ -26,6 +26,7 @@ private val AGAIN = 30.seconds
 private val SHUT_OUT = 60.seconds
 /** A connection that lasted this long was a good one, and the next is made at once. */
 private val LASTED = 60.seconds
+private const val TOO_LONG = "Score took too long to answer this. Everything else goes on."
 private const val ODD = "Score said something this app doesn’t understand. An update may help."
 /** Chats that are kept in memory besides those on the screen. */
 private const val MOST_TALKS = 8
@@ -180,7 +181,9 @@ class Live(
     private fun gapOf(what: Any): Duration = when (what) {
         Part.AGENTS -> 5_000
         Part.CHATS, Part.TASKS -> 3_000
-        Part.HOME, Look.Agents -> 2_000
+        Part.HOME -> 2_000
+        // One that took too long isn't asked all the time.
+        Look.Agents -> if (Look.Agents in state.value.you.troubles) 30_000 else 2_000
         // Score counts all runs of the range for it.
         is Look.Reports -> 30_000
         else -> 1_000
@@ -216,14 +219,20 @@ class Live(
         }
     }
 
-    /** What Score says no to stands on its page, as with a task. */
+    /** What Score says no to stands on its page, as with a task. So does silence, while Score answers other questions: only without those is it gone. */
     private suspend fun look(what: Look): Told.Trouble? {
         staleLooks -= what
         readLast[what] = time.markNow()
-        return when (val told = reading.look(what, owner.timezone)) {
-            is Told.Good -> null.also { state.update { it.copy(you = told.value(it.you)) } }
-            is Told.Trouble -> told.also { staleLooks += what }
+        val told = reading.look(what, owner.timezone)
+        if (told is Told.Good) return null.also { state.update { it.copy(you = told.value(it.you)) } }
+        val lost = if (told is Told.NotReached) reading.api.hello() as? Told.Trouble else told as Told.Trouble
+        // Whoever offers models is asked again only when the person wants it.
+        if (lost != null || what !is Look.Models) staleLooks += what
+        if (lost == null) {
+            readLast[what] = time.markNow()
+            state.update { it.copy(you = it.you.run { copy(troubles = troubles + (what to TOO_LONG)) }) }
         }
+        return lost
     }
 
     private suspend fun part(part: Part): Told.Trouble? {
@@ -281,7 +290,7 @@ class Live(
             is Told.Refused, Told.NotUnderstood -> odd = device as Told.Trouble
             is Told.Trouble -> return device
         }
-        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } } + { task() } + shown.looks.map<Look, suspend () -> Told.Trouble?> { { look(it) } }
+        val steps = Part.entries.map<Part, suspend () -> Told.Trouble?> { { part(it) } } + { neededTalk()?.let { talk(it) } } + { task() }
         for (step in steps) when (val trouble = step()) {
             null -> Unit
             is Told.Refused, Told.NotUnderstood -> odd = trouble
@@ -289,6 +298,12 @@ class Live(
         }
         if (odd == null) state.update { it.copy(readAt = now(), connection = Connection.Here(reading.place)) }
         if (device is Told.Good && changes == owner.changes) owner.settingsRead(device.value.settings, odd == null)
+        // The last, for one of these can take long, and the rest is there already.
+        for (what in shown.looks) when (val trouble = look(what)) {
+            null -> Unit
+            is Told.Refused, Told.NotUnderstood -> odd = trouble
+            else -> return trouble
+        }
         return odd
     }
 

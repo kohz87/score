@@ -12,7 +12,8 @@ import type { ProviderFor } from './runtimes/score/types.ts'
 // The models a linked phone may choose from (decision 235): those of the connections that can answer, as Score's page lists them. No
 // address, no key and no word of a key leaves here, and a phone can't type a name of its own.
 
-const LIST_MS = 8000
+/** Half of what a phone waits for an answer: it gets what came, and the names of the connections that said nothing. */
+const LIST_MS = 4000
 /** A choice is checked against the list the phone was given, not against a second one that may differ. */
 const KEPT_MS = 10 * 60_000
 
@@ -21,6 +22,20 @@ export interface ModelsFor {
   list(this: void, agentId: string): Promise<AppAgentModels>
   /** Throws when it is none of those a phone may choose now. */
   assertOffered(this: void, choice: ModelChoice): Promise<void>
+}
+/** It ends in time, whether or not who works on it hears the signal. */
+function inTime<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const stop = new AbortController()
+  return new Promise<T>((good, bad) => {
+    const timer = setTimeout(() => {
+      const late = new Error('no answer in time')
+      bad(late)
+      stop.abort(late)
+    }, LIST_MS)
+    void work(stop.signal)
+      .then(good, bad)
+      .finally(() => clearTimeout(timer))
+  })
 }
 const notScores = () =>
   new HttpError(409, 'unsupported', 'Only the model of Score’s own agents is chosen here.')
@@ -46,7 +61,7 @@ export function modelsForPhones(deps: {
     return prices.currentPrice(row.id, list, model) ? 'known' : 'unknown'
   }
   async function modelsOf(row: ModelProviderRow): Promise<Item[]> {
-    const listed = await listedModels({ db, provider }, row, AbortSignal.timeout(LIST_MS))
+    const listed = await inTime((signal) => listedModels({ db, provider }, row, signal))
     const label = withoutKnownSecrets(row.label)
     // What a person set a price for works too, also when the provider's list lacks it.
     const typed = prices

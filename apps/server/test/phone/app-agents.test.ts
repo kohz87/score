@@ -5,13 +5,16 @@ import {
   type AgentProfile,
   type AppAgentsSettings,
 } from '@score/contract'
-import { expect, test } from 'vitest'
+import { afterEach, expect, test, vi } from 'vitest'
+import { FakeProvider } from '../../src/runtimes/score/fake-provider.ts'
 import { addAgent, rowsOf, type Joined } from '../score/join-helpers.ts'
 import { devicesOf, linkPhone, withDoor } from './door-helpers.ts'
 import { MadeUpPhone } from './made-up-phone.ts'
 
 // Settings › Agents on a phone (decision 235): pausing needs only the link, undoing a stop and another model need the finger, and
 // everything stands in the log with the phone's name.
+
+afterEach(() => void vi.restoreAllMocks())
 
 const settings = async (phone: MadeUpPhone): Promise<AppAgentsSettings> =>
   AppAgentsSettingsSchema.parse(await phone.good('GET', '/settings/agents'))
@@ -190,3 +193,22 @@ test('other phones hear of a pause of everyone, and what a phone did stays when 
   )
   await expect(phone.ask('GET', '/settings/agents')).rejects.toThrow()
 })
+
+test('NEW A7-14: a connection that says nothing holds up nobody: the others’ models come in time, and it is named', async () => {
+  const { score, phone } = await world()
+  await score.api('POST', '/api/model-providers', {
+    ...{ id: 'mute', kind: 'openai-compatible', label: 'The mute one', local: true },
+    ...{ pricing: 'none', baseUrl: 'http://127.0.0.1:9/v1' },
+  })
+  // The agent's own connection is asked first. The others don't even hear that nobody waits any more.
+  vi.spyOn(FakeProvider.prototype, 'listModels')
+    .mockResolvedValueOnce([{ model: 'fake-large', label: 'Fake large', contextTokens: null }])
+    .mockReturnValue(new Promise(() => {}))
+  const from = performance.now()
+  const list = AppAgentModelsSchema.parse(await phone.good('GET', '/settings/agents/helper/models'))
+  // At home a phone waits for 8 seconds.
+  expect(performance.now() - from).toBeLessThan(5500)
+  expect(list.items.some(({ model }) => model === 'fake-large')).toBe(true)
+  expect(list.items.every(({ providerId }) => providerId === 'helper-models')).toBe(true)
+  expect(list.unread).toContain('The mute one')
+}, 15_000)

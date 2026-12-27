@@ -52,6 +52,9 @@ data class Failure(val why: Why, val trace: String = "") {
 
     /** The time for the whole of it was over, while something still went. */
     val isTooSlow: Boolean get() = why == Why.NO_ANSWER && trace.startsWith('I')
+
+    /** The same, or nothing went at all for as long as this phone waits. */
+    val isLate: Boolean get() = isTooSlow || (why == Why.NO_ANSWER && trace.startsWith('T'))
 }
 
 /** Thrown when a key was made and signs nothing. */

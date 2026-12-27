@@ -37,6 +37,7 @@ import app.score.companion.model.Inside
 import app.score.companion.model.Page
 import app.score.companion.model.PageKind
 import app.score.companion.model.Stage
+import app.score.companion.model.UnderYou
 import app.score.companion.ui.Everything
 import app.score.companion.ui.ScoreLook
 import org.junit.Assert.assertEquals
@@ -153,7 +154,7 @@ class YouPressingTest {
         press("Agents")
         compose.onNodeWithText("All 4 may work").assertExists()
         press("Pause all agents")
-        compose.onNodeWithText("They finish what they have begun", substring = true).assertExists()
+        compose.onNodeWithText("Running tasks finish their current step. Tasks that haven’t begun", substring = true).assertExists()
         press("Not now")
         press("Pause all agents")
         back()
@@ -165,8 +166,12 @@ class YouPressingTest {
         inside = MadeUpYou.of { copy(agents = MadeUpYou.agents(everyone = true)) }
         compose.onNodeWithText("Everyone is paused").assertExists()
         assertEquals(4, compose.onAllNodesWithText("Paused", useUnmergedTree = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Pause again").assertDoesNotExist()
+        inside = MadeUpYou.of { copy(agents = MadeUpYou.agents(everyone = true), notHeld = setOf(UnderYou.ALL)) }
+        press("Pause again")
+        assertEquals(listOf("pause all", "pause all"), pressed.byFinger)
         press("Resume all")
-        assertEquals(listOf("pause all", "resume all"), pressed.byFinger)
+        assertEquals(listOf("pause all", "pause all", "resume all"), pressed.byFinger)
         // One alone can't be resumed while everyone is paused, and its page says where that ends.
         press("builder")
         compose.onNodeWithText("Pause builder").assertDoesNotExist()

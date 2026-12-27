@@ -65,6 +65,22 @@ class SettingsTest {
     }
 
     @Test
+    fun `a connection that says nothing doesn't make Score look gone, and the models of the others come`() = runBlocking<Unit> {
+        api.hello().good()
+        score.tell("mute on")
+        try {
+            val from = System.nanoTime()
+            val models = api.models("helper").good()
+            assertTrue((System.nanoTime() - from) / 1_000_000 < 6_000)
+            assertTrue(models.items.isNotEmpty())
+            assertTrue("${models.unread}", "The mute one" in models.unread)
+            api.hello().good()
+        } finally {
+            score.tell("mute off")
+        }
+    }
+
+    @Test
     fun `Pause, Resume and another model go through, each only for what was seen and with its own signature`() = runBlocking {
         api.pause("helper", null).good()
         val since = checkNotNull(helper().pausedAt)

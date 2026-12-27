@@ -12,6 +12,7 @@ import type { ProgramView } from '../../src/domain/needs-elsewhere.ts'
 import { phoneOf } from '../../src/phone/store.ts'
 import { noticeOf } from '../../src/phone/api/notices.ts'
 import { otherNotices, standingOf } from '../../src/phone/api/standing.ts'
+import { waitingOf } from '../../src/phone/api/waiting.ts'
 import { answeredOnPhone, callsOnPhone, showsAll } from '../../src/telegram/approval-text.ts'
 import { insertRow } from '../db-helpers.ts'
 import { rowsOf, say, until, type Joined } from '../score/join-helpers.ts'
@@ -94,6 +95,7 @@ const programOf: ProgramView = (sqlite, id) => {
   const row = programRow(sqlite, id)
   return row && ({ state: row.approved ? 'ready' : 'approve', changedAt: row.changed_at } as ReturnType<ProgramView>) // prettier-ignore
 }
+const deps = { clock: () => Date.parse(T), disabled: () => [], answeredOnPhone, callsOnPhone, showsAll, programOf } // prettier-ignore
 function put({ server }: Joined, what: (typeof WHAT)[number], n: number): StreamEvent {
   const { sqlite } = server.db
   const run = `run${n}`
@@ -171,7 +173,6 @@ test('a pause, code and a workflow ring too, each wait by one name, and what rin
   const { score, phone } = await linked()
   const { sqlite } = score.server.db
   sqlite.exec('PRAGMA foreign_keys = OFF')
-  const deps = { clock: () => Date.parse(T), disabled: () => [], answeredOnPhone, callsOnPhone, showsAll, programOf } // prettier-ignore
   let n = 0
   fc.assert(
     fc.property(fc.array(fc.constantFrom(...WHAT), { minLength: 1, maxLength: 8 }), fc.boolean(), (all, hideDetails) => {
@@ -258,13 +259,19 @@ test('a run that can’t be read keeps its gate in the bell, and nothing else fa
   const { score, phone } = await linked()
   const { sqlite } = score.server.db
   sqlite.exec('PRAGMA foreign_keys = OFF')
-  const ids = async () => AppWaitingSchema.parse(await phone.good('GET', '/waiting')).items.map(({ id }) => id) // prettier-ignore
+  const ids = () => waitingOf(sqlite, deps, phoneOf(sqlite, phone.id)!).map(({ id }) => id)
+  const mine = ['gate:run900:node:a', 'gate:run900:node:b', 'stopped:run901:budget']
+  // Without an `await` up to the second look: the server goes on working, pauses a run that nothing can wake (this one has no nodes),
+  // and its made-up team finishes tasks. Either would change the list in between.
   put(score, 'node', 900)
   put(score, 'stopped', 901)
-  const whole = await ids()
-  expect(whole).toEqual(expect.arrayContaining(['gate:run900:node:a', 'gate:run900:node:b', 'stopped:run901:budget'])) // prettier-ignore
+  const whole = ids()
+  expect(whole).toEqual(expect.arrayContaining(mine))
   sqlite.prepare("UPDATE wf_runs SET definition = '{}' WHERE orchestration_id = 'run900'").run()
-  expect(new Set(await ids())).toEqual(new Set(whole))
+  expect(new Set(ids())).toEqual(new Set(whole))
+  // And so the phone gets it.
+  const { items } = AppWaitingSchema.parse(await phone.good('GET', '/waiting'))
+  expect(items.map(({ id }) => id)).toEqual(expect.arrayContaining(mine))
 })
 
 test('more than a hundred of a kind are all there', async () => {

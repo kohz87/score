@@ -47,7 +47,14 @@ data class UnderYou(
     val agents: AgentsSettings? = null,
     val models: Map<String, AgentModels> = emptyMap(),
     val troubles: Map<Look, String> = emptyMap(),
-)
+    /** Whose last Pause from here left tasks that weren't held; `ALL`: that of everyone. */
+    val notHeld: Set<String> = emptySet(),
+) {
+    companion object {
+        /** No agent has this id. */
+        const val ALL = ""
+    }
+}
 
 private const val OLDER = "Your Score is older than this app and can’t do this yet. Update Score, then look again."
 

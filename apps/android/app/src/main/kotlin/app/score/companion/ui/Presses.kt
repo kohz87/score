@@ -48,6 +48,10 @@ interface Presses : ChatPresses, TaskPresses, SharePresses, AppPresses, AgentPre
 
     /** What a notification was about stands there now, or it is over. */
     fun arrived()
+
+    /** From the banner to its card in the bell; and: what the banner says was seen, or put away. */
+    fun look(id: String)
+    fun sawNew()
     fun say(sentence: String)
 
     /** What stands on the screen now, so that this is kept up to date. */

@@ -47,6 +47,12 @@ Yes: read `/waiting` anew; if the card is gone or another one, say so and stop. 
 
 **The key takes the finger, the face or the PIN** (each use anew) on Android 11 and later. Android 10 can't do that for the PIN, so there it is the finger or face. Phones linked with an app before A3 have a key without the PIN; they keep it until they are linked again.
 
+## Something new while the app is open (`model/Arriving.kt`, `ui/Banner.kt`)
+
+What begins to wait while somebody looks is told by a small card over the bar of the place they are in, also over a sheet: what it is and who asks, in the words of its card, "Look" and an x. Over an open sheet there is no "Look", for the bell would take its place and lose what was chosen there. `Arriving` compares each reading of `/waiting` with the one before; the first after the app was opened tells nothing. So it needs no notification and is there for every way of being told, also "Not". It is silent when "Something needs me" is off.
+It goes after eight seconds (longer for those who told Android so), or when the thing is answered anywhere. "Look" goes the way of a notification (`cameFor`), so the bell opens at that card; a task, which has no time and else stands at the end, comes first then. Several are one card with their number, and "Look" leads to the one that came last. Leaving the app forgets it. With hidden details it says "Something waits in Score". No yes is given there, and what lies under it doesn't count as read (`Seen.kt`).
+It lies over the place and moves nothing. Each field says where it stands while somebody types (`typedIn`): then the card is one line above the field, and where there is no room it waits until they are done. On a low screen it is always one line.
+
 ## Told in good time (`core/told/`, `told/`)
 
 There is no Firebase, so the app hears by a connection of its own. The person chooses on Home or under You › This phone; nothing is chosen for them, for a line that stays among the notifications would surprise. Read on developer.android.com in December 2026:
@@ -140,7 +146,7 @@ At a press the app gets the file over its pinned connection, compares size and S
 
 ## Files, pictures, speaking
 
-Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and 8 MB: place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
+Android's own pickers hand over what the person picks, so the app has no right to storage. A picture is painted anew at up to 3,000 dots a side and under 7 MB (Score takes 8, Anthropic 7.5): place, time, camera and name stay behind; a moving GIF stands still. **Other files go as they are, with all
 that a PDF or Word file says about its writer.** A picture taken in the app goes from the camera's memory into the sealed store and never to the gallery. Files that wait lie each under a key of its own; those keys are in the sealed list.
 
 "Speak now. Uses your phone's own speech recognition." The microphone is there only when Android says that it can recognise speech on the phone (`isOnDeviceRecognitionAvailable`, from Android 12), and only that recogniser is used. Android 10 and 11 can merely be asked to stay offline, and some phones don't,
@@ -192,8 +198,8 @@ makes rows of the blocks, and the list draws those that are seen. The worst mess
 "You" is a list of ways: Reports, then Settings with Agents and This phone; what stood under You before is This phone. Each page is a `Page` (a kind, and what it is about) with the page above it, so Back goes one step at a time, and the place outlives a turn, the end of the app and the lock.
 The bar stays one level under You. **A new page** is a `PageKind`, a line in `YouPlace.kt` and one in `UnderYou` of `Places.kt`; what it reads is a `Look`, which `Live.kt` reads while it is on the screen.
 
-Reports are read again at most every 30 seconds while something changes, agents every 2, models only when their page opens. A figure from before stays, with its time, while Score isn't reached. The app adds nothing up: every amount is Score's.
-Pausing goes at once; resuming and another model go through the finger, with `core/answer/AgentsYes.kt`. Each names what the page showed. After 409 `changed` the page is read again and says so. Only one of these acts is on its way at a time.
+Reports are read again at most every 30 seconds while something changes, agents every 2, models only when their page opens. When Score takes too long over one of these, the page says so and nothing else suffers: `isOfOnePage` in `core/net/Attempt.kt` keeps the door from asking again right away, and only when `/hello` is silent too is Score "not reached". A figure from before stays, with its time, while Score isn't reached. The app adds nothing up: every amount is Score's.
+Pausing goes at once; resuming and another model go through the finger, with `core/answer/AgentsYes.kt`. Each names what the page showed, and the question for the finger names the connection of a model when two have it or it is another than now. After 409 `changed` the page is read again and says so. Only one of these acts is on its way at a time.
 A Score without these routes answers 404 `not_found` "Couldn’t find that."; then the page says that Score is older than the app, and the rest goes on.
 
 ## Seams for the next parts
@@ -210,7 +216,7 @@ One more line, "Lock this app": the mock-up says the time can be changed. Agents
 the mock-up's figures and without "Checked by reviewer": the API has neither. Code is in the phone's own font.
 In the bell: "Refuse" and "Allow 2", Score's own words, for "Keep all" and "Trash 2"; each call as it is sent stands under its names. A notification has "Look and approve" for "Approve", and no words on a locked phone. New are the row "How this phone is told" and the card on Home that asks for it once.
 In "Share to Score": also rooms and "New task", the microphone, "Read all of it", "Open the chat", and "On its way" while Score isn't reached. That a notification comes is said only when one will. With large letters the name of a chat takes up to three lines.
-Under You: "in 7 days" for "this week", for that is what is counted. "You pay your plan, not this amount." for "Your subscription covers it.", which Score can't know; "≈" before that amount. The question before Pause all also says that apps ask no model and that agents made later wait too.
+Under You: "in 7 days" for "this week", for that is what is counted. "You pay your plan, not this amount." for "Your subscription covers it.", which Score can't know; "≈" before that amount. The question before Pause all says what waits (tasks that haven't begun, repeating work, agents made later) and that a running task finishes its current step.
 While everyone is paused, an agent's page has a way to Resume all in the place of its switch. A model's line names its connection, how much it takes at once and when its price isn't known; more than twelve models can be searched. With large letters the bars are lines with an amount. Unlink, lock and "This app" look as before.
 
 ## Tests, and what they can't show

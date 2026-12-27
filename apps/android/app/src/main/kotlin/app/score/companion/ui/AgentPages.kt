@@ -43,6 +43,7 @@ import app.score.companion.model.Look
 import app.score.companion.model.Page
 import app.score.companion.model.PageKind
 import app.score.companion.model.Settling
+import app.score.companion.model.UnderYou
 
 // You › Agents: pause, resume, another model. Nothing here opens up more than an agent may already.
 
@@ -101,7 +102,8 @@ fun AgentsPage(inside: Inside, presses: Presses, nav: Nav) {
         val isBusy = Settling.isBusy(inside)
         if (all.everyonePausedAt == null) Button(if (isBusy) ONE_MOMENT else "Pause all agents", { nav.over(SheetKind.PAUSE_ALL) }, Modifier.fillMaxWidth(), isOn = !isBusy)
         else {
-            Quiet("They finish what they had begun. Agents wait until you resume, and apps ask no model.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp))
+            if (UnderYou.ALL in inside.you.notHeld) NotHeld(isBusy, presses::pauseAll)
+            Quiet("Running tasks finish their current step. Everything else waits until you resume, and apps ask no model.", Modifier.padding(start = 4.dp, end = 4.dp, bottom = 12.dp))
             Button(if (isBusy) ONE_MOMENT else "Resume all", presses::resumeAll, Modifier.fillMaxWidth(), ButtonLook.INK, isOn = !isBusy && inside.device?.approves != false)
         }
         Column(Modifier.padding(top = 18.dp)) {
@@ -114,10 +116,17 @@ fun AgentsPage(inside: Inside, presses: Presses, nav: Nav) {
     }
 }
 
+/** Pressed once more, Score holds what it couldn't hold before. */
+@Composable
+private fun NotHeld(isBusy: Boolean, again: () -> Unit) = Card(Modifier.padding(bottom = 12.dp)) {
+    Text("Some tasks couldn’t be held.", style = Type.body)
+    Button(if (isBusy) ONE_MOMENT else "Pause again", again, Modifier.padding(top = 14.dp).fillMaxWidth(), isOn = !isBusy)
+}
+
 @Composable
 fun PauseAllSheet(presses: Presses, onClose: () -> Unit) = Sheet("Pause all agents?", onClose) {
     Text(
-        "They finish what they have begun and start nothing new until you resume them. Tasks that have begun and repeating work wait too, and apps ask no model.",
+        "Running tasks finish their current step. Tasks that haven’t begun, repeating work and agents made later wait until you resume, and apps ask no model.",
         Modifier.padding(horizontal = 4.dp), color = colors.muted, style = Type.body,
     )
     Row(Modifier.fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
@@ -140,10 +149,11 @@ fun AgentPage(agentId: String, inside: Inside, presses: Presses, nav: Nav) {
             Face(faceOf(one), 84.dp)
             if (isPaused) Chip("Paused, starts nothing new", Tone.YOU) else Chip("May work", Tone.OK)
         }
+        if (one.pausedAt != null && all.everyonePausedAt == null && agentId in inside.you.notHeld) NotHeld(Settling.isBusy(inside)) { presses.pause(agentId) }
         Card(Modifier.padding(bottom = 12.dp), padding = RowsPadding) {
             val name = lineOf(one.name, 60)
             if (all.everyonePausedAt != null) PressRow("Everyone is paused", "Resume all under Agents", Sign.RIGHT) { nav.back() }
-            else SwitchRow("Pause $name", if (Settling.isBusy(inside)) ONE_MOMENT else "Work it has begun is finished first", one.pausedAt != null, false) { on -> if (on) presses.pause(agentId) else presses.resume(agentId) }
+            else SwitchRow("Pause $name", if (Settling.isBusy(inside)) ONE_MOMENT else "A running task finishes its current step", one.pausedAt != null, false) { on -> if (on) presses.pause(agentId) else presses.resume(agentId) }
             val model = lineOf(one.runsOn, 120)
             if (one.model == null) ListRow(true) { TwoLines("Model", model) } else PressRow("Model", model, Sign.RIGHT, isLast = true) { nav.page(Page(PageKind.MODEL, agentId)) }
         }

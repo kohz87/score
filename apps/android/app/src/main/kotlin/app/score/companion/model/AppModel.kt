@@ -65,6 +65,7 @@ class AppModel(
     val writing = Writing(phone, _inside, viewModelScope, io, ::say, { live?.touch(null, Part.TASKS, Part.HOME, Part.WAITING) }) { live?.touch(ChatKey(it.chatId, it.topicId), Part.CHATS) }
     val files = Files(viewModelScope, io, say = ::say)
     val updating = Updating(phone, _inside, viewModelScope, io)
+    val arriving = Arriving(_inside, phone)
     var deciding: Deciding? = null
         private set
     var acting: Acting? = null
@@ -155,6 +156,7 @@ class AppModel(
 
     fun leftScreen() {
         isVisible = false
+        arriving.left()
         phone.telling.isLooking = false
         if (_stage.value == Stage.CantRead) opening?.cancel()
         phone.lock.left()
@@ -218,6 +220,7 @@ class AppModel(
     override val timezone get() = phone.timezone
 
     override suspend fun waitingRead(inside: Inside) {
+        arriving.read(inside)
         val ids = inside.waiting.mapTo(HashSet()) { noticeIdOf(it) }
         phone.telling.step { it.read(ids, inside.waitingSeq) }
     }
@@ -357,13 +360,7 @@ class AppModel(
 
     private suspend fun keep(new: LinkRecord) {
         record = new
-        try {
-            withContext(io) { phone.keep(new) }
-        } catch (_: IOException) {
-            say("This phone couldn’t store that.")
-        } catch (_: GeneralSecurityException) {
-            say("This phone couldn’t store that.")
-        }
+        troubleOf { withContext(io) { phone.keep(new) } }?.let(::say)
     }
 
     /** The bell told of this app, and does so once. */
@@ -414,6 +411,7 @@ class AppModel(
         files.forget()
         updating.forget()
         _inside.value = Inside()
+        arriving.left()
         _hidesDetails.value = true
         writing.forget()
         phone.telling.follow(null)

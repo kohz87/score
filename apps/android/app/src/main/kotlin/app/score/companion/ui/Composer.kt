@@ -95,7 +95,7 @@ fun Composer(key: ChatKey, hint: String, presses: ChatPresses, nav: Nav, isHome:
         ) {
             SignButton(Sign.PLUS, "Add a picture or a file", { nav.over(SheetKind.ADD) })
             BasicTextField(
-                draft.text, Modifier.weight(1f).heightIn(min = 48.dp).padding(horizontal = 6.dp).semantics { contentDescription = hint },
+                draft.text, Modifier.weight(1f).typedIn().heightIn(min = 48.dp).padding(horizontal = 6.dp).semantics { contentDescription = hint },
                 textStyle = Type.input.copy(color = colors.ink), cursorBrush = SolidColor(colors.violet),
                 lineLimits = TextFieldLineLimits.MultiLine(maxHeightInLines = 6),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),

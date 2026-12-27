@@ -21,8 +21,9 @@ sealed interface AgentsYes {
         override fun bytes(phoneId: String) = canonicalOf("score resume agent v1", listOf(phoneId, agentId, seen))
     }
 
-    class Model(val agentId: String, name: String, label: String, val seen: String, val from: ModelChoice, val to: ModelChoice) : AgentsYes {
-        override val title = "Give ${lineOf(name, 60)} the model ${lineOf(label, 80)}"
+    /** `connection`: its name, where that of the model alone doesn't say which one it is. */
+    class Model(val agentId: String, name: String, label: String, val seen: String, val from: ModelChoice, val to: ModelChoice, connection: String? = null) : AgentsYes {
+        override val title = "Give ${lineOf(name, 60)} the model ${lineOf(label, 80)}" + connection?.let { " of ${lineOf(it, 60)}" }.orEmpty()
         override fun bytes(phoneId: String) = canonicalOf("score change model v1", listOf(phoneId, agentId, seen, from.providerId, from.model, to.providerId, to.model))
     }
 }

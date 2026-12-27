@@ -8,9 +8,9 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.ByteBuffer
 
-/** Large enough to read a page of text on it, and small enough for Score, which takes pictures of up to 8 MB. */
+/** Large enough to read a page of text on it, and small enough for Score (8 MB) and for what the models are known to take (7.5 MB). */
 private const val LONGEST_SIDE = 3_000
-private const val LARGEST = 8 * 1024 * 1024
+private const val LARGEST = 7_000_000 - 1
 private const val ON_SCREEN = 1_600
 private const val MOST_DOTS = 200L * 1000 * 1000
 
