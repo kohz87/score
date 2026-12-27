@@ -22,15 +22,17 @@ import {
   QuotaLowCard,
   type PreflightWorker,
 } from '../../routes/orchestrations/CodingCards.tsx'
+import { StuckCard, UnreadableCard } from '../../routes/orchestrations/UnreadableRun.tsx'
 import { pinLabel, pinNotice, RunPin } from './RunSafetyPins.tsx'
 import { orchestrationNeedEntries, type OrchestrationNeedEntry } from './run-safety-entries.ts'
 
 export function OrchestrationRunRequests({ job, agents }: { job: Job; agents: AgentSummary[] }) {
   const runId = job.recipe?.ref ?? ''
-  const run = useRun(runId)
+  const { data, unreadable } = useRun(runId)
   const actions = useRunActions(runId)
-  const detail = run.data?.snapshot.orchestration
-  const entries = detail ? orchestrationNeedEntries(detail) : []
+  const detail = data?.snapshot.orchestration
+  const run = detail ?? unreadable
+  const entries = run ? orchestrationNeedEntries(run) : []
   const leadAgentId = detail?.leadAgentId ?? ''
   const preflightWorker = useCallback<PreflightWorker>(
     async (agentId) =>
@@ -39,8 +41,8 @@ export function OrchestrationRunRequests({ job, agents }: { job: Job; agents: Ag
       ),
     [leadAgentId],
   )
-  if (!detail || entries.length === 0) return null
-  const coding = orchCoding(detail.coding, detail.quotaFloorPercent)
+  if (!run || entries.length === 0) return null
+  const coding = detail && orchCoding(detail.coding, detail.quotaFloorPercent)
   return (
     <>
       {entries.map((entry) => (
@@ -48,11 +50,15 @@ export function OrchestrationRunRequests({ job, agents }: { job: Job; agents: Ag
           key={entry.key}
           jobId={job.id}
           pinKey={`run:${runId}:${entry.key}`}
-          since={detail.updatedAt}
+          since={run.updatedAt}
           notice={pinNotice(entry.item)}
           label={pinLabel(entry.item)}
         >
-          {orchestrationCard(detail, entry, agents, actions, preflightWorker, coding)}
+          {detail ? (
+            orchestrationCard(detail, entry, agents, actions, preflightWorker, coding)
+          ) : (
+            <UnreadableCard run={run} item={entry.item} actions={actions} />
+          )}
         </RunPin>
       ))}
     </>
@@ -137,6 +143,8 @@ function orchestrationCard(
           }
         />
       )
+    case 'stuck':
+      return <StuckCard run={run} actions={actions} />
     case 'paused':
       return (
         <Arrival

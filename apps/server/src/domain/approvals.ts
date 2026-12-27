@@ -5,6 +5,7 @@ export { applyApprovalSignal, completeApprovalTool } from './approval-signals.ts
 export {
   closeRunApprovals,
   expireApprovals,
+  someExpired,
   requestRunApproval,
   respondRunApproval,
 } from './approval-runs.ts'

@@ -56,6 +56,21 @@ test('an id in both lists is shown once, as the workflow run', () => {
   expect(rows[0]).toMatchObject({ name: 'Morning brief', status: 'Failed', tone: 'bad' })
 })
 
+test('a run that can’t be read is named so among the others', () => {
+  const needsYou = [{ kind: 'paused', reason: 'unreadable' }] as WorkflowRunSummary['needsYou']
+  const paused = { status: 'paused', pauseReason: 'unreadable', needsYou } as const
+  const since = '2026-10-05T09:00:00.000Z'
+  const waits = [{ kind: 'stuck', since }] as WorkflowRunSummary['needsYou']
+  const stuck = { status: 'running', stuckSince: since, needsYou: waits } as const
+  const runs = [workflowRun({ id: 'x', ...paused }), workflowRun({ id: 'y' })]
+  const rows = runRows([...runs, workflowRun({ id: 'z', ...stuck })], [])
+  expect(rows.map((row) => [row.id, row.status, row.tone])).toEqual([
+    ['x', 'Can’t be read', 'wait'],
+    ['y', 'Succeeded', 'ok'],
+    ['z', 'Stuck on an error, tried again', 'wait'],
+  ])
+})
+
 test('a run that needs you reads as waiting, and links to its run', () => {
   const [row] = runRows(
     [

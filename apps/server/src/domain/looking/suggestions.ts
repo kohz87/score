@@ -12,6 +12,7 @@ import {
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { eachRow, rowsOf, toConsole, type Troubles } from '../../db/row-by-row.ts'
 import { HttpError } from '../../errors.ts'
 import { redact } from '../../redact.ts'
 import type { LookRead } from '../../runtimes/score/looking/run.ts'
@@ -107,15 +108,25 @@ const RowSchema = z.object({
 })
 export type SuggestionRow = z.infer<typeof RowSchema>
 
-/** Ends what is older than its days, what lost its source, what isn't as it was when it was read, and what another main agent suggested. */
-export function endOld(sqlite: DatabaseSync, agentId: string, now: string): number {
+/**
+ * Ends what is older than its days, what lost its source, what isn't as it was when it was read, what another main agent
+ * suggested, and what can't be read.
+ */
+export function endOld(
+  sqlite: DatabaseSync,
+  agentId: string,
+  now: string,
+  troubles?: Troubles,
+): number {
   // The clock was ahead when it was stored: its days begin now.
   sqlite.prepare("UPDATE home_suggestions SET at = ?1 WHERE state = 'open' AND at > ?1").run(now)
-  const over = z
-    .array(RowSchema)
-    .parse(sqlite.prepare("SELECT * FROM home_suggestions WHERE state = 'open'").all())
-    .filter((row) => !counts(sqlite, row, agentId, now))
-  for (const { id } of over) endSuggestion(sqlite, id, 'over', null, now)
+  const good = new Set(openSuggestions(sqlite, agentId, now, troubles).map(({ id }) => id))
+  const over = sqlite
+    .prepare("SELECT id FROM home_suggestions WHERE state = 'open'")
+    .all()
+    .map(({ id }) => String(id))
+    .filter((id) => !good.has(id))
+  for (const id of over) endSuggestion(sqlite, id, 'over', null, now)
   return over.length
 }
 const counts = (sqlite: DatabaseSync, row: SuggestionRow, agentId: string, now: string): boolean =>
@@ -130,13 +141,14 @@ export const openSuggestions = (
   sqlite: DatabaseSync,
   agentId: string,
   now: string,
+  troubles: Troubles = toConsole,
 ): SuggestionRow[] =>
-  z
-    .array(RowSchema)
-    .parse(
-      sqlite.prepare("SELECT * FROM home_suggestions WHERE state = 'open' ORDER BY rowid").all(),
-    )
-    .filter((row) => counts(sqlite, row, agentId, now))
+  eachRow(
+    rowsOf(sqlite.prepare("SELECT * FROM home_suggestions WHERE state = 'open' ORDER BY rowid")),
+    ({ id }) => `Suggestion ${String(id)}`,
+    (row) => [RowSchema.parse(row)].filter((one) => counts(sqlite, one, agentId, now)),
+    troubles,
+  )
 
 export const viewOf = (
   sqlite: DatabaseSync,

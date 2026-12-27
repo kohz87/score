@@ -154,12 +154,24 @@ export function workflowRun(initial: WorkflowNeedsYou[]) {
     const base = structuredClone(runSnapshot)
     base.run.id = 'wfrun-needs'
     base.run.needsYou = needsYou
-    base.run.status = 'running'
+    const paused = needsYou.find((item) => item.kind === 'paused')
+    base.run.status = paused ? 'paused' : 'running'
+    base.run.pauseReason = paused?.reason ?? null
     return base
   }
   return (request: RoomRequest): BoldRoomReply | undefined => {
     if (request.method === 'GET' && request.path === '/api/workflow-runs')
       return { body: { asOfSeq: 1, items: [snapshot().run] } }
+    const { run } = snapshot()
+    if (
+      request.method === 'GET' &&
+      request.path.startsWith('/api/workflow-runs/wfrun-needs') &&
+      run.pauseReason === 'unreadable'
+    )
+      return {
+        status: 409,
+        body: { error: { code: 'run_unreadable', message: 'Not readable.', details: { run } } },
+      }
     if (request.method === 'GET' && request.path === '/api/workflow-runs/wfrun-needs')
       return { body: snapshot() }
     if (request.method === 'GET' && request.path === '/api/workflow-runs/wfrun-needs/events')
@@ -171,7 +183,9 @@ export function workflowRun(initial: WorkflowNeedsYou[]) {
           ? 'refusal_limit'
           : request.path.endsWith('/remap')
             ? 'remap'
-            : null
+            : request.path.endsWith('/resume')
+              ? 'paused'
+              : null
       if (kind) needsYou = needsYou.filter((item) => item.kind !== kind)
       return { body: snapshot().run }
     }

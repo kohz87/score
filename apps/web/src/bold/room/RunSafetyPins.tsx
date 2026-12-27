@@ -12,7 +12,9 @@ export function pinLabel(item: NeedsYou | WorkflowNeedsYou): string {
       if (item.reason === 'subagent_total') return 'Subagent total reached'
       return item.reason === 'unknown_spend' ? 'Spend not settled' : 'Budget or deadline'
     case 'paused':
-      return 'Paused'
+      return item.reason === 'unreadable' ? 'A run can’t be read' : 'Paused'
+    case 'stuck':
+      return 'A run is stuck on an error'
     case 'unknown':
       return 'Not confirmed as ended'
     case 'cancel_fence':
@@ -37,7 +39,7 @@ export function pinLabel(item: NeedsYou | WorkflowNeedsYou): string {
 }
 
 export function pinNotice(item: NeedsYou | WorkflowNeedsYou): boolean {
-  return item.kind === 'paused' || item.kind === 'fence'
+  return (item.kind === 'paused' && item.reason !== 'unreadable') || item.kind === 'fence'
 }
 
 export function RunPin({

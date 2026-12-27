@@ -1,8 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { eachRow, type Troubles } from '../db/row-by-row.ts'
 import { nextFire } from './schedule-next.ts'
 
 // A recipe's schedule whose times a wrong clock set (R5-3g), put right as `jobsAhead` and `correctJob` do for Score's own jobs.
 // `set_at` is when the schedule was last set or moved on, by the clock of that moment.
+
+/** What the log calls one that can't be read. */
+export const scheduleOf = (workflowId: string): string => `The schedule of recipe ${workflowId}`
 
 interface Row {
   workflow_id: string
@@ -26,7 +30,11 @@ interface Correction {
 const DAY = 86_400_000
 
 /** The schedules that would be silent for longer than they say, with what they become. */
-export function schedulesAhead(sqlite: DatabaseSync, now: string): Correction[] {
+export function schedulesAhead(
+  sqlite: DatabaseSync,
+  now: string,
+  troubles?: Troubles,
+): Correction[] {
   const latest = new Date(Date.parse(now) + DAY).toISOString()
   const rows = sqlite
     .prepare(
@@ -34,33 +42,38 @@ export function schedulesAhead(sqlite: DatabaseSync, now: string): Correction[] 
        FROM recipe_schedules WHERE enabled = 1 AND next_run_at > ?`,
     )
     .all(now) as unknown as Row[]
-  return rows.flatMap((row) => {
-    const anchor = row.anchor_at > latest ? now : row.anchor_at
-    const after = (from: string): string | undefined =>
-      nextFire(row.schedule, row.timezone, new Date(from), new Date(anchor))?.toISOString()
-    if (row.set_at <= now) {
-      // Moved on before `set_at` followed it: only a time that no small step back of the clock explains is wrong.
-      const most = after(latest)
-      if (most === undefined || row.next_run_at <= most) return []
-    }
-    const { last_at: at, last_outcome: outcome } = row
-    const last =
-      at === null || at <= now
-        ? 'keep'
-        : outcome === 'missed' && row.set_at > latest
-          ? 'drop'
-          : at > latest
-            ? 'now'
-            : 'keep'
-    // What was run or noted as missed before a small step back doesn't come again.
-    const known = [now, anchor]
-    if (at !== null && at <= latest && last === 'keep') known.push(at)
-    if (outcome === 'missed' && row.set_at <= latest) known.push(row.set_at)
-    const next = after(known.sort().at(-1)!)
-    return next !== undefined && next < row.next_run_at
-      ? [{ id: row.workflow_id, next, anchor, last }]
-      : []
-  })
+  return eachRow(
+    rows,
+    (row) => scheduleOf(row.workflow_id),
+    (row) => {
+      const anchor = row.anchor_at > latest ? now : row.anchor_at
+      const after = (from: string): string | undefined =>
+        nextFire(row.schedule, row.timezone, new Date(from), new Date(anchor))?.toISOString()
+      if (row.set_at <= now) {
+        // Moved on before `set_at` followed it: only a time that no small step back of the clock explains is wrong.
+        const most = after(latest)
+        if (most === undefined || row.next_run_at <= most) return []
+      }
+      const { last_at: at, last_outcome: outcome } = row
+      const last =
+        at === null || at <= now
+          ? 'keep'
+          : outcome === 'missed' && row.set_at > latest
+            ? 'drop'
+            : at > latest
+              ? 'now'
+              : 'keep'
+      // What was run or noted as missed before a small step back doesn't come again.
+      const known = [now, anchor]
+      if (at !== null && at <= latest && last === 'keep') known.push(at)
+      if (outcome === 'missed' && row.set_at <= latest) known.push(row.set_at)
+      const next = after(known.sort().at(-1)!)
+      return next !== undefined && next < row.next_run_at
+        ? [{ id: row.workflow_id, next, anchor, last }]
+        : []
+    },
+    troubles,
+  )
 }
 
 export function correctSchedule(

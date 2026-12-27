@@ -1,8 +1,9 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import { touch, type Ctx } from '../orchestration/ctx.ts'
 import { journalDispatches } from '../orchestration/journal.ts'
 import { refuseAttempt, setStepStatus } from '../orchestration/ops.ts'
 import { addCause, addHistory, attemptsOf, readOrch, stepsOf } from '../orchestration/store.ts'
-import { nodesOf, setNode, wfGatesOf } from './store.ts'
+import { NodeGatePayload, nodesOf, setNode, wfGatesOf } from './store.ts'
 
 /**
  * A node's result was withdrawn (its attempt is no longer a confirmed success). Everything that rested on it stops, the
@@ -54,7 +55,7 @@ export function withdrawGraphEvidence(ctx: Ctx, orchId: string, nodeId: string, 
   const byId = new Map(nodesOf(sqlite, orchId).map((n) => [n.node_id, n]))
   for (const gate of wfGatesOf(sqlite, orchId)) {
     if (gate.status !== 'open') continue
-    const shown = (JSON.parse(gate.payload) as { consumed: { nodeId: string }[] }).consumed
+    const shown = storedAs(NodeGatePayload, gate.payload).consumed
     if (!shown.some((c) => c.nodeId === nodeId)) continue
     sqlite
       .prepare(

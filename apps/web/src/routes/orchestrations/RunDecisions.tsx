@@ -1,3 +1,4 @@
+import { StuckCard } from './UnreadableRun.tsx'
 import { Arrival } from '../../motion/Arrival.tsx'
 import { gateChip } from '../../live/resolved.ts'
 import { ResolvedList } from '../../live/ResolvedList.tsx'
@@ -188,6 +189,8 @@ export function RunNeeds({
                 }
               />
             )
+          case 'stuck':
+            return <StuckCard key="stuck" run={run} actions={actions} />
           case 'paused':
             return (
               <Arrival

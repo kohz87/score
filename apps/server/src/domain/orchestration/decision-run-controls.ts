@@ -5,7 +5,6 @@ import { journalSoft, touch, type Ctx } from './ctx.ts'
 import { expectRevision, mustBeLive } from './decision-guards.ts'
 import {
   bumpAdmission,
-  cascadeBlocked,
   oweStop,
   refuseAttempt,
   retireQueued,
@@ -21,8 +20,9 @@ import {
   isTerminalStatus,
   readStep,
   requireOrch,
-  stepsOf,
+  type AttemptRow,
 } from './store.ts'
+import { goOn, isUnreadable, requireHead } from './unreadable-runs.ts'
 import { cancelFenceAttempts } from './views.ts'
 
 export function pauseRun(ctx: Ctx, orchId: string, body: RunControl): void {
@@ -92,8 +92,9 @@ export function personStopsStep(ctx: Ctx, orchId: string, stepId: string, body: 
 
 /** Resume ends a pause only. It never lifts a fence, a cancel fence, a waiver or a hold (admission checks them itself). */
 export function resumeRun(ctx: Ctx, orchId: string, body: RunControl): void {
-  const o = requireOrch(ctx.sqlite, orchId)
+  const o = requireHead(ctx.sqlite, orchId)
   expectRevision(o, body.orchestrationRevision)
+  if (isUnreadable(o)) return goOn(ctx, o)
   if (o.status === 'running') return
   if (o.status !== 'paused') throw new HttpError(409, 'conflict', `This run is ${o.status}.`)
   // Resume ends the manual hold. A budget / unknown-spend / deadline pause is that condition's own and stays until the
@@ -120,7 +121,7 @@ export function resumeRun(ctx: Ctx, orchId: string, body: RunControl): void {
 /**
  * Stop: an admission barrier. One transaction fences all further admissions (the status), retires queued work with a
  * disposition, withdraws gates and inquiries, refuses attempts not yet sent, and owes a Stop on every attempt that may
- * be running. The Stop fence is journaled before the commit.
+ * be running. The Stop fence is journaled before the commit. Only single columns are read, so that every run can be stopped.
  */
 export function stopRun(
   ctx: Ctx,
@@ -129,14 +130,17 @@ export function stopRun(
   endReason: string | null = null,
 ): void {
   const { sqlite, now } = ctx
-  const o = requireOrch(sqlite, orchId)
+  const o = requireHead(sqlite, orchId)
+  const attempts = sqlite
+    .prepare(
+      `SELECT id, turn_id, step_id, state, stop_requested_at, abandoned_at FROM orc_attempts
+       WHERE orchestration_id = ? AND state IN ('created', 'send_started', 'running', 'unknown') ORDER BY created_at, rowid`,
+    )
+    .all(orchId) as unknown as AttemptRow[]
   if (isTerminalStatus(o.status)) {
     // A finished run can still hold attempts that are not confirmed ended: Stop owes Hermes a Stop on each, without
     // reopening admission or releasing their capacity (that is abandonment's job).
-    const open = attemptsOf(sqlite, orchId).filter(
-      (a) =>
-        ['send_started', 'running', 'unknown'].includes(a.state) && a.stop_requested_at === null,
-    )
+    const open = attempts.filter((a) => a.state !== 'created' && a.stop_requested_at === null)
     if (open.length === 0) throw new HttpError(409, 'conflict', `This run is already ${o.status}.`)
     for (const attempt of open) oweStop(sqlite, attempt, now)
     addHistory(
@@ -161,16 +165,12 @@ export function stopRun(
   retireQueued(sqlite, orchId, 'not_started: stopped', now)
   withdrawGates(sqlite, orchId, now)
   withdrawInquiries(sqlite, orchId, now)
-  for (const attempt of attemptsOf(sqlite, orchId)) {
+  for (const attempt of attempts) {
     if (attempt.state === 'created') {
       refuseAttempt(sqlite, attempt, 'not dispatched: stopped', now)
       if (attempt.step_id)
         setStepStatus(sqlite, orchId, attempt.step_id, 'not_started', 'not_started: stopped', now)
-    } else if (
-      ['send_started', 'running', 'unknown'].includes(attempt.state) &&
-      attempt.abandoned_at === null
-    )
-      oweStop(sqlite, attempt, now)
+    } else if (attempt.abandoned_at === null) oweStop(sqlite, attempt, now)
   }
   addHistory(sqlite, orchId, 'stop_requested', {}, now)
   journalSoft(ctx, () =>
@@ -203,14 +203,24 @@ export function grantWaiver(ctx: Ctx, orchId: string, body: WaiverDecision): voi
 /**
  * Abandonment: a human action on attempts whose end is not confirmed. Releases their capacity and reservations, keeps
  * the Stop owed on each (it is retried until Hermes acknowledges), and records that late results are not consumed.
- * Never termination evidence. The run then waits for an explicit Resume.
+ * Never termination evidence. The run then waits for an explicit Resume. Works for a run that can't be read, too.
  */
 export function abandonAttempts(ctx: Ctx, orchId: string, body: AbandonDecision): void {
   const { sqlite, now } = ctx
-  const o = requireOrch(sqlite, orchId)
+  const o = requireHead(sqlite, orchId)
   expectRevision(o, body.orchestrationRevision)
-  const attempts = attemptsOf(sqlite, orchId)
-  const steps = stepsOf(sqlite, orchId)
+  const attempts = sqlite
+    .prepare(
+      `SELECT a.id, a.state, a.unknown_reason AS reason, s.id AS step, s.status FROM orc_attempts a
+       LEFT JOIN orc_steps s ON s.orchestration_id = a.orchestration_id AND s.id = a.step_id WHERE a.orchestration_id = ?`,
+    )
+    .all(orchId) as {
+    id: string
+    state: string
+    reason: string | null
+    step: string | null
+    status: string
+  }[]
   for (const id of body.attemptIds) {
     const attempt = attempts.find((candidate) => candidate.id === id)
     if (!attempt) throw new HttpError(404, 'not_found', `Couldn’t find step run ${id}.`)
@@ -222,32 +232,22 @@ export function abandonAttempts(ctx: Ctx, orchId: string, body: AbandonDecision)
       )
   }
   for (const id of body.attemptIds) {
-    const attempt = attempts.find((candidate) => candidate.id === id)!
+    const { step, status, reason } = attempts.find((candidate) => candidate.id === id)!
     sqlite
       .prepare(
         `UPDATE orc_attempts SET state = 'abandoned', abandoned_at = ?, reserved_usd = 0, retired = 1,
          stop_requested_at = COALESCE(stop_requested_at, ?), updated_at = ? WHERE id = ?`,
       )
       .run(now, now, now, id)
-    const step = steps.find((candidate) => candidate.id === attempt.step_id)
     // A result accepted from recovered text is never restored as a success (fix-i 2).
     if (
-      step &&
-      (step.status === 'unknown' ||
-        (step.status === 'succeeded' && attempt.unknown_reason === 'recovered_text_only'))
+      step !== null &&
+      (status === 'unknown' || (status === 'succeeded' && reason === 'recovered_text_only'))
     ) {
-      setStepStatus(
-        sqlite,
-        orchId,
-        step.id,
-        'failed',
-        'stopped waiting: not confirmed as ended',
-        now,
-      )
-      addCause(sqlite, orchId, 'step_abandoned', step.id, now)
+      setStepStatus(sqlite, orchId, step, 'failed', 'stopped waiting: not confirmed as ended', now)
+      addCause(sqlite, orchId, 'step_abandoned', step, now)
     }
   }
-  cascadeBlocked(sqlite, orchId, now)
   addHistory(sqlite, orchId, 'abandoned', { attempts: body.attemptIds }, now)
   bumpAdmission(sqlite)
   journalSoft(ctx, () =>

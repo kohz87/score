@@ -1,7 +1,7 @@
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import { createHash, randomUUID } from 'node:crypto'
 import { hashCapability, mintCapability } from './capability.ts'
-import { journalSoft, touch, type Ctx } from './ctx.ts'
+import { JournalError, journalHard, journalSoft, touch, type Ctx } from './ctx.ts'
 import { applyJournalEvidence } from './fence.ts'
 import { journalDispatches } from './journal.ts'
 import { admissionDenial } from './admission.ts'
@@ -40,12 +40,13 @@ export const sendMethods = {
     const o = requireOrch(sqlite, attempt.orchestration_id)
     // The journal outlives the database: if it says this attempt's latest dispatch generation was sent, it is never sent
     // again. A proven refusal (`send_refused`) of that generation leaves it sendable as the next generation.
-    const journaled = ctx.journal.readOwn()
+    const journaled = journalHard(() => ctx.journal.readOwn())
     // Without a readable journal we can't prove this attempt was never sent: fail closed (the caller fences).
-    if (!journaled.ok) throw new Error(`Execution journal is unreadable: ${journaled.reason}`)
+    if (!journaled.ok)
+      throw new JournalError(`Execution journal is unreadable: ${journaled.reason}`)
     const dispatched = journalDispatches(journaled.entries).get(attempt.id)
     if (dispatched?.state === 'sent') {
-      applyJournalEvidence(sqlite, journaled.entries, now)
+      applyJournalEvidence(sqlite, journaled.entries, now, this.troubles)
       touch(ctx, o.id)
       return undefined
     }
@@ -229,15 +230,17 @@ export const sendMethods = {
       )
       .run(now, generation, now, attempt.id)
     // Journal first (fsync'd) and last in the transaction: if it cannot be written the whole send is abandoned.
-    ctx.journal.append({
-      kind: 'send_started',
-      attemptId: attempt.id,
-      orchestrationId: o.id,
-      attemptKind: attempt.kind,
-      agentId: attempt.agent_id,
-      generation,
-      ...(coding ? { turnId: coding.turnId, launchId: coding.launchId } : {}),
-    })
+    journalHard(() =>
+      ctx.journal.append({
+        kind: 'send_started',
+        attemptId: attempt.id,
+        orchestrationId: o.id,
+        attemptKind: attempt.kind,
+        agentId: attempt.agent_id,
+        generation,
+        ...(coding ? { turnId: coding.turnId, launchId: coding.launchId } : {}),
+      }),
+    )
     touch(ctx, o.id)
     return {
       attempt: { ...attempt, state: 'send_started', dispatch_generation: generation },

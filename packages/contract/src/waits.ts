@@ -93,6 +93,8 @@ function needId(item: NeedsYou | WorkflowNeedsYou): string {
     case 'paused':
     case 'fence':
       return item.reason
+    case 'stuck':
+      return item.since
     case 'unknown':
       return item.attemptId
     case 'cancel_fence':

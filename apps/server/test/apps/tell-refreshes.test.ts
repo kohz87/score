@@ -1,4 +1,5 @@
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
+import { listApps } from '../../src/apps/store.ts'
 import { HOURLY, MIN, refreshDesk } from './refresh-helpers.ts'
 
 // An open page reads its app again when it is told of it (`app.upserted`). So whatever ends a refresh badly has to tell it.
@@ -51,4 +52,24 @@ test('a job that renews an app tells it as soon as its run is stored as ended', 
   await d.tick()
   expect(told(d)).toEqual([id])
   expect(d.apps.read(id).refreshProblem).toBe('The last refresh failed: This run failed')
+})
+
+test('an app that can’t be read keeps no other from being told of, is logged once, and can be deleted', async () => {
+  const d = refreshDesk()
+  const [bad, good] = [await d.make('on_open'), await d.make('on_open', 'other')]
+  const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  await d.apps.refresh(good, 'opened')
+  d.turn('', 'failed')
+  d.db.sqlite.prepare("UPDATE apps SET refresh = '{}' WHERE id = ?").run(bad)
+  told(d)
+  for (let n = 0; n < 3; n++) await d.apps.tellRefreshes()
+  expect(told(d)).toEqual([good])
+  expect(log.mock.calls).toEqual([[expect.stringContaining(`App ${bad} can’t be read`)]])
+  log.mockRestore()
+  // It is listed as one that nothing renews.
+  expect(listApps(d.db.sqlite)).toContainEqual(
+    expect.objectContaining({ id: bad, refresh: 'never' }),
+  )
+  await d.apps.remove(bad)
+  expect(listApps(d.db.sqlite).map(({ id }) => id)).toEqual([good])
 })

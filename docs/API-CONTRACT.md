@@ -2619,6 +2619,19 @@ token; the **writes** switch is not needed (§13 still governs `rooms.post`, `ta
 **Statuses.** Run: `running | paused | stopping | finishing | succeeded | finished_with_unresolved | stopped | failed`
 (`pauseReason` explains `paused`). Step: `pending_gate | queued | admitted | succeeded | failed | unknown | cancelled |
 blocked | rejected | not_started`. Attempt: `created | send_started | running | terminated | unknown | refused | abandoned`.
+`pauseReason: unreadable`: something Score stored of the run (its definition, a step, an attempt) can't be read. Only that run is
+paused; every other one goes on. It keeps its gates and all its data, `needsYou` holds only `{ kind: 'paused', reason: 'unreadable' }`,
+and its summary (§15's too) says what is always there: the title, the state and the counts. The snapshot, the events and any
+decision that needs what can't be read are `409 run_unreadable`; the snapshot's and the events' `details.run` is that summary.
+`…/resume` tries again: the run goes back to where it stood, also to a pause of another reason, and is paused again in the same
+request while it still can't be read; Score's start tries each once more by itself. `…/stop`, the deadline and `…/abandon` work
+for every run; the `unknown` entries of a stopping one are in its summary's `needsYou`.
+An error of Score's own pauses nothing: that run is left out of the pass and tried again at the next one. Once that has lasted ten
+minutes it waits for the person, once and also over a restart: `stuckSince` in the summary (§15's too) and `{ kind: 'stuck', since }`
+in `needsYou`, until nothing went wrong for two minutes in which Score looked (not while the computer slept) or the run ends. A snapshot or events that can't be built are the same `409`.
+**A run that was asked to stop**, by the person or its deadline, ends or waits with an answer that is taken, whatever fails: after
+ten minutes at most, work without proof of its end is `unknown` and `…/abandon` ends the run, and a run where nothing is left is
+`stopped`. Only the journal and the machine (the disk, the database) raise the fence `journal_unwritable`, never one run.
 `terminated` needs **termination evidence** (7.1 v6): Hermes reported `completed` or `failed` from the run's own agent loop.
 `cancelled`, `interrupted`, a lost run or a lost handle keep the attempt `unknown` ("not confirmed ended") until evidence or
 a recorded human abandonment; neither a 404, a Stop acknowledgement nor a human decision is termination evidence.
@@ -3643,6 +3656,8 @@ opaque.
   `waiting` (in its chat's Next up), `missed` (Score was off; never run late by itself), `skipped` or `failed`. `reason` is a sentence
   ready to show, with how many times were missed.
 - Also optional, for Score's jobs: `pausedReason` (why Score turned the job off itself), `timezone`, `spendCapUsd`.
+  One that can't be read never makes the list fail: it is listed as off with that as its `pausedReason`, and can be deleted; a
+  recipe's schedule is then off with a `failed` `lastRun` that says so, and an app is listed as one that nothing renews.
 - **`spendCapUsd`** (up to 10,000; null or absent: no cap) is what one run may spend, and only a person sets it. A Hermes job can't have
   one: `400`. It needs a group chat.
 - **Without pairing** (`WithoutJobTexts`): the three answers with repeating jobs (`GET /api/routines`, `GET

@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { JobSourceSchema, type JobSource, type QueueItem } from '@score/contract'
 import { z } from 'zod'
+import { eachRow, readApart, rowOf, rowsOf, toConsole, type Troubles } from '../../db/row-by-row.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { roomChanged } from '../rooms.ts'
@@ -25,6 +26,7 @@ const QueueRowSchema = z.object({
   created_at: z.string(),
 })
 type QueueRow = z.infer<typeof QueueRowSchema>
+const PlainRowSchema = QueueRowSchema.omit({ source: true })
 
 export type TakenCall =
   | { started: true; jobId: string; drafts: DomainEventDraft[] }
@@ -94,26 +96,35 @@ export function takeCall(
   return { started: false, queueId, drafts: [...drafts, ...roomChanged(sqlite, call.roomId, now)] }
 }
 
-function rows(sqlite: DatabaseSync, roomId: string): QueueRow[] {
-  return sqlite
-    .prepare('SELECT * FROM room_queue WHERE room_id = ? ORDER BY rowid')
-    .all(roomId)
-    .map((row) => QueueRowSchema.parse(row))
-}
+const stored = (sqlite: DatabaseSync, roomId: string) =>
+  rowsOf(sqlite.prepare('SELECT * FROM room_queue WHERE room_id = ? ORDER BY rowid'), roomId)
+
+/**
+ * The calls that wait, without one that can't be read: that one stays in "Next up" until it is skipped, and keeps none waiting.
+ */
+const readable = (found: Record<string, unknown>[], troubles: Troubles = toConsole): QueueRow[] =>
+  eachRow(
+    found,
+    ({ id }) => `Waiting call ${String(id)}`,
+    (row) => [QueueRowSchema.parse(row)],
+    troubles,
+  )
+const rows = (sqlite: DatabaseSync, roomId: string, troubles?: Troubles) =>
+  readable(stored(sqlite, roomId), troubles)
 
 export function listQueue(sqlite: DatabaseSync, roomId: string): QueueItem[] {
-  return rows(sqlite, roomId).map(({ id, room_id, title, source, created_at }) => ({
-    id,
-    roomId: room_id,
-    title,
-    source: {
-      app: source.app,
-      ref: source.ref,
-      title: source.title,
-      triggerId: source.triggerId,
-    },
-    createdAt: created_at,
-  }))
+  return stored(sqlite, roomId).map((row) => {
+    // One whose source can't be read is shown as well: a person can skip it.
+    const { id, room_id, title, trigger_id, created_at } = PlainRowSchema.parse(row)
+    const read = readApart(() => QueueRowSchema.parse(row).source)
+    const { app, ref, ...source } = read.ok
+      ? read.value
+      : { app: 'Can’t be read', ref: id, title: null, triggerId: trigger_id }
+    return {
+      ...{ id, roomId: room_id, title, createdAt: created_at },
+      source: { app, ref, title: source.title, triggerId: source.triggerId },
+    }
+  })
 }
 
 /** Skip: the call is dropped, starts nothing and doesn't come back by itself. */
@@ -124,15 +135,18 @@ export function skipQueued(
   now: string,
   options: WorkOptions = {},
 ): DomainEventDraft[] {
-  const found = sqlite
-    .prepare('SELECT * FROM room_queue WHERE id = ? AND room_id = ?')
-    .get(itemId, roomId)
+  const found = rowOf(
+    sqlite.prepare('SELECT * FROM room_queue WHERE id = ? AND room_id = ?'),
+    itemId,
+    roomId,
+  )
   if (!found) throw new HttpError(404, 'not_found', 'That call is no longer waiting.')
-  const row = QueueRowSchema.parse(found)
-  const kind = workKind(kindOf(row), options)
+  const read = readApart(() => QueueRowSchema.parse(found))
+  const kind = read.ok ? workKind(kindOf(read.value), options) : null
   sqlite.prepare('DELETE FROM room_queue WHERE id = ?').run(itemId)
   return [
-    ...kind.dropped(sqlite, refOf(row), { by: 'person' }, now),
+    // Of one that can't be read nobody knows whom to tell.
+    ...(read.ok ? kind!.dropped(sqlite, refOf(read.value), { by: 'person' }, now) : []),
     ...roomChanged(sqlite, roomId, now),
   ]
 }
@@ -151,10 +165,9 @@ export function changeWaiting(
   now: string,
 ): DomainEventDraft[] {
   const changed = new Set<string>()
-  const waiting = sqlite
-    .prepare('SELECT * FROM room_queue WHERE trigger_id = ? ORDER BY rowid')
-    .all(startedBy)
-    .map((row) => QueueRowSchema.parse(row))
+  const waiting = readable(
+    sqlite.prepare('SELECT * FROM room_queue WHERE trigger_id = ? ORDER BY rowid').all(startedBy),
+  )
   for (const row of waiting) {
     const text = change(row.webhook_id, row.opening)
     if (text?.title === row.title && text.opening === row.opening && !text.source) continue
@@ -204,10 +217,13 @@ export function canStartQueued(
   sqlite: DatabaseSync,
   roomId: string,
   options: WorkOptions = {},
+  troubles?: Troubles,
 ): boolean {
   if (!hasQueued(sqlite, roomId) || chatRefusal(sqlite, roomId, options) !== null) return false
   const lanes = lanesOf(sqlite, roomId)
-  return rows(sqlite, roomId).some((row) => !lanes.taken(kindOf(row)) || !hasAgent(sqlite, roomId))
+  return rows(sqlite, roomId, troubles).some(
+    (row) => !lanes.taken(kindOf(row)) || !hasAgent(sqlite, roomId),
+  )
 }
 
 /** False once the agent of a Direct chat left the team: what waits there is dropped, also behind a job that stays open. */

@@ -5,6 +5,7 @@ import { sweepExpiredApprovals } from './domain/approval-expiry.ts'
 import type { ApprovalOutbox } from './domain/approval-outbox.ts'
 import { snapshotSessionCosts } from './domain/spend.ts'
 import type { ScoreDb } from './db/index.ts'
+import { Troubles } from './db/row-by-row.ts'
 import {
   kanbanAttemptsEnabled,
   pruneBridge,
@@ -81,6 +82,9 @@ export function startBackgroundServices({
     )
   }, 10_000)
   lifecycle.deliverySweep.unref()
+  const approvals = new Troubles((error) =>
+    app?.log.error({ err: error }, 'An approval can’t be read'),
+  )
   const tidyCode = () => {
     const tidied = app?.code?.tidy()
     if (tidied)
@@ -131,7 +135,7 @@ export function startBackgroundServices({
       try {
         pruneBridge(db)
         lifecycle.track(
-          sweepExpiredApprovals(db, ingest).catch((error: unknown) =>
+          sweepExpiredApprovals(db, ingest, undefined, approvals).catch((error: unknown) =>
             app?.log.error({ err: error }, 'Approval expiry failed'),
           ),
         )

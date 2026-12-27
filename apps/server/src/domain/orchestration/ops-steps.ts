@@ -43,7 +43,7 @@ export function refuseAttempt(
 }
 
 /** Retires the attempt and owes Hermes a Stop (retried by the executor until acknowledged). */
-export function oweStop(sqlite: DatabaseSync, attempt: AttemptRow, now: string): void {
+export function oweStop(sqlite: DatabaseSync, attempt: Pick<AttemptRow, 'id'>, now: string): void {
   sqlite
     .prepare(
       `UPDATE orc_attempts SET retired = 1, stop_requested_at = COALESCE(stop_requested_at, ?), updated_at = ? WHERE id = ?`,
@@ -81,16 +81,16 @@ export function retireQueued(
   disposition: string,
   now: string,
 ): string[] {
-  const retired: string[] = []
-  for (const step of stepsOf(sqlite, orchId))
-    if (step.status === 'pending_gate' || step.status === 'queued') {
-      setStepStatus(sqlite, orchId, step.id, 'not_started', disposition, now)
-      sqlite
-        .prepare('UPDATE orc_steps SET retired = 1 WHERE orchestration_id = ? AND id = ?')
-        .run(orchId, step.id)
-      retired.push(step.id)
-    }
-  return retired
+  const waiting = "orchestration_id = ? AND status IN ('pending_gate', 'queued')"
+  const retired = sqlite
+    .prepare(`SELECT id FROM orc_steps WHERE ${waiting} ORDER BY seq`)
+    .all(orchId)
+  sqlite
+    .prepare(
+      `UPDATE orc_steps SET status = 'not_started', disposition = ?, retired = 1, updated_at = ? WHERE ${waiting}`,
+    )
+    .run(disposition, now, orchId)
+  return retired.map((step) => step['id'] as string)
 }
 
 /**

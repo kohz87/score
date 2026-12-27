@@ -1,7 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { PinnedModelSchema, RepeatingFireSchema, type RepeatingFire } from '@score/contract'
 import { z } from 'zod'
-import { nextTime, type Timed } from './due.ts'
+import { eachRow, rowsOf, type Troubles } from '../../db/row-by-row.ts'
+import { nextTime, timesOf, type Timed } from './due.ts'
 
 // The rows of Score's own repeating jobs and of the times they were due (RT.R5-3). This file and `store.ts` hold the only
 // SQL that writes `score_repeating` and `score_fires`.
@@ -141,14 +142,15 @@ export function noteCleanEnd(
 }
 
 /** The unsettled runs of a job, or without an id of all, removed jobs too. */
-export const openFires = (sqlite: DatabaseSync, id?: string): FireRow[] =>
-  z
-    .array(FireSchema)
-    .parse(
-      id === undefined
-        ? sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN}`).all()
-        : sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN} AND repeating_id = ?`).all(id),
-    )
+export const openFires = (sqlite: DatabaseSync, id?: string, troubles?: Troubles): FireRow[] =>
+  eachRow(
+    id === undefined
+      ? rowsOf(sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN}`))
+      : rowsOf(sqlite.prepare(`SELECT * FROM score_fires WHERE ${OPEN} AND repeating_id = ?`), id),
+    (row) => `The run of repeating job ${String(row['repeating_id'])} at ${String(row['due_at'])}`,
+    (row) => [FireSchema.parse(row)],
+    troubles,
+  )
 
 /** Moves the schedule to the first time after both `dueAt` and now, or turns the job off when there is none. */
 export function moveOn(sqlite: DatabaseSync, row: RepeatingRow, dueAt: string, now: string): void {
@@ -169,15 +171,19 @@ interface Correction {
  * The jobs whose next time was set by a clock that was ahead, and lies later than their schedule says: without a correction
  * they would be silent until then. Times that were stored as missed don't come again after a small step back.
  */
-export function jobsAhead(sqlite: DatabaseSync, now: string): Correction[] {
+export function jobsAhead(sqlite: DatabaseSync, now: string, troubles?: Troubles): Correction[] {
   const latest = believable(now)
   const missedUntil = sqlite.prepare(
     `SELECT max(noted_at) AS at FROM score_fires WHERE repeating_id = ? AND outcome = 'missed' AND noted_at <= ?`,
   )
-  return sqlite
-    .prepare('SELECT * FROM score_repeating WHERE enabled = 1 AND updated_at > ?')
-    .all(now)
-    .flatMap((found) => {
+  const rows = rowsOf(
+    sqlite.prepare('SELECT * FROM score_repeating WHERE enabled = 1 AND updated_at > ?'),
+    now,
+  )
+  return eachRow(
+    rows,
+    ({ id }) => timesOf(String(id)),
+    (found) => {
       const row = RowSchema.parse(found)
       const anchor = row.anchor_at > latest ? now : row.anchor_at
       const missed = missedUntil.get(row.id, latest)?.['at'] as string | null
@@ -185,7 +191,9 @@ export function jobsAhead(sqlite: DatabaseSync, now: string): Correction[] {
       const after = [now, anchor, last ?? now, missed ?? now].sort().at(-1)!
       const next = nextTime({ ...row, anchor_at: anchor }, new Date(after))?.toISOString()
       return next !== undefined && next < row.next_run_at! ? [{ id: row.id, next, anchor }] : []
-    })
+    },
+    troubles,
+  )
 }
 
 /** Times that haven't come weren't missed. The other rows that lie ahead get the present one, in their order: new ones must not sort below them. */

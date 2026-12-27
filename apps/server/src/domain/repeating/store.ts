@@ -10,10 +10,12 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import { capabilitiesOf, engineOf, isRemovedAgent } from '../../engines/engine-of.ts'
+import { cantBeRead, eachRow, readApart, rowOf, rowsOf, toConsole } from '../../db/row-by-row.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { changeWaiting } from '../work/queue.ts'
 import { callRefusal } from '../work/start-work.ts'
+import { knowsZone } from '../schedule-next.ts'
 import { isOnce, nextTime, tooOften } from './due.ts'
 import { NO_SCHEDULES } from './fire.ts'
 import {
@@ -77,26 +79,55 @@ export function asRepeatingJob(row: RepeatingView): RepeatingJob {
   })
 }
 
+const CANT_READ = 'It can’t be read. Delete it and make it again.'
+const NO_ZONE = 'Its time zone isn’t known. Choose another.'
+
+/** One that can't be read is off and says why. What is taken from its row then are columns that are always there. */
+function shownJob(row: Record<string, unknown>): RepeatingJob {
+  const read = readApart(() => asRepeatingJob(ViewSchema.parse(row)))
+  if (read.ok)
+    return knowsZone(read.value.timezone ?? 'UTC')
+      ? read.value
+      : { ...read.value, enabled: false, nextRunAt: null, pausedReason: NO_ZONE }
+  toConsole.tell(`Repeating job ${String(row['id'])}`, read.error)
+  return RepeatingJobSchema.parse({
+    ...{ id: row['id'], by: 'score', agentId: row['agent_id'], title: row['title'] },
+    ...{ schedule: row['schedule'], timezone: row['timezone'], description: row['prompt'] },
+    ...{ descriptionComplete: false, enabled: false, pausedReason: CANT_READ, nextRunAt: null },
+    ...{ lastRunAt: null, lastFire: null, model: null, provider: null, spendCapUsd: null },
+    deliverTo: null,
+  })
+}
+
 /** An agent's jobs, or without an id everyone's. */
 export const jobsOf = (sqlite: DatabaseSync, agentId?: string): RepeatingJob[] =>
-  sqlite
-    .prepare(`${VIEW} AND r.agent_id = coalesce(?, r.agent_id) ORDER BY r.created_at, r.id`)
-    .all(agentId ?? null)
-    .map((row) => asRepeatingJob(ViewSchema.parse(row)))
+  eachRow(
+    rowsOf(
+      sqlite.prepare(
+        `${VIEW} AND r.agent_id = coalesce(?, r.agent_id) ORDER BY r.created_at, r.id`,
+      ),
+      agentId ?? null,
+    ),
+    ({ id }) => `What is shown of repeating job ${String(id)}`,
+    (row) => [shownJob(row)],
+    toConsole,
+  )
 
 export function getJob(sqlite: DatabaseSync, id: string): RepeatingJob | null {
-  const row = sqlite.prepare(`${VIEW} AND r.id = ?`).get(id)
-  return row === undefined ? null : asRepeatingJob(ViewSchema.parse(row))
+  const row = rowOf(sqlite.prepare(`${VIEW} AND r.id = ?`), id)
+  return row === undefined ? null : shownJob(row)
 }
 
 const bad = (message: string) => new HttpError(400, 'bad_request', message)
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 
-function needRow(sqlite: DatabaseSync, id: string): RepeatingRow {
-  const row = readRow(sqlite, id)
-  if (!row || row.removed_at !== null)
-    throw new HttpError(404, 'not_found', 'Couldn’t find that repeating job.')
-  return row
+const gone = () => new HttpError(404, 'not_found', 'Couldn’t find that repeating job.')
+
+export function needRow(sqlite: DatabaseSync, id: string): RepeatingRow {
+  const read = readApart(() => readRow(sqlite, id))
+  if (!read.ok) throw cantBeRead(read.error) ? conflict(CANT_READ) : read.error
+  if (!read.value || read.value.removed_at !== null) throw gone()
+  return read.value
 }
 
 function checkAgent(sqlite: DatabaseSync, agentId: string): void {
@@ -140,11 +171,7 @@ function firstTime(
   now: string,
   last: string | null = null,
 ): string {
-  try {
-    new Intl.DateTimeFormat('en-US', { timeZone: job.timezone })
-  } catch {
-    throw bad('Score doesn’t know that time zone.')
-  }
+  if (!knowsZone(job.timezone)) throw bad('Score doesn’t know that time zone.')
   const after = new Date(last !== null && last > now ? last : now)
   const next = nextTime({ ...job, anchor_at: now }, after)
   if (!next)
@@ -259,14 +286,15 @@ export function patchRepeating(
   return getJob(sqlite, id)!
 }
 
-/** What it started goes on, and its times stay on record. */
+/** What it started goes on, and its times stay on record. One that can't be read goes too. */
 export function removeRepeating(sqlite: DatabaseSync, id: string, now: string): void {
-  needRow(sqlite, id)
-  sqlite
+  const { changes } = sqlite
     .prepare(
-      'UPDATE score_repeating SET enabled = 0, next_run_at = NULL, removed_at = ?1, updated_at = ?1 WHERE id = ?2',
+      `UPDATE score_repeating SET enabled = 0, next_run_at = NULL, removed_at = ?1, updated_at = ?1
+       WHERE id = ?2 AND removed_at IS NULL`,
     )
     .run(now, id)
+  if (changes === 0) throw gone()
 }
 
 /** `paused_reason` of a job that went with what it was for. */

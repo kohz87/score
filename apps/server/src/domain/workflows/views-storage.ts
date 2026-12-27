@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import { WORKFLOW_LIMITS, type StorageInventory } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import type { OrchRow } from '../orchestration/store.ts'
@@ -117,7 +118,7 @@ export function storageInventory(sqlite: DatabaseSync, o: OrchRow): StorageInven
       { kind: 'control_history', rows: history.n, bytes: history.b },
     ],
     compactedControlRecords: compacted
-      ? ((JSON.parse(compacted.detail) as { count?: number }).count ?? 0)
+      ? ((storedAs(AnyObject, compacted.detail) as { count?: number }).count ?? 0)
       : 0,
   }
 }

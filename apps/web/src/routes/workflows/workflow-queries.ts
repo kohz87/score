@@ -235,8 +235,9 @@ export type WorkflowRunData = {
 export const workflowRunKey = (id: string) => ['workflow-runs', 'run', id] as const
 
 export function useWorkflowRun(id: string | undefined) {
-  return useLiveRun<WorkflowRunData>({
+  return useLiveRun<WorkflowRunData, WorkflowRunSummary>({
     id,
+    summary: WorkflowRunSummarySchema,
     type: 'workflow.run.upserted',
     key: workflowRunKey(id ?? ''),
     load: async (runId, signal) => {

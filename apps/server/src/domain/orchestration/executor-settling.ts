@@ -1,9 +1,9 @@
 import { closeRunJobs } from '../exchanges/job-life.ts'
-import { touch, type Ctx } from './ctx.ts'
+import { runApart, touch, type Ctx } from './ctx.ts'
 import { stopRun } from './decisions.ts'
 import { bumpAdmission, cascadeBlocked } from './ops.ts'
 import { finalizeGraph, planWorkflow } from '../workflows/planner.ts'
-import { nodesOf, requireWfRun } from '../workflows/store.ts'
+import { nodesOf } from '../workflows/store.ts'
 import { settleHelpers } from './helpers.ts'
 import { checkPending } from './checks.ts'
 import {
@@ -13,12 +13,12 @@ import {
   gatesOf,
   inquiriesOf,
   isTerminalStatus,
-  listOrchs,
   readOrch,
   stepsOf,
   type OrchRow,
 } from './store.ts'
 
+import { liveRunIds, mayStillWork } from './unreadable-runs.ts'
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
 export const settlingMethods = {
@@ -43,20 +43,8 @@ export const settlingMethods = {
     const live = attempts.some(
       (a) => !a.suspended && ['created', 'send_started', 'running'].includes(a.state),
     )
-    const end = (status: OrchRow['status'], reason: string | null): boolean => {
-      sqlite
-        .prepare(
-          'UPDATE orchestrations SET status = ?, pause_reason = NULL, ended_at = ?, end_reason = ? WHERE id = ?',
-        )
-        .run(status, now, reason, orchId)
-      addHistory(sqlite, orchId, 'ended', { status, reason }, now)
-      // 3.28.0: the run was its chat job; the job closes with it, so the chat can start its next one.
-      ctx.events.push(...closeRunJobs(sqlite, orchId, now))
-      // Capacity and reservations of this run are released: waiting work elsewhere may be admissible now.
-      bumpAdmission(sqlite)
-      if (o!.planner === 'workflow') finalizeGraph(ctx, orchId, status)
-      return true
-    }
+    const end = (status: OrchRow['status'], reason: string | null) =>
+      this.endRun(ctx, orchId, status, reason)
     // The deadline is a fence-and-drain: admission stops, queued work is retired, owed Stops go to every admitted attempt.
     if (
       (o.status === 'running' || o.status === 'paused') &&
@@ -66,16 +54,7 @@ export const settlingMethods = {
       stopRun(ctx, orchId, 'deadline')
       return true
     }
-    if (o.status === 'stopping') {
-      const unresolved = attempts.some((a) => a.state === 'unknown' && a.abandoned_at === null)
-      if (live || unresolved) return false
-      // An unrouted failure is a fence-and-drain too, but its run ends `failed`, not `stopped`.
-      const failedGraph =
-        o.planner === 'workflow' && requireWfRun(sqlite, orchId).graph_outcome === 'failed'
-      return failedGraph
-        ? end('failed', o.end_reason ?? 'the graph failed')
-        : end('stopped', o.end_reason ?? 'stopped by the person')
-    }
+    if (o.status === 'stopping') return this.endStopped(ctx, orchId)
     if (o.status === 'finishing') {
       if (live) return false
       if (attempts.some((a) => ['unknown', 'abandoned'].includes(a.state)))
@@ -109,9 +88,50 @@ export const settlingMethods = {
     return false
   },
 
+  /** The end of a stopping run, once nothing of it may still be running. Reads single columns only: every run can end. */
+  endStopped(this: OrchestratorRuntime, ctx: Ctx, orchId: string): boolean {
+    const { sqlite } = ctx
+    if (mayStillWork(sqlite, orchId)) return false
+    const said = sqlite
+      .prepare(
+        `SELECT o.end_reason AS reason, w.graph_outcome AS graph FROM orchestrations o
+         LEFT JOIN wf_runs w ON w.orchestration_id = o.id WHERE o.id = ?`,
+      )
+      .get(orchId) as { reason: string | null; graph: string | null }
+    // An unrouted failure is a fence-and-drain too, but its run ends `failed`, not `stopped`.
+    return said.graph === 'failed'
+      ? this.endRun(ctx, orchId, 'failed', said.reason ?? 'the graph failed')
+      : this.endRun(ctx, orchId, 'stopped', said.reason ?? 'stopped by the person')
+  },
+
+  endRun(
+    this: OrchestratorRuntime,
+    ctx: Ctx,
+    orchId: string,
+    status: OrchRow['status'],
+    reason: string | null,
+  ): true {
+    const { sqlite, now } = ctx
+    sqlite
+      .prepare(
+        'UPDATE orchestrations SET status = ?, pause_reason = NULL, ended_at = ?, end_reason = ? WHERE id = ?',
+      )
+      .run(status, now, reason, orchId)
+    addHistory(sqlite, orchId, 'ended', { status, reason }, now)
+    // 3.28.0: the run was its chat job; the job closes with it, so the chat can start its next one. A job that can't be
+    // read keeps no run from ending.
+    const closed = runApart(ctx, () => ctx.events.push(...closeRunJobs(sqlite, orchId, now)))
+    if (!closed.ok) this.troubles.tell(`The chat job of run ${orchId}`, closed.error)
+    // Capacity and reservations of this run are released: waiting work elsewhere may be admissible now.
+    bumpAdmission(sqlite)
+    finalizeGraph(ctx, orchId, status)
+    touch(ctx, orchId)
+    return true
+  },
+
   /** The periodic pass: touches every live run so deadlines and quiescence are noticed without any event. */
   sweep(this: OrchestratorRuntime, ctx: Ctx): void {
-    for (const o of listOrchs(ctx.sqlite)) if (!isTerminalStatus(o.status)) touch(ctx, o.id)
+    for (const id of liveRunIds(ctx.sqlite)) touch(ctx, id)
   },
 
   // ---------------------------------------------------------------------------------------------------- admission

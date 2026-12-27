@@ -303,6 +303,8 @@ export function needsYouText(item: NeedsYou): string {
           : 'The budget is used up'
     case 'paused':
       return pauseReasonText(item.reason)
+    case 'stuck':
+      return 'Score ran into an error of its own'
     case 'unknown':
       return 'Some work isn’t confirmed as ended'
     case 'cancel_fence':
@@ -338,6 +340,10 @@ export function pauseReasonText(reason: string | null): string {
       return 'Paused: the lead keeps failing'
     case 'agent_unavailable':
       return 'Paused: an agent isn’t available'
+    case 'subagent_total':
+      return 'Paused: the total of subagents is reached'
+    case 'unreadable':
+      return 'Paused: Score can’t read this run'
     case 'abandonment':
       return 'Paused after you stopped waiting for some work'
     default:
@@ -355,6 +361,16 @@ export const statusLabel: Record<OrchestrationDetail['status'], string> = {
   stopped: 'Stopped',
   failed: 'Failed',
 }
+
+/** Where a run stands, for its line in a list: also when Score can't read it, or can't get on with it. */
+export const runStatusText = (
+  run: Pick<OrchestrationDetail, 'status' | 'pauseReason' | 'stuckSince'>,
+): string =>
+  run.pauseReason === 'unreadable'
+    ? 'Can’t be read'
+    : run.stuckSince
+      ? 'Stuck on an error, tried again'
+      : statusLabel[run.status]
 
 export const isRunOver = (status: OrchestrationDetail['status']): boolean =>
   ['succeeded', 'finished_with_unresolved', 'stopped', 'failed'].includes(status)

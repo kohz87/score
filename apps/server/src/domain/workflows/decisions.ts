@@ -1,3 +1,4 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import type {
   GateDecision,
@@ -28,7 +29,7 @@ import {
   type OrchRow,
   type StepRow,
 } from '../orchestration/store.ts'
-import { setNode, nodesOf, requireWfRun, type WfNodeRow } from './store.ts'
+import { NodeGatePayload, setNode, nodesOf, requireWfRun, type WfNodeRow } from './store.ts'
 import { remapPlan } from './views.ts'
 
 // Decisions that only workflows have (contract §15): node gates, Retry, Try again and the workflow form of Remap. All
@@ -70,16 +71,14 @@ export function decideNodeGate(ctx: Ctx, orchId: string, gateId: string, body: G
   const node = nodesOf(sqlite, orchId).find((n) => n.node_id === gate.node_id)
   if (!def || def.kind !== 'gate' || !node)
     throw new HttpError(404, 'not_found', 'Couldn’t find that gate.')
-  const payload = JSON.parse(gate.payload) as { nodeRevision: number }
+  const payload = storedAs(NodeGatePayload, gate.payload)
   if (node.revision !== payload.nodeRevision)
     throw new HttpError(409, 'conflict', 'The step changed since the gate opened.', {
       currentRevision: node.revision,
     })
   // The evidence the gate displayed must still stand: same revisions, still resolved.
   const byNode = new Map(nodesOf(sqlite, orchId).map((n) => [n.node_id, n]))
-  for (const shown of (
-    JSON.parse(gate.payload) as { consumed: { nodeId: string; outputRevision: number }[] }
-  ).consumed) {
+  for (const shown of payload.consumed) {
     const producer = byNode.get(shown.nodeId)
     if (
       !producer ||

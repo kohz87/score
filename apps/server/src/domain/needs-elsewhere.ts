@@ -8,11 +8,12 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
+import { readApart, rowsOf } from '../db/row-by-row.ts'
 import { withoutKnownSecrets } from '../redact.ts'
 import { signInView } from './connector-sign-in/view.ts'
 import { listMcpServerRows } from './mcp-servers/store.ts'
 import { readGlobal } from './orchestration/fence-read.ts'
-import { OrchRowSchema, type OrchRow } from './orchestration/store.ts'
+import { OrchRowSchema } from './orchestration/store.ts'
 import { summaryOf } from './orchestration/views.ts'
 import { nameOf } from './plain-names.ts'
 import { reportBackOf } from './triggers/report-back.ts'
@@ -63,47 +64,47 @@ const RUNS = `SELECT * FROM orchestrations o WHERE o.status IN ('running', 'paus
   OR EXISTS (SELECT 1 FROM orc_inquiries i WHERE i.orchestration_id = o.id AND i.status = 'open')
   ORDER BY o.created_at DESC, o.id`
 
-/** Of a run that can't be read: its gates and its pause, as they stand in the database. */
+/** Of a run that can't be read: its gates and what it is paused for or stuck on, as they stand in the database. */
 const rowsOfRun = (sqlite: DatabaseSync, run: string): { id: string; title: string }[] =>
   waitingRows(sqlite, '').flatMap(({ what, origin }) =>
-    (what === 'gate' || what === 'stopped') && origin.startsWith(`${what}:${run}:`)
+    (what === 'gate' || what === 'stopped' || what === 'stuck') &&
+    origin.startsWith(`${what}:${run}:`)
       ? [{ id: origin, title: saidOf(what, '') }]
       : [],
   )
 
 /** The gates and the pauses are called as their notices always were (`what-waits.ts`). */
-function entriesOf(sqlite: DatabaseSync, run: OrchRow): { id: string; title: string }[] {
-  let entries
-  try {
-    entries =
-      run.planner === 'workflow'
-        ? workflowNeedEntries(workflowSummaryOf(sqlite, run))
-        : orchestrationNeedEntries(summaryOf(sqlite, run))
-  } catch {
-    // One run whose steps can't be read must not take everything else that waits out of the bell.
-    return rowsOfRun(sqlite, run.id)
-  }
-  return entries.map(({ key, item }) => {
+function entriesOf(sqlite: DatabaseSync, row: Record<string, unknown>) {
+  const id = row['id'] as string
+  const read = readApart(() => {
+    const run = OrchRowSchema.parse(row)
+    return run.planner === 'workflow'
+      ? workflowNeedEntries(workflowSummaryOf(sqlite, run))
+      : orchestrationNeedEntries(summaryOf(sqlite, run))
+  })
+  // One run that can't be read must not take everything else that waits out of the bell; its gates can't be answered.
+  if (!read.ok || row['pause_reason'] === 'unreadable') return rowsOfRun(sqlite, id)
+  return read.value.map(({ key, item }) => {
     if (item.kind === 'gate') {
       const of = 'gateKind' in item && item.gateKind === 'node' ? 'node' : 'step'
-      return { id: `gate:${run.id}:${of}:${item.gateId}`, title: saidOf('gate', '') }
+      return { id: `gate:${id}:${of}:${item.gateId}`, title: saidOf('gate', '') }
     }
     if (item.kind === 'paused' || item.kind === 'budget')
-      return { id: `stopped:${run.id}:${item.reason}`, title: saidOf('stopped', '') }
+      return { id: `stopped:${id}:${item.reason}`, title: saidOf('stopped', '') }
+    if (item.kind === 'stuck')
+      return { id: `stuck:${id}:${item.since}`, title: saidOf('stuck', '') }
     const title = item.kind === 'inquiry' ? 'A workflow asks you something' : 'A workflow waits for you' // prettier-ignore
-    return { id: `run:${run.id}:${key}`.slice(0, 256), title }
+    return { id: `run:${id}:${key}`.slice(0, 256), title }
   })
 }
 const runs = (sqlite: DatabaseSync): NeedElsewhere[] =>
-  z
-    .array(OrchRowSchema)
-    .parse(sqlite.prepare(RUNS).all())
-    .flatMap((run) =>
-      entriesOf(sqlite, run).map(({ id, title }) => ({
-        ...{ id, from: 'run' as const, of: run.id, roomId: run.room_id },
-        ...{ title, text: said(sqlite, title, run.room_id) },
-      })),
-    )
+  rowsOf(sqlite.prepare(RUNS)).flatMap((run) => {
+    const [of, roomId] = [run['id'] as string, run['room_id'] as string]
+    return entriesOf(sqlite, run).map(({ id, title }) => ({
+      ...{ id, from: 'run' as const, of, roomId },
+      ...{ title, text: said(sqlite, title, roomId) },
+    }))
+  })
 
 const JobRow = z.object({ id: z.string(), room_id: z.string() })
 const REPORTS = `SELECT id, room_id FROM jobs WHERE deleted_at IS NULL AND state != 'closed' AND source IS NOT NULL

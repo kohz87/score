@@ -1,3 +1,4 @@
+import { AnyObject, storedAs } from '../../db/row-by-row.ts'
 import type { WorkflowEvent } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { redact } from '../../redact.ts'
@@ -34,7 +35,7 @@ export function workflowEventsOf(sqlite: DatabaseSync, o: OrchRow): WorkflowEven
   for (const row of rows) {
     const kind = kindOf[row.kind]
     if (!kind) continue
-    const detail = JSON.parse(row.detail) as Record<string, unknown>
+    const detail = storedAs(AnyObject, row.detail)
     const nodeId = typeof detail.nodeId === 'string' ? detail.nodeId : null
     events.push({
       id: `h${row.id}`,

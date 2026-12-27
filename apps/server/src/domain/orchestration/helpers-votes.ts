@@ -1,3 +1,4 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import type { VoteView } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -54,6 +55,8 @@ export function settleHelpers(ctx: Ctx, o: OrchRow): void {
 
 // ---------------------------------------------------------------------------------------------------------- votes
 
+const Options = z.array(z.string())
+const Counts = z.array(z.number())
 const VoteRowSchema = z.object({
   orchestration_id: z.string(),
   id: z.string(),
@@ -116,7 +119,7 @@ function tally(
   answers: StepRow[],
 ): void {
   const { sqlite, now } = ctx
-  const options = JSON.parse(vote.options) as string[]
+  const options = storedAs(Options, vote.options)
   const counts = options.map(() => 0)
   for (const answer of answers) {
     if (answer.status !== 'succeeded' || answer.result === null) continue
@@ -216,10 +219,10 @@ function voteViews(sqlite: DatabaseSync, orchId: string): VoteView[] {
   return votesOf(sqlite, orchId).map((row) => ({
     id: row.id,
     question: row.question,
-    options: JSON.parse(row.options) as string[],
+    options: storedAs(Options, row.options),
     k: row.k,
     status: row.status,
-    counts: JSON.parse(row.counts) as number[],
+    counts: storedAs(Counts, row.counts),
     choice: row.choice,
     share: row.share,
     inquiryId: row.inquiry_id,
@@ -263,8 +266,8 @@ export function helperLines(sqlite: DatabaseSync, o: OrchRow): string[] {
       'Score has a helper audit each of your steps that succeeds; the audit arrives as its own result (role=audit).',
     )
   for (const vote of votesOf(sqlite, o.id).slice(-5)) {
-    const options = JSON.parse(vote.options) as string[]
-    const counts = JSON.parse(vote.counts) as number[]
+    const options = storedAs(Options, vote.options)
+    const counts = storedAs(Counts, vote.counts)
     lines.push(
       vote.status === 'voting'
         ? `- Vote ${vote.id} (${vote.question.slice(0, 120)}): voting.`

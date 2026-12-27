@@ -16,6 +16,7 @@ import {
   tailBytes,
 } from './checks.ts'
 import { addCause, addHistory, readOrch } from './store.ts'
+import { runHead } from './unreadable-runs.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
@@ -28,7 +29,7 @@ export const checkMethods = {
    */
   async serviceChecks(this: OrchestratorRuntime): Promise<boolean> {
     for (const [id, job] of this.checkJobs) {
-      const status = this.db.read((sqlite) => readOrch(sqlite, job.orchId)?.status)
+      const status = this.db.read((sqlite) => runHead(sqlite, job.orchId)?.status)
       if (status === undefined || !['running', 'paused'].includes(status)) {
         job.proc.stop()
         this.checkJobs.delete(id)
@@ -75,7 +76,9 @@ export const checkMethods = {
           .prepare("SELECT 1 FROM orc_checks WHERE orchestration_id = ? AND outcome = 'running'")
           .get(row.orchestration_id)
         if (busy || started.some((s) => s.orchId === row.orchestration_id)) continue
-        const config = checkConfigOf(sqlite, row.orchestration_id)
+        let config: CheckConfig | null = null
+        const read = () => void (config = checkConfigOf(sqlite, row.orchestration_id))
+        if (!this.eachRun(ctx, row.orchestration_id, read)) continue
         if (config === null) {
           sqlite
             .prepare("UPDATE orc_checks SET outcome = 'cancelled', ended_at = ? WHERE id = ?")

@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from '../../motion/motion.ts'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { taskAgentsQuery } from '../../data/task-queries.ts'
 import { useRun, useRunActions } from '../../routes/orchestrations/orchestration-queries.ts'
+import { RunNotShown } from '../../routes/orchestrations/UnreadableRun.tsx'
 import {
   canStopStep,
   quietMinutes,
@@ -377,15 +378,7 @@ export function JobMap({ orchestrationId }: { orchestrationId: string }) {
   const job = useRunJob(detail?.subagentJob)
   const subagentRows = useJobSubagentRows(job?.subagents ? job.id : null)
   const ceiling = useAgentSubagents(detail?.leadAgentId ?? null, subagentRows.length > 0)
-  if (run.isError)
-    return (
-      <p role="alert">
-        Couldn’t load this job.{' '}
-        <button type="button" onClick={() => void run.refetch()}>
-          Try again
-        </button>
-      </p>
-    )
+  if (run.isError) return <RunNotShown run={run} what="job" />
   if (!detail || !run.data) return <p role="status">Loading the job…</p>
   return (
     <JobMapView

@@ -17,12 +17,12 @@ import { hiddenHermesWork, listedJobId } from '../domain/hermes-copy/copy-notes.
 import type { HermesSource } from '../domain/hermes-copy/types.ts'
 import { isScoreTask } from '../domain/ownership.ts'
 import { fireJob } from '../domain/repeating/fire.ts'
-import { readRow } from '../domain/repeating/rows.ts'
 import {
   createRepeating,
   getJob,
   jobsOf,
   moveJob,
+  needRow,
   patchRepeating,
   removeRepeating,
 } from '../domain/repeating/store.ts'
@@ -407,11 +407,11 @@ export function ownWork(deps: OwnWorkDeps): OwnWork {
       if (!isScoreJob(id)) return guarded.patchRoutine(id, req)
       return write((sqlite, now) => {
         const drafts: DomainEventDraft[] = []
-        const before = readRow(sqlite, id)
+        const before = needRow(sqlite, id)
         const job = patchRepeating(sqlite, id, req, now, drafts)
-        const after = readRow(sqlite, id)
+        const after = needRow(sqlite, id)
         // A form sends all of it; only what became another text is the person's.
-        if (typed && before && after)
+        if (typed)
           noteTyped(sqlite, { kind: 'job', id }, asOne(after.title, after.prompt), { ...typed, given: asOne(before.title, before.prompt) }, now) // prettier-ignore
         return { value: job, drafts }
       })

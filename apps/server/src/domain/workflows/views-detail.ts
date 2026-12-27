@@ -1,3 +1,4 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import { isCodingRuntime } from '../../engines/engine-of.ts'
 import {
   type AssignmentGateView,
@@ -27,7 +28,15 @@ import type { ExecutionJournal } from '../orchestration/journal.ts'
 import { SPEND_NOTE, workflowSummaryOf } from './views-summary.ts'
 import { storageInventory } from './views-storage.ts'
 import { waitingFor } from './views-waiting.ts'
-import { consumedOf, nodesOf, requireWfRun, tokensOf, wfGatesOf, wfStepsOf } from './store.ts'
+import {
+  consumedOf,
+  NodeGatePayload,
+  nodesOf,
+  requireWfRun,
+  tokensOf,
+  wfGatesOf,
+  wfStepsOf,
+} from './store.ts'
 
 // ------------------------------------------------------------------------------------------------------- detail
 
@@ -135,7 +144,7 @@ export function workflowDetailOf(
     kind: 'node',
     nodeId: g.node_id,
     status: g.status,
-    payload: JSON.parse(g.payload) as NodeGateView['payload'],
+    payload: storedAs(NodeGatePayload, g.payload) as NodeGateView['payload'],
     payloadHash: g.payload_hash,
     revision: g.revision,
     note: g.note,
@@ -192,7 +201,7 @@ export function workflowDetailOf(
       attemptId: a.id,
     })),
     waiverAt: o.waiver_at,
-    acknowledgedAt: (JSON.parse(o.acknowledgement) as { at: string }).at,
+    acknowledgedAt: o.acknowledgement.at ?? o.created_at,
     endReason: o.end_reason,
     storage: options.skipStorage
       ? {

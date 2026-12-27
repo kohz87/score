@@ -1,9 +1,10 @@
+import { isOfTheRow, readApart } from '../../db/row-by-row.ts'
 import { actsInProcess } from '../../engines/engine-of.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { stepTuning } from '../workflows/step-tuning.ts'
 import { runJobScope } from './subagent-scope.ts'
 import { withCapability } from './capability.ts'
-import { type Ctx } from './ctx.ts'
+import { JournalError, type Ctx } from './ctx.ts'
 import { readWorkerPolicy } from './coding-policy.ts'
 import { holdOf } from './quota-guard.ts'
 import { type OrchestrationOwner } from './owner.ts'
@@ -26,7 +27,9 @@ export const dispatchMethods = {
    */
   async dispatch(this: OrchestratorRuntime, attemptId: string): Promise<boolean> {
     // Nothing is started for it, so it isn't sent: the end of any run looks again.
-    if (this.db.read((sqlite) => this.waitsForPlace(sqlite, attemptId))) return false
+    const waits = readApart(() => this.db.read((sqlite) => this.waitsForPlace(sqlite, attemptId)))
+    if (!waits.ok) await this.sendUnreadable(attemptId, waits.error)
+    if (!waits.ok || waits.value) return false
     let begun:
       | {
           attempt: AttemptRow
@@ -37,13 +40,20 @@ export const dispatchMethods = {
     try {
       begun = await this.mutate((ctx) => this.beginSend(ctx, attemptId))
     } catch (error) {
-      // The journal could not record the send, so nothing was sent: fence rather than act without a record.
+      // The run's own, whatever it is: nothing was sent, and every other run goes on.
+      if (!(error instanceof JournalError) && isOfTheRow(error)) {
+        await this.sendUnreadable(attemptId, error)
+        return false
+      }
+      // The journal, or the machine under it and the database, could not record the send, so nothing was sent: fence rather
+      // than act without a record.
       this.err(error)
       this.fenceNow('journal_unwritable', error instanceof Error ? error.message : String(error))
       return false
     }
     if (!begun) return false
     const { attempt, capability, coding } = begun
+    let runId: string | null = null
     try {
       const result = await this.port.engines.engineFor(attempt.agent_id).startRun({
         agentId: attempt.agent_id,
@@ -60,13 +70,19 @@ export const dispatchMethods = {
             ? { leadCapability: capability }
             : { render: (stored: string) => withCapability(stored, capability) }),
       })
+      runId = result.runId
       await this.mutate((ctx) =>
         this.recordHandle(ctx, attempt.id, coding?.generation ?? null, result.runId),
       )
     } catch (error) {
-      await this.mutate((ctx) =>
-        this.recordSendFailure(ctx, attempt.id, error, coding?.generation ?? null),
-      )
+      try {
+        await this.mutate((ctx) =>
+          this.recordSendFailure(ctx, attempt.id, error, coding?.generation ?? null),
+        )
+      } catch (unread) {
+        if (!isOfTheRow(unread)) throw unread
+        await this.sendUnreadable(attempt.id, unread, { runId })
+      }
     }
     return true
   },

@@ -1059,6 +1059,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/orchestrations/run-budget.tsx` — budget, coding-step and quota facts.
 - `apps/web/src/routes/orchestrations/run-controls.tsx` — pause, resume and stop controls.
 - `apps/web/src/routes/orchestrations/run-finish.tsx` — finish outcome, unconfirmed attempts and cancel fence.
+- `apps/web/src/routes/orchestrations/UnreadableRun.tsx` — a run that can't be read: its card (Try again, Stop, Stop waiting for this) and what stands where it would be shown.
 - `apps/web/src/routes/orchestrations/run-panel-format.ts` — clock formatting shared by run panel facts.
 - `apps/web/src/routes/orchestrations/run-plan.tsx` — recorded run plan.
 - `apps/web/src/routes/orchestrations/run-status.tsx` — run status, spend and ended-run summary.
@@ -1664,6 +1665,7 @@ likely to be the entry point for a change.
 - `apps/server/test/themes/store-swap-helpers.ts` — shared temporary store, database hooks and fault-injection helpers for the store swap tests.
 - `apps/server/src/config.ts` — environment configuration.
 - `apps/server/src/domain/approval-notifier.ts` — wakes the bridge's long-polls when a decision is ready.
+- `apps/server/src/db/row-by-row.ts` — one row that can't be read stops no other: what is about the row, what about the machine, told once.
 - `apps/server/src/db/index.ts` — database open and migration surface.
 - `apps/server/test/themes/routes-helpers.ts` — shared Fastify app setup and request helpers for the theme route tests.
 - `apps/server/src/themes/store.ts` — public theme store facade for built-in, imported and custom packages.
@@ -1795,6 +1797,9 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/orchestration/executor-settling.ts` — per-run settling and pause helpers.
 - `apps/server/src/domain/orchestration/executor-signals.ts` — agent readiness, admission changes and MCP tools.
 - `apps/server/src/domain/orchestration/executor-stops.ts` — owed Stop delivery.
+- `apps/server/src/domain/orchestration/executor-unreadable.ts` — each run by itself: one that can't be read is paused, shown plainly, tried again or stopped.
+- `apps/server/src/domain/orchestration/unreadable-runs.ts` — reads and changes a run by single columns, for one that can't be read.
+- `apps/server/src/domain/orchestration/unreadable-views.ts` — the summary of such a run, from single columns.
 - `apps/server/src/domain/orchestration/executor-types.ts` — public executor options/types and quota constant.
 - `apps/server/src/domain/orchestration/executor-workflow-create.ts` — workflow run creation.
 - `apps/server/src/domain/orchestration/executor-workflow-decisions.ts` — human decisions on workflow runs.

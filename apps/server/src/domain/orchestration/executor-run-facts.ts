@@ -31,6 +31,10 @@ const isCut = (run: RunFacts): boolean =>
   runsInProcess(run.runtime) &&
   run.stopping === 0
 
+/** It says that it ended, in whatever way. */
+export const isOver = (run: RunFacts): boolean =>
+  ['completed', 'failed', 'cancelled', 'interrupted'].includes(run.status)
+
 /** Only a runtime's own, confirmed terminal word is evidence; text rebuilt from history, or a run whose process group was never proven gone, is not (fix-h item 1, fix-w). */
 export const isEvidence = (run: RunFacts): boolean =>
   (run.status === 'completed' || run.status === 'failed' || isCut(run)) &&
@@ -52,7 +56,10 @@ export const isCodingStep = (attempt: Pick<AttemptRow, 'kind' | 'runtime'>): boo
   attempt.kind === 'step' && isCodingRuntime(attempt.runtime)
 
 /** The launch of the attempt's current generation has end proof in the database projection (a cheap read). */
-export function codingProofIn(sqlite: DatabaseSync, attempt: AttemptRow): boolean {
+export function codingProofIn(
+  sqlite: DatabaseSync,
+  attempt: Pick<AttemptRow, 'id' | 'dispatch_generation'>,
+): boolean {
   const row = sqlite
     .prepare(
       `SELECT 1 FROM coding_launches l JOIN orc_generations g ON g.launch_id = l.launch_id

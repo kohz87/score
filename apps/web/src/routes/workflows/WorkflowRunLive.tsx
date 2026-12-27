@@ -5,6 +5,7 @@ import { useStreamQuery } from '../../data/query-client.ts'
 import { LiveDiagram } from '../orchestrations/LiveDiagram.tsx'
 import { LiveLog } from '../orchestrations/LiveLog.tsx'
 import { isRunOver, replayDelayMs, statusLabel } from '../orchestrations/orch-model.ts'
+import { RunNotShown } from '../orchestrations/UnreadableRun.tsx'
 import { ReplayBar } from '../orchestrations/ReplayBar.tsx'
 import { BudgetBlock, EndSummary, RunControls, RunSpend } from '../orchestrations/RunPanel.tsx'
 import { LiveCount } from '../../live/LiveCount.tsx'
@@ -103,15 +104,7 @@ export function WorkflowRunLive({
     [detail],
   )
 
-  if (run.isError)
-    return (
-      <p role="alert" className="orch-error">
-        Couldn’t load this run.{' '}
-        <button type="button" onClick={() => void run.refetch()}>
-          Try again
-        </button>
-      </p>
-    )
+  if (run.isError) return <RunNotShown run={run} />
   if (!detail || !graph || !replayGraph) return <p role="status">Loading the run…</p>
 
   const visuals = replaying ? replay.nodes : liveWorkflowVisuals(detail)

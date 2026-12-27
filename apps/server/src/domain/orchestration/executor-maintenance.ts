@@ -1,12 +1,7 @@
+import { readApart } from '../../db/row-by-row.ts'
+import type { JournalEntry } from './journal-entry.ts'
 import { pruneOrchestrationRows } from './prune.ts'
-import {
-  attemptsOf,
-  isTerminalStatus,
-  listOrchs,
-  readAttempt,
-  readOrch,
-  type AttemptRow,
-} from './store.ts'
+import { attemptsOf, isTerminalStatus, readAttempt, readOrch, type AttemptRow } from './store.ts'
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 
@@ -35,7 +30,7 @@ export const maintenanceMethods = {
         if (entry.kind === 'renewal')
           newest.set(`r:${entry.orchestrationId}:${entry.nodeId}`, entry.n)
       }
-    const compacted = journal.compact((entry) => {
+    const reconciled = (entry: JournalEntry): boolean => {
       if (
         entry.kind === 'send_refused' ||
         entry.kind === 'send_closed' ||
@@ -88,19 +83,27 @@ export const maintenanceMethods = {
         return attemptsOf(sqlite, o.id).every(done)
       }
       return false
+    }
+    // An entry about something that can't be read is kept: nobody can say that it is done with.
+    const compacted = journal.compact((entry) => {
+      const done = readApart(() => reconciled(entry))
+      return done.ok && done.value
     })
     const cutoff = new Date(this.nowMs() - RETENTION_MS).toISOString()
     let pruned = 0
     // Each run is pruned in its own transaction: one that cannot be pruned never holds the others (or the quota) back.
-    for (const candidate of this.db.read((sqlite) => listOrchs(sqlite))) {
-      if (
-        !isTerminalStatus(candidate.status) ||
-        (candidate.ended_at ?? candidate.updated_at) >= cutoff
-      )
-        continue
+    const old = this.db.read((sqlite) =>
+      sqlite
+        .prepare(
+          `SELECT id FROM orchestrations WHERE status IN ('succeeded', 'finished_with_unresolved', 'stopped', 'failed')
+             AND COALESCE(ended_at, updated_at) < ? ORDER BY created_at DESC, id`,
+        )
+        .all(cutoff),
+    )
+    for (const candidate of old) {
       try {
         const done = this.db.tx((tx) => {
-          const o = readOrch(tx, candidate.id)
+          const o = readOrch(tx, candidate['id'] as string)
           if (!o) return false
           if (attemptsOf(tx, o.id).some((x) => x.state !== 'terminated' && x.state !== 'refused'))
             return false

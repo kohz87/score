@@ -15,6 +15,7 @@ import {
   RunStatus,
   StepCard,
 } from './RunPanel.tsx'
+import { RunNotShown } from './UnreadableRun.tsx'
 import './orchestrations.css'
 
 /**
@@ -31,6 +32,7 @@ export function RoomRunPanel({
   const run = useRun(summary.id)
   const actions = useRunActions(summary.id)
   const detail = run.data?.snapshot.orchestration
+  const shown = detail ?? run.unreadable
   const needs = summary.needsYou.length
   // The person's own choice wins; until then it is open exactly while something needs them.
   const [chosen, setChosen] = useState<boolean | null>(null)
@@ -54,18 +56,11 @@ export function RoomRunPanel({
             Needs you ({needs})
           </span>
         )}
-        {detail && <RunControls run={detail} actions={actions} />}
+        {shown && <RunControls run={shown} actions={actions} />}
       </div>
       {open && (
         <>
-          {run.isError && (
-            <p role="alert" className="orch-error">
-              Couldn’t load this run.{' '}
-              <button type="button" onClick={() => void run.refetch()}>
-                Try again
-              </button>
-            </p>
-          )}
+          {run.isError && <RunNotShown run={run} />}
           {!detail && !run.isError && <p role="status">Loading the run…</p>}
           {detail && (
             <div className="orch-room-body">

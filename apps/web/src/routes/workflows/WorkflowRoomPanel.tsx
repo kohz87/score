@@ -9,6 +9,7 @@ import { BudgetBlock, RunControls, StateMark } from '../orchestrations/RunPanel.
 import { WorkflowNeeds } from './WorkflowDecisions.tsx'
 import { useWorkflowRun, useWorkflowRunActions } from './workflow-queries.ts'
 import { nodeVisual, outcomeLines, showsWaiting, waitingLabel } from './workflow-run-model.ts'
+import { RunNotShown } from '../orchestrations/UnreadableRun.tsx'
 import '../orchestrations/orchestrations.css'
 import './workflows.css'
 
@@ -26,6 +27,7 @@ export function WorkflowRoomPanel({
   const run = useWorkflowRun(summary.id)
   const actions = useWorkflowRunActions(summary.id)
   const detail = run.data?.snapshot.run
+  const shown = detail ?? run.unreadable
   const needs = workflowNeedEntries(summary).length
   const [chosen, setChosen] = useState<boolean | null>(null)
   const open = chosen ?? needs > 0
@@ -50,18 +52,11 @@ export function WorkflowRoomPanel({
             Needs you ({needs})
           </span>
         )}
-        {detail && <RunControls run={detail} actions={actions} />}
+        {shown && <RunControls run={shown} actions={actions} />}
       </div>
       {open && (
         <>
-          {run.isError && (
-            <p role="alert" className="orch-error">
-              Couldn’t load this run.{' '}
-              <button type="button" onClick={() => void run.refetch()}>
-                Try again
-              </button>
-            </p>
-          )}
+          {run.isError && <RunNotShown run={run} />}
           {!detail && !run.isError && <p role="status">Loading the run…</p>}
           {detail && (
             <div className="orch-room-body">

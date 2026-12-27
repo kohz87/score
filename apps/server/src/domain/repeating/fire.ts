@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { RepeatingFire } from '@score/contract'
 import { z } from 'zod'
+import type { Troubles } from '../../db/row-by-row.ts'
 import { capabilitiesOf, isHermesRuntime, isRemovedAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
@@ -183,8 +184,11 @@ export const isUnfinished = (sqlite: DatabaseSync, fire: FireRow): boolean =>
   fire.outcome === 'waiting' ? isQueued(sqlite, fire) : isRunning(sqlite, fire)
 
 /** The runs whose end can be stored now, for `settleFire`. */
-export const endedFires = (sqlite: DatabaseSync): { id: string; dueAt: string }[] =>
-  openFires(sqlite)
+export const endedFires = (
+  sqlite: DatabaseSync,
+  troubles?: Troubles,
+): { id: string; dueAt: string }[] =>
+  openFires(sqlite, undefined, troubles)
     .filter((fire) => !isUnfinished(sqlite, fire))
     .map((fire) => ({ id: fire.repeating_id, dueAt: fire.due_at }))
 

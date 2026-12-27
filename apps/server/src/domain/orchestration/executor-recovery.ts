@@ -5,8 +5,7 @@ import {
   addCause,
   addHistory,
   attemptsOf,
-  isTerminalStatus,
-  listOrchs,
+  requireOrch,
   stepsOf,
   type AttemptRow,
   type OrchRow,
@@ -14,6 +13,7 @@ import {
 
 import type { OrchestratorRuntime } from './executor-runtime.ts'
 import { isCodingStep } from './executor-run-facts.ts'
+import { allRunIds, keepSends, liveRunIds } from './unreadable-runs.ts'
 
 export const recoveryMethods = {
   async recover(this: OrchestratorRuntime): Promise<void> {
@@ -35,53 +35,63 @@ export const recoveryMethods = {
           'Score restarted while it ran',
         )
       }
-      this.repairRecoveredResults(ctx)
-      this.backfillLegacyMappings(ctx)
-      for (const o of listOrchs(sqlite)) {
-        if (isTerminalStatus(o.status)) continue
-        for (const attempt of attemptsOf(sqlite, o.id))
-          if (attempt.state === 'send_started' && isCodingStep(attempt)) {
-            this.recoverCodingSend(ctx, o, attempt)
-          } else if (attempt.state === 'send_started') {
-            // The adapter may have committed the handle Hermes returned before Score recorded it: keep it, so the
-            // run can be observed and a Stop delivered. The attempt is still never resent.
-            const committed =
-              (
-                sqlite
-                  .prepare(
-                    "SELECT result FROM command_intents WHERE idempotency_key = ? AND state = 'accepted' AND result IS NOT NULL",
-                  )
-                  .get(attempt.turn_id) as { result: string } | undefined
-              )?.result ??
-              (
-                sqlite
-                  .prepare('SELECT id FROM runs WHERE score_turn_id = ?')
-                  .get(attempt.turn_id) as { id: string } | undefined
-              )?.id
-            if (committed) {
-              sqlite
-                .prepare(
-                  "UPDATE orc_attempts SET run_id = ?, state = 'running', updated_at = ? WHERE id = ? AND run_id IS NULL",
-                )
-                .run(committed, now, attempt.id)
-              journalSoft(ctx, () =>
-                ctx.journal.append({ kind: 'run_handle', attemptId: attempt.id, runId: committed }),
-              )
-              addHistory(
-                sqlite,
-                o.id,
-                'recovered_handle',
-                { attemptId: attempt.id, runId: committed },
-                now,
-              )
-              continue
-            }
-            this.markUnknown(ctx, o, attempt, 'crash_after_send_started')
-            addHistory(sqlite, o.id, 'recovered_unknown', { attemptId: attempt.id }, now)
-          }
-        touch(ctx, o.id)
-      }
+      // Each step for every run before the next step, and each run by itself: one that can't be read must not keep Score from
+      // starting. What it was sending is kept as sent.
+      for (const id of allRunIds(sqlite))
+        this.eachRun(ctx, id, () => this.repairRecoveredResults(ctx, requireOrch(sqlite, id)))
+      const live = liveRunIds(sqlite)
+      for (const id of live)
+        this.eachRun(ctx, id, () => this.backfillLegacyMappings(ctx, requireOrch(sqlite, id)))
+      for (const id of live)
+        if (!this.eachRun(ctx, id, () => this.recoverSends(ctx, requireOrch(sqlite, id))))
+          keepSends(ctx, { run: id })
+      this.readAllAgain(ctx)
     })
+  },
+
+  /** The sends of one run that were under way when Score stopped. */
+  recoverSends(this: OrchestratorRuntime, ctx: Ctx, o: OrchRow): void {
+    const { sqlite, now } = ctx
+    for (const attempt of attemptsOf(sqlite, o.id))
+      if (attempt.state === 'send_started' && isCodingStep(attempt)) {
+        this.recoverCodingSend(ctx, o, attempt)
+      } else if (attempt.state === 'send_started') {
+        // The adapter may have committed the handle Hermes returned before Score recorded it: keep it, so the
+        // run can be observed and a Stop delivered. The attempt is still never resent.
+        const committed =
+          (
+            sqlite
+              .prepare(
+                "SELECT result FROM command_intents WHERE idempotency_key = ? AND state = 'accepted' AND result IS NOT NULL",
+              )
+              .get(attempt.turn_id) as { result: string } | undefined
+          )?.result ??
+          (
+            sqlite.prepare('SELECT id FROM runs WHERE score_turn_id = ?').get(attempt.turn_id) as
+              { id: string } | undefined
+          )?.id
+        if (committed) {
+          sqlite
+            .prepare(
+              "UPDATE orc_attempts SET run_id = ?, state = 'running', updated_at = ? WHERE id = ? AND run_id IS NULL",
+            )
+            .run(committed, now, attempt.id)
+          journalSoft(ctx, () =>
+            ctx.journal.append({ kind: 'run_handle', attemptId: attempt.id, runId: committed }),
+          )
+          addHistory(
+            sqlite,
+            o.id,
+            'recovered_handle',
+            { attemptId: attempt.id, runId: committed },
+            now,
+          )
+          continue
+        }
+        this.markUnknown(ctx, o, attempt, 'crash_after_send_started')
+        addHistory(sqlite, o.id, 'recovered_unknown', { attemptId: attempt.id }, now)
+      }
+    touch(ctx, o.id)
   },
 
   /**

@@ -1,11 +1,15 @@
+import { storedAs } from '../../db/row-by-row.ts'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 
 // Row schemas for the orchestration tables (migration 0048) and the plain readers the executor and routes share.
 
-const jsonArray = z.string().transform((value) => z.array(z.string()).parse(JSON.parse(value)))
+const jsonArray = z.string().transform((value) => storedAs(z.array(z.string()), value))
 const bool = z.int().transform((value) => value === 1)
+
+/** The parts of a message, as far as a run reads them. */
+export const StoredParts = z.array(z.looseObject({ kind: z.string(), text: z.string().optional() }))
 
 export const OrchRowSchema = z.object({
   id: z.string(),
@@ -56,7 +60,10 @@ export const OrchRowSchema = z.object({
   coding_steps: z.int(),
   quota_floor_percent: z.int().min(0).max(50).nullable(),
   accepted_unknown_cost: jsonArray,
-  acknowledgement: z.string(),
+  /** Given with the request that made the run; a row may lack when. */
+  acknowledgement: z
+    .string()
+    .transform((value) => storedAs(z.object({ at: z.string().optional() }), value)),
   preflight: z.string(),
   reserve_bytes: z.int(),
   stored_bytes: z.int(),
@@ -232,16 +239,6 @@ export function requireOrch(sqlite: DatabaseSync, id: string): OrchRow {
   if (!row) throw new HttpError(404, 'not_found', 'Couldn’t find that orchestration.')
   return row
 }
-/** Every run, whatever plans it (the executor serves both kinds). */
-export const listOrchs = (sqlite: DatabaseSync): OrchRow[] =>
-  z
-    .array(OrchRowSchema)
-    .parse(sqlite.prepare('SELECT * FROM orchestrations ORDER BY created_at DESC, id').all())
-export const listLeadOrchs = (sqlite: DatabaseSync): OrchRow[] =>
-  listOrchs(sqlite).filter((o) => o.planner === 'lead')
-export const listWorkflowOrchs = (sqlite: DatabaseSync): OrchRow[] =>
-  listOrchs(sqlite).filter((o) => o.planner === 'workflow')
-
 /** The lead of a lead-planned run; a workflow run has none, and asking for it is a programming error. */
 export function leadOf(o: OrchRow): { agentId: string; incarnation: string } {
   if (o.lead_agent_id === null || o.lead_incarnation === null)

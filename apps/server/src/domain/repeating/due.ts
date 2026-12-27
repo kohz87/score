@@ -1,3 +1,4 @@
+import { eachRow, type Troubles } from '../../db/row-by-row.ts'
 import { GRACE_MS } from '../recipe-schedules.ts'
 import { nextFire, parseSchedule } from '../schedule-next.ts'
 
@@ -22,26 +23,35 @@ export function nextTime(row: Omit<Timed, 'id' | 'next_run_at'>, after: Date): D
   return once > after ? once : null
 }
 
+/** What the log calls it when they can't be read. */
+export const timesOf = (id: string): string => `The times of repeating job ${id}`
+
 /** How many times a long time off is counted up to, as for recipes. */
 const MOST_MISSED = 100
 
 export function dueJobs(
   rows: readonly Timed[],
   now: string,
+  troubles?: Troubles,
 ): { id: string; dueAt: string; late: boolean; missed: number }[] {
   const until = Date.parse(now)
-  return rows.flatMap((row) => {
-    const dueAt = row.next_run_at
-    if (dueAt === null || Date.parse(dueAt) > until) return []
-    const late = until - Date.parse(dueAt) > GRACE_MS
-    let missed = late ? 1 : 0
-    for (let at = new Date(dueAt); late && missed < MOST_MISSED; missed += 1) {
-      const next = nextTime(row, at)
-      if (!next || next.getTime() > until) break
-      at = next
-    }
-    return [{ id: row.id, dueAt, late, missed }]
-  })
+  return eachRow(
+    rows,
+    ({ id }) => timesOf(id),
+    (row) => {
+      const dueAt = row.next_run_at
+      if (dueAt === null || Date.parse(dueAt) > until) return []
+      const late = until - Date.parse(dueAt) > GRACE_MS
+      let missed = late ? 1 : 0
+      for (let at = new Date(dueAt); late && missed < MOST_MISSED; missed += 1) {
+        const next = nextTime(row, at)
+        if (!next || next.getTime() > until) break
+        at = next
+      }
+      return [{ id: row.id, dueAt, late, missed }]
+    },
+    troubles,
+  )
 }
 
 const LEAST_MINUTES = 5

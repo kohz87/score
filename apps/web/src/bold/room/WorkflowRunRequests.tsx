@@ -9,6 +9,7 @@ import {
   UnknownCard,
   type GateRun,
 } from '../../routes/orchestrations/RunDecisions.tsx'
+import { StuckCard, UnreadableCard } from '../../routes/orchestrations/UnreadableRun.tsx'
 import type { PreflightWorker } from '../../routes/orchestrations/CodingCards.tsx'
 import {
   NodeGateCard,
@@ -37,7 +38,8 @@ export function WorkflowRunRequests({ job, agents }: { job: Job; agents: AgentSu
   const data = useWorkflowRun(runId)
   const actions = useWorkflowRunActions(runId)
   const detail = data.data?.snapshot.run
-  const entries = detail ? workflowNeedEntries(detail) : []
+  const run = detail ?? data.unreadable
+  const entries = run ? workflowNeedEntries(run) : []
   const gateRun = useMemo(
     () =>
       detail
@@ -58,7 +60,7 @@ export function WorkflowRunRequests({ job, agents }: { job: Job; agents: AgentSu
       ),
     [workflowId, version],
   )
-  if (!detail || !gateRun || entries.length === 0) return null
+  if (!run || entries.length === 0) return null
   return (
     <>
       {entries.map((entry) => (
@@ -66,11 +68,15 @@ export function WorkflowRunRequests({ job, agents }: { job: Job; agents: AgentSu
           key={entry.key}
           jobId={job.id}
           pinKey={`workflow:${runId}:${entry.key}`}
-          since={detail.updatedAt}
+          since={run.updatedAt}
           notice={pinNotice(entry.item)}
           label={pinLabel(entry.item)}
         >
-          {workflowCard(detail, entry, gateRun, agents, actions, preflightWorker)}
+          {detail && gateRun ? (
+            workflowCard(detail, entry, gateRun, agents, actions, preflightWorker)
+          ) : (
+            <UnreadableCard run={run} item={entry.item} actions={actions} />
+          )}
         </RunPin>
       ))}
     </>
@@ -140,6 +146,8 @@ function workflowCard(
       return <CodingHeldBackCard run={run} nodeId={item.nodeId} actions={actions} />
     case 'node_inputs_withdrawn':
       return <InputsWithdrawnCard run={run} nodeId={item.nodeId} actions={actions} />
+    case 'stuck':
+      return <StuckCard run={run} actions={actions} />
     case 'paused':
       return (
         <Arrival

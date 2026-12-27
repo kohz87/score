@@ -572,6 +572,8 @@ export const WorkflowNeedsYouSchema = z.discriminatedUnion('kind', [
   }),
   z.object({ kind: z.literal('budget'), reason: PauseReasonSchema }),
   z.object({ kind: z.literal('paused'), reason: PauseReasonSchema }),
+  /** An error of Score's own keeps the run from going on, for ten minutes and more. It is tried again at every pass. */
+  z.object({ kind: z.literal('stuck'), since: z.iso.datetime() }),
   z.object({ kind: z.literal('unknown'), attemptId: z.string(), nodeId: NodeIdSchema.nullable() }),
   z.object({ kind: z.literal('cancel_fence'), stepId: z.string(), attemptId: z.string() }),
   z.object({ kind: z.literal('fence'), reason: z.string() }),
@@ -720,6 +722,8 @@ export const WorkflowRunSummarySchema = z.object({
     'failed',
   ]),
   pauseReason: PauseReasonSchema.nullable(),
+  /** Since when an error of Score's own keeps the run from going on; only once that has lasted ten minutes. */
+  stuckSince: z.iso.datetime().optional(),
   /** What the graph did, separately from `status`; `null` until the graph is terminal. */
   graphOutcome: GraphOutcomeSchema.nullable(),
   /** One line combining both ("Workflow reached its end — 1 step run not confirmed as ended"). */

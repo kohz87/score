@@ -84,17 +84,26 @@ export type RunData = {
 }
 export const runKey = (id: string) => ['orchestrations', 'run', id] as const
 
+/** `unreadable`: all that Score can say of a run that it can't read (409 `run_unreadable`), and then there is no `data`. */
+export interface LiveRun<T, S> {
+  data: T | undefined
+  unreadable?: S | undefined
+  isError: boolean
+  refetch: () => unknown
+}
+
 /**
  * One run's data kept live: `load` reads the snapshot and the event history together; the stream's upsert for this
  * run only says "read it again" (the summary has no detail), and a snapshot older than an upsert already seen is read
  * again. Shared by orchestration runs and workflow runs (7.1b), which differ only in the event type, key and loader.
  */
-export function useLiveRun<T extends { snapshot: { asOfSeq: number } }>(options: {
+export function useLiveRun<T extends { snapshot: { asOfSeq: number } }, S>(options: {
   id: string | undefined
   type: 'orchestration.upserted' | 'workflow.run.upserted'
   key: readonly unknown[]
   load: (id: string, signal: AbortSignal) => Promise<T>
-}) {
+  summary: { safeParse: (value: unknown) => { data?: S | undefined } }
+}): LiveRun<T, S> {
   const { id, type, key, load } = options
   const stream = useStream()
   const queryClient = useQueryClient()
@@ -146,13 +155,18 @@ export function useLiveRun<T extends { snapshot: { asOfSeq: number } }>(options:
     }
     return undefined
   }, [behind, query.isFetching, query.dataUpdatedAt, refetch])
-  return query
+  const { error } = query
+  if (!(error instanceof ApiError) || error.code !== 'run_unreadable') return query
+  const { run } = error.details as { run?: unknown }
+  const unreadable = options.summary.safeParse(run).data
+  return { data: undefined, unreadable, isError: true, refetch }
 }
 
 /** One orchestration: its snapshot and its event history. */
 export function useRun(id: string | undefined) {
-  return useLiveRun<RunData>({
+  return useLiveRun<RunData, OrchestrationSummary>({
     id,
+    summary: OrchestrationSummarySchema,
     type: 'orchestration.upserted',
     key: runKey(id ?? ''),
     load: async (runId, signal) => {

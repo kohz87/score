@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { redact } from '../redact.ts'
 import { chatName, nameOf } from './plain-names.ts'
 import { NEEDS_PARTS } from './score-tasks/needs.ts'
+import { CAN_BE_STUCK, STUCK_WORD } from './orchestration/unreadable-runs.ts'
 
 // What waits for the person, and what is done: one list for the brief of the morning and for Telegram (RT.U5-2, 4 and 5). A
 // line names the kind and the chat and nothing of what is asked.
@@ -17,7 +18,7 @@ const RowSchema = z.object({
   /** It waits, and nothing is sent about it. */
   quiet: z.number(),
   what: z.enum([
-    ...(['approval', 'question', 'pause', 'code', 'gate', 'stopped'] as const),
+    ...(['approval', 'question', 'pause', 'code', 'gate', 'stopped', 'stuck'] as const),
     ...(['start', 'blocked', 'review', 'done'] as const),
   ]),
   title: z.string().nullable(),
@@ -65,10 +66,14 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
   FROM orchestrations o JOIN (SELECT orchestration_id, 'step:' || id AS id, created_at FROM orc_gates WHERE status = 'open'
     UNION ALL SELECT orchestration_id, 'node:' || id, created_at FROM wf_gates WHERE status = 'open') g
     ON g.orchestration_id = o.id
-  WHERE o.status IN ('running', 'paused', 'stopping', 'finishing') AND g.created_at >= ?1
+  -- Of a run that can't be read no gate can be answered: it waits once, as the paused run below.
+  WHERE o.status IN ('running', 'paused', 'stopping', 'finishing') AND o.pause_reason IS NOT 'unreadable' AND g.created_at >= ?1
   UNION ALL
   SELECT o.id, 'stopped:' || o.id || ':' || o.pause_reason, NULL, 'stopped', ${RUN}, o.room_id, NULL, 0, 0
   FROM orchestrations o WHERE o.status = 'paused' AND o.pause_reason != 'person' AND o.updated_at >= ?1
+  UNION ALL
+  SELECT o.id, 'stuck:' || o.id || ':' || h.at, NULL, 'stuck', ${RUN}, o.room_id, NULL, 0, 0
+  FROM orchestrations o JOIN orc_history h ON h.id = ${STUCK_WORD} WHERE ${CAN_BE_STUCK} AND h.kind = 'stuck' AND o.updated_at >= ?1
   UNION ALL
   SELECT id, 'done:' || id || ':' || coalesce(completed_at, revision), assignee, 'done', title, room_id, NULL, 0, 0
   FROM score_tasks WHERE updated_at >= ?1 AND status = 'done'
@@ -90,6 +95,7 @@ const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   code: () => 'Code waits for your approval',
   gate: () => 'A workflow waits for your approval',
   stopped: () => 'A workflow is paused and waits for you',
+  stuck: () => 'A workflow is stuck on an error and waits for you',
   start: (who) => `A task for ${who} waits for your Start`,
   review: (who) => `${who} has a result for you to look at`,
   blocked: (who) => `A task of ${who} waits for you`,

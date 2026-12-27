@@ -341,7 +341,7 @@ test('rendered lead input is bounded: results newest first, older ones omitted w
     coding_steps: 10,
     quota_floor_percent: null,
     accepted_unknown_cost: [],
-    acknowledgement: '{}',
+    acknowledgement: {},
     preflight: '{}',
     reserve_bytes: 0,
     stored_bytes: 0,

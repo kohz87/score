@@ -20,6 +20,7 @@ import { nameOf } from '../domain/boards/names.ts'
 import { lifecycleOf } from '../domain/agent-lifecycle.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
 import { isLeftInHermes, isRemovedAgent } from '../engines/engine-of.ts'
+import { readApart, rowsOf, toConsole } from '../db/row-by-row.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { freeName } from './names.ts'
@@ -50,11 +51,19 @@ const APP = `SELECT a.id, a.name, r.id AS roomId, r.name AS title, a.from_file A
         AND json_extract(a.refresh, '$.recipeSchedule') NOT IN (SELECT workflow_id FROM recipe_schedules)) AS lost
   FROM apps a LEFT JOIN rooms r ON r.id = a.room_id`
 
+/** Where it came from or when it is renewed can't be read: it works without, and both can be chosen again. */
+function rowOf(row: Record<string, unknown>): AppRow {
+  const read = readApart(() => AppRow.parse(row))
+  if (read.ok) return read.value
+  toConsole.tell(`App ${String(row['id'])}`, read.error)
+  return AppRow.parse({ ...row, file: null, chosen: '"never"', lost: null })
+}
+
 /** One that was deleted isn't there any more. */
 function appRow(sqlite: DatabaseSync, id: string): AppRow {
-  const row = sqlite.prepare(`${APP} WHERE a.id = ? AND a.deleted_at IS NULL`).get(id)
+  const [row] = rowsOf(sqlite.prepare(`${APP} WHERE a.id = ? AND a.deleted_at IS NULL`), id)
   if (row === undefined) throw new HttpError(404, 'not_found', 'Couldn’t find that app.')
-  return AppRow.parse(row)
+  return rowOf(row)
 }
 
 /** The agent to ask for a change; null for one that has left, for nobody can ask it. */
@@ -84,12 +93,12 @@ function summaryFrom(sqlite: DatabaseSync, named: ReturnType<typeof nameOf>) {
   }
 }
 
-export const listApps = (sqlite: DatabaseSync): AppSummary[] =>
-  sqlite
-    .prepare(`${APP} WHERE a.deleted_at IS NULL ORDER BY a.updated_at DESC, a.id`)
-    .all()
-    .map((row) => AppRow.parse(row))
-    .map(summaryFrom(sqlite, nameOf(sqlite)))
+export function listApps(sqlite: DatabaseSync): AppSummary[] {
+  const shown = summaryFrom(sqlite, nameOf(sqlite))
+  return rowsOf(
+    sqlite.prepare(`${APP} WHERE a.deleted_at IS NULL ORDER BY a.updated_at DESC, a.id`),
+  ).map((row) => shown(rowOf(row)))
+}
 
 export const summaryOf = (sqlite: DatabaseSync, id: string): AppSummary =>
   summaryFrom(sqlite, nameOf(sqlite))(appRow(sqlite, id))

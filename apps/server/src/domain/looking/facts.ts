@@ -42,6 +42,7 @@ const textOf = (sqlite: DatabaseSync, row: WaitingRow): string => {
   if (isTask(row.what)) return taskLine(sqlite, row.id, row.agent_id)
   if (row.what === 'gate') return redact(`“${row.title}” waits for your approval.`)
   if (row.what === 'stopped') return redact(`“${row.title}” is paused and waits for you.`)
+  if (row.what === 'stuck') return redact(`“${row.title}” is stuck on an error and waits for you.`)
   return lineOf(sqlite, row)
 }
 
