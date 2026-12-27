@@ -7,7 +7,9 @@ import java.net.HttpURLConnection
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.Volatile
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.EventListener
@@ -105,11 +107,12 @@ class Line(private val address: Address, private val tls: PinnedTls, times: Time
         val (attempt, trace) = once(ask, read)
         // A connection that lay still may have ended meanwhile, and that says nothing. A new one does.
         if (attempt is Attempt.Answer || trace.isNew) return attempt
-        client.connectionPool.evictAll()
+        withContext(Dispatchers.IO) { client.connectionPool.evictAll() }
         return once(ask, read).first
     }
 
-    override fun close() {
+    /** TLS says goodbye when it ends, and Android ends an app that writes to the network on the thread of its screen. */
+    override fun close() = client.dispatcher.executorService.execute {
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
     }

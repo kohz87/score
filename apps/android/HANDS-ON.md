@@ -9,10 +9,10 @@ and while you link, one more port that changes each time.
 
 ## Put it on the phone
 
-The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.0. Nothing has to be built.
+The app lies ready on the computer with Score: `score-trial.apk`, in a folder that you were told, version 0.2.2. Nothing has to be built.
 
 1. Bring that file into the phone's **Download**. Plug the phone in by USB, choose **File transfer** on it, and copy the file over in the file manager. If you sit at another computer, fetch it there first, in a terminal: `scp YOU@ADDRESS:FOLDER/score-trial.apk .` (what you use for `ssh` to the computer with Score, and that folder).
-2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You it says version 0.2.0.* **(phone)**
+2. On the phone open **Files**, then Downloads, and press the file. Android asks whether Files may install apps: allow it, then **Install**, or **Update** if you have an earlier trial app. *You see an app named Score; under You it says version 0.2.2.* **(phone)**
 
 Is the phone linked already, from an earlier trial? Then press **Unlink this phone** under You before step 3, so that it is linked anew and approving takes your PIN too.
 
@@ -71,18 +71,18 @@ Is the phone linked already, from an earlier trial? Then press **Unlink this pho
 
 ## A newer app
 
-A second app lies ready for this, version 0.2.1. It differs from the first only in its number.
+A second app lies ready for this, version 0.2.3. It differs from the first only in its number.
 
 32. On the computer with Score put it into Score's own folder. That is `~/.score`, unless Score was started with another `SCORE_HOME`: then write that folder in the first line. *Close the app on the phone and open it: "A newer Score app is ready" stands under You and behind the bell.*
 
     ```bash
     SCORE_FOLDER=~/.score
     mkdir -p "$SCORE_FOLDER/android-app"
-    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.1-3.apk"
+    cp FOLDER/score-newer.apk "$SCORE_FOLDER/android-app/score-0.2.3-5.apk"
     ```
 
 33. Press it, then **Get it from Score**, then **Save it on the phone**, and choose Downloads. *It says "Saved."* **(phone)**
-34. Open `Score-0.2.1.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You it says version 0.2.1.* **(phone)**
+34. Open `Score-0.2.3.apk` in Files. *Android asks whether to update Score. After that you are still linked, and under You it says version 0.2.3.* **(phone)**
 35. Under **You** press **Licences**, and one of the names. *Its licence stands there.*
 
 ## The end
