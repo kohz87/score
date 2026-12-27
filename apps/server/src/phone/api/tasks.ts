@@ -22,6 +22,7 @@ import { projectedTasks, readProjectedTask, taskWithApproval } from '../../domai
 import { HttpError } from '../../errors.ts'
 import { snapshot } from '../../hub/snapshot.ts'
 import { asked, phoneIn, stillAllowed, type AppApiDeps, type Part } from './context.ts'
+import { screenOfTask } from './screens-view.ts'
 import { Sends } from './sends.ts'
 import { startCard } from './start-card.ts'
 import { costOf, possible } from './task-moves.ts'
@@ -118,6 +119,7 @@ export const taskRoutes: Part = (app, deps) => {
     return db.read((sqlite) => {
       const { task, reply } = read(sqlite)
       const view = taskView(sqlite, task)
+      const screen = screenOfTask(sqlite, taskId)
       const result = reply && messageView(reply, deps, reply.id === before?.id ? beside : 0)
       return AppTaskDetailSchema.parse({
         ...{ ...view, text: task.body, history: task.activity.slice(0, 100) },
@@ -126,6 +128,7 @@ export const taskRoutes: Part = (app, deps) => {
         canChange: canChange(sqlite, task),
         starting: startCard(sqlite, task, approves, deps),
         ...possible(sqlite, task),
+        ...(screen ? { screen } : {}),
         ...{ check: task.check ?? false, tookSec: task.elapsedSec, cost: costOf(sqlite, taskId) },
       })
     })

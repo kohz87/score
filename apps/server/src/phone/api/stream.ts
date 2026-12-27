@@ -14,6 +14,7 @@ import { serveStream, type StreamWords } from '../../hub/sse.ts'
 import { phoneOf } from '../store.ts'
 import { asked, phoneIn, type AppApiDeps } from './context.ts'
 import { noticeOf } from './notices.ts'
+import { worksOnScreen } from './screens-view.ts'
 import { isChatShown } from './shown-chats.ts'
 import { mayWaitElsewhere, otherNotices, standingOf } from './standing.ts'
 
@@ -68,6 +69,8 @@ export function framesOf(
   notices: readonly AppNotice[],
   noticesOnly: boolean,
   standing: AppStanding | null,
+  /** The agent that began to work on its screen, or isn't any more. */
+  screenOf: string | null = null,
 ): string | null {
   const frames: [string, unknown][] = []
   if (!noticesOnly) {
@@ -77,6 +80,7 @@ export function framesOf(
     }
     const changed = changedBy(event)
     if (changed) frames.push(['changed', changed])
+    if (screenOf !== null) frames.push(['changed', { what: 'screen', id: screenOf }])
     // The work of a trigger, which is of a chat and may ask to send its result back.
     if (changed?.what === 'chats' && mayWaitElsewhere(event)) frames.push(['changed', { what: 'waiting', id: null }]) // prettier-ignore
   }
@@ -89,6 +93,12 @@ export function framesOf(
       return `${id}event: ${name}\ndata: ${JSON.stringify(data)}\n\n`
     })
     .join('')
+}
+/** Whose work on a screen may have begun or ended with this event. */
+function mayBeOnScreen(event: DeepReadonly<StreamEvent>): string | null {
+  if (event.type === 'run.updated') return event.data.agentId
+  if (event.type === 'agent.updated') return event.data.id
+  return event.type === 'watch.frame' && event.data.surface === 'browser' ? event.data.agentId : null // prettier-ignore
 }
 /** The chat that an event is in or about. */
 function chatOf(event: DeepReadonly<StreamEvent>): string | null {
@@ -121,6 +131,18 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
       told = JSON.stringify(now.items)
       return now
     }
+    /** What was told of each screen. Only a change of it is, so an agent at work makes no noise with each of its steps. */
+    const screens = new Map<string, boolean>()
+    const screenNow = (sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): string | null => {
+      const agentId = notices === undefined ? mayBeOnScreen(event) : null
+      if (agentId === null || !deps.screens.has(sqlite, agentId)) return null
+      const now = worksOnScreen(sqlite, agentId)
+      // Nothing told yet, and this work only begins: the phone knows nothing else.
+      const begins = event.type === 'run.updated' && event.data.endedAt === null
+      const before = screens.get(agentId) ?? (begins ? false : undefined)
+      screens.set(agentId, now)
+      return before === now ? null : agentId
+    }
     const standingFrame = (seq: number) => {
       const now = db.read(standingNow)
       return now && `id: ${seq}\nevent: standing\ndata: ${JSON.stringify(now)}\n\n`
@@ -137,7 +159,7 @@ export function streamRoute(app: FastifyInstance, deps: AppApiDeps): void {
           const what = told === null ? undefined : changedBy(event)?.what
           const mayDiffer = what === 'waiting' || what === 'task' || (told !== null && mayWaitElsewhere(event)) // prettier-ignore
           const standing = mayDiffer ? standingNow(sqlite) : null
-          return framesOf(event, all, notices !== undefined, standing)
+          return framesOf(event, all, notices !== undefined, standing, screenNow(sqlite, event))
         }),
       reset: (_reason, seq) => `id: ${seq}\nevent: reset\ndata: ${JSON.stringify({ seq })}\n\n`,
       // Without `data` it is no event, only the number: what this phone never hears of isn't gone through again.

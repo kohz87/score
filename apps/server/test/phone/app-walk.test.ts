@@ -183,6 +183,20 @@ const WALKS: Record<Changing, Walk> = {
     trace: ({ score }, { path }) =>
       rowsOf(score, 'SELECT check_result FROM score_tasks WHERE id = ?', idIn(path, 2)),
   },
+  'POST /screens/:agentId/stop': {
+    goesOn: true,
+    async prepare({ score, chatId, worker }) {
+      await score.api('PATCH', `/api/agents/${worker}/profile`, { screen: true })
+      const [job] = rowsOf(score, 'SELECT id FROM jobs WHERE room_id = ? LIMIT 1', chatId)
+      const run = await say(score, { id: String(job!['id']), roomId: chatId }, 'Tidy up [fake:dangerous]') // prettier-ignore
+      await until(() => count(score, "approvals WHERE status = 'pending' AND run_id = ?", run))
+      return { path: `/screens/${worker}/stop`, body: { key: randomUUID(), run } }
+    },
+    trace: ({ score }, { body }) => [
+      rowsOf(score, 'SELECT stop_requested_at FROM message_runs WHERE run_id = ?', (body as { run: string }).run), // prettier-ignore
+      acts(score),
+    ],
+  },
   'POST /settings/pause-all': {
     prepare: async () => ({ path: '/settings/pause-all', body: { seen: null } }),
     trace: ({ score }) => [everyone(score), acts(score)],

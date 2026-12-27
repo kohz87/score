@@ -206,7 +206,7 @@ class DrawerTest {
     }
     private fun door() = Door(listOf(Address("10.0.0.1", 1)), null, { road })
     private fun telling(store: LedgerStore = object : LedgerStore { var kept = Ledger(); override fun read() = kept; override fun write(ledger: Ledger) { kept = ledger } }) =
-        PhoneTelling(app, store, { record to own }, { Doors(door(), null, door()) }, { door() })
+        PhoneTelling(app, store, { record to own }, { Doors(door(), null, door(), door()) }, { door() })
 
     /** The service takes it from the app, as on a phone. */
     private fun give(telling: PhoneTelling) {

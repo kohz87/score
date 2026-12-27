@@ -2,7 +2,8 @@
 // away, free ports of 127.0.0.1. It connects to SCORE_APP_TEST_PORT, where the test waits, and does what the person at the computer
 // does, one word a line: `code`, `asks`, `stopped`, `confirm <number>`, `refuse`, `phones`, `remove`, `shut`, `open`, `room <name>` (a room
 // with the agent in it), `mails <n>` (the agent wants to move so many to the trash, which asks), `later` (a task for tomorrow), `gives` (a task that asks for its Start,
-// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones), `mute <on|off>` (every connection but the agent's own takes the question for its models and says nothing). It ends with the connection.
+// given out by one that waits for it), `finished <words>` (a task that is done, with what was written about it), `worker` (another agent that takes tasks), `asked` (a task that waits for its Start), `tasks` (each one, and how often it was begun), `said` (what the person wrote, in the order it came), `danger` (an agent wants to run a command that asks), `web <choice>` (the person answers all approvals in Score), `calm` (the agent has answered everything), `app <build> <bytes>` (somebody puts an app into Score's folder for the phones), `mute <on|off>` (every connection but the agent's own takes the question for its models and says nothing), `works` (an agent
+// opens a page on its made-up screen, reads it and waits), `over` (whether that work has ended). It ends with the connection.
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join } from 'node:path'
@@ -13,6 +14,8 @@ import { FakeProvider } from '../../server/src/runtimes/score/fake-provider.ts'
 import { beginLink, devicesOf, ROOT, withDoor } from '../../server/test/phone/door-helpers.ts'
 import { giveGmail } from '../../server/test/phone/mail-helpers.ts'
 import { asksStart, givenBy } from '../../server/test/phone/start-helpers.ts'
+import { atWork, statusOf } from '../../server/test/phone/screen-helpers.ts'
+import { screened } from '../../server/test/score/r6-helpers.ts'
 import { addWorker, decide } from '../../server/test/score/tools-join-helpers.ts'
 import { addAgent, newChat, PASSWORD, rowsOf, say } from '../../server/test/score/join-helpers.ts'
 
@@ -23,6 +26,7 @@ test('a door for the app', async () => {
   await score.api('POST', '/api/tasks', { title: 'Compare three hosting plans' })
 
   let link = null
+  let screenRun = null
   const { listModels } = FakeProvider.prototype
   const commands = {
     code: async () => (link = await beginLink(score)),
@@ -120,6 +124,11 @@ test('a door for the app', async () => {
         return asked++ === 0 ? listModels.call(this, signal) : new Promise(() => {})
       }
     },
+    async works() {
+      screenRun = await atWork(score, await screened(score))
+      return { id: 'writer', run: screenRun }
+    },
+    over: async () => ({ over: statusOf(score, screenRun) === 'cancelled' }),
     calm: async () => {
       const runs = rowsOf(
         score,

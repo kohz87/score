@@ -63,6 +63,11 @@ export const AppHomeSchema = z.object({
     )
     .max(3)
     .optional(),
+  /** The live screen with the newest step, and how many others are live. An older Score doesn't send it. */
+  screen: z
+    .object({ agentId: AgentIdSchema, what: z.string().nullable(), more: z.int().nonnegative() })
+    .nullable()
+    .optional(),
 })
 export type AppHome = z.infer<typeof AppHomeSchema>
 
@@ -124,6 +129,8 @@ export const AppMessageSchema = z.object({
   /** Still being written. */
   writing: z.boolean(),
   parts: z.array(AppPartSchema),
+  /** While it is written: this agent works on its screen for it, which can be watched. */
+  screen: AgentIdSchema.optional(),
 })
 export type AppMessage = z.infer<typeof AppMessageSchema>
 /** Newest first. */

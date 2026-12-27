@@ -132,7 +132,10 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/score-tasks/rows.ts',
     'domain/tasks.ts',
     'domain/team-pause.ts',
+    // The agents' screens (decision 237): whether one is in use, and whose work is on it. Both files only read.
+    'domain/watch-read.ts',
     'domain/what-waits.ts',
+    'domain/work-of-run.ts',
     'domain/work/direct-chat.ts',
     'engines/engine-of.ts',
     'engines/labels.ts',
@@ -159,6 +162,27 @@ test('of the board the app API takes only what reads, by its name', () => {
     'read-first.ts readFirst',
     'rows.ts readTaskRow',
   ])
+})
+
+/** Work is stopped through `context.ts` alone; the pictures come from there too. */
+test('of the screens the app API takes only what reads, and these files write nothing', () => {
+  const homes = ['watch-read.ts', 'work-of-run.ts'].map((name) => `${ROOT}/domain/${name}`)
+  const taken = inside.flatMap((path) =>
+    read
+      .get(path)
+      .imports.filter(({ types, name }) => !types && homes.includes(name))
+      .flatMap(({ names }) => names),
+  )
+  expect([...new Set(taken)].sort()).toEqual([
+    'isActiveRun',
+    'isLive',
+    'nextAfter',
+    'runOnTop',
+    'stopOfRun',
+    'workOfRun',
+  ])
+  for (const path of homes)
+    expect(readFileSync(path, 'utf8'), path).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|REPLACE)\b/)
 })
 
 /** Agents are paused, resumed and given a model through `context.ts` alone; here is only how they are, and what they cost. */

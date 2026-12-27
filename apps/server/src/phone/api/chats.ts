@@ -27,6 +27,7 @@ import { broughtFiles } from '../store.ts'
 import { refusedCommand } from './commands.ts'
 import { asked, phoneIn, stillAllowed, type Part } from './context.ts'
 import { isChatShown } from './shown-chats.ts'
+import { screenOfMessage } from './screens-view.ts'
 import { Sends } from './sends.ts'
 import { chatView, messageView } from './views.ts'
 
@@ -81,12 +82,26 @@ export const chatRoutes: Part = (app, deps) => {
     const { before, limit, topic } = asked(AppMessagesQuerySchema, request.query)
     const { asOfSeq, data } = snapshot(db, (sqlite) => {
       const from = before === undefined ? undefined : decodeMessageCursor(sqlite, before, chatId)
-      return messagePage(sqlite, chatId, limit, from, topic, topic === undefined)
+      const { items, nextCursor } = messagePage(
+        sqlite,
+        chatId,
+        limit,
+        from,
+        topic,
+        topic === undefined,
+      )
+      return {
+        nextCursor,
+        items: items.map((one) => {
+          const screen = one.streaming ? screenOfMessage(sqlite, one.id) : undefined
+          return { ...messageView(one, deps), ...(screen ? { screen } : {}) }
+        }),
+      }
     })
     return AppMessagesSchema.parse({
       ...{
         asOfSeq,
-        items: data.items.map((one) => messageView(one, deps)),
+        items: data.items,
         before: data.nextCursor,
       },
     })

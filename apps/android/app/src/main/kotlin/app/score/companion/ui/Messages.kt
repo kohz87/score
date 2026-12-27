@@ -40,6 +40,7 @@ import app.score.companion.core.talk.Letter
 import app.score.companion.model.FileAt
 import app.score.companion.model.Inside
 import app.score.companion.model.sentenceOf
+import app.score.companion.ui.screen.WatchLine
 
 /** What the messages of one chat need besides themselves. */
 /** `taskId`: they are the result of this task, and its files are asked for by it. */
@@ -83,7 +84,10 @@ fun Shown(piece: Piece, message: Message, world: ChatWorld) {
         is Piece.Note -> Quiet(piece.words)
         is Piece.Outside -> Outside(piece, message, world)
         is Piece.Own -> Own { for (one in piece.pieces) Shown(one, message, world) }
-        Piece.Writing -> Writing("is writing…") { world.presses.stop(world.chatId, message.id) }
+        Piece.Writing -> Column {
+            message.screen?.let { WatchLine(it, world.inside, world.nav) }
+            Writing("is writing…") { world.presses.stop(world.chatId, message.id) }
+        }
     }
 }
 

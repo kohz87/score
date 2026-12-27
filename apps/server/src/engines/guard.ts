@@ -86,6 +86,7 @@ export const GUARD_RULES: { readonly [K in keyof Required<HermesPort>]: GuardRul
 
   botScreenStatus: first,
   botScreenFrame: first,
+  botScreenHeld: first,
   botScreenTake: first,
   botScreenInput: first,
   botScreenHeartbeat: { ...first, sync: true },

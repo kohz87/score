@@ -49,6 +49,7 @@ import app.score.companion.core.api.Message
 import app.score.companion.core.api.Question
 import app.score.companion.core.api.lineOf
 import app.score.companion.model.Inside
+import app.score.companion.ui.screen.ScreenOnHome
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -100,6 +101,7 @@ fun HomePlace(inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = 
         if (home != null && inside.way == null) item("tell") { TellCard(presses) { nav.over(SheetKind.TELL) } }
         if (home == null) return@LazyColumn
         item("day") { Day(inside, home, nav, now) }
+        if (home.screen != null) item("screen") { ScreenOnHome(inside, presses, nav) }
         if (key == null) return@LazyColumn item("none") { Empty("Score has no main agent yet. Choose one there, on Home.") }
         val world = ChatWorld(key.chatId, inside, presses, nav)
         if (talk != null && (talk.before != null || talk.items.size > LAST_WORDS)) item("earlier") { Box(Modifier.padding(top = 18.dp)) { Earlier { nav.chat(key) } } }

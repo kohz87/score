@@ -9,12 +9,13 @@ import { DeskError, SHARED_DESK, type DeskId } from './types.ts'
 import { BotScreens } from './view/screens.ts'
 import type { BotScreenOptions } from './view/types.ts'
 
-/** The six calls a page makes about a screen. For an agent of Score's its desk answers them, for a Hermes agent its desktop. */
+/** The seven calls a page makes about a screen. For an agent of Score's its desk answers them, for a Hermes agent its desktop. */
 export type ScreenPort = Required<
   Pick<
     ServerPort,
     | 'botScreenStatus'
     | 'botScreenFrame'
+    | 'botScreenHeld'
     | 'botScreenTake'
     | 'botScreenInput'
     | 'botScreenHeartbeat'
@@ -101,7 +102,8 @@ export function createDeskScreens(
       const address = page ? shown.address(id, status.frameSeq ?? 0, page) : null
       return { ...status, ...(address ? { address } : {}), ...(agent ? { agent } : {}) }
     },
-    botScreenFrame: (id, owner) => screens.frame(id, owner),
+    botScreenFrame: (id, owner, size) => screens.frame(id, owner, size),
+    botScreenHeld: (id) => screens.held(id),
     async botScreenTake(id, owner) {
       if (id === SHARED_DESK) {
         const message = await openShared()

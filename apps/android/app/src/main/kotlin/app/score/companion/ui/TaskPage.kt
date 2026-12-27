@@ -44,6 +44,7 @@ import app.score.companion.core.task.tookWords
 import app.score.companion.model.ChatKey
 import app.score.companion.model.Inside
 import app.score.companion.model.Outcome
+import app.score.companion.ui.screen.WatchLine
 import java.time.LocalDateTime
 import java.time.ZoneId
 
@@ -85,6 +86,7 @@ fun TaskPage(id: String, inside: Inside, presses: Presses, nav: Nav, now: LocalD
         task.starting?.let { startCard(it, inside, presses, isBusy, nav.sheet != null || inside.arrived.isNotEmpty(), now) }
         if (task.isStartUnread) item("unread") { Quiet("This phone can’t show what its agent would get. Read it and start it in Score on the web.", Modifier.padding(bottom = 12.dp)) }
         if (pieces.isNotEmpty() || task.done != null) result(task, result, pieces, world)
+        task.screen?.let { item("screen") { WatchLine(it, inside, nav) } }
         item("moves") { Moves(task, presses, nav, isBusy) }
         item("facts") { Facts(task, inside, presses, nav, now, isBusy) }
         if (task.text.isNotBlank()) item("text") {

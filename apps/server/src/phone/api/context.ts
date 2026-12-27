@@ -3,6 +3,7 @@ import type {
   AppTaskAction,
   Approval,
   ApprovalChoice,
+  BotScreenStatus,
   ListAnswer,
   MessagePart,
   TaskColumn,
@@ -16,6 +17,7 @@ import type { ModelsFor } from '../../app-phone-models.ts'
 import type { newestApp } from '../../app-phone-update.ts'
 import type { ScoreDb } from '../../db/index.ts'
 import type { ProgramView } from '../../domain/needs-elsewhere.ts'
+import type { BotScreenFrame, BotScreenSize } from '../../desks/view/types.ts'
 import { HttpError } from '../../errors.ts'
 import type { AgentPause } from '../../http/agent-pause.ts'
 import type { AnswerQuestion } from '../../http/questions.ts'
@@ -81,6 +83,8 @@ export interface AppApiDeps extends ShownElsewhere {
     still: Still,
   ): Promise<unknown>
   stop(this: void, roomId: string, messageId: string, still: Still): Promise<void>
+  /** Asks the engine of this one run to end it, and writes nothing: for a Stop that is written down already. */
+  stopRun(this: void, run: { agentId: string; runId: string }): Promise<unknown>
   decide(
     this: void,
     asked: { approvalId: string; choice: ApprovalChoice; list?: ListAnswer },
@@ -124,6 +128,21 @@ export interface AppApiDeps extends ShownElsewhere {
   ): Promise<unknown>
   /** Its bytes, or one line that says why it stays in Score. */
   readFile(this: void, file: FileShown): Promise<{ name: string; bytes: Buffer } | string>
+  /** To look at only, and asked without a viewer: nobody who has control is ever looked at. */
+  screens: {
+    /** It has one, and it is switched on. */
+    has(this: void, sqlite: DatabaseSync, agentId: string): boolean
+    status(this: void, agentId: string): Promise<BotScreenStatus>
+    /** A person has control of it now. It answers at once, whatever the screen does. */
+    held(this: void, agentId: string): Promise<boolean>
+    /** The same of the shared browser. Nothing else of that is ever asked. */
+    sharedHeld(this: void): Promise<boolean>
+    frame(
+      this: void,
+      agentId: string,
+      size: BotScreenSize,
+    ): Promise<BotScreenFrame | BotScreenStatus>
+  }
   /** The figures of the page Reports, by its very function. */
   report: ReportLoader['load']
   /** Pause and Resume as the page has them, for one agent and for everyone. */

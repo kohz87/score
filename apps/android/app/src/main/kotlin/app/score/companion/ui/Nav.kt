@@ -11,11 +11,11 @@ import app.score.companion.model.PageKind
 import app.score.companion.model.Shown
 
 /** What may lie over a place. `about` names what a sheet is about: an address, a task. */
-enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL }
+enum class SheetKind { NEEDS, QUIET, LOCK, UNLINK, AGAIN, ADD, TO, MEMBERS, LINK, CAMERA, PICTURE, PAPER, TELL, WHO, GIVE, WHEN, WORDS, SURE, ONLY, SHARE, UPDATE, LICENCES, PAUSE_ALL, STOP }
 
 /** Where the person is. It outlives the lock, so that they are there again after it. */
 @Stable
-class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, about: String = "", task: String? = null, isNew: Boolean = false, page: Page? = null) {
+class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, about: String = "", task: String? = null, isNew: Boolean = false, page: Page? = null, screen: String? = null, isWide: Boolean = false) {
     var tab by mutableStateOf(tab)
         private set
     var chat by mutableStateOf(chat)
@@ -32,15 +32,20 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
     var isNew by mutableStateOf(isNew)
         private set
 
+    /** The agent whose screen lies over all of these, and whether it fills the phone. */
+    var screen by mutableStateOf(screen)
+        private set
+    var isWide by mutableStateOf(isWide)
+        private set
 
     /** The page under You. A task or a chat that it leads to lies over it, and Back leads to it again. */
     var page by mutableStateOf(page)
         private set
 
-    val shown: Shown get() = Shown(tab.at, chat, task, page)
+    val shown: Shown get() = Shown(tab.at, chat, task, page, screen)
 
     /** The bar at the bottom stands on the four places, and on what lies right under You. */
-    val hasTabs: Boolean get() = chat == null && task == null && !isNew && page?.above == null
+    val hasTabs: Boolean get() = chat == null && task == null && !isNew && screen == null && page?.above == null
 
     fun go(to: Tab) {
         tab = to
@@ -52,6 +57,8 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
     private fun leavePages() {
         task = null
         isNew = false
+        screen = null
+        isWide = false
         close()
     }
 
@@ -62,7 +69,16 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         page = to
     }
 
-    /** From a line of Reports: Back leads there again. */
+    /** From Home, the list, a chat or a task: Back leads there again. */
+    fun watch(agentId: String) {
+        close()
+        screen = agentId
+        isWide = false
+    }
+
+    fun widen() { isWide = true }
+
+    /** From a line of Reports or an agent's screen: Back leads to the page under it. */
     fun chatOfPage(key: ChatKey) {
         leavePages()
         chat = key
@@ -98,11 +114,13 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
         about = ""
     }
 
-    val canGoBack get() = sheet != null || isNew || task != null || chat != null || tab != Tab.HOME
+    val canGoBack get() = sheet != null || screen != null || isNew || task != null || chat != null || tab != Tab.HOME
 
-    /** Closes what lies on top, then the page, then the chat, then the pages under You one by one, then goes Home. */
+    /** Closes what lies on top, then the screen of an agent, then the page, then the chat, then the pages under You one by one, then goes Home. */
     fun back() = when {
         sheet != null -> close()
+        isWide -> isWide = false
+        screen != null -> screen = null
         isNew -> isNew = false
         task != null -> task = null
         chat != null -> chat = null
@@ -114,9 +132,9 @@ class Nav(tab: Tab = Tab.HOME, chat: ChatKey? = null, sheet: SheetKind? = null, 
 
     companion object {
         // Not what lies over the place: after the end of the app nobody knows what it was about.
-        val saver = listSaver<Nav, String?>({ listOf(it.tab.name, it.chat?.chatId, it.chat?.topicId, it.task, "new".takeIf { _ -> it.isNew }, it.page?.kind?.name, it.page?.about) }) { all ->
+        val saver = listSaver<Nav, String?>({ listOf(it.tab.name, it.chat?.chatId, it.chat?.topicId, it.task, "new".takeIf { _ -> it.isNew }, it.page?.kind?.name, it.page?.about, it.screen, "wide".takeIf { _ -> it.isWide }) }) { all ->
             val (tab, chat, topic, task, new) = all
-            Nav(Tab.valueOf(checkNotNull(tab)), chat?.let { ChatKey(it, topic) }, task = task, isNew = new != null, page = all[5]?.let { Page(PageKind.valueOf(it), all[6].orEmpty()) })
+            Nav(Tab.valueOf(checkNotNull(tab)), chat?.let { ChatKey(it, topic) }, task = task, isNew = new != null, page = all[5]?.let { Page(PageKind.valueOf(it), all[6].orEmpty()) }, screen = all[7], isWide = all[8] != null)
         }
     }
 }

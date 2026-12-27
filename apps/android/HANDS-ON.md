@@ -98,11 +98,21 @@ This needs an app and a Score that both have them: You then shows **Reports** an
 42. On the computer open **Settings**, **Devices**, **What phones changed**. *Steps 38 to 41 stand there with your phone's name.*
 43. Open **Reports**, turn the phone, leave the app until it locks, and come back. *You are still on Reports.* **(phone)**
 
+## Screens
+
+This too needs an app and a Score that both have it, and an agent with a screen of its own.
+
+44. Ask that agent to look something up in its browser. *On Home a card shows its screen, small and live.* Press it.
+45. Look on for a while. *The picture follows within a second or two, and the steps below say what it does.* Press the picture, drag it, press it again. **(phone)**
+46. Press the sign with the four corners. *The phone turns on its side and the picture fills it.* Press **Back**. **(phone)**
+47. Open the list of recent apps, then come back. *Nothing of the screen can be seen there.* **(phone)**
+48. Press **Stop**, read what it says, press **Stop it**. *The agent stops, on the computer too, and the last picture stays.*
+
 ## The end
 
-44. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**
-45. Under **You**, **This phone** press **Unlink this phone**. *The first screen comes, and the phone is gone from Score's list.*
-46. Link again (steps 3 to 6). *Your chats are back.*
-47. In Score remove the phone while the app is open. *Within half a minute the phone says that it was removed.*
+49. In the evening look up in the phone's settings how much battery and data Score used. Write both down. **(phone)**
+50. Under **You**, **This phone** press **Unlink this phone**. *The first screen comes, and the phone is gone from Score's list.*
+51. Link again (steps 3 to 6). *Your chats are back.*
+52. In Score remove the phone while the app is open. *Within half a minute the phone says that it was removed.*
 
 **From this trial app to your own release:** the two are signed differently, so Android doesn't put one over the other. Unlink, uninstall the trial app, install the release, and link again.

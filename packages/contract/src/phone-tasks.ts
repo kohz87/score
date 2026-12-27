@@ -130,6 +130,8 @@ export const APP_TASK_FACTS = {
   /** Why something about it is done on the web only, in a sentence; null: nothing is. */
   onlyInScore: z.string().nullable().optional(),
   check: z.boolean().optional(),
+  /** While it runs: this agent works on its screen for it, which can be watched. */
+  screen: AgentIdSchema.optional(),
   /** How long its last try took. Null: it never began. */
   tookSec: z.int().nonnegative().nullable().optional(),
   /** What its last try cost. `usd` null: nobody knows; `atLeast`: some of it is missing. Null: no work was done. */

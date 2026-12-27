@@ -18,10 +18,10 @@ const val NEWEST = 8
 enum class Part { AGENTS, HOME, WAITING, CHATS, TASKS }
 
 /** Asks Score and puts the answers into what the app shows. It decides nothing about when. */
-class Reading(private val door: Door, private val now: () -> Instant, val stream: Door? = null, private val files: Door = door) {
-    constructor(doors: Doors, now: () -> Instant) : this(doors.asks, now, doors.stream, doors.files)
+class Reading(private val door: Door, private val now: () -> Instant, val stream: Door? = null, private val files: Door = door, private val screens: Door = door) {
+    constructor(doors: Doors, now: () -> Instant) : this(doors.asks, now, doors.stream, doors.files, doors.screens)
 
-    val api = ScoreApi(door, files)
+    val api = ScoreApi(door, files, screens)
 
     /** The answer as a change of what is shown, for much may happen to the rest while Score answers. */
     suspend fun one(part: Part): Told<Inside.() -> Inside> = when (part) {
@@ -59,6 +59,9 @@ class Reading(private val door: Door, private val now: () -> Instant, val stream
     suspend fun lookAround() = door.lookAround()
     suspend fun close() {
         // Those that wait for an answer end with their connection.
-        for (one in listOfNotNull(stream, files, door).distinct()) one.close()
+        for (one in listOfNotNull(stream, files, screens, door).distinct()) one.close()
     }
+
+    /** Nobody looks at a screen. */
+    suspend fun closeScreens() { if (screens !== door) screens.close() }
 }

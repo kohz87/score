@@ -80,8 +80,10 @@ class TaskDetail(
     /** Why something about it is done on the web only. */
     val onlyInScore: String? = null,
     val check: Boolean = false, val tookSec: Long? = null, val cost: Cost? = null,
+    /** While it is worked on: the agent whose screen shows it. */
+    val screen: String? = null,
 ) {
-    init { id(id); most(history, 1_000); most(moves, 100) }
+    init { id(id); most(history, 1_000); most(moves, 100); screen?.let(::id) }
 
     @Transient
     val done: Instant? = doneAt?.let(::instant)

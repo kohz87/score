@@ -8,6 +8,8 @@ import { drawPage } from './browser/fake-picture.ts'
 
 /** Bytes of each message of a client's by its first byte. `SetEncodings` (2) says its own length. */
 const LENGTHS: Record<number, number> = { 0: 20, 3: 10, 4: 8, 5: 6 }
+/** So soon a change of the page shows. */
+const LOOK_MS = 50
 const KEYS: Record<number, string> = {
   0xff08: 'Backspace',
   0xff09: 'Tab',
@@ -23,14 +25,26 @@ export function connectFakeScreen(browser: FakeBrowser): Socket {
   let greeting = 0
   let pressed = false
 
-  const show = () => {
+  let shown: Buffer | null = null
+  let looks: NodeJS.Timeout | undefined
+
+  /** `changed`: only what differs is asked for, and as at a real screen the answer waits until something does. */
+  const show = (changed: boolean) => {
+    clearTimeout(looks)
     const drawn = browser.drawn()
     const [width, height] = drawn.size
+    const dots = Buffer.from(drawPage(drawn))
+    if (changed && shown?.equals(dots)) {
+      looks = setTimeout(() => show(true), LOOK_MS)
+      looks.unref()
+      return
+    }
+    shown = dots
     const head = Buffer.alloc(16)
     head.writeUInt16BE(1, 2)
     head.writeUInt16BE(width, 8)
     head.writeUInt16BE(height, 10)
-    theirs.write(Buffer.concat([head, drawPage(drawn)]))
+    theirs.write(Buffer.concat([head, dots]))
   }
   const hello = () => {
     const [width, height] = browser.drawn().size
@@ -41,7 +55,7 @@ export function connectFakeScreen(browser: FakeBrowser): Socket {
   }
   function act(message: Buffer): void {
     const kind = message[0]
-    if (kind === 3) show()
+    if (kind === 3) show(message[1] === 1)
     if (kind === 4 && message[1] === 1) {
       const keysym = message.readUInt32BE(4)
       const key = KEYS[keysym]
@@ -84,6 +98,7 @@ export function connectFakeScreen(browser: FakeBrowser): Socket {
     return message !== null
   }
   theirs.on('error', () => undefined)
+  theirs.on('close', () => clearTimeout(looks))
   theirs.on('end', () => theirs.destroy())
   theirs.on('data', (chunk: Buffer) => {
     pending = Buffer.concat([pending, chunk])

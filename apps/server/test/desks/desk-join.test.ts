@@ -26,12 +26,19 @@ function world(screen?: () => Socket) {
   let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort'>
   const closed: string[] = []
   let looks = Infinity
+  let uses = 0
+  let inUse: (id: string) => boolean = () => false
   const joined = joinDesks({
     ...{ db, clock: realClock, waits: SHORT, nameOf: (id) => `Agent ${id}` },
     ...{ connect: fake.connect, viewer: { connect: screen ?? fake.screen } },
     keeper(parts) {
       const keeper = fake.keeper(parts)
-      return { ...keeper, pathsOf: (id) => (looks-- > 0 ? keeper.pathsOf(id) : null) }
+      inUse = parts.inUse
+      return {
+        ...keeper,
+        used: () => void (uses += 1),
+        pathsOf: (id) => (looks-- > 0 ? keeper.pathsOf(id) : null),
+      }
     },
     proxy(parts) {
       way = parts
@@ -50,7 +57,7 @@ function world(screen?: () => Socket) {
   const open = (who: DeskUser) =>
     part.act(who.agentId, who, never, ({ browser }) => browser.open(FORM, never))
   const offAfterLooks = (count: number) => void (looks = count)
-  return { offAfterLooks, db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
+  return { usesOf: () => uses, inUse: (id: string) => inUse(id), offAfterLooks, db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
 }
 const taken = async ({ joined }: ReturnType<typeof world>, id: string) => {
   const result = await joined.screens.botScreenTake(id, 'me')
@@ -76,6 +83,23 @@ test('a desk reaches what its own pages asked for, or what a person looks at, an
   expect(await asked('builder', 'https://any.example:443')).toBe(false)
   await part.stop('builder')
   expect([await asked('builder'), closed]).toEqual([false, ['builder']])
+})
+
+// Else a phone that somebody leaves lying open would keep the browser on for ever (decision 237).
+test('looking at a screen, small or full, isn’t a use that keeps it on', async () => {
+  const { part, user, open, joined, usesOf, inUse } = world()
+  const me = user('builder', 'r1')
+  await part.open('builder', me, never)
+  await open(me)
+  const before = usesOf()
+  expect(before).toBeGreaterThan(0)
+  for (const size of ['small', 'full', 'small'] as const) {
+    const looking = joined.screens.botScreenFrame('builder', undefined, size)
+    expect(inUse('builder')).toBe(false)
+    expect(await looking).toHaveProperty('png')
+  }
+  await joined.screens.botScreenStatus('builder')
+  expect([usesOf(), inUse('builder')]).toEqual([before, false])
 })
 
 test('after a take-over the line is made anew at once, and each session is told once that a person was there', async () => {

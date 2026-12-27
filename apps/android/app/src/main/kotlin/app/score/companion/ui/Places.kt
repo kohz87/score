@@ -42,6 +42,10 @@ import app.score.companion.model.PageKind
 import app.score.companion.model.detailsOf
 import app.score.companion.model.notReached
 import app.score.companion.model.noticeIdOf
+import app.score.companion.ui.screen.ScreenPage
+import app.score.companion.ui.screen.ScreensPlace
+import app.score.companion.ui.screen.StopSheet
+import app.score.companion.ui.screen.WideScreen
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -62,7 +66,9 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
         UnderSheet(nav.sheet != null) {
             Column(Modifier.fillMaxSize()) {
                 Column(Modifier.weight(1f)) {
+                    val screen = nav.screen
                     when {
+                        screen != null -> key(screen) { if (nav.isWide) WideScreen(screen, inside, presses, nav) else ScreenPage(screen, inside, presses, nav) }
                         nav.isNew -> NewTaskPage(inside, presses, nav, now)
                         task != null -> key(task) { TaskPage(task, inside, presses, nav, now) }
                         // Each chat begins at its own end.
@@ -89,6 +95,7 @@ fun Places(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav) {
 private fun UnderYou(page: Page?, inside: Inside, presses: Presses, nav: Nav, now: LocalDateTime) = when (page?.kind) {
     null -> YouPlace(inside, presses, nav)
     PageKind.THIS_PHONE -> PhonePage(inside, presses, nav::back, nav::over)
+    PageKind.SCREENS -> ScreensPlace(inside, presses, nav, now)
     PageKind.REPORTS -> ReportsPage(page.about, inside, presses, nav, now)
     PageKind.AGENTS -> AgentsPage(inside, presses, nav)
     PageKind.AGENT -> key(page.about) { AgentPage(page.about, inside, presses, nav) }
@@ -139,6 +146,7 @@ private fun Over(inside: Inside, presses: Presses, now: LocalDateTime, nav: Nav,
         SheetKind.SHARE -> ShareSheet(inside, presses, nav)
         SheetKind.UPDATE -> UpdateSheet(inside, presses, nav::close)
         SheetKind.LICENCES -> LicencesSheet(nav::close)
+        SheetKind.STOP -> StopSheet(inside, presses, nav)
         SheetKind.PAUSE_ALL -> PauseAllSheet(presses, nav::close)
         SheetKind.WHO, SheetKind.GIVE, SheetKind.WHEN, SheetKind.WORDS, SheetKind.SURE -> TaskSheets(inside, presses, nav, now)
         null -> Unit
