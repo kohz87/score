@@ -1,20 +1,17 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { ScoreDb } from '../../db/index.ts'
 import { copyKey, heldCopies } from '../../domain/copy-holds.ts'
 import { HttpError } from '../../errors.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
-import type { CheckSpawner } from '../../runtimes/check/spawn-check.ts'
-import type { Disk } from '../../runtimes/score/sandbox/disk-guard.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
-import { checkRoot, type RootPolicy } from '../../workspace/policy.ts'
-import { gitHooks, gitOf, isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
+import { checkRoot } from '../../workspace/policy.ts'
+import { gitHooks, gitOf, isClosed, type OpenFolder } from '../folders.ts'
 import { inTurn, type GitFolder } from '../git/git-run.ts'
 import { refusalOf } from '../git/refusals.ts'
 import { dropTransferFolder } from '../git/transfer-file.ts'
 import { branchFor, ownNames } from './copy-branch.ts'
 import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
-import type { CopyGit, ProjectNow } from './copy-git.ts'
+import type { ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
 import { assertRoom } from './copy-room.ts'
 import {
@@ -28,93 +25,15 @@ import {
   placeIsThere,
   removeCopy,
 } from './copy-place.ts'
-import { createCopyStore, type Chat, type CopyRow, type InstallEnd } from './copy-store.ts'
+import { createCopyStore, type Chat, type CopyRow } from './copy-store.ts'
 import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, uncommittedNote } from './copy-words.ts' // prettier-ignore
-import { leftOut, missingFrom, missingIn, type LeftOut } from './left-out.ts'
+import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
+import { leftOut, missingFrom, missingIn } from './left-out.ts'
 
 // A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
 // what else lies in the project is neither taken nor touched. The chat's next job goes on in the same folder, on a new branch.
 
-export interface ProjectLook extends Pick<ProjectNow, 'main' | 'head' | 'uncommitted'> {
-  /** The project's real path. */
-  source: string
-  /** For the person: what doesn't come along, and what does although they may not expect it. */
-  notes: string[]
-  leftOut: LeftOut[]
-  /** There may be more than these. */
-  leftOutMore: boolean
-  /** What the person set, or null. */
-  install: string | null
-  /** The copy this chat has already. */
-  copy: Pick<WorkCopy, 'id' | 'root'> | null
-  /** How many jobs its copy has had; 0 without one. */
-  jobs: number
-}
-/** Of the look that the person decided on. A second press finds one job more. */
-export type Seen = Pick<ProjectLook, 'main' | 'head' | 'jobs'>
-export interface WorkCopy extends Chat {
-  id: string
-  /** False: the chat was deleted, and its copy stays until somebody removes it. */
-  chatIsThere: boolean
-  source: string
-  root: string
-  state: CopyRow['state']
-  main: string
-  branch: string | null
-  base: string | null
-  jobs: number
-  /** Bytes on the disk. */
-  size: number
-  madeAt: string
-  lastUsed: string
-  install: {
-    state: NonNullable<CopyRow['install_state']>
-    code: number | null
-    output: string
-  } | null
-  leftOut: LeftOut[]
-  /** There may be more than these. */
-  leftOutMore: boolean
-}
-export interface WorkCopies {
-  look(chat: Chat): Promise<ProjectLook>
-  /** The chat's copy on a new branch from `seen.head`, made when there is none. `branch` left out: Score names it. `levels`: so
-   * many folders above a new copy are only its own (decision 242). */
-  startJob(
-    chat: Chat,
-    /** `aside`: what is open in the copy is kept on a branch of its own, and the job begins all the same. */
-    job: { seen: Seen; branch?: string; levels?: number; aside?: boolean },
-  ): Promise<{ copy: WorkCopy; note: string | null }>
-  list(): Promise<WorkCopy[]>
-  /** `evenWork`: the person was told what isn't merged and said yes. */
-  remove(id: string, options?: { evenWork?: boolean }): Promise<void>
-  /** The chat's next job gets a new copy, and this one stays as it is. */
-  setAside(root: string): Promise<void>
-  /** For every copy of the project this chat works in. Null: none any more. */
-  setInstall(chat: Chat, command: string | null): Promise<void>
-  install(id: string): Promise<InstallEnd>
-  /** What an earlier server left half done is finished or gone. */
-  ready: Promise<void>
-  close(): Promise<void>
-}
-export interface WorkCopiesDeps {
-  db: ScoreDb
-  /** Score's own folder. */
-  home: string
-  /** The folder of the agents' workspaces, as it is now. */
-  base(): string
-  policy: RootPolicy
-  /** Where Claude Code keeps the person's settings, and what it remembers of each folder. */
-  claude: string
-  folders: Pick<CodeFolders, 'openFolder' | 'openFiles'>
-  git: CopyGit
-  spawn: CheckSpawner
-  disk: Disk
-  clock(): number
-  onError(this: void, error: unknown): void
-  /** Starts the turns that waited for a copy. */
-  kick(this: void): void
-}
+export type * from './copy-types.ts'
 
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 const noCopy = () => new HttpError(404, 'not_found', 'Couldn’t find that copy. It may be gone.')
@@ -323,6 +242,18 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     if (words !== null) throw new HttpError(409, 'unmerged_work', words, left)
   }
 
+  /** Why it can't go without a yes; null: nothing would be lost. */
+  async function lossOf(row: CopyRow): Promise<HttpError | null> {
+    try {
+      await settle(row)
+      await assertNothingLost(row)
+      return null
+    } catch (error) {
+      if (error instanceof HttpError && error.message !== AWAY) return error
+      throw error
+    }
+  }
+
   return {
     ready,
     async look(chat) {
@@ -390,6 +321,17 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       for (const row of store.all()) copies.push(await shown(row))
       return copies
     },
+    async lost(id) {
+      await ready
+      const found = store.get(id)
+      if (!found) throw noCopy()
+      return alone(chatOf(found), async () => {
+        const row = store.get(id)
+        if (!row) throw noCopy()
+        if (!(await placeIsThere(row.root))) throw conflict(AWAY)
+        return row.state === 'ready' ? ((await lossOf(row))?.message ?? null) : null
+      })
+    },
     async remove(id, { evenWork = false } = {}) {
       await ready
       const found = store.get(id)
@@ -398,14 +340,12 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.get(id)
         if (!row) throw noCopy()
         if (!(await placeIsThere(row.root))) {
-          if (!evenWork) throw conflict(AWAY)
+          if (evenWork !== true) throw conflict(AWAY)
           return store.gone(id)
         }
         if (row.state === 'ready') {
-          if (!evenWork) {
-            await settle(row)
-            await assertNothingLost(row)
-          }
+          const why = evenWork === true ? null : await lossOf(row)
+          if (why !== null && why.message !== evenWork) throw why
           // A message can have come while this looked: its turn waits, and would then work in the project.
           db.read((sqlite) => assertIdle(sqlite, chatOf(row)))
           store.removing(id)

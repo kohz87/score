@@ -12,7 +12,7 @@ import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft, type WorkRow } f
 const TURN_MINUTES = 30
 
 /** Whether the next goal of the chat could take over what may not go on, and what became of that copy. */
-function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
+export function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
   if (holds_brought === 0 || root === null) return null
   const copy = sqlite.prepare('SELECT set_aside_at FROM work_copies WHERE root = ?').get(root)
   if (!copy) return null
@@ -52,16 +52,17 @@ export function goalWork(
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },
     rounds: roundEnds(sqlite, id).map((end) => ({
       ...{ round: end.round, words: end.words, files: end.files },
-      ...{ startedAt: end.started_at, endedAt: end.ended_at },
+      ...{ startedAt: end.started_at, endedAt: end.ended_at, notSaved: end.not_saved },
     })),
     now: now(),
     waitsUntil:
       work?.wait_is_short === 0 && (goal.state === 'running' || goal.pause_reason === 'limit')
         ? work.wait_until
         : null,
+    waitsShort: goal.state === 'running' && work?.wait_is_short === 1 && work.wait_until !== null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
-    leftBehind: work?.left_behind ?? [],
+    ...{ leftBehind: work?.left_behind ?? [], notSaved: work?.not_saved ?? [], held: work?.held ?? [] }, // prettier-ignore
     use: work ? goalUse(sqlite, id, priceOf) : null,
   }
 }

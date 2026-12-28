@@ -1,4 +1,4 @@
-import { ExchangeActionSchema } from '@score/contract'
+import { ExchangeActionSchema, GoalNamedFileSchema } from '@score/contract'
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -16,6 +16,7 @@ const FileSchema = z.object({
 })
 const json = <T extends z.ZodType>(schema: T) =>
   z.string().transform((text) => schema.parse(JSON.parse(text)))
+const NamedSchema = json(z.array(GoalNamedFileSchema))
 
 const WorkSchema = z.object({
   ...{ goal_id: z.string(), job_id: z.string(), message_id: z.string(), made: z.int() },
@@ -25,6 +26,7 @@ const WorkSchema = z.object({
   ...{ wait_is_short: z.int(), holds_brought: z.int() },
   files: json(z.array(FileSchema)),
   ...{ word: z.string(), trouble_told: z.int(), left_behind: json(z.array(z.string())) },
+  ...{ not_saved: NamedSchema, held: NamedSchema },
   brought: json(
     z.array(z.object({ name: z.string(), place: z.string(), ids: z.array(z.string()) })),
   ),
@@ -114,8 +116,8 @@ export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace)
     .prepare('UPDATE goal_work SET made = 1, base = ?, note = ?, brought = ? WHERE goal_id = ?')
     .run(made.base, made.note, JSON.stringify(made.brought ?? []), goalId)
 }
-/** The person merged it into this branch of their folder. */
-export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string): void {
+/** The person merged it into this branch of their folder; null: there is something new to merge. */
+export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string | null): void {
   sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)
 }
 /** When the plan's limit resets that ended its last turn; null: it waits for none. `isShort`: for Score's own pace instead. */
@@ -138,12 +140,24 @@ export function noteHolds(sqlite: DatabaseSync, goalId: string, holds: boolean):
 export function noteFiles(
   sqlite: DatabaseSync,
   goalId: string,
-  { files, filesLeft, leftBehind = [], isGrave = false }: Omit<SavedPlace, 'tree' | 'commit'>,
+  {
+    files,
+    filesLeft,
+    leftBehind = [],
+    notSaved = [],
+    held = [],
+    isGrave = false,
+  }: Omit<SavedPlace, 'tree' | 'commit'>,
 ): void {
   noteHolds(sqlite, goalId, isGrave)
   sqlite
-    .prepare('UPDATE goal_work SET files = ?, files_left = ?, left_behind = ? WHERE goal_id = ?')
-    .run(JSON.stringify(files), filesLeft, JSON.stringify(leftBehind), goalId)
+    .prepare(
+      'UPDATE goal_work SET files = ?, files_left = ?, left_behind = ?, not_saved = ?, held = ? WHERE goal_id = ?',
+    )
+    .run(
+      ...[JSON.stringify(files), filesLeft, JSON.stringify(leftBehind)],
+      ...[JSON.stringify(notSaved), JSON.stringify(held), goalId],
+    )
 }
 /** Whether the agent was told that nothing can be committed as the copy is. */
 export function noteTrouble(sqlite: DatabaseSync, goalId: string, told: boolean): void {
@@ -292,6 +306,7 @@ export function takeWords(sqlite: DatabaseSync, goalId: string, now: string): st
 const RoundEndSchema = z.object({
   ...{ round: z.int(), commit_id: z.string().nullable(), words: z.string(), files: z.int() },
   ...{ nothing_left: z.int(), started_at: z.string(), ended_at: z.string().nullable() },
+  not_saved: NamedSchema,
 })
 export type RoundEnd = z.infer<typeof RoundEndSchema>
 export const roundEnds = (sqlite: DatabaseSync, goalId: string): RoundEnd[] =>
@@ -306,11 +321,17 @@ export const roundEnds = (sqlite: DatabaseSync, goalId: string): RoundEnd[] =>
 export function putRoundEnd(
   sqlite: DatabaseSync,
   goal: Pick<GoalRow, 'id' | 'round'>,
-  end: { commit: string | null; words: string; files: number; nothingLeft: boolean },
+  end: { commit: string | null; words: string; files: number; nothingLeft: boolean } & Pick<
+    SavedPlace,
+    'notSaved'
+  >,
 ): void {
   sqlite
     .prepare(
-      'INSERT OR REPLACE INTO goal_round_ends (goal_id, round, commit_id, words, files, nothing_left) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT OR REPLACE INTO goal_round_ends (goal_id, round, commit_id, words, files, nothing_left, not_saved) VALUES (?, ?, ?, ?, ?, ?, ?)',
     )
-    .run(goal.id, goal.round, end.commit, end.words, end.files, end.nothingLeft ? 1 : 0)
+    .run(
+      ...[goal.id, goal.round, end.commit, end.words, end.files, end.nothingLeft ? 1 : 0],
+      JSON.stringify(end.notSaved ?? []),
+    )
 }

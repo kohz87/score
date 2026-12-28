@@ -28,10 +28,12 @@ const linksIn = (entries) =>
 const folded = (name) => name.normalize('NFC').toLowerCase()
 /**
  * What the person brought along is never committed, whatever the ignore files say: neither under its name, however that is written,
- * nor its text under another one. What the project has itself is none of it.
+ * nor its text under another one. What the project has itself is none of it, nor a name that the person let go since ("freed"); the
+ * text always is.
  */
 function broughtOnes(base) {
   const names = (ask.names ?? []).map(folded)
+  const freed = new Set((ask.freed ?? []).map(folded))
   const ids = new Set(ask.ids ?? [])
   if (names.length + ids.size === 0) return null
   const had = { names: new Set(), ids: new Set() }
@@ -41,29 +43,35 @@ function broughtOnes(base) {
   }
   return (path, id) => {
     const name = folded(bytes(path).toString('utf8'))
-    if (!had.names.has(path) && names.some((one) => name === one || name.startsWith(one + '/'))) return 'name'
-    return ids.has(id) && !had.ids.has(id) ? 'text' : null
+    const isNamed = !had.names.has(path) && !freed.has(name) && names.some((one) => name === one || name.startsWith(one + '/'))
+    return { name: isNamed, text: ids.has(id) && !had.ids.has(id) }
   }
 }
-/** Where it is in a commit since the start all the same: agents can commit by themselves. */
+/**
+ * Where it is in a commit since the start all the same: agents can commit by themselves. "free": only the name is one of those, in
+ * every commit.
+ */
 function inCommits(base, id) {
   const isOne = broughtOnes(base)
   if (isOne === null) return []
-  const found = new Set()
+  const found = new Map()
   const parts = must('since', { fill: { '{range}': base + '..' + id } }).out.split('\0')
   for (let n = 0; n < parts.length; n += 1) {
     const [, made] = /^\n*:\d+ \d+ [0-9a-f]+ ([0-9a-f]+) [A-Z]\d*$/.exec(parts[n]) ?? []
     if (made === undefined) continue
     n += 1
-    if (!/^0+$/.test(made) && isOne(parts[n], made)) found.add(parts[n])
+    if (/^0+$/.test(made)) continue
+    const { name, text } = isOne(parts[n], made)
+    if (name || text) found.set(parts[n], !text && found.get(parts[n]) !== false)
   }
-  return [...found]
+  return [...found].map(([path, free]) => ({ path, free }))
 }
-const inBranch = () => ({ names: inCommits(ask.base, ask.id).slice(0, 5) })
+const inBranch = () => ({ names: inCommits(ask.base, ask.id).slice(0, 5).map(({ path }) => path) })
 
 /**
  * Every change into this index. A repository inside the copy would be a link that leads nowhere, so it is left out: those that
- * aren't of a sub-agent come back by name, and so do files with the text of one that was brought along.
+ * aren't of a sub-agent come back by name, and so do files with the text of one that was brought along ("copied") or with the name
+ * of one ("named").
  */
 function takeAll(env, rows, base) {
   const inside = rows.filter((row) => row.kind === '?' && row.module).map(({ path }) => path.slice(0, -1))
@@ -82,13 +90,14 @@ function takeAll(env, rows, base) {
   const isOne = broughtOnes(base)
   const brought = (isOne === null ? [] : must('entries', { env }).out.split('\0').filter(Boolean)).flatMap((line) => {
     const path = line.slice(line.indexOf('\t') + 1)
-    const by = isOne(path, line.split(' ')[1])
-    return by ? [{ path, by }] : []
+    const { name, text } = isOne(path, line.split(' ')[1])
+    return name || text ? [{ path, name, text }] : []
   })
   if (brought.length > 0) must('index', { env, input: list(brought.map(({ path }) => place(path, null))) })
   return {
     inside: [...new Set([...inside, ...links])].filter((name) => !name.startsWith(SUBS)),
-    copied: brought.filter(({ by }) => by === 'text').map(({ path }) => path),
+    copied: brought.filter(({ name }) => !name).map(({ path }) => path),
+    named: brought.filter(({ name }) => name).map(({ path, text }) => ({ path, free: !text })),
   }
 }
 
@@ -120,12 +129,13 @@ function save() {
   const seen = look()
   const own = ownIndex()
   try {
-    const { inside, copied } = takeAll(own.env, seen.rows, ask.base)
+    const { inside, copied, named } = takeAll(own.env, seen.rows, ask.base)
     const tree = must('tree', { env: own.env }).out.trim()
     const ref = nameOf(HEADS + ask.branch)
     const canCommit = !isUnfinished() && seen.ref === ref && seen.head !== null
+    const held = canCommit ? inCommits(ask.base, seen.head) : []
     const troubles = canCommit
-      ? [['committed', inCommits(ask.base, seen.head)], ['copied', copied], ['inside', inside]]
+      ? [['committed', held.map(({ path }) => path)], ['copied', copied], ['inside', inside]]
       : [[isUnfinished() ? 'unfinished' : 'moved', ['']]]
     const [kind, names] = troubles.find(([, some]) => some.length > 0) ?? []
     const trouble = kind && { kind, names: names.filter(Boolean).slice(0, 5) }
@@ -142,7 +152,12 @@ function save() {
       const [added, removed, ...path] = line.split('\t')
       return { path: path.join('\t'), added: added === '-' ? null : Number(added), removed: removed === '-' ? null : Number(removed) }
     })
-    return { tree, id: canCommit ? id : undefined, counts, files: lines.length, trouble, left: leftBehind(id) }
+    const isLast = (path) => named.every((one) => one.path !== path || one.free)
+    return {
+      ...{ tree, id: canCommit ? id : undefined, counts, files: lines.length, trouble, left: leftBehind(id) },
+      held: held.slice(0, 50).map(({ path, free }) => ({ path, free: free && isLast(path) })),
+      named: named.filter(({ path }) => held.every((one) => one.path !== path)).slice(0, 50),
+    }
   } finally {
     own.remove()
   }

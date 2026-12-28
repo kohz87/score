@@ -1,11 +1,11 @@
 import type { GoalUse, LongWork } from '@score/contract'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
-import { disposeRoomTest } from '../room/room-test-utils.tsx'
+import { disposeRoomTest, jsonResponse } from '../room/room-test-utils.tsx'
 import { GoalNote } from './GoalNote.tsx'
 import { GoalPanel } from './GoalPanel.tsx'
 import { lineNow, withoutGoalBlocks } from './goal-words.ts'
-import { atWork, button, madeUpGoal, openChat, workOf } from './goal-test-helpers.tsx'
+import { atWork, button, madeUpGoal, openChat, refusal, workOf } from './goal-test-helpers.tsx'
 
 afterEach(() => {
   disposeRoomTest()
@@ -39,7 +39,7 @@ const run: LongWork = {
 test('a round that is over is one line, and opens to what was done', async () => {
   const words = 'Made the list shorter.\nTwo tests are new.'
   const round = { round: 2, words, files: 3, startedAt: AT, endedAt: '2026-10-24T09:14:00.000Z' }
-  const work = workOf({ rounds: [round] })
+  const work = workOf({ rounds: [{ ...round, notSaved: [] }] })
   openChat(atWork(), undefined, { work, more: <GoalNote goalId="goal-1" round={2} /> })
   const line = await screen.findByRole('button', { name: 'Round 2 Made the list shorter.' })
   expect(line.getAttribute('aria-expanded')).toBe('false')
@@ -49,7 +49,7 @@ test('a round that is over is one line, and opens to what was done', async () =>
 })
 
 test('earlier rounds fold into the line of the newest one', async () => {
-  const one = (round: number) => ({ round, words: `Did ${round}`, files: round, startedAt: AT, endedAt: AT }) // prettier-ignore
+  const one = (round: number) => ({ round, words: `Did ${round}`, files: round, startedAt: AT, endedAt: AT, notSaved: [] }) // prettier-ignore
   const work = workOf({ rounds: [one(1), one(2), one(3)] })
   const notes = [1, 2, 3].map((round) => <GoalNote key={round} goalId="goal-1" round={round} />)
   openChat(atWork(), undefined, { work, more: notes })
@@ -59,6 +59,31 @@ test('earlier rounds fold into the line of the newest one', async () => {
   fireEvent.click(line)
   expect(screen.getAllByRole('heading', { name: /^Round \d$/ }).map(({ textContent }) => textContent)).toEqual(['Round 1', 'Round 2', 'Round 3']) // prettier-ignore
   expect(screen.getByText('Did 1')).toBeTruthy()
+})
+
+test('a file that wasn’t saved is told on the round’s line, folded or open, and the person can say it is another one', async () => {
+  const round = { round: 2, words: 'Did it.', files: 3, startedAt: AT, endedAt: AT }
+  const notSaved = [
+    { path: 'notes.md', canSave: true },
+    { path: 'local.json', canSave: false },
+  ]
+  const answer = vi.fn<() => Response>()
+  answer.mockReturnValueOnce(refusal('It has changed.')).mockReturnValueOnce(jsonResponse({}))
+  const { sent } = openChat(atWork(), answer, {
+    ...{ work: workOf({ rounds: [{ ...round, notSaved }] }) },
+    more: <GoalNote goalId="goal-1" round={2} />,
+  })
+  const line = await screen.findByRole('button', { name: /^Round 2/ })
+  const told = () => screen.getByText('notes.md').closest('p')!.textContent
+  expect(told()).toBe('notes.md wasn’t saved: a file of that name was brought along once.')
+  expect(screen.getAllByRole('button', { name: /another file/ })).toHaveLength(1)
+  fireEvent.click(line)
+  expect(told()).toContain('wasn’t saved')
+  const save = () => fireEvent.click(button('It’s another file, save it: notes.md'))
+  save()
+  expect((await screen.findByRole('alert')).textContent).toBe('It has changed.')
+  save()
+  await waitFor(() => expect(sent).toEqual(Array(2).fill({ path: '/save-file', body: { path: 'notes.md' } }))) // prettier-ignore
 })
 
 test('what it has used stands with who does what, and on the end card with what was left behind', async () => {
@@ -131,6 +156,7 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   expect(lineNow([], workOf({ now, waitsUntil }), null)).toMatch(
     /^Waits for the plan’s limit, until \d/,
   )
+  expect(lineNow([], workOf({ waitsShort: true }), null)).toBe('Waits a minute: many programs started') // prettier-ignore
   expect(lineNow([], workOf({ unread: 2 }), null)).toContain('2 messages for the next step')
 })
 

@@ -6,7 +6,7 @@ import { goOn, endGoal, startGoal, stopGoal } from '../../src/domain/goals/acts.
 import type { GoalServices } from '../../src/domain/goals/seam.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { goalRefusal } from '../../src/domain/goals/work/gate.ts'
-import type { GoalPlace } from '../../src/domain/goals/work/place.ts'
+import type { GoalPlace, SavedPlace } from '../../src/domain/goals/work/place.ts'
 import { createGoalRunner, type RunningGoals } from '../../src/domain/goals/work/runner.ts'
 import { keepWords } from '../../src/domain/goals/work/store.ts'
 import { goalWork } from '../../src/domain/goals/work/work-view.ts'
@@ -53,7 +53,7 @@ export interface World {
   /** Commands that change files. */
   writes: Set<string>
   /** What isn't as it should be in the copy; null: nothing. */
-  copy: { trouble: string | null; isGrave: boolean; leftBehind: string[] }
+  copy: Pick<Required<SavedPlace>, 'trouble' | 'isGrave' | 'leftBehind' | 'notSaved' | 'held'>
   /** For each copy made: what each of the chat's earlier goals brought. */
   earlier: string[][][]
   /** The project's list of commands that Score may run. */
@@ -103,7 +103,13 @@ export async function world(
   const fails = new Set<string>()
   const writes = new Set<string>()
   const earlier: string[][][] = []
-  const copy: World['copy'] = { trouble: null, isGrave: false, leftBehind: [] }
+  const copy: World['copy'] = {
+    trouble: null,
+    isGrave: false,
+    leftBehind: [],
+    notSaved: [],
+    held: [],
+  }
   let files = 0
   let dead = false
   const place: GoalPlace = {

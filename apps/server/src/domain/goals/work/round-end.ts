@@ -126,7 +126,7 @@ export function roundOver(
       ? 'Stopped in the middle.'
       : short(withoutBlocks(last?.reply ?? '').split('\n')[0] ?? '', 200)) || // prettier-ignore
     'No words about it.'
-  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft }) // prettier-ignore
+  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft, notSaved: saved.notSaved ?? [] }) // prettier-ignore
   const events = endRound(sqlite, goalId, now)
   const add = (more: DomainEventDraft[]) => [...events, ...more]
 

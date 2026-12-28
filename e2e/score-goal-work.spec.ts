@@ -73,6 +73,34 @@ for (const { colorScheme, width } of looks)
       await shot(page, name('room'))
       await page.getByRole('link', { name: '← Goal' }).click()
       await expect(met).toBeVisible()
+
+      // Fake mode has no copy, so this is as the server would say it: a file left out for its name, and an old copy.
+      await page.route(/\/api\/goals\/[^/]+\/work$/, async (route) => {
+        const json = (await (await route.fetch()).json()) as { work: { rounds: object[] } }
+        const notSaved = [
+          { path: 'notes.md', canSave: true },
+          { path: 'local.json', canSave: false },
+        ]
+        const rounds = json.work.rounds.map((round) => ({ ...round, notSaved }))
+        const copy = { branch: 'goal-1', note: null, mergedInto: 'main', startClean: 'done' }
+        await route.fulfill({ json: { ...json, work: { ...json.work, copy, rounds, notSaved } } })
+      })
+      const lost = 'This copy still has 2 files that aren’t committed. It would be lost for good.'
+      await page.route(/\/old-copy$/, (route) => route.fulfill({ json: { lost } }))
+      await page.reload()
+      await expect(met.getByRole('button', { name: 'It’s another file, save it: notes.md' })).toBeVisible() // prettier-ignore
+      await expect(page.getByText('a file of that name was brought along once')).toHaveCount(2)
+      const old = met.getByRole('button', { name: 'Remove the old copy' })
+      await old.scrollIntoViewIfNeeded()
+      await noSideScroll(page)
+      await shot(page, name('not-saved'))
+      await old.click()
+      const asks = page.getByRole('dialog', { name: 'Remove the old copy?' })
+      await expect(asks).toContainText('2 files that aren’t committed')
+      await shot(page, name('remove'))
+      await asks.getByRole('button', { name: 'Cancel' }).click()
+      await expect(asks).toHaveCount(0)
+      await page.unrouteAll({ behavior: 'wait' })
     })
     await page.close()
   })

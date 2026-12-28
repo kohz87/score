@@ -300,6 +300,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'wf_tokens',
     'work_brought',
     'work_copies',
+    'work_freed',
     'work_installs',
     'workflow_definitions',
     'workflow_versions',

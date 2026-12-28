@@ -4578,6 +4578,9 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `POST /api/goals/:id/merge` | paired browser | `GoalMergeSeen` as it was shown | `GoalWorkResponse` with `copy.mergedInto`; `409 conflict` when something moved on or doesn't fit, and nothing is changed. The same press again only answers |
 | `POST /api/goals/:id/push` | paired browser | | `201` `CodeAsk`: the card of section 30; nothing is pushed before its answer |
 | `POST /api/goals/:id/start-clean` | paired browser | | `GoalWorkResponse` with `copy.startClean: 'done'` (decision 247): the chat's next goal gets a new copy, and this one is kept. A paused goal ends with it. Only while `copy.startClean` is `offered`: a commit on the goal's branch has a file that was only brought along. `409 conflict` otherwise, and while the goal or its agent is at work |
+| `GET /api/goals/:id/old-copy` | paired browser | | `GoalOldCopy` `{ lost }`: what would go with the copy that was put aside, in a sentence, or `null`; `409 conflict` unless `copy.startClean` is `done` |
+| `POST /api/goals/:id/remove-copy` | paired browser | `GoalOldCopy` as it was shown | `GoalWorkResponse` with `copy.startClean: null`. `409 unmerged_work` with the new sentence when something else would be lost by now, and nothing is removed. The same press again only answers |
+| `POST /api/goals/:id/save-file` | paired browser | `{ path }` | `GoalWorkResponse` (decision 248): the person says that it is another file than the one brought along once, so its name may be committed in the project from now on. After the end it is committed at once and `copy.mergedInto` is `null` again. `409 conflict` for a file whose text was brought along, one of this goal's own, or one that has changed or is gone |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
   `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.
@@ -4586,6 +4589,8 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 - `work.waitsUntil`: a plan's limit resets then (decision 244). While the goal is `running` its next step waits for it; with `paused.reason` `limit` it is only told.
 - `work.use`: tokens of the coding agents with their price at API prices (`atMost` as in Reports), `spentUsd` of Score's own agents, and `limits`, the newest reading of each plan; `null` before any program said. A gauge: nothing stops a goal for it.
 - `work.leftBehind`: folders of sub-agents in the copy with work that isn't on the goal's branch.
+- `work.notSaved`, `rounds[].notSaved`: files left out of Score's commits because one of that name was brought along once; `work.held`: such files that an agent committed. `canSave`: the person may press `save-file`.
+- `work.waitsShort`: the next step waits a minute, as Score started many programs. `waitsUntil` is only for a plan's limit.
 - As long as a goal of a chat is `waiting`, `running` or `paused`, every other turn of that chat ends at its start with a sentence, a retry too.
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.

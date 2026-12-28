@@ -269,7 +269,7 @@ const NONE =
     mcp_server_ways server_confirms phone_door phone_files phone_sends phones
   team_rules team_state telegram_asked telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages typed_words wf_consumed wf_nodes wf_results wf_steps
-  work_brought work_installs workflow_definitions workspaces`.split(/\s+/)
+  work_brought work_freed work_installs workflow_definitions workspaces`.split(/\s+/)
 
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']

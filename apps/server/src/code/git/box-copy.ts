@@ -109,7 +109,7 @@ function work() {
   if (head !== null) ids.add(head)
   const tips = present([...ids])
   const isOne = broughtOnes(null)
-  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, ''))
+  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, '').name)
   return { files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
 }
 /** Those of these commits that the main branch of the project doesn't have. */

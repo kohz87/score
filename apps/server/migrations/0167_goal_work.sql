@@ -41,6 +41,9 @@ CREATE TABLE goal_work (
   trouble_told INTEGER NOT NULL DEFAULT 0 CHECK (trouble_told IN (0, 1)),
   -- Worktrees of sub-agents whose work isn't on the goal's branch, by name.
   left_behind TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_behind)),
+  -- Files that no commit has because one of that name was brought along once, for another goal; and those that an agent committed.
+  not_saved TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(not_saved)),
+  held TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(held)),
   -- The person's files that Score put into its copy or above it: name, place and Git's ids of the text. They are never committed.
   brought TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(brought)),
   -- 1: as of the last look a commit on its branch has a file that was only brought along.
@@ -95,6 +98,8 @@ CREATE TABLE goal_round_ends (
   files INTEGER NOT NULL CHECK (files >= 0),
   -- The starting agent said that nothing is left to do.
   nothing_left INTEGER NOT NULL CHECK (nothing_left IN (0, 1)),
+  -- As in goal_work, when this round ended.
+  not_saved TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(not_saved)),
   PRIMARY KEY (goal_id, round),
   FOREIGN KEY (goal_id, round) REFERENCES goal_rounds(goal_id, round) ON DELETE CASCADE
 ) STRICT;

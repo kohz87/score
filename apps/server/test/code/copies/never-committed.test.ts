@@ -190,6 +190,105 @@ test('what another goal of the project brought goes nowhere either: unticked, in
   expect(at.run('log', '-p', '--all')).not.toContain('PEAR')
 })
 
+/** A later goal of the project, without the file that an earlier one brought. */
+async function later() {
+  const all = placed()
+  const { begin, place, store, at, copies: work } = all
+  const one = await begin('# x\n')
+  fs.rmSync(path.join(at.at.own, '.claude'), { recursive: true })
+  const made = await place.make(CHAT, [], { before: [{ root: one.root, brought: one.brought! }] })
+  const { source } = await work.look(CHAT)
+  const goal = { ...made, root: made.root!, branch: made.branch! }
+  fs.mkdirSync(path.join(goal.root, '.claude'), { recursive: true })
+  const put = (text: string, name = NAME) => fs.writeFileSync(path.join(goal.root, name), text)
+  const committed = () => inCopy(goal.root, 'ls-tree', '-r', '--name-only', goal.branch).split('\n')
+  return { ...all, goal, put, committed, never: () => store.neverIn(source), source }
+}
+const OTHER = '{"permissions":{"allow":[]}}\n'
+
+test('a new file of such a name is told, and saved only after the person said that it is another one', async () => {
+  const { place, home, goal, put, committed, never, store, source, begin } = await later()
+  put(OTHER)
+  put('x\n', 'work.txt')
+  const first = await place.save(CHAT, goal, 'Round 1')
+  expect(first).toMatchObject({ files: [{ path: 'work.txt' }], trouble: null, notSaved: [{ path: NAME, canSave: true }] }) // prettier-ignore
+  expect(committed()).not.toContain(NAME)
+  // Another name can't be let go in passing.
+  expect(await refusal(place.saveName!(CHAT, goal, 'work.txt', null))).toMatch(/changed or is gone/)
+  expect(never().freed).toEqual([])
+
+  const { saved, before } = await place.saveName!(CHAT, goal, NAME, 'After the end')
+  expect(saved).toMatchObject({ notSaved: [], trouble: null })
+  expect([before, saved.commit === before]).toEqual([first.commit, false])
+  expect(committed()).toContain(NAME)
+  expect((await home.look(goal)).into).toBe('main')
+  // An open change of it counts again before Merge, now that it would come along.
+  put(`${OTHER}\n`)
+  expect(await refusal(home.look(goal))).toMatch(/isn’t committed|isn’t/)
+
+  // Its first text stays out for ever, also under the name that was let go.
+  put(TEXT)
+  const back = await place.save(CHAT, goal, 'Round 2')
+  expect(back.trouble).toContain(NAME)
+  expect(inCommits(goal.root)).toBe(false)
+
+  // Brought along again, it is the person's own once more.
+  store.remember(source, { name: 'x', place: 'elsewhere.json', ids: [] })
+  expect(never().freed).toEqual([NAME])
+  fs.rmSync(path.join(goal.root, NAME))
+  await place.save(CHAT, goal, 'Round 3')
+  await begin('# y\n')
+  expect(never().freed).toEqual([])
+})
+
+test('the text that was brought is never let go, nor a file of this goal’s own', async () => {
+  const { place, goal, put, never, begin } = await later()
+  put(TEXT)
+  expect((await place.save(CHAT, goal, 'Round 1')).notSaved).toEqual([{ path: NAME, canSave: false }]) // prettier-ignore
+  expect(await refusal(place.saveName!(CHAT, goal, NAME, null))).toMatch(/never saved/)
+  fs.rmSync(path.join(goal.root, NAME))
+  const own = await begin('# z\n')
+  fs.writeFileSync(path.join(own.root, NAME), OTHER)
+  // The person ticked it for this goal, so there is nothing to tell.
+  expect((await place.save(CHAT, own, 'Round 1')).notSaved).toEqual([])
+  commit(own.root)
+  expect(await place.save(CHAT, own, null)).toMatchObject({ isGrave: true, held: [{ path: NAME, canSave: false }] }) // prettier-ignore
+  expect(await refusal(place.saveName!(CHAT, own, NAME, null))).toMatch(/never saved/)
+  expect(never().freed).toEqual([])
+})
+
+test('one that an agent committed may stay after the person’s word, unless the brought text is in any commit', async () => {
+  const { place, home, goal, put } = await later()
+  put(OTHER)
+  commit(goal.root)
+  const held = await place.save(CHAT, goal, 'Round 1')
+  expect(held).toMatchObject({ isGrave: true, held: [{ path: NAME, canSave: true }], notSaved: [] })
+  put(TEXT)
+  commit(goal.root)
+  put(OTHER)
+  commit(goal.root)
+  expect((await place.save(CHAT, goal, null)).held).toEqual([{ path: NAME, canSave: false }])
+  expect(await refusal(place.saveName!(CHAT, goal, NAME, null))).toMatch(/never saved/)
+  inCopy(goal.root, 'reset', '-q', '--hard', 'HEAD~2')
+  const { saved } = await place.saveName!(CHAT, goal, NAME, null)
+  expect(saved).toMatchObject({ isGrave: false, held: [], trouble: null })
+  expect((await home.look(goal)).into).toBe('main')
+})
+
+test('whatever stands in such a file: it can be let go exactly when its text was never brought', async () => {
+  const { place, goal, put, store, source } = await later()
+  const text = fc.oneof(fc.constant(TEXT), fc.constant(TEXT.replace('\n', '\r\n')), fc.string({ minLength: 1 })) // prettier-ignore
+  await fc.assert(
+    fc.asyncProperty(text, async (said) => {
+      put(said)
+      const [file] = (await place.save(CHAT, goal, null)).notSaved!
+      expect(file).toEqual({ path: NAME, canSave: !said.includes('PEAR') })
+      expect(store.neverIn(source).freed).toEqual([])
+    }),
+    { numRuns: 12 },
+  )
+})
+
 test('a file that couldn’t be written all the way counts as well', async () => {
   const { place, at, copies: all, store } = placed()
   at.commit('.gitignore', '*.env\nuploads/\n*.sqlite\n')
@@ -213,7 +312,7 @@ test('a file that couldn’t be written all the way counts as well', async () =>
   expect(seen).toEqual([[NAME]])
   expect((await place.make(CHAT, [], {})).brought).toEqual([])
   expect(store.neverIn(source).names).toEqual([NAME])
-  expect(store.neverIn('/another/project')).toEqual({ names: [], ids: [] })
+  expect(store.neverIn('/another/project')).toEqual({ names: [], ids: [], freed: [] })
 })
 
 test('a text that the project has itself is no secret', async () => {

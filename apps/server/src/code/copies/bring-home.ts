@@ -46,7 +46,7 @@ export function createGoalHome(deps: {
       if (named === null) throw conflict(GONE)
       if (named.length > 0) throw new HoldsBrought(broughtWords(named))
     }
-    const left = (await branchIn(root)) === branch ? await git.uncommitted(copy, never.names) : 0
+    const left = (await branchIn(root)) === branch ? await git.uncommitted(copy, never) : 0
     if (left > 0)
       throw conflict(
         `The goal’s copy has ${left === 1 ? 'a file that isn’t' : `${left} files that aren’t`} committed, so not all of the work would come along. Nothing was done.`,

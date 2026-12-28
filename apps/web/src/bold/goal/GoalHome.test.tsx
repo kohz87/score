@@ -79,15 +79,49 @@ test('Start clean is offered when a commit holds what may not go on, and says wh
   // On the end card it ends nothing, and once done there is nothing more to press.
   for (const [startClean, words] of [
     ['offered', /^The next one in this chat/],
-    ['done', /begins in a new copy\. The old one is kept/],
+    ['done', /begins in a new copy\.$/],
   ] as const) {
     // prettier-ignore
     openChat(atWork({ state: 'ended', ended }), undefined, { work: workOf({ copy: { ...copy, startClean } }), more: <GoalNote goalId="goal-1" round={null} /> }) // prettier-ignore
     const card = within(await screen.findByRole('group', { name: 'Start clean' }))
     expect(card.getByText(words)).toBeTruthy()
-    expect(card.queryAllByRole('button')).toHaveLength(startClean === 'done' ? 0 : 1)
+    expect(card.getAllByRole('button').map((one) => one.textContent)).toEqual([startClean === 'done' ? 'Remove' : 'Start clean']) // prettier-ignore
     disposeRoomTest()
   }
+})
+test('Remove names what is lost with the old copy, and sends exactly that', async () => {
+  const lost = 'This copy still has 2 files that aren’t committed. It would be lost for good.'
+  const more = lost.replace('2', '3')
+  const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'done' } as const
+  const answer = vi.fn<() => Response>()
+  answer
+    .mockReturnValueOnce(jsonResponse({ error: { code: 'unmerged_work', message: more } }, 409))
+    .mockReturnValueOnce(jsonResponse({}))
+  const { sent } = openChat(atWork({ state: 'ended', ended }), answer, { lost, work: workOf({ copy }), more: <GoalNote goalId="goal-1" round={null} /> }) // prettier-ignore
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove the old copy' }))
+  const box = within(screen.getByRole('dialog', { name: 'Remove the old copy?' }))
+  const remove = box.getByRole<HTMLButtonElement>('button', { name: 'Remove' })
+  expect(remove.disabled).toBe(true)
+  expect(await box.findByText(/2 files that aren’t committed/)).toBeTruthy()
+  expect(sent).toEqual([])
+  fireEvent.click(remove)
+  // It has more by now, so it is asked again.
+  expect(await box.findByText(/3 files that aren’t committed/)).toBeTruthy()
+  expect(box.getByRole('alert').textContent).toContain('nothing was removed')
+  fireEvent.click(remove)
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(sent).toEqual([lost, more].map((lost) => ({ path: '/remove-copy', body: { lost } })))
+})
+test('the pause for a commit of the agent offers to let the name go, but not for the text itself', async () => {
+  const paused = { reason: 'asks', note: 'notes.md is in its commits.', at: ended.at } as const
+  const held = [
+    { path: 'notes.md', canSave: true },
+    { path: 'local.json', canSave: false },
+  ]
+  const { sent } = openChat(atWork({ state: 'paused', paused }), () => jsonResponse({}), { work: workOf({ held }) }) // prettier-ignore
+  fireEvent.click(await screen.findByRole('button', { name: /^It’s another file, save it/ }))
+  await waitFor(() => expect(sent).toEqual([{ path: '/save-file', body: { path: 'notes.md' } }]))
+  expect(screen.queryByText('local.json')).toBeNull()
 })
 test('without such a commit nothing of it is said', async () => {
   const { card } = await endCard(undefined)

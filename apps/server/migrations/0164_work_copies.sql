@@ -41,6 +41,13 @@ CREATE TABLE work_brought (
   PRIMARY KEY (source, name, id)
 ) STRICT, WITHOUT ROWID;
 
+-- Names of these that a file may have again: the person said that it is another one. As small letters. Its text is never let go.
+CREATE TABLE work_freed (
+  source TEXT NOT NULL CHECK (source GLOB '/*'),
+  name TEXT NOT NULL CHECK (name != ''),
+  PRIMARY KEY (source, name)
+) STRICT, WITHOUT ROWID;
+
 -- What the person said installs a project's packages in a copy. Never guessed.
 CREATE TABLE work_installs (
   source TEXT PRIMARY KEY CHECK (source GLOB '/*'),

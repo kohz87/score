@@ -4,6 +4,7 @@ import { useGoal } from './goal-queries.ts'
 import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
 import { GoalClean } from './GoalClean.tsx'
 import { GoalHome } from './GoalHome.tsx'
+import { GoalNamed } from './GoalNamed.tsx'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalUse } from './GoalUse.tsx'
 import { Chevron } from './goal-parts.tsx'
@@ -43,6 +44,7 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
         <span className="goal-round-line">{open ? '' : done.words.trim().split('\n')[0]}</span>
         <Chevron />
       </button>
+      {!open && <GoalNamed goalId={goalId} files={done.notSaved} />}
       {open && (
         <div id={id}>
           {rounds.map((one) => (
@@ -57,6 +59,7 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
                   .filter(Boolean)
                   .join(' · ')}
               </p>
+              <GoalNamed goalId={goalId} files={one.notSaved} />
             </div>
           ))}
         </div>
@@ -76,6 +79,8 @@ function GoalEnd({ goalId }: { goalId: string }) {
       left={work?.filesLeft ?? 0}
       copy={work?.copy ?? null}
       behind={work?.leftBehind ?? []}
+      notSaved={work?.notSaved ?? []}
+      held={work?.held ?? []}
       use={work?.use ?? null}
     />
   )
@@ -94,6 +99,8 @@ export function GoalEnded({
   left,
   copy,
   behind = [],
+  notSaved = [],
+  held = [],
   use = null,
 }: {
   goal: GoalView
@@ -101,6 +108,8 @@ export function GoalEnded({
   left: number
   copy: GoalWork['copy']
   behind?: readonly string[]
+  notSaved?: GoalWork['notSaved']
+  held?: GoalWork['held']
   use?: GoalWork['use']
 }) {
   const id = useId()
@@ -147,8 +156,10 @@ export function GoalEnded({
         </div>
       )}
       <LeftBehind names={behind} />
+      <GoalNamed goalId={goal.id} files={notSaved} />
+      <GoalNamed goalId={goal.id} files={held} held />
       <GoalUse use={use} over />
-      {copy && count > 0 && <GoalHome goalId={goal.id} copy={copy} />}
+      {copy && count > 0 && <GoalHome key={copy.mergedInto} goalId={goal.id} copy={copy} />}
       <GoalClean goalId={goal.id} copy={copy} />
     </section>
   )

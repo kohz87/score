@@ -90,7 +90,7 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
 export const workOf = (over: Partial<GoalWork> = {}): GoalWork => ({
   ...{ id: 'goal-1', long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0 },
   ...{ rounds: [], now: null, waitsUntil: null, chat: null, unread: 0 },
-  ...{ leftBehind: [], use: null },
+  ...{ leftBehind: [], notSaved: [], held: [], waitsShort: false, use: null },
   ...over,
 })
 
@@ -127,6 +127,7 @@ export function openChat(
     more = null,
     merge = jsonResponse({}, 500),
     asks = [],
+    lost = null,
   }: {
     work?: GoalWork
     place?: GoalPlaceResponse
@@ -135,6 +136,8 @@ export function openChat(
     /** What a look before a merge says. */
     merge?: Response
     asks?: CodeAsk[]
+    /** What would go with the old copy. */
+    lost?: string | null
   } = {},
 ) {
   let goal = first
@@ -159,6 +162,7 @@ export function openChat(
       if (url.endsWith('/goals/goal-1/work')) return jsonResponse({ asOfSeq: 1, work })
       if (url.endsWith('/code/asks')) return jsonResponse({ asks })
       if (url.endsWith('/merge') && init.method !== 'POST') return merge
+      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ lost })
       if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
       if (url.endsWith('/coding-agents/builder/goal-commands')) {
         if (init.method === 'POST') {

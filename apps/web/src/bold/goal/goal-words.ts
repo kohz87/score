@@ -55,6 +55,7 @@ export function lineNow(
   run: LongWork | null,
 ): string {
   if (work?.waitsUntil) return `Waits for the plan’s limit, until ${clock(work.waitsUntil)}`
+  if (work?.waitsShort) return 'Waits a minute: many programs started'
   if (work?.now?.kind === 'checks') return 'Score runs the checks'
   const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
   const unread = work?.unread ?? 0
