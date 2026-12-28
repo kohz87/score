@@ -44,7 +44,7 @@ function world(change: Partial<LocalDeps> = {}) {
 
 test('the command is one argument of the fixed line, and nothing of the server is in it', async () => {
   vi.stubEnv('EXAMPLE_API_KEY', 'made-up-key')
-  vi.stubEnv('SCORE_HOME', '/work/score')
+  vi.stubEnv('SCORE_HOME', '/made-up-home/score')
   const text = fc.oneof(
     fc.constantFrom('--', '--bind / /', '$(id) "x"', '-c'),
     fc.string({ minLength: 1 }).filter((command) => !command.includes('\0')),
@@ -80,8 +80,12 @@ test('the command is one argument of the fixed line, and nothing of the server i
       )
       expect([file, env]).toEqual(['/usr/bin/python3', {}])
       expect(args.slice(0, 1)).toEqual(['-I'])
-      expect(args.slice(2)).toEqual([String(process.pid), '3', '--', line.file, ...line.args])
-      expect(args.join('\n')).not.toMatch(/made-up-key|\/work\/score/)
+      // Open for the command: its folders alone. The first number after the last of them is closed, and all above it.
+      const named = line.args.flatMap((arg, at) => (/-fd$/.test(line.args[at - 1] ?? '') ? [Number(arg)] : [])) // prettier-ignore
+      const fds = String(Math.max(...named) + 1)
+      expect(args.slice(2, 7)).toEqual([String(process.pid), '3', '--fds', fds, '--'])
+      expect(args.slice(7)).toEqual([line.file, ...line.args])
+      expect(args.join('\n')).not.toMatch(/made-up-key|made-up-home/)
     }),
     { numRuns: 60 },
   )
@@ -103,7 +107,7 @@ test('it starts only when the probe of its own network setting passed, asked for
           expect(localOffer(state, network, true).ready).toBe(may)
           // And in nothing weaker instead: the only thing ever started is the helper with bwrap behind it (R3-14c).
           expect(computer.commands).toHaveLength((started += may ? 1 : 0))
-          expect(computer.commands.every(({ args }) => args[5] === '/usr/bin/bwrap')).toBe(true)
+          expect(computer.commands.every(({ args }) => args[7] === '/usr/bin/bwrap')).toBe(true)
         }
       },
     ),

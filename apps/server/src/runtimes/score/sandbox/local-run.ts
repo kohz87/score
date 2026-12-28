@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
 import { isInside } from '../../../workspace/policy.ts'
-import { PDEATHSIG_SCRIPT } from '../../coding/pdeathsig-exec.ts'
 import {
   confinedCommand,
   confinementProblem,
@@ -26,7 +25,7 @@ import { abortOf, createLiveRuns, UNAVAILABLE, type DockerSandbox } from './live
 import { createEnder, type LocalProcess, type Processes } from './local-ending.ts'
 import type { LocalStore } from './local-store.ts'
 import { withLimits, type Command, type LocalUnits } from './local-unit.ts'
-import { HELD, type HeldChild, type StartHeld } from './start-process.ts'
+import { HELD, heldHelper, type HeldChild, type StartHeld } from './start-process.ts'
 import { hasHooks } from './workspace-hooks.ts'
 
 // One command, one new bwrap sandbox on this computer (RT-runtime.md 7.4). What can't be confined isn't run at all.
@@ -120,8 +119,7 @@ export function createLocalSandbox(deps: LocalDeps): DockerSandbox {
       if (confinementProblem(confinement, deps.forbidden) !== null) return null
       const bare: Command = confinedCommand(bwrap, confinement, HELD)
       const { file, args, env } = deps.units.ready() ? deps.units.wrap(id, bare) : bare
-      const helper = ['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate), '--']
-      return deps.start(python, [...helper, file, ...args], {
+      return deps.start(python, [...heldHelper(open), file, ...args], {
         env,
         open,
         ...(stdin ? { stdin } : {}),

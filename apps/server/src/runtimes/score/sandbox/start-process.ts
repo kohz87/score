@@ -2,6 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { accessSync, constants, mkdirSync, rmSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Readable, Writable } from 'node:stream'
+import { PDEATHSIG_SCRIPT } from '../../coding/pdeathsig-exec.ts'
 import { processStart, type MemberIdentity } from '../../coding/proc.ts'
 import type { DockerChild, StartDocker } from './docker-client.ts'
 
@@ -34,6 +35,15 @@ export const startProcess: StartDocker = (file, args, { env, stdin }) =>
 
 /** The numbers under which a held program finds the pipe it waits on, bwrap's status and the open folders. */
 export const HELD = { gate: 3, status: 4, folders: 5 } as const
+
+/**
+ * What comes before the command: the helper that waits on the gate. It closes every open file but the ones named here, since
+ * Node also hands on those that Score itself was started with.
+ */
+export const heldHelper = (open: readonly number[]): string[] => [
+  ...['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate)],
+  ...['--fds', String(HELD.folders + open.length), '--'],
+]
 
 export interface HeldChild extends DockerChild {
   /** Null: it couldn't start. */

@@ -2,6 +2,8 @@ import { expect, test } from 'vitest'
 import { checkCommand } from '../../src/domain/engine/command-check/check.ts'
 
 const SIZE = 32_768
+/** GitHub's processors are shared and slower: the slowest text took 80 ms there. That it grows no faster than the text is measured below. */
+const LIMIT_MS = process.env['CI'] ? 150 : 50
 const fill = (piece: string): string => piece.repeat(Math.ceil(SIZE / piece.length)).slice(0, SIZE)
 
 /** Short pieces, repeated to 32 KB: characters, openings that never close, and the beginnings of the patterns. */
@@ -66,7 +68,7 @@ function isLinear(work: (text: string) => unknown, text: string): boolean {
   return Math.min(...long) < Math.min(...short) * 3 + 5
 }
 
-test('32 KB made to be slow takes under 50 ms of work, and a common command far less', () => {
+test('32 KB made to be slow takes under 50 ms of work (150 on GitHub), and a common command far less', () => {
   expect(hostile.length).toBeGreaterThanOrEqual(200)
   const times = hostile.map((text) => ({
     text: text.slice(0, 24),
@@ -76,7 +78,7 @@ test('32 KB made to be slow takes under 50 ms of work, and a common command far 
   const usual = 'git add -A && git commit -m "fix the tests" && git push origin main'
   const common = least(() => checkCommand(usual), 50)
   if (process.env['SCORE_TIMES']) console.log(times.slice(0, 12), { common, texts: times.length })
-  expect(times[0]!.ms, `the slowest is ${JSON.stringify(times[0]!.text)}`).toBeLessThan(50)
+  expect(times[0]!.ms, `the slowest is ${JSON.stringify(times[0]!.text)}`).toBeLessThan(LIMIT_MS)
   expect(common).toBeLessThan(5)
 }, 30_000)
 

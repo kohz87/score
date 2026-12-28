@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { DeskUnits } from '../desks/box/desk-units.ts'
-import { PDEATHSIG_SCRIPT } from '../runtimes/coding/pdeathsig-exec.ts'
 import {
   confinedCommand,
   confinementProblem,
@@ -13,7 +12,12 @@ import type { FoundBwrap } from '../runtimes/confine/find-bwrap.ts'
 import { closeBound, openBound } from '../runtimes/confine/open-bound.ts'
 import type { LocalProcess, Processes } from '../runtimes/score/sandbox/local-ending.ts'
 import { readStatus } from '../runtimes/score/sandbox/local-run.ts'
-import { HELD, type HeldChild, type StartHeld } from '../runtimes/score/sandbox/start-process.ts'
+import {
+  HELD,
+  heldHelper,
+  type HeldChild,
+  type StartHeld,
+} from '../runtimes/score/sandbox/start-process.ts'
 import { isInside } from '../workspace/policy.ts'
 import type { ProgramPlace } from './place.ts'
 import type { ProgramRuns } from './store.ts'
@@ -185,8 +189,7 @@ function hold(
     const problem = refused()
     if (problem !== null) throw new ProgramError(problem)
     const { file, args, env } = deps.units.wrap(id, confinedCommand(bwrap, confinement, HELD))
-    const helper = ['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate), '--']
-    return deps.start(python, [...helper, file, ...args], { env, open, talk: true })
+    return deps.start(python, [...heldHelper(open), file, ...args], { env, open, talk: true })
   } finally {
     closeBound(open)
   }
