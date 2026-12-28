@@ -2,6 +2,7 @@ import type { AgentSummary, RunningItem } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { copyText } from '../../data/clipboard.ts'
 import { agentDisplayName } from '../bold-agents.ts'
+import { focusLine, placeOf } from './running-focus.ts'
 import { forWords, keyOf, kindWord } from './running-model.ts'
 import {
   itemSeen,
@@ -25,7 +26,7 @@ export function RunningWindow({
   agents: readonly AgentSummary[]
 }) {
   const shown = useShownOutput()
-  const running = useChatRunning(shown ? roomId : null, jobId)
+  const running = useChatRunning(shown ? roomId : null, jobId, true)
   // Another chat: the window was for the one before.
   useEffect(() => () => showOutput(null), [roomId, jobId])
   if (!shown) return null
@@ -69,10 +70,13 @@ function Output({
   useEffect(() => {
     const element = dialog.current
     const from = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const place = from && placeOf(from)
     if (typeof element?.showModal === 'function' && !element.open) element.showModal()
     return () => {
       if (typeof element?.close === 'function' && element.open) element.close()
       if (from?.isConnected) from.focus()
+      // Its line went while the window was open, as a failure does that was looked at.
+      if (place && document.activeElement !== from) focusLine(place.list, place.at)
     }
   }, [])
   useEffect(() => {

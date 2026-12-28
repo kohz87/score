@@ -101,10 +101,10 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   }
 
   /** What runs beside the turns of a chat. Give it a database that is being read. */
-  runningIn(sqlite: DatabaseSync, jobId: string): ChatRunning {
+  runningIn(sqlite: DatabaseSync, jobId: string, all = false): ChatRunning {
     const canStop = (runId: string, id: string) =>
       this.keepers.get(runId)?.state.canStop(id) ?? false
-    return chatRunning(sqlite, jobId, new Date().toISOString(), canStop)
+    return chatRunning(sqlite, jobId, new Date().toISOString(), canStop, all)
   }
   /** Ends one command or own agent of a turn, by the program's own means; the turn goes on. */
   stopTask(runId: string, id: string): Promise<TaskStop> {

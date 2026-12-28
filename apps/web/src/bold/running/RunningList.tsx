@@ -1,5 +1,6 @@
 import type { RunningItem } from '@score/contract'
 import { useState } from 'react'
+import { useFocusKept } from './running-focus.ts'
 import { forWords, keyOf, stateWord } from './running-model.ts'
 import { stopItem } from './running-queries.ts'
 import { showOutput } from './running-window.ts'
@@ -79,8 +80,9 @@ function Row({ item, now }: { item: RunningItem; now: number }) {
 }
 
 export function RunningList({ items, now }: { items: readonly RunningItem[]; now: number }) {
+  const kept = useFocusKept(items)
   return (
-    <ul className="run-list">
+    <ul className="run-list" {...kept}>
       {items.map((item) => (
         <Row key={keyOf(item)} item={item} now={now} />
       ))}

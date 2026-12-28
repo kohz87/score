@@ -9,6 +9,7 @@ import {
 } from '@score/contract'
 import { z } from 'zod'
 import { redactBounded } from '../../../redact.ts'
+import { plainOutput } from '../../score/sandbox/clean-pieces.ts'
 import { preview } from '../claude-helpers.ts'
 import { lastOf, plainWords } from './last-of.ts'
 import { HostRecord } from './records.ts'
@@ -17,7 +18,16 @@ import { HostRecord } from './records.ts'
 // here, and whether one is loss is for the parser to say.
 
 const TEXT_BYTES = 480
-const line = (text: string) => redactBounded(text.replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+/** Cleaned like output, and before the cut: a colour could hide a key, and a sign that turns the direction what a command does. */
+const line = (text: string) =>
+  redactBounded(plainOutput(text).replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+/** The same for what goes through JSON, where a colour code would be written out. */
+const plainInput = (input: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(input ?? null, (_key, value: unknown) =>
+      typeof value === 'string' ? plainOutput(value) : value,
+    ),
+  )
 
 const Id = z.string().min(1).max(200)
 const Count = z.number().finite().nonnegative().transform(Math.round)
@@ -102,6 +112,17 @@ const KEPT = 500
 function put<T>(map: Map<string, T>, id: string, value: T): void {
   map.set(id, value)
   if (map.size > KEPT) map.delete(map.keys().next().value as string)
+}
+/** What matters least first: what is over, then what failed, and what runs last. */
+const WORTH = { done: 0, stopped: 0, failed: 1, running: 2 } as const
+/** The same for what has an end: what runs or failed isn't what is forgotten. Says which one was. */
+function keep<T extends { state: LongWorkEnd }>(map: Map<string, T>, id: string, value: T) {
+  map.set(id, value)
+  if (map.size <= KEPT) return null
+  const all = [...map].filter(([one]) => one !== id)
+  const gone = [0, 1, 2].flatMap((worth) => all.filter(([, one]) => WORTH[one.state] === worth))[0]!
+  map.delete(gone[0])
+  return gone[0]
 }
 
 export class WorkState {
@@ -190,7 +211,7 @@ export class WorkState {
       if (background) put(this.words, use.id, background.command)
       // What its own agents do stands with them.
       if (parent) continue
-      const about = preview(use.name, use.input)
+      const about = preview(use.name, plainInput(use.input))
       this.now = line(about === '' ? use.name : `${use.name}: ${about}`)
       changed = true
     }
@@ -225,6 +246,13 @@ export class WorkState {
       const text = typeof description === 'string' ? description : ''
       if (task['task_type'] === 'local_bash' && !this.commands.has(id)) this.command(id, text, at)
     }
+    // An own agent that was given more to do: the program names it as open once more, by the same id.
+    for (const id of ids) {
+      const agent = this.agents.get(id)
+      if (!agent || agent.state === 'running' || this.listed.includes(id)) continue
+      this.agents.delete(id)
+      this.agents.set(id, { ...agent, state: 'running', startedAt: at, endedAt: null })
+    }
     // Gone from the list without a word of how it ended.
     for (const id of this.listed) if (!ids.includes(id)) this.finish(id, 'stopped', at, null)
     this.listed = ids
@@ -232,9 +260,10 @@ export class WorkState {
   }
 
   private command(id: string, text: string, startedAt: string): void {
-    put(this.commands, id, {
+    const gone = keep(this.commands, id, {
       ...{ id, text: line(text), state: 'running', exitCode: null, startedAt, endedAt: null },
     })
+    if (gone) this.files.delete(gone)
     this.endedEarly(id)
   }
   private endedEarly(id: string): void {
@@ -260,12 +289,13 @@ export class WorkState {
         if (known) this.commands.set(id, { ...known, text: line(text) })
         else this.command(id, text, at)
       } else if (!this.agents.has(id)) {
-        put(this.did, id, [])
-        put(this.agents, id, {
+        this.did.set(id, [])
+        const gone = keep(this.agents, id, {
           ...{ id, name: line(description), kind: null, state: 'running' },
           ...(started.subagent_type ? { kind: line(started.subagent_type) } : {}),
           ...{ doing: null, tokens: null, calls: null, startedAt: at, endedAt: null },
         })
+        if (gone) this.did.delete(gone)
         this.endedEarly(id)
       }
       return true
@@ -327,11 +357,6 @@ export class WorkState {
   }
 }
 
-/** What still runs comes last, so that it is never what is left out. */
-function shown<T extends { state: LongWorkEnd }>(map: Map<string, T>): T[] {
-  const all = [...map.values()]
-  return [
-    ...all.filter((one) => one.state !== 'running'),
-    ...all.filter((one) => one.state === 'running'),
-  ]
-}
+/** What runs comes last and what failed before it, so that neither is what is left out for something that is done. */
+const shown = <T extends { state: LongWorkEnd }>(map: Map<string, T>): T[] =>
+  [...map.values()].sort((a, b) => WORTH[a.state] - WORTH[b.state])

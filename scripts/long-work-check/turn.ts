@@ -22,6 +22,8 @@ import type { SessionRecords } from './project.ts'
 
 export interface TurnControl {
   host: ClaudeHost
+  /** What Score knows of the turn. */
+  work: WorkState
   /** Everything of the program, as when the computer kills it. */
   kill(): void
 }
@@ -144,7 +146,7 @@ export async function playTurn(
   })
   let child: ChildProcess | null = null
   const control: TurnControl = {
-    host,
+    ...{ host, work },
     kill: () => {
       // By now it may have ended by itself.
       if (child?.exitCode === null) child.kill('SIGKILL')

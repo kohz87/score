@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import fc from 'fast-check'
 import { beforeEach, expect, test } from 'vitest'
@@ -6,6 +7,7 @@ import { chatRunning, noteSeen } from '../../src/runtimes/coding/long-work/runni
 import { WorkState } from '../../src/runtimes/coding/long-work/work-state.ts'
 import { saveWork } from '../../src/runtimes/coding/long-work/work-store.ts'
 import { migrationDir, open, type Row } from '../db-helpers.ts'
+import { FIXTURES } from './coding-fixtures.ts'
 
 // Decision 246: whatever order the program's news comes in, "Running now" has one true line for each, and nothing runs in it once its
 // turn is over.
@@ -110,12 +112,12 @@ test('any order of beginning, news and end: one true line for each, the oldest f
       news.forEach((record, n) => {
         work.record(record, time(n))
         saveWork(sqlite, work.value(time(n)))
-        const { items, over: ended } = chatRunning(sqlite, 'job', time(n))
+        const { items, over: ended } = chatRunning(sqlite, 'job', time(n), undefined, true)
         // What was said to be over never runs again.
         for (const one of ended) over.add(one.id)
         for (const one of items) if (one.state === 'running') expect(over).not.toContain(one.id)
       })
-      const { items, over: ended } = chatRunning(sqlite, 'job', time(99))
+      const { items, over: ended } = chatRunning(sqlite, 'job', time(99), undefined, true)
       const state = (of: typeof items) => Object.fromEntries(of.map((one) => [one.id, one.state]))
       const truth = (fits: (task: Task) => boolean) =>
         Object.fromEntries(
@@ -140,7 +142,7 @@ test('once the turn is over nothing runs, also when Score was away and nobody wr
       if (!away) work.end(time(50))
       saveWork(sqlite, work.value(time(50)))
       end('run', 60)
-      const { turns, items, over } = chatRunning(sqlite, 'job', time(99), () => true)
+      const { turns, items, over } = chatRunning(sqlite, 'job', time(99), () => true, true)
       expect(turns).toEqual([])
       expect([...items, ...over].filter((one) => one.state === 'running')).toEqual([])
       expect([...items, ...over].filter((one) => one.canStop || one.only)).toEqual([])
@@ -163,6 +165,158 @@ test('only what the program lists as open can be ended alone', () => {
       for (const { id } of tasks) expect(work.canStop(id)).toBe(false)
     }),
   )
+})
+
+test('an own agent that was given more to do works again, can be stopped, and may fail once more', () => {
+  const agent: Task = { id: 'a', command: false, end: 'failed' }
+  clean()
+  turn('run', 'job')
+  const work = new WorkState('run')
+  const now = (n: number) => {
+    saveWork(sqlite, work.value(time(n)))
+    return chatRunning(sqlite, 'job', time(n), (_, id) => work.canStop(id)).items
+  }
+  // The list may name it before or after its beginning.
+  for (const [n, news] of [
+    [listed([agent]), started(agent)],
+    [started(agent), listed([agent])],
+  ].entries()) {
+    for (const record of news) work.record(record, time(n * 10))
+    expect(now(n * 10)).toMatchObject([{ id: 'a', state: 'running', canStop: true }])
+    work.record(told(agent), time(n * 10 + 1))
+    work.record(listed([]), time(n * 10 + 1))
+    expect(now(n * 10 + 1)).toMatchObject([{ id: 'a', state: 'failed', canStop: false }])
+    noteSeen(sqlite, 'run', 'a', time(n * 10 + 2))
+    expect(now(n * 10 + 2)).toEqual([])
+  }
+})
+
+test('what runs and an unopened failure stay in the list, however much is over after them', () => {
+  fc.assert(
+    fc.property(fc.boolean(), fc.integer({ min: 50, max: 620 }), (command, many) => {
+      clean()
+      turn('run', 'job')
+      const work = new WorkState('run')
+      const dev: Task = { id: 'dev', command, end: null }
+      const bad: Task = { id: 'bad', command, end: 'failed' }
+      for (const record of [started(dev), started(bad), told(bad)]) work.record(record, time(0))
+      for (let n = 0; n < many; n += 1) {
+        const task: Task = { id: `c${n}`, command, end: 'completed' }
+        work.record(started(task), time(n))
+        work.record(told(task), time(n))
+      }
+      saveWork(sqlite, work.value(time(many)))
+      // Later turns too, more than are looked through for what is over.
+      for (let n = 1; n <= 25; n += 1) {
+        turn(`later${n}`, 'job', n)
+        saveWork(sqlite, new WorkState(`later${n}`).value(time(n)))
+        end(`later${n}`, n)
+      }
+      const ids = () => chatRunning(sqlite, 'job', time(many)).items.map((one) => one.id)
+      expect(ids().sort()).toEqual(['bad', 'dev'])
+      end('run', many)
+      expect(ids()).toEqual(['bad'])
+      noteSeen(sqlite, 'run', 'bad', time(many))
+      expect(ids()).toEqual([])
+    }),
+    { numRuns: 8 },
+  )
+})
+
+test('an open chat reads what is at work or has just ended; the rest of the newest 20 turns only when asked', () => {
+  clean()
+  for (let n = 0; n < 400; n += 1) {
+    turn(`r${n}`, 'job', n)
+    const work = new WorkState(`r${n}`)
+    for (let i = 0; i < 5; i += 1) {
+      const task: Task = { id: `c${i}`, command: true, end: 'completed' }
+      work.record({ ...started(task), description: 'word '.repeat(90) }, time(n))
+      work.record(told(task), time(n))
+    }
+    saveWork(sqlite, work.value(time(n)))
+    if (n < 399) end(`r${n}`, n)
+  }
+  const later = chatRunning(sqlite, 'job', time(1_000))
+  expect(later).toMatchObject({ turns: [{ runId: 'r399' }], items: [], over: [] })
+  expect(JSON.stringify(later).length).toBeLessThan(1_000)
+  // Who saw it run is told how it ended.
+  const just = chatRunning(sqlite, 'job', time(400)).over
+  expect(just.length).toBeGreaterThan(0)
+  expect(just.every((one) => one.endedAt! >= time(340))).toBe(true)
+  const { over } = chatRunning(sqlite, 'job', time(1_000), undefined, true)
+  expect(over).toHaveLength(100)
+  expect(new Set(over.map((one) => one.runId)).size).toBe(20)
+  expect(over[0]!.runId).toBe('r399')
+})
+
+const call = (id: string, command: string, description: string) => ({
+  type: 'assistant',
+  parent_tool_use_id: null,
+  message: {
+    content: [
+      {
+        ...{ type: 'tool_use', id, name: 'Bash' },
+        input: { command, description, run_in_background: true },
+      },
+    ],
+  },
+})
+
+test('a command is known by its call, whatever the model says about it, also beside one just like it', () => {
+  const words = fc.constantFrom('pnpm test', 'sleep 305', 'Wait in the background')
+  const both = fc.array(fc.record({ command: words, description: words }), {
+    ...{ minLength: 2, maxLength: 4 },
+  })
+  fc.assert(
+    fc.property(both, fc.nat(3), (all, pick) => {
+      const work = new WorkState('run')
+      const tasks = all.map(({ description }, n) => ({
+        ...{ task_id: `t${n}`, task_type: 'local_bash', description },
+      }))
+      all.forEach(({ command, description }, n) => {
+        work.record(call(`toolu_t${n}`, command, description), time(n))
+        // The list comes first, and has only the description.
+        const list = { type: 'system', subtype: 'background_tasks_changed' }
+        work.record({ ...list, tasks: tasks.slice(0, n + 1) }, time(n))
+        const start = started({ id: `t${n}`, command: true, end: null })
+        work.record({ ...start, description }, time(n))
+      })
+      const ended = `t${pick % all.length}`
+      work.record(told({ id: ended, command: true, end: 'killed' }), time(9))
+      expect(work.value(time(9)).commands.map(({ id, text, state }) => [id, text, state])).toEqual(
+        expect.arrayContaining(
+          all.map(({ command }, n) => [
+            ...[`t${n}`, command, `t${n}` === ended ? 'stopped' : 'running'],
+          ]),
+        ),
+      )
+    }),
+  )
+})
+
+test('in the recordings of the real program the list has the model’s words, and Score the command', () => {
+  let differ = 0
+  for (const name of readdirSync(`${FIXTURES}long-work/`)) {
+    const work = new WorkState('run')
+    const commands = new Map<string, string>()
+    const wanted = new Map<string, string>()
+    for (const text of readFileSync(`${FIXTURES}long-work/${name}`, 'utf8').trim().split('\n')) {
+      const record = JSON.parse(text) as Record<string, unknown>
+      work.record(record, time(0))
+      const content = (record['message'] as { content?: unknown } | undefined)?.content
+      if (Array.isArray(content))
+        for (const block of content as { id?: string; input?: { command?: string } }[])
+          if (block.id && block.input?.command) commands.set(block.id, block.input.command)
+      if (record['subtype'] !== 'task_started' || record['task_type'] !== 'local_bash') continue
+      const command = commands.get(String(record['tool_use_id']))
+      if (record['is_backgrounded'] !== true || command === undefined) continue
+      wanted.set(String(record['task_id']), command)
+      if (command !== record['description']) differ += 1
+    }
+    const shown = new Map(work.value(time(1)).commands.map(({ id, text }) => [id, text]))
+    for (const [id, command] of wanted) expect(shown.get(id), name).toBe(command)
+  }
+  expect(differ).toBeGreaterThan(0)
 })
 
 test('a failure stays until its output was opened, and only a failure waits for that', () => {

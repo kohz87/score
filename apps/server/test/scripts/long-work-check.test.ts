@@ -95,6 +95,21 @@ test('it plays a turn as Score does, and says of each point only whether it pass
   expect(existsSync(join(dir, 'made'))).toBe(false)
 }, 60_000)
 
+test('the point about Stop finds the command as Score does, and says apart what went wrong', async () => {
+  const real = POINTS.find(({ id }) => id === 'stop-one')!
+  const as = (name: string) =>
+    point(name, (play, project) =>
+      real.check((options) => play({ ...options, prompt: `[long:${name}]` }), project),
+    )
+  // The model described both commands with the same words, and neither with the command.
+  expect(await run([as('two-commands')])).toBe(0)
+  expect(await run([as('two-commands-deaf'), as('background')], 5_000)).toBe(2)
+  expect(lines.filter((line) => line.startsWith('FAILED'))).toEqual([
+    'FAILED  two-commands-deaf: The two-commands-deaf. Stop was sent and nothing ended',
+    'FAILED  background: The background. Stop was never sent: Score didn’t see it as open',
+  ])
+}, 60_000)
+
 test('one that never ends is ended, with all it started, and nothing is left', async () => {
   let left = -1
   const deaf = point('deaf', async (play) => {

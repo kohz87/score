@@ -1,4 +1,6 @@
 import type { AgentSummary, ChatRunning, LongWorkOutput, RunningItem } from '@score/contract'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, expect, test, vi } from 'vitest'
 import {
@@ -89,7 +91,12 @@ function openChat(
       await Promise.resolve()
     })
   }
-  return { sent, asked, set }
+  /** Changed on the server, and nobody said so. */
+  const quietly = (next: ChatRunning, said = output) => {
+    now = next
+    output = said
+  }
+  return { sent, asked, set, quietly, view }
 }
 const card = () => screen.findByRole('region', { name: 'Running now' })
 const strip = () => screen.findByRole('region', { name: 'Work in progress' })
@@ -219,6 +226,89 @@ test('Escape closes the window and nothing beneath it, also after a press on Sto
   expect(screen.queryByRole('dialog')).toBeNull()
   expect(beneath).not.toHaveBeenCalled()
   document.removeEventListener('keydown', beneath)
+})
+
+test('Score was killed and is back: the page reads again, though nothing tells it to', async () => {
+  const { quietly, view } = openChat(running({ items: [item('1')] }))
+  await card()
+  await strip()
+  quietly(running({ turns: [], over: [item('1', { state: 'stopped', endedAt: min(4) })] }))
+  await act(async () => {
+    view.reconnect()
+    await Promise.resolve()
+  })
+  await waitFor(() => expect(screen.queryByRole('region')).toBeNull())
+})
+
+test('what it writes is read again while it runs, and not after its end', async () => {
+  const { asked, quietly, set } = openChat(running({ items: [item('1')] }))
+  press(await card(), 'Output: pnpm 1')
+  const lines = await screen.findByLabelText('The last lines')
+  await waitFor(() => expect(lines.textContent).toBe('line one\n'))
+  quietly(running({ items: [item('1')] }), { text: 'line two\n', cut: false })
+  await waitFor(() => expect(lines.textContent).toBe('line two\n'), { timeout: 3_000 })
+  const reads = () => asked.filter((url) => url.endsWith('/output')).length
+  await set(running({ over: [item('1', { state: 'done', endedAt: min(4) })] }))
+  await waitFor(() => expect(screen.getByRole('dialog').textContent).toContain('done after'))
+  await act(() => new Promise((done) => setTimeout(done, 100)))
+  const before = reads()
+  await act(() => new Promise((done) => setTimeout(done, 1_800)))
+  expect(reads()).toBe(before)
+}, 10_000)
+
+test('the focus goes to the next line when its own is gone, else to the heading, else to the strip', async () => {
+  const failed = item('1', { state: 'failed', exitCode: 1, endedAt: min(4) })
+  const { set } = openChat(running({ items: [failed, item('2'), item('3')] }))
+  const at = (name: string | RegExp) =>
+    waitFor(() =>
+      expect(
+        document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent,
+      ).toMatch(name),
+    )
+  const go = async (name: string) => {
+    const button = within(await card()).getByRole('button', { name })
+    button.focus()
+    fireEvent.click(button)
+  }
+  // A failure that was looked at.
+  await go('Output: pnpm 1')
+  const window = await screen.findByRole('dialog')
+  await set(running({ items: [item('2'), item('3')], over: [failed] }))
+  await waitFor(() => expect(screen.queryByText('Failed')).toBeNull())
+  press(window, 'Close')
+  await at('Output: pnpm 2')
+  // One that was stopped: its line is gone.
+  await go('Stop: pnpm 2')
+  await set(running({ items: [item('3')], over: [item('2', { state: 'stopped', endedAt: min(5) })] })) // prettier-ignore
+  await at('Output: pnpm 3')
+  // The last one: the card is gone too.
+  await go('Stop: pnpm 3')
+  await set(running({ over: [item('3', { state: 'stopped', endedAt: min(6) })] }))
+  await waitFor(() => expect(screen.queryByRole('region', { name: 'Running now' })).toBeNull())
+  await at(/steps/)
+})
+
+test('the focus stays where the person put it', async () => {
+  const { set } = openChat(running({ items: [item('1'), item('2')] }))
+  within(await card())
+    .getByRole('button', { name: 'Stop: pnpm 1' })
+    .focus()
+  const elsewhere = within(await strip()).getByRole('button', { name: /steps/ })
+  elsewhere.focus()
+  await set(running({ items: [item('2')] }))
+  await waitFor(() => expect(within(document.body).queryByText('pnpm 1')).toBeNull())
+  expect(document.activeElement).toBe(elsewhere)
+})
+
+test('on a phone the strip says "2 running": the word between is what is left out', async () => {
+  openChat(running({ items: [item('1'), item('2')] }))
+  const count = within(await strip()).getByRole('button', { name: /running/ })
+  const word = count.querySelector('.run-wide')!
+  expect(word.textContent).toBe('commands')
+  word.remove()
+  expect(count.textContent?.replace(/\s+/g, ' ')).toBe('2 running')
+  const css = readFileSync(join(import.meta.dirname, 'running.css'), 'utf8').replace(/\s+/g, ' ')
+  expect(css).toContain("@media (max-width: 600px) { [data-ui='bold'] .run-wide { display: none; }")
 })
 
 test('one of which Score has nothing says so', async () => {

@@ -279,7 +279,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/running/RunningCard.tsx` — the first card of Results, and what is over in Activity; `RunningList.tsx` — its lines with Output and Stop; `RunningCount.tsx` — the button of a strip and the list it opens; `running.css`.
 - `apps/web/src/bold/running/RunningWindow.tsx` — the end of the output, live; `running-window.ts` — which one is shown, and the card's “N more” to the strip.
 - `apps/web/src/bold/running/WorkStrip.tsx` — the strip of a long turn that has no goal.
-- `apps/web/src/bold/running/running-queries.ts` — reads, Stop and seen; `running-model.ts` — words, times and which lines are shown.
+- `apps/web/src/bold/running/running-queries.ts` — reads, Stop and seen; `running-model.ts` — words, times and which lines are shown; `running-focus.ts` — where the focus goes when a line goes.
 - `apps/web/src/bold/goal/GoalCard.tsx` — the goal in its message: the form, what it says while it works, how it ended.
 - `apps/web/src/bold/goal/GoalForm.tsx` — the card to fill in or to change; `GoalAgents.tsx` its list, `GoalMore.tsx` what is folded away, `goal-form.css`.
 - `apps/web/src/bold/goal/use-goal-form.ts` — keeps what is written, starts, saves and drafts; `goal-form-model.ts` — the number, the time and the list as typed.
@@ -2234,7 +2234,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/claude-rules.ts` — Claude Code's deny and write rules; `run-files.ts` — the settings file of one turn.
 - `apps/server/src/runtimes/coding/asks/reason.ts` — why the program asks: a check, a rule or an ordinary question.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
-- `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys.
+- `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys; `output-file.ts` — reads it, only from the program's own folder.
 - `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat.
 - `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
@@ -2703,6 +2703,7 @@ likely to be the entry point for a change.
 - `scripts/codex-task.sh` — task worktree launcher.
 - `scripts/load-test.ts` — local load test orchestration entry.
 - `scripts/long-work-check.ts` — whether long work goes with the Claude Code on this computer (LW-2); a person starts it.
+- `scripts/long-work-check/stop-one.ts` — Stop for one task in it, found as Score finds it.
 - `scripts/long-work-check/points.ts`, `turn.ts`, `project.ts` — its points, one turn as Score plays it with the count of the model's turns, the made-up project; `programs.ts` — the programs it started; `records.ts` — reads what the program wrote.
 - `scripts/load-test/config.ts` — load-test environment knobs, paths and performance budgets.
 - `scripts/load-test/metrics.ts` — percentile, distribution, sleep and database-size helpers.

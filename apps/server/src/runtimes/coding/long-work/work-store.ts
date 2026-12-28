@@ -1,37 +1,10 @@
-import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs'
-import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import { LongWorkSchema, type LongWork, type LongWorkOutput } from '@score/contract'
 import { z } from 'zod'
 import { noteProgramHeard } from '../../../domain/message-runs.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
-import { lastOf, plainWords } from './last-of.ts'
+import { outputOf } from './output-file.ts'
 import { WorkState } from './work-state.ts'
-
-/** Read before the keys are taken out, so that a key whose name is just above what is kept is still known as one. */
-const READ_BYTES = 64 * 1024
-
-/** The end of the file that the program named for this command. Only an ordinary file of that name, and never through a link. */
-export function outputOf(file: string, commandId: string): LongWorkOutput | null {
-  if (basename(file) !== `${commandId}.output`) return null
-  let handle: number | null = null
-  try {
-    handle = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
-    const { size, ...stat } = fstatSync(handle)
-    if ((stat.mode & constants.S_IFMT) !== constants.S_IFREG) return null
-    const from = Math.max(0, size - READ_BYTES)
-    const bytes = Buffer.alloc(size - from)
-    const read = readSync(handle, bytes, 0, bytes.length, from)
-    const all = bytes.subarray(0, read).toString('utf8')
-    // The first line may have lost its beginning, and with it what says that a word in it is a key.
-    const whole = from === 0 ? all : all.slice(all.indexOf('\n') + 1 || all.length)
-    return lastOf(plainWords(whole), from > 0)
-  } catch {
-    return null
-  } finally {
-    if (handle !== null) closeSync(handle)
-  }
-}
 
 export function saveOutput(
   sqlite: DatabaseSync,
@@ -51,6 +24,15 @@ export function saveOutput(
 export const isBeside = ({ state, commands, agents }: LongWork): boolean =>
   state === 'waiting' && [...commands, ...agents].some((one) => one.state === 'running')
 
+/** Whether a failure of this turn waits to be looked at: so a chat is read without the words of its older turns. */
+export function noteUnopened(sqlite: DatabaseSync, { runId, commands, agents }: LongWork): void {
+  const seen = sqlite.prepare('SELECT 1 FROM coding_work_seen WHERE run_id = ? AND task_id = ?')
+  const waits = [...commands, ...agents].some(
+    ({ id, state }) => state === 'failed' && !seen.get(runId, id),
+  )
+  sqlite.prepare('UPDATE coding_work SET unopened = ? WHERE run_id = ?').run(waits ? 1 : 0, runId)
+}
+
 export function saveWork(sqlite: DatabaseSync, work: LongWork): DomainEventDraft[] {
   const { runId, state, now, updatedAt } = work
   sqlite
@@ -60,6 +42,10 @@ export function saveWork(sqlite: DatabaseSync, work: LongWork): DomainEventDraft
          SET state = excluded.state, updated_at = excluded.updated_at, beside = excluded.beside`,
     )
     .run(runId, JSON.stringify(work), updatedAt, isBeside(work) ? 1 : 0)
+  // One that works once more may fail once more, and that wasn't looked at.
+  const again = sqlite.prepare('DELETE FROM coding_work_seen WHERE run_id = ? AND task_id = ?')
+  for (const one of work.agents) if (one.state === 'running') again.run(runId, one.id)
+  noteUnopened(sqlite, work)
   return [
     { type: 'long-work.changed', data: { runId, state, now, updatedAt } },
     // Waiting for a command of its own isn't silence (RT.CC-10).
@@ -77,6 +63,23 @@ export function readWork(sqlite: DatabaseSync, runId: string): LongWork | null {
     )
     .get(runId)
   return found ? workOfRow(found) : null
+}
+
+/**
+ * After a restart: turns that are over by now, but not in what they told last. Written down, and told to every open page, which would
+ * go on showing them at work.
+ */
+export function endLeftWork(sqlite: DatabaseSync): DomainEventDraft[] {
+  const left = sqlite
+    .prepare(
+      `SELECT w.run_id FROM coding_work w JOIN runs r ON r.id = w.run_id
+       WHERE r.status NOT IN ('queued', 'running', 'waiting_for_approval') AND w.state NOT LIKE '%"state":"ended"%'`,
+    )
+    .all()
+  return left.flatMap(({ run_id: runId }) => {
+    const work = readWork(sqlite, String(runId))
+    return work ? saveWork(sqlite, work) : []
+  })
 }
 
 /** The same of a row with `state`, `status` and `ended_at`: nothing runs in it once its turn is over. */

@@ -7,9 +7,14 @@ import {
   type RunningItem,
 } from '@score/contract'
 import { useQuery } from '@tanstack/react-query'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
-import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import {
+  useOnReconnect,
+  useStream,
+  useStreamQuery,
+  useStreamQueryRefetch,
+} from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 import { isCodingRuntime } from '../../routes/team/quota-view.ts'
 import { keyOf, rowsOf } from './running-model.ts'
@@ -25,12 +30,13 @@ export const DONE_MS = 8_000
 export const mayRun = (members: readonly AgentSummary[]) =>
   members.some((agent) => isCodingRuntime(agent.runtime))
 
-const runningQuery = (roomId: string | null, jobId: string | null) =>
+const runningQuery = (roomId: string | null, jobId: string | null, all: boolean) =>
   defineStreamQuery<Running | null>({
-    key: ['running', roomId, jobId],
+    key: ['running', roomId, jobId, all],
     fetch: async (signal) => {
       if (roomId === null) return { asOfSeq: 0, data: null }
-      const query = new URLSearchParams({ roomId, ...(jobId ? { jobId } : {}) }).toString()
+      const which = { roomId, ...(jobId ? { jobId } : {}), ...(all ? { over: '1' } : {}) }
+      const query = new URLSearchParams(which).toString()
       try {
         const { asOfSeq, running } = ChatRunningResponseSchema.parse(
           await apiFetch(`coding-agents/at-work?${query}`, signal ? { signal } : undefined),
@@ -46,10 +52,15 @@ const runningQuery = (roomId: string | null, jobId: string | null) =>
     reduce: (running) => running,
   })
 
-/** `jobId` null: the room's own thread. Without a room nothing is asked. */
-export function useChatRunning(roomId: string | null, jobId: string | null): Running | null {
-  const definition = useMemo(() => runningQuery(roomId, jobId), [jobId, roomId])
+/** `jobId` null: the room's own thread. Without a room nothing is asked. `all`: also what ended earlier. */
+export function useChatRunning(
+  roomId: string | null,
+  jobId: string | null,
+  all = false,
+): Running | null {
+  const definition = useMemo(() => runningQuery(roomId, jobId, all), [all, jobId, roomId])
   const again = useStreamQueryRefetch(definition)
+  useOnReconnect(useCallback(() => void (roomId !== null && again()), [again, roomId]))
   const stream = useStream()
   useEffect(() => {
     if (roomId === null) return

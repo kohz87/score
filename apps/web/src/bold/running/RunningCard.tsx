@@ -34,7 +34,8 @@ export function RunningCard({
   const more = rows.length - CARD_ROWS + (running?.itemsLeft ?? 0)
   return (
     <section className="bold-panel-card run-card" aria-label="Running now">
-      <h3>Running now</h3>
+      {/* Where the focus goes when the line it was on is gone. */}
+      <h3 tabIndex={-1}>Running now</h3>
       <RunningList items={all ? rows : rows.slice(0, CARD_ROWS)} now={now} />
       {rows.length > CARD_ROWS && (
         <button
@@ -53,7 +54,7 @@ export function RunningCard({
 
 /** In Activity: what ran beside the work and is over, the newest first. */
 export function RunningOver({ roomId, jobId, members, visible }: Place) {
-  const running = useChatRunning(visible && mayRun(members) ? roomId : null, jobId)
+  const running = useChatRunning(visible && mayRun(members) ? roomId : null, jobId, true)
   if (!running?.over.length) return null
   return (
     <section className="bold-panel-card run-card" aria-label="Ran in the background">

@@ -6,9 +6,14 @@ import {
   type GoalWork,
   type LongWork,
 } from '@score/contract'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { apiFetch } from '../../data/api.ts'
-import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import {
+  useOnReconnect,
+  useStream,
+  useStreamQuery,
+  useStreamQueryRefetch,
+} from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 
 // What works on a goal, and where it would (decision 241; contract section 34).
@@ -112,5 +117,6 @@ export function useRunWork(runId: string | null): LongWork | null {
       }),
     [again, runId, stream],
   )
+  useOnReconnect(useCallback(() => void (runId !== null && again()), [again, runId]))
   return useStreamQuery(definition).data ?? null
 }

@@ -1,15 +1,20 @@
 import { ChatRunningResponseSchema, type ChatRunning } from '@score/contract'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ClaudeHost, STOP_ANSWER_MS } from '../../src/runtimes/coding/long-work/host.ts'
+import { WorkState } from '../../src/runtimes/coding/long-work/work-state.ts'
+import { saveWork } from '../../src/runtimes/coding/long-work/work-store.ts'
 import {
+  addAgent,
   app,
   beforeEachHarness,
+  coding,
   db,
   replies,
   request,
   roomId,
   runs,
   say,
+  seedLaunch,
 } from './coding-units-runtime-helpers.ts'
 import { allEnded, begin, nothingLeft, notes, running, stop } from './coding-long-helpers.ts'
 
@@ -22,7 +27,7 @@ afterEach(async () => {
 })
 
 const at = async (): Promise<ChatRunning> => {
-  const answer = await request('GET', `/api/coding-agents/at-work?roomId=${roomId}`)
+  const answer = await request('GET', `/api/coding-agents/at-work?roomId=${roomId}&over=1`)
   expect(answer.statusCode, answer.body).toBe(200)
   return ChatRunningResponseSchema.parse(answer.json()).running
 }
@@ -41,6 +46,11 @@ test('one command is ended alone, by the program, and the turn goes on to its an
       ]),
     { timeout: 15_000 },
   )
+  // The turn only waits, and its agent isn't "free".
+  const team = (await request('GET', '/api/agents')).json() as {
+    items: { id: string; status: string }[]
+  }
+  expect(team.items.find((one) => one.id === 'coder')?.status).toBe('working')
   const { turns } = await at()
   expect(turns).toMatchObject([{ state: 'waiting', roomId, messageId: replies()[0]!.id }])
   expect((await task('nobody', 'stop')).statusCode).toBe(409)
@@ -77,7 +87,7 @@ test('a failure goes from the list on every screen once it was opened', async ()
   await allEnded()
   const work = db.sqlite.prepare('SELECT state FROM coding_work').get()!['state']
   const failed = String(work).replace('"state":"done"', '"state":"failed"')
-  db.sqlite.prepare('UPDATE coding_work SET state = ?').run(failed)
+  db.sqlite.prepare('UPDATE coding_work SET state = ?, unopened = 1').run(failed)
   expect((await at()).items).toMatchObject([{ id: 'bg1', state: 'failed' }])
   expect((await task('bg1', 'seen')).statusCode).toBe(204)
   expect((await task('bg1', 'seen')).statusCode).toBe(204)
@@ -88,10 +98,46 @@ test('the chat must be of that room, and a stranger ends nothing', async () => {
   await begin()
   const wrong = await request('GET', `/api/coding-agents/at-work?roomId=${roomId}&jobId=nobody`)
   expect(wrong.statusCode).toBe(404)
+  await say('@coder go [long:stop]')
+  await running('bg1')
+  const headers = { 'x-score-client': 'web' }
   for (const what of ['stop', 'seen']) {
-    const url = `/api/coding-agents/runs/r/tasks/t/${what}`
-    expect((await app.inject({ method: 'POST', url })).statusCode).toBeGreaterThanOrEqual(400)
+    const url = `/api/coding-agents/runs/${runs()[0]!.id}/tasks/bg1/${what}`
+    // Only the pairing is missing: with it the same request is allowed.
+    const answer = await app.inject({ method: 'POST', url, headers })
+    expect([answer.statusCode, answer.json().error.code]).toEqual([401, 'not_paired'])
   }
+  expect(notes().filter(({ told }) => told === 'stop_task')).toEqual([])
+  expect((await at()).items).toMatchObject([{ id: 'bg1', state: 'running' }])
+  await stop()
+  await allEnded()
+})
+
+test('after a crash the turn has nothing at work, and every open page is told', async () => {
+  await addAgent()
+  const { runId } = seedLaunch('releasing', { withUnit: true, receipts: ['released.json'] })
+  const now = new Date().toISOString()
+  const work = new WorkState(runId)
+  work.record(
+    {
+      ...{ type: 'system', subtype: 'background_tasks_changed' },
+      tasks: [{ task_id: 'bg1', task_type: 'local_bash', description: 'pnpm dev' }],
+    },
+    now,
+  )
+  db.tx((sqlite) => saveWork(sqlite, work.value(now)))
+  const { seq } = db.sqlite.prepare('SELECT coalesce(max(seq), 0) AS seq FROM events').get()!
+  await coding.recover()
+  const told = () =>
+    db.sqlite
+      .prepare("SELECT data FROM events WHERE seq > ? AND type = 'long-work.changed'")
+      .all(seq!)
+      .map((row) => JSON.parse(String(row['data'])) as object)
+  expect(told()).toMatchObject([{ runId, state: 'ended' }])
+  expect(coding.workOf(runId)).toMatchObject({ state: 'ended', commands: [{ state: 'stopped' }] })
+  // Once: another restart has nothing to say about it.
+  await coding.recover()
+  expect(told()).toHaveLength(1)
 })
 
 test('the host says what the program made of the wish', async () => {
