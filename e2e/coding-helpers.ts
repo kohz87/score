@@ -61,14 +61,14 @@ export async function openRemovePanel(page: Page, id: string): Promise<Locator> 
 }
 
 /** Removes a coding agent through "Remove {name}" on its page (a coding agent only asks to confirm). */
-export async function removeCodingAgent(page: Page, id: string): Promise<void> {
+export async function removeCodingAgent(page: Page, id: string, name = id): Promise<void> {
   // A test that failed before it made the agent has nothing to remove (and must show its own failure, not this one).
   const list = (await (await page.request.get('/api/agents')).json()) as {
     items: { id: string; lifecycle?: { state?: string } }[]
   }
   if (!list.items.some((agent) => agent.id === id && agent.lifecycle?.state !== 'removed')) return
   await page.goto(`/b/agents/${encodeURIComponent(id)}`)
-  const panel = await openRemovePanel(page, id)
+  const panel = await openRemovePanel(page, name)
   await panel.getByRole('button', { name: 'Remove', exact: true }).click()
   await expect(page).toHaveURL(/\/b\/agents$/)
 }

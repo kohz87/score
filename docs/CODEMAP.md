@@ -9,6 +9,7 @@ likely to be the entry point for a change.
 - The bold frame, navigation or screen shell → `apps/web/src/bold/BoldShell.tsx`
 - A bold screen → `apps/web/src/bold/`
 - The team room, messages or needs-you cards → `apps/web/src/bold/room/`
+- `/goal`, its card and the strip of long work → `apps/web/src/bold/goal/`, `apps/server/src/domain/goals/`, `packages/contract/src/goals.ts`
 - Starting a job → `apps/web/src/bold/BoldStartJob.tsx`, `apps/web/src/bold/bold-start-job.ts`, `apps/web/src/bold/use-start-job-view.ts`
 - Chat messages or the composer → `apps/web/src/routes/chat/`
 - The live browser stream → `apps/web/src/data/stream.ts`
@@ -274,6 +275,12 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `apps/web/src/bold/goal/GoalCard.tsx` — the goal in its message: the form, what it says while it works, how it ended.
+- `apps/web/src/bold/goal/GoalForm.tsx` — the card to fill in or to change; `GoalAgents.tsx` its list, `GoalMore.tsx` what is folded away, `goal-form.css`.
+- `apps/web/src/bold/goal/use-goal-form.ts` — keeps what is written, starts, saves and drafts; `goal-form-model.ts` — the number, the time and the list as typed.
+- `apps/web/src/bold/goal/use-goal-place.tsx` — where a chat shows its open goal: the strip, and the card or the pause at the end of the chat.
+- `apps/web/src/bold/goal/GoalStrip.tsx` — round, count, Change and Stop; `GoalTree.tsx` and `GoalLines.tsx` open from it over the chat. `GoalPaused.tsx` — why it stands still.
+- `apps/web/src/bold/goal/goal-words.ts` — what strip, tree and cards say; `goal-queries.ts` — reads and presses; `goal-parts.tsx` — small pieces; `goal.css`.
 - `apps/web/src/main.tsx` — browser bootstrap: routers, providers, stream, theme and service worker.
 - `apps/web/src/App.tsx` — route table and classic/bold shell choice.
 - `apps/web/src/bold/BoldLibrary.tsx` — the Knowledge page: state, queries, width, and the layout of list, note and dialogs.
@@ -304,6 +311,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
+- `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
 - `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `OutsideLine.tsx` with `use-new-chat.ts` (since when the chat holds words from outside, and a clean one), `home.css`; the morning brief and the suggestions: `use-brief.tsx` (one thing between the messages, folded or not), `MorningBrief.tsx`, `Suggestions.tsx` with `SuggestionRow.tsx` (a press; words from outside are read first) and `SuggestionMenu.tsx` (its other buttons on a phone), `MoreRows.tsx` (three rows and "N more"), `brief-place.ts` (the card comes to stand under the top bar), `WhereRead.tsx` (links of the server), `brief-words.ts` (what they say), `use-brief-first.ts` (Home opens at its first line), `looking-queries.ts`, `morning-brief.css`; tests with `home-test-helpers.tsx` and `looking-test-helpers.ts`, `e2e/v2-home.spec.ts` and `e2e/v2-home-brief.spec.ts` (both with `e2e/home-samples.ts`).
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
@@ -1268,6 +1276,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `apps/server/src/domain/goals/` — goals for long work (decision 240): what a person does, and the runner’s own door. There is no runner yet.
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
 - `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes are `http/apps.ts` and `http/app-ask.ts`; `start-server-apps.ts` starts it.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
@@ -1570,6 +1579,13 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `apps/server/src/domain/goals/acts.ts` — makes, saves, starts, stops and ends a goal: for the person’s routes and message only.
+- `apps/server/src/domain/goals/door.ts` — rounds, parts, ticks, pauses and the end: for the runner only (`scripts/goal-door-static.test.mjs`).
+- `apps/server/src/domain/goals/seam.ts` — what a runner and a drafter have to be, and what this Score offers; given to `buildApp` as `goals`.
+- `apps/server/src/domain/goals/orders.ts` — who is on the list and what is missing; `lines.ts` — which line is met, and who may say so; `draft.ts` — reads a draft strictly.
+- `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started.
+- `apps/server/src/http/goals.ts` — the routes of section 34; `http/rooms/post-goal.ts` — `/goal` in a chat.
+- `apps/server/src/fake/goals.ts` — fake mode’s drafter; it has no runner.
 - `apps/server/src/index.ts` — process entry and signal handling.
 - `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
@@ -2236,6 +2252,7 @@ likely to be the entry point for a change.
 
 ### Folders
 
+- `apps/server/test/goals/` — goals: the command in a whole app, and the properties of states, list, ticks and draft.
 - `apps/server/test/telling/` — agents write to the person: `who`, `limits` and `once` (properties, over `helpers.ts`), `tell` (the tool), `helper-agents` (what a helper and a made-up field get), `telling-join` (the whole server), `words` (yes and no, properties), `typed-join` (every way a message, task or job is stored: whose words).
 - `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pick-list` (the 40 chats of `/to`), `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
 - `apps/server/test/phone/` — the door for the app: `made-up-phone.ts` (a phone in Node, the example for the app), `door-helpers.ts`, `listener-helpers.ts`, `stream-helpers.ts` and `mail-helpers.ts` (a made-up Gmail), `app-lists` (cards with calls), `app-add`, `app-told`, `app-when`, `app-acts` with `task-moves` (what a phone does to a task), `app-start` with `start-signed` and `start-helpers.ts` (a signed Start), `phone-and-web` (a task is the same on both), `task-notices`, `door`, `door-routes` (every route of Score is asked for), `linking`, `listener`, `certificate` (read by openssl), `gate` and `proofs` (properties), `flood` with `flood-program.ts` and `hostile-chains.ts` (the event loop under bad handshakes and slow certificates), `narrow` and `narrow-pieces` (bytes before the handshake is done, and joined or cut anywhere), `door-put-back` (backups and copies), `linking-guards`, `app-shared` (what is passed on from another app), `app-update` (the newer app), `app-agents` with `agents-any-order.property` (pause, resume and model, from the phone and elsewhere in any order), `app-reports.property` (the figures are the web's) and `app-wrong` (what went wrong), `app-screens`, `app-screens-review`, `screens-speed` and `app-screen-stop` with `screen-helpers.ts` (the agents' screens, and Stop), `app-notes`, `app-notes-review` and `app-notes-said` (what two reviews found), `app-notes.property`, `outside-memory`, `note-text.property` and `app-memory` with `note-helpers.ts` (Knowledge), `app-*` (the API; `app-walk` removes the phone at every moment of every changing route), `phone-tables`.
@@ -2404,6 +2421,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `packages/contract/src/goals.ts` — goals: the card, its states, the tree, and `goalCommand`, the one reading of `/goal` (contract section 34).
 - `packages/contract/src/task-start.ts` — when a task starts (decision 229): what it waits for, what a person chooses, the limits.
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
 - `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).
@@ -2560,6 +2578,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `scripts/goal-door-static.test.mjs` — who may import the runner’s door of goals, and who writes their tables.
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
@@ -2636,6 +2655,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `e2e/score-goal.spec.ts` — `/goal` in fake mode: the card is filled in, kept and discarded; at work, paused and ended with made-up answers; 1440, 1920 and 390 px.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.

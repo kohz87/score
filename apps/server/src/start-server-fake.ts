@@ -5,7 +5,9 @@ import { getScoreAgent } from './domain/score-agents/store.ts'
 import type { HermesSource } from './domain/hermes-copy/types.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
 import type { EnginePort } from './engines/registry.ts'
+import type { GoalServices } from './domain/goals/seam.ts'
 import { makeFolders } from './fake/folders.ts'
+import { madeUpGoals } from './fake/goals.ts'
 import { madeUpTelegram } from './fake/telegram-routes.ts'
 import { fakePort } from './fake/port.ts'
 import { teamReply, type Rule } from './fake/replies.ts'
@@ -54,6 +56,7 @@ export interface FakeMode {
   replies: TeamReplies
   code: ReturnType<typeof createCodeSample>['options'] | undefined
   telegram: ReturnType<typeof madeUpTelegram>
+  goals: GoalServices
   /** Before the first list of agents. */
   makeTeam(db: ScoreDb, keys: Pick<ProviderKeys, 'seal'>): void
   /** Once the team room exists. */
@@ -81,6 +84,7 @@ export function fakeModeOf(config: Config, clock: Clock): FakeMode | undefined {
     },
     code: sample?.options,
     telegram: madeUpTelegram(),
+    goals: madeUpGoals,
     makeTeam(db, keys) {
       const now = clock.now()
       const keep = new Set(config.fakeHermes ? extraFakeAgents().map(({ id }) => id) : [])

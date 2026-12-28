@@ -1,0 +1,109 @@
+import type { GoalAgent, GoalEnd, GoalLineView, GoalPart, GoalPauseReason, GoalView } from '@score/contract' // prettier-ignore
+
+// What the strip, the tree and the cards say, from what the server tells of a goal.
+
+const clock = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+
+export const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+
+/** "Round 4 of 10", "Round 4, until 18:00", "Round 4, until you stop it". */
+export function roundWords({ round, end }: Pick<GoalView, 'round' | 'end'>): string {
+  if (round === 0) return 'It starts'
+  return `Round ${round}${
+    end.kind === 'rounds' ? ` of ${end.rounds}` : end.kind === 'time' ? `, until ${clock(end.at)}` : ', until you stop it' // prettier-ignore
+  }`
+}
+
+export const endWords = (end: GoalEnd): string =>
+  end.kind === 'rounds'
+    ? `After ${end.rounds} ${end.rounds === 1 ? 'round' : 'rounds'} at most`
+    : end.kind === 'time'
+      ? `At ${clock(end.at)}`
+      : 'When you stop it'
+
+/** "4 working · 1 waits"; empty before anybody has a part. */
+export function countWords(parts: readonly GoalPart[]): string {
+  const count = (state: GoalPart['state']) => parts.filter((part) => part.state === state).length
+  const [working, waits] = [count('working'), count('waits')]
+  return [working ? `${working} working` : '', waits ? `${waits} ${waits === 1 ? 'waits' : 'wait'}` : ''] // prettier-ignore
+    .filter(Boolean)
+    .join(' · ')
+}
+
+const list = (names: string[]) =>
+  names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/** One line about what happens now. */
+export function nowWords(parts: readonly GoalPart[]): string {
+  const working = parts.filter(({ state }) => state === 'working')
+  const names = [...new Set(working.filter(({ own }) => !own).map(({ name }) => name))]
+  const own = working.filter((part) => part.own)
+  const owners = [...new Set(own.map(({ name }) => name))]
+  if (names.length === 0 && owners.length === 0) return 'The next part starts soon'
+  const only = names.length === 0 ? owners : names
+  if (only.length > 1) return `${list(only)} work`
+  const subs = own.filter(({ name }) => name === only[0]).length
+  return `${only[0]} works${subs ? ` with ${subs} ${subs === 1 ? 'sub-agent' : 'sub-agents'} of its own` : ''}`
+}
+
+export const PART_WORDS: Record<GoalPart['state'], string> = {
+  ...{ waits: 'waits', working: 'works', done: 'done', failed: 'did not finish' },
+  stopped: 'stopped',
+}
+
+/** The parts below each other as they were given. A part whose giver doesn't stand before it stands at the top: none is left out. */
+export interface PartNode {
+  part: GoalPart
+  below: PartNode[]
+}
+export function partTree(parts: readonly GoalPart[]): PartNode[] {
+  const nodes = new Map<string, PartNode>()
+  const top: PartNode[] = []
+  for (const part of parts) {
+    const node = { part, below: [] }
+    ;(nodes.get(part.parentId ?? '')?.below ?? top).push(node)
+    nodes.set(part.id, node)
+  }
+  // An agent's own sub-agents come before the next agent, as they work inside its part.
+  const ordered = (list: PartNode[]): PartNode[] =>
+    [...list.filter(({ part }) => part.own), ...list.filter(({ part }) => !part.own)].map(
+      ({ part, below }) => ({ part, below: ordered(below) }),
+    )
+  return ordered(top)
+}
+
+export const LINE_MARKS: Record<GoalLineView['state'], { mark: string; words: string }> = {
+  met: { mark: '✓', words: 'Met' },
+  not_met: { mark: '×', words: 'Not met' },
+  // No tick: nobody but the one who did the work has looked.
+  says: { mark: '○', words: 'Says so itself' },
+  stale: { mark: '✓', words: 'Not checked since the last change' },
+  unchecked: { mark: '○', words: 'Not checked yet' },
+}
+
+/** Who found what: "Birch saw it in round 5", or what a command said. */
+export function evidence(line: GoalLineView): string {
+  if (line.state === 'unchecked') return ''
+  const round = line.round === null ? '' : ` in round ${line.round}`
+  const who = line.by === null ? '' : `${line.by} ${line.state === 'says' ? 'says so' : line.state === 'not_met' ? 'looked' : 'saw it'}${round}` // prettier-ignore
+  return [who, line.note ?? ''].filter(Boolean).join(': ')
+}
+
+export const PAUSED: Record<GoalPauseReason, string> = {
+  ...{ you: 'You stopped it', brake: 'It gets nowhere, so it paused' },
+  ...{ limit: 'A plan’s limit is used up, so it paused', asks: 'It waits for your answer' },
+  restart: 'Score was started again, so it paused',
+}
+
+/** "7 h 27 min". */
+export function lasted(from: string, to: string): string {
+  const minutes = Math.max(0, Math.round((Date.parse(to) - Date.parse(from)) / 60_000))
+  const hours = Math.floor(minutes / 60)
+  return hours ? `${hours} h ${minutes % 60} min` : `${minutes} min`
+}
+
+export const agentWords = ({ starts, screen }: Pick<GoalAgent, 'starts' | 'screen'>): string[] => [
+  ...(starts ? ['starts'] : []),
+  ...(screen ? [screen] : []),
+]

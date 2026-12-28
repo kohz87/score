@@ -58,6 +58,8 @@ test('the whole fake scenario passes real ingest validation and covers every scr
         type !== 'knowledge.changed' &&
         // A person's choice of the main agent, and what follows from it (RT.U5-1).
         type !== 'home.changed' &&
+        // A goal (decision 240) is a person's.
+        type !== 'goal.changed' &&
         // The shared look is changed by a person (themes, 9.1).
         type !== 'look.changed' &&
         // Boards (RT.U2) are drawn by people and by agents' tools.

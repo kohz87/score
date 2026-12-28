@@ -5,6 +5,7 @@ import { HttpError } from '../../errors.ts'
 import { assertJobOpen, closeJobNow } from './job-life.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
+import { assertNoGoalAtWork } from '../goals/at-work.ts'
 import { allowMoreSubagents } from '../subagents.ts'
 import { failMessageRun, reserveMessageRun } from '../message-runs.ts'
 import { joinsRooms, NO_HANDOFFS } from '../room-agents.ts'
@@ -302,6 +303,7 @@ export function decideExchange(
  * chat's one job ends (jobs seldom end on their own); a run's job has its run stopped by the caller first.
  */
 export function endJob(sqlite: DatabaseSync, jobId: string, now: string): Decided {
+  assertNoGoalAtWork(sqlite, jobId)
   // Stopped even when already closed: a run's job is closed by its run ending (Stop job stops the run first), and the
   // job's own exchanges and turns must still stop (review). A second Stop job finds nothing left to stop.
   const stopped = stopJob(sqlite, jobId, now)

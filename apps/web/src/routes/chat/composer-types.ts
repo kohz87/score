@@ -26,6 +26,8 @@ export type SendingFile = { key: number; name: string; progress: UploadProgress 
 
 export type TopicCommands = {
   items: SlashCommand[]
+  /** Offered in the palette and sent as they are: the server answers them. */
+  asMessage?: SlashCommand[]
   /** Names that run when typed but are not offered in the `/` palette. */
   typedOnly?: string[]
   /** Palette items for the one agent a bare command acts on (`/effort`'s levels); none when there isn't one. */

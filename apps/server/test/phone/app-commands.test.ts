@@ -1,4 +1,4 @@
-import { AppChatsSchema } from '@score/contract'
+import { AppChatsSchema, goalCommand } from '@score/contract'
 import { randomUUID } from 'node:crypto'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
@@ -49,6 +49,23 @@ test('whatever is written: no message that Score reads as a command gets through
   expect(read).toBeGreaterThan(100)
 })
 
+test('whatever is written: no message that Score reads as a goal gets through, also behind a name', () => {
+  const word = fc.constantFrom('/goal', '/goal', '@helper', '@all', '/model', 'x', ' ', ' ', '\n', 'Tidy') // prettier-ignore
+  const text = fc.array(word, { maxLength: 8 }).map((parts) => parts.join(''))
+  let read = 0
+  fc.assert(
+    fc.property(text, (said) => {
+      if (goalCommand(said) === null) return
+      read += 1
+      expect(refusedCommand(said), JSON.stringify(said)).toMatch(
+        /^\/goal doesn’t work from the phone/,
+      )
+    }),
+    { numRuns: 3000 },
+  )
+  expect(read).toBeGreaterThan(100)
+})
+
 test('sent from a phone it does nothing at all, and says where to do it', async () => {
   const { score } = await withDoor()
   const phone = await linkPhone(score)
@@ -61,6 +78,8 @@ test('sent from a phone it does nothing at all, and says where to do it', async 
       '/routine @helper every 1h Look around',
       '/assign @helper Tidy up',
       '/remember @helper a fact',
+      '/goal Tidy the list',
+      '@helper /goal Tidy the list',
       '/anything',
     ]) {
       // prettier-ignore

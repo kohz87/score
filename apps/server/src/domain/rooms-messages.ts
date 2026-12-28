@@ -7,6 +7,7 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { markStaleSummaries } from './summary-stale.ts'
 import { jobEvent } from './exchanges/store.ts'
+import { GOAL_AT_WORK, isGoalMessageAtWork } from './goals/at-work.ts'
 import { readRoom } from './rooms-read.ts'
 import { MessageRowSchema, roomRow } from './rooms-rows.ts'
 import { roomChanged } from './rooms-write.ts'
@@ -214,6 +215,7 @@ function assertDeletable(sqlite: DatabaseSync, roomId: string, messageId: string
   if (row.deleted_at !== null) return false
   if (row.streaming === 1)
     throw new HttpError(409, 'conflict', 'This message is still being written.')
+  if (isGoalMessageAtWork(sqlite, messageId)) throw new HttpError(409, 'conflict', GOAL_AT_WORK)
   // Same rule as an edit: a reply that is being written blocks the delete, replies still queued are cancelled.
   const answering = sqlite
     .prepare(

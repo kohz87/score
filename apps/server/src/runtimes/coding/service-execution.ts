@@ -1,3 +1,4 @@
+import { goalCommand } from '@score/contract'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
@@ -104,6 +105,15 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         stopCause(entry.stopBeforeStart),
         stopped(entry.stopBeforeStart),
       ))
+    // The program has a /goal of its own, which would run by its rules (decision 240). Nothing but a person makes a goal.
+    if (goalCommand(input) !== null)
+      return void (await endUnlaunched('goal', {
+        ...{
+          status: 'failed',
+          error: 'Only you can start a goal: send /goal in the chat.',
+          costKind,
+        },
+      }))
     // An owned turn needs a supervised unit; a host that lost them since admission refuses it here.
     if (owner && !this.deps.unit?.usable())
       return void (await endUnlaunched('needs_units', {

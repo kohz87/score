@@ -30,8 +30,9 @@ import { CallStrip } from './CallStrip.tsx'
 import { calledBy, currentChat, isCall } from './direct-model.ts'
 import { createDirectChat } from './direct-queries.ts'
 import { ReferenceChip, ShareMenu } from './direct-parts.tsx'
-import { useDirectTopicCommands } from './use-direct-topic-commands.ts'
+import { goalCommands, useDirectTopicCommands } from './use-direct-topic-commands.ts'
 import { useEffortChat } from '../efforts/use-effort-chat.ts'
+import { useGoalPlace } from '../goal/use-goal-place.tsx'
 import { Welcome } from './Welcome.tsx'
 
 export function LoadedDirect({
@@ -115,6 +116,11 @@ export function LoadedDirect({
     pick: setChat,
     say,
     queryClient,
+  })
+  const longWork = goalCommands(agent)
+  const goal = useGoalPlace({
+    ...{ roomId: room.id, jobId: current?.id ?? null, agents },
+    on: longWork.length > 0 && !aside,
   })
   const runEffort = useEffortChat(room.id, 'direct', agents, say)
 
@@ -252,10 +258,12 @@ export function LoadedDirect({
               }
             }}
           />
+          {goal.atEnd}
         </div>
       )}
       <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
       <div className="bold-room-composer bold-dm-composer">
+        {goal.strip}
         {referenceJobId && referenceTitle && (
           <ReferenceChip agent={agent} title={referenceTitle} onClear={clearReference} />
         )}
@@ -275,7 +283,7 @@ export function LoadedDirect({
           initialText={command ? `/${command} ` : undefined}
           references={referenceJobId ? [{ jobId: referenceJobId }] : []}
           resolveJob={aside ? resolveJob : undefined}
-          topicCommands={topicCommands}
+          topicCommands={{ ...topicCommands, asMessage: longWork }}
           footer={({ to, subject, finishedReplies, compactSignal, compactSubject, head }) => (
             <ContextBar
               head={head}

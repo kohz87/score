@@ -24,6 +24,8 @@ function otherwise(part: MessagePart): string | null {
   switch (part.kind) {
     case 'plan':
       return 'A plan. Open Score to see it.'
+    case 'goal':
+      return 'Long work. Open Score to see it.'
     case 'code':
       return 'Something from Code. Open Score to see it.'
     case 'ref':

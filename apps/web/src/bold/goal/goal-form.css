@@ -1,0 +1,302 @@
+/* The card of a goal while it is filled in or changed. Its own width decides, not the window's: it also stands beside code. */
+[data-ui='bold'] .goal-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px var(--s4);
+  border: 0;
+  border-radius: var(--r-in);
+  background: var(--field);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+/* The field grows with its words, so nothing scrolls inside the chat. */
+[data-ui='bold'] textarea.goal-field {
+  display: block;
+  field-sizing: content;
+  resize: none;
+}
+
+[data-ui='bold'] .goal-field.goal-text {
+  min-height: 112px;
+  line-height: 1.6;
+}
+
+[data-ui='bold'] .goal-field::placeholder {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .goal-field[aria-invalid='true'] {
+  box-shadow: inset 0 0 0 1px var(--bad);
+}
+
+[data-ui='bold'] select.goal-mono {
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-link {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .goal-link:hover {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .goal-busy {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .goal-names {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .goal-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s3);
+  padding: 14px var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+}
+
+[data-ui='bold'] .goal-box b {
+  font-size: 14px;
+}
+
+[data-ui='bold'] .goal-grow {
+  flex: 1;
+}
+
+[data-ui='bold'] .goal-screen {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) 14px;
+}
+
+[data-ui='bold'] .goal-seg {
+  display: inline-flex;
+  gap: var(--s1);
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 26px;
+  background: var(--field);
+}
+
+[data-ui='bold'] .goal-seg label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(var(--btn-h) - 8px);
+  padding: 0 var(--s4);
+  border-radius: 999px;
+  color: var(--ink2);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+[data-ui='bold'] .goal-seg label.on {
+  background: var(--hi-bg);
+  color: var(--hi-ink);
+}
+
+[data-ui='bold'] .goal-seg label:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+[data-ui='bold'] .goal-ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s3) 20px;
+}
+
+[data-ui='bold'] .goal-end {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 44px;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .goal-end .goal-field[type='number'] {
+  width: 104px;
+}
+
+[data-ui='bold'] .goal-end .goal-field[type='time'] {
+  width: 140px;
+}
+
+[data-ui='bold'] .goal-tick {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 44px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .goal-tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--hi-bg);
+}
+
+[data-ui='bold'] .goal-ticks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--s5);
+}
+
+[data-ui='bold'] .goal-folds {
+  border-bottom: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-fold {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-fold-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+[data-ui='bold'] .goal-fold-label {
+  flex: 0 0 200px;
+  color: var(--muted);
+}
+
+[data-ui='bold'] .goal-fold-set {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-ui='bold'] .goal-fold-body {
+  padding-bottom: var(--s4);
+}
+
+[data-ui='bold'] .goal-fold .goal-fold {
+  margin-left: var(--s4);
+}
+
+[data-ui='bold'] .goal-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .goal-lines li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 128px var(--btn-h);
+  align-items: center;
+  gap: var(--s1) var(--s3);
+}
+
+[data-ui='bold'] .goal-x {
+  width: var(--btn-h);
+  height: var(--btn-h);
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  font-size: 20px;
+  line-height: 1;
+}
+
+[data-ui='bold'] .goal-x:hover {
+  background: var(--field);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .goal-adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .goal-no-start {
+  margin-bottom: var(--s3);
+}
+
+[data-ui='bold'] .goal-note {
+  margin-top: var(--s3);
+}
+
+@container (max-width: 480px) {
+  [data-ui='bold'] .goal-seg {
+    display: grid;
+    grid-template-columns: repeat(3, auto);
+  }
+
+  [data-ui='bold'] .goal-seg label {
+    padding: 0 6px;
+    font-size: 12.5px;
+  }
+
+  [data-ui='bold'] .goal-fold-head {
+    position: relative;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 10px 28px 10px 0;
+  }
+
+  [data-ui='bold'] .goal-fold-head .goal-chevron {
+    position: absolute;
+    top: 18px;
+    right: var(--s1);
+  }
+
+  [data-ui='bold'] :is(.goal-fold-label, .goal-fold-set) {
+    flex: 0 0 100%;
+  }
+
+  [data-ui='bold'] .goal-fold-set:empty {
+    display: none;
+  }
+
+  [data-ui='bold'] .goal-fold .goal-fold {
+    margin-left: 0;
+  }
+
+  [data-ui='bold'] .goal-lines li {
+    grid-template-columns: minmax(0, 1fr) var(--btn-h);
+  }
+
+  [data-ui='bold'] .goal-lines .goal-quiet {
+    grid-row: 2;
+    padding-left: var(--s4);
+  }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .goal-link {
+    min-height: 44px;
+  }
+}

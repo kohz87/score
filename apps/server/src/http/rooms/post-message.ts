@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CommandResult, Message } from '@score/contract'
+import { goalCommand, type CommandResult, type Message } from '@score/contract'
 import type { FastifyBaseLogger } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ServerCode } from '../../start-server-code.ts'
@@ -30,6 +30,7 @@ import { engineCan } from '../../engines/own-work.ts'
 import { HttpError } from '../../errors.ts'
 import { resolveAttachments } from '../message-attachments.ts'
 import type { RoomRouteDeps } from './context.ts'
+import { postGoal } from './post-goal.ts'
 import type { MessageBody } from './route-schemas.ts'
 
 /** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1), a phone. */
@@ -121,6 +122,11 @@ export async function postMessage(
   const attached = await resolveAttachments(body.attachments ?? [], media, workspaces, known)
   const mediaIds = attached.mediaIds
   const room = db.read((sqlite) => readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at))
+  // Score answers /goal itself (decision 240): it never reaches an agent or its program.
+  const words = goalCommand(body.text)
+  if (words !== null) return postGoal(deps, { room, body, words }, from)
+  if (original?.parts.some((part) => part.kind === 'goal'))
+    throw new HttpError(400, 'bad_request', 'A goal is changed on its card.')
   const before = original?.parts.find((part) => part.kind === 'code')
   if (body.code && room.kind !== 'direct')
     throw new HttpError(400, 'bad_request', 'A file of Code goes only to one agent’s own chat.')

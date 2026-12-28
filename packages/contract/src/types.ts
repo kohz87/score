@@ -249,10 +249,7 @@ export const RoomSchema = z.object({
   role: z.enum(['team', 'direct', 'room']).optional(),
   /** `mentions` = @mention hand-offs (D3.2), `exchanges` = agent actions (D3.3). The server always sends it. */
   routing: z.enum(['mentions', 'exchanges']).optional(),
-  /**
-   * 3.4.0 (decision 136), team rooms only: `true` = the first team room, which always holds every ready agent; `false` =
-   * a team the person made with the agents they chose.
-   */
+  /** 3.4.0 (decision 136), team rooms only: `true` = the first one, which always holds every ready agent; `false` = one the person made. */
   everyone: z.boolean().optional(),
   /** The board whose chat with its one agent this is (section 28); absent for every other room. */
   boardId: z.string().min(1).optional(),
@@ -379,6 +376,8 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
   }),
   CodeAboutPartSchema,
   z.object({ kind: z.literal('approval'), approvalId: z.string().min(1) }),
+  // Long work (decision 240): only its id, so that no text of an agent can pass for a card. The goal itself says the rest.
+  z.object({ kind: z.literal('goal'), goalId: z.string().min(1) }),
   // PLAN 11.2: a reference to another job, frozen when sent; the agent gets `summary`, never the transcript.
   z.object({
     kind: z.literal('ref'),

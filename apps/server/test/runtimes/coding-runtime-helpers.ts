@@ -12,6 +12,7 @@ import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase, type ScoreDb } from '../../src/db/index.ts'
 import { ApprovalOutbox } from '../../src/domain/approval-outbox.ts'
+import type { GoalServices } from '../../src/domain/goals/seam.ts'
 import { messageFromRow } from '../../src/domain/rooms.ts'
 import { enginePort } from '../../src/engines/registry.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
@@ -113,6 +114,8 @@ export async function boot(
     /** Another locator (RT.E1: the one a real server builds). Absent: every runtime, through the fake CLI. */
     locator?: CliLocator
     memory?: CodingRuntimeDeps['memory']
+    /** What the server has for goals (decision 240). Absent: nothing. */
+    goals?: GoalServices
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -158,6 +161,7 @@ export async function boot(
       ingest,
       port: withOwnWork(enginePort({ port, db, coding }), { db, ingest }),
       coding,
+      goals: options.goals,
       security: new SecurityPassword(home),
     }),
     ingest,

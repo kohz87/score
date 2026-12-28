@@ -1,0 +1,130 @@
+import type { GoalOrders, GoalView } from '@score/contract'
+import { hashKey } from '@tanstack/react-query'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../../data/api.ts'
+import { filledFrom, ordersOf, problemIn, type Filled, type Problem } from './goal-form-model.ts'
+import { actOnGoal, draftGoal, putGoal, startGoal } from './goal-queries.ts'
+
+/** So long after the last key the card is kept. */
+export const KEEP_MS = 500
+const print = (orders: GoalOrders) => hashKey([orders])
+const wordsOf = (error: unknown) =>
+  error instanceof ApiError ? error.message : 'That didn’t work. Try again.'
+
+/**
+ * The card while it is written on. One that is being filled in is kept by itself, so it is there in the next window and
+ * after a restart; a change of a goal that was started holds only once it is saved.
+ */
+export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
+  const [filled, setFilled] = useState<Filled>(() => filledFrom(goal.orders))
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [busy, setBusy] = useState<'start' | 'draft' | 'save' | 'end' | null>(null)
+  /** The card as the server has it, and what is on its way there. */
+  const known = useRef({ version: goal.version, print: print(goal.orders) })
+  const sending = useRef<string | null>(null)
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
+  const latest = useRef(filled)
+  useEffect(() => {
+    latest.current = filled
+  }, [filled])
+
+  const adopt = useCallback((next: GoalView) => {
+    if (next.version < known.current.version) return
+    known.current = { version: next.version, print: print(next.orders) }
+    setFilled(filledFrom(next.orders))
+  }, [])
+
+  const keep = useCallback(() => {
+    const kept = queue.current.then(async () => {
+      const orders = ordersOf(latest.current, new Date())
+      const mine = print(orders)
+      if (mine === known.current.print) return
+      sending.current = mine
+      try {
+        const saved = await putGoal(goal.id, known.current.version, orders)
+        if (saved.version >= known.current.version)
+          known.current = { version: saved.version, print: print(saved.orders) }
+      } finally {
+        sending.current = null
+      }
+    })
+    queue.current = kept.catch(() => undefined)
+    return kept
+  }, [goal.id])
+
+  // The card as another window left it, unless something is written here that isn't kept yet.
+  useEffect(() => {
+    if (goal.version <= known.current.version) return
+    const theirs = print(goal.orders)
+    const mine = print(ordersOf(latest.current, new Date()))
+    if (theirs === sending.current || theirs === mine)
+      known.current = { version: goal.version, print: theirs }
+    else if (mine === known.current.print) adopt(goal)
+  }, [adopt, goal])
+
+  const keeps = mode === 'fill'
+  useEffect(() => {
+    if (!keeps) return
+    const timer = setTimeout(() => {
+      keep().catch((error: unknown) => setProblem({ at: 'card', words: wordsOf(error) }))
+    }, KEEP_MS)
+    return () => clearTimeout(timer)
+  }, [filled, keep, keeps])
+  useEffect(
+    () => () => {
+      if (keeps) keep().catch(() => undefined)
+    },
+    [keep, keeps],
+  )
+
+  const act = async (what: NonNullable<typeof busy>, run: () => Promise<unknown>) => {
+    setBusy(what)
+    setProblem(null)
+    try {
+      await run()
+      return true
+    } catch (error) {
+      setProblem({ at: 'card', words: wordsOf(error) })
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
+  const whole = () => {
+    const found = problemIn(filled, goal.round)
+    setProblem(found)
+    return found === null
+  }
+  return {
+    ...{ filled, problem, busy },
+    write: (change: (filled: Filled) => Filled) => {
+      setFilled(change)
+      setProblem(null)
+    },
+    /** The card as the server has it, in place of what is written here. */
+    readAgain: () => {
+      adopt(goal)
+      setProblem(null)
+    },
+    behind: () => goal.version > known.current.version,
+    start: async () =>
+      whole() &&
+      act('start', async () => {
+        await keep()
+        await startGoal(goal.id, known.current.version)
+      }),
+    save: async () => whole() && act('save', keep),
+    draft: async () => {
+      if (!filled.orders.text.trim()) {
+        setProblem({ at: 'text', words: 'Write a few words about what you want first.' })
+        return false
+      }
+      return act('draft', async () => {
+        await keep()
+        adopt(await draftGoal(goal.id, known.current.version))
+      })
+    },
+    end: () => act('end', () => actOnGoal(goal.id, 'end')),
+  }
+}
+export type GoalForm = ReturnType<typeof useGoalForm>

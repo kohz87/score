@@ -254,6 +254,10 @@ export const protectedClasses = [
   // RT.U5-6: words from outside stand in this chat; what a task needs with its buttons; one press for several tasks
   'bold-home-outside',
   'bold-need',
+  // Decision 240: the goal's card with Start or Save, why it stands still, and the strip with Stop
+  'bold-goal-form',
+  'goal-paused',
+  'goal-strip',
   'bold-several',
   // RT.U5-6: all that an agent is told at its Start, that it may hold words from outside, and Score's own words in it
   'bold-opening',

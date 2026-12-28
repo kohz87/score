@@ -1,0 +1,138 @@
+import type { GoalPart, GoalView } from '@score/contract'
+import { screen } from '@testing-library/react'
+import { act } from 'react'
+import { vi } from 'vitest'
+import { agents, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx'
+import { GoalCard } from './GoalCard.tsx'
+import { useGoalPlace } from './use-goal-place.tsx'
+
+// A made-up server with one goal: it keeps the card and says that it changed, as the real one does.
+
+// jsdom scrolls nothing.
+Element.prototype.scrollIntoView = () => undefined
+const AT = '2026-10-24T09:00:00.000Z'
+
+export function madeUpGoal(over: Partial<GoalView> = {}): GoalView {
+  return {
+    ...{ id: 'goal-1', roomId: 'direct-builder', jobId: 'main-chat', messageId: 'message-1' },
+    ...{ version: 1, state: 'filling', changed: false, unknown: [], round: 0 },
+    orders: {
+      ...{ text: 'Tidy the list', starts: 'builder', added: [], screens: {} },
+      ...{ end: { kind: 'rounds', rounds: 10 }, stopEarly: true, goOnAfterReset: false },
+      ...{ doneWhen: [], askFirst: { look: true, packages: true } },
+    },
+    agents: [{ agentId: 'builder', name: 'builder', starts: true, named: false, screen: null }],
+    end: { kind: 'rounds', rounds: 10 },
+    ...{ lines: [], parts: [], startedAt: null, paused: null, ended: null },
+    offers: {
+      agents: [
+        { agentId: 'builder', name: 'builder', label: 'Claude Code' },
+        { agentId: 'reviewer', name: 'reviewer', label: 'Codex' },
+      ],
+      ...{ commands: ['npm test', 'npm run lint'], screens: { reviewer: ['browser'] } },
+      ...{ limit: false, draft: true, noStart: null },
+    },
+    ...over,
+  }
+}
+
+const part = (id: string, over: Partial<GoalPart>): GoalPart => ({
+  ...{ id, parentId: 'one', agentId: 'builder', name: 'builder', own: false, words: id },
+  ...{ state: 'working', waitsFor: null, chat: null },
+  ...over,
+})
+/** Round 4: one agent with three sub-agents of its own, and one that waits. */
+export const atWork = (over: Partial<GoalView> = {}): GoalView =>
+  madeUpGoal({
+    ...{ state: 'running', round: 4, startedAt: AT },
+    parts: [
+      part('one', {
+        ...{ parentId: null, words: 'Puts the parts together' },
+        chat: { roomId: 'direct-builder', jobId: 'chat-new' },
+      }),
+      part('two', {
+        ...{ agentId: 'reviewer', name: 'reviewer', words: 'Goes through the app' },
+        ...{ state: 'waits', waitsFor: 'builder' },
+      }),
+      ...['The forms', 'The emails', 'The tables'].map((words, n) =>
+        part(`own-${n}`, { own: true, words }),
+      ),
+    ],
+    lines: [
+      {
+        ...{ id: 'a', kind: 'command', words: 'npm test', state: 'met', by: null, round: 3 },
+        note: '418 tests passed',
+      },
+      {
+        ...{ id: 'b', kind: 'see', words: 'Every form can be sent', state: 'met' },
+        ...{ by: 'reviewer', round: 3, note: null },
+      },
+      {
+        ...{ id: 'c', kind: 'see', words: 'A missing answer is named', state: 'unchecked' },
+        ...{ by: null, round: null, note: null },
+      },
+    ],
+    ...over,
+  })
+
+function Chat({ goalId }: { goalId: string }) {
+  const place = useGoalPlace({ roomId: 'direct-builder', jobId: null, on: true, agents })
+  return (
+    <>
+      <GoalCard goalId={goalId} agents={agents} readOnly={false} />
+      {place.atEnd}
+      {place.strip}
+    </>
+  )
+}
+
+export interface Sent {
+  path: string
+  body: { version?: number; orders?: GoalView['orders'] }
+}
+export function openChat(
+  first: GoalView,
+  /** What the server answers a press with; undefined: it does what it says. */
+  answer: (sent: Sent, goal: GoalView) => GoalView | Response | undefined = () => undefined,
+) {
+  let goal = first
+  const sent: Sent[] = []
+  const reply = () => jsonResponse({ asOfSeq: 1, goal })
+  vi.stubGlobal(
+    'fetch',
+    mockFetch((url, init) => {
+      if (url.startsWith('/api/goals?'))
+        return jsonResponse({ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal })
+      if (!init.method || init.method === 'GET') return reply()
+      const act = { path: url.replace('/api/goals/goal-1', ''), body: JSON.parse(String(init.body)) as Sent['body'] } // prettier-ignore
+      sent.push(act)
+      const given = answer(act, goal)
+      if (given instanceof Response) return given
+      set(given ?? done(act, goal))
+      return reply()
+    }),
+  )
+  const view = renderInRoom(<Chat goalId={first.id} />, ['/b?with=builder'])
+  function set(next: GoalView) {
+    goal = next
+    queueMicrotask(
+      () =>
+      act(() => view.emit({ seq: 2, type: 'goal.changed', at: AT, data: { id: goal.id, roomId: goal.roomId, jobId: goal.jobId } } as never)), // prettier-ignore
+    )
+  }
+  return { ...view, sent, set, goal: () => goal }
+}
+function done({ path, body }: Sent, goal: GoalView): GoalView {
+  if (path === '') return { ...goal, version: goal.version + 1, orders: body.orders! }
+  if (path === '/stop' || path === '/go-on')
+    return path === '/stop'
+      ? { ...goal, state: 'paused', paused: { reason: 'you', note: null, at: AT } }
+      : { ...goal, state: 'running', paused: null }
+  if (path === '/start') return { ...goal, version: goal.version + 1, state: 'waiting' }
+  const outcome = goal.state === 'filling' ? 'discarded' : 'not_met'
+  return { ...goal, state: 'ended', ended: { outcome, note: null, at: '2026-10-24T16:27:00.000Z' } }
+}
+
+export const button = (name: string | RegExp) => screen.getByRole('button', { name })
+export const refusal = (message: string, status = 409) =>
+  jsonResponse({ error: { code: 'conflict', message } }, status)
