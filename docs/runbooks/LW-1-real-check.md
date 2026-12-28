@@ -132,3 +132,11 @@ Keep standard input open and write one JSON line for each: `{"type":"user","mess
 `{"type":"control_request","request_id":"…","request":{"subtype":"interrupt"}}` or `{"subtype":"stop_task","task_id":"…"}`. Answer each `can_use_tool` with
 `{"type":"control_response","response":{"subtype":"success","request_id":"…","response":{"behavior":"allow","updatedInput":{…}}}}`.
 Each recording holds what the host wrote as `_sent`. Use a small model, a made-up project in an ordinary folder, never Full access.
+
+## Runs of the script
+
+| Day | Claude Code | Model | Passed | Turns of the model |
+|---|---|---|---|---|
+| 28 Dec 2026 | 2.1.358 | claude-haiku-5-5 | 13 of 13 | 56 of 60 |
+
+A first run the same day found that a vanished folder for places broke the stream; repaired before this one. Still by hand: the cards in the browser, systemd units, a turn of several hours, renewal of the sign-in.
