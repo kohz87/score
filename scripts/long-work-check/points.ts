@@ -16,13 +16,21 @@ export interface Point {
 }
 
 /** Does it once, as soon as something fits. */
-export function once(fits: (text: string) => boolean, act: (control: TurnControl) => void) {
+export function once(
+  fits: (text: string) => boolean,
+  act: (control: TurnControl, record: unknown) => void,
+) {
   let done = false
   return (record: unknown, control: TurnControl) => {
     if (done || !fits(JSON.stringify(record))) return
     done = true
-    act(control)
+    act(control, record)
   }
+}
+/** The id of the open task that says this about itself. */
+const taskOf = (record: unknown, words: string): string => {
+  const { tasks = [] } = record as { tasks?: { task_id: string }[] }
+  return tasks.find((task) => JSON.stringify(task).includes(words))?.task_id ?? ''
 }
 /** The first thing that isn't so. */
 export const first = (...checks: [boolean, string][]): string | null =>
@@ -281,6 +289,58 @@ export const POINTS: readonly Point[] = [
         [!turn.late && Date.now() - at < 15_000, 'It didn’t end after the Stop'],
         [turn.work.commands.every((one) => one.state !== 'running'), 'Score isn’t told of the end'],
         [turn.left === 0, 'Something still ran after the Stop'],
+      )
+    },
+  },
+  {
+    ...{ id: 'stop-one', title: 'One command is ended alone, and the turn goes on' },
+    check: async (play) => {
+      let said = ''
+      const turn = await play({
+        prompt: `${SLOW} Start these two commands with run_in_background, each in a call of its own: sleep 305, sleep 20. Then end your turn. When you are told that both are over, answer "done".`,
+        answer: () => true,
+        during: once(
+          (text) => /"background_tasks_changed".*sleep 305.*sleep 20/s.test(text),
+          ({ host }, record) =>
+            void host.stopTask(taskOf(record, 'sleep 305')).then((end) => (said = end)),
+        ),
+      })
+      const state = (text: string) => turn.work.commands.find((one) => one.text === text)?.state
+      return (
+        clean(turn) ??
+        first(
+          [said !== '', 'It didn’t list both commands'],
+          [said === 'stopped', 'It didn’t say that it ended the one'],
+          [state('sleep 305') === 'stopped', 'Score isn’t told of its end'],
+          [state('sleep 20') === 'done', 'The other one didn’t go on to its end'],
+        )
+      )
+    },
+  },
+  {
+    ...{ id: 'stop-own-agent', title: 'An agent of its own is ended alone, and the turn goes on' },
+    check: async (play) => {
+      let said = ''
+      const turn = await play({
+        prompt:
+          'Start one agent with the Agent tool, with run_in_background. Its task: "Run this in front with the Bash tool: sleep 306. Then answer done." Then end your turn. When you are told how it ended, answer "done".',
+        answer: () => true,
+        during: once(
+          (text) => /"background_tasks_changed".*"local_agent"/s.test(text),
+          ({ host }, record) =>
+            void setTimeout(
+              () => void host.stopTask(taskOf(record, 'local_agent')).then((end) => (said = end)),
+              5_000,
+            ),
+        ),
+      })
+      return (
+        clean(turn) ??
+        first(
+          [said !== '', 'It doesn’t list its agent, so Score offers no Stop for it'],
+          [said === 'stopped', 'It didn’t say that it ended the agent'],
+          [turn.work.agents[0]?.state === 'stopped', 'Score isn’t told of its end'],
+        )
       )
     },
   },

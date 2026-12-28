@@ -25,6 +25,11 @@ export const SETTLE_MS = 1_000
  */
 export const HELD_MS = 30_000
 
+/** So long the program may take to answer a wish to end one task. */
+export const STOP_ANSWER_MS = 10_000
+/** `gone`: nothing of that name is open. `refused`, `silent`: the program said no, or nothing. */
+export type TaskStop = 'stopped' | 'gone' | 'refused' | 'silent'
+
 interface Said {
   /** Told once the program has read it. Never for one that it has not. */
   read?: () => void
@@ -64,6 +69,8 @@ export class ClaudeHost {
   /** One answer for one question, also when it comes twice. */
   private readonly seen = new Set<string>()
   private cards = false
+  /** Who waits for the program's answer to a wish of Score, by the number of the wish. */
+  private readonly wishes = new Map<string, (said: TaskStop) => void>()
   private settle: NodeJS.Timeout | undefined
 
   constructor(private readonly options: HostOptions) {}
@@ -115,6 +122,22 @@ export class ClaudeHost {
     for (const task of tasks) this.control({ subtype: 'stop_task', task_id: task })
   }
 
+  /** Ends one of them, and says what the program made of it. */
+  stopTask(task: string): Promise<TaskStop> {
+    if (this.closed || !this.input || !this.tasks.includes(task)) return Promise.resolve('gone')
+    const id = randomUUID()
+    return new Promise((resolve) => {
+      const late = setTimeout(() => done('silent'), STOP_ANSWER_MS)
+      const done = (said: TaskStop) => {
+        clearTimeout(late)
+        this.wishes.delete(id)
+        resolve(said)
+      }
+      this.wishes.set(id, done)
+      this.control({ subtype: 'stop_task', task_id: task }, id)
+    })
+  }
+
   /** Asks the program to stop everything it has open. Who asks this ends it a moment later in any case. */
   stop(): void {
     if (this.stopping) return
@@ -130,6 +153,8 @@ export class ClaudeHost {
     for (const { lost } of this.messages.values()) if (lost !== 'lost') clearTimeout(lost)
     for (const asked of this.questions.values()) asked.abort()
     this.questions.clear()
+    // With the program everything of it has ended.
+    for (const done of this.wishes.values()) done('stopped')
   }
 
   result(): void {
@@ -145,6 +170,9 @@ export class ClaudeHost {
     else if (data.type === 'control_cancel_request') {
       this.questions.get(data.request_id)?.abort()
       this.questions.delete(data.request_id)
+    } else if (data.type === 'control_response') {
+      const { request_id: id, subtype } = data.response
+      this.wishes.get(id)?.(subtype === 'success' ? 'stopped' : 'refused')
     } else if (data.type === 'system')
       if (data.subtype === 'session_state_changed') this.state = data.state
       else this.tasks = data.tasks.map((task) => task.task_id)
@@ -157,9 +185,8 @@ export class ClaudeHost {
     this.control({ subtype: 'interrupt' })
   }
 
-  private control(request: object): void {
-    if (!this.closed)
-      this.input?.write(line({ type: 'control_request', request_id: randomUUID(), request }))
+  private control(request: object, id: string = randomUUID()): void {
+    if (!this.closed) this.input?.write(line({ type: 'control_request', request_id: id, request }))
   }
 
   private lifecycle(id: string, state: 'queued' | 'started' | 'completed' | 'cancelled'): void {

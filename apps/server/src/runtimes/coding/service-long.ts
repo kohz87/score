@@ -1,5 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
-import type { LongWork, LongWorkOutput } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import type { ChatRunning, LongWork, LongWorkOutput } from '@score/contract'
 import {
   liveMessages,
   messageRead,
@@ -10,9 +12,10 @@ import type { Observation } from '../../hub/ingest.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
 import { Forgotten } from './long-work/forgotten.ts'
-import { ClaudeHost } from './long-work/host.ts'
+import { ClaudeHost, type TaskStop } from './long-work/host.ts'
 import { OwnAgents } from './long-work/own-agents.ts'
 import { PersonQuestions } from './long-work/person-questions.ts'
+import { chatRunning, noteSeen } from './long-work/running.ts'
 import { BackgroundPlaces } from './long-work/slots.ts'
 import { readOutput, readWork, WorkKeeper, type WorkSink } from './long-work/work-store.ts'
 import { writeSettings } from './run-files.ts'
@@ -56,6 +59,7 @@ export interface LongTurn {
 /** Long work of an agent: only behind its own switch, which is off for all (`coding_agents.long_work`). */
 export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   private readonly keepers = new Map<string, WorkKeeper>()
+  private readonly taskStops = new Map<string, (id: string) => Promise<TaskStop>>()
   /** What Score itself asks about long work. */
   private readonly questions = new PersonQuestions(this.deps)
 
@@ -78,6 +82,23 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       this.keepers.get(runId)?.outputNow(commandId) ??
       this.deps.db.read((sqlite) => readOutput(sqlite, runId, commandId))
     )
+  }
+
+  /** What runs beside the turns of a chat. Give it a database that is being read. */
+  runningIn(sqlite: DatabaseSync, jobId: string): ChatRunning {
+    const canStop = (runId: string, id: string) =>
+      this.keepers.get(runId)?.state.canStop(id) ?? false
+    return chatRunning(sqlite, jobId, new Date().toISOString(), canStop)
+  }
+  /** Ends one command or own agent of a turn, by the program's own means; the turn goes on. */
+  stopTask(runId: string, id: string): Promise<TaskStop> {
+    return this.taskStops.get(runId)?.(id) ?? Promise.resolve('gone')
+  }
+  async outputSeen(runId: string, id: string): Promise<void> {
+    await this.deps.ingest.submit({
+      ...{ source: 'running', identity: `seen:${runId}:${id}:${randomUUID()}` },
+      apply: ({ sqlite, now }) => noteSeen(sqlite, runId, id, now),
+    })
   }
 
   /**
@@ -160,6 +181,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         : null
     const keeper = new WorkKeeper(runId, { submit, onError })
     this.keepers.set(runId, keeper)
+    this.taskStops.set(runId, (id) => host?.stopTask(id) ?? Promise.resolve('gone'))
     const own = new OwnAgents(folder)
     const forgotten = new Forgotten({
       work: () => keeper.state.value(new Date().toISOString()),
@@ -230,6 +252,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         this.endAsker(runId)
         keeper.end()
         this.keepers.delete(runId)
+        this.taskStops.delete(runId)
         places.close()
       },
     }

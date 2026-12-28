@@ -275,6 +275,10 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `apps/web/src/bold/running/RunningCard.tsx` — the first card of Results, and what is over in Activity; `RunningList.tsx` — its lines with Output and Stop; `RunningCount.tsx` — the button of a strip and the list it opens; `running.css`.
+- `apps/web/src/bold/running/RunningWindow.tsx` — the end of the output, live; `running-window.ts` — which one is shown, and the card's “N more” to the strip.
+- `apps/web/src/bold/running/WorkStrip.tsx` — the strip of a long turn that has no goal.
+- `apps/web/src/bold/running/running-queries.ts` — reads, Stop and seen; `running-model.ts` — words, times and which lines are shown.
 - `apps/web/src/bold/goal/GoalCard.tsx` — the goal in its message: the form, what it says while it works, how it ended.
 - `apps/web/src/bold/goal/GoalForm.tsx` — the card to fill in or to change; `GoalAgents.tsx` its list, `GoalMore.tsx` what is folded away, `goal-form.css`.
 - `apps/web/src/bold/goal/use-goal-form.ts` — keeps what is written, starts, saves and drafts; `goal-form-model.ts` — the number, the time and the list as typed.
@@ -312,6 +316,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
 - `apps/web/src/bold/needs/NeedsGoals.tsx` — the goals that stand still, one card each, with a link to their chat; `NeedsGoals.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
+- `apps/web/src/bold/running/` — what runs beside the work of a chat's agents (decision 246): the card “Running now”, the list over the chat, the window with the output, the strip of an ordinary long turn.
 - `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
 - `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `OutsideLine.tsx` with `use-new-chat.ts` (since when the chat holds words from outside, and a clean one), `home.css`; the morning brief and the suggestions: `use-brief.tsx` (one thing between the messages, folded or not), `MorningBrief.tsx`, `Suggestions.tsx` with `SuggestionRow.tsx` (a press; words from outside are read first) and `SuggestionMenu.tsx` (its other buttons on a phone), `MoreRows.tsx` (three rows and "N more"), `brief-place.ts` (the card comes to stand under the top bar), `WhereRead.tsx` (links of the server), `brief-words.ts` (what they say), `use-brief-first.ts` (Home opens at its first line), `looking-queries.ts`, `morning-brief.css`; tests with `home-test-helpers.tsx` and `looking-test-helpers.ts`, `e2e/v2-home.spec.ts` and `e2e/v2-home-brief.spec.ts` (both with `e2e/home-samples.ts`).
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
@@ -2210,6 +2215,9 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/claude-rules.ts` — Claude Code's deny and write rules; `run-files.ts` — the settings file of one turn.
 - `apps/server/src/runtimes/coding/asks/reason.ts` — why the program asks: a check, a rule or an ordinary question.
 - `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
+- `apps/server/src/runtimes/coding/long-work/running.ts` — what runs in a chat, from the data of its long turns, and which failures were opened; `last-of.ts` — the end of an output without colours and keys.
+- `apps/server/src/http/running.ts` — its routes: the list, Stop for one, seen.
+- `packages/contract/src/running.ts` — what runs beside the turns of a chat.
 - `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
 - `apps/server/migrations/0166_long_work.sql` — the switch, the work of a turn, cards answered later, "always" for one turn.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
@@ -2684,6 +2692,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
+- `e2e/score-running.spec.ts` — “Running now” with made-up answers: strip, list, card and window at 1440, 1920 and 390 px; nothing outside moves.
 - `e2e/score-goal.spec.ts` — `/goal` in fake mode: the card is filled in, kept and discarded; at work, paused and ended with made-up answers; 1440, 1920 and 390 px.
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.

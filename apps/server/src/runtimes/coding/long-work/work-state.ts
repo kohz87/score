@@ -4,11 +4,13 @@ import {
   type LongWorkAgent,
   type LongWorkCommand,
   type LongWorkEnd,
+  type LongWorkOutput,
   type LongWorkStep,
 } from '@score/contract'
 import { z } from 'zod'
 import { redactBounded } from '../../../redact.ts'
 import { preview } from '../claude-helpers.ts'
+import { lastOf, plainWords } from './last-of.ts'
 import { HostRecord } from './records.ts'
 
 // What a long turn does now (LW-2), read from Claude Code's own records. It only looks: a record it can't read changes nothing
@@ -71,6 +73,13 @@ const STEP: Record<string, LongWorkStep['state']> = {
 function newest<T>(all: T[], most: number): [T[], number] {
   return [all.slice(-most), Math.max(0, all.length - most)]
 }
+/** Lines of what an own agent did. */
+const DID_KEPT = 200
+interface Early {
+  end: LongWorkEnd
+  at: string
+  exitCode: number | null
+}
 /** Remembered beyond what is shown, so that a late record still finds its line. */
 const KEPT = 500
 function put<T>(map: Map<string, T>, id: string, value: T): void {
@@ -85,6 +94,10 @@ export class WorkState {
   /** The whole words of a command, by its call: a task only has a description. */
   private readonly words = new Map<string, string>()
   private readonly files = new Map<string, string>()
+  /** What each own agent did, a line for each step, and its answer. */
+  private readonly did = new Map<string, string[]>()
+  /** Ends that were told before their beginning. */
+  private readonly early = new Map<string, Early>()
   private listed: string[] = []
   private session: 'running' | 'requires_action' | 'idle' = 'running'
   private now: string | null = null
@@ -92,9 +105,19 @@ export class WorkState {
 
   constructor(
     private readonly runId: string,
-    /** A command is over: what it wrote can be kept now. */
-    private readonly onOutput: (commandId: string, file: string) => void = () => undefined,
+    /** One is over: what it wrote can be kept now. Without a file it is an own agent. */
+    private readonly onOver: (id: string, file: string | null) => void = () => undefined,
   ) {}
+
+  /** The end of what an own agent did; null: there is no such agent. */
+  agentOutput(id: string): LongWorkOutput | null {
+    const lines = this.did.get(id)
+    return lines ? lastOf(lines.join('\n'), lines.length >= DID_KEPT) : null
+  }
+  /** The program names it as open in the background: only such a one it can end alone. */
+  canStop(id: string): boolean {
+    return !this.over && this.listed.includes(id)
+  }
 
   /** Where the program says a command of this turn writes to. */
   fileOf(commandId: string): string | null {
@@ -195,6 +218,17 @@ export class WorkState {
     put(this.commands, id, {
       ...{ id, text: line(text), state: 'running', exitCode: null, startedAt, endedAt: null },
     })
+    this.endedEarly(id)
+  }
+  private endedEarly(id: string): void {
+    const early = this.early.get(id)
+    if (early) this.finish(id, early.end, early.at, early.exitCode, true)
+  }
+  private note(id: string, text: string): void {
+    const lines = this.did.get(id)
+    if (!lines || text === '') return
+    lines.push(text)
+    if (lines.length > DID_KEPT) lines.shift()
   }
 
   private task(value: unknown, at: string): boolean {
@@ -208,19 +242,24 @@ export class WorkState {
         const text = (call && this.words.get(call)) ?? description
         if (known) this.commands.set(id, { ...known, text: line(text) })
         else this.command(id, text, at)
-      } else if (!this.agents.has(id))
+      } else if (!this.agents.has(id)) {
+        put(this.did, id, [])
         put(this.agents, id, {
           ...{ id, name: line(description), kind: null, state: 'running' },
           ...(started.subagent_type ? { kind: line(started.subagent_type) } : {}),
           ...{ doing: null, tokens: null, calls: null, startedAt: at, endedAt: null },
         })
+        this.endedEarly(id)
+      }
       return true
     }
     const progress = Progress.safeParse(value).data
     const agent = progress && this.agents.get(progress.task_id)
     if (progress && agent) {
       const { total_tokens: tokens, tool_uses: calls } = progress.usage
-      const doing = agent.state === 'running' ? line(progress.description) : agent.doing
+      const step = line(progress.description)
+      const doing = agent.state === 'running' ? step : agent.doing
+      if (calls !== agent.calls || step !== agent.doing) this.note(agent.id, step)
       this.agents.set(agent.id, { ...agent, doing, tokens, calls })
       return true
     }
@@ -229,6 +268,7 @@ export class WorkState {
     const told = Notified.safeParse(value).data
     if (!told) return false
     if (told.output_file) put(this.files, told.task_id, told.output_file)
+    if (told.summary) this.note(told.task_id, plainWords(told.summary))
     const code = /\bexit code (-?\d{1,9})\b/.exec(told.summary ?? '')?.[1]
     return this.finish(
       told.task_id,
@@ -249,18 +289,23 @@ export class WorkState {
   ): boolean {
     if (end === null) return false
     const command = this.commands.get(id)
+    if (!command && !this.agents.has(id)) {
+      if (sure || !this.early.has(id)) put(this.early, id, { end, at, exitCode })
+      return false
+    }
     if (command && (command.state === 'running' || sure)) {
       const endedAt = command.endedAt ?? at
       this.commands.set(id, {
         ...{ ...command, state: end, endedAt, exitCode: exitCode ?? command.exitCode },
       })
       const file = this.files.get(id)
-      if (file) this.onOutput(id, file)
+      if (file) this.onOver(id, file)
       return true
     }
     const agent = this.agents.get(id)
     if (!agent || (agent.state !== 'running' && !sure)) return false
     this.agents.set(id, { ...agent, state: end, doing: null, endedAt: agent.endedAt ?? at })
+    this.onOver(id, null)
     return true
   }
 }

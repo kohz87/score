@@ -54,12 +54,18 @@ export function StepCount({ source, onCount }: Counted) {
 }
 
 /** The Activity tab. It reports its own count, so the messages are read once while it is open. */
-export function ChatActivity({ source, agents, onCount }: Counted & { agents: AgentSummary[] }) {
+export function ChatActivity({
+  source,
+  agents,
+  onCount,
+  children,
+}: Counted & { agents: AgentSummary[]; children?: ReactNode }) {
   return (
     <LoadedMessages key={source.roomId} {...source}>
       {(messages, older) => (
         <>
           <ActivityTab messages={messages} agents={agents} older={older}>
+            {children}
             <ChatRequests
               roomId={source.roomId}
               messages={messages}

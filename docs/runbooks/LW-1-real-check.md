@@ -139,6 +139,11 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 17. Kill the program (SIGKILL) with a command in the background: nothing of it is left, and the turn says that it ended without an answer.
 18. Kill Score itself and start it again: nothing is left, the turn says interrupted. Write again: the same session, and the answer isn't empty.
 
+**One alone** (decision 246; `pnpm long-work-check` plays both: `stop-one`, `stop-own-agent`)
+
+- Start two commands in the background and press Stop beside one in “Running now”: it ends, the other goes on, and so does the turn.
+- Start an own agent in the background and press Stop beside it. This was never recorded with the real program. An own agent in front has no Stop: the program doesn't list it.
+
 **Long**
 
 19. One command of 45 minutes in the background (Claude Code's own limit would be 30), and one of 15 minutes in front.

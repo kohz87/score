@@ -732,6 +732,10 @@ A card comes up in the chat and no turn starts: write the goal, name with @ who 
 can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. This version can't start
 the work yet, and the card says so.
 
+**Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
+**Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.
+The strip above the message box counts them too.
+
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:
 **Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code, 0 turns it off). Runs

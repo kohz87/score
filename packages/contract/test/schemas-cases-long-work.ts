@@ -13,6 +13,16 @@ const work = {
   ...{ agents: [agent], agentsLeft: 0 },
 }
 
+const item = {
+  ...{ runId: 'run_1', id: 'task-1', agentId: 'lead', kind: 'command', name: 'pnpm test' },
+  ...{ state: 'running', exitCode: null, startedAt: at, endedAt: null, canStop: true, only: false },
+}
+const turn = {
+  ...{ runId: 'run_1', state: 'working', now: null, steps: [step], stepsLeft: 0 },
+  ...{ agentId: 'lead', roomId: 'room', messageId: 'm1', startedAt: at },
+}
+const running = { at, turns: [turn], items: [item], itemsLeft: 0, over: [] }
+
 /** LW-2 */
 export const longWorkCases = [
   ['LongWorkEndSchema', 'stopped', 'late'],
@@ -26,5 +36,9 @@ export const longWorkCases = [
     { runId: 'run_1', state: 'over', now: null, updatedAt: at },
   ],
   ['LongWorkResponseSchema', { work: null }, {}],
+  ['RunningItemSchema', item, { ...item, kind: 'server' }],
+  ['RunningTurnSchema', turn, { ...turn, state: 'late' }],
+  ['ChatRunningSchema', running, { ...running, items: Array.from({ length: 101 }, () => item) }],
+  ['ChatRunningResponseSchema', { asOfSeq: 1, running }, { running }],
   ['LongWorkOutputSchema', { text: 'ok', cut: false }, { text: 'ok' }],
 ] as const

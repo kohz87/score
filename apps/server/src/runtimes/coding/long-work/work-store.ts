@@ -1,17 +1,11 @@
 import { closeSync, constants, fstatSync, openSync, readSync } from 'node:fs'
 import { basename } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
-import {
-  LONG_WORK_OUTPUT_BYTES,
-  LongWorkSchema,
-  type LongWork,
-  type LongWorkOutput,
-} from '@score/contract'
+import { LongWorkSchema, type LongWork, type LongWorkOutput } from '@score/contract'
 import { z } from 'zod'
 import { noteProgramHeard } from '../../../domain/message-runs.ts'
-import { tailBytes } from '../../../domain/watch-frames.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
-import { redact } from '../../../redact.ts'
+import { lastOf, plainWords } from './last-of.ts'
 import { WorkState } from './work-state.ts'
 
 /** Read before the keys are taken out, so that a key whose name is just above what is kept is still known as one. */
@@ -31,8 +25,7 @@ export function outputOf(file: string, commandId: string): LongWorkOutput | null
     const all = bytes.subarray(0, read).toString('utf8')
     // The first line may have lost its beginning, and with it what says that a word in it is a key.
     const whole = from === 0 ? all : all.slice(all.indexOf('\n') + 1 || all.length)
-    const { text } = tailBytes(redact(whole), LONG_WORK_OUTPUT_BYTES - 40)
-    return { text, cut: from > 0 || Buffer.byteLength(whole) > LONG_WORK_OUTPUT_BYTES - 40 }
+    return lastOf(plainWords(whole), from > 0)
   } catch {
     return null
   } finally {
@@ -83,7 +76,11 @@ export function readWork(sqlite: DatabaseSync, runId: string): LongWork | null {
       'SELECT w.state, r.status, r.ended_at FROM coding_work w JOIN runs r ON r.id = w.run_id WHERE w.run_id = ?',
     )
     .get(runId)
-  if (!found) return null
+  return found ? workOfRow(found) : null
+}
+
+/** The same of a row with `state`, `status` and `ended_at`: nothing runs in it once its turn is over. */
+export function workOfRow(found: unknown): LongWork {
   const row = Row.parse(found)
   const work = LongWorkSchema.parse(JSON.parse(row.state))
   if (/^(?:queued|running|waiting_for_approval)$/.test(row.status) || work.state === 'ended')
@@ -127,7 +124,7 @@ export class WorkKeeper {
     private readonly sink: WorkSink,
   ) {
     this.state = new WorkState(runId, (commandId, file) => {
-      const output = outputOf(file, commandId)
+      const output = file === null ? this.state.agentOutput(commandId) : outputOf(file, commandId)
       if (output)
         this.put((sqlite, now) => {
           const first = saveWork(sqlite, this.state.value(now))
@@ -150,8 +147,11 @@ export class WorkKeeper {
     return true
   }
 
-  /** What a command of this turn wrote so far. */
+  /** What a command of this turn wrote so far, or what an own agent did. */
   outputNow(commandId: string): LongWorkOutput | null {
+    // The file of an own agent is the program's record of it, not words for a person.
+    const did = this.state.agentOutput(commandId)
+    if (did) return did
     const file = this.state.fileOf(commandId)
     return file === null ? null : outputOf(file, commandId)
   }
