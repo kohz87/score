@@ -195,7 +195,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     const { id, root, going_branch, going_base } = row
     if (going_branch === null || going_base === null) return
     // Away, nobody can tell, and the row has to go on saying so.
-    if (!(await placeIsThere(root))) throw conflict(AWAY)
+    if (!(await isThere(root))) throw conflict(AWAY)
     const isBegun = (await isHalfSwitched(root))
       ? await git.putBack(folderOf(row))
       : (await branchIn(root)) === going_branch

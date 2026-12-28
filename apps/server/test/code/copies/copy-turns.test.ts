@@ -89,6 +89,9 @@ test('a program that nobody knows to have ended counts as at work, in whatever c
     updated_at: NOW,
   })
   await allRefused(h, copy.id, /couldn’t make sure/)
+  // Proven gone; only its result isn't stored yet.
+  sqlite.exec("UPDATE coding_launches SET phase = 'ended'")
+  await h.start()
   sqlite.exec("UPDATE coding_launches SET phase = 'settled'")
   await h.copies.remove(copy.id)
 })

@@ -233,20 +233,25 @@ test('a lock that a Git of before left goes, and one that may still be in use st
   expect(files()).toEqual(before)
 })
 
-test('while the place is away, a job that was cut off isn’t taken for one that is in order', async () => {
-  const { h, root, hold, before, files } = await begun()
-  h.at.box.bin = failing(h, 'switch', `touch .git/index.lock; ${HALF}`)
-  expect(await refusal(h.start('two'))).toMatch(/502/)
-  fs.unlinkSync(path.join(root, '.git/index.lock'))
-  fs.renameSync(h.place, `${h.place}-away`)
-  await h.server().ready
-  expect(await refusal(h.start('two'))).toMatch(/isn’t there right now/)
-  expect(hold()).toEqual({ refused: COPY_UNCLEAR })
-  fs.renameSync(`${h.place}-away`, h.place)
-  await h.server().ready
-  expect(hold()).toBeNull()
-  expect(files()).toEqual(before)
-})
+test.each(['the place', 'the copy alone'])(
+  'while %s is away, a job that was cut off isn’t taken for one that is in order',
+  async (what) => {
+    const { h, root, hold, before, files } = await begun()
+    h.at.box.bin = failing(h, 'switch', `touch .git/index.lock; ${HALF}`)
+    expect(await refusal(h.start('two'))).toMatch(/502/)
+    fs.unlinkSync(path.join(root, '.git/index.lock'))
+    const away = what === 'the place' ? h.place : root
+    const aside = path.join(h.base, 'aside')
+    fs.renameSync(away, aside)
+    await h.server().ready
+    expect(await refusal(h.start('two'))).toMatch(/isn’t there right now/)
+    expect(hold()).toEqual({ refused: COPY_UNCLEAR })
+    fs.renameSync(aside, away)
+    await h.server().ready
+    expect(hold()).toBeNull()
+    expect(files()).toEqual(before)
+  },
+)
 
 test('a switch that came to its end, and nothing after it, is finished', async () => {
   const { h, root } = await begun()

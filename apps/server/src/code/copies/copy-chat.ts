@@ -10,10 +10,11 @@ import type { Chat } from './copy-store.ts'
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 
 /**
- * A program that may still be at work though its run is over: its launch isn't settled, or its processes weren't seen to end. The
- * run's own `unconfirmed` says only how it once ended: it stays when the program is proven gone, or the person let it go.
+ * A program that may still be at work though its run is over: no proof ended its launch (`ended` is only written with one), or its
+ * processes weren't seen to end. The run's own `unconfirmed` says only how it once ended: it stays when the program is proven gone, or the person let it go.
  */
-const UNPROVEN = `SELECT 1 FROM coding_launches l WHERE l.agent_id = ?1 AND l.phase != 'settled' AND l.waiver = 0
+const UNPROVEN = `SELECT 1 FROM coding_launches l WHERE l.agent_id = ?1
+    AND l.phase NOT IN ('ended', 'settled') AND l.waiver = 0
     AND NOT EXISTS (SELECT 1 FROM runs r
       WHERE r.id = l.run_id AND r.status IN ('queued', 'running', 'waiting_for_approval'))
   UNION ALL SELECT 1 FROM coding_processes p LEFT JOIN runs r ON r.id = p.run_id
