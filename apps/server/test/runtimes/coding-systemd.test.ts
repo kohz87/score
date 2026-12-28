@@ -23,7 +23,8 @@ import { alive, SUPERVISOR, WRAPPER } from '../helpers/coding-harness.ts'
 // and every one is stopped, reset and verified gone in afterEach. Nothing else is ever touched.
 
 const ENABLED = process.env['SCORE_TEST_SYSTEMD'] === '1'
-const RAND = randomBytes(4).toString('hex')
+/** scripts/screen-check.ts gives its own, and so knows what is left when it is stopped. */
+const RAND = process.env['SCORE_TEST_MARK'] ?? randomBytes(4).toString('hex')
 const RUNTIME = process.env['XDG_RUNTIME_DIR'] ?? ''
 const run = realRunTool
 

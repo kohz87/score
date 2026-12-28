@@ -42,6 +42,19 @@ test('a line that waits is handed over once, and one is waited for', async () =>
   expect(await lines.take()).toBeNull()
 })
 
+// LW-s-9: the end of a turn waited until a line had come, or five seconds.
+test('who is stopped waits no longer, and the next line is for the next one', async () => {
+  await lines.close()
+  lines = await listenForApp(join(folder, 'app.sock'), 60_000)
+  const over = new AbortController()
+  const [stopped, next] = [lines.take(over.signal), lines.take()]
+  const asked = answers((signal) => lines.take(signal), 'localhost:3000', over.signal)
+  over.abort()
+  expect([await stopped, await asked, await lines.take(over.signal)]).toEqual([null, false, null])
+  await box()
+  expect(await next).not.toBeNull()
+})
+
 test('a box that speaks before it was asked loses that line', async () => {
   const line = await box()
   const gone = cut(line)

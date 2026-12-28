@@ -29,7 +29,8 @@ import { FAKE_CLI } from './coding-fixtures.ts'
 // replaced by the test prefix), and every one is stopped, reset and verified gone in afterEach. Nothing else is touched.
 
 const ENABLED = process.env['SCORE_TEST_SYSTEMD'] === '1'
-const RAND = randomBytes(4).toString('hex')
+/** scripts/screen-check.ts gives its own, and so knows what is left when it is stopped. */
+const RAND = process.env['SCORE_TEST_MARK'] ?? randomBytes(4).toString('hex')
 const RUNTIME = process.env['XDG_RUNTIME_DIR'] ?? ''
 const PREFIX = `score-test-${RAND}-c-`
 const run = realRunTool

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
@@ -9,6 +9,7 @@ import {
   FILE_MAX_BYTES,
   FREE_LEFT_BYTES,
   FREE_TO_START_BYTES,
+  GREW,
 } from '../../src/work-apps/disk-watch.ts'
 import { processesWith, realBox, VALUE } from './real-box.ts'
 
@@ -21,7 +22,7 @@ if (!found.ok) console.info(`real-app.test.ts: not run (${found.reason})`)
 /** The app: it answers with what it finds when it is asked for it. */
 const APP = `
 import { createServer } from 'node:http'
-import { existsSync, readFileSync, readdirSync, truncateSync, writeFileSync } from 'node:fs'
+import { existsSync, openSync, readFileSync, readdirSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { spawn } from 'node:child_process'
 const tried = (work) => { try { return work() ?? 'done' } catch (error) { return error.code } }
@@ -41,6 +42,7 @@ createServer(async (request, response) => {
     '/look': () => ({ env: process.env, home: readdirSync(process.env.HOME), args: process.argv.slice(2) }),
     '/read': () => tried(() => readFileSync(path, 'utf8')),
     '/write': () => tried(() => writeFileSync(path, 'written')),
+    '/hide': () => { writeFileSync('hidden', 'x'.repeat(8 << 20)); openSync('hidden'); unlinkSync('hidden'); return 'done' },
     '/truncate': () => { writeFileSync(process.env.HOME + '/large', ''); return tried(() => truncateSync(process.env.HOME + '/large', Number(path))) },
     '/reach': () => reach(JSON.parse(path)),
   }[url.pathname]
@@ -104,6 +106,32 @@ describe.runIf(found.ok)('the real box of an app', () => {
     box.disk.left = FREE_TO_START_BYTES - 1
     await expect(box.start()).rejects.toThrow('so Score starts no app')
     box.disk.left = Infinity
+    await app.end()
+    await box.nothingLeft('sleep 7654322')
+  }, 60_000)
+
+  // LW-s-9: a start waited up to five seconds for a line before it saw the end.
+  test('Stop while something runs before the app ends it at once', async () => {
+    const over = new AbortController()
+    const prepare = [{ command: 'sleep 7654322', onlyNew: false }]
+    const start = box.start({ prepare }, box.apps, over.signal).catch((error: Error) => error)
+    await expect.poll(() => processesWith('sleep 7654322')).not.toEqual([])
+    const from = performance.now()
+    over.abort()
+    expect(((await start) as Error).message).toBe('The app was stopped before it was there.')
+    expect(performance.now() - from).toBeLessThan(2500)
+    await box.nothingLeft('sleep 7654322')
+  }, 60_000)
+
+  test('a file that it deleted and holds open counts to what it writes', async () => {
+    const real = box.disk.deleted
+    // As if each byte were a thousand: nobody has to write 3 GB for this.
+    box.disk.deleted = async (pid, folders) => 1000 * (await real(pid, folders))
+    const app = await box.start()
+    await box.get(app, '/hide')
+    expect(readdirSync(box.copy)).not.toContain('hidden')
+    await expect.poll(() => app.gone(), { timeout: 30_000 }).toBe(GREW)
+    box.disk.deleted = real
     await app.end()
     await box.nothingLeft('sleep 7654322')
   }, 60_000)

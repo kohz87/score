@@ -98,7 +98,7 @@ export function createDiskGuard(deps: {
 const TOGETHER = 32
 
 /** Never follows a link, and counts a file with several names once. What can't be read counts as nothing. */
-async function sizeOf(root: string, signal: AbortSignal): Promise<number> {
+export async function sizeOf(root: string, signal: AbortSignal, eachAtLeast = 0): Promise<number> {
   const access = new WorkspaceAccess(root, [])
   const counted = new Set<string>()
   const folders = [root]
@@ -117,7 +117,7 @@ async function sizeOf(root: string, signal: AbortSignal): Promise<number> {
         counted.add(file)
       }
       // What it takes on the disk: a file can say that it is larger than it is.
-      bytes += st.blocks * 512
+      bytes += Math.max(st.blocks * 512, eachAtLeast)
     }
     try {
       let some: string[] = []
@@ -142,5 +142,5 @@ export const realDisk: Disk = {
     const { bavail, bsize } = await fs.statfs(folder)
     return bavail * bsize
   },
-  size: sizeOf,
+  size: (folder, signal) => sizeOf(folder, signal),
 }

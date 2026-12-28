@@ -15,7 +15,7 @@ import { expect } from 'vitest'
 import { loadConfig } from '../../src/config.ts'
 import { migrate, openDatabase } from '../../src/db/index.ts'
 import { liveApps } from '../../src/start-server-work-screens.ts'
-import { realDisk } from '../../src/runtimes/score/sandbox/disk-guard.ts'
+import { appDisk } from '../../src/work-apps/disk-watch.ts'
 import type { Postgres } from '../../src/work-apps/postgres.ts'
 import type { AppSetting, AppStart, WorkApps } from '../../src/work-apps/types.ts'
 import { migrationDir } from '../db-helpers.ts'
@@ -38,7 +38,7 @@ export const processesWith = (words: string): string[] =>
 
 export async function realBox(postgres?: Postgres | null) {
   /** What the computer says of its free space: a test's own answer, for the folders of tests are often small. */
-  const disk = { ...realDisk, left: Infinity, free: () => Promise.resolve(disk.left) }
+  const disk = { ...appDisk, left: Infinity, free: () => Promise.resolve(disk.left) }
   const top = realpathSync(mkdtempSync(join(tmpdir(), 'apps-')))
   const [copy, project] = [join(top, 'copy'), join(top, 'person')]
   for (const name of ['home', 'work', 'copy', 'person']) mkdirSync(join(top, name))
@@ -53,11 +53,10 @@ export async function realBox(postgres?: Postgres | null) {
         ...{ SCORE_MODE: 'live', SCORE_HOME: join(top, 'home') },
         ...{ SCORE_WORKSPACES: join(top, 'work'), HERMES_HOME: join(top, 'hermes') },
       }),
-      ...{ db, clock: realClock, installationId, madeUp: false },
+      ...{ db, clock: realClock, installationId },
       disk,
       ...(postgres === undefined ? {} : { postgres: () => postgres }),
       seals: { seal: () => '', open: () => open() },
-      ...({} as { ingest: never; media: never; desks: never; coding: never }),
       onError: (error) => void errors.push(error),
     })
   const apps = server()
@@ -65,6 +64,7 @@ export async function realBox(postgres?: Postgres | null) {
   const start = async (
     over: Partial<AppSetting> & Partial<Omit<AppStart, 'setting'>> = {},
     on: WorkApps = apps,
+    signal = never,
   ) => {
     const { goalId = 'goal-1', newData = false, ...rest } = over
     const setting = {
@@ -73,7 +73,7 @@ export async function realBox(postgres?: Postgres | null) {
     }
     for (let n = 0; ; n += 1)
       try {
-        return await on.start({ setting, copy, goalId, newData }, never)
+        return await on.start({ setting, copy, goalId, newData }, signal)
       } catch (error) {
         if (n > 100 || !(error as Error).message.includes('still looking')) throw error
         await realClock.sleep(100, never)

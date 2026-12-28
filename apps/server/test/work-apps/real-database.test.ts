@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
 import { findBwrap } from '../../src/runtimes/confine/find-bwrap.ts'
 import { findPostgres } from '../../src/work-apps/postgres.ts'
+import { AppError, AppFailed } from '../../src/work-apps/types.ts'
 import { processesWith, realBox } from './real-box.ts'
 
 // Decision 252 and LW-s7: the PostgreSQL beside an app and the packages of the person's folder, in the real box. PostgreSQL is the system's;
@@ -155,6 +156,46 @@ describe.runIf(found.ok && postgres !== null)('the real database of an app', () 
     const app = await box.start({ ...usual, goalId })
     expect(await box.get(app, '/')).toEqual({ ...first, orders: [['first']] })
     await app.end()
+  }, 60_000)
+
+  // LW-s-10: the agent was told nothing it could do, and the second time the goal was paused.
+  test('damaged data, or those of another version, are named with what helps, and don’t count to the pause', async () => {
+    const goalId = 'goal-6'
+    const data = join(box.top, 'work', 'desks', '.app-data', goalId, 'database', 'pg')
+    await (await box.start({ ...usual, goalId })).end()
+    for (const [file, content] of [
+      ['PG_VERSION', '9\n'],
+      ['global/pg_control', 'x'],
+    ] as const) {
+      writeFileSync(join(data, file), content)
+      const failed = await box.start({ ...usual, goalId }).catch((error: Error) => error)
+      expect(failed).toBeInstanceOf(AppError)
+      expect(failed).not.toBeInstanceOf(AppFailed)
+      expect((failed as Error).message).toContain('“new_data”: true')
+      const again = await box.start({ ...usual, goalId, newData: true })
+      expect(await box.get(again, '/')).toEqual({ ...first, orders: [['first']] })
+      await again.end()
+    }
+    await nothingLeft()
+  }, 60_000)
+
+  // LW-s-11
+  test('an app that can’t be ended keeps its files to itself, and the goal gets a database all the same', async () => {
+    const goalId = 'goal-7'
+    const top = join(box.top, 'work', 'desks', '.app-data', goalId)
+    await (await box.start({ ...usual, goalId })).end()
+    const old = readFileSync(join(top, 'user'), 'utf8')
+    // What the keeper leaves behind then: the row.
+    box.db.sqlite.prepare("INSERT INTO work_app_runs VALUES ('left', ?, 1, '0@x', 'u', 'now')").run(old) // prettier-ignore
+    const app = await box.start({ ...usual, goalId })
+    expect(existsSync(join(top, `aside-${old}`, 'pg'))).toBe(true)
+    await app.end()
+    await box.apps.tidy(() => false)
+    expect(existsSync(top)).toBe(true)
+    box.db.sqlite.exec("DELETE FROM work_app_runs WHERE id = 'left'")
+    await box.apps.tidy(() => false)
+    expect(existsSync(top)).toBe(false)
+    await nothingLeft()
   }, 60_000)
 
   test('a low disk ends the database with the app', async () => {

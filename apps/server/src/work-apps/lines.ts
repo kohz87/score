@@ -9,8 +9,8 @@ const KEPT = 32
 const WAIT_MS = 5000
 
 export interface AppLines {
-  /** Null when none comes in time, or it is over. */
-  take(): Promise<Duplex | null>
+  /** Null when none comes in time, or it is over, also by the signal. */
+  take(signal?: AbortSignal): Promise<Duplex | null>
   close(): Promise<void>
 }
 
@@ -56,19 +56,22 @@ export async function listenForApp(socketPath: string, waitMs = WAIT_MS): Promis
   chmodSync(socketPath, 0o600)
 
   return {
-    take() {
-      if (closed) return Promise.resolve(null)
+    take(signal) {
+      if (closed || signal?.aborted) return Promise.resolve(null)
       return new Promise((resolve) => {
         const line = spare.shift()
         if (line) return hand(line, resolve)
         const done = (found: Socket | null) => {
           clearTimeout(timer)
+          signal?.removeEventListener('abort', leave)
           resolve(found)
         }
-        const timer = setTimeout(() => {
+        const leave = () => {
           waiting.splice(waiting.indexOf(done), 1)
-          resolve(null)
-        }, waitMs)
+          done(null)
+        }
+        const timer = setTimeout(leave, waitMs)
+        signal?.addEventListener('abort', leave, { once: true })
         waiting.push(done)
       })
     },
@@ -84,11 +87,11 @@ export async function listenForApp(socketPath: string, waitMs = WAIT_MS): Promis
 
 /** Whether the app answers at all, whatever it says. */
 export async function answers(
-  take: () => Promise<Duplex | null>,
+  take: (signal: AbortSignal) => Promise<Duplex | null>,
   host: string,
   signal: AbortSignal,
 ): Promise<boolean> {
-  const line = await take()
+  const line = await take(signal)
   if (!line) return false
   return new Promise((resolve) => {
     let said = ''

@@ -1,9 +1,23 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import fc from 'fast-check'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { missingPackages } from '../../src/work-apps/packages.ts'
-import { databasePlace, databasesKept, forgetDatabase } from '../../src/work-apps/place.ts'
+import {
+  databasePlace as placeOf,
+  databasesKept,
+  forgetDatabase,
+} from '../../src/work-apps/place.ts'
 import { findPostgres } from '../../src/work-apps/postgres.ts'
 
 // Decision 252: which packages of the person's folder the app is shown, and where a goal's database lies.
@@ -31,6 +45,48 @@ test('those the copy lacks, also of the parts of a project; no link is followed'
   expect(missingPackages(join(top, 'person'), join(top, 'copy'))).toEqual([
     ...['node_modules', 'apps/web/node_modules'],
   ])
+})
+
+const databasePlace = (desks: string, goalId: string, app = 'a1', left: string[] = []) =>
+  placeOf(desks, goalId, app, (id) => left.includes(id))
+
+// LW-s-11: such a goal never got its database again.
+test('files that a server may still have are set aside, and go when it has gone', () => {
+  const desks = join(top, 'desks')
+  const { folder } = databasePlace(desks, 'goal-1', 'a1')
+  writeFileSync(join(folder, 'data'), '')
+  databasePlace(desks, 'goal-1', 'a2')
+  // The one before has gone, so the files are for the next.
+  expect(readdirSync(folder)).toEqual(['data'])
+  databasePlace(desks, 'goal-1', 'a3', ['a2'])
+  expect(readdirSync(folder)).toEqual([])
+  const aside = join(desks, '.app-data', 'goal-1', 'aside-a2')
+  expect(readdirSync(aside)).toEqual(['data'])
+  databasePlace(desks, 'goal-1', 'a4', ['a2'])
+  expect(existsSync(aside)).toBe(true)
+  databasePlace(desks, 'goal-1', 'a5')
+  expect([existsSync(aside), existsSync(folder)]).toEqual([false, true])
+})
+
+test('whatever ends or doesn’t, no app gets files that an earlier one may still use', () => {
+  // Of each start: which of the earlier ones still can't be ended.
+  const starts = fc.array(fc.array(fc.nat(7), { maxLength: 4 }), { minLength: 1, maxLength: 8 })
+  let shared = 0
+  fc.assert(
+    fc.property(starts, (all) => {
+      const desks = join(top, String((shared += 1)))
+      // An app that has gone never comes back.
+      let left = all.map((_, n) => `a${n}`)
+      for (const [n, stay] of all.entries()) {
+        left = left.filter((id, at) => at >= n || stay.includes(Number(id.slice(1))))
+        const { folder } = databasePlace(desks, 'goal', `a${n}`, left)
+        const users = readdirSync(folder)
+        expect(users.filter((id) => left.includes(id))).toEqual([])
+        writeFileSync(join(folder, `a${n}`), '')
+      }
+    }),
+    { numRuns: 60 },
+  )
 })
 
 test('a goal’s database has one place and one password until it is forgotten', async () => {

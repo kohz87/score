@@ -5,13 +5,14 @@
 import { spawn } from 'node:child_process'
 import { mkdirSync, readSync, writeSync } from 'node:fs'
 import { connect } from 'node:net'
-import { startDatabase } from './database.mjs'
+import { DataBroken, startDatabase } from './database.mjs'
 
 const NO_PLAN = 120
 const NO_START = 122
 /** As in `box.ts`. */
 const NOT_PREPARED = 123
 const DATABASE_ENDED = 124
+const DATA_BROKEN = 125
 /** Lines that wait for a word. Score takes no more. */
 const SPARE = 16
 const AGAIN_MS = 200
@@ -107,7 +108,8 @@ const prepare = (one) =>
     child.on('error', (error) => fault(`“${one.text}” couldn’t start: ${error.code}`, NOT_PREPARED))
     child.on('exit', (code) => {
       clearTimeout(late)
-      if (code !== 0) fault(`“${one.text}” ended with ${code ?? 'a signal'}.`, NOT_PREPARED)
+      if (code !== 0)
+        fault(`“${one.text}” ended with ${code ?? 'a signal'}.${oldData}`, NOT_PREPARED)
       resolve()
     })
   })
@@ -115,12 +117,21 @@ const prepare = (one) =>
 const database =
   plan.database &&
   (await startDatabase(plan.database, values[plan.database.variable]).catch((error) =>
-    fault(error.message, NOT_PREPARED),
+    fault(error.message, error instanceof DataBroken ? DATA_BROKEN : NOT_PREPARED),
   ))
-database?.child.on('exit', () => fault('PostgreSQL has ended.', DATABASE_ENDED))
+/** Until the app itself is started: what ends an old database before that is in its data. */
+let before = true
+database?.child.on('exit', () =>
+  fault('PostgreSQL has ended.', before && !database.isNew ? DATA_BROKEN : DATABASE_ENDED),
+)
+const oldData =
+  database && !database.isNew
+    ? ' It ran on the data of an earlier start; “new_data” of “open” begins with none.'
+    : ''
 if (database) writeSync(1, `PostgreSQL is up after ${Date.now() - begun} ms\n`)
 for (const one of plan.prepare) if (!one.onlyNew || database?.isNew) await prepare(one)
 database?.filled()
+before = false
 
 // Only now: with the first line Score knows that the app itself is starting.
 fill()

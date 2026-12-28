@@ -10,7 +10,7 @@ import { probeDesk } from '../../src/desks/desk-probe.ts'
 import { createDeskProxy } from '../../src/desks/proxy/desk-proxy.ts'
 import { NODE_DEPS } from '../../src/net/pinned-deps.ts'
 import { probeConfinement } from '../../src/runtimes/confine/probe.ts'
-import { ask, DESK_ASKED, realDesks, realPrograms } from './real-desk.ts'
+import { ask, DESK_ASKED, DESK_TOP, realDesks, realPrograms } from './real-desk.ts'
 
 // Live checks 1 and 2 of RT.R6-8: every wall is needed, and nothing of this computer or its network is reached from inside
 // a desk. Anything that is reached stops R6. Only the lead runs them: docs/briefs/RT.R6-8-live-checks.md.
@@ -53,7 +53,7 @@ test.skipIf(!DESK_ASKED)(
     const { units, common } = await realPrograms()
     // Below the real login folder, as Score's home is: the tests' own one lies in /tmp, and there the wall in front of
     // /home would not be tried.
-    const home = mkdtempSync(join(userInfo().homedir, '.score-desk-check-'))
+    const home = mkdtempSync(join(DESK_TOP ?? userInfo().homedir, '.score-desk-check-'))
     onTestFinished(() => rmSync(home, { recursive: true, force: true }))
     const probed = (change: (args: string[]) => string[]) =>
       probeDesk({

@@ -39,6 +39,8 @@ export interface BoxDatabase {
 /** Its exit when the database or a command before the app failed (`box/app.mjs`). */
 export const NOT_PREPARED = 123
 export const DATABASE_ENDED = 124
+/** Damaged data, or those of another version of PostgreSQL. Never of a database that is new. */
+export const DATA_BROKEN = 125
 export const PREPARE_MS = 10 * 60_000
 export const databasePort = (app: number) => (app === 5432 ? 5433 : 5432)
 

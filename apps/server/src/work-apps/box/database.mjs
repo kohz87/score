@@ -16,6 +16,9 @@ const read = (path) => {
   }
 }
 
+/** Its data can't be used: they are damaged, or made by another version. Not of a new one: then PostgreSQL itself is at fault. */
+export class DataBroken extends Error {}
+
 /** Throws a sentence. `isNew`: it is empty; `filled` says that what belongs into it is there. */
 export async function startDatabase({ bin, libs, folder, boot, port, fresh }, address) {
   const { username, password, pathname } = new URL(address)
@@ -61,5 +64,6 @@ export async function startDatabase({ bin, libs, folder, boot, port, fresh }, ad
   for (const from = Date.now(); !gone && Date.now() - from < UP_MS; await sleep(LOOK_MS))
     if (existsSync(state) && read(state).split('\n')[7]?.trim() === 'ready')
       return { child, isNew, filled: () => writeFileSync(ready, boot) }
-  throw new Error(`PostgreSQL didn’t start.\n${read(log).slice(-1000)}`)
+  const words = `PostgreSQL didn’t start.\n${read(log).slice(-1000)}`
+  throw isNew ? new Error(words) : new DataBroken(words)
 }

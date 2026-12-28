@@ -19,7 +19,7 @@ import { realProcesses } from '../../src/runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import { migrated } from '../engines/engines-helpers.ts'
 import { INSTALLATION } from '../score/docker-made-up.ts'
-import { ask, DESK_ASKED } from './real-desk.ts'
+import { ask, DESK_ASKED, DESK_TOP } from './real-desk.ts'
 
 // The real bwrap, Xvnc and Chrome, on a made-up profile and without the internet. Only the lead runs it (RT.R6-8), with the
 // owner's OK: SCORE_TEST_DESK=1 pnpm --filter @score/server test test/desks/desk-real.test.ts
@@ -28,7 +28,7 @@ test.skipIf(!DESK_ASKED)(
   'a real desk: on, answers, keeps its rules, off, and nothing is left',
   async () => {
     // A socket needs a short path.
-    const base = realpathSync(mkdtempSync('/tmp/desk-'))
+    const base = realpathSync(mkdtempSync(join(DESK_TOP ?? '/tmp', 'desk-')))
     const units = createDeskUnits(realRunTool, INSTALLATION, process.env.XDG_RUNTIME_DIR)
     await units.test()
     const programs = { node: localPrograms().node, ...DESK_PROGRAMS }

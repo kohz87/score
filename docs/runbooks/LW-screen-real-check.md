@@ -6,6 +6,26 @@ Not done yet. The tests use made-up programs (`fake-screen.mjs`) over the real b
 Use a made-up project with a web server in plain Node (`node server.mjs`, port 3000) and a page with one fault at 390 px. Use an installation of Score for tests, with a
 data folder and a port of its own. It costs model turns on both plans.
 
+## First the script
+
+What needs only the real desk and box, without a model:
+
+```
+pnpm screen-check
+pnpm screen-check --real
+```
+
+The first says what would start and starts nothing. The second plays the points of `scripts/screen-check/points.ts` (redirects, WebRTC, WebSocket, downloads,
+width, live reload, other sites), then the 5 opt-in tests of the desk and the 13 of systemd, and prints passed or failed only. `--only width,desk` plays some.
+
+- **It needs** Google Chrome, Xvnc, bubblewrap, python3, your user's systemd and 10 GB of free space. It says what is missing, and starts nothing then. No Docker; nothing is
+  downloaded or installed.
+- **Its own:** an installation id, a database and free ports, all in `~/score-screen-check` (`--folder` for another; it must be new). `score.service` and an installed Score's units are never touched.
+- **Meanwhile** don't restart Score: one test sets `NODE_OPTIONS` and two more variables of your systemd for some seconds, to see that no agent gets them. One test of the desk opens a
+  page with one made-up word on all addresses of this computer.
+- **At the end,** also after Ctrl+C, its programs, units, variables and folder are gone; the last line says so. Only after `kill -9` look yourself: `systemctl --user list-units 'score-*'`
+  and `systemctl --user show-environment`, and remove the folder.
+
 ## Steps
 
 1. Add a Claude Code agent and a Codex agent that both work in that project. Turn on **Browser** for both, and say how the app starts.
@@ -34,10 +54,10 @@ The tests can use unpacked packages where PostgreSQL isn't installed: `apt-get d
 | Pictures reach the model | Ask for something that only the picture shows, such as a colour. In both programs | |
 | Length of an answer | A page with much text comes whole, or the program says that it cut it. Note its limit | |
 | A long wait | Hold the screen as a person for 3 minutes: the call waits and goes on in both programs | |
-| Width | "size" 390 × 844 and 1920 × 1080: `window.innerWidth` of the page is that, and the picture too | |
+| Width | `pnpm screen-check`, point `width` | |
 | Cut-off button | The Codex agent notes it with a picture, the other one repairs it, and it is seen again as repaired | |
-| Other sites | A link to another site is refused, and the page says so | |
-| Live reload | A development server that opens a WebSocket to itself works | |
+| Other sites, redirects, WebRTC, WebSocket, downloads | `pnpm screen-check`, points of these names | |
+| Live reload | `pnpm screen-check`, point `live-reload`; then with the project's own development server | |
 | The box | `npm run dev` of a common tool starts without a network. Note what it misses | |
 | Prisma | `generate`, `migrate deploy` and the engine run without a network; note what they try to download | |
 | Build | `npm run build` with 4 GB: time, and whether the memory is enough | |

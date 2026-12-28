@@ -6,7 +6,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { expect, test } from 'vitest'
 import { createBrowserLines } from '../../src/desks/browser-lines.ts'
 import { click, expects, named, type } from './browser/helpers.ts'
-import { DESK_ASKED, realDesks } from './real-desk.ts'
+import { DESK_ASKED, DESK_TOP, realDesks } from './real-desk.ts'
 
 // Live check 3 of RT.R6-8: Score's own browser client against the real Chrome, on made-up pages, without the internet. What
 // goes over the control line is written to a file, for fixtures and for the names that are marked "(unverified)". Only the
@@ -25,7 +25,7 @@ const PAGES: Record<string, string> = {
 test.skipIf(!DESK_ASKED)(
   'live check 3: open, read, type, click, look, a stopped way out, a hand-over; the line is recorded',
   async () => {
-    const file = join(mkdtempSync('/tmp/desk-line-'), 'line.jsonl')
+    const file = join(mkdtempSync(join(DESK_TOP ?? '/tmp', 'desk-line-')), 'line.jsonl')
     const got: string[] = []
     const web = createServer((request, response) => {
       const url = request.url!

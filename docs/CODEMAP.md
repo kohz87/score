@@ -1614,7 +1614,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/goals/work/limit.ts` — whether a plan’s limit ended a turn, and when it resets (decision 244).
 - `apps/server/src/domain/goals/work/findings.ts`, `app-failures.ts` — what agents found in the app and who is told; when an app that doesn't start pauses the goal (decision 251).
 - `apps/server/src/work-apps/box/` — the first program in the box of such an app, `app.mjs`, and the PostgreSQL beside it, `database.mjs`.
-- `apps/server/src/work-apps/` — the app that agents look at (decision 250, `docs/threats/app-box.md`): `disk-watch.ts` (how much it may write), `settings.ts`, `store.ts` (what a person said of it), `keeper.ts` (starts and ends it), `box.ts` (its box), `lines.ts` (the way to it), `address.ts`, `place.ts` (its folders, and the database of a goal), `packages.ts` (the person's `node_modules` below a layer), `postgres.ts` (the system's programs; decision 252), `turn-screens.ts` (which turn has a screen), `fake-apps.ts`.
+- `apps/server/src/work-apps/` — the app that agents look at (decision 250, `docs/threats/app-box.md`): `disk-watch.ts`, `deleted-files.ts` (how much it may write), `settings.ts`, `store.ts` (what a person said of it), `keeper.ts` (starts and ends it), `box.ts` (its box), `lines.ts` (the way to it), `address.ts`, `place.ts` (its folders, and the database of a goal), `packages.ts` (the person's `node_modules` below a layer), `postgres.ts` (the system's programs; decision 252), `turn-screens.ts` (which turn has a screen), `fake-apps.ts`.
 - `apps/server/src/runtimes/coding/screen/` — the screen of a coding agent's turn (decision 249): `page-tools.ts` (the tools as models read them), `screen-turn.ts` (does them), `mcp-session.ts` (Score's end of the tool server), `screen-bridge.mjs` (what the program starts).
 - `apps/server/src/start-server-work-screens.ts` — puts them together; `apps/server/src/desks/app-ways.ts` — such a desk's only way out; `apps/server/src/http/work-apps.ts`, `packages/contract/src/work-apps.ts` — the routes.
 - `apps/server/src/desks/browser/page-errors.ts` — errors of a page; `fake-app.ts` — the app of fake mode.
@@ -2651,6 +2651,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `scripts/` — repo checks, launchers, comparison tools and maintenance commands.
+- `scripts/screen-check/` — what `scripts/screen-check.ts` plays with the real desk and box.
 - `scripts/long-work-check/` — what `scripts/long-work-check.ts` plays with the real Claude Code.
 - `scripts/load-test/` — configuration, metrics, process, stream, browser and report helpers for the load test.
 - `scripts/compare/` — screen comparisons against the bold prototype boards.
@@ -2721,6 +2722,7 @@ likely to be the entry point for a change.
 - `scripts/codex-task.sh` — task worktree launcher.
 - `scripts/load-test.ts` — local load test orchestration entry.
 - `scripts/long-work-check.ts` — whether long work goes with the Claude Code on this computer (LW-2); a person starts it.
+- `scripts/screen-check.ts` — whether the browser for coding agents and the box of their app work with the programs of this computer; a person starts it. `scripts/screen-check/points.ts`, `made-up-app.ts`, `stage.ts` (Score's own parts put together, with data of their own), `suites.ts` (the opt-in tests of the desk and of systemd).
 - `scripts/long-work-check/stop-one.ts` — Stop for one task in it, found as Score finds it.
 - `scripts/long-work-check/points.ts`, `turn.ts`, `project.ts` — its points, one turn as Score plays it with the count of the model's turns, the made-up project; `programs.ts` — the programs it started; `records.ts` — reads what the program wrote.
 - `scripts/load-test/config.ts` — load-test environment knobs, paths and performance budgets.

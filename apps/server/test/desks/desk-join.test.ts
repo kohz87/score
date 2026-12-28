@@ -25,7 +25,7 @@ const SITE = 'https://form.example:443'
 function world(screen?: () => Socket, apps?: OpenAppWays, webOf?: () => FakeWeb) {
   const { db } = copyOf()
   const fake = createFakeDesks({ sharedOn: () => true, ...(webOf && { webOf }) })
-  let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort'>
+  let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort' | 'apps'>
   const closed: string[] = []
   let looks = Infinity
   let uses = 0
@@ -60,7 +60,7 @@ function world(screen?: () => Socket, apps?: OpenAppWays, webOf?: () => FakeWeb)
   const open = (who: DeskUser) =>
     part.act(who.agentId, who, never, ({ browser }) => browser.open(FORM, never))
   const offAfterLooks = (count: number) => void (looks = count)
-  return { usesOf: () => uses, inUse: (id: string) => inUse(id), offAfterLooks, db, fake, joined, part, user, open, closed, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
+  return { usesOf: () => uses, inUse: (id: string) => inUse(id), offAfterLooks, db, fake, joined, part, user, open, closed, appsOf: () => way.apps, asked: async (id: string, site = SITE) => way.asked(id, site) } // prettier-ignore
 }
 const taken = async ({ joined }: ReturnType<typeof world>, id: string) => {
   const result = await joined.screens.botScreenTake(id, 'me')
@@ -110,6 +110,12 @@ test('the desk of an app follows no link away from it, whatever another desk may
     SITE,
     'https://out.example:443',
   ])
+})
+
+test('the way out of the desks knows which of them are for apps, whatever their pages asked for', () => {
+  const apps = createAppWays((desk) => desk === 'builder')
+  const { appsOf } = world(undefined, apps)
+  expect([appsOf()?.isFor('builder'), appsOf()?.isFor('reviewer')]).toEqual([true, false])
 })
 
 // Else a phone that somebody leaves lying open would keep the browser on for ever (decision 237).

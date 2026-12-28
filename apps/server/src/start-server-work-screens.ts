@@ -12,13 +12,13 @@ import type { CodingRuntime } from './runtimes/coding/service.ts'
 import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
-import { realDisk, type Disk } from './runtimes/score/sandbox/disk-guard.ts'
 import { realProcesses } from './runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from './runtimes/score/sandbox/start-process.ts'
 import { toolText } from './runtimes/score/tools/tool-text.ts'
 import type { Clock } from './runtimes/score/types.ts'
 import type { ServerDesks } from './start-server-desks.ts'
 import { realClock } from './start-server-score.ts'
+import { appDisk, type AppDisk } from './work-apps/disk-watch.ts'
 import { fakeWorkApps } from './work-apps/fake-apps.ts'
 import { createWorkApps } from './work-apps/keeper.ts'
 import { appSeals, createAppRuns, type AppSeals } from './work-apps/store.ts'
@@ -42,6 +42,8 @@ export interface WorkScreenDeps {
   installationId: string | null
   madeUp: boolean
   clock?: Clock | undefined
+  /** Only tests bring their own. */
+  apps?: WorkApps
   onError(this: void, error: unknown): void
 }
 
@@ -59,11 +61,12 @@ export async function buildWorkScreens(deps: WorkScreenDeps): Promise<Pick<WorkA
   const sealer = homeSealer(config.home)
   const seals = appSeals(() => sealer)
   const apps =
-    config.mode === 'fake'
+    deps.apps ??
+    (config.mode === 'fake'
       ? fakeWorkApps()
       : deps.madeUp || !isInstallationId(installationId)
         ? noApps(deps.madeUp ? NOT_HERE : NOBODYS)
-        : liveApps({ ...deps, clock, installationId, seals })
+        : liveApps({ ...deps, clock, installationId, seals }))
   await apps.cleanUp().catch(onError)
   // A goal that is over needs its database no more, and one whose copy is gone can't use it.
   const tidy = () => apps.tidy((goalId) => db.read((sqlite) => keepsDatabase(sqlite, goalId)))
@@ -92,13 +95,13 @@ const noApps = (reason: string): WorkApps => ({
 })
 
 export function liveApps(
-  deps: WorkScreenDeps & {
+  deps: Pick<WorkScreenDeps, 'config' | 'db' | 'onError'> & {
     clock: Clock
     installationId: string
     seals: AppSeals
     /** Only tests have PostgreSQL elsewhere than the system. */
     postgres?: (() => Postgres | null) | undefined
-    disk?: Disk
+    disk?: AppDisk
   },
 ): WorkApps {
   const { config, db, clock, seals, onError } = deps
@@ -124,7 +127,7 @@ export function liveApps(
     ...{ start: startHeld, bwrap: () => findBwrap(), python: () => pdeathsigSupport().python },
     node: localPrograms().node,
     runs: createAppRuns(db, now, realProcesses.bootId),
-    disk: deps.disk ?? realDisk,
+    disk: deps.disk ?? appDisk,
     postgres: deps.postgres ?? (() => findPostgres()),
     valuesOf: (setting) => seals.open(setting),
     desks() {

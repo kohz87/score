@@ -21,6 +21,8 @@ import { INSTALLATION } from '../score/docker-made-up.ts'
 // SCORE_TEST_DESK=1 (docs/briefs/RT.R6-8-live-checks.md).
 
 export const DESK_ASKED = process.env.SCORE_TEST_DESK === '1'
+/** Where these tests make their folders: scripts/screen-check.ts gives one that it takes away again. */
+export const DESK_TOP = process.env.SCORE_TEST_DESK_TOP
 
 /** One answer from the browser's control line. */
 export function ask(path: string) {
@@ -68,7 +70,7 @@ export async function realPrograms() {
 /** Real desks beside a folder of their own. `proxy` is the test's. */
 export async function realDesks(proxy: DesksDeps['proxy']) {
   // A socket needs a short path.
-  const base = realpathSync(mkdtempSync('/tmp/desk-'))
+  const base = realpathSync(mkdtempSync(join(DESK_TOP ?? '/tmp', 'desk-')))
   const { units, common } = await realPrograms()
   const store = createDeskStore(migrated(), Date.now, bootId)
   const said: string[] = []

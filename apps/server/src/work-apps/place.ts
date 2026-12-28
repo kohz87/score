@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs' // prettier-ignore
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { AppError } from './types.ts'
@@ -17,6 +17,8 @@ export interface AppPlace {
 const SOCKET_PATH_MAX = 107
 const appsFolder = (desks: string) => join(resolve(desks), '.apps')
 const dataFolder = (desks: string) => join(resolve(desks), '.app-data')
+/** Beside a goal's database: who has it, and the files of one that couldn't be ended. */
+const [USER, ASIDE] = ['user', 'aside-']
 const NO_PLACE = 'The place for the app’s database couldn’t be made.'
 
 export function makeAppPlace(desks: string): AppPlace {
@@ -60,15 +62,37 @@ function namesIn(folder: string): string[] {
 }
 
 /** The database of a goal: `<desks>/.app-data/<goal>/`. The box sees only `folder`; `password` is made once, for the whole of it. */
-export function databasePlace(desks: string, goalId: string): { folder: string; password: string } {
+export function databasePlace(
+  desks: string,
+  goalId: string,
+  /** The app that gets it. */
+  appId: string,
+  /** Whether something of this earlier app may still run. */
+  isLeft: (appId: string) => boolean,
+): { folder: string; password: string } {
   if (!/^[A-Za-z0-9_-]{1,100}$/.test(goalId)) throw new AppError(NO_PLACE)
   const top = join(dataFolder(desks), goalId)
   const folder = join(top, 'database')
   mkdirSync(resolve(desks, '..'), { recursive: true })
-  for (const path of [resolve(desks), dataFolder(desks), top, folder]) ours(path)
+  for (const path of [resolve(desks), dataFolder(desks), top]) ours(path)
+  const [user, ...aside] = databaseUsers(desks, goalId)
+  // Two servers on the same files would spoil them. The one that is left keeps its files wherever they are moved to.
+  if (user !== undefined && isLeft(user) && existsSync(folder))
+    renameSync(folder, join(top, `${ASIDE}${user}`))
+  for (const id of aside)
+    if (!isLeft(id)) rmSync(join(top, `${ASIDE}${id}`), { recursive: true, force: true })
+  ours(folder)
+  writeFileSync(join(top, USER), appId, { mode: 0o600 })
   const file = join(top, 'password')
   if (!existsSync(file)) writeFileSync(file, randomBytes(18).toString('hex'), { mode: 0o600 })
   return { folder, password: readFileSync(file, 'utf8') }
+}
+/** The app that had a goal's database last, and those whose files were set aside. */
+export function databaseUsers(desks: string, goalId: string): string[] {
+  const top = join(dataFolder(desks), goalId)
+  const names = namesIn(top)
+  const aside = names.filter((name) => name.startsWith(ASIDE)).map((name) => name.slice(ASIDE.length)) // prettier-ignore
+  return names.includes(USER) ? [readFileSync(join(top, USER), 'utf8'), ...aside] : aside
 }
 /** Which goals have one. */
 export const databasesKept = (desks: string): string[] => namesIn(dataFolder(desks))

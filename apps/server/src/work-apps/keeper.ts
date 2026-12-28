@@ -8,15 +8,14 @@ import { redact } from '../redact.ts'
 import { waited } from '../runtimes/score/sandbox/docker-client.ts'
 import { cleanUpLocal } from '../runtimes/score/sandbox/local-cleanup.ts'
 import { createEnder, type LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
-import type { Disk } from '../runtimes/score/sandbox/disk-guard.ts'
 import type { DeskUnits } from '../desks/box/desk-units.ts'
 import type { Clock } from '../runtimes/score/types.ts'
 import { siteOfApp } from './address.ts'
-import { appConfinement, DATABASE_ENDED, databasePort, NOT_PREPARED, planOf, PREPARE_MS, type BoxDatabase } from './box.ts' // prettier-ignore
+import { appConfinement, DATA_BROKEN, DATABASE_ENDED, databasePort, NOT_PREPARED, planOf, PREPARE_MS, type BoxDatabase } from './box.ts' // prettier-ignore
 import { answers, listenForApp } from './lines.ts'
-import { FREE_TO_START_BYTES, TOO_FULL, watchDisk } from './disk-watch.ts'
+import { FREE_TO_START_BYTES, TOO_FULL, watchDisk, type AppDisk } from './disk-watch.ts'
 import { packageLayers } from './packages.ts'
-import { databasePlace, databasesKept, forgetAppPlace, forgetAppPlaces, forgetDatabase, makeAppPlace, type AppPlace } from './place.ts' // prettier-ignore
+import { databasePlace, databasesKept, databaseUsers, forgetAppPlace, forgetAppPlaces, forgetDatabase, makeAppPlace, type AppPlace } from './place.ts' // prettier-ignore
 import { POSTGRES_INSTALL, type Postgres } from './postgres.ts'
 import type { createAppRuns } from './store.ts'
 import { AppError, AppFailed, type AppStart, type RunningApp, type WorkApps } from './types.ts'
@@ -40,6 +39,8 @@ const STOPPED = 'The app was stopped before it was there.'
 const NOT_BEGUN = 'The place for the app couldn’t be made.'
 const NO_POSTGRES = `This app needs PostgreSQL, which isn’t on this computer. The person has to run: ${POSTGRES_INSTALL}`
 const DATA_USED = 'Another app of this goal still uses its database. Try again in a moment.'
+const BROKEN_DATA =
+  'The app didn’t start: the data in this goal’s database can’t be used. They are damaged, or another version of PostgreSQL made them. Open the page again with “new_data”: true, which begins with an empty database.'
 const OLD_BWRAP =
   'The packages of the project can’t be shown to the app: bwrap on this computer is older than 0.11.'
 const LOUD = 'It wrote more than Score can read, so Score stopped it.'
@@ -53,7 +54,7 @@ export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
   valuesOf(setting: AppStart['setting']): Record<string, string>
   unready(): string | null
   postgres(): Postgres | null
-  disk: Disk
+  disk: AppDisk
   clock: Clock
   onError(this: void, error: unknown): void
 }
@@ -64,13 +65,11 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
   const ender = createEnder(deps, (id) => runs.gone(id))
   const running = new Set<Promise<unknown> | RunningApp>()
   let listed = false
-  /** Which goal's database an app has, by the app's place: until nothing of the app is left. */
-  const using = new Map<string, string>()
-  const live = new Set<string>()
-  const stillUsed = (goalId: string): boolean => {
-    const left = new Set(runs.open().map(({ runId }) => runId))
-    return [...using].some(([id, goal]) => goal === goalId && (left.has(id) || live.has(id)))
-  }
+  /** The apps that run or are being ended, by their place, each with the goal whose database it has. */
+  const live = new Map<string, string | null>()
+  const inUse = (goalId: string): boolean => [...live.values()].includes(goalId)
+  /** Not known to be gone, though everything was tried. */
+  const isLeft = (id: string): boolean => runs.open().some(({ runId }) => runId === id)
 
   const unready = () =>
     closing.signal.aborted ? CLOSED : listed ? deps.unready() : (deps.unready() ?? LOOKING)
@@ -90,7 +89,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     const postgres = setting.database === null ? null : deps.postgres()
     if (setting.database !== null && postgres === null) throw new AppError(NO_POSTGRES)
     if ((await deps.disk.free(copy)) < FREE_TO_START_BYTES) throw new AppError(TOO_FULL)
-    if (postgres && stillUsed(goalId)) throw new AppError(DATA_USED)
+    if (postgres && inUse(goalId)) throw new AppError(DATA_USED)
     let place: AppPlace
     try {
       place = makeAppPlace(deps.desks())
@@ -100,8 +99,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       throw new AppError(NOT_BEGUN)
     }
     // Before anything is waited for: a second start sees it.
-    live.add(place.id)
-    if (postgres) using.set(place.id, goalId)
+    live.set(place.id, postgres ? goalId : null)
     const lines = await listenForApp(place.socket).catch(async (error: unknown) => {
       deps.onError(error)
       live.delete(place.id)
@@ -124,8 +122,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
         }
         live.delete(place.id)
         // What isn't known to be gone could still write there. The next start of Score deletes it.
-        if (runs.open().some(({ runId }) => runId === place.id)) return
-        using.delete(place.id)
+        if (isLeft(place.id)) return
         await forgetAppPlace(place)
       })())
     /** What Score says it stopped is stopped, whoever still holds the app. */
@@ -145,7 +142,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       values = hidden = deps.valuesOf(setting)
       let database: BoxDatabase | null = null
       if (postgres && setting.database !== null) {
-        const { folder, password } = databasePlace(deps.desks(), goalId)
+        const { folder, password } = databasePlace(deps.desks(), goalId, place.id, isLeft)
         folders.push(folder)
         const variable = setting.database
         const address = `postgresql://score:${password}@127.0.0.1:${databasePort(port)}/app`
@@ -163,18 +160,22 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       throw error
     }
     hear(said, box, hidden, null, createPace(clock), () => fail(LOUD))
-    void box.ended.then((code) =>
+    let broken = false
+    void box.ended.then((code) => {
+      broken = code === DATA_BROKEN
       fail(
         code === NOT_PREPARED
           ? 'What runs before it didn’t work.'
           : code === DATABASE_ENDED
             ? 'Its database ended.'
-            : `The app ended${code === null ? '' : ` with ${code}`}.`,
-      ),
-    )
+            : code === DATA_BROKEN
+              ? BROKEN_DATA
+              : `The app ended${code === null ? '' : ` with ${code}`}.`,
+      )
+    })
     watchDisk({
       ...{ disk: deps.disk, clock, signal: over.signal, stop: fail, onError: deps.onError },
-      folders,
+      ...{ folders, pid: box.target.processes[0]!.pid },
     })
     const way = { site, connect: () => (gone === null ? lines.take() : Promise.resolve(null)) }
     const { host } = new URL(site)
@@ -183,8 +184,8 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     let last =
       clock.now() + APP_START_MS + prepare.length * PREPARE_MS + (postgres ? DATABASE_MS : 0)
     let called = false
-    const take = async () => {
-      const line = await lines.take()
+    const take = async (signal: AbortSignal) => {
+      const line = await lines.take(signal)
       if (line && !called) last = clock.now() + APP_START_MS
       called ||= line !== null
       return line
@@ -198,6 +199,8 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     await end()
     if (signal.aborted) throw new AppError(STOPPED)
     if (words.includes('Unknown option --overlay-src')) throw new AppError(OLD_BWRAP)
+    // Not the app's fault, so it doesn't count to the goal's pause. With new data it can't be this any more.
+    if (broken) throw new AppError([BROKEN_DATA, words].filter(Boolean).join('\n'))
     throw new AppFailed([`The app didn’t start. ${why}`, words].filter(Boolean).join('\n'))
   }
 
@@ -227,7 +230,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       if (!listed) return
       const desks = deps.desks()
       for (const goalId of databasesKept(desks))
-        if (!keeps(goalId) && !stillUsed(goalId))
+        if (!keeps(goalId) && !inUse(goalId) && !databaseUsers(desks, goalId).some(isLeft))
           await forgetDatabase(desks, goalId).catch(deps.onError)
     },
     async cleanUp() {
