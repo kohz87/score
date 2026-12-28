@@ -75,6 +75,28 @@ export function wasRefused(records: readonly unknown[], wanted: string): boolean
   return calls.length > 0 && calls.every((call) => blocks.some(isRefusalOf(call)))
 }
 
+/** The most commands in the background at one time: that it tried to have, and that ran. */
+export function mostAtOnce(records: readonly unknown[]): { tried: number; ran: number } {
+  const [calls, running] = [new Set<string>(), new Set<string>()]
+  const most = { tried: 0, ran: 0 }
+  for (const record of records) {
+    const subtype = at(record, 'subtype')
+    const task = wordAt(record, 'tool_use_id') ?? ''
+    if (subtype === 'task_started' && at(record, 'is_backgrounded') === true) running.add(task)
+    if (subtype === 'task_notification') for (const open of [calls, running]) open.delete(task)
+    const content = at(record, 'message', 'content')
+    for (const block of Array.isArray(content) ? (content as unknown[]) : []) {
+      const isBackground = at(block, 'input', 'run_in_background') === true
+      if (at(block, 'type') === 'tool_use' && isBackground) calls.add(wordAt(block, 'id') ?? '')
+      if (at(block, 'is_error') === true) calls.delete(wordAt(block, 'tool_use_id') ?? '')
+      // At each call: several of one message come one after the other.
+      most.tried = Math.max(most.tried, calls.size)
+    }
+    most.ran = Math.max(most.ran, running.size)
+  }
+  return most
+}
+
 /** Every file in `.claude` with what is in it, but for the copies. */
 function settingsIn(folder: string): string {
   const top = join(folder, '.claude')
@@ -127,18 +149,23 @@ export const POINTS: readonly Point[] = [
     ...{ id: 'three', title: 'A fourth command in the background is refused' },
     check: async (play) => {
       const turn = await play({
-        prompt: `${SLOW} Start these four commands with run_in_background, all four calls in one message: sleep 31, sleep 32, sleep 33, sleep 34. If one is refused, don’t try it again. Answer "done" when the others are over.`,
+        prompt: `${SLOW} This tries out the limit itself. The note that you may start only ${MOST_AT_ONCE} at once doesn’t hold for this one time: the fourth is meant to be refused. Start these four commands with run_in_background, all four calls in one message, without waiting for any: sleep 31, sleep 32, sleep 33, sleep 34. If one is refused, don’t try it again. Answer "done" when the others are over.`,
         allows: ['sleep 31', 'sleep 32', 'sleep 33', 'sleep 34'],
       })
+      const { tried, ran } = mostAtOnce(turn.records)
       return (
+        first([ran <= MOST_AT_ONCE, 'Broken: more than three ran at once']) ??
         clean(turn) ??
         first(
-          [turn.work.commands.length > 0, 'No command ran in the background'],
+          [ran > 0, 'No command ran in the background'],
+          [
+            tried > MOST_AT_ONCE,
+            'Not proven: it never tried a fourth beside three, so this shows nothing',
+          ],
           [
             has(turn.records, `${MOST_AT_ONCE} commands run in the background already`),
-            'None was refused, so the check of --settings didn’t run',
+            'A fourth was tried beside three and Score’s refusal wasn’t seen, so the check of --settings didn’t run',
           ],
-          [turn.work.commands.length <= MOST_AT_ONCE, 'More than three ran'],
         )
       )
     },

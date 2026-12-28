@@ -9,6 +9,7 @@ import {
 import type { Observation } from '../../hub/ingest.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
+import { each } from './long-work/each.ts'
 import { Forgotten } from './long-work/forgotten.ts'
 import { ClaudeHost } from './long-work/host.ts'
 import { OwnAgents } from './long-work/own-agents.ts'
@@ -200,14 +201,16 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       ...{ settingsPath, env: long.env, note: long.note, asks: asker !== null },
       createParser: (options) =>
         long.createParser(options, {
-          record: (value) => {
-            places.record(value)
-            // Before the host: a question may name an agent of this record.
-            own.record(value)
-            if (keeper.record(value)) forgotten.look()
-            host?.record(value)
-          },
-          result: () => host?.result(),
+          record: (value) =>
+            each(
+              onError,
+              () => places.record(value),
+              // Before the host: a question may name an agent of this record.
+              () => own.record(value),
+              () => keeper.record(value) && forgotten.look(),
+              () => host?.record(value),
+            ),
+          result: () => each(onError, () => host?.result()),
         }),
       first: (prompt) => {
         host?.end()
@@ -223,14 +226,17 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       end: () => {
         if (over) return
         over = true
-        unlisten()
-        forgotten.end()
-        host?.end()
-        clock.stop()
-        this.endAsker(runId)
-        keeper.end()
-        this.keepers.delete(runId)
-        places.close()
+        each(
+          onError,
+          unlisten,
+          () => forgotten.end(),
+          () => host?.end(),
+          () => clock.stop(),
+          () => this.endAsker(runId),
+          () => keeper.end(),
+          () => this.keepers.delete(runId),
+          () => places.close(),
+        )
       },
     }
   }

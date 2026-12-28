@@ -146,7 +146,8 @@ export async function playTurn(
   const control: TurnControl = {
     host,
     kill: () => {
-      if (child?.pid) process.kill(child.pid, 'SIGKILL')
+      // By now it may have ended by itself.
+      if (child?.exitCode === null) child.kill('SIGKILL')
     },
   }
   const parser = claudeLong.createParser(
@@ -194,6 +195,7 @@ export async function playTurn(
   ]
   const began = Date.now()
   let watch: NodeJS.Timeout | undefined
+  let limit: NodeJS.Timeout | undefined
   try {
     const { exitCode } = await new Promise<{ exitCode: number | null }>((resolve, reject) => {
       const running = spawn(command.file, [...command.args, ...args], {
@@ -204,7 +206,7 @@ export async function playTurn(
       if (running.pid) programs.started(running.pid)
       watch = setInterval(() => programs.running(), LOOK_EVERY_MS)
       const { stdin, stdout } = running
-      const limit = setTimeout(() => {
+      limit = setTimeout(() => {
         turn.late = true
         programs.end()
       }, limitMs)
@@ -212,7 +214,12 @@ export async function playTurn(
       stdout.setEncoding('utf8').on('data', (piece: string) => {
         const lines = (rest + piece).split('\n')
         rest = lines.pop() ?? ''
-        for (const line of lines) if (line.trim()) take(parser.parse(line))
+        try {
+          for (const line of lines) if (line.trim()) take(parser.parse(line))
+        } catch (error) {
+          // Nobody else would catch it here, and the whole check would end without clearing away.
+          reject(error as Error)
+        }
       })
       stdin.on('error', () => undefined)
       running.on('error', reject)
@@ -241,6 +248,7 @@ export async function playTurn(
     }
   } finally {
     clearInterval(watch)
+    clearTimeout(limit)
     host.end()
     programs.end()
     chmodSync(own, 0o700)

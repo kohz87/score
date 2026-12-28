@@ -2186,6 +2186,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/long-work/long-parser.ts` — one answer from several results.
 - `apps/server/src/runtimes/coding/long-work/slots.ts`, `slots-hook.mjs` — three commands in the background at once.
 - `apps/server/src/runtimes/coding/long-work/settings-hook.mjs` — refuses a change of the project's own settings before each call of Claude Code.
+- `apps/server/src/runtimes/coding/long-work/each.ts` — does each step for a record, also when one throws.
 - `apps/server/src/runtimes/coding/long-work/own-agents.ts` — the agents that Claude Code started itself: name and folder.
 - `apps/server/src/runtimes/coding/long-work/person-questions.ts` — what Score itself asks about a long turn; `forgotten.ts` — asks about what was left running.
 - `apps/server/src/runtimes/coding/long-work/work-state.ts`, `work-store.ts` — what a long turn does, as data (`packages/contract/src/long-work.ts`).
@@ -2375,7 +2376,7 @@ likely to be the entry point for a change.
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
 - `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
-- `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
+- `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-bearing.property.test.ts` — no record throws; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
 - `apps/server/test/runtimes/coding-long-hours.test.ts` — fourteen hours of long work on a made-up clock; `coding-long-limits.test.ts` — what no longer ends a long turn, three commands at once, a command's output.
 - `apps/server/test/runtimes/coding-long-records.property.test.ts`, `coding-long-messages.property.test.ts` — the recordings whole, cut and in any order; messages written meanwhile.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.

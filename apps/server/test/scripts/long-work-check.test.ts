@@ -16,6 +16,7 @@ import { runCheck } from '../../../../scripts/long-work-check.ts'
 import {
   clean,
   first,
+  mostAtOnce,
   once,
   POINTS,
   type Point,
@@ -298,6 +299,73 @@ test.each([
   },
   60_000,
 )
+
+test('an error that nobody caught ends its point only: the next one is played, and nothing is left', () => {
+  const script = `
+    import { runCheck } from ${JSON.stringify(join(ROOT, 'scripts/long-work-check.ts'))}
+    import { CliLocator } from ${JSON.stringify(join(ROOT, 'apps/server/src/runtimes/coding/cli.ts'))}
+    const boom = () => { throw new Error('SECRET words') }
+    const started = (one) => JSON.stringify(one).includes('task_started')
+    const point = (id, check) => ({ id, title: id, check })
+    await runCheck({
+      locator: new CliLocator({ fakeCli: ${JSON.stringify(FAKE_CLI)}, cacheMs: 0 }), model: 'made-up', limitMs: 30000,
+      points: [
+        point('timer', async (play) => { await play({ prompt: '[long:deaf]', during: (one) => started(one) && setTimeout(boom) }) }),
+        point('handler', async (play) => { await play({ prompt: '[long:deaf]', during: (one) => started(one) && boom() }) }),
+        point('promise', async (play) => { await play({ prompt: '[long:deaf]', during: (one) => started(one) && void Promise.reject(new Error('SECRET')) }) }),
+        point('sync', boom),
+        point('next', async (play) => (await play({ prompt: '[long:basic]' })).answer === 'done.' ? null : 'no'),
+      ],
+      root: ${JSON.stringify(join(dir, 'made'))}, sessions: ${JSON.stringify(join(dir, 'sessions'))}, say: console.log,
+    })`
+  const { status, stdout, stderr } = spawnSync(
+    process.execPath,
+    ['--import', 'tsx', '--input-type=module', '-e', script],
+    {
+      ...{ cwd: join(ROOT, 'apps/server'), encoding: 'utf8' },
+      env: { ...process.env, SCORE_CODING_FAKE_LOG: join(dir, 'log') },
+    },
+  )
+  const broke = (id: string) => `FAILED  ${id}: ${id}. The check itself broke off`
+  expect(stdout.trim().split('\n').slice(1, 6)).toEqual([
+    ...['timer', 'handler', 'promise', 'sync'].map(broke),
+    'passed  next: next',
+  ])
+  expect(stdout + stderr).not.toContain('SECRET')
+  expect(status).toBe(0)
+  const pids = readFileSync(join(dir, 'log.notes'), 'utf8').match(/\d+/g)!.map(Number)
+  expect(pids.filter(alive)).toEqual([])
+  expect(existsSync(join(dir, 'made'))).toBe(false)
+}, 60_000)
+
+test('the check of places is broken while a command runs: the records after it are borne', async () => {
+  const gone = point('gone', async (play) =>
+    clean(await play({ prompt: '[long:background]', breakPlaces: true })),
+  )
+  expect(await run([gone])).toBe(0)
+}, 60_000)
+
+test('a fourth beside three is told from a fourth after them', () => {
+  const start = (id: string) => ({
+    type: 'assistant',
+    message: {
+      content: [{ type: 'tool_use', id, input: { command: 'x', run_in_background: true } }],
+    },
+  })
+  const runs = (id: string) => ({
+    ...{ type: 'system', subtype: 'task_started', is_backgrounded: true, tool_use_id: id },
+  })
+  const over = (id: string) => ({ type: 'system', subtype: 'task_notification', tool_use_id: id })
+  const refused = (id: string) => ({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id, is_error: true }] },
+  })
+  const three = ['a', 'b', 'c'].flatMap((id) => [start(id), runs(id)])
+  expect(mostAtOnce([...three, over('a'), start('d'), runs('d')])).toEqual({ tried: 3, ran: 3 })
+  expect(mostAtOnce([...three, start('d'), refused('d')])).toEqual({ tried: 4, ran: 3 })
+  expect(mostAtOnce([...three, start('d'), runs('d')])).toEqual({ tried: 4, ran: 4 })
+  expect(mostAtOnce([])).toEqual({ tried: 0, ran: 0 })
+})
 
 test('the real program is never started without a person’s word for it, nor from a test', () => {
   const start = (args: string[], env: NodeJS.ProcessEnv) =>

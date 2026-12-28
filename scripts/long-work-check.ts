@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util'
 import { claudeDriver } from '../apps/server/src/runtimes/coding/claude.ts'
 import { CliLocator } from '../apps/server/src/runtimes/coding/cli.ts'
 import { LONG_WORK_VERSIONS } from '../apps/server/src/runtimes/coding/long-work/versions.ts'
-import { POINTS, type Point } from './long-work-check/points.ts'
+import { POINTS, type Play, type Point } from './long-work-check/points.ts'
 import { Programs } from './long-work-check/programs.ts'
 import { makeProject, removeProject, SessionRecords } from './long-work-check/project.ts'
 import { ModelTurns, NoTurnsLeft, playTurn } from './long-work-check/turn.ts'
@@ -71,16 +71,35 @@ export async function runCheck(options: CheckOptions): Promise<number> {
     process.once(signal, leave)
     return () => process.off(signal, leave)
   })
+  // An error that nobody caught, as in a timer or a handler: it ends its point, not the check.
+  let breakOff: (error: unknown) => void = () => undefined
+  const uncaught = (error: unknown) => breakOff(error)
+  process.on('uncaughtException', uncaught)
+  process.on('unhandledRejection', uncaught)
   try {
     for (const { id, title, check } of points) {
       let full = false
-      const wrong = await check((turn) => playTurn({ ...place, ...project }, turn), project).catch(
-        (error: unknown) => {
-          full = error instanceof NoTurnsLeft
-          // Its words could come from the program.
-          return full ? 'The turns of the model were used up' : 'The check itself broke off'
-        },
-      )
+      let over = false
+      const play: Play = (turn) => {
+        if (over) throw new Error('This point is over')
+        return playTurn({ ...place, ...project }, turn)
+      }
+      const broken = new Promise<never>((_, reject) => (breakOff = reject))
+      const played = (async () => check(play, project))()
+      const wrong = await Promise.race([played, broken]).catch((error: unknown) => {
+        full = error instanceof NoTurnsLeft
+        // Its words could come from the program.
+        return full ? 'The turns of the model were used up' : 'The check itself broke off'
+      })
+      over = true
+      programs.end()
+      // What is left of it must not reach into the next one.
+      let waits: NodeJS.Timeout | undefined
+      await Promise.race([
+        played.catch(() => undefined),
+        new Promise((resolve) => (waits = setTimeout(resolve, 5_000))),
+      ])
+      clearTimeout(waits)
       if (wrong === null) passed += 1
       say(
         `${wrong === null ? 'passed' : 'FAILED'}  ${id}: ${title}${wrong === null ? '' : `. ${wrong}`}`,
@@ -93,8 +112,10 @@ export async function runCheck(options: CheckOptions): Promise<number> {
       }
     }
   } finally {
-    for (const stay of leaving) stay()
     clear()
+    process.off('uncaughtException', uncaught)
+    process.off('unhandledRejection', uncaught)
+    for (const stay of leaving) stay()
   }
   const failed = points.length - passed
   say(`The model was asked ${budget.used} times.`)

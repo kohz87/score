@@ -1,4 +1,4 @@
-import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { chmodSync, mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { z } from 'zod'
@@ -49,6 +49,8 @@ const InBackground = z.object({ backgroundTaskId: z.string() })
 export class BackgroundPlaces {
   /** The call each open task came from. */
   private readonly calls = new Map<string, string>()
+  /** Over, but their places couldn't be given back yet. Meanwhile those count as taken, so rather one too few runs. */
+  private readonly owed = new Set<string>()
 
   constructor(private readonly dir: string) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -79,13 +81,24 @@ export class BackgroundPlaces {
   }
 
   private free(call: string): void {
-    for (const name of readdirSync(this.dir)) {
-      const path = join(this.dir, name)
-      if (readFileSync(path, 'utf8') === call) rmSync(path, { force: true })
+    this.owed.add(call)
+    try {
+      for (const name of readdirSync(this.dir)) {
+        const path = join(this.dir, name)
+        if (this.owed.has(readFileSync(path, 'utf8'))) rmSync(path, { force: true })
+      }
+      this.owed.clear()
+    } catch {
+      // The folder is gone or can't be read. Then the hook fails too, and refuses.
     }
   }
 
   close(): void {
-    rmSync(this.dir, { recursive: true, force: true })
+    try {
+      chmodSync(this.dir, 0o700)
+      rmSync(this.dir, { recursive: true, force: true })
+    } catch {
+      // Gone already, or it goes with the folder of its agent.
+    }
   }
 }
