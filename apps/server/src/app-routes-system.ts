@@ -50,7 +50,8 @@ export interface SystemRouteDeps {
   freshPort: EnginePort
   coding: CodingRuntime | undefined
   score: ScoreParts | undefined
-  desks: BuildAppOptions['desks']
+  /** Told after an agent is gone, with the goals that ended with it. */
+  removed: (agentId: string, goals: string[]) => void
   clock: (() => number) | undefined
   securityPassword: SecurityPassword | undefined
   getSystemStatus: () => SystemStatus
@@ -72,7 +73,7 @@ export function registerSystemAndSessionRoutes({
   freshPort,
   coding,
   score,
-  desks,
+  removed,
   clock,
   securityPassword,
   getSystemStatus,
@@ -92,7 +93,7 @@ export function registerSystemAndSessionRoutes({
       ingest,
       security: securityPassword,
       workspaceBase: () => workspaceBase(config, db).base,
-      ...(desks ? { onRemoved: desks.removed } : {}),
+      onRemoved: removed,
       ...(clock ? { clock } : {}),
     })
   if (coding) registerCodingSignInRoutes(app, { signIn: coding.signIn, security: securityPassword })

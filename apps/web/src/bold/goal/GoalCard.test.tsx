@@ -24,7 +24,8 @@ test('the card is kept while it is written on, and starts as it is read', async 
   expect(sent[1]).toEqual({ path: '/start', body: { version: 2 } })
   // Then it says what it is, and nothing on it can be written any more.
   expect(await screen.findByText('Starts soon')).toBeTruthy()
-  expect(screen.queryByRole('textbox')).toBeNull()
+  expect(screen.queryByRole('textbox', { name: 'Goal' })).toBeNull()
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }))
 })
 
 test('words are kept by themselves, once for a pause, and stay when the server tells of its own change', async () => {
@@ -72,6 +73,7 @@ test('the end is a choice of three', async () => {
   fireEvent.change(screen.getByLabelText('Until'), { target: { value: '07:30' } })
   await waitFor(() => expect(sent).toHaveLength(1))
   const { end } = sent[0]!.body.orders!
+  expect(screen.getByText(/^(today|tomorrow)$/)).toBeTruthy()
   expect(end.kind === 'time' && new Date(end.at) > new Date()).toBe(true)
   expect(end.kind === 'time' && new Date(end.at).getMinutes()).toBe(30)
 })
@@ -138,6 +140,37 @@ test('a draft fills the card in; the person still starts it', async () => {
   expect(screen.getByRole('status').textContent).toContain('builder writes a draft')
   await waitFor(() => expect(field.value).toBe('Better words'))
   expect(sent.map(({ path }) => path)).toEqual(['/draft'])
+})
+
+test('a draft that comes while the person writes takes only what they left alone', async () => {
+  let answer: () => void = () => undefined
+  const { sent } = openChat(madeUpGoal(), ({ path }, goal) =>
+    path === '/draft'
+      ? new Promise((done) => {
+          const doneWhen = [{ id: 'd', kind: 'see' as const, words: 'It is short' }]
+          answer = () => done({ ...goal, version: 7, orders: { ...goal.orders, text: 'Better words', doneWhen } }) // prettier-ignore
+        })
+      : undefined,
+  )
+  await text()
+  fireEvent.click(button('Draft it for me'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  const field = await write('Mine, and')
+  const rounds = screen.getByRole<HTMLInputElement>('spinbutton', { name: /Rounds/ })
+  fireEvent.change(rounds, { target: { value: '' } })
+  answer()
+  await waitFor(() => expect(button('Draft it for me')).toBeTruthy())
+  expect([field.value, rounds.value]).toEqual(['Mine, and', ''])
+  const { version, orders } = (
+    await waitFor(() => {
+      const last = sent.at(-1)!
+      expect(last).toMatchObject({ path: '', body: { version: 7 } })
+      return last
+    })
+  ).body
+  expect(version).toBe(7)
+  expect(orders).toMatchObject({ text: 'Mine, and', doneWhen: [{ words: 'It is short' }] })
+  expect(field.value).toBe('Mine, and')
 })
 
 test('a card that was changed in another window is never written over', async () => {

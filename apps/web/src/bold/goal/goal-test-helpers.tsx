@@ -81,7 +81,10 @@ function Chat({ goalId }: { goalId: string }) {
     <>
       <GoalCard goalId={goalId} agents={agents} readOnly={false} />
       {place.atEnd}
-      {place.strip}
+      <div className="bold-room-composer">
+        {place.strip}
+        <textarea aria-label="Message" />
+      </div>
     </>
   )
 }
@@ -93,20 +96,23 @@ export interface Sent {
 export function openChat(
   first: GoalView,
   /** What the server answers a press with; undefined: it does what it says. */
-  answer: (sent: Sent, goal: GoalView) => GoalView | Response | undefined = () => undefined,
+  answer: (
+    sent: Sent,
+    goal: GoalView,
+  ) => GoalView | Response | undefined | Promise<GoalView> = () => undefined,
 ) {
   let goal = first
   const sent: Sent[] = []
   const reply = () => jsonResponse({ asOfSeq: 1, goal })
   vi.stubGlobal(
     'fetch',
-    mockFetch((url, init) => {
+    mockFetch(async (url, init) => {
       if (url.startsWith('/api/goals?'))
         return jsonResponse({ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal })
       if (!init.method || init.method === 'GET') return reply()
       const act = { path: url.replace('/api/goals/goal-1', ''), body: JSON.parse(String(init.body)) as Sent['body'] } // prettier-ignore
       sent.push(act)
-      const given = answer(act, goal)
+      const given = await answer(act, goal)
       if (given instanceof Response) return given
       set(given ?? done(act, goal))
       return reply()

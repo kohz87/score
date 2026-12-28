@@ -310,6 +310,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/BoldShellFrame.tsx` — bold frame state: the rail or phone tab bar and More (parts in `shell/`), search, start-job and terminal controls.
 - `apps/web/src/bold/needs/NeedsAsks.tsx` — what waits in Code: the card of a push, pull or command, and how one that was allowed here ended.
 - `apps/web/src/bold/needs/NeedsConnectors.tsx` — the connectors to sign in to again, one card for each sign-in, and the programs that wait for a yes, with a link to their page; `NeedsConnectors.test.tsx`.
+- `apps/web/src/bold/needs/NeedsGoals.tsx` — the goals that stand still, one card each, with a link to their chat; `NeedsGoals.test.tsx`.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
 - `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
 - `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `OutsideLine.tsx` with `use-new-chat.ts` (since when the chat holds words from outside, and a clean one), `home.css`; the morning brief and the suggestions: `use-brief.tsx` (one thing between the messages, folded or not), `MorningBrief.tsx`, `Suggestions.tsx` with `SuggestionRow.tsx` (a press; words from outside are read first) and `SuggestionMenu.tsx` (its other buttons on a phone), `MoreRows.tsx` (three rows and "N more"), `brief-place.ts` (the card comes to stand under the top bar), `WhereRead.tsx` (links of the server), `brief-words.ts` (what they say), `use-brief-first.ts` (Home opens at its first line), `looking-queries.ts`, `morning-brief.css`; tests with `home-test-helpers.tsx` and `looking-test-helpers.ts`, `e2e/v2-home.spec.ts` and `e2e/v2-home-brief.spec.ts` (both with `e2e/home-samples.ts`).
@@ -1583,7 +1584,7 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/goals/door.ts` — rounds, parts, ticks, pauses and the end: for the runner only (`scripts/goal-door-static.test.mjs`).
 - `apps/server/src/domain/goals/seam.ts` — what a runner and a drafter have to be, and what this Score offers; given to `buildApp` as `goals`.
 - `apps/server/src/domain/goals/orders.ts` — who is on the list and what is missing; `lines.ts` — which line is met, and who may say so; `draft.ts` — reads a draft strictly.
-- `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started.
+- `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started, and ends an agent’s goals when it leaves; `chat-after.ts` — closes a chat that stayed open for its goal.
 - `apps/server/src/http/goals.ts` — the routes of section 34; `http/rooms/post-goal.ts` — `/goal` in a chat.
 - `apps/server/src/fake/goals.ts` — fake mode’s drafter; it has no runner.
 - `apps/server/src/index.ts` — process entry and signal handling.
@@ -2422,6 +2423,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `packages/contract/src/goals.ts` — goals: the card, its states, the tree, and `goalCommand`, the one reading of `/goal` (contract section 34).
+- `packages/contract/src/mentions.ts` — `mentionsIn`: whom a text names with @, for the page and the server.
 - `packages/contract/src/task-start.ts` — when a task starts (decision 229): what it waits for, what a person chooses, the limits.
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
 - `packages/contract/src/coding-sign-in.ts` — whether a coding program is signed in, and its sign-in (section 8).

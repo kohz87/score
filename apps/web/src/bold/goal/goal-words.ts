@@ -1,11 +1,15 @@
 import type { GoalAgent, GoalEnd, GoalLineView, GoalPart, GoalPauseReason, GoalView } from '@score/contract' // prettier-ignore
 
+import { dayWords } from './goal-form-model.ts'
+
 // What the strip, the tree and the cards say, from what the server tells of a goal.
 
-const clock = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-
-export const firstLine = (text: string) => text.trim().split('\n')[0] ?? ''
+/** "18:00", with the day when it isn't today's. */
+const clock = (iso: string) => {
+  const time = new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const day = dayWords(iso, new Date())
+  return day === 'today' ? time : `${time} ${day}`
+}
 
 /** "Round 4 of 10", "Round 4, until 18:00", "Round 4, until you stop it". */
 export function roundWords({ round, end }: Pick<GoalView, 'round' | 'end'>): string {
@@ -44,7 +48,7 @@ export function nowWords(parts: readonly GoalPart[]): string {
   const only = names.length === 0 ? owners : names
   if (only.length > 1) return `${list(only)} work`
   const subs = own.filter(({ name }) => name === only[0]).length
-  return `${only[0]} works${subs ? ` with ${subs} ${subs === 1 ? 'sub-agent' : 'sub-agents'} of its own` : ''}`
+  return `${only[0]} works${subs ? ` with ${subs} ${subs === 1 ? 'sub-agent' : 'sub-agents'}` : ''}`
 }
 
 export const PART_WORDS: Record<GoalPart['state'], string> = {

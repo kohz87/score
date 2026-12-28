@@ -40,6 +40,13 @@ test('a person’s acts are reached from their routes and from their own message
   ])
   expect(having(/post-goal\.ts/)).toEqual([`${ROOT}/http/rooms/post-message.ts`])
 })
+test('a goal ends without its person or runner only when its agent leaves the team', () => {
+  expect(having(/\bendGoalsOf\b/)).toEqual([
+    `${ROOT}/domain/goals/at-work.ts`,
+    `${ROOT}/domain/score-agents/lifecycle.ts`,
+    `${ROOT}/runtimes/coding/removal.ts`,
+  ])
+})
 test('only a message of the person is stored with a goal in it', () => {
   expect(having(/kind: 'goal'/)).toEqual([`${ROOT}/http/rooms/post-goal.ts`])
 })

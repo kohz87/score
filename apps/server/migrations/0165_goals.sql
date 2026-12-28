@@ -12,13 +12,17 @@ CREATE TABLE goals (
   round INTEGER NOT NULL DEFAULT 0 CHECK (round >= 0),
   -- The state of the files that the ticks of now belong to.
   commit_id TEXT,
+  -- Where the goal's work comes together: a branch of its own, and the copy it is in (work_copies). NULL: none was made yet.
+  branch TEXT,
+  work_copy TEXT,
   -- One more with everything new: a change, a line that turned out otherwise, a finding, "Go on". The brake counts from it.
   news INTEGER NOT NULL DEFAULT 0 CHECK (news >= 0),
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
   started_at TEXT,
   paused_at TEXT,
-  pause_reason TEXT CHECK (pause_reason IN ('you', 'brake', 'limit', 'restart', 'asks')),
+  -- Which reasons there are is the contract's to say (GoalPauseReasonSchema): a new one needs no new table.
+  pause_reason TEXT CHECK (length(pause_reason) > 0),
   pause_note TEXT,
   ended_at TEXT,
   outcome TEXT CHECK (outcome IN ('met', 'not_met', 'discarded')),
@@ -69,7 +73,8 @@ CREATE TABLE goal_parts (
   round INTEGER NOT NULL,
   -- NULL: the first part of the round, for the agent who starts.
   parent_id TEXT REFERENCES goal_parts(id) ON DELETE CASCADE,
-  depth INTEGER NOT NULL CHECK (depth BETWEEN 0 AND 4),
+  -- How deep it may go is the door's to say (MAX_DEPTH).
+  depth INTEGER NOT NULL CHECK (depth >= 0),
   from_agent TEXT,
   agent_id TEXT NOT NULL,
   -- 1: a sub-agent of the agent's own, which works with its rights and in its name.
@@ -85,6 +90,9 @@ CREATE TABLE goal_parts (
   -- 1: it changed files, so its agent can't tick a line of this goal any more, only say so.
   changed INTEGER NOT NULL DEFAULT 0 CHECK (changed IN (0, 1)),
   result TEXT,
+  -- How often Score started it again after a restart, and how often its work clashed with what was joined before.
+  restarts INTEGER NOT NULL DEFAULT 0 CHECK (restarts >= 0),
+  clashes INTEGER NOT NULL DEFAULT 0 CHECK (clashes >= 0),
   -- What `goals.news` was when it was given.
   news INTEGER NOT NULL CHECK (news >= 0),
   given_at TEXT NOT NULL,

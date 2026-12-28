@@ -6,6 +6,7 @@ import type { Ingest } from '../../hub/ingest.ts'
 import { readAgent } from '../agents.ts'
 import { closeAgentApprovals } from '../approval-runs.ts'
 import { removeCodingAgent } from '../../runtimes/coding/store.ts'
+import { endGoalsOf } from '../goals/at-work.ts'
 import { noteRemoved } from '../hermes-copy/leave.ts'
 import { turnOffJobsOf } from '../repeating/store.ts'
 import { removeLooking } from '../looking/settings.ts'
@@ -31,9 +32,13 @@ const isBusy = (sqlite: DatabaseSync, agentId: string): boolean =>
 
 /**
  * Takes a Score agent out of the team, in one write with the check that nothing of it is waiting or running. Its Direct chat,
- * runs and transcript stay, and so does its id.
+ * runs and transcript stay, and so does its id. Tells which goals ended with it: it may have had some as a coding agent.
  */
-export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: string): Promise<void> {
+export async function removeAgent(
+  ingest: Pick<Ingest, 'submit'>,
+  agentId: string,
+): Promise<string[]> {
+  let goals: string[] = []
   await ingest.submit({
     source: `score-agent:${agentId}`,
     identity: `removed:${agentId}:${randomUUID()}`,
@@ -42,6 +47,8 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
       if (isBusy(sqlite, agentId))
         throw new HttpError(409, 'agent_busy', 'This agent is working. Stop it first.')
       const previous = readAgent(sqlite, agentId)
+      const over = endGoalsOf(sqlite, { agentId, name: previous?.name ?? agentId }, now)
+      goals = over.ended
       noteRemoved(sqlite, agentId, now)
       removeScoreAgent(sqlite, agentId, now)
       leaveFolder(sqlite, agentId, now)
@@ -68,9 +75,11 @@ export async function removeAgent(ingest: Pick<Ingest, 'submit'>, agentId: strin
               },
             ]
           : []),
+        ...over.events,
         ...closeAgentApprovals(sqlite, agentId, now),
         ...syncTeamRoomMembers(sqlite, now, [agentId]),
       ]
     },
   })
+  return goals
 }

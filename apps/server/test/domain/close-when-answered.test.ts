@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
 import { createJob } from '../../src/domain/exchanges/job-store.ts'
+import { endGoal } from '../../src/domain/goals/acts.ts'
 import { retryReply } from '../../src/domain/message-runs-turns.ts'
 import { closeIfAnswered } from '../../src/domain/triggers/close-when-answered.ts'
 import {
@@ -65,6 +66,22 @@ test('the lead answers: the job closes and the room is free', () => {
     )
     .get()
   expect(free).toBeUndefined()
+})
+
+test('a goal at work in it keeps the job open; ending the goal closes it', () => {
+  const jobId = triggerJob(trigger(true))
+  const now = tick()
+  db.sqlite
+    .prepare(
+      `INSERT INTO goals (id, room_id, job_id, message_id, state, started_at, created_at, updated_at)
+       VALUES ('g', 'team', ?1, 'm', 'waiting', ?2, ?2, ?2)`,
+    )
+    .run(jobId, now)
+  ask('lead', 'Answer a question.', { jobId })
+  finish(start('lead'), 'Here is the answer.')
+  expect(stateOf(jobId).closed_at).toBeNull()
+  endGoal(db.sqlite, 'g', tick())
+  expect(stateOf(jobId).state).toBe('closed')
 })
 
 test('with the setting off the job waits on the person, as before', () => {

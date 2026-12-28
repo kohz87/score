@@ -53,8 +53,8 @@ export function registerCodingAgentRoutes(
     security: SecurityPassword | undefined
     /** Where default workspaces are made, read for each new agent (workspace/base.ts). */
     workspaceBase: () => string
-    /** Told after an agent is gone: it may have had a screen on Score's engine. */
-    onRemoved?: (agentId: string) => void
+    /** Told after an agent is gone, with the goals that ended with it: it may have had a screen on Score's engine. */
+    onRemoved?: (agentId: string, goals: string[]) => void
     clock?: () => number
   },
 ): void {

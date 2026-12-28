@@ -11,7 +11,7 @@ import type { DatabaseSync } from 'node:sqlite'
 export interface GoalRunner {
   /** The goal waits: after Start, and after "Go on". */
   wake(goalId: string): void
-  /** The goal was paused or ended by the person: whatever works on it has to stop. */
+  /** The goal was paused or ended by the person, or its chat's agent left the team: whatever works on it has to stop. */
   halt(goalId: string): void
 }
 

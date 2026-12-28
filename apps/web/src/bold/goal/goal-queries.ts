@@ -1,11 +1,13 @@
 import {
   GoalResponseSchema,
   OpenGoalResponseSchema,
+  StartedGoalsResponseSchema,
   type GoalOrders,
   type GoalView,
+  type StartedGoal,
 } from '@score/contract'
 import { useEffect, useMemo } from 'react'
-import { apiFetch } from '../../data/api.ts'
+import { ApiError, apiFetch } from '../../data/api.ts'
 import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
 import { defineStreamQuery, type StreamQueryDefinition } from '../../data/resync.ts'
 
@@ -43,14 +45,16 @@ const openGoalQuery = (roomId: string, jobId: string | null, on: boolean) =>
 function useReadAgain<T>(
   definition: StreamQueryDefinition<T>,
   key: 'id' | 'roomId',
-  value: string,
+  /** Null: any goal. */
+  value: string | null,
 ) {
   const again = useStreamQueryRefetch(definition)
   const stream = useStream()
   useEffect(
     () =>
       stream.subscribe((event) => {
-        if (event.type === 'goal.changed' && event.data[key] === value) void again()
+        if (event.type !== 'goal.changed') return
+        if (value === null || event.data[key] === value) void again()
       }),
     [again, key, stream, value],
   )
@@ -67,6 +71,30 @@ export function useOpenGoal(roomId: string, jobId: string | null, on: boolean) {
   const definition = useMemo(() => openGoalQuery(roomId, jobId, on), [roomId, jobId, on])
   useReadAgain(definition, 'roomId', roomId)
   return useStreamQuery(definition).data ?? null
+}
+
+const startedQuery = defineStreamQuery<StartedGoal[]>({
+  key: ['goal', 'started'],
+  fetch: async (signal) => {
+    try {
+      const { asOfSeq, goals } = StartedGoalsResponseSchema.parse(
+        await apiFetch('goals/started', signal ? { signal } : undefined),
+      )
+      return { asOfSeq, data: goals }
+    } catch (error) {
+      // An older server has none.
+      if (error instanceof ApiError && error.status === 404) return { asOfSeq: 0, data: [] }
+      throw error
+    }
+  },
+  types: [],
+  reduce: (goals) => goals,
+})
+
+/** Every goal that was started and hasn't ended, from every chat. */
+export function useStartedGoals() {
+  useReadAgain(startedQuery, 'id', null)
+  return useStreamQuery(startedQuery)
 }
 
 const send = async (path: string, method: 'POST' | 'PUT', body: object): Promise<GoalView> =>

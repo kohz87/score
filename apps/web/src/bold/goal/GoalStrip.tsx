@@ -1,9 +1,9 @@
 import type { AgentSummary, GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
-import { GoalLines, LineMark } from './GoalLines.tsx'
+import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { Chevron } from './goal-parts.tsx'
-import { countWords, firstLine, nowWords, roundWords } from './goal-words.ts'
+import { countWords, nowWords, roundWords } from './goal-words.ts'
 
 /**
  * The goal at work, above the message box. It keeps its size: who does what and the lines of "Done when" open over the
@@ -100,28 +100,19 @@ export function GoalStrip({
           Stop
         </button>
       </div>
-      <p className="goal-strip-line goal-wide">{firstLine(goal.orders.text)}</p>
-      <p className="goal-strip-line goal-ink2" role={error ? 'alert' : undefined}>
-        {error ?? nowWords(parts)}
-      </p>
-      {(lines.length > 0 || goal.changed) && (
-        <div className="goal-strip-foot">
-          {lines.length > 0 && (
-            <button type="button" className="goal-count" {...toggle('lines')}>
-              {met} of {lines.length} met
-              <span className="goal-marks">
-                {lines.map((line) => (
-                  <LineMark key={line.id} state={line.state} />
-                ))}
-              </span>
-              <Chevron />
-            </button>
-          )}
-          {goal.changed && (
-            <span className="goal-quiet">Your change holds from round {goal.round + 1}</span>
-          )}
-        </div>
-      )}
+      <div className="goal-strip-foot">
+        {/* One line for all three, so that the strip keeps its size. */}
+        <p className="goal-strip-line" role={error ? 'alert' : undefined}>
+          {error ??
+            (goal.changed ? `Your change holds from round ${goal.round + 1}` : nowWords(parts))}
+        </p>
+        {lines.length > 0 && (
+          <button type="button" className="goal-count" {...toggle('lines')}>
+            {met} of {lines.length} met
+            <Chevron />
+          </button>
+        )}
+      </div>
     </section>
   )
 }

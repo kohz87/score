@@ -66,6 +66,7 @@ test.each<[string, Row]>([
   ['another state', { state: 'done' }],
   ['paused without a reason', { ...paused, pause_reason: null }],
   ['a reason without a pause', { pause_reason: 'you' }],
+  ['paused for an empty reason', { ...paused, pause_reason: '' }],
   ['ended without an outcome', { ...ended, outcome: null }],
   ['an outcome before the end', { outcome: 'met' }],
   ['started while it is filled in', { started_at: AT }],
@@ -86,7 +87,9 @@ test.each<[string, Row]>([
   ['given to oneself', { agent_id: 'atlas' }],
   ['a sub-agent of somebody else', { own: 1 }],
   ['a second first part', { parent_id: null, depth: 0, from_agent: null }],
-  ['too deep', { depth: 5 }],
+  ['above the first one', { depth: -1 }],
+  ['fewer than no restarts', { restarts: -1 }],
+  ['fewer than no clashes', { clashes: -1 }],
   ['given by nobody', { from_agent: null }],
   ['done without an end', { state: 'done' }],
   ['at work and ended', { ended_at: AT }],
@@ -97,6 +100,13 @@ test.each<[string, Row]>([
   const sqlite = home()
   expect(takesRow(sqlite, 'goal_parts', part('p'))).toBe(true)
   expect(takesRow(sqlite, 'goal_parts', part('p', change))).toBe(false)
+})
+
+test('another reason to pause and a deeper part need no new table', () => {
+  const sqlite = home()
+  const later = { ...paused, pause_reason: 'a reason that comes later' }
+  expect(takesRow(sqlite, 'goals', goal('x', later))).toBe(true)
+  expect(takesRow(sqlite, 'goal_parts', part('p', { depth: 9 }))).toBe(true)
 })
 
 test('a tick is for a command by Score, or for a thing seen by an agent, and stays', () => {

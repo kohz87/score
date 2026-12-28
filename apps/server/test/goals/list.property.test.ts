@@ -3,7 +3,7 @@ import { expect, test } from 'vitest'
 import * as door from '../../src/domain/goals/door.ts'
 import { emptyOrders } from '../../src/domain/goals/acts.ts'
 import { goalAgents, onTheList } from '../../src/domain/goals/orders.ts'
-import { goalRow } from '../../src/domain/goals/store.ts'
+import { goalRow, partsOfRound } from '../../src/domain/goals/store.ts'
 import { AT, change, services, started, team, view } from './helpers.ts'
 
 // Decision 240: only agents on the list work on a goal, and no circle goes on for ever (LW-b, LW-d).
@@ -69,18 +69,78 @@ test('whatever agents ask for: only the list, no circle, no more than the places
         if (!['atlas', 'birch'].includes(to)) expect(said.refused).toBe('not_listed')
         else if (to === giver.agent) expect(said.refused).toBe('own_work')
         if (!said.partId) continue
-        vain.set(pair, (vain.get(pair) ?? 0) + 1)
-        expect(vain.get(pair)).toBeLessThanOrEqual(door.CIRCLE)
+        // Only what came back with nothing counts; one that is still open says nothing yet.
+        expect(vain.get(pair) ?? 0).toBeLessThan(door.CIRCLE)
         if (then === 'stays') open.push({ id: said.partId, agent: to })
         else {
           const end = { state: 'done' as const, result: null, commit: null, found: then === 'news' }
           door.endPart(sqlite, id, said.partId, end, AT)
           if (then === 'news') vain.clear()
+          else vain.set(pair, (vain.get(pair) ?? 0) + 1)
         }
       }
     }),
     { numRuns: 40 },
   )
+})
+
+test('one agent gives four forms at once; only what came back with nothing counts for the brake', () => {
+  const sqlite = team()
+  const id = started(sqlite, { end: { kind: 'me' } })
+  const { partId: root } = door.beginRound(sqlite, id, { commit: 'c', services, now: AT })
+  const give = () => door.givePart(sqlite, id, { from: root!, to: 'birch', words: 'A form' }, AT)
+  const forms = [give(), give(), give(), give()]
+  expect(forms.map(({ refused }) => refused)).toEqual([null, null, null, null])
+  const end = (state: 'done' | 'failed' | 'stopped', commit: string | null, part = forms.pop()!) =>
+    door.endPart(sqlite, id, part.partId!, { state, result: null, commit, found: false }, AT)
+  end('done', null)
+  end('failed', null)
+  // It wasn't allowed to finish: that is no answer.
+  end('stopped', null)
+  expect(give().refused).toBeNull()
+  end('done', null)
+  expect(give().refused).toBe('brake')
+  expect(view(sqlite, id).paused?.note).toBe('atlas asked birch 3 times with nothing new.')
+})
+
+test('a part goes four deep, twenty are open at once, and a sub-agent gives nothing itself', () => {
+  const sqlite = team()
+  const id = started(sqlite)
+  const { partId: root } = door.beginRound(sqlite, id, { commit: 'c', services, now: AT })
+  const give = (from: string, to: string) => door.givePart(sqlite, id, { from, to, words: 'x' }, AT)
+  let last = root!
+  for (const to of ['birch', 'atlas', 'birch', 'atlas']) last = give(last, to).partId!
+  expect(view(sqlite, id).parts).toHaveLength(1 + door.MAX_DEPTH)
+  expect(give(last, 'birch').refused).toBe('too_deep')
+  expect(door.noteOwnPart(sqlite, id, { of: last, id: 'own-deep', words: 'x' }, AT)).toEqual([])
+
+  door.noteOwnPart(sqlite, id, { of: root!, id: 'own-1', words: 'x' }, AT)
+  expect(() => give('own-1', 'birch')).toThrow('speaks through its agent')
+  for (let open = 6; open < door.MAX_OPEN_PARTS; open++) expect(give(root!, 'birch').refused).toBeNull() // prettier-ignore
+  expect(give(root!, 'birch').refused).toBe('too_many')
+  expect(view(sqlite, id).state).toBe('running')
+  // A place is free again once a part has come back.
+  const end = { state: 'done' as const, result: null, commit: null, found: false }
+  door.endPart(sqlite, id, last, end, AT)
+  expect(give(root!, 'birch').refused).toBeNull()
+
+  expect(() => door.endRound(sqlite, id, AT)).toThrow('still works or waits')
+  for (const part of view(sqlite, id).parts)
+    if (part.state !== 'done') door.endPart(sqlite, id, part.id, end, AT)
+  door.endRound(sqlite, id, AT)
+  expect(door.beginRound(sqlite, id, { commit: 'c', services, now: AT }).partId).not.toBeNull()
+})
+
+test('what the runner has to find again after a restart stays with the goal and its parts', () => {
+  const sqlite = team()
+  const id = started(sqlite)
+  const { partId } = door.beginRound(sqlite, id, { commit: 'c', services, now: AT })
+  expect([1, 2].map(() => door.countAgain(sqlite, partId!, 'restarts'))).toEqual([1, 2])
+  expect(door.countAgain(sqlite, partId!, 'clashes')).toBe(1)
+  expect(() => door.countAgain(sqlite, 'nobody', 'clashes')).toThrow('no such part')
+  door.setGoalCopy(sqlite, id, { branch: 'goal/tidy', copy: 'copy-1' }, AT)
+  expect(goalRow(sqlite, id)).toMatchObject({ branch: 'goal/tidy', work_copy: 'copy-1' })
+  expect(partsOfRound(sqlite, id, 1)[0]).toMatchObject({ restarts: 2, clashes: 1 })
 })
 
 test('rounds that bring nothing pause, also without another end; "Go on" lets it try again', () => {

@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, expect, test, vi } from 'vitest'
+import * as holdPlace from '../../routes/chat/hold-place.ts'
 import { disposeRoomTest } from '../room/room-test-utils.tsx'
 import { atWork, button, madeUpGoal, openChat, refusal } from './goal-test-helpers.tsx'
 
@@ -12,14 +13,21 @@ afterEach(() => {
 const strip = () => screen.findByRole('region', { name: 'Goal at work' })
 
 test('the strip says the round, who works, what happens now and what is met', async () => {
-  openChat(atWork({ changed: true }))
-  const words = (await strip()).textContent
+  const { set } = openChat(atWork())
+  const root = await strip()
+  const words = root.textContent
   expect(words).toContain('Round 4 of 10')
   expect(words).toContain('4 working · 1 waits')
-  expect(words).toContain('Tidy the list')
-  expect(words).toContain('builder works with 3 sub-agents of its own')
+  expect(words).toContain('builder works with 3 sub-agents')
   expect(words).toContain('2 of 3 met')
-  expect(words).toContain('Your change holds from round 5')
+  // What the person asked for stands on the card.
+  expect(words).not.toContain('Tidy the list')
+  const size = root.querySelectorAll('*').length
+  set(atWork({ changed: true }))
+  await waitFor(() => expect(root.textContent).toContain('Your change holds from round 5'))
+  // It takes the place of what happens now, so the strip keeps its size.
+  expect(root.textContent).not.toContain('sub-agents')
+  expect(root.querySelectorAll('*')).toHaveLength(size)
 })
 
 test('who does what opens over the chat, and a press on a name opens that agent’s work', async () => {
@@ -64,9 +72,14 @@ test('Change opens the card at the end of the chat; it holds once it is saved', 
   const before = root.children.length
   const change = within(root).getByRole('button', { name: 'Change' })
   change.focus()
+  const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView')
+  const pressed = vi.spyOn(holdPlace, 'askPlace')
   fireEvent.click(change)
   const card = within(screen.getByRole('region', { name: 'Change the goal' }))
   expect(document.activeElement?.textContent).toBe('Change the goal')
+  // The title is what is scrolled to last: a card taller than the chat begins there, and the chat keeps that place.
+  expect(scrolled.mock.instances.at(-1)).toBe(document.activeElement)
+  expect(pressed).toHaveBeenCalled()
   expect(card.getByText('Holds from round 5')).toBeTruthy()
   expect(root.children).toHaveLength(before)
   const rounds = card.getByRole('spinbutton')
@@ -112,6 +125,8 @@ test('Stop pauses; it can go on, be changed and be ended', async () => {
   fireEvent.click(button('End the goal'))
   expect(await screen.findByRole('region', { name: 'Goal not met' })).toBeTruthy()
   expect(sent.map(({ path }) => path)).toEqual(['/stop', '/go-on', '/end'])
+  // The button is gone; the keyboard goes on where the person writes.
+  expect(document.activeElement).toBe(screen.getByRole('textbox', { name: 'Message' }))
 })
 
 test('a Stop that didn’t work says so in the strip', async () => {

@@ -10,6 +10,7 @@ import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import { readAgent } from '../../domain/agents.ts'
 import { removeProfile } from '../../domain/engine-change/profile-rows.ts'
+import { endGoalsOf } from '../../domain/goals/at-work.ts'
 import { noteRemoved } from '../../domain/hermes-copy/leave.ts'
 import { retireAgentFromRooms } from '../../domain/rooms.ts'
 import { leaveFolder } from '../../knowledge/memory/places.ts'
@@ -29,8 +30,8 @@ export interface RemovalDeps {
   coding: Pick<CodingRuntime, 'hasUnresolvedRuns' | 'forgetFolder'>
   db: ScoreDb
   ingest: Pick<Ingest, 'submit'>
-  /** Told after an agent is gone: it may have had a screen on Score's engine. */
-  onRemoved?: ((agentId: string) => void) | undefined
+  /** Told after an agent is gone, with the goals that ended with it: it may have had a screen on Score's engine. */
+  onRemoved?: ((agentId: string, goals: string[]) => void) | undefined
 }
 
 /**
@@ -45,6 +46,7 @@ export async function removeFromTeam(
 ): Promise<void> {
   if (!getCodingAgent(db.sqlite, agentId))
     throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
+  let goals: string[] = []
   await ingest.submit({
     source: `coding:${agentId}`,
     identity: `removed:${agentId}:${randomUUID()}`,
@@ -58,6 +60,8 @@ export async function removeFromTeam(
           'This agent still has work Score can’t call finished. Stop it and wait until it has ended first.',
         )
       const previous = readAgent(sqlite, agentId)
+      const over = endGoalsOf(sqlite, { agentId, name: previous?.name ?? agentId }, now)
+      goals = over.ended
       noteRemoved(sqlite, agentId, now)
       removeCodingAgent(sqlite, agentId, now)
       removeProfile(sqlite, agentId, now)
@@ -84,6 +88,7 @@ export async function removeFromTeam(
               },
             ]
           : []),
+        ...over.events,
         // Out of every room: the sync does that only for one that was in the team room.
         ...retireAgentFromRooms(sqlite, agentId, now),
         ...syncTeamRoomMembers(sqlite, now, [agentId]),
@@ -91,7 +96,7 @@ export async function removeFromTeam(
     },
   })
   coding.forgetFolder(agentId)
-  onRemoved?.(agentId)
+  onRemoved?.(agentId, goals)
 }
 
 const NEWS = 'past_agents_removed'

@@ -1,9 +1,36 @@
-import type { GoalView } from '@score/contract'
+import type { GoalView, StartedGoal } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
+import { readAgent } from '../agents.ts'
 import { lineViews } from './lines.ts'
 import { goalAgents, onTheList } from './orders.ts'
 import { NO_RUNNER, type GoalServices } from './seam.ts'
+import { STARTED } from './at-work.ts'
 import { goalRow, newestOrders, ordersInForce, partsOfRound } from './store.ts'
+
+/** The goals that were started and haven't ended, oldest first. */
+export function startedGoals(sqlite: DatabaseSync): StartedGoal[] {
+  const rows = sqlite
+    .prepare(
+      `SELECT g.id, r.lead_agent_id AS agent FROM goals g JOIN rooms r ON r.id = g.room_id
+       WHERE ${STARTED} AND r.lead_agent_id IS NOT NULL ORDER BY g.started_at, g.id`,
+    )
+    .all() as { id: string; agent: string }[]
+  return rows.flatMap(({ id, agent }) => {
+    const { room_id, job_id, state, paused_at, pause_reason, pause_note } = goalRow(sqlite, id)
+    if (state === 'filling' || state === 'ended') return []
+    return [
+      {
+        ...{ id, roomId: room_id, jobId: job_id, agentId: agent, state },
+        name: readAgent(sqlite, agent)?.name ?? agent,
+        text: newestOrders(sqlite, id).orders.text.trim().split('\n')[0]!,
+        paused:
+          paused_at && pause_reason
+            ? { reason: pause_reason, note: pause_note, at: paused_at }
+            : null,
+      },
+    ]
+  })
+}
 
 /** Everything that the card, the strip and the tree show. */
 export function goalView(sqlite: DatabaseSync, id: string, services: GoalServices): GoalView {

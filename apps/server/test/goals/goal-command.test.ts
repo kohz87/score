@@ -180,6 +180,7 @@ test('a person fills it in, drafts, starts, stops, goes on and ends; each press 
   })
   expect((await press('stop')).json()).toMatchObject({ goal: { state: 'paused', paused: { reason: 'you' } } }) // prettier-ignore
   expect((await press('go-on')).json()).toMatchObject({ goal: { state: 'waiting' } })
+  expect(runner.wake.mock.calls).toEqual([[goalId], [goalId]])
   expect((await press('end')).json()).toMatchObject({
     goal: { state: 'ended', ended: { outcome: 'not_met', note: 'You ended it.' }, parts: [{ state: 'stopped' }] }, // prettier-ignore
   })
@@ -189,7 +190,7 @@ test('a person fills it in, drafts, starts, stops, goes on and ends; each press 
   expect((await request('GET', `/api/goals?roomId=${chat}`)).json()).toMatchObject({ goal: null })
 })
 
-test('a draft that comes after the person wrote on is thrown away', async () => {
+test('a draft that comes after the person wrote on leaves what they wrote', async () => {
   const { chat } = await rooms()
   let answer: (text: string) => void = () => undefined
   const drafter = { draft: () => new Promise<string>((done) => (answer = done)) }
@@ -199,9 +200,16 @@ test('a draft that comes after the person wrote on is thrown away', async () => 
   const sent = draft.then((response) => response.statusCode)
   const { orders } = await read(goalId)
   await request('PUT', `/api/goals/${goalId}`, { version: 1, orders: { ...orders, text: 'Mine' } })
+  answer('{"goal":"Its own","doneWhen":["It is short"]}')
+  expect(await sent).toBe(200)
+  expect((await read(goalId)).orders).toMatchObject({ text: 'Mine', doneWhen: [{ words: 'It is short' }] }) // prettier-ignore
+
+  // Nor does it come back to a card that was discarded meanwhile.
+  const late = request('POST', `/api/goals/${goalId}/draft`, { version: 3 }).then(errorOf)
+  await read(goalId)
+  await request('POST', `/api/goals/${goalId}/end`, {})
   answer('{"goal":"Its own"}')
-  expect(await sent).toBe(409)
-  expect((await read(goalId)).orders.text).toBe('Mine')
+  expect(await late).toContain('the draft was thrown away')
 })
 
 test('a card deleted before its start is no goal of the chat any more', async () => {

@@ -41,6 +41,11 @@
   letter-spacing: 0;
 }
 
+/* It is scrolled to with the card's own edge in sight. */
+[data-ui='bold'] :is(.goal-card, .goal-paused) h2 {
+  scroll-margin-top: calc(var(--s5) + 1px);
+}
+
 [data-ui='bold'] :is(.goal-card, .goal-paused) h2:focus {
   outline: none;
 }
@@ -311,11 +316,13 @@
 }
 
 [data-ui='bold'] .goal-sum > span,
-[data-ui='bold'] .goal-ink2 {
+[data-ui='bold'] .goal-strip-line {
   color: var(--ink2);
 }
 
 [data-ui='bold'] .goal-strip-line {
+  flex: 0 1 auto;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -340,12 +347,6 @@
   background: none;
   color: var(--muted);
   font-size: 13px;
-}
-
-[data-ui='bold'] .goal-marks {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 6px;
 }
 
 /* Over the chat, from the strip's upper edge. Only one that is taller than the window scrolls. */

@@ -1,7 +1,7 @@
 import type { GoalLineView } from '@score/contract'
 import { evidence, LINE_MARKS } from './goal-words.ts'
 
-export const LineMark = ({ state }: { state: GoalLineView['state'] }) => (
+const LineMark = ({ state }: { state: GoalLineView['state'] }) => (
   <span className={`goal-mark is-${state}`} aria-hidden="true">
     {LINE_MARKS[state].mark}
   </span>

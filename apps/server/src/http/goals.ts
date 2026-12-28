@@ -2,8 +2,10 @@ import { randomUUID } from 'node:crypto'
 import {
   GoalResponseSchema,
   GoalVersionRequestSchema,
+  onlyUntouched,
   OpenGoalResponseSchema,
   PutGoalRequestSchema,
+  StartedGoalsResponseSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import type { DatabaseSync } from 'node:sqlite'
@@ -15,7 +17,7 @@ import { readDraft, withDraft } from '../domain/goals/draft.ts'
 import { goalAgents, onTheList } from '../domain/goals/orders.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
 import { goalRow, newestOrders, openGoal } from '../domain/goals/store.ts'
-import { goalView } from '../domain/goals/view.ts'
+import { goalView, startedGoals } from '../domain/goals/view.ts'
 import { defaultJobId } from '../domain/job-sessions.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
@@ -23,7 +25,8 @@ import { snapshot } from '../hub/snapshot.ts'
 
 const ParamsSchema = z.object({ id: z.string().min(1) })
 const QuerySchema = z.object({ roomId: z.string().min(1), jobId: z.string().min(1).optional() })
-const LATER = 'The goal was changed meanwhile, so the draft was thrown away.'
+const LATER = 'The goal was changed somewhere else. Read it again before you go on.'
+const OVER = 'The goal was started or discarded meanwhile, so the draft was thrown away.'
 
 /** The card of a goal (decision 240). It is made by the person's message; everything here needs a paired browser. */
 export function registerGoalRoutes(
@@ -55,6 +58,10 @@ export function registerGoalRoutes(
       return open?.room_id === roomId ? goalView(sqlite, open.id, services) : null
     })
     return OpenGoalResponseSchema.parse({ asOfSeq, goal: data })
+  })
+  app.get('/api/goals/started', () => {
+    const { asOfSeq, data } = snapshot(db, startedGoals)
+    return StartedGoalsResponseSchema.parse({ asOfSeq, goals: data })
   })
   app.get('/api/goals/:id', (request) => read(ParamsSchema.parse(request.params).id))
   app.put('/api/goals/:id', guard, async (request) => {
@@ -103,12 +110,14 @@ export function registerGoalRoutes(
     })
     const raw = await drafter.draft({ goalId: id, agentId: asked.starts, text: asked.text })
     return write(id, (sqlite, now) => {
-      // Whoever wrote on the card while it was drafted wins.
-      if (goalRow(sqlite, id).version !== version) throw new HttpError(409, 'conflict', LATER)
       const { agents } = onTheList(asked, goalAgents(sqlite))
       const draft = readDraft(raw, new Set(agents.map(({ agentId }) => agentId)))
       if (!draft) throw new HttpError(502, 'no_draft', 'The answer was no draft. Try again.')
-      const orders = withDraft(asked, draft, randomUUID)
+      const { state, version } = goalRow(sqlite, id)
+      if (state !== 'filling') throw new HttpError(409, 'conflict', OVER)
+      // What was written on the card while it was drafted stays.
+      const drafted = withDraft(asked, draft, randomUUID)
+      const orders = onlyUntouched(asked, drafted, newestOrders(sqlite, id).orders)
       return saveOrders(sqlite, id, { version, orders }, { services, now })
     })
   })

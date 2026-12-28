@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import type { CommandResult, Message, Room } from '@score/contract'
+import { goalNames, type CommandResult, type Message, type Room } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { makeGoal } from '../../domain/goals/acts.ts'
 import { goalAgents, holdsGoals } from '../../domain/goals/orders.ts'
@@ -32,8 +32,13 @@ export async function postGoal(
   const agentId = room.leadAgentId
   if (room.kind !== 'direct' || !agentId || !db.read((sqlite) => holdsGoals(sqlite, agentId)))
     throw bad(ELSEWHERE)
-  if (!db.read(goalAgents).some((agent) => agent.agentId === agentId))
+  const able = db.read(goalAgents).map((agent) => agent.agentId)
+  if (!able.includes(agentId))
     throw new HttpError(409, 'conflict', 'This agent can’t take a goal now.')
+  // Named in front of /goal, they are on the list as if they had been added there; nobody is left out without a word.
+  const added = goalNames(body.text).filter((name) => name !== agentId)
+  const unable = added.find((name) => !able.includes(name))
+  if (unable) throw bad(`There is no agent called @${unable} that can work on a goal.`)
   if (body.edits) throw bad('An edit can’t become a goal. Send /goal as a new message.')
   if (body.attachments?.length || body.refs?.length || body.code)
     throw bad('/goal takes no files. Name them in the goal’s text.')
@@ -58,7 +63,7 @@ export async function postGoal(
       message = stored(sqlite, id)
       const jobId = message.jobId ?? defaultJobId(sqlite, room.id)
       if (!jobId) throw new Error(`room ${room.id} has no default job`)
-      drafts.push(...makeGoal(sqlite, { id: goalId, roomId: room.id, jobId, messageId: id, agentId, text: words }, now)) // prettier-ignore
+      drafts.push(...makeGoal(sqlite, { id: goalId, roomId: room.id, jobId, messageId: id, agentId, text: words, added }, now)) // prettier-ignore
       noteTyped(sqlite, { kind: 'message', id }, body.text, { given: body.given ?? '' }, now) // prettier-ignore
       return drafts
     },

@@ -2,6 +2,7 @@ import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { actOnGoal } from './goal-queries.ts'
+import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
 import { PAUSED } from './goal-words.ts'
 
@@ -23,6 +24,7 @@ export function GoalPaused({
     setBusy(true)
     setError(null)
     actOnGoal(goal.id, what)
+      .then(toMessageBox)
       .catch((failure: unknown) =>
         setError(failure instanceof ApiError ? failure.message : 'That didn’t work. Try again.'),
       )

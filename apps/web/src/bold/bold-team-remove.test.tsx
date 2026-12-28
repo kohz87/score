@@ -116,6 +116,21 @@ test('Remove agent… on a coding agent asks in plain words, with no preview, an
   expect(calls.find((call) => call.method === 'DELETE')!.url).toBe('/api/coding-agents/coder')
 })
 
+test('removing an agent whose goal hasn’t ended says before that the goal ends too', async () => {
+  const goal = { id: 'g', roomId: 'r', jobId: 'j', agentId: 'coder', name: 'coder', text: 'Tidy the list' } // prettier-ignore
+  stubDelete(() => null)
+  const { fetch } = globalThis
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith('/api/goals/started')
+      ? Promise.resolve(Response.json({ asOfSeq: 1, goals: [{ ...goal, state: 'running', paused: null }] })) // prettier-ignore
+      : fetch(input, init),
+  )
+  open('/b/agents/coder')
+  fireEvent.click(await screen.findByRole('button', { name: 'Remove coder' }))
+  const panel = await screen.findByRole('group', { name: 'Remove coder' })
+  expect(await within(panel).findByText(/a goal that hasn’t ended: “Tidy the list”\. It ends too, as not met/)).toBeDefined() // prettier-ignore
+})
+
 test('a busy coding agent shows the server message and stays', async () => {
   stubDelete((call) =>
     call.method === 'DELETE'

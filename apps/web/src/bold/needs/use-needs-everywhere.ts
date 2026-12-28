@@ -1,4 +1,4 @@
-import type { CodeAsk, Job, Room } from '@score/contract'
+import type { CodeAsk, Job, Room, StartedGoal } from '@score/contract'
 import { useMemo, useState } from 'react'
 import { useStreamQuery } from '../../data/query-client.ts'
 import { questionsQuery } from '../../data/question-queries.ts'
@@ -12,6 +12,7 @@ import type { WaitingProgram } from '../connectors/program-model.ts'
 import { useWaitingConnectors } from '../connectors/sign-in-queries.ts'
 import type { EndedSignIn } from '../connectors/sign-in-model.ts'
 import { chatJobsQuery, useChatLists } from '../chats/chat-queries.ts'
+import { useStartedGoals } from '../goal/goal-queries.ts'
 import { isEveryoneRoom } from '../room/room-model.ts'
 import { roomExchangesQuery, teamRoomsQuery } from '../room/room-queries.ts'
 import { needsSections, waitingJob, type NeedsSection } from './needs-model.ts'
@@ -26,6 +27,8 @@ export type NeedsEverywhere = {
   signIns: EndedSignIn[]
   /** Programs on this computer that wait for a person's yes. */
   programs: WaitingProgram[]
+  /** Goals that stand still. */
+  goals: StartedGoal[]
   /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
   /** Every source has answered. */
@@ -70,6 +73,8 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const fence = useFence()
   const code = useAsks()
   const connectors = useWaitingConnectors()
+  const started = useStartedGoals()
+  const goals = (started.data ?? []).filter(({ paused }) => paused !== null)
   const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.
@@ -148,13 +153,15 @@ export function useNeedsEverywhere(): NeedsEverywhere {
     exchanges,
     orchestrations,
     workflows,
+    started,
   ]
   return {
     sections,
     asks,
     signIns: connectors.signIns,
     programs: connectors.programs,
-    total: total + connectors.signIns.length + connectors.programs.length,
+    goals,
+    total: total + connectors.signIns.length + connectors.programs.length + goals.length,
     ready:
       jobsKnown &&
       !fence.isPending &&

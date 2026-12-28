@@ -21,6 +21,11 @@ const goal = {
   },
 }
 
+const started = {
+  ...{ id: 'g', roomId: 'r', jobId: 'j', agentId: 'atlas', name: 'Atlas', text: 'Tidy the list' },
+  ...{ state: 'paused', paused: { reason: 'you', note: null, at: '2026-12-28T09:00:00.000Z' } },
+}
+
 export const goalCases = [
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],
@@ -38,6 +43,8 @@ export const goalCases = [
   ['GoalViewSchema', goal, { ...goal, version: 0 }],
   ['GoalResponseSchema', { asOfSeq: 1, goal }, { asOfSeq: 1, goal: null }],
   ['OpenGoalResponseSchema', { asOfSeq: 1, goal: null }, { asOfSeq: 1 }],
+  ['StartedGoalSchema', started, { ...started, state: 'filling' }],
+  ['StartedGoalsResponseSchema', { asOfSeq: 1, goals: [started] }, { asOfSeq: 1 }],
   ['PutGoalRequestSchema', { version: 1, orders }, { version: 1, orders, state: 'waiting' }],
   ['GoalVersionRequestSchema', { version: 2 }, {}],
   ['GoalChangedSchema', { id: 'g', roomId: 'r', jobId: 'j' }, { id: 'g', roomId: 'r' }],

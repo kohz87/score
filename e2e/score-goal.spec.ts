@@ -72,6 +72,12 @@ async function madeUp(page: Page, goalId: string, atlas: string, birch: string, 
   await page.unroute(/\/api\/goals/)
   await page.route(/\/api\/goals/, (route) => {
     const url = route.request().url()
+    if (url.endsWith('/started')) {
+      const { id, roomId, jobId, state, paused } = goal as unknown as Record<string, unknown>
+      const text = 'Make the portal easy to use on a phone.'
+      const one = { id, roomId, jobId, state, paused, agentId: atlas, name: 'Atlas', text }
+      return route.fulfill({ json: { ...answer, goals: state === 'ended' ? [] : [one] } })
+    }
     if (url.includes('?')) return route.fulfill({ json: { ...answer, goal: goal.state === 'ended' ? null : goal } }) // prettier-ignore
     return url.includes(goalId) ? route.fulfill({ json: { ...answer, goal } }) : route.continue()
   })
@@ -102,6 +108,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         // Discarded, the chat takes another one, with words this time.
         await card.getByRole('button', { name: 'Discard' }).click()
         await expect(page.getByText('You discarded this goal.')).toBeVisible()
+        await expect(box).toBeFocused()
         await box.fill('/goal Make the portal easy to use on a phone.')
         await box.press('Enter')
         const text = card.getByRole('textbox', { name: 'Goal' })
@@ -177,6 +184,8 @@ for (const colorScheme of ['dark', 'light'] as const)
         await strip.getByRole('button', { name: 'Change' }).click()
         const change = page.getByRole('region', { name: 'Change the goal' })
         await expect(change.getByRole('heading', { name: 'Change the goal' })).toBeFocused()
+        // The title is in sight, however tall the card is, and it stays there.
+        await expect(change.getByRole('heading', { name: 'Change the goal' })).toBeInViewport({ ratio: 1 }) // prettier-ignore
         await expect(change).toContainText('Holds from round 5')
         await expect(change.getByRole('textbox', { name: 'Goal' })).toHaveCount(width === 390 ? 0 : 1) // prettier-ignore
         expect((await places()).slice(0, 3)).toEqual(before.slice(0, 3))
@@ -194,6 +203,12 @@ for (const colorScheme of ['dark', 'light'] as const)
         await paused.scrollIntoViewIfNeeded()
         await noSideScroll(page)
         await shot(page, name('paused'))
+        const bell = page.getByRole('button', { name: /^Needs you, / }).filter({ visible: true })
+        await bell.first().click()
+        const waits = page.getByRole('article', { name: 'Needs you: Atlas’s goal: It gets nowhere, so it paused' }) // prettier-ignore
+        await expect(waits.getByRole('link', { name: 'Open the goal' })).toBeVisible()
+        await noSideScroll(page)
+        await shot(page, name('bell'))
 
         await madeUp(page, goal.id, atlas!, birch!, {
           ...{ state: 'ended', round: 5, lines: [{ kind: 'command', words: 'npm run check', state: 'met', by: null, round: null, note: '418 tests passed', id: '1' }] }, // prettier-ignore
