@@ -34,8 +34,8 @@ export const NEEDS_UNIT =
 const AGAIN = 'Check the version again'
 const ORDINARY = 'Do this as an ordinary turn'
 
-/** What a turn becomes. `refused`: it isn't started, and why. */
-export type Way = 'long' | 'ordinary' | { refused: string }
+/** What a turn becomes. `later`: Score ends while it waits, and goes on asking when it is back. `refused`: it isn't started, and why. */
+export type Way = 'long' | 'ordinary' | 'later' | { refused: string }
 
 /** One long turn (LW-2), whichever launch it takes. */
 export interface LongTurn {
@@ -65,7 +65,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   }
 
   protected override requestStop(entry: ActiveRun, reason: StopReason): void {
-    this.questions.stop(entry.runId)
+    this.questions.stop(entry.runId, reason === 'shutdown' && !entry.process)
     super.requestStop(entry, reason)
   }
 
@@ -110,7 +110,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
           version = (await this.deps.locator.detect(driver, { fresh: true })).version
       }
       // Stopped meanwhile: the caller looks at that itself.
-      return 'long'
+      return asked && entry.stopBeforeStart === 'shutdown' ? 'later' : 'long'
     } finally {
       if (asked) this.waitsForPerson(entry, agent, false)
     }

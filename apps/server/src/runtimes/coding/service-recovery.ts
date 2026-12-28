@@ -1,11 +1,22 @@
 import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
+import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { endLeftProgramTools } from '../../domain/open-tools.ts'
+import { closeRunQuestions } from '../../domain/questions.ts'
 import { CodingRuntimeStops } from './service-stops.ts'
-import { ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
+import { IntentPayload, KIND, ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
+import { getCodingAgent } from './store.ts'
 import { newTranslation } from './translate.ts'
 
 export class CodingRuntime extends CodingRuntimeStops {
+  /** Turns that only waited for an answer when Score ended. */
+  private waited: string[] = []
+
+  /** Once turns may be started: those go on asking, each in its own chat. */
+  async goOn(): Promise<void> {
+    for (const runId of this.waited.splice(0)) if (!this.closed) await this.askAgain(runId)
+  }
+
   async recover(): Promise<number> {
     const { db } = this.deps
     this.search.recover()
@@ -52,7 +63,12 @@ export class CodingRuntime extends CodingRuntimeStops {
           )
           .all(),
       )
+    const waited: string[] = []
     for (const row of rows) {
+      if (!unresolved.has(row.id) && this.waitedAtCard(row.id)) {
+        waited.push(row.id)
+        continue
+      }
       const turn = db.sqlite
         .prepare('SELECT job_id FROM message_runs WHERE run_id = ?')
         .get(row.id) as { job_id: string } | undefined
@@ -85,7 +101,48 @@ export class CodingRuntime extends CodingRuntimeStops {
         .prepare('SELECT id FROM coding_agents WHERE removed_at IS NOT NULL')
         .all() as { id: string }[])
         this.forgetFolder(id)
+    this.waited = waited
     return rows.length
+  }
+
+  /** Whether the turn only waited for the person's answer about its version (LW-2): it asked something and nothing was started. */
+  private waitedAtCard(runId: string): boolean {
+    return (
+      this.deps.db.sqlite
+        .prepare(
+          `SELECT 1 FROM runs r JOIN command_intents i ON i.idempotency_key = r.score_turn_id
+           JOIN coding_agents a ON a.id = r.profile AND a.removed_at IS NULL
+           WHERE r.id = ?1 AND r.status = 'queued' AND i.kind = '${KIND}' AND i.owner IS NULL
+             AND EXISTS (SELECT 1 FROM agent_questions WHERE run_id = ?1)
+             AND NOT EXISTS (SELECT 1 FROM coding_launches WHERE run_id = ?1)`,
+        )
+        .get(runId) !== undefined
+    )
+  }
+
+  /** The same turn once more from its place in the line. The old card goes: what it says may not hold any more. */
+  private async askAgain(runId: string): Promise<void> {
+    const { sqlite } = this.deps.db
+    const { payload, turnId } = z.object({ payload: z.string(), turnId: z.string() }).parse(
+      sqlite
+        .prepare(
+          `SELECT i.payload, r.score_turn_id AS turnId FROM runs r
+           JOIN command_intents i ON i.idempotency_key = r.score_turn_id WHERE r.id = ?`,
+        )
+        .get(runId),
+    )
+    const { agentId, input, model, effort } = IntentPayload.parse(JSON.parse(payload))
+    await this.deps.ingest.submit({
+      ...{ source: `coding:${agentId}`, identity: `again:${runId}:${randomUUID()}` },
+      apply: ({ sqlite: tx, now }) => closeRunQuestions(tx, runId, now),
+    })
+    const agent = getCodingAgent(sqlite, agentId)
+    if (!agent) return
+    this.takeUp(
+      agent,
+      { runId, turnId, ...(effort ? { effort } : {}) },
+      { job: this.jobOf(turnId), input, model },
+    )
   }
 
   /** Server shutdown: stop the children and record the turns as interrupted. */

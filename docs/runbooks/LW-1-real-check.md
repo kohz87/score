@@ -75,7 +75,9 @@ pnpm long-work-check --real
 ```
 
 It makes `~/score-long-work-check` with a Git project, plays the points of `scripts/long-work-check/points.ts`, prints which passed and takes
-the folder away again. `--only answer,stop` plays some of them. When all passed, add the version in
+the folder away again, with the programs it started and Claude Code's own chats of that folder (by their exact names below `projects`), also after
+Ctrl+C. The model is asked 60 times at most by all points together; then it stops and says so. It says yes only to the commands a point names.
+A line about the folder may stay in Claude Code's own `.claude.json`. `--only answer,stop` plays some of them. When all passed, add the version in
 `apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
 Score's cards, database and units. By hand, once before switching on: the rest, and all of **Long**.
 

@@ -18,7 +18,7 @@ const nameOf = (text: string) => {
 
 /**
  * A server that was forgotten keeps a long turn open for ever, as it goes on for as long as something runs (LW-2). After an hour
- * without news the person is asked once about the same things; nothing is stopped without them.
+ * without news the person is asked about them, until they have answered once; nothing is stopped without them.
  */
 export class Forgotten {
   private timer: NodeJS.Timeout | undefined
@@ -67,7 +67,8 @@ export class Forgotten {
   private ask(): void {
     const running = this.running()
     if (running.length === 0) return
-    this.asked.add(this.now)
+    const about = this.now
+    this.asked.add(about)
     const more = running.length > SHOWN ? [`- and ${running.length - SHOWN} more`] : []
     const question = [
       'Nothing has happened here for a while. The work goes on for as long as this runs in the background:',
@@ -79,6 +80,8 @@ export class Forgotten {
     this.open = open
     void open.answer.then((answer) => {
       if (this.open === open) this.open = null
+      // Taken back, so nobody said anything: the same is asked again when it still runs an hour later.
+      if (answer === null) this.asked.delete(about)
       if (answer === STOP_IT) this.deps.stop(running.map(({ id }) => id))
     })
   }

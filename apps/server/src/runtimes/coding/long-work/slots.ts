@@ -8,6 +8,16 @@ const HOOK = fileURLToPath(new URL('./slots-hook.mjs', import.meta.url))
 export const MOST_AT_ONCE = 3
 
 const quoted = (word: string) => `'${word.replaceAll("'", "'\\''")}'`
+/** For the settings of the program: a script of Score that runs before these tools. One that fails refuses the call. */
+export const hookBefore = (matcher: string, script: string, ...args: string[]): object => ({
+  matcher,
+  hooks: [
+    {
+      ...{ type: 'command', command: [process.execPath, script, ...args].map(quoted).join(' ') },
+      ...{ timeout: 20, onFailure: 'block' },
+    },
+  ],
+})
 
 const Started = z.object({
   ...{ type: z.literal('system'), subtype: z.literal('task_started') },
@@ -44,11 +54,8 @@ export class BackgroundPlaces {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
   }
 
-  /** For the settings of the program. A hook that fails refuses the command (`onFailure`). */
   hook(): object {
-    const words = [process.execPath, HOOK, this.dir, String(MOST_AT_ONCE)]
-    const run = { type: 'command', command: words.map(quoted).join(' ') }
-    return { matcher: 'Bash', hooks: [{ ...run, timeout: 20, onFailure: 'block' }] }
+    return hookBefore('Bash', HOOK, this.dir, String(MOST_AT_ONCE))
   }
 
   record(value: unknown): void {
