@@ -34,8 +34,6 @@ export class LongSettings {
       locator: CliLocator
       units: () => boolean
       rules: FolderRulesKeeper
-      /** Test seam: the versions whose real check has passed. */
-      checked?: readonly string[] | undefined
     },
   ) {}
 
@@ -47,16 +45,16 @@ export class LongSettings {
 
   /** All but the folder's rules, in sentences. */
   private async missing({ runtime }: StoredCodingAgent): Promise<string[]> {
-    const { locator, units, checked } = this.deps
+    const { locator, units } = this.deps
     const driver = driverFor(runtime)
     if (!driver.long) return [`Long work isn’t there for ${driver.label} yet.`]
     const { version, message } = await locator.detect(driver)
-    const ready = version !== null && (checked ?? driver.long.checked).includes(version)
+    const ready = version !== null && driver.long.versions.includes(version)
     return [
       ...(version === null ? [message ?? `${driver.label} isn’t installed.`] : []),
       ...(version !== null && !ready
         ? [
-            `Not ready yet: long work wasn’t fully checked with ${driver.label} ${version}, so it can’t be switched on.`,
+            `Not ready yet: long work wasn’t checked with ${driver.label} ${version}, only with ${driver.long.versions.join(', ')}.`,
           ]
         : []),
       ...(units() ? [] : [NO_UNITS]),

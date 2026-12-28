@@ -203,8 +203,6 @@ export interface LongListener {
 export interface LongDeclaration {
   /** Tried with the real program: its records and its questions. No other version is started this way. */
   readonly versions: readonly string[]
-  /** With these the whole real check has passed: only then can a person switch long work on. */
-  readonly checked: readonly string[]
   /** Instead of `runEnv`. */
   readonly env: Readonly<Record<string, string>>
   /** The settings of one turn. `hook` looks at each command before it runs. */

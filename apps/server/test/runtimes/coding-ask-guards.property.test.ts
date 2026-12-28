@@ -223,7 +223,7 @@ test.each([
 ])('there is no “always” for what runs files the agent can change: %s', (command) => {
   const one = card('Bash', { command }, { never: [] })
   expect(one.grant).toBeNull()
-  expect(one.reason).toContain('“Always” isn’t offered')
+  expect(one.reason).toContain('“Always for this job” isn’t offered')
 })
 
 test.each([

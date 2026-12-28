@@ -1634,12 +1634,12 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
   its steps, commands in the background and own agents, the newest of each with how many are left out. `null`: not a long turn, or no such run.
 - `GET /api/coding-agents/runs/:runId/commands/:commandId/output` → `{ text; cut }`: the end of what such a command wrote (8 KB, keys taken out); `404` when nothing is known of it.
 - Long work itself is behind `coding_agents.long_work`, off at first; only the routes below set it (decision 245). It needs supervised units (`GET` of the backend: `kind: 'unit'`); without them the turn fails with a sentence. A Claude Code that isn't on its list of versions waits (`queued`)
-  with an `AgentQuestion` of the run (§6a): check again, or an ordinary turn. Another one asks about what ran in the background for an hour without news. Both are answered like any question. In a long turn an approval's `expiresAt` is `null`: it stays until the turn ends.
+  with an `AgentQuestion` of the run (§6a): check again, or an ordinary turn. A restart of Score doesn't end that wait: the question is withdrawn and asked anew. The same card comes when the rules of the folder don't hold. Another one asks about what ran in the background for an hour without news. Both are answered like any question. In a long turn an approval's `expiresAt` is `null`: it stays until the turn ends.
 - **The settings of long work** (decision 245; `packages/contract/src/long-work-settings.ts`). All **H**; each answers with the whole `LongWorkSettings` as it is then:
   `offered` (false: this program has no long work), `on`, `paused` (on, but the folder's rules have to be tried first), `background`, `mostAtOnce`, `missing` (what keeps it off, in
   sentences), `rules`, `commands` (`{ id; command; folder; usedAt }`), `folders` (where a command can be allowed), `listNote` (why the list changes nothing now, or `null`).
   - `GET /api/coding-agents/:agentId/long-work`; `PUT` the same and `PUT …/long-work/background`: `{ on: true; password }` or `{ on: false }`. On: `422 not_ready` with a sentence
-    while something is missing: a Claude Code whose real check passed (`LONG_WORK_CHECKED`, empty now), units, folder rules that hold.
+    while something is missing: a Claude Code on the list of versions (2.1.358 now), units, folder rules that hold.
   - `POST …/long-work/try-rules` `{}`: each check (hook) before a command is asked about made-up commands, which never run. `rules.state`: `new`, `passed`, `failed`, `none` (there are no checks)
     or `changed` (a file is another than when it was tried). Names of files and the check's own words only, with keys taken out; never what is in a file.
   - `POST …/long-work/commands` `{ command; folder; password }`, `DELETE …/long-work/commands/:commandId`: the commands that a long turn may run without asking. `422` with the reason for one that is

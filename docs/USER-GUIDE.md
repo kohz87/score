@@ -733,8 +733,8 @@ can add what has to be true at the end. What you write is kept, one goal in each
 the work yet, and the card says so.
 
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
-**Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. This version says that it isn't
-ready yet, until long work was checked with your Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
+**Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet
+while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
 never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.

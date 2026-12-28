@@ -49,8 +49,8 @@ export function ruleOn(command: string, at: Asking) {
 
 const CHANGES = {
   none: '',
-  one: '“Always” isn’t offered, because it runs a file that the agent can change. If that file changes before you answer, it isn’t run; other files it uses may change.',
-  some: '“Always” isn’t offered, because it may run files that the agent can change, also before you answer.',
+  one: '“Always for this job” isn’t offered, because it runs a file that the agent can change. If that file changes before you answer, it isn’t run; other files it uses may change.',
+  some: '“Always for this job” isn’t offered, because it may run files that the agent can change, also before you answer.',
 }
 
 export function judgeCommand(input: Given, at: Asking, whole: Whole): Judged {

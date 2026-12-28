@@ -11,6 +11,7 @@ import type { Observation } from '../../hub/ingest.ts'
 import { realOf } from './asks/files.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
+import { each } from './long-work/each.ts'
 import { Forgotten } from './long-work/forgotten.ts'
 import { ClaudeHost } from './long-work/host.ts'
 import { OwnAgents } from './long-work/own-agents.ts'
@@ -39,8 +40,8 @@ export const NEEDS_UNIT =
 const AGAIN = 'Check the version again'
 const NOBODY = { refused: 'Score couldn’t ask you how to go on, so nothing was started.' }
 
-/** What a turn becomes. `refused`: it isn't started, and why. */
-export type Way = 'long' | 'ordinary' | { refused: string }
+/** What a turn becomes. `later`: Score ends while it waits, and goes on asking when it is back. `refused`: it isn't started, and why. */
+export type Way = 'long' | 'ordinary' | 'later' | { refused: string }
 
 /** One long turn (LW-2), whichever launch it takes. */
 export interface LongTurn {
@@ -71,7 +72,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   /** The Long work card of an agent's page. */
   readonly longSettings = new LongSettings({
     ...{ db: this.deps.db, locator: this.deps.locator, rules: this.rules },
-    ...{ units: () => this.deps.unit?.usable() ?? false, checked: this.deps.longChecked },
+    ...{ units: () => this.deps.unit?.usable() ?? false },
   })
 
   /** The engine's `answerQuestion`. */
@@ -80,7 +81,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   }
 
   protected override requestStop(entry: ActiveRun, reason: StopReason): void {
-    this.questions.stop(entry.runId)
+    this.questions.stop(entry.runId, reason === 'shutdown' && !entry.process)
     super.requestStop(entry, reason)
   }
 
@@ -135,6 +136,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         },
       })
       // Stopped meanwhile: the caller looks at that itself.
+      if (asked && entry.stopBeforeStart === 'shutdown') return 'later'
       return way === 'nobody' ? NOBODY : way
     } finally {
       if (asked) this.waitsForPerson(entry, agent, false)
@@ -234,14 +236,16 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       },
       createParser: (options) =>
         long.createParser(options, {
-          record: (value) => {
-            places.record(value)
-            // Before the host: a question may name an agent of this record.
-            own.record(value)
-            if (keeper.record(value)) forgotten.look()
-            host?.record(value)
-          },
-          result: () => host?.result(),
+          record: (value) =>
+            each(
+              onError,
+              () => places.record(value),
+              // Before the host: a question may name an agent of this record.
+              () => own.record(value),
+              () => keeper.record(value) && forgotten.look(),
+              () => host?.record(value),
+            ),
+          result: () => each(onError, () => host?.result()),
         }),
       first: (prompt) => {
         host?.end()
@@ -257,14 +261,17 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       end: () => {
         if (over) return
         over = true
-        unlisten()
-        forgotten.end()
-        host?.end()
-        clock.stop()
-        this.endAsker(runId)
-        keeper.end()
-        this.keepers.delete(runId)
-        places.close()
+        each(
+          onError,
+          unlisten,
+          () => forgotten.end(),
+          () => host?.end(),
+          () => clock.stop(),
+          () => this.endAsker(runId),
+          () => keeper.end(),
+          () => this.keepers.delete(runId),
+          () => places.close(),
+        )
       },
     }
   }

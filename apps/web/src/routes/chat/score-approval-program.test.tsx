@@ -123,7 +123,8 @@ test('a short one has nothing to open, and the card of Score’s own agents is a
 })
 
 test('without “always” there is no button for it and nothing it would cover', () => {
-  const why = '“Always” isn’t offered, because it may run files that the agent can change.'
+  const why =
+    '“Always for this job” isn’t offered, because it may run files that the agent can change.'
   const { container } = show(
     question({
       ...{ grant: null, choices: ['once', 'deny'] },

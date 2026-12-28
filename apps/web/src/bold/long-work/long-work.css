@@ -17,7 +17,8 @@
   cursor: pointer;
 }
 
-[data-ui='bold'] .bold-lw-row:first-child {
+[data-ui='bold'] .bold-lw-row:first-child,
+[data-ui='bold'] .bold-mc > .bold-lw-row {
   border-top: 0;
 }
 
@@ -128,6 +129,10 @@
 
 [data-ui='bold'] .bold-lw-window p {
   color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-lw-window p[role='alert'] {
+  color: var(--bad);
 }
 
 [data-ui='bold'] .bold-lw-window p.small {

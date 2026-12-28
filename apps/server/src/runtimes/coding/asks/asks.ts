@@ -14,14 +14,13 @@ import {
   type Asker,
   type Sender,
 } from './ask-session.ts'
-import { effectiveLimits } from '../../../domain/subagents.ts'
-import { allowByList, entryOf, type OnList } from '../long-work/list-store.ts'
+import { allowedAtOnce, noOwnAgents } from './at-once.ts'
+import { entryOf, type OnList } from '../long-work/list-store.ts'
 import type { Kept } from './protected.ts'
 import { judgeQuestion } from './question.ts'
 import type { Asking, Judged } from './question-types.ts'
 import {
   allowByCard,
-  allowByGrant,
   goOn,
   goOnMeanwhile,
   look,
@@ -125,8 +124,6 @@ const toldTo = (from: Sender | undefined, seen: Exclude<Seen, 'pending'>): strin
   from
     ? `This is about a question of your own agent ${nameOf(from)} (${from.id}), not about one of yours. It works in ${from.folder}, and the answer is only for that folder. Pass it on to that agent. ${ANSWERED[seen]}`
     : ANSWERED[seen]
-const NO_OWN_AGENTS =
-  'The person has switched off agents of your own for you. Do this work yourself.'
 const folderOf = (turn: AskTurn, { from }: AskedQuestion) => from?.folder ?? turn.folder
 /** So much of a question as the program needs to know which one is meant. */
 const NAMED_CHARS = 500
@@ -199,15 +196,13 @@ export class CodingAsks {
   }
 
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
-    if (
-      /^(?:Agent|Task)$/.test(question.tool) &&
-      !effectiveLimits(sqlite, turn.agentId, turn.jobId).enabled
-    )
-      return { ok: false, message: NO_OWN_AGENTS }
+    const refused = noOwnAgents(sqlite, question.tool, turn)
+    if (refused) return refused
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
     const folder = folderOf(turn, question)
-    const own = question.from?.own ? { copy: folder } : {}
+    // The turn itself merges and tidies the copies of its own agents.
+    const own = question.from?.own ? { copy: folder } : { copies: turn.long !== undefined }
     const judged = judgeQuestion(question, {
       ...{ folder, kept: { ...kept(), ...own }, never, contentOf },
     })
@@ -243,12 +238,8 @@ export class CodingAsks {
     const { runId, agentId, jobId } = turn
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
     const entry = turn.long ? entryOf(question, turn.folder) : null
-    const listed = entry !== null && turn.long?.rulesHold() === true
-    const allowed = db.durableTx((sqlite) => {
-      const now = new Date().toISOString()
-      return (listed && allowByList(sqlite, asked, entry, now)) || allowByGrant(sqlite, asked, now)
-    })
-    if (allowed) return { behavior: 'allow' }
+    if (allowedAtOnce(db, asked, entry, () => turn.long?.rulesHold() === true))
+      return { behavior: 'allow' }
     const kept = this.keptFor(turn, judged.digest)
     if (kept) return this.waitAt(turn, question, kept, over, signal)
     if (turn.clock.mayWait === 0) return deny(NO_TIME)

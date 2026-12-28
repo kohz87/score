@@ -26,8 +26,7 @@ export interface CodingRuntimeDeps {
   askTimes?: { waitMs?: number; turnWaitMs?: number; graceMs?: number }
   /** Test seam: after how long without news the person is asked about what runs in the background (LW-2). */
   forgottenMs?: number
-  /** Test seams: the versions whose real check has passed, and how long one check of a folder may take. */
-  longChecked?: readonly string[]
+  /** Test seam: how long one check of a folder may take. */
   folderCheckMs?: number
   /** Where the line for questions is made; absent: the user's runtime folder. */
   askDir?: string

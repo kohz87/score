@@ -1,12 +1,12 @@
 import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import type { LongWorkSettings } from '@score/contract'
+import type { LongWorkSettings } from '../packages/contract/src/index.ts'
 import { api, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
 import { withLock } from './locks.ts'
 import { pair } from './pair.ts'
 import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
 
-// Decision 245: Long work on an agent's page. In fake mode no version has passed the real check, so what "on" looks like is
+// Decision 245: Long work on an agent's page. The stand-in has a version that long work wasn’t checked with, so what "on" looks like is
 // told to the page here; adding a command and trying the folder's rules go to the server. No real program is started.
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce' })
@@ -100,7 +100,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           if (!phone) {
             await card(page).getByRole('switch', { name: 'No time limit' }).click()
             const dialog = page.getByRole('dialog')
-            await expect(dialog).toContainText('so it can’t be switched on')
+            await expect(dialog).toContainText('long work wasn’t checked with')
             await shot(page, name('not-ready'))
             expect(await places(page)).toEqual(before)
             await page.keyboard.press('Escape')

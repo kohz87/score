@@ -31,7 +31,7 @@ type Options = Omit<NonNullable<Parameters<typeof boot>[0]>, 'long'> &
 export const { cards, untilAsked, answer, grants } = cardsIn({ db: () => db, request })
 
 export async function reboot(all: Options = {}): Promise<void> {
-  const { version = TRIED, askTimes, forgottenMs, longChecked, ...options } = all
+  const { version = TRIED, askTimes, forgottenMs, ...options } = all
   setEnv('SCORE_CODING_FAKE_VERSION', version)
   await coding.close()
   await app.close()
@@ -40,7 +40,6 @@ export async function reboot(all: Options = {}): Promise<void> {
     notes().flatMap(({ pid, child }) => (child && pids.includes(pid) ? [child] : []))
   const long = {
     ...{ ...(askTimes ? { askTimes } : {}), ...(forgottenMs ? { forgottenMs } : {}) },
-    ...(longChecked ? { longChecked } : {}),
   }
   await boot({ ...options, long })
 }

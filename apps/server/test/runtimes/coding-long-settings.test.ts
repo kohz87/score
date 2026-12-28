@@ -9,6 +9,7 @@ import {
   addAgent,
   app,
   beforeEachHarness,
+  coding,
   db,
   headers,
   home,
@@ -29,7 +30,7 @@ import {
   questions,
   reboot,
   text,
-  TRIED,
+  until,
   untilAsked,
 } from './coding-long-helpers.ts'
 
@@ -46,7 +47,7 @@ afterEach(nothingLeft)
 
 async function ready(options: Parameters<typeof reboot>[0] = {}): Promise<void> {
   await new SecurityPassword(home).set(PASSWORD, undefined)
-  await reboot({ longChecked: [TRIED], ...options })
+  await reboot(options)
   await addAgent({ permission: 'workspace-write' })
   await makeRoom()
 }
@@ -73,12 +74,12 @@ const guard = (code: string) => {
 const GOOD = 'if (/push/.test(t)) process.exit(2)'
 
 test('switching on needs a tried folder, a checked version, units and the password, and off needs nothing', async () => {
-  await ready({ longChecked: [] })
+  await ready({ version: '2.1.295' })
   await request('POST', `${AT}/try-rules`, {})
   const early = await request('PUT', AT, { on: true, password: PASSWORD })
   expect([early.statusCode, early.body.includes('Not ready yet')]).toEqual([422, true])
-  expect((await settings()).missing[0]).toContain(`Claude Code ${TRIED}`)
-  await reboot({ longChecked: [TRIED] })
+  expect((await settings()).missing[0]).toContain('wasn’t checked with Claude Code 2.1.295')
+  await reboot()
   expect(await settings()).toMatchObject({ offered: true, on: false, missing: [] })
   db.sqlite.exec('DELETE FROM folder_rule_tries')
   const untried = await request('PUT', AT, { on: true, password: PASSWORD })
@@ -87,7 +88,7 @@ test('switching on needs a tried folder, a checked version, units and the passwo
   await on()
   expect(await settings()).toMatchObject({ on: true, paused: false, rules: { state: 'none' } })
   expect((await request('PUT', AT, { on: false })).json()).toMatchObject({ on: false })
-  await reboot({ longChecked: [TRIED], noUnit: true })
+  await reboot({ noUnit: true })
   expect((await settings()).missing.join()).toContain('units of systemd')
   expect((await request('PUT', AT, { on: true, password: PASSWORD })).statusCode).toBe(422)
 })
@@ -143,7 +144,7 @@ test('LS-c: nobody switches it on, or adds to the list, without the password', a
     { numRuns: 60 },
   )
   // It wasn't the way that was closed.
-  await reboot({ longChecked: [TRIED] })
+  await reboot()
   await on()
   expect(longWork()).toBe(1)
 })
@@ -258,6 +259,24 @@ test('when a file of the rules changes, long work waits for a new try, and the l
   await press(2, 0)
   await allEnded(2)
   expect(count('coding_list_allows')).toBe(1)
+})
+
+test('a restart while it waits for the folder’s rules loses no message: it asks again', async () => {
+  await ready()
+  await on()
+  guard('')
+  await say('@coder [long:basic] KIWI')
+  await until(() => expect(questions()).toHaveLength(1))
+  await reboot()
+  await coding.recover()
+  await coding.goOn()
+  await until(() => expect(questions().map((one) => one.status)).toEqual(['withdrawn', 'pending']))
+  expect(calls()).toEqual([])
+  guard(GOOD)
+  await press(1, 0)
+  await allEnded()
+  expect(calls()).toHaveLength(1)
+  expect(calls()[0]!.prompt).toContain('KIWI')
 })
 
 test('without commands in the background none gets a place, and the agent is told', async () => {

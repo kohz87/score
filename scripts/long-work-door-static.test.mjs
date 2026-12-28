@@ -16,7 +16,9 @@ const having = (pattern) =>
 const LONG = `${ROOT}/runtimes/coding/long-work`
 
 test('one function writes the switches', () => {
+  // The one of domain/agents.ts names its two columns, colour and shape.
   expect(having(/UPDATE coding_agents SET/)).toEqual([
+    `${ROOT}/domain/agents.ts`,
     `${LONG}/settings.ts`,
     `${ROOT}/runtimes/coding/store.ts`,
   ])
