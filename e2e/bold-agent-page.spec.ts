@@ -1,5 +1,9 @@
 import { expect, test, type Page, type Route } from '@playwright/test'
-import { AgentDetailSchema, AgentsSnapshotSchema } from '../packages/contract/src/index.ts'
+import {
+  AgentDetailSchema,
+  AgentsSnapshotSchema,
+  LongWorkSettingsSchema,
+} from '../packages/contract/src/index.ts'
 import { fixtureNow } from './now-fixture.ts'
 import { builderSectionFixtures } from './agent-page-fixtures.ts'
 import { teamRoomFixtures } from './team-room-fixture.ts'
@@ -205,6 +209,20 @@ const fixtures: Record<string, unknown> = {
     checks: [{ name: 'linger', ok: true, detail: 'linger enabled' }],
     checkedAt: '2026-10-16T00:00:00.000Z',
   },
+  '/api/coding-agents/coder/long-work': LongWorkSettingsSchema.parse({
+    ...{ offered: true, on: false, paused: false, background: true, mostAtOnce: 3, missing: [] },
+    rules: {
+      ...{
+        folder: codingAgent.workspace,
+        state: 'new',
+        triedAt: null,
+        watched: [],
+        watchedMore: 0,
+      },
+      ...{ instructions: [], before: [], after: [], changed: [], tried: [], notes: [] },
+    },
+    ...{ commands: [], folders: [codingAgent.workspace], listNote: null },
+  }),
   '/api/coding-agents/coder/quota': {
     quota: {
       runtime: 'claude-code',

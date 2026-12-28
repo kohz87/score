@@ -5,7 +5,7 @@ import { useMediaQuery } from '../../data/use-media.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { Chevron } from '../goal/goal-parts.tsx'
 import { settingProblem } from '../setting-problem.ts'
-import { RULES_WORD, phoneWords, rulesAllow, type RulesNow } from './long-work-model.ts'
+import { RULES_WORD, UNREAD, phoneWords, rulesAllow, type RulesNow } from './long-work-model.ts'
 import { longWorkQuery, useLongWorkActs } from './long-work-queries.ts'
 import { LongWorkWindow, type LongWindow } from './LongWorkWindow.tsx'
 import './long-work.css'
@@ -56,7 +56,7 @@ export function LongWorkCard({ agent }: { agent: AgentDetail }) {
         {paused && !phone && <span className="bold-lw-paused">Paused</span>}
       </h2>
       {read.isError && !now ? (
-        <p role="alert">{settingProblem(read.error, 'This agent is gone. It was removed.').text}</p>
+        <p role="alert">{settingProblem(read.error, UNREAD).text}</p>
       ) : phone ? (
         <>
           <p className="team-model-name" data-warn={paused || undefined}>

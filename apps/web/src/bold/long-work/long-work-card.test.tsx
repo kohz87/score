@@ -77,6 +77,12 @@ const one = {
 const password = () => screen.getByLabelText('Security password')
 const type = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } })
 
+test('an answer that isn’t there never says that the agent on the page was removed', async () => {
+  open({}, { [`GET ${PATH}`]: () => refusal('not_found', 404) })
+  const said = await screen.findByRole('alert', {}, { timeout: 10_000 })
+  expect(said.textContent).toBe('Couldn’t load this. Load the page again.')
+}, 15_000)
+
 test('on needs rules that were tried and passed, and the password; off is one press', async () => {
   const { by } = open()
   fireEvent.click(await toggle('No time limit'))

@@ -11,6 +11,8 @@ const web = { 'x-score-client': 'web' }
 const WRITTEN = '# Final\n\nWritten by an agent.\n'
 const MINE = 'My own notes.\r\n\r\nWith a second line.\r\n'
 
+const isChanges = (url: URL | string) =>
+  /^\/api\/code\/messages\/[^/]+\/changes$/.test(new URL(url).pathname)
 const addressOf = (id: string, path: string) => `/api/agents/${id}/workspace/file?path=${path}`
 async function put(page: Page, id: string, path: string, content: string, etag: string | null) {
   const data = { content, etag }
@@ -65,6 +67,12 @@ for (const width of [390, 1440])
 
       // The person goes on with it: nothing of theirs is written over.
       const now = await read(page, id, 'made.md')
+      // The card hears of it by itself, and then has no button any more: here the press comes before that.
+      const pressed = page.waitForRequest((one) => one.method() === 'POST' && isChanges(one.url()))
+      await page.route(isChanges, async (route) => {
+        if (route.request().method() === 'GET') await pressed
+        await route.continue()
+      })
       await put(page, id, 'made.md', 'Mine now.\n', now!.etag)
       await undo.click()
       await expect(card(page)).toContainText('Changed since. Look in Code.')

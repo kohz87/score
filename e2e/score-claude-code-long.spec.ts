@@ -51,9 +51,10 @@ const told = (page: Page, id: string, change: (now: LongWorkSettings) => LongWor
     const answer = await route.fetch()
     await route.fulfill({ response: answer, json: change(await answer.json()) })
   })
-/** Where everything on the page stands that isn't in the card, and the card itself. */
-const places = (page: Page) =>
-  page.evaluate(() => {
+/** Where everything on the page stands that isn't in the card, and the card itself, once the page has read what it shows. */
+const places = async (page: Page) => {
+  await expect(page.locator('.bold-coding').getByText(/^Loading/)).toHaveCount(0)
+  return page.evaluate(() => {
     const at = (el: Element) => {
       const { left, top, width, height } = el.getBoundingClientRect()
       const root = document.querySelector('.bold-coding')!.getBoundingClientRect()
@@ -67,6 +68,7 @@ const places = (page: Page) =>
       .filter((el) => el.closest('svg') === null || el.tagName === 'svg')
       .map(at)
   })
+}
 
 for (const colorScheme of ['dark', 'light'] as const)
   for (const width of [1440, 1920, 390])

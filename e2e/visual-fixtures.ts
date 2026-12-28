@@ -9,6 +9,7 @@ export const visualFixtures: Record<string, unknown> = {
   '/api/home': { asOfSeq: 47, main: null, candidates: [], passed: [], sent: [] },
   '/api/mcp-servers': { items: [] },
   '/api/past-agents': { news: null },
+  '/api/goals/started': { asOfSeq: 47, goals: [] },
   ...visualFixturesCore,
   ...visualFixturesRooms,
   ...visualFixturesReports,

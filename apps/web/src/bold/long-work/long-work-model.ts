@@ -4,6 +4,8 @@ import { agoWords } from '../repeating/schedule-words.ts'
 // The words of the Long work card and its windows (decision 245).
 
 export const GONE = 'This agent is gone. It was removed.'
+/** The page shows the agent, so it wasn't removed: a Score that runs an older version than its pages says the same. */
+export const UNREAD = 'Couldn’t load this. Load the page again.'
 
 export type RulesNow = FolderRules['state'] | 'trying'
 
