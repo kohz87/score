@@ -22,7 +22,7 @@ test('one function writes the switches', () => {
     `${LONG}/settings.ts`,
     `${ROOT}/runtimes/coding/store.ts`,
   ])
-  expect(having(/long_(?:work|background)\s*=(?!=)/)).toEqual([])
+  expect(having(/\bSET [^`'"]*long_(?:work|background)\s*=/)).toEqual([])
   expect(having(/\bturnLongWork\(/)).toEqual([
     `${ROOT}/http/long-work-settings.ts`,
     `${LONG}/settings.ts`,
@@ -37,6 +37,19 @@ test('one file writes the list, for its routes and for a card with the password'
     `${LONG}/list-store.ts`,
   ])
   expect(having(/\baddFromCard\(/)).toEqual([`${ROOT}/http/approvals.ts`, `${LONG}/list-store.ts`])
+})
+test('one file writes the list for goals, and only its routes lead there', () => {
+  expect(having(/(?:INSERT INTO|UPDATE|DELETE FROM) goal_commands\b/)).toEqual([
+    `${LONG}/goal-list.ts`,
+  ])
+  expect(having(/\baddGoalCommand\(/)).toEqual([
+    `${ROOT}/http/goal-commands.ts`,
+    `${LONG}/goal-list.ts`,
+  ])
+  const routes = text.get(`${ROOT}/http/goal-commands.ts`)
+  expect(routes).toMatch(
+    /await confirm\(request, password\)\s+db\.tx\(\(sqlite\) => addGoalCommand\(/,
+  )
 })
 test('in the routes the password comes before each write that gives an agent more', () => {
   const routes = text.get(`${ROOT}/http/long-work-settings.ts`)

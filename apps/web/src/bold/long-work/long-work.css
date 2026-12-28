@@ -311,3 +311,16 @@
     min-height: 44px;
   }
 }
+
+/* The project's list for goals, under the agent's own. */
+[data-ui='bold'] .bold-lw-goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-lw-acts + .bold-lw-goals,
+[data-ui='bold'] p + .bold-lw-goals {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}

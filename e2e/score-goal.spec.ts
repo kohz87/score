@@ -155,7 +155,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         await noSideScroll(page)
         await shot(page, name('change'))
 
-        const offers = { noStart: null, agents: [], commands: [], screens: {}, limit: false, draft: false } // prettier-ignore
+        const offers = { noStart: null, agents: [], commands: [], commandsIn: null, screens: {}, limit: false, draft: false } // prettier-ignore
         await madeUp(page, goal.id, atlas!, birch!, {
           ...{ state: 'paused', offers },
           paused: { reason: 'brake', note: 'The same check failed three times.', at: AT },

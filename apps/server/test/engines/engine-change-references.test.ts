@@ -83,7 +83,6 @@ const REFERENCES: Record<string, Record<string, What>> = {
   },
   // Who has a part of a goal, whatever runs it; a turn at work on it is asked about as every turn.
   goal_parts: { agent_id: 'moves along', from_agent: 'moves along' },
-  goal_commands: { agent_id: 'moves along' },
   goal_steps: { agent_id: 'moves along' },
   goal_ticks: { agent_id: 'moves along' },
   hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
@@ -258,7 +257,7 @@ const NONE =
   coding_work coding_work_output
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
-  fake_profiles gaps goal_orders goal_rooms goal_round_ends goal_rounds goal_words goal_work goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
+  fake_profiles gaps goal_commands goal_orders goal_rooms goal_round_ends goal_rounds goal_words goal_work goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_rights_before phone_begun knowledge_tags
     mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility

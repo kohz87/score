@@ -741,6 +741,7 @@ never pushed. A goal that gets nowhere pauses and asks you. You are told on your
 while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
 never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
+In the same window, **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
 **Tools › Own sub-agents** says whether the agent may split up its work.
 

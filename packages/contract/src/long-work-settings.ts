@@ -75,5 +75,16 @@ export const LongCommandAddSchema = z.strictObject({
 })
 export type LongCommandAdd = z.infer<typeof LongCommandAddSchema>
 
+/**
+ * `GET /api/coding-agents/:agentId/goal-commands`, and the answer to each change: what Score itself may run for "Done when" of
+ * a goal. Each belongs to a project's folder, whichever agent works there.
+ */
+export const GoalCommandsSchema = z.object({
+  commands: z.array(LongCommandSchema.omit({ usedAt: true })),
+  /** The agent's own folder first, then its projects. */
+  folders: z.array(Path).min(1),
+})
+export type GoalCommands = z.infer<typeof GoalCommandsSchema>
+
 /** On a card: allowing it for good would add exactly this to the list. */
 export const ForAgentSchema = z.object({ command: z.string().min(1), folder: Path })

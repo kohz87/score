@@ -1,0 +1,68 @@
+import { randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type { GoalCommands } from '@score/contract'
+import { folderOfChat } from '../../../code/copies/copy-chat.ts'
+import { HttpError } from '../../../errors.ts'
+import { realOf } from '../asks/files.ts'
+import { foldersOf, LIST_MOST } from './list-store.ts'
+import { isListed, listRefusal, type ListEntry } from './list-rule.ts'
+
+// What Score itself may run for "Done when" of a goal (decision 245): the person's list for each project. Its rules and its
+// comparison are those of "Commands without asking". Who may write it is `http/goal-commands.ts`.
+
+type Row = GoalCommands['commands'][number]
+const rowsIn = (sqlite: DatabaseSync, folder: string): Row[] =>
+  sqlite
+    .prepare(
+      `SELECT id, command, folder FROM goal_commands WHERE folder = ? AND removed_at IS NULL
+       ORDER BY added_at, rowid`,
+    )
+    .all(folder) as unknown as Row[]
+
+/** The lists of the folders this agent works in. */
+export function goalCommandsOf(sqlite: DatabaseSync, agentId: string): GoalCommands {
+  const folders = foldersOf(sqlite, agentId)
+  if (!folders.length) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
+  return { folders, commands: folders.flatMap((folder) => rowsIn(sqlite, folder)) }
+}
+
+/** Only after the security password. The rules are read here, whoever asks. */
+export function addGoalCommand(
+  sqlite: DatabaseSync,
+  agentId: string,
+  entry: ListEntry,
+  now: string,
+): void {
+  const refused = listRefusal(entry.command)
+  if (refused !== null) throw new HttpError(422, 'unsupported', refused)
+  if (!foldersOf(sqlite, agentId).includes(entry.folder))
+    throw new HttpError(422, 'unsupported', 'This agent doesn’t work in that folder.')
+  const rows = rowsIn(sqlite, entry.folder)
+  if (rows.some((row) => isListed(row, entry))) return
+  if (rows.length >= LIST_MOST)
+    throw new HttpError(409, 'conflict', `The list holds ${LIST_MOST} commands. Remove one first.`)
+  sqlite
+    .prepare('INSERT INTO goal_commands (id, folder, command, added_at) VALUES (?, ?, ?, ?)')
+    .run(randomUUID(), entry.folder, entry.command, now)
+}
+
+/** Only from the lists of this agent's folders. */
+export function removeGoalCommand(sqlite: DatabaseSync, agentId: string, id: string, now: string) {
+  if (goalCommandsOf(sqlite, agentId).commands.some((row) => row.id === id))
+    sqlite.prepare('UPDATE goal_commands SET removed_at = ? WHERE id = ?').run(now, id)
+}
+
+/** The real folder of the project that this chat works on, or null: this agent has no copy of a project there. */
+export function goalFolder(sqlite: DatabaseSync, agentId: string, jobId: string): string | null {
+  try {
+    return realOf(folderOfChat(sqlite, { agentId, jobId }).chosen)
+  } catch (error) {
+    if (error instanceof HttpError) return null
+    throw error
+  }
+}
+/** What stands on the project's list now, for `GoalServices`. */
+export function goalCommands(sqlite: DatabaseSync, agentId: string, jobId: string): string[] {
+  const folder = goalFolder(sqlite, agentId, jobId)
+  return folder === null ? [] : rowsIn(sqlite, folder).map(({ command }) => command)
+}

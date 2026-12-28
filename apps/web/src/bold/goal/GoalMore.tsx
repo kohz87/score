@@ -1,6 +1,14 @@
-import { GOAL_LINES_MAX, GOAL_LINE_MAX, type GoalLine, type GoalView } from '@score/contract'
+import {
+  GOAL_LINES_MAX,
+  GOAL_LINE_MAX,
+  isPhone,
+  type GoalLine,
+  type GoalView,
+} from '@score/contract'
 import { useEffect, useRef, useState } from 'react'
 import { newId } from '../../data/ids.ts'
+import { GoalCommandsWindow } from '../long-work/GoalCommands.tsx'
+import { useGoalCommands } from '../long-work/goal-commands-queries.ts'
 import { listOf } from './goal-form-model.ts'
 import { Fold, Tick } from './goal-parts.tsx'
 import type { GoalForm } from './use-goal-form.ts'
@@ -84,7 +92,14 @@ export function GoalMore({ form, goal, only }: { form: GoalForm; goal: GoalView;
 
 function DoneWhen({ form, goal }: { form: GoalForm; goal: GoalView }) {
   const { orders } = form.filled
-  const { commands } = goal.offers
+  const { commandsIn } = goal.offers
+  // Read when the window opened: then it is newer than the card.
+  const listed = useGoalCommands(orders.starts, false).read.data
+  const commands =
+    listed && commandsIn !== null
+      ? listed.commands.filter(({ folder }) => folder === commandsIn).map(({ command }) => command)
+      : goal.offers.commands
+  const [choosing, setChoosing] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   // Where the keyboard goes after a line came or went.
   const [focus, setFocus] = useState<string | null>(null)
@@ -165,6 +180,16 @@ function DoneWhen({ form, goal }: { form: GoalForm; goal: GoalView }) {
             Pick a command
           </button>
         )}
+        {commandsIn !== null && !full && (
+          <button
+            type="button"
+            className="goal-link"
+            aria-haspopup="dialog"
+            onClick={() => setChoosing(true)}
+          >
+            {free[0] === undefined ? 'Add a command' : 'Add another command'}
+          </button>
+        )}
         <button
           type="button"
           className="goal-link"
@@ -175,6 +200,18 @@ function DoneWhen({ form, goal }: { form: GoalForm; goal: GoalView }) {
           Add something to see
         </button>
       </div>
+      {choosing && commandsIn !== null && (
+        <GoalCommandsWindow
+          agentId={orders.starts}
+          folder={commandsIn}
+          phone={isPhone(navigator.userAgent)}
+          onAdded={(command) => {
+            if (!orders.doneWhen.some(({ kind, words }) => kind === 'command' && words === command))
+              add('command', command)
+          }}
+          onClose={() => setChoosing(false)}
+        />
+      )}
     </div>
   )
 }

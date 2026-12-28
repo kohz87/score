@@ -178,6 +178,38 @@ for (const colorScheme of ['dark', 'light'] as const)
       })
 
       if (width !== 1920)
+        test('a command for “Done when” is added from the goal’s card', async ({ page }) => {
+          test.setTimeout(120_000)
+          await withAgent(page, `g${colorScheme}${width}`, async (id) => {
+            await page.goto(`/b?with=${id}`)
+            const box = page.getByRole('combobox', { name: /^Message/ })
+            await box.fill('/goal Tidy the list')
+            await box.press('Enter')
+            const goal = page.getByRole('region', { name: 'Goal', exact: true })
+            await goal.getByRole('button', { name: /^More/ }).click({ timeout: 20_000 })
+            await goal.getByRole('button', { name: /^Done when/ }).click()
+            await goal.getByRole('button', { name: 'Add a command' }).click()
+            const dialog = page.getByRole('dialog')
+            await expect(dialog).toContainText('Nothing yet.')
+            await shot(page, name('goal-list'))
+            await dialog.getByRole('button', { name: 'Add one for goals' }).click()
+            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
+            await noSideScroll(page)
+            await shot(page, name('goal-add'))
+            await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+            await expect(dialog).toHaveCount(0)
+            await expect(goal.getByRole('combobox', { name: 'A command' })).toHaveValue(
+              'npm run check',
+            )
+            await noSideScroll(page)
+            await shot(page, name('goal-line'))
+            await goal.getByRole('button', { name: 'Discard' }).click()
+            await expect(page.getByText('You discarded this goal.')).toBeVisible()
+          })
+        })
+
+      if (width !== 1920)
         test('“Always for this agent” opens in the card', async ({ page }) => {
           test.setTimeout(120_000)
           await withAgent(page, `a${colorScheme}${width}`, async (id) => {

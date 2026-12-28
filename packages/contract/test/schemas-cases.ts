@@ -9,7 +9,7 @@ import { orchestrationCases } from './schemas-cases-orchestration.ts'
 import { modelConfigCases } from './schemas-cases-model-config.ts'
 import { maintenanceCases } from './schemas-cases-maintenance.ts'
 import { codingCases } from './schemas-cases-coding.ts'
-import { longWorkCases } from './schemas-cases-long-work.ts'
+import { longWorkCases, longWorkSettingsCases } from './schemas-cases-long-work.ts'
 import { themeCases } from './schemas-cases-themes.ts'
 import { exchangeCases } from './schemas-cases-exchanges.ts'
 import { subagentCases } from './schemas-cases-subagents.ts'
@@ -46,6 +46,7 @@ export const cases = [
   ...maintenanceCases,
   ...codingCases,
   ...longWorkCases,
+  ...longWorkSettingsCases,
   ...themeCases,
   ...exchangeCases,
   ...scoreAgentCases,

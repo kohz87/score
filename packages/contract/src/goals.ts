@@ -163,6 +163,8 @@ export const GoalViewSchema = z.object({
     /** Every agent that can work on a goal. */
     agents: z.array(z.object({ agentId: AgentIdSchema, name: z.string(), label: z.string() })),
     commands: z.array(z.string()),
+    /** The project's folder whose list these are; null: the agent that starts has none here. */
+    commandsIn: z.string().nullable(),
     screens: z.record(AgentIdSchema, z.array(GoalScreenSchema)),
     /** One of the agents reports the limit of its plan. */
     limit: z.boolean(),

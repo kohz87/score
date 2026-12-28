@@ -1645,6 +1645,8 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
     or `changed` (a file is another than when it was tried). Names of files and the check's own words only, with keys taken out; never what is in a file.
   - `POST …/long-work/commands` `{ command; folder; password }`, `DELETE …/long-work/commands/:commandId`: the commands that a long turn may run without asking. `422` with the reason for one that is
     never taken (push, merge, tag, release, deleting folders, a secret, wrappers and joined commands).
+  - `GET|POST /api/coding-agents/:agentId/goal-commands` (`{ command; folder; password }`), `DELETE …/goal-commands/:commandId` → `GoalCommands` `{ commands: { id; command; folder }[]; folders }`: what
+    Score itself may run for "Done when" of a goal (§34). Codex agents have it too. The list belongs to the folder, whichever agent works there; what is never taken and how it is compared is the same.
   - From a phone (`403`) nothing that gives more: it can switch off, remove, try and read. No other route, agent, trigger, app or tool server writes any of this.
   - On a card: an approval with `forAgent: { command; folder }` can be answered `{ choice: 'once'; forAgent: true; password }`: yes, and exactly this goes on the list.
 - Turns: a mention routes through the normal room queue. One turn per coding agent at a time (others show as `queued`); at most 30 minutes per

@@ -1,4 +1,4 @@
-import type { AgentDetail, FolderRules, LongWorkSettings } from '@score/contract'
+import type { AgentDetail, FolderRules, GoalCommands, LongWorkSettings } from '@score/contract'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -35,6 +35,7 @@ const agent = agents[1]! as AgentDetail
 const PATH = 'coding-agents/builder/long-work'
 function open(first: Partial<LongWorkSettings> = {}, answers: Parameters<typeof serve>[0] = {}) {
   let now = { ...start, ...first }
+  let goals: GoalCommands = { commands: [], folders: start.folders }
   const change = (next: Partial<LongWorkSettings>) => Response.json((now = { ...now, ...next }))
   const server = serve({
     [`GET ${PATH}`]: () => Response.json(now),
@@ -45,6 +46,13 @@ function open(first: Partial<LongWorkSettings> = {}, answers: Parameters<typeof 
       const { command, folder } = body as { command: string; folder: string }
       return change({ commands: [{ id: 'c1', command, folder, usedAt: null }] })
     },
+    'GET coding-agents/builder/goal-commands': () => Response.json(goals),
+    'POST coding-agents/builder/goal-commands': (body) => {
+      const { command, folder } = body as { command: string; folder: string }
+      return Response.json((goals = { ...goals, commands: [{ id: 'g1', command, folder }] }))
+    },
+    'DELETE coding-agents/builder/goal-commands/g1': () =>
+      Response.json((goals = { ...goals, commands: [] })),
     [`DELETE ${PATH}/commands/c1`]: () => change({ commands: [] }),
     ...answers,
   })
@@ -92,7 +100,7 @@ test('on needs rules that were tried and passed, and the password; off is one pr
 })
 
 test('a wrong password is said in the window, and nothing changes', async () => {
-  open({ rules: passed }, { [`PUT ${PATH}`]: () => refusal(403, 'wrong_password') })
+  open({ rules: passed }, { [`PUT ${PATH}`]: () => refusal('wrong_password', 403) })
   fireEvent.click(await toggle('No time limit'))
   type(password(), 'made up')
   fireEvent.click(button('Switch on'))
@@ -150,6 +158,29 @@ test('a command is added with the password, says when it was used, and goes with
   })
   fireEvent.click(button('Remove npm run check'))
   await screen.findByText('Nothing yet. It asks you each time.')
+})
+
+test('the list for goals stands in the same window, takes the password too, and is another list', async () => {
+  const { by } = open()
+  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add one for goals' }))
+  const adds = screen.getByRole('dialog', { name: 'Add a command for goals' })
+  expect(adds.textContent).toContain('Score runs such a command itself, with nobody asked')
+  type(screen.getByLabelText('Command'), 'make test')
+  expect(button('Add').disabled).toBe(true)
+  type(password(), 'made up')
+  fireEvent.click(button('Add'))
+  const goals = await screen.findByRole('region', { name: 'For goals' })
+  await within(goals).findByText('make test')
+  expect(screen.getByText('Nothing yet. It asks you each time.')).toBeTruthy()
+  expect(by('POST')).toMatchObject([
+    {
+      path: 'coding-agents/builder/goal-commands',
+      body: { command: 'make test', folder: '/srv/example/shop', password: 'made up' },
+    },
+  ])
+  fireEvent.click(button('Remove make test for goals'))
+  await within(goals).findByText('Nothing yet.')
 })
 
 test('the folder’s window shows what a check said, and what it let through', async () => {

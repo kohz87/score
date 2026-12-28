@@ -19,6 +19,16 @@ import { sessionKey } from './session.ts'
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 const Named = Params.extend({ commandId: z.string().min(1).max(64) })
 
+/** For what gives an agent or Score more: only at a computer, and only with the password. */
+export const confirmer =
+  (security: Pick<SecurityPassword, 'verify'> | undefined) =>
+  async (request: FastifyRequest, password: string): Promise<void> => {
+    if (isPhone(request.headers['user-agent']))
+      throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
+    if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+    await security.verify(password, sessionKey(request.headers.cookie))
+  }
+
 /** The settings of long work (contract §8, decision 245): the only routes that change them, each a person's own act. */
 export function registerLongWorkSettingsRoutes(
   app: FastifyInstance,
@@ -40,13 +50,7 @@ export function registerLongWorkSettingsRoutes(
   }
   const view = async (agentId: string) => LongWorkSettingsSchema.parse(await settings.view(agentId))
   const now = () => new Date(clock()).toISOString()
-  /** What gives an agent more: only at a computer, and only with the password. */
-  async function confirm(request: FastifyRequest, password: string): Promise<void> {
-    if (isPhone(request.headers['user-agent']))
-      throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
-    if (!security) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
-    await security.verify(password, sessionKey(request.headers.cookie))
-  }
+  const confirm = confirmer(security)
 
   app.get('/api/coding-agents/:agentId/long-work', paired, (request) =>
     view(Params.parse(request.params).agentId),
