@@ -4,7 +4,7 @@ This file is the single source of truth for any agent (Claude, Codex, Gemini, â€
 If something here conflicts with another doc, this file wins. Raise the conflict instead of guessing.
 
 ## What Score is
-A local-first web app for running a team of Hermes Agent profiles: live timeline (Score), node graph (Flow),
+A local-first web app for a team of AI agents on Score's own runtime, with Codex, Claude Code and (optional) Hermes Agent: live timeline (Score), node graph (Flow),
 event replay (Watch), Chat rooms with @mention hand-offs, Kanban Tasks, Team pages, Reports and Settings.
 Read `docs/ARCHITECTURE.md` before structural work and `docs/PLAN.md` for the task you are on.
 

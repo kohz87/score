@@ -2,7 +2,7 @@
   "name": "score",
   "version": "3.39.1",
   "private": true,
-  "description": "A multi-agent workspace for Hermes Agent",
+  "description": "A local-first web app for working with a team of AI agents",
   "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "packageManager": "pnpm@12.9.1",

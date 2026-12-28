@@ -1,6 +1,6 @@
 # RT.E1 Engines off: tests, screens and docs
 
-Work only in /home/raven/score-worktrees/rt-e1 (git worktree of Score, branch task/rt-e1). Read AGENTS.md, CLAUDE.md, docs/DECISIONS.md 189-194, docs/PLAN.md "RT.E1", docs/bugs/v2.md and docs/invariants/v2-runtime.md first.
+Work only in /path/to/score-worktrees/rt-e1 (git worktree of Score, branch task/rt-e1). Read AGENTS.md, CLAUDE.md, docs/DECISIONS.md 189-194, docs/PLAN.md "RT.E1", docs/bugs/v2.md and docs/invariants/v2-runtime.md first.
 
 ## Done already (lead, commit "RT.E1: Claude Code and Antigravity are turned off at the CLI locator")
 `CliLocator` takes `offered`; `locatorForMode` always passes OFFERED_CODING_RUNTIMES = ['codex']. A turned-off runtime: detect says `not_supported` with "<label> is turned off in this version of Score.", no program is given out or run, help is null, info() leaves it out, interactiveCommand is null. Do not change this design, the contract, migrations, or any Hermes or security code. If you find a way to start claude or agy that it misses, stop and report it; do not patch around it.
