@@ -382,14 +382,14 @@ It can say so about a folder it made itself: when its very first start there was
 new folder. To keep this one, repair the registry first (next section), then start once with the folder's full path:
 
 ```bash
-SCORE_HOME=/full/path/of/that/folder SCORE_V2_ACCEPT_HOME=/full/path/of/that/folder scripts/score start
+SCORE_HOME=/full/path/of/that/folder SCORE_V2_ACCEPT_HOME=/full/path/of/that/folder scripts/score run
 ```
 
 `SCORE_V2_ACCEPT_HOME` counts only when it names this same folder, and is not needed again after that start. **Never set it to a
 folder Score 3 still uses:** its database is upgraded, and Score 3 can't open it again.
 
 The installed service never gets this variable: `scripts/score service install` says "Not saved for the service" and leaves it
-out. Do that one start with `scripts/score start`, stop it, then start the service.
+out. Do that one start with `scripts/score run`, stop it with Ctrl+C, then start the service.
 
 ### Keys for Score's own agents (RT.R2)
 

@@ -431,7 +431,7 @@ service_unit_content() {
   [[ -z "${SCORE_CONFIG_DIR:-}" ]] || env_ref="$(unit_escape "$env_file")"
   cat <<EOT
 [Unit]
-Description=Score (Hermes team workspace)
+Description=Score
 After=network.target
 StartLimitIntervalSec=300
 StartLimitBurst=5

@@ -3,6 +3,56 @@
 All notable changes to Score are listed here. Score follows [Semantic Versioning](https://semver.org/); the format is
 based on [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+Score now runs its own agents. Hermes Agent, which it needed until now, is optional.
+
+**Before you update:** this version refuses a folder that Score 3 used, before it changes the database. Start with a new
+`SCORE_HOME`, or take the old one over once with `SCORE_V2_ACCEPT_HOME`; Score 3 can't open it afterwards. Back up first.
+The steps are in the README under "Upgrading".
+
+### Added
+- **Score's own runtime.** Agents on Anthropic, OpenAI, Gemini, xAI, OpenRouter, NanoGPT or any OpenAI-compatible address,
+  also a model on your own network. Keys are sealed on the server. These agents have memory, skills, helpers, tasks and
+  repeating jobs, can lead a room, and see the pictures in a chat.
+- **Sandboxes.** Their commands run in Docker or behind bubblewrap, chosen for each agent.
+- **Home and a main agent** that does what you ask or gives the work to others and brings back the result, with a rule for
+  each kind of action. A morning brief and looking around by itself are off until you turn them on.
+- **Tasks that start by themselves** at a time, after other tasks, or both. Cards can be dragged between all columns.
+- **Boards**, **Apps** and **Code**: a canvas shared with agents, small apps made from an agent's page, and a place for files,
+  a terminal, comments, reviews and Git.
+- **Connectors with a browser sign-in**, Gmail and Google Calendar among them, and connectors that are programs on this
+  computer, locked away from your files and approved by you before their first start.
+- **Web search** for Score's own agents: through Anthropic or OpenAI, Codex on your ChatGPT plan, Tavily or SearXNG.
+- **Telegram**: write with your agents through a bot of your own; approvals there only if you turn them on.
+- **Screens of Score's own agents**: a browser you can watch and take over.
+- **An Android app** through a door of its own, off until you switch it on: chats, tasks, approvals, Knowledge, reports and
+  screens, with no Google service.
+- **Move to Score** for a Hermes agent: a preview, then a copy of its texts, notes, skills, jobs and tasks. Nothing in Hermes
+  changes, and there is a way back.
+- **Sign in Codex from Score** with your ChatGPT account.
+
+### Changed
+- **A new look**: a rail with every place, a list of rooms and direct chats, and a side panel that opens to full screen.
+  Recipes are now Workflows, and the Library is now Knowledge.
+- **Rooms have no turn limit** unless you set one. You can write at any time, and agents work side by side.
+- **Only an agent that is in a room answers there.** Naming another one offers to add it.
+- **Approvals and questions come under a bell** and open over the page you are on. Calls of the same tool share one card with
+  a tick for each.
+- **Knowledge is a tree of folders** with tags. What agents remember is a folder in it, and each note says what agents may do.
+- **Tasks end as what they are.** Work done as asked needs no press; a question, a part or a failure comes to you.
+- **Work given out after reading the web, mail or other people's words** waits for your Start.
+- **Triggers go to one agent or one team.** When that one is gone the call is refused, no longer passed to the first team.
+- **Claude Code asks through approval cards** before commands, web pages and files outside its folder.
+- **Costs** use the provider's own figure, else a price list fetched once a day (can be turned off), else "unknown". Coding
+  agents are shown by tokens at API prices, apart from money billed.
+
+### Removed
+- **Antigravity.** Its agents are removed once, at the first start; their chats and figures stay. For Gemini, add an agent on
+  Score's runtime with a Gemini API key.
+- **The page "Needs you"**, replaced by the bell.
+- **Hermes as a requirement.** Without it, its settings and choices don't show.
+
 ## [3.39.1] — 2026-12-12
 
 The first tagged release since 3.38.1, so it also brings 3.39.0 (below) to anyone updating by tag.

@@ -85,7 +85,7 @@ dialogs open as sheets too.
 **Pairing.** Looking is free; changing anything needs a paired browser (README, "Pairing"). If a button says "Pair this
 browser first", that is why.
 
-**What Score never does.** It never reads Hermes credential files, never asks you for an API key (it shows the command
+**What Score never does.** It never reads Hermes credential files, never asks you for a Hermes agent's API key (it shows the command
 to run in your own terminal), never writes Hermes databases, and edits only an agent's `SOUL.md` and `AGENTS.md`, with
 a preview and a conflict check.
 
