@@ -3,7 +3,7 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test, vi } from 'vitest'
-import { createDeskUnits } from '../../src/desks/box/desk-units.ts'
+import { appMemoryGb, createDeskUnits } from '../../src/desks/box/desk-units.ts'
 import { DESK_PROGRAM, deskConfinement } from '../../src/desks/box/start.ts'
 import { BROWSER_SWITCHES, browserArgs, screenArgs } from '../../src/desks/box/switches.ts'
 import { deskPlace } from '../../src/desks/desk-folder.ts'
@@ -125,6 +125,17 @@ test('nobody else writes a browser’s switches or its rules', () => {
     'desks/box/rules-shared.json',
     'desks/box/switches.ts',
   ])
+})
+
+test('an app may have a quarter of the memory, from 4 to 8 GB in whole ones', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 0, max: 512 * 1024 }), (mb) => {
+      const gb = appMemoryGb(mb * 1024 ** 2)
+      expect([4, 5, 6, 7, 8]).toContain(gb)
+      if (gb > 4) expect(gb * 4 * 1024).toBeLessThanOrEqual(mb)
+      if (gb < 8) expect((gb + 1) * 4 * 1024).toBeGreaterThan(mb)
+    }),
+  )
 })
 
 test('a desk’s unit has its own name and limits, and only units with that name are listed or killed', async () => {

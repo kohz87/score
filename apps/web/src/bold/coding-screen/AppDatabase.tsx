@@ -27,7 +27,8 @@ export function AppDatabase({
         <>
           <p className="small">
             A new, empty one for each goal, in the same closed place. It is deleted when the goal
-            ends. One that already runs on this computer is never used.
+            ends. One that already runs on this computer is never used. The app finds it on port
+            5432.
           </p>
           {needsPostgres !== null && (
             <p className="bold-lw-note" role="status">

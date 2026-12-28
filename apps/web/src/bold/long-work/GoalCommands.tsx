@@ -70,7 +70,7 @@ export function GoalCommandList({
         const list = read.data?.commands.filter((one) => kindOf(one.runs) === runs)
         return (
           <section key={runs} className="bold-lw-goals" aria-label={title}>
-            <h3>{title}</h3>
+            {only === undefined && <h3>{title}</h3>}
             <p className="small muted">{says}</p>
             {list && list.length > 0 && (
               <ul className="bold-lw-commands">

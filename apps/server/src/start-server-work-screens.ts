@@ -2,7 +2,7 @@ import { join } from 'node:path'
 import { homeSealer } from './auth/sealing.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
-import { APP, createDeskUnits } from './desks/box/desk-units.ts'
+import { APP, createDeskUnits, type UnitKind } from './desks/box/desk-units.ts'
 import { isInstallationId } from './installation-identity.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { MediaStore } from './media/store.ts'
@@ -21,6 +21,7 @@ import { realClock } from './start-server-score.ts'
 import { appDisk, type AppDisk } from './work-apps/disk-watch.ts'
 import { fakeWorkApps } from './work-apps/fake-apps.ts'
 import { createWorkApps } from './work-apps/keeper.ts'
+import { endedForMemory } from './work-apps/memory.ts'
 import { appSeals, createAppRuns, type AppSeals } from './work-apps/store.ts'
 import { findPostgres, type Postgres } from './work-apps/postgres.ts'
 import { createWorkScreens, keepsDatabase } from './work-apps/turn-screens.ts'
@@ -102,11 +103,14 @@ export function liveApps(
     /** Only tests have PostgreSQL elsewhere than the system. */
     postgres?: (() => Postgres | null) | undefined
     disk?: AppDisk
+    /** Only tests have a smaller box. */
+    unit?: UnitKind | undefined
   },
 ): WorkApps {
   const { config, db, clock, seals, onError } = deps
   const { now } = clock
-  const units = createDeskUnits(realRunTool, deps.installationId, process.env.XDG_RUNTIME_DIR, APP)
+  const { XDG_RUNTIME_DIR } = process.env
+  const units = createDeskUnits(realRunTool, deps.installationId, XDG_RUNTIME_DIR, deps.unit ?? APP)
   /** Filled before the first app; until then `unready` says no. */
   const forbidden: string[] = []
   let tested: number | null = null
@@ -128,6 +132,7 @@ export function liveApps(
     node: localPrograms().node,
     runs: createAppRuns(db, now, realProcesses.bootId),
     disk: deps.disk ?? appDisk,
+    endedForMemory,
     postgres: deps.postgres ?? (() => findPostgres()),
     valuesOf: (setting) => seals.open(setting),
     desks() {

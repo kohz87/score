@@ -43,6 +43,8 @@ const BROKEN_DATA =
   'The app didn’t start: the data in this goal’s database can’t be used. They are damaged, or another version of PostgreSQL made them. Open the page again with “new_data”: true, which begins with an empty database.'
 const OLD_BWRAP =
   'The packages of the project can’t be shown to the app: bwrap on this computer is older than 0.11.'
+const NO_MEMORY =
+  'It needed more memory than an app may have on this computer, so the system ended it.'
 const LOUD = 'It wrote more than Score can read, so Score stopped it.'
 
 export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
@@ -55,6 +57,8 @@ export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
   unready(): string | null
   postgres(): Postgres | null
   disk: AppDisk
+  /** How often the system has ended a program for want of memory. */
+  endedForMemory(this: void): number
   clock: Clock
   onError(this: void, error: unknown): void
 }
@@ -135,6 +139,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     let values: Record<string, string>
     /** What is taken out of its words. */
     let hidden: Record<string, string>
+    const ended = deps.endedForMemory()
     /** Where it can write on the disk. */
     const folders = [copy]
     try {
@@ -162,15 +167,18 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     hear(said, box, hidden, null, createPace(clock), () => fail(LOUD))
     let broken = false
     void box.ended.then((code) => {
-      broken = code === DATA_BROKEN
+      const isShort = code !== 0 && deps.endedForMemory() > ended
+      broken = code === DATA_BROKEN && !isShort
       fail(
-        code === NOT_PREPARED
-          ? 'What runs before it didn’t work.'
-          : code === DATABASE_ENDED
-            ? 'Its database ended.'
-            : code === DATA_BROKEN
-              ? BROKEN_DATA
-              : `The app ended${code === null ? '' : ` with ${code}`}.`,
+        isShort
+          ? NO_MEMORY
+          : code === NOT_PREPARED
+            ? 'What runs before it didn’t work.'
+            : code === DATABASE_ENDED
+              ? 'Its database ended.'
+              : code === DATA_BROKEN
+                ? BROKEN_DATA
+                : `The app ended${code === null ? '' : ` with ${code}`}.`,
       )
     })
     watchDisk({

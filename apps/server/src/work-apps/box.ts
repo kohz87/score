@@ -3,11 +3,12 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { BoxPlan } from '../connector-programs/box-start.ts'
 import { DEFAULT_PATH, type Confinement, type Layer } from '../runtimes/confine/args.ts'
+import { DESK_PROGRAMS } from '../desks/box/start.ts'
 import { isInside } from '../workspace/policy.ts'
 import { FILE_MAX_BYTES } from './disk-watch.ts'
 import type { Postgres } from './postgres.ts'
 
-// What an app sees in its box (decision 250): the system, Node with npm, the goal's copy and /tmp, which is in
+// What an app sees in its box (decision 250): the system with its Chrome, Node with npm, the goal's copy and /tmp, which is in
 // memory, as far as the limit of its box goes; with a database, that one's folder. Of the person's own project it sees the packages, and can't change them. No network,
 // nothing else of the person's home, and no other copy.
 
@@ -44,6 +45,9 @@ export const DATA_BROKEN = 125
 export const PREPARE_MS = 10 * 60_000
 export const databasePort = (app: number) => (app === 5432 ? 5433 : 5432)
 
+/** The computer's Chrome, a program of the system beside /usr: apps make PDFs with it. It has nothing of the person. */
+const CHROME = dirname(DESK_PROGRAMS.browser)
+
 /** npm lies beside Node, and only its own folder is shown. */
 function npmBeside(node: string): string[] {
   const modules = join(dirname(node), '..', 'lib', 'node_modules')
@@ -74,6 +78,7 @@ export function appConfinement(plan: AppPlan, node: string): Confinement {
     },
   }
   const shown = [dirname(node), ...npmBeside(node), dirname(APP_IN_BOX), way]
+  if (existsSync(DESK_PROGRAMS.browser)) shown.push(realpathSync(CHROME))
   if (database?.postgres.shown) shown.push(database.postgres.shown)
   return {
     // The kernel holds each file that it writes to this size.

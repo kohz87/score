@@ -1,3 +1,4 @@
+import { totalmem } from 'node:os'
 import { installation8, isInstallationId } from '../../installation-identity.ts'
 import {
   ENV_BIN,
@@ -21,8 +22,14 @@ const DESK: UnitKind = { mark: 'd', says: 'The screen of a Score agent', memoryG
 export const CONNECTOR: UnitKind = {
   ...{ mark: 'c', says: 'A connector of Score', memoryGb: 1, tasks: 256 },
 }
-/** An app that agents work on (decision 250): its tools for building take more than a connector. */
-export const APP: UnitKind = { mark: 'a', says: 'An app that agents of Score work on', memoryGb: 4, tasks: 1024 } // prettier-ignore
+/** What an app may have of a computer with so many bytes: a quarter, but never less than 4 GB, nor more than 8. */
+export const appMemoryGb = (total: number): number =>
+  Math.min(8, Math.max(4, Math.floor(total / 4 / 1024 ** 3)))
+/** An app that agents work on (decision 250), with its database and its tools for building: these take the most. */
+export const APP: UnitKind = {
+  ...{ mark: 'a', says: 'An app that agents of Score work on', tasks: 1024 },
+  memoryGb: appMemoryGb(totalmem()),
+}
 const limitsOf = ({ memoryGb, tasks }: UnitKind) => [
   ...[`MemoryMax=${memoryGb}G`, 'MemorySwapMax=0', `TasksMax=${tasks}`, 'CPUQuota=200%'],
 ]

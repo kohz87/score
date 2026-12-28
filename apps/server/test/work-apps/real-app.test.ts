@@ -3,6 +3,8 @@ import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import { APP as APP_UNIT } from '../../src/desks/box/desk-units.ts'
+import { DESK_PROGRAMS } from '../../src/desks/box/start.ts'
 import { findBwrap } from '../../src/runtimes/confine/find-bwrap.ts'
 import { APPS_MAX } from '../../src/work-apps/keeper.ts'
 import {
@@ -136,6 +138,17 @@ describe.runIf(found.ok)('the real box of an app', () => {
     await box.nothingLeft('sleep 7654322')
   }, 60_000)
 
+  // LW-s-13: a project that makes PDFs couldn’t even fill its database.
+  test.runIf(existsSync(DESK_PROGRAMS.browser))(
+    'it has the Chrome of the system',
+    async () => {
+      const chrome = { command: '/usr/bin/google-chrome --version', onlyNew: false }
+      await (await box.start({ prepare: [chrome] })).end()
+      await box.nothingLeft('sleep 7654322')
+    },
+    60_000,
+  )
+
   test('the kernel lets no file grow past the limit, and what the app keeps for itself is never on the disk', async () => {
     const app = await box.start()
     expect(await box.get(app, '/truncate', String(FILE_MAX_BYTES))).toBe('done')
@@ -174,4 +187,32 @@ describe.runIf(found.ok)('the real box of an app', () => {
       'Score is closing.',
     )
   }, 60_000)
+})
+
+describe.runIf(found.ok)('a box with little memory', () => {
+  let box: Awaited<ReturnType<typeof realBox>>
+  beforeAll(async () => {
+    box = await realBox(undefined, { ...APP_UNIT, memoryGb: 1 })
+    const eats = `
+const kept = []
+if (process.argv[2] === 'child')
+  for (;;) kept.push(Buffer.alloc(64 * 1024 ** 2, 1))
+require('node:child_process').spawnSync(process.execPath, [__filename, 'child'])
+process.exit(1)`
+    writeFileSync(join(box.copy, 'eats.cjs'), eats)
+  }, 60_000)
+  afterAll(() => box.close())
+
+  // LW-s-14: it only said “The app ended.”, for the system ends the whole box, also when a program further down wants too much.
+  test.each([
+    { command: 'node eats.cjs' },
+    { prepare: [{ command: 'node eats.cjs', onlyNew: false }] },
+  ])(
+    'an app that needs more is told so: %o',
+    async (how) => {
+      await expect(box.start(how)).rejects.toThrow('needed more memory than an app may have')
+      await box.nothingLeft('eats.cjs')
+    },
+    60_000,
+  )
 })

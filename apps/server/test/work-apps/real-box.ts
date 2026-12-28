@@ -17,6 +17,7 @@ import { migrate, openDatabase } from '../../src/db/index.ts'
 import { liveApps } from '../../src/start-server-work-screens.ts'
 import { appDisk } from '../../src/work-apps/disk-watch.ts'
 import type { Postgres } from '../../src/work-apps/postgres.ts'
+import type { UnitKind } from '../../src/desks/box/desk-units.ts'
 import type { AppStart, WorkApps } from '../../src/work-apps/types.ts'
 import { migrationDir } from '../db-helpers.ts'
 import { realClock } from '../score/engine-helpers.ts'
@@ -36,7 +37,7 @@ export const processesWith = (words: string): string[] =>
     }
   })
 
-export async function realBox(postgres?: Postgres | null) {
+export async function realBox(postgres?: Postgres | null, unit?: UnitKind) {
   /** What the computer says of its free space: a test's own answer, for the folders of tests are often small. */
   const disk = { ...appDisk, left: Infinity, free: () => Promise.resolve(disk.left) }
   const top = realpathSync(mkdtempSync(join(tmpdir(), 'apps-')))
@@ -54,7 +55,7 @@ export async function realBox(postgres?: Postgres | null) {
         ...{ SCORE_WORKSPACES: join(top, 'work'), HERMES_HOME: join(top, 'hermes') },
       }),
       ...{ db, clock: realClock, installationId },
-      disk,
+      ...{ disk, unit },
       ...(postgres === undefined ? {} : { postgres: () => postgres }),
       seals: { seal: () => '', open: () => open() },
       onError: (error) => void errors.push(error),
