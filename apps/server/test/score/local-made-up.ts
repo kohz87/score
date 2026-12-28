@@ -4,7 +4,7 @@ import type { ProbeResult } from '../../src/runtimes/confine/probe.ts'
 import type { Processes } from '../../src/runtimes/score/sandbox/local-ending.ts'
 import type { LocalDeps } from '../../src/runtimes/score/sandbox/local-run.ts'
 import type { LocalSandboxRow } from '../../src/runtimes/score/sandbox/local-store.ts'
-import type { StartHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
+import { heldHelper, type StartHeld } from '../../src/runtimes/score/sandbox/start-process.ts'
 import type { SandboxRequest } from '../../src/runtimes/score/tools/sandbox.ts'
 import { shell, type MadeUpClock, type RequestChange } from './docker-made-up.ts'
 
@@ -75,7 +75,11 @@ export class MadeUpComputer implements Processes {
     this.remove(process.pid)
   }
 
-  start: StartHeld = (file, args, { env }) => {
+  start: StartHeld = (file, args, { env, open }) => {
+    // Local commands, connector programs and screens all start here: none hands on a file Score was started with (CI-1).
+    const helper = heldHelper(open)
+    if (args.slice(0, helper.length).join('\n') !== helper.join('\n'))
+      throw new Error('started without the helper that closes the other files')
     this.commands.push({ file, args, env })
     const { ms, code, begins } = this.plan
     const { promise: ended, resolve } = Promise.withResolvers<number | null>()

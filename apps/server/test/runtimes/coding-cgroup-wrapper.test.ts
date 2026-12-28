@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs'
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from 'vitest'
@@ -49,4 +49,49 @@ test('--cgroup needs an absolute directory and a command; the old form still wor
   expect(launch(['3', '--cgroup', 'rel', '--', '/bin/true']).status).toBe(5)
   expect(launch(['3', '--cgroup', '/tmp', '--']).status).toBe(5)
   expect(launch(['3', '--', '/bin/sh', '-c', 'exit 0']).status).toBe(0)
+})
+
+test('--fds: a file Score was started with stays closed to the command; the ones below stay open', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'score-wfd-'))
+  writeFileSync(join(dir, 'gate'), 'g')
+  const inherited = openSync(join(dir, 'gate'), 'r')
+  // ls reads the folder itself under the first free number.
+  const openIn = (from: string) => {
+    const gate = openSync(join(dir, 'gate'), 'r')
+    const args = [
+      '-I',
+      PDEATHSIG_SCRIPT,
+      String(process.pid),
+      '3',
+      '--fds',
+      from,
+      '--',
+      '/bin/ls',
+      '/proc/self/fd',
+    ]
+    const all = [gate, ...Array.from({ length: 9 }, () => inherited)]
+    const { status, stdout } = spawnSync('/usr/bin/python3', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe', ...all],
+    })
+    closeSync(gate)
+    return {
+      status,
+      open: stdout
+        .trim()
+        .split('\n')
+        .map(Number)
+        .sort((a, b) => a - b),
+    }
+  }
+  expect(openIn('6')).toEqual({ status: 0, open: [0, 1, 2, 3, 4, 5] })
+  expect(openIn('4')).toEqual({ status: 0, open: [0, 1, 2, 3] })
+  expect(openIn('13').open).toHaveLength(13)
+  closeSync(inherited)
+})
+
+test('--fds needs a number that leaves the three streams open, and a command', () => {
+  expect(launch(['3', '--fds', '2', '--', '/bin/true']).status).toBe(5)
+  expect(launch(['3', '--fds', 'x', '--', '/bin/true']).status).toBe(5)
+  expect(launch(['3', '--fds', '5', '--']).status).toBe(5)
 })

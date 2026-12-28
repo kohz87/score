@@ -1,7 +1,7 @@
-"""Starts a fallback coding CLI so that it dies with Score, and not before Score has recorded it (7.7a v4 review #5).
+"""Starts a fallback coding CLI or a sandbox so that it dies with Score, and not before Score has recorded it (7.7a v4 review #5).
 
 usage: pdeathsig-exec.py --probe
-       pdeathsig-exec.py PARENTPID GATEFD [--cgroup DIR] -- COMMAND [ARG ...]
+       pdeathsig-exec.py PARENTPID GATEFD [--cgroup DIR | --fds N] -- COMMAND [ARG ...]
 
 Sets prctl(PR_SET_PDEATHSIG, SIGKILL), so the kernel kills this process when its parent (Score) dies, and checks the
 parent is still PARENTPID (it may have died before the prctl took effect). Then it waits for the single byte "g" on
@@ -12,10 +12,13 @@ The signal follows the parent *thread* that spawned us, which is Node's main thr
 With --cgroup DIR (7.7a design section 1, payload subgroup) the launcher writes its OWN pid to DIR/cgroup.procs after
 the gate opened and before the exec, so the command and every descendant are born inside that cgroup and are never
 moved after spawning. If that write fails the command is not run.
+With --fds N (sandboxes) every open file numbered N or above is closed first: Node passes on what Score itself inherited
+from the program that started it. If that can't be done the command is not run.
 Exit codes: 0 never (exec replaces us), 3 parent gone or gate not opened, 4 prctl unsupported, 5 bad usage,
-6 could not enter the cgroup, 127 command could not be executed. Standard library only; run with `python3 -I`.
+6 could not enter the cgroup, 7 could not close the files, 127 command could not be executed. Standard library only; run with `python3 -I`.
 """
 import ctypes
+import errno
 import os
 import signal
 import sys
@@ -28,6 +31,17 @@ def set_pdeathsig():
     return libc.prctl(PR_SET_PDEATHSIG, int(signal.SIGKILL), 0, 0, 0) == 0
 
 
+def close_from(first):
+    """Closes the open files numbered `first` or above. The folder that is being read is one of them, and already gone."""
+    for number in [int(name) for name in os.listdir("/proc/self/fd")]:
+        if number >= first:
+            try:
+                os.close(number)
+            except OSError as error:
+                if error.errno != errno.EBADF:
+                    raise
+
+
 def main(argv):
     if len(argv) == 2 and argv[1] == "--probe":
         if not sys.platform.startswith("linux") or not set_pdeathsig():
@@ -38,12 +52,19 @@ def main(argv):
         sys.stderr.write("pdeathsig-exec: bad usage\n")
         return 5
     cgroup = None
+    fds = None
     rest = 3
     if argv[3] == "--cgroup":
         if len(argv) < 7 or argv[5] != "--" or not os.path.isabs(argv[4]):
             sys.stderr.write("pdeathsig-exec: bad usage\n")
             return 5
         cgroup = argv[4]
+        rest = 5
+    elif argv[3] == "--fds":
+        if len(argv) < 7 or argv[5] != "--" or not argv[4].isdigit() or int(argv[4]) < 3:
+            sys.stderr.write("pdeathsig-exec: bad usage\n")
+            return 5
+        fds = int(argv[4])
         rest = 5
     elif argv[3] != "--":
         sys.stderr.write("pdeathsig-exec: bad usage\n")
@@ -82,6 +103,12 @@ def main(argv):
         except OSError as error:
             sys.stderr.write("pdeathsig-exec: cannot enter cgroup %s: %s\n" % (cgroup, error.strerror))
             return 6
+    if fds is not None:
+        try:
+            close_from(fds)
+        except OSError as error:
+            sys.stderr.write("pdeathsig-exec: cannot close files: %s\n" % error.strerror)
+            return 7
     try:
         os.execv(command[0], command)
     except OSError as error:

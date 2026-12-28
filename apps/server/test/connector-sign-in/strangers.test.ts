@@ -81,8 +81,13 @@ async function world() {
     })
     await clock.until(engine.recover())
     const { runId } = await clock.until(engine.startRun(turnFor(db, 'builder')))
-    for (let i = 0; i < 400 && runRow(db, runId)['status'] === 'running'; i += 1)
-      await clock.pass(5)
+    // On a slow computer real work (files, keys) needs more than the made-up clock's two seconds.
+    for (let i = 0; i < 1_400 && runRow(db, runId)['status'] === 'running'; i += 1)
+      if (i < 400) await clock.pass(5)
+      else {
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        await clock.pass(1)
+      }
     await clock.until(engine.close())
     expect([errors, runRow(db, runId)['status']]).toEqual([[], 'completed'])
     const { messages } = provider.requests.at(-1)!

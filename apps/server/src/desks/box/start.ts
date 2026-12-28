@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isInside } from '../../workspace/policy.ts'
-import { PDEATHSIG_SCRIPT } from '../../runtimes/coding/pdeathsig-exec.ts'
 import {
   confinedCommand,
   confinementProblem,
@@ -13,7 +12,12 @@ import type { FoundBwrap } from '../../runtimes/confine/find-bwrap.ts'
 import { closeBound, openBound } from '../../runtimes/confine/open-bound.ts'
 import type { LocalProcess, Processes } from '../../runtimes/score/sandbox/local-ending.ts'
 import { readStatus } from '../../runtimes/score/sandbox/local-run.ts'
-import { HELD, type HeldChild, type StartHeld } from '../../runtimes/score/sandbox/start-process.ts'
+import {
+  HELD,
+  heldHelper,
+  type HeldChild,
+  type StartHeld,
+} from '../../runtimes/score/sandbox/start-process.ts'
 import type { DeskPlace } from '../desk-folder.ts'
 import type { DeskStore } from '../desk-store.ts'
 import { DeskError, SHARED_DESK, type DeskId } from '../types.ts'
@@ -165,8 +169,7 @@ function hold(
     const problem = confinementProblem(confinement, deps.forbidden)
     if (problem !== null) throw new DeskError(problem)
     const { file, args, env } = deps.units.wrap(id, confinedCommand(bwrap, confinement, HELD))
-    const helper = ['-I', PDEATHSIG_SCRIPT, String(process.pid), String(HELD.gate), '--']
-    return deps.start(python, [...helper, file, ...args], { env, open })
+    return deps.start(python, [...heldHelper(open), file, ...args], { env, open })
   } finally {
     closeBound(open)
   }

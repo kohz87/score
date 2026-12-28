@@ -74,6 +74,8 @@ export function spawnCli(options: SpawnOptions): CliRun {
       PDEATHSIG_SCRIPT,
       String(process.pid),
       String(GATE_FD),
+      // Nothing above the gate is meant for it: Node also hands on files that Score itself was started with (CI-1).
+      ...['--fds', String(GATE_FD + 1)],
       '--',
       options.file,
       ...options.args,
