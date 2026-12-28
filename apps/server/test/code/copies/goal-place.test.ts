@@ -27,6 +27,7 @@ function placed() {
     store: all.store,
     git,
     spawn: makeCheckSpawner(policy),
+    refused: () => null,
   })
   return { ...all, place, own: at.at.own }
 }

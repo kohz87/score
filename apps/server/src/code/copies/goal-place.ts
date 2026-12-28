@@ -91,6 +91,8 @@ export function createGoalPlace(deps: {
   store: Pick<CopyStore, 'at' | 'remember' | 'neverIn' | 'free'>
   git: Pick<CopyGit, 'save'>
   spawn: CheckSpawner
+  /** Why a command that the person allowed can't run in this folder as it is now; null: it can. */
+  refused(command: string, folder: string): string | null
   home?: GoalHome
 }): GoalPlace {
   const { copies, store, git, spawn, home } = deps
@@ -204,7 +206,12 @@ export function createGoalPlace(deps: {
       lost: async (root) => copies.lost(idAt(root)),
       remove: async (root, lost) => copies.remove(idAt(root), { evenWork: lost ?? false }),
     },
-    run: (chat, at, command, signal, minutes) =>
-      runLine(spawn, folderOf(chat, at).root, command, signal, minutes),
+    run(chat, at, command, signal, minutes) {
+      const { root } = folderOf(chat, at)
+      // As the copy's own package.json is now: an agent may have changed the script since the person allowed the command.
+      const refused = deps.refused(command, root)
+      if (refused !== null) return Promise.resolve({ met: false, note: `Not run. ${refused}` })
+      return runLine(spawn, root, command, signal, minutes)
+    },
   }
 }

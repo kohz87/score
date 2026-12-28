@@ -48,6 +48,10 @@ export interface Ready {
   late: string[]
   /** The time that each run of a command was given. */
   minutes: (number | undefined)[]
+  /** Also on the project's list. */
+  listed?: string[]
+  /** What really runs a command. */
+  run?: GoalPlace['run']
   /** The person presses Stop while the packages are copied, once. */
   stops: boolean
   /** What the strip showed meanwhile; one for each try. */
@@ -162,7 +166,8 @@ export async function world(
       const commit = copy.trouble === null ? 'c' : null
       return Promise.resolve({ tree: `tree-${files}`, commit, files: [], filesLeft: 0, ...copy })
     },
-    run(_chat, _at, command, _signal, minutes) {
+    run(chat, at, command, signal, minutes) {
+      if (ready.run) return ready.run(chat, at, command, signal, minutes)
       ready.minutes.push(minutes)
       commands.push({ command, tree: `tree-${files}` })
       if (writes.has(command)) files += 1
@@ -170,7 +175,7 @@ export async function world(
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
-  const listed = new Set(['make test', 'make build'])
+  const listed = new Set(['make test', 'make build', ...(ready.listed ?? [])])
   const services: GoalServices = { commands: () => [...listed], prepare: () => [...ready.prepare] }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */

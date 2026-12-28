@@ -72,11 +72,11 @@ const listFor =
   (sqlite: DatabaseSync, agentId: string, jobId: string): string[] => {
     const folder = goalFolder(sqlite, agentId, jobId)
     if (folder === null) return []
-    // The rules of now: they may have become stricter since it was added.
+    // The rules of now: they may have become stricter since it was added. Its script is read in the copy, right before it runs.
     return rowsIn(sqlite, folder)
       .filter((row) => row.runs === runs)
       .map(({ command }) => command)
-      .filter((command) => (listRefusal(command) ?? scriptRefusal(command, folder)) === null)
+      .filter((command) => listRefusal(command) === null)
   }
 export const goalCommands = listFor('check')
 export const prepareCommands = listFor('start')

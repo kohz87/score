@@ -31,6 +31,7 @@ function placed() {
     store: all.store,
     git,
     spawn: makeCheckSpawner(policy),
+    refused: () => null,
   })
   return { ...all, base, place, own, up, top }
 }
