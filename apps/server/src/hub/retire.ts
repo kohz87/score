@@ -26,6 +26,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'task-actions',
   'rooms',
   'goals',
+  'work-screens',
   'task-holds',
   'agent-pause',
   'briefs',
