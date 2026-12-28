@@ -8,13 +8,16 @@ import { redact } from '../redact.ts'
 import { waited } from '../runtimes/score/sandbox/docker-client.ts'
 import { cleanUpLocal } from '../runtimes/score/sandbox/local-cleanup.ts'
 import { createEnder, type LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
-import type { DiskGuard } from '../runtimes/score/sandbox/disk-guard.ts'
+import type { Disk } from '../runtimes/score/sandbox/disk-guard.ts'
 import type { DeskUnits } from '../desks/box/desk-units.ts'
 import type { Clock } from '../runtimes/score/types.ts'
 import { siteOfApp } from './address.ts'
-import { appConfinement, planOf } from './box.ts'
+import { appConfinement, DATABASE_ENDED, databasePort, NOT_PREPARED, planOf, PREPARE_MS, type BoxDatabase } from './box.ts' // prettier-ignore
 import { answers, listenForApp } from './lines.ts'
-import { forgetAppPlace, forgetAppPlaces, makeAppPlace, type AppPlace } from './place.ts'
+import { FREE_TO_START_BYTES, TOO_FULL, watchDisk } from './disk-watch.ts'
+import { packageLayers } from './packages.ts'
+import { databasePlace, databasesKept, forgetAppPlace, forgetAppPlaces, forgetDatabase, makeAppPlace, type AppPlace } from './place.ts' // prettier-ignore
+import { POSTGRES_INSTALL, type Postgres } from './postgres.ts'
 import type { createAppRuns } from './store.ts'
 import { AppError, AppFailed, type AppStart, type RunningApp, type WorkApps } from './types.ts'
 
@@ -25,13 +28,20 @@ export const APP_START_MS = 120_000
 const ASK_EVERY_MS = 500
 export const APPS_MAX = 3
 const LAST_LINES = 6
+/** Of a command before the app: what it says is what the agent repairs. */
+const FAULT_LINES = 30
+/** To make an empty database and start it. */
+const DATABASE_MS = 90_000
 
 const CLOSED = 'Score is closing.'
 const LOOKING = 'Score is still looking at what an earlier start left. Try again in a moment.'
 const BUSY = `${APPS_MAX} apps already run for agents on this computer. Try again when one is done.`
 const STOPPED = 'The app was stopped before it was there.'
 const NOT_BEGUN = 'The place for the app couldn’t be made.'
-const FULL = 'It filled its own folder or this computer’s disk, so Score stopped it.'
+const NO_POSTGRES = `This app needs PostgreSQL, which isn’t on this computer. The person has to run: ${POSTGRES_INSTALL}`
+const DATA_USED = 'Another app of this goal still uses its database. Try again in a moment.'
+const OLD_BWRAP =
+  'The packages of the project can’t be shown to the app: bwrap on this computer is older than 0.11.'
 const LOUD = 'It wrote more than Score can read, so Score stopped it.'
 
 export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
@@ -42,28 +52,45 @@ export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
   /** The person's values for it, opened. */
   valuesOf(setting: AppStart['setting']): Record<string, string>
   unready(): string | null
-  guard: DiskGuard
+  postgres(): Postgres | null
+  disk: Disk
   clock: Clock
   onError(this: void, error: unknown): void
 }
 
 export function createWorkApps(deps: AppKeeperDeps): WorkApps {
-  const { clock, runs, guard } = deps
+  const { clock, runs } = deps
   const closing = new AbortController()
   const ender = createEnder(deps, (id) => runs.gone(id))
   const running = new Set<Promise<unknown> | RunningApp>()
   let listed = false
+  /** Which goal's database an app has, by the app's place: until nothing of the app is left. */
+  const using = new Map<string, string>()
+  const live = new Set<string>()
+  const stillUsed = (goalId: string): boolean => {
+    const left = new Set(runs.open().map(({ runId }) => runId))
+    return [...using].some(([id, goal]) => goal === goalId && (left.has(id) || live.has(id)))
+  }
 
   const unready = () =>
     closing.signal.aborted ? CLOSED : listed ? deps.unready() : (deps.unready() ?? LOOKING)
 
   async function begin(asked: AppStart, given: AbortSignal): Promise<RunningApp> {
-    const { setting, copy } = asked
+    const { setting, copy, goalId } = asked
     const signal = AbortSignal.any([given, closing.signal])
     const split = splitCommand(setting.command)
     if (!split.ok) throw new AppError(split.reason)
     const site = siteOfApp(setting.address)
     if (site === null) throw new AppError('The app’s address can’t be used. A person has to change it.') // prettier-ignore
+    const prepare = setting.prepare.map(({ command: text, onlyNew }) => {
+      const words = splitCommand(text)
+      if (!words.ok) throw new AppError(words.reason)
+      return { argv: words.argv, text, onlyNew }
+    })
+    const postgres = setting.database === null ? null : deps.postgres()
+    if (setting.database !== null && postgres === null) throw new AppError(NO_POSTGRES)
+    if ((await deps.disk.free(copy)) < FREE_TO_START_BYTES) throw new AppError(TOO_FULL)
+    if (postgres && stillUsed(goalId)) throw new AppError(DATA_USED)
     let place: AppPlace
     try {
       place = makeAppPlace(deps.desks())
@@ -72,12 +99,15 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       deps.onError(error)
       throw new AppError(NOT_BEGUN)
     }
+    // Before anything is waited for: a second start sees it.
+    live.add(place.id)
+    if (postgres) using.set(place.id, goalId)
     const lines = await listenForApp(place.socket).catch(async (error: unknown) => {
       deps.onError(error)
+      live.delete(place.id)
       await forgetAppPlace(place)
       throw new AppError(NOT_BEGUN)
     })
-    const values = deps.valuesOf(setting)
     const over = new AbortController()
     const said: { said: Said } = { said: NOTHING_SAID }
     let gone: string | null = null
@@ -92,42 +122,82 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
           await ender.end(box.target satisfies LocalProcess)
           box.release()
         }
+        live.delete(place.id)
         // What isn't known to be gone could still write there. The next start of Score deletes it.
-        if (!runs.open().some(({ runId }) => runId === place.id)) await forgetAppPlace(place)
+        if (runs.open().some(({ runId }) => runId === place.id)) return
+        using.delete(place.id)
+        await forgetAppPlace(place)
       })())
+    /** What Score says it stopped is stopped, whoever still holds the app. */
     const fail = (why: string) => {
       gone ??= why
       over.abort()
+      void end().catch(deps.onError)
     }
-    const plan = { copy, ...place, argv: split.argv, port: Number(new URL(site).port || 80) }
+    const port = Number(new URL(site).port || 80)
+    let values: Record<string, string>
+    /** What is taken out of its words. */
+    let hidden: Record<string, string>
+    /** Where it can write on the disk. */
+    const folders = [copy]
     try {
       signal.throwIfAborted()
+      values = hidden = deps.valuesOf(setting)
+      let database: BoxDatabase | null = null
+      if (postgres && setting.database !== null) {
+        const { folder, password } = databasePlace(deps.desks(), goalId)
+        folders.push(folder)
+        const variable = setting.database
+        const address = `postgresql://score:${password}@127.0.0.1:${databasePort(port)}/app`
+        values = { ...values, [variable]: address }
+        hidden = { password, ...values }
+        const boot = deps.processes.bootId() ?? place.id
+        database = { postgres, folder, boot, variable, fresh: asked.newData ?? false }
+      }
+      const layers = packageLayers(setting.folder, copy)
+      const plan = { copy, ...place, argv: split.argv, port, layers, prepare, database }
       box = startProgram(planOf(place.id, plan, values), deps, appConfinement(plan, deps.node))
     } catch (error) {
       await end()
       if (error instanceof ProgramError) throw new AppError(error.message)
       throw error
     }
-    hear(said, box, values, null, createPace(clock), () => fail(LOUD))
-    void box.ended.then((code) => fail(`The app ended${code === null ? '' : ` with ${code}`}.`))
-    // Its own folder, and the free space of the disk, which the copy is on too.
-    void guard.around(place.own, over.signal, async (until) => {
-      await aborted(until)
-      if (!over.signal.aborted) fail(FULL)
-      return { kind: 'stopped', out: Buffer.alloc(0), err: Buffer.alloc(0), cut: true }
+    hear(said, box, hidden, null, createPace(clock), () => fail(LOUD))
+    void box.ended.then((code) =>
+      fail(
+        code === NOT_PREPARED
+          ? 'What runs before it didn’t work.'
+          : code === DATABASE_ENDED
+            ? 'Its database ended.'
+            : `The app ended${code === null ? '' : ` with ${code}`}.`,
+      ),
+    )
+    watchDisk({
+      ...{ disk: deps.disk, clock, signal: over.signal, stop: fail, onError: deps.onError },
+      folders,
     })
     const way = { site, connect: () => (gone === null ? lines.take() : Promise.resolve(null)) }
     const { host } = new URL(site)
     const until = AbortSignal.any([signal, over.signal])
-    const from = clock.now()
-    while (!until.aborted && clock.now() - from < APP_START_MS) {
-      if (await answers(() => lines.take(), host, until)) return { way, gone: () => gone, end }
+    // The first line comes when the app itself is started; before it the box has its own limits.
+    let last =
+      clock.now() + APP_START_MS + prepare.length * PREPARE_MS + (postgres ? DATABASE_MS : 0)
+    let called = false
+    const take = async () => {
+      const line = await lines.take()
+      if (line && !called) last = clock.now() + APP_START_MS
+      called ||= line !== null
+      return line
+    }
+    while (!until.aborted && clock.now() < last) {
+      if (await answers(take, host, until)) return { way, gone: () => gone, end }
       await waited(clock, ASK_EVERY_MS, until)
     }
     const why = gone ?? `Nothing answered at ${site} after ${APP_START_MS / 1000} seconds.`
-    const words = lastWords(said.said)
+    const words = lastWords(said.said, called ? LAST_LINES : FAULT_LINES)
     await end()
     if (signal.aborted) throw new AppError(STOPPED)
+    if (words.includes('Unknown option --overlay-src')) throw new AppError(OLD_BWRAP)
     throw new AppFailed([`The app didn’t start. ${why}`, words].filter(Boolean).join('\n'))
   }
 
@@ -150,6 +220,15 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
       } finally {
         running.delete(start)
       }
+    },
+    needsPostgres: () => (deps.postgres() === null ? POSTGRES_INSTALL : null),
+    async tidy(keeps) {
+      // Until the clean-up is done, something of an earlier server could still use one.
+      if (!listed) return
+      const desks = deps.desks()
+      for (const goalId of databasesKept(desks))
+        if (!keeps(goalId) && !stillUsed(goalId))
+          await forgetDatabase(desks, goalId).catch(deps.onError)
     },
     async cleanUp() {
       const left = await cleanUpLocal({
@@ -184,19 +263,16 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
   }
 }
 
-const aborted = (signal: AbortSignal): Promise<void> =>
-  new Promise((resolve) => {
-    if (signal.aborted) resolve()
-    else signal.addEventListener('abort', () => resolve(), { once: true })
-  })
-
 /** The end of what it wrote, without the person's values and without keys. */
-function lastWords({ text, values }: Said): string {
+function lastWords({ text, values }: Said, many: number): string {
   const lines = redact(withoutMcpSecrets(text, values))
     // eslint-disable-next-line no-control-regex -- colours of a terminal
     .replace(/\x1b\[[0-9;]*[A-Za-z]/g, '')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean)
-  return lines.slice(-LAST_LINES).join('\n').slice(-1500)
+  return lines
+    .slice(-many)
+    .join('\n')
+    .slice(-250 * many)
 }

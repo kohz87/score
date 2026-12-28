@@ -6,6 +6,7 @@ export function fakeWorkApps(): WorkApps {
   const nothing = () => Promise.resolve()
   return {
     unready: () => null,
+    needsPostgres: () => null,
     start({ setting }) {
       const site = siteOfApp(setting.address)
       if (site === null) return Promise.reject(new AppError('The app’s address can’t be used.'))
@@ -17,6 +18,6 @@ export function fakeWorkApps(): WorkApps {
         end: nothing,
       })
     },
-    ...{ cleanUp: nothing, close: nothing },
+    ...{ tidy: nothing, cleanUp: nothing, close: nothing },
   }
 }

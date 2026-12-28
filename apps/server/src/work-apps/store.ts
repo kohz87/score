@@ -8,17 +8,23 @@ import type { AppSetting } from './types.ts'
 
 // `work_apps` and `work_app_runs`: the only SQL on them (decision 250).
 
-const SettingSchema = z.object({
-  ...{ folder: z.string(), command: z.string(), address: z.string() },
-  vals: z
+const listOf = <T extends z.ZodType>(one: T) =>
+  z
     .string()
     .transform((text): unknown => JSON.parse(text))
-    .pipe(z.array(z.object({ name: z.string(), sealed: z.string() }))),
+    .pipe(z.array(one))
+const SettingSchema = z.object({
+  ...{ folder: z.string(), command: z.string(), address: z.string() },
+  database: z.string().nullable(),
+  vals: listOf(z.object({ name: z.string(), sealed: z.string() })),
+  prepare: listOf(z.object({ command: z.string(), onlyNew: z.boolean() })),
 })
 /** By the project's real folder. */
 export function appOfFolder(sqlite: DatabaseSync, folder: string): AppSetting | null {
   const row = sqlite
-    .prepare('SELECT folder, command, address, vals FROM work_apps WHERE folder = ?')
+    .prepare(
+      'SELECT folder, command, address, vals, database, prepare FROM work_apps WHERE folder = ?',
+    )
     .get(folder)
   if (row === undefined) return null
   const { vals: values, ...rest } = SettingSchema.parse(row)
@@ -27,11 +33,16 @@ export function appOfFolder(sqlite: DatabaseSync, folder: string): AppSetting | 
 export function putApp(sqlite: DatabaseSync, app: AppSetting, now: string): void {
   sqlite
     .prepare(
-      `INSERT INTO work_apps (folder, command, address, vals, changed_at) VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO work_apps (folder, command, address, vals, database, prepare, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT (folder) DO UPDATE SET command = excluded.command, address = excluded.address,
-         vals = excluded.vals, changed_at = excluded.changed_at`,
+         vals = excluded.vals, database = excluded.database, prepare = excluded.prepare,
+         changed_at = excluded.changed_at`,
     )
-    .run(app.folder, app.command, app.address, JSON.stringify(app.values), now)
+    .run(
+      ...[app.folder, app.command, app.address, JSON.stringify(app.values)],
+      ...[app.database, JSON.stringify(app.prepare), now],
+    )
 }
 export const dropApp = (sqlite: DatabaseSync, folder: string): void =>
   void sqlite.prepare('DELETE FROM work_apps WHERE folder = ?').run(folder)

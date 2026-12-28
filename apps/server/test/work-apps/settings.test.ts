@@ -5,7 +5,7 @@ import { expect, test } from 'vitest'
 import { homeSealer } from '../../src/auth/sealing.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { siteOfApp } from '../../src/work-apps/address.ts'
-import { appCommandProblem } from '../../src/work-apps/settings.ts'
+import { appCommandProblem, prepareProblem } from '../../src/work-apps/settings.ts'
 import { appOfFolder, appSeals } from '../../src/work-apps/store.ts'
 import { addAgent, app, coding, db, dir, home, request, setupCodingRuntime } from '../runtimes/coding-runtime-helpers.ts' // prettier-ignore
 
@@ -20,7 +20,13 @@ async function setUp() {
   const seals = appSeals(() => homeSealer(home))
   const stopped: string[] = []
   coding.screens = {
-    ...{ begin: () => null, appRuns: () => false, unready: () => null, seals },
+    ...{
+      begin: () => null,
+      appRuns: () => false,
+      unready: () => null,
+      needsPostgres: () => null,
+      seals,
+    },
     stop: (id) => (stopped.push(id), Promise.resolve()),
   }
   await addAgent()
@@ -34,13 +40,13 @@ async function setUp() {
 
 test('set with the password; its values are sealed, never sent back, and kept when left out', async () => {
   const { body, folder, seals } = await setUp()
-  expect((await request('GET', AT)).json()).toEqual({ unready: null, folders: [{ folder, app: null }] }) // prettier-ignore
+  expect((await request('GET', AT)).json()).toEqual({ unready: null, needsPostgres: null, folders: [{ folder, app: null }] }) // prettier-ignore
   const wrong = await request('PUT', AT, { ...body, password: 'another' })
   expect(wrong.statusCode).toBe(403)
   expect(appOfFolder(db.sqlite, folder)).toBeNull()
   const set = await request('PUT', AT, body)
   expect(set.statusCode, set.body).toBe(200)
-  const known = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATABASE_FILE'] } // prettier-ignore
+  const known = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATABASE_FILE'], database: null, prepare: [] } // prettier-ignore
   expect(set.json().folders).toEqual([{ folder, app: known }])
   const again = { ...body, command: 'npm start', values: [{ name: 'DATABASE_FILE' }] }
   expect((await request('PUT', AT, again)).body).not.toContain('made-up value')
@@ -62,6 +68,14 @@ test('only a paired person on a computer; only a folder the agent works in', asy
   const cookie = await pairedCookie()
   const onPhone = await send({ cookie, 'user-agent': phone })
   expect([onPhone.statusCode, onPhone.json().error.message]).toEqual([403, 'You can change this on a computer.']) // prettier-ignore
+  const change = (payload: object) =>
+    app.inject({ method: 'PATCH', url: '/api/coding-agents/coder', headers: { 'x-score-client': 'web', cookie, 'user-agent': phone }, payload }) // prettier-ignore
+  const on = await change({ browser: true })
+  expect([on.statusCode, on.json().error.message]).toEqual([
+    403,
+    'You can change this on a computer.',
+  ])
+  expect((await change({ name: 'Other' })).statusCode).toBe(200)
   const other = join(dir, 'other')
   mkdirSync(other)
   symlinkSync(other, join(dir, 'ws', 'link'))
@@ -74,6 +88,30 @@ test('only a paired person on a computer; only a folder the agent works in', asy
   ])
     // prettier-ignore
     expect((await request('PUT', AT, { ...body, values })).statusCode).toBe(422)
+})
+
+test('a database and what runs before the app are kept as they were said', async () => {
+  const { body, folder } = await setUp()
+  const run = (command: string, onlyNew = false) => ({ command, onlyNew })
+  const prepare = [run('npx prisma migrate deploy'), run('npm run seed', true)]
+  const set = await request('PUT', AT, { ...body, database: 'DATABASE_URL', prepare })
+  expect(set.statusCode, set.body).toBe(200)
+  expect(set.json().folders[0].app).toMatchObject({ database: 'DATABASE_URL', prepare })
+  // Without a database nothing is ever new, so such a command would never run.
+  await request('PUT', AT, { ...body, prepare })
+  expect(appOfFolder(db.sqlite, folder)).toMatchObject({
+    ...{ database: null, prepare: [prepare[0], run('npm run seed')] },
+  })
+  for (const wrong of [
+    { database: 'PORT' },
+    { database: 'LD_PRELOAD' },
+    { database: 'DATABASE_FILE' },
+    { prepare: [run('sh -c x')] },
+    { prepare: Array.from({ length: 11 }, () => run('npm run seed')) },
+  ]) {
+    const no = await request('PUT', AT, { ...body, ...wrong })
+    expect([no.statusCode >= 400, no.statusCode < 500]).toEqual([true, true])
+  }
 })
 
 test('the switch is a person’s, not on a phone; off ends the screen at once', async () => {
@@ -127,4 +165,13 @@ test.each(['npm run dev', 'node server.mjs --port=3000', './start', 'pnpm --filt
 test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"'])(
   '“%s” may not',
   (command) => expect(appCommandProblem(command)).toMatch(/\.$/),
+) // prettier-ignore
+
+test.each(['npx prisma generate', 'npx prisma migrate deploy', 'npx prisma db push', 'npx prisma migrate reset --force', 'npm run build'])(
+  '“%s” may run before the app',
+  (command) => expect(prepareProblem(command)).toBeNull(),
+) // prettier-ignore
+test.each(['git push', 'git reset --hard', 'npm publish', 'rm -rf data', 'sh x', 'npm run a && npm run b'])(
+  '“%s” may not run before it',
+  (command) => expect(prepareProblem(command)).toContain(command),
 ) // prettier-ignore

@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { AgentMoreMenu } from './agent-page/AgentMoreMenu.tsx'
 import { agentDisplayName, canTalkTo } from './bold-agents.ts'
 import { boldAgentScreenLink } from './bold-links.ts'
+import { screenKind } from './screens/screen-state.ts'
 
 export type ScreenAction = { label: string; run: () => void; disabled?: boolean }
 
@@ -31,7 +32,9 @@ export function BoldScreenHeader({
       <Link className="btn ghost bold-screen-back" to="/b/screens" aria-label="Back to Screens">
         ← Screens
       </Link>
-      <h1 id="bold-screen-title">{name}’s desktop</h1>
+      <h1 id="bold-screen-title">
+        {name}’s {screenKind(agent)}
+      </h1>
       {chip}
       <div className="bold-screen-actions">
         {control}
@@ -76,7 +79,7 @@ export function BoldScreenHeader({
                   to={boldAgentScreenLink(item.agent.id)}
                   onClick={close}
                 >
-                  {agentDisplayName(item.agent)}’s desktop
+                  {agentDisplayName(item.agent)}’s {screenKind(item.agent)}
                 </Link>
               ))}
             </>

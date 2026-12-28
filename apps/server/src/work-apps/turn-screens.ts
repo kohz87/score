@@ -45,6 +45,15 @@ function goalOfTurn(sqlite: DatabaseSync, turnId: string, agentId: string): stri
   const { orders } = newestOrders(sqlite, step.goal_id)
   return orders.screens[agentId] === 'browser' ? step.goal_id : null
 }
+/** Whether a goal may still start an app with its database: it isn't over, and its copy is there. */
+export function keepsDatabase(sqlite: DatabaseSync, goalId: string): boolean {
+  const row = sqlite
+    .prepare(
+      'SELECT g.state FROM goals g JOIN work_copies c ON c.root = g.work_copy WHERE g.id = ?',
+    )
+    .get(goalId)
+  return row !== undefined && row['state'] !== 'ended'
+}
 /** The real folder of the project that a goal works on. */
 function projectOf(sqlite: DatabaseSync, goalId: string): string | null {
   const work = workOfGoal(sqlite, goalId)
@@ -104,8 +113,8 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
       await ofGoal(goalId, () => undefined)
     }
     return {
-      async start(fresh, signal) {
-        if (app && !fresh && app.gone() === null) return app.way
+      async start({ fresh, newData }, signal) {
+        if (app && !fresh && !newData && app.gone() === null) return app.way
         await end()
         const { setting, copy } = db.read((sqlite) => {
           const folder = projectOf(sqlite, goalId)
@@ -114,7 +123,7 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
         })
         if (!setting) throw new AppError(UNKNOWN)
         try {
-          app = await apps.start({ setting, copy }, signal)
+          app = await apps.start({ setting, copy, goalId, newData }, signal)
         } catch (error) {
           if (error instanceof AppFailed)
             await ofGoal(goalId, (sqlite) => noteAppFailure(sqlite, goalId, error.message))
@@ -169,11 +178,11 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
               addFinding(sqlite, goalRow(sqlite, goalId), finding, seen(id, now)),
             )
           },
-          async again(number, fixed, png) {
+          async again(look, png) {
             const id = keep(png)
             if (id === null) return NO_PICTURE
             return ofGoal(goalId, (sqlite, now) =>
-              seenAgain(sqlite, goalRow(sqlite, goalId), { number, fixed }, seen(id, now)),
+              seenAgain(sqlite, goalRow(sqlite, goalId), look, seen(id, now)),
             )
           },
         },
@@ -181,7 +190,7 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
       const turn: ScreenTurn = {
         ...mine,
         end: () =>
-          mine.end().then(() => {
+          mine.end().finally(() => {
             if (held.get(agentId) === turn) held.delete(agentId)
           }),
       }
@@ -192,6 +201,7 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
     },
     appRuns: (goalId) => running.has(goalId),
     unready: () => apps.unready(),
+    needsPostgres: () => apps.needsPostgres(),
     seals: deps.seals,
   }
 }

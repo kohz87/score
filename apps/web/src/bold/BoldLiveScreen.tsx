@@ -3,7 +3,8 @@ import { botScreenFrameUrl } from '../routes/watch/watch-queries.ts'
 import { liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import { ControlBar } from './take-over/ControlBar.tsx'
 import { ScreenInput } from './take-over/ScreenInput.tsx'
-import { TakeOverConfirm } from './take-over/TakeOverConfirm.tsx'
+import type { ScreenKind } from './screens/screen-state.ts'
+import { takeOverWords, TakeOverConfirm } from './take-over/TakeOverConfirm.tsx'
 import './take-over/bold-take-over.css'
 
 // The live desktop's three places on the opened screen (prototype `V.screens`): the chip and the button in the head, the
@@ -58,6 +59,7 @@ export function LivePicture({
   live,
   agentId,
   agentName,
+  kind = 'desktop',
   own = false,
   boxRef,
   releaseRef,
@@ -65,6 +67,7 @@ export function LivePicture({
   live: LiveScreen
   agentId: string
   agentName: string
+  kind?: ScreenKind
   /** A screen of Score's own: a person at it came through Score, not through Hermes. */
   own?: boolean
   boxRef: RefObject<HTMLDivElement | null>
@@ -91,7 +94,7 @@ export function LivePicture({
         boxRef={boxRef}
         src={src}
         alt={`${agentName}’s screen, live`}
-        label={`${agentName}’s desktop: you have control`}
+        label={`${agentName}’s ${kind}: you have control`}
         width={width}
         height={height}
         push={live.session.push}
@@ -116,12 +119,14 @@ export function LiveSide({
   live,
   agentId,
   agentName,
+  kind = 'desktop',
   screenName,
   boxRef,
 }: {
   live: LiveScreen
   agentId: string
   agentName: string
+  kind?: ScreenKind
   /** Where typed text goes, when it isn't one agent's own desktop but every agent's. */
   screenName?: string | undefined
   boxRef: RefObject<HTMLDivElement | null>
@@ -142,6 +147,7 @@ export function LiveSide({
       <TakeOverConfirm
         agentId={agentId}
         agentName={agentName}
+        words={takeOverWords(agentName, kind)}
         onCancel={() => live.ask(false)}
         onTaken={live.taken}
       />

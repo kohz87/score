@@ -3,7 +3,9 @@ import { afterEach, expect, test } from 'vitest'
 import { appStuck, appWorks, noteAppFailure } from '../../src/domain/goals/work/app-failures.ts'
 import { findingsOf } from '../../src/domain/goals/work/findings.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
+import { insertRow } from '../db-helpers.ts'
 import { ask, said, seen } from '../goals/work-helpers.ts'
+import { keepsDatabase } from '../../src/work-apps/turn-screens.ts'
 import { refOf, screens, use } from './world.ts'
 
 // The screen of a coding agent in a goal (decisions 249 to 251), on fake mode's desk and app.
@@ -49,6 +51,27 @@ test('it opens the app, sees it small, notes what is wrong with a picture, and n
   ])
 })
 
+test('a new database means a new start of the app; it is kept while the goal has its copy and isn’t over', async () => {
+  s = await screens()
+  const turn = s.begin()!
+  await use(turn, 'open', { path: '/' })
+  await use(turn, 'open', { path: '/' })
+  await use(turn, 'open', { path: '/', new_data: true })
+  expect(s.running).toMatchObject({ now: 1, most: 1, newData: [false, true] })
+  await turn.end()
+  const kept = () => keepsDatabase(s.sqlite, s.w.id)
+  const over = (sql: string) => s.sqlite.prepare(`UPDATE goals SET ${sql} WHERE id = ?`).run(s.w.id)
+  const id = '00000000-0000-4000-8000-000000000001'
+  over(`work_copy = '/srv/copies/${id}'`)
+  // Its copy is gone.
+  expect(kept()).toBe(false)
+  insertRow(s.sqlite, 'work_copies', { id, root: `/srv/copies/${id}`, source: '/srv/shop', source_ref: 'agent:atlas', state: 'ready', ...{ job_id: 'job', agent_id: 'atlas', chosen: '/srv/shop', main: 'main', made_at: 'now',
+    ...{ branch: 'work', base: 'a'.repeat(40) }, used_at: 'now', } }) // prettier-ignore
+  expect(kept()).toBe(true)
+  over("state = 'ended', ended_at = updated_at, outcome = 'met'")
+  expect(kept()).toBe(false)
+})
+
 test('a turn takes 60 pictures and no more; looking without one goes on', async () => {
   s = await screens()
   const turn = s.begin()!
@@ -75,6 +98,12 @@ test('“fixed” takes a second look with a picture, and the pictures go with t
   expect((await use(turn, 'seen_again', { finding: 2, fixed: true })).failed).toBe(true)
   await turn.end()
   const one = () => findingsOf(s.sqlite, goalRow(s.sqlite, s.w.id))[0]!
+  const right = { finding: 1, fixed: true }
+  // The files are still those it was found in.
+  const same = s.begin()!
+  await use(same, 'open', { path: '/' })
+  expect((await use(same, 'seen_again', right)).text).toContain('only after a change that is saved')
+  await same.end()
   // Whoever changes files says nothing about what was seen.
   await s.w.end({ reply: said('Repaired it.'), changes: true })
   expect(one().state).toBe('changed')
@@ -82,8 +111,20 @@ test('“fixed” takes a second look with a picture, and the pictures go with t
   await use(again, 'open', { path: '/' })
   await use(again, 'seen_again', { finding: 1, fixed: false })
   expect(one().state).toBe('open')
-  await use(again, 'seen_again', { finding: 1, fixed: true })
+  // Another page or another width shows nothing about it.
+  await use(again, 'open', { path: '/orders/new' })
+  expect((await use(again, 'seen_again', right)).text).toContain('was seen at /, 1440 px wide')
+  await use(again, 'open', { path: '/' })
+  await use(again, 'size', { width: 390, height: 844 })
+  expect((await use(again, 'seen_again', right)).failed).toBe(true)
+  expect(one().state).toBe('open')
+  await use(again, 'size', { width: 1440, height: 900 })
+  await use(again, 'seen_again', right)
   expect(one()).toMatchObject({ state: 'fixed', seen: { by: expect.any(String) as string } })
+  // Not even by a write past Score's own words.
+  expect(() => s.sqlite.exec('UPDATE goal_findings SET seen_commit = found_commit')).toThrow(
+    'CHECK',
+  )
   await again.end()
   // Frames hold some of them too: they go with their own time.
   s.sqlite.exec('DELETE FROM watch_frames')
@@ -110,6 +151,33 @@ test('what is still wrong is told to who repairs it, and who may look hears how'
   expect(s.w.now()!.input).toContain('> 1. (medium) Too pale. At /')
   expect(s.w.now()!.input).not.toContain('score_screen')
   expect(seen(s.w).work).toMatchObject({ app: 'stopped', findings: [{ n: 1 }] })
+})
+
+test('a step that says the same words as Score hides nothing that was found', async () => {
+  s = await screens()
+  s.wants(['birch'])
+  await s.w.end({ reply: ask('birch', 'Look. About the app of this goal: what is wrong?') })
+  const turn = s.begin('birch')!
+  await use(turn, 'open', { path: '/' })
+  await use(turn, 'report', { title: 'Too pale.', severity: 'medium', steps: 'Open it.', should_be: 'Dark.' }) // prettier-ignore
+  await turn.end()
+  expect(s.w.now()!.input).toContain('the tools of “score_screen”')
+  await s.w.end({ reply: said('About the app of this goal: nothing.') })
+  expect(s.w.now()!.input).toContain('> 1. (medium) Too pale. At /')
+})
+
+test('when the desk can’t end, the app does, and the next turn gets the screen', async () => {
+  s = await screens()
+  const real = s.desks.apps.end
+  s.desks.apps.end = () => Promise.reject(new Error('made-up fault of a desk'))
+  const turn = s.begin()!
+  await use(turn, 'open', { path: '/' })
+  await expect(turn.end()).rejects.toThrow('made-up fault')
+  expect([s.running.now, s.made.appRuns(s.w.id)]).toEqual([0, false])
+  s.desks.apps.end = real
+  const next = s.begin()!
+  expect((await use(next, 'open', { path: '/' })).failed).toBeUndefined()
+  await next.end()
 })
 
 test('no turn has a screen without its switch, its place on the card and its own step', async () => {

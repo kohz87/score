@@ -15,6 +15,10 @@ export interface AppSetting {
   address: string
   /** Made-up or test values that the person typed for it. The app has them, so the agents that write it can read them. */
   values: { name: string; sealed: string }[]
+  /** The variable that gets the address of a PostgreSQL beside it (decision 252); null: it has none. */
+  database: string | null
+  /** Run one after the other before each start; `onlyNew`: only while the database is new. */
+  prepare: { command: string; onlyNew: boolean }[]
 }
 
 export interface RunningApp {
@@ -29,6 +33,10 @@ export interface AppStart {
   setting: AppSetting
   /** The goal's copy: its code, and the one folder besides its own where it can write. */
   copy: string
+  /** Whose database it is. */
+  goalId: string
+  /** With a new, empty database. */
+  newData?: boolean
 }
 
 export interface WorkApps {
@@ -36,6 +44,10 @@ export interface WorkApps {
   unready(): string | null
   /** Resolves when it answers. Throws `AppError`; then nothing of it runs. */
   start(asked: AppStart, signal: AbortSignal): Promise<RunningApp>
+  /** What a person has to run before an app can have a database, or null. */
+  needsPostgres(): string | null
+  /** Deletes the databases of the goals that aren't kept. */
+  tidy(keeps: (goalId: string) => boolean): Promise<void>
   /** Ends what an earlier server left. */
   cleanUp(): Promise<void>
   close(): Promise<void>

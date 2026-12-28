@@ -37,6 +37,7 @@ export function registerWorkAppRoutes(
     const folders = db.read((sqlite) => appsOf(sqlite, agentId))
     return WorkAppsSchema.parse({
       unready: coding.screens ? coding.screens.unready() : NOT_HERE,
+      needsPostgres: coding.screens?.needsPostgres() ?? null,
       folders,
     })
   }

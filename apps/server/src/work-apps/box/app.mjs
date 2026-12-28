@@ -1,13 +1,17 @@
 // The first program inside the box of an app that agents work on (decision 250), run by Node with one argument: the plan that
-// `box.ts` wrote. It reads the person's values from its input, starts the app, and keeps lines open to Score's socket: at the
-// first word on one it joins it to the app's own port. So the app is reached without an address on any network, and nothing in
+// `box.ts` wrote. It reads the person's values from its input, starts the database (`database.mjs`), runs what comes before the app
+// one after the other, starts the app, and keeps lines open to Score's socket: at the first word on one it joins it to the app's port. So the app is reached without an address on any network, and nothing in
 // the box can choose where a line of Score's leads. It is no wall: the walls are bwrap's.
 import { spawn } from 'node:child_process'
-import { readSync, writeSync } from 'node:fs'
+import { mkdirSync, readSync, writeSync } from 'node:fs'
 import { connect } from 'node:net'
+import { startDatabase } from './database.mjs'
 
 const NO_PLAN = 120
 const NO_START = 122
+/** As in `box.ts`. */
+const NOT_PREPARED = 123
+const DATABASE_ENDED = 124
 /** Lines that wait for a word. Score takes no more. */
 const SPARE = 16
 const AGAIN_MS = 200
@@ -31,6 +35,8 @@ function readExactly(size) {
 
 const plan = JSON.parse(process.argv[2])
 const values = JSON.parse(readExactly(Number(readExactly(8))))
+
+mkdirSync(plan.env.HOME, { recursive: true })
 
 function join(one, other) {
   for (const [from, to] of [
@@ -78,15 +84,46 @@ function open() {
 function fill() {
   while (spare < SPARE) open()
 }
-fill()
 
-const child = spawn(plan.file, plan.args, {
-  cwd: plan.cwd,
-  env: { ...values, ...plan.env },
-  stdio: ['ignore', 'inherit', 'inherit'],
-})
-child.on('error', (error) => {
-  writeSync(2, `Score couldn’t start it: ${error.code ?? 'unknown'}\n`)
-  process.exit(NO_START)
-})
+function fault(words, code) {
+  writeSync(2, `${words}\n`)
+  process.exit(code)
+}
+const begin = ({ file, args }) =>
+  spawn(file, args, {
+    cwd: plan.cwd,
+    env: { ...values, ...plan.env },
+    stdio: ['ignore', 'inherit', 'inherit'],
+  })
+const begun = Date.now()
+/** One command before the app, to its end. */
+const prepare = (one) =>
+  new Promise((resolve) => {
+    const child = begin(one)
+    const late = setTimeout(
+      () => fault(`“${one.text}” took more than ${plan.prepareMs / 60_000} minutes.`, NOT_PREPARED),
+      plan.prepareMs,
+    )
+    child.on('error', (error) => fault(`“${one.text}” couldn’t start: ${error.code}`, NOT_PREPARED))
+    child.on('exit', (code) => {
+      clearTimeout(late)
+      if (code !== 0) fault(`“${one.text}” ended with ${code ?? 'a signal'}.`, NOT_PREPARED)
+      resolve()
+    })
+  })
+
+const database =
+  plan.database &&
+  (await startDatabase(plan.database, values[plan.database.variable]).catch((error) =>
+    fault(error.message, NOT_PREPARED),
+  ))
+database?.child.on('exit', () => fault('PostgreSQL has ended.', DATABASE_ENDED))
+if (database) writeSync(1, `PostgreSQL is up after ${Date.now() - begun} ms\n`)
+for (const one of plan.prepare) if (!one.onlyNew || database?.isNew) await prepare(one)
+database?.filled()
+
+// Only now: with the first line Score knows that the app itself is starting.
+fill()
+const child = begin(plan)
+child.on('error', (error) => fault(`Score couldn’t start it: ${error.code ?? 'unknown'}`, NO_START))
 child.on('exit', (code) => process.exit(code ?? 1))

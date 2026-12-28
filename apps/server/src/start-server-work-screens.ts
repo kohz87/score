@@ -12,7 +12,7 @@ import type { CodingRuntime } from './runtimes/coding/service.ts'
 import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
-import { createDiskGuard } from './runtimes/score/sandbox/disk-guard.ts'
+import { realDisk, type Disk } from './runtimes/score/sandbox/disk-guard.ts'
 import { realProcesses } from './runtimes/score/sandbox/local-ending.ts'
 import { startHeld } from './runtimes/score/sandbox/start-process.ts'
 import { toolText } from './runtimes/score/tools/tool-text.ts'
@@ -22,7 +22,8 @@ import { realClock } from './start-server-score.ts'
 import { fakeWorkApps } from './work-apps/fake-apps.ts'
 import { createWorkApps } from './work-apps/keeper.ts'
 import { appSeals, createAppRuns, type AppSeals } from './work-apps/store.ts'
-import { createWorkScreens } from './work-apps/turn-screens.ts'
+import { findPostgres, type Postgres } from './work-apps/postgres.ts'
+import { createWorkScreens, keepsDatabase } from './work-apps/turn-screens.ts'
 import { AppError, type WorkApps } from './work-apps/types.ts'
 import { noteDeskBase, workspaceBase } from './workspace/base.ts'
 import { forbiddenForms } from './workspace/policy.ts'
@@ -44,8 +45,6 @@ export interface WorkScreenDeps {
   onError(this: void, error: unknown): void
 }
 
-/** What an app may keep beside its copy. */
-const OWN_MAX_BYTES = 2 * 1024 ** 3
 const AGAIN_MS = 30_000
 const NOBODYS = 'Score doesn’t know yet which installation this is, so no app starts.'
 const NOT_HERE = 'Score can’t run apps for its agents here.'
@@ -66,22 +65,41 @@ export async function buildWorkScreens(deps: WorkScreenDeps): Promise<Pick<WorkA
         ? noApps(deps.madeUp ? NOT_HERE : NOBODYS)
         : liveApps({ ...deps, clock, installationId, seals })
   await apps.cleanUp().catch(onError)
+  // A goal that is over needs its database no more, and one whose copy is gone can't use it.
+  const tidy = () => apps.tidy((goalId) => db.read((sqlite) => keepsDatabase(sqlite, goalId)))
+  const quiet = ingest.onCommitted((events) =>
+    events.some(({ type }) => type === 'goal.changed') ? tidy().catch(onError) : undefined,
+  )
   coding.screens = createWorkScreens({
     ...{ db, ingest, media, desks: desks.apps, apps, seals, clock },
     toolText: (bytes) => toolText(bytes, redactKeys),
   })
-  return apps
+  await tidy().catch(onError)
+  return {
+    close() {
+      quiet()
+      return apps.close()
+    },
+  }
 }
 
 const nothing = () => Promise.resolve()
 const noApps = (reason: string): WorkApps => ({
   unready: () => reason,
+  needsPostgres: () => null,
   start: () => Promise.reject(new AppError(reason)),
-  ...{ cleanUp: nothing, close: nothing },
+  ...{ tidy: nothing, cleanUp: nothing, close: nothing },
 })
 
 export function liveApps(
-  deps: WorkScreenDeps & { clock: Clock; installationId: string; seals: AppSeals },
+  deps: WorkScreenDeps & {
+    clock: Clock
+    installationId: string
+    seals: AppSeals
+    /** Only tests have PostgreSQL elsewhere than the system. */
+    postgres?: (() => Postgres | null) | undefined
+    disk?: Disk
+  },
 ): WorkApps {
   const { config, db, clock, seals, onError } = deps
   const { now } = clock
@@ -106,7 +124,8 @@ export function liveApps(
     ...{ start: startHeld, bwrap: () => findBwrap(), python: () => pdeathsigSupport().python },
     node: localPrograms().node,
     runs: createAppRuns(db, now, realProcesses.bootId),
-    guard: createDiskGuard({ clock, onError, maxBytes: OWN_MAX_BYTES }),
+    disk: deps.disk ?? realDisk,
+    postgres: deps.postgres ?? (() => findPostgres()),
     valuesOf: (setting) => seals.open(setting),
     desks() {
       const { base } = workspaceBase(config, db)

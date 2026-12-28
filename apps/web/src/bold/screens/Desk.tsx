@@ -2,6 +2,7 @@ import type { WatchFrame } from '@score/contract'
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { hostOf, parseDiff, surfaceLabels, type Surface } from '../../routes/watch/watch-model.ts'
 import { lastLines, type DeskStep } from './desk-lines.ts'
+import { noteTall } from './picture-shape.ts'
 import './desk.css'
 
 type Terminal = NonNullable<WatchFrame['terminal']>
@@ -127,6 +128,7 @@ function BrowserWindow({ browser }: { browser: Browser }) {
           className="bold-desk-shot"
           src={browser.imageUrl}
           alt={`Screenshot of ${browser.title ?? browser.url}`}
+          onLoad={noteTall}
         />
       ) : (
         <div className="bold-desk-page">
@@ -222,7 +224,13 @@ export function SmallDesk({ step }: { step: DeskStep }) {
       {front.browser && (
         <Window light title={hostOf(front.browser.url)}>
           {front.browser.imageUrl ? (
-            <img className="bold-desk-shot" src={front.browser.imageUrl} alt="" draggable={false} />
+            <img
+              className="bold-desk-shot"
+              src={front.browser.imageUrl}
+              alt=""
+              draggable={false}
+              onLoad={noteTall}
+            />
           ) : (
             <span className="bold-desk-page">
               <b>{front.browser.title || hostOf(front.browser.url)}</b>

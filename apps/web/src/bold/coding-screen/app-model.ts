@@ -16,20 +16,33 @@ export interface AppValue {
   /** Null: the one that Score keeps. */
   value: string | null
 }
+export interface AppCommand {
+  key: number
+  command: string
+  onlyNew: boolean
+}
 export interface AppForm {
   command: string
   address: string
   values: AppValue[]
+  /** The variable that gets the address of a PostgreSQL beside it; null: it has none. */
+  database: string | null
+  prepare: AppCommand[]
 }
+export const nextKey = (rows: readonly { key: number }[]): number =>
+  Math.max(-1, ...rows.map(({ key }) => key)) + 1
 export const formOf = (app: WorkApp | null): AppForm => ({
   command: app?.command ?? '',
   address: app?.address ?? 'http://localhost:3000',
   values: (app?.values ?? []).map((name, key) => ({ key, name, value: null })),
+  database: app?.database ?? null,
+  prepare: (app?.prepare ?? []).map((one, key) => ({ key, ...one })),
 })
 /** Empty rows are left out. Null: something is missing. */
 export function putOf(form: AppForm, folder: string, password: string): WorkAppPut | null {
   const rows = form.values.filter(({ name, value }) => name.trim() !== '' || value)
   if (form.command.trim() === '' || form.address.trim() === '' || password === '') return null
+  if (form.database?.trim() === '') return null
   if (rows.some(({ name, value }) => name.trim() === '' || value === '')) return null
   return {
     ...{ folder, command: form.command.trim(), address: form.address.trim(), password },
@@ -37,5 +50,12 @@ export function putOf(form: AppForm, folder: string, password: string): WorkAppP
       name: name.trim(),
       ...(value === null ? {} : { value }),
     })),
+    database: form.database?.trim() ?? null,
+    prepare: form.prepare
+      .filter(({ command }) => command.trim() !== '')
+      .map(({ command, onlyNew }) => ({
+        command: command.trim(),
+        onlyNew: onlyNew && form.database !== null,
+      })),
   }
 }

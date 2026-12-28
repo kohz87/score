@@ -5,6 +5,7 @@ import { newId } from '../../data/ids.ts'
 import { passkeysSupportedHere, signInWithPasskey } from '../../data/passkeys.ts'
 import { useSecurityStatus } from '../../routes/settings/settings-queries.ts'
 import { screenPath } from '../../routes/watch/watch-queries.ts'
+import type { ScreenKind } from '../screens/screen-state.ts'
 import { securityFailure } from '../security-lock.ts'
 import './bold-take-over.css'
 
@@ -31,11 +32,13 @@ export interface TakeOverWords {
   act: string
   acting: string
 }
-const takeOverWords = (agentName: string): TakeOverWords => ({
-  title: `Take over ${agentName}’s desktop?`,
+export const takeOverWords = (agentName: string, kind: ScreenKind = 'desktop'): TakeOverWords => ({
+  title: `Take over ${agentName}’s ${kind}?`,
   points: [
-    `${agentName}’s screen and browser tools pause until you hand back. Programs it started in its terminal keep running.`,
-    'Your clicks and keys go to its desktop. Nobody else sees the screen while you have control.',
+    kind === 'browser'
+      ? `${agentName}’s browser tools pause until you hand back. The rest of its work goes on.`
+      : `${agentName}’s screen and browser tools pause until you hand back. Programs it started in its terminal keep running.`,
+    `Your clicks and keys go to its ${kind}. Nobody else sees the screen while you have control.`,
     `${agentName} will see this page when you give it back. What you type isn’t stored.`,
     `Control goes back to ${agentName} when you hand back, leave this page, or after 5 minutes without input.`,
   ],

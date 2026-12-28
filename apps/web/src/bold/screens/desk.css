@@ -168,6 +168,11 @@
   object-position: top;
 }
 
+[data-ui='bold'] .bold-desk-shot[data-tall] {
+  object-fit: contain;
+  background: #dfe2e8;
+}
+
 /* The sheet beside the window (prototype `.paperwin`): the agent's other window, with its own text. */
 [data-ui='bold'] .bold-desk-paper {
   position: absolute;

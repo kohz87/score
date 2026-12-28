@@ -5,6 +5,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { BoldScreenView } from '../BoldScreen.tsx'
 import { builder, frames, markers, ScreenRoot } from '../BoldScreen-helpers.tsx'
 import { addressParts, cardLine, screenWords, shortAddress } from './screen-state.ts'
+import { noteTall } from './picture-shape.ts'
 import { ScreenAddress } from './ScreenAddress.tsx'
 import type { LiveScreen } from './use-live-screen.ts'
 
@@ -49,6 +50,31 @@ const open = (agent: AgentSummary, live: LiveScreen) =>
       />
     </ScreenRoot>,
   ).container
+
+test('a coding agent has a browser, everybody else a desktop, in every name of the screen', () => {
+  const live = () => desktop({ status: { state: 'running', ...size }, confirming: true })
+  const codex = open({ ...builder, engine: 'codex' }, live()).textContent
+  expect(codex).toContain('builder’s browser')
+  expect(codex).toContain('Take over builder’s browser?')
+  expect(codex).not.toContain('desktop')
+  cleanup()
+  expect(open(builder, live()).textContent).toContain('Take over builder’s desktop?')
+})
+
+test('a picture as narrow as a phone is shown whole, a wide one fills its window', () => {
+  const image = document.createElement('img')
+  for (const [width, height, tall] of [
+    [390, 844, true],
+    [1440, 900, false],
+  ] as const) {
+    Object.defineProperties(image, {
+      naturalWidth: { value: width, configurable: true },
+      naturalHeight: { value: height, configurable: true },
+    })
+    noteTall({ currentTarget: image })
+    expect(image.hasAttribute('data-tall')).toBe(tall)
+  }
+})
 
 test('a coding agent’s screen is Score’s own only while its browser is on (decision 249)', () => {
   const codex: AgentSummary = { ...builder, engine: 'codex' }

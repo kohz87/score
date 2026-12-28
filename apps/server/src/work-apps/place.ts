@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { chmodSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { rm } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { AppError } from './types.ts'
@@ -10,26 +10,32 @@ import { AppError } from './types.ts'
 export interface AppPlace {
   id: string
   top: string
-  /** The app's HOME, and the only place beside the copy where it can write. */
-  own: string
   way: string
   socket: string
 }
 /** The kernel takes 107 bytes and a NUL. */
 const SOCKET_PATH_MAX = 107
 const appsFolder = (desks: string) => join(resolve(desks), '.apps')
+const dataFolder = (desks: string) => join(resolve(desks), '.app-data')
+const NO_PLACE = 'The place for the app’s database couldn’t be made.'
 
 export function makeAppPlace(desks: string): AppPlace {
   const id = randomBytes(5).toString('hex')
   const top = join(appsFolder(desks), id)
-  const place = { id, top, own: join(top, 'own'), way: join(top, 'way') }
+  const place = { id, top, way: join(top, 'way') }
   const socket = join(place.way, 'app.sock')
   if (Buffer.byteLength(socket) > SOCKET_PATH_MAX)
     throw new AppError(
       `The path ${place.way} is too long. A person can choose a shorter folder for the agents’ workspaces.`,
     )
   mkdirSync(resolve(desks, '..'), { recursive: true })
-  for (const path of [resolve(desks), appsFolder(desks), top, place.own, place.way]) ours(path)
+  try {
+    for (const path of [resolve(desks), appsFolder(desks), top, place.way]) ours(path)
+  } catch (error) {
+    // Half a place is of no use to anybody. Its name is new, so it is nobody else's.
+    rmSync(top, { recursive: true, force: true })
+    throw error
+  }
   return { ...place, socket }
 }
 /** A folder of our own, that nobody else may open. Never through a link. */
@@ -45,3 +51,26 @@ export const forgetAppPlace = ({ top }: AppPlace): Promise<void> =>
 /** Of every app: only when none can be running. Links are removed as links. */
 export const forgetAppPlaces = (desks: string): Promise<void> =>
   rm(appsFolder(desks), { recursive: true, force: true })
+function namesIn(folder: string): string[] {
+  try {
+    return lstatSync(folder).isDirectory() ? readdirSync(folder) : []
+  } catch {
+    return []
+  }
+}
+
+/** The database of a goal: `<desks>/.app-data/<goal>/`. The box sees only `folder`; `password` is made once, for the whole of it. */
+export function databasePlace(desks: string, goalId: string): { folder: string; password: string } {
+  if (!/^[A-Za-z0-9_-]{1,100}$/.test(goalId)) throw new AppError(NO_PLACE)
+  const top = join(dataFolder(desks), goalId)
+  const folder = join(top, 'database')
+  mkdirSync(resolve(desks, '..'), { recursive: true })
+  for (const path of [resolve(desks), dataFolder(desks), top, folder]) ours(path)
+  const file = join(top, 'password')
+  if (!existsSync(file)) writeFileSync(file, randomBytes(18).toString('hex'), { mode: 0o600 })
+  return { folder, password: readFileSync(file, 'utf8') }
+}
+/** Which goals have one. */
+export const databasesKept = (desks: string): string[] => namesIn(dataFolder(desks))
+export const forgetDatabase = (desks: string, goalId: string): Promise<void> =>
+  rm(join(dataFolder(desks), goalId), { recursive: true, force: true })

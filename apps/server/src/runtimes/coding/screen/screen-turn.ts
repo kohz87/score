@@ -19,8 +19,8 @@ export class AppError extends Error {}
 
 /** The app that this turn works on. */
 export interface TurnApp {
-  /** Runs it, if it doesn't run. `fresh`: anew. Throws `AppError`. */
-  start(fresh: boolean, signal: AbortSignal): Promise<AppWay>
+  /** Runs it, if it doesn't run. `fresh`: anew; `newData`: that too, with a new database. Throws `AppError`. */
+  start(how: { fresh: boolean; newData: boolean }, signal: AbortSignal): Promise<AppWay>
   /** Why it doesn't run any more, or null. */
   gone(): string | null
   end(): Promise<void>
@@ -52,7 +52,10 @@ export interface ScreenTurnDeps {
     /** Its number, or the sentence why it isn't noted. */
     add(finding: Finding, png: Buffer): Promise<number | string>
     /** Null: it is noted; else the sentence why not. */
-    again(number: number, fixed: boolean, png: Buffer): Promise<string | null>
+    again(
+      look: { number: number; fixed: boolean; page: string; width: number },
+      png: Buffer,
+    ): Promise<string | null>
   }
   clock: Pick<Clock, 'sleep'>
 }
@@ -228,7 +231,10 @@ export function createScreenTurn(deps: ScreenTurnDeps): ScreenTurn {
         if (typeof png === 'string') return () => failed(png)
         const state = browser.state()
         return async () => {
-          const why = await deps.findings.again(call.finding, call.fixed, png)
+          const why = await deps.findings.again(
+            { number: call.finding, fixed: call.fixed, page: pathOf(state), width: size.width },
+            png,
+          )
           if (why !== null) return failed(why)
           await deps.step(`Looks at number ${call.finding} again`, state, png)
           return { text: `Noted: number ${call.finding} is ${call.fixed ? 'right now' : 'still wrong'}.`, png } // prettier-ignore
@@ -253,7 +259,7 @@ export function createScreenTurn(deps: ScreenTurnDeps): ScreenTurn {
     if (call.do === 'open') {
       if (!deps.take()) return failed(BUSY)
       touched = true
-      const way = await app.start(call.fresh, signal)
+      const way = await app.start({ fresh: call.fresh, newData: call.new_data }, signal)
       desk.lend(way)
       site = way.site
     } else if (site === null) return failed(OPEN_FIRST)
@@ -298,8 +304,11 @@ export function createScreenTurn(deps: ScreenTurnDeps): ScreenTurn {
       ending ??= turn.then(async () => {
         if (!touched) return
         // The browser first: nothing may still ask the app for something while it goes.
-        await desk.end()
-        await app.end()
+        try {
+          await desk.end()
+        } finally {
+          await app.end()
+        }
       })
       return ending
     },

@@ -17,9 +17,15 @@ afterEach(() => {
 const agent = agents[1]! as AgentDetail
 const APP = 'coding-agents/builder/work-app'
 const folder = '/srv/example/shop'
-const none: WorkApps = { unready: null, folders: [{ folder, app: null }] }
-const app = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATA_FILE'] }
-const some: WorkApps = { unready: null, folders: [{ folder, app }] }
+const none: WorkApps = { unready: null, needsPostgres: null, folders: [{ folder, app: null }] }
+const app = {
+  command: 'npm run dev',
+  address: 'http://localhost:3000',
+  values: ['DATA_FILE'],
+  database: null,
+  prepare: [],
+}
+const some: WorkApps = { unready: null, needsPostgres: null, folders: [{ folder, app }] }
 
 function open(browser: boolean, answers: Parameters<typeof serve>[0] = {}, apps = none) {
   let now = { ...coder, id: 'builder', browser }
@@ -81,8 +87,33 @@ test('how the app starts is sent with the password; a value that is kept is neve
   expect(server.by('PUT')[0]?.body).toEqual({
     ...{ folder, command: 'npm start', address: app.address, password: 'made up' },
     values: [{ name: 'DATA_FILE' }, { name: 'MODE', value: 'test' }],
+    ...{ database: null, prepare: [] },
   })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a database and the commands before the app; what is missing on the computer is said', async () => {
+  const server = open(true, {}, { ...some, needsPostgres: 'sudo apt install postgresql' })
+  fireEvent.click(await screen.findByRole('button', { name: /The app npm run dev/ }))
+  expect(screen.queryByText('sudo apt install postgresql')).toBeNull()
+  fireEvent.click(screen.getByLabelText(/PostgreSQL/))
+  expect(screen.getByText('sudo apt install postgresql')).toBeTruthy()
+  type(field('The value that gets its address'), 'SHOP_DATABASE')
+  for (const [at, command] of ['npm run migrate', 'npm run seed', ' '].entries()) {
+    fireEvent.click(button('Add a command'))
+    type(field(`Command ${at + 1} before it starts`), command)
+  }
+  fireEvent.click(screen.getAllByLabelText('Only with a new database')[1]!)
+  type(field(/password/i), 'made up')
+  fireEvent.click(button('Save'))
+  await waitFor(() => expect(server.by('PUT')).toHaveLength(1))
+  expect(server.by('PUT')[0]?.body).toMatchObject({
+    database: 'SHOP_DATABASE',
+    prepare: [
+      { command: 'npm run migrate', onlyNew: false },
+      { command: 'npm run seed', onlyNew: true },
+    ],
+  })
 })
 
 test('a refusal is said in the window, and the password is forgotten', async () => {
@@ -110,11 +141,11 @@ test('nothing half filled in is ever sent, and nothing that was typed is left ou
   })
   fc.assert(
     fc.property(fc.constantFrom('', ' ', 'npm start'), fc.array(value), (command, values) => {
-      const put = putOf({ command, address: 'http://localhost:3000', values }, folder, 'p')
+      const put = putOf({ command, address: 'http://localhost:3000', values, database: null, prepare: [] }, folder, 'p') // prettier-ignore
       const half = values.some(({ name, value }) => (name.trim() === '') !== !value && (name.trim() === '' || value === '')) // prettier-ignore
       expect(put === null).toBe(command.trim() === '' || half)
       if (put) expect(put.values).toHaveLength(values.filter(({ name }) => name.trim()).length)
     }),
   )
-  expect(appWords({ unready: null, folders: [...some.folders, ...none.folders] }).short).toBe('1 of 2 folders') // prettier-ignore
+  expect(appWords({ ...none, folders: [...some.folders, ...none.folders] }).short).toBe('1 of 2 folders') // prettier-ignore
 })

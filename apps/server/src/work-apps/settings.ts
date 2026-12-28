@@ -23,6 +23,17 @@ export function appCommandProblem(command: string): string | null {
   return split.ok ? null : split.reason
 }
 
+const NOT_BEFORE =
+  'can’t run before the app: only a plain command can, and nothing that starts another command, has a secret in it or deletes. Put anything longer in a script of the project.'
+/** Words of database tools. In a box without a network nothing is published with them: it is the app's own database that changes. */
+const OF_DATABASES = /\b(?:deploy|push|reset)\b/g
+/** The same for what runs before it. */
+export const prepareProblem = (command: string): string | null =>
+  appCommandProblem(/\bgit\b/i.test(command) ? command : command.replace(OF_DATABASES, 'apply')) ===
+  null
+    ? null
+    : `“${command}” ${NOT_BEFORE}`
+
 /** The real folders this agent works in: its own and those of its projects. */
 export function appFolders(sqlite: DatabaseSync, agentId: string): string[] {
   const there = ownAgentIds(sqlite).includes(agentId) && isCodingId(sqlite, agentId)
@@ -46,6 +57,7 @@ export function appsOf(sqlite: DatabaseSync, agentId: string): WorkApps['folders
       app: app && {
         ...{ command: app.command, address: app.address },
         values: app.values.map(({ name }) => name),
+        ...{ database: app.database, prepare: app.prepare },
       },
     }
   })
@@ -59,6 +71,17 @@ export function checkApp(sqlite: DatabaseSync, agentId: string, asked: WorkAppPu
   if (command !== null) throw no(command)
   if (siteOfApp(asked.address) === null)
     throw no('Give the address as the app says it: http://localhost: and a number from 1024 on, with nothing after it.') // prettier-ignore
+  for (const { command } of asked.prepare) {
+    const wrong = prepareProblem(command)
+    if (wrong !== null) throw no(wrong)
+  }
+  if (asked.database !== null) {
+    const wrong =
+      asked.database === 'PORT' ? 'Score sets PORT itself.' : variableProblem(asked.database, '')
+    if (wrong !== null) throw no(wrong)
+    if (asked.values.some(({ name }) => name === asked.database))
+      throw no(`${asked.database} gets the address of the database, so take it off the values.`)
+  }
   const known = new Set(appOfFolder(sqlite, asked.folder)?.values.map(({ name }) => name))
   for (const { name, value } of asked.values) {
     const wrong = name === 'PORT' ? 'Score sets PORT itself.' : variableProblem(name, value ?? '')
@@ -81,7 +104,13 @@ export function saveApp(
     name,
     sealed: value === undefined ? old.get(name)! : seals.seal(folder, name, value),
   }))
-  putApp(sqlite, { folder, command, address: siteOfApp(address)!, values }, now)
+  const prepare = asked.prepare.map(({ command, onlyNew }) => ({
+    command,
+    // Without a database nothing is ever new.
+    onlyNew: onlyNew && asked.database !== null,
+  }))
+  const { database } = asked
+  putApp(sqlite, { folder, command, address: siteOfApp(address)!, values, database, prepare }, now)
 }
 /** Only that of a folder this agent works in. */
 export function removeApp(sqlite: DatabaseSync, agentId: string, folder: string): void {

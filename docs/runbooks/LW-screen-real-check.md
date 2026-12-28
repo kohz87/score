@@ -14,6 +14,17 @@ data folder and a port of its own. It costs model turns on both plans.
 4. Press **Stop** while the app runs. Then `systemctl --user list-units 'score-*'` has neither the app nor the desk.
 5. Kill Score while the app runs and start it again. The same list is empty after the start.
 
+## An app with PostgreSQL and a build
+
+1. On a computer without PostgreSQL the window says so. Run its command yourself. The package also starts a server of its own, which Score never uses.
+2. Take a made-up Next.js project with Prisma whose packages are installed in the agent's folder. Tick **A database beside the app** and list `npx prisma generate`, `npx prisma migrate deploy`
+   and, only with a new database, the seed. Command: `npm run dev`.
+3. Start a goal with a browser. Let the agent add a row, and look again in the next round: the row is there. Ask for a new database: it is gone.
+4. End the goal: its folder in `desks/.app-data` is gone. `git status` and `node_modules` in the person's folder are as before.
+
+The tests can use unpacked packages where PostgreSQL isn't installed: `apt-get download` those of the server, the client, libpq5 and liburing2, unpack each with
+`dpkg -x` into one new folder and set `SCORE_TEST_POSTGRES=<folder>/usr` for `real-database.test.ts`.
+
 ## Points
 
 | Point | What has to be seen | Result |
@@ -28,4 +39,6 @@ data folder and a port of its own. It costs model turns on both plans.
 | Other sites | A link to another site is refused, and the page says so | |
 | Live reload | A development server that opens a WebSocket to itself works | |
 | The box | `npm run dev` of a common tool starts without a network. Note what it misses | |
+| Prisma | `generate`, `migrate deploy` and the engine run without a network; note what they try to download | |
+| Build | `npm run build` with 4 GB: time, and whether the memory is enough | |
 | Time and memory | From "open" to the first page; memory of the app and of the desk together | |

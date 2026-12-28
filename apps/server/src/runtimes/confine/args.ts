@@ -20,6 +20,8 @@ export interface Confinement {
   writableFolders?: readonly string[]
   /** Real folders inside the workspace that are covered by an empty read-only one. Nothing of this computer is shown there. */
   emptyInside?: readonly string[]
+  /** Folders shown in the workspace with every change kept in memory: the folder itself is never written to. */
+  layers?: readonly Layer[]
   /** The program is a desk's Chrome (RT.R6-3): it finds Score's rules for this kind of desk, and no others. */
   browserRules?: BrowserRules
   network: boolean
@@ -29,6 +31,17 @@ export interface Confinement {
   home: string
   /** What `buildChildEnv` returned. */
   env: Readonly<Record<string, string>>
+}
+
+/**
+ * It goes by names, not by open handles as the other folders do: bwrap would leave such a handle open in the box, and through it
+ * the real folder could be written. So a name that is swapped for a link in the moment of the start leads to what the link names,
+ * to be read there.
+ */
+export interface Layer {
+  from: string
+  /** Where it is seen, in the workspace. */
+  at: string
 }
 
 export type BrowserRules = 'agent' | 'shared'
@@ -109,6 +122,7 @@ export function confinedCommand(bwrap: string, c: Confinement, handles?: Handles
       ...(c.network && c.resolvConf !== null ? bindOpen('--ro-bind', c.resolvConf) : []),
       ...bindOpen(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
       ...(c.writableFolders ?? []).flatMap((path) => bindOpen('--bind', path)),
+      ...(c.layers ?? []).flatMap(({ from, at }) => ['--overlay-src', from, '--tmp-overlay', at]),
       ...(c.emptyInside ?? []).flatMap((path) => ['--tmpfs', path, '--remount-ro', path]),
       // Last, so a program that lives in the workspace stays read-only.
       ...c.programFolders.flatMap((path) => bindOpen('--ro-bind', path)),
@@ -165,7 +179,13 @@ export function confinementProblem(
   const walls = forbidden.flatMap((path) => [path, realPath(path) ?? path])
 
   const writable = c.writableFolders ?? []
-  for (const path of [c.workspace, ...writable, ...c.programFolders]) {
+  const layers = c.layers ?? []
+  for (const path of [
+    c.workspace,
+    ...writable,
+    ...c.programFolders,
+    ...layers.map(({ from }) => from),
+  ]) {
     const bad = badPath(path)
     if (bad) return bad
     if ([...LIVE, ...WHOLE, ...homes].some((wall) => isInside(path, wall)))
@@ -180,6 +200,15 @@ export function confinementProblem(
     if (bad) return bad
     if (path === c.workspace || !isInside(c.workspace, path))
       return `${path} isn’t in the workspace.`
+  }
+  for (const { from, at } of layers) {
+    // It may not be there yet; what leads to it has to be.
+    const bad = badPath(dirname(at)) ?? (realPath(at) === null ? null : badPath(at))
+    if (bad) return bad
+    if (!c.workspaceWritable || at === c.workspace || !isInside(c.workspace, at))
+      return `${at} isn’t in the workspace.`
+    if ([c.workspace, ...writable].some((other) => overlaps(from, other)))
+      return `${from} could be changed by the program.`
   }
   for (const [index, path] of writable.entries()) {
     if (SYSTEM.some((wall) => overlaps(path, wall))) return `${path} belongs to the system.`

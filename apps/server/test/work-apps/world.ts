@@ -41,7 +41,11 @@ export async function screens(
     writeOrders(sqlite, w.id, { ...orders, screens: screensOf(ids) }, new Date().toISOString())
   }
   const folder = realOf(codingFolderOf(sqlite, 'atlas')!)
-  putApp(sqlite, { folder, command, address: SITE, values: [] }, '2026-12-28T00:00:00.000Z')
+  putApp(
+    sqlite,
+    { folder, command, address: SITE, values: [], database: null, prepare: [] },
+    '2026-12-28T00:00:00.000Z',
+  )
   const errors: unknown[] = []
   const config = loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: join(dir, 'home') })
   const desks = buildDesks({
@@ -51,11 +55,12 @@ export async function screens(
   })
   const media = new MediaStore(db, join(dir, 'media'))
   const real = over.apps ?? fakeWorkApps()
-  const running = { now: 0, most: 0, starts: 0 }
+  const running = { now: 0, most: 0, starts: 0, newData: [] as boolean[] }
   const apps: WorkApps = {
     ...real,
     async start(asked, signal) {
       running.starts += 1
+      running.newData.push(asked.newData ?? false)
       const app = await real.start(asked, signal)
       running.now += 1
       running.most = Math.max(running.most, running.now)

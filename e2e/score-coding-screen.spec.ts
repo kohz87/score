@@ -60,8 +60,20 @@ for (const { colorScheme, width, height } of looks)
         if (width !== 390) {
           await card.getByRole('button', { name: /Say how it starts/ }).click()
           const window = page.getByRole('dialog', { name: 'How does the app start?' })
-          await window.getByLabel('Command').fill('npm run dev')
-          await window.getByLabel(/password/i).fill(SCORE_PASSWORD)
+          await window.getByLabel('Command', { exact: true }).fill('npm run dev')
+          await window.getByLabel(/PostgreSQL/).check()
+          await expect(window.getByLabel('The value that gets its address')).toHaveValue(
+            'DATABASE_URL',
+          )
+          await window.getByRole('button', { name: 'Add a command' }).click()
+          await window.getByLabel('Command 1 before it starts').fill('npm run seed')
+          await window.getByLabel('Only with a new database').check()
+          const password = window.getByLabel(/password/i)
+          await password.fill(SCORE_PASSWORD)
+          // As wide as the box above it.
+          const wide = async (box: typeof password) => (await box.boundingBox())!.width
+          const above = await wide(window.getByLabel('Command 1 before it starts').locator('xpath=ancestor::ol')) // prettier-ignore
+          expect(Math.abs((await wide(password)) - above)).toBeLessThan(2)
           await shot(page, name('app'))
           await window.getByRole('button', { name: 'Save' }).click()
           await expect(card.getByRole('button', { name: /npm run dev/ })).toBeVisible()

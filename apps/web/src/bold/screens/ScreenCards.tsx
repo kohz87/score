@@ -16,7 +16,7 @@ import { notOffered } from '../shared-browser/shared-browser-queries.ts'
 import { RailIcon } from '../shell/RailIcon.tsx'
 import { deskAt } from './desk-lines.ts'
 import { Desk, DeskLine, SmallDesk } from './Desk.tsx'
-import { cardLine, isOwnScreen } from './screen-state.ts'
+import { cardLine, isOwnScreen, screenKind } from './screen-state.ts'
 
 // The cards of the Screens page (prototype `V.screens`): one per desktop, then the shared browser and this computer.
 
@@ -127,13 +127,15 @@ export function ScreenCard({ card }: { card: Card }) {
     >
       <Desk small>
         <CardDesk
-          {...{ bot, unknown: card.unknown, id: agent.id, name: `${name}’s desktop` }}
+          {...{ bot, unknown: card.unknown, id: agent.id, name: `${name}’s ${screenKind(agent)}` }}
           off={<LastStep agentId={agent.id} />}
         />
       </Desk>
       <span className="bold-sc-who">
         <AgentGlyph agent={agent} size="xs" bare decorative />
-        <b className="bold-sc-name">{name}’s desktop</b>
+        <b className="bold-sc-name">
+          {name}’s {screenKind(agent)}
+        </b>
         <Chip tone={held ? 'control' : live ? 'live' : 'quiet'}>{chip}</Chip>
       </span>
       <span className="bold-sc-doing">

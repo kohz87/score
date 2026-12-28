@@ -6,7 +6,9 @@ import { createFakeDesks } from '../../src/desks/fake-desks.ts'
 import type { DeskUser } from '../../src/runtimes/score/browser-desks.ts'
 import { openRun } from '../score/gate-helpers.ts'
 import { copyOf, engineSuite, realClock } from '../score/engine-helpers.ts'
-import { SHORT } from './browser/helpers.ts'
+import { createAppWays, type OpenAppWays } from '../../src/desks/app-ways.ts'
+import type { FakeWeb } from '../../src/desks/browser/fake-pages.ts'
+import { click, expects, named, SHORT, web } from './browser/helpers.ts'
 import { refusedLine } from './made-up.ts'
 
 // How the parts of a desk are joined (R6-8b): each case is a promise that no part can keep alone.
@@ -20,9 +22,9 @@ const never = new AbortController().signal
 const FORM = 'https://form.example/'
 const SITE = 'https://form.example:443'
 
-function world(screen?: () => Socket) {
+function world(screen?: () => Socket, apps?: OpenAppWays, webOf?: () => FakeWeb) {
   const { db } = copyOf()
-  const fake = createFakeDesks({ sharedOn: () => true })
+  const fake = createFakeDesks({ sharedOn: () => true, ...(webOf && { webOf }) })
   let way!: Pick<DeskProxyDeps, 'asked' | 'allowPort'>
   const closed: string[] = []
   let looks = Infinity
@@ -31,6 +33,7 @@ function world(screen?: () => Socket) {
   const joined = joinDesks({
     ...{ db, clock: realClock, waits: SHORT, nameOf: (id) => `Agent ${id}` },
     ...{ connect: fake.connect, viewer: { connect: screen ?? fake.screen } },
+    ...(apps && { apps }),
     keeper(parts) {
       const keeper = fake.keeper(parts)
       inUse = parts.inUse
@@ -83,6 +86,30 @@ test('a desk reaches what its own pages asked for, or what a person looks at, an
   expect(await asked('builder', 'https://any.example:443')).toBe(false)
   await part.stop('builder')
   expect([await asked('builder'), closed]).toEqual([false, ['builder']])
+})
+
+// The gate of the other desks says yes to everything here: for an app it isn't even asked.
+test('the desk of an app follows no link away from it, whatever another desk may do', async () => {
+  const OUT = 'https://out.example/'
+  const page = web([{ role: 'link', name: 'Out', does: { go: OUT } }])
+  const both = { pages: { [FORM]: Object.values(page.pages)[0]!, [OUT]: () => ({ title: 'Out', children: [] }) } } // prettier-ignore
+  const apps = createAppWays((desk) => desk === 'builder')
+  apps.lend('builder', { site: SITE, connect: () => Promise.resolve(null) })
+  const { part, user, open } = world(undefined, apps, () => both)
+  const leaves = async (id: string) => {
+    const me = user(id, `r-${id}`)
+    await part.open(id, me, never)
+    await open(me)
+    const step = await part.act(id, me, never, async ({ browser }) => {
+      const out = named(await browser.read(never), 'Out')
+      return browser.act(click(out), expects(out, SITE), never)
+    })
+    return step?.whole ? step.answer.site : null
+  }
+  expect([await leaves('builder'), await leaves('reviewer')]).toEqual([
+    SITE,
+    'https://out.example:443',
+  ])
 })
 
 // Else a phone that somebody leaves lying open would keep the browser on for ever (decision 237).

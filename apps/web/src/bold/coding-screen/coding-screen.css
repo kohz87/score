@@ -7,15 +7,41 @@
 [data-ui='bold'] .bold-cs > .bold-mc {
   flex: 1;
   min-width: 0;
-  gap: var(--s3);
+  gap: 0;
 }
 
-[data-ui='bold'] .bold-cs > .bold-mc > p {
+/* What belongs together stands close; a line parts it from the next. */
+[data-ui='bold'] .bold-cs-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s1);
+  padding: var(--s3) 0;
+}
+
+[data-ui='bold'] .bold-cs-part:last-of-type {
+  gap: var(--s2);
+  padding-bottom: 0;
+}
+
+[data-ui='bold'] .bold-cs-part ~ :is(.bold-cs-part, .bold-lw-row) {
+  /* The usual line has the colour of this card in the dark. */
+  border-top: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+}
+
+[data-ui='bold'] .bold-cs-part > .bold-lw-row {
+  height: auto;
+}
+
+[data-ui='bold'] .bold-cs-part > p {
   margin: 0;
+  color: var(--ink2);
+  font-size: 14px;
 }
 
-[data-ui='bold'] .bold-cs > .bold-mc > .bold-lw-row {
-  border-top: 0;
+[data-ui='bold'] .bold-cs-part > p.small {
+  color: var(--muted);
+  font-size: 13px;
 }
 
 [data-ui='bold'] .bold-cs .bold-lw-value {
@@ -33,6 +59,7 @@
 [data-ui='bold'] .bold-cs-phone {
   display: flex;
   justify-content: space-between;
+  width: 100%;
 }
 
 [data-ui='bold'] .bold-cs-wide {
@@ -53,4 +80,23 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-cs-commands > li {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+[data-ui='bold'] .bold-cs-commands .check {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-cs-name {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+
+/* As wide as the boxes above it. */
+[data-ui='bold'] .bold-lw-window .bold-password-field {
+  max-width: none;
 }

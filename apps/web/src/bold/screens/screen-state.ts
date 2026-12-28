@@ -17,6 +17,11 @@ export const isOwnScreen = (
   agentCan(agent, 'ownProviders') ||
   (isCodingProgram(agent) && status != null && !(status.state === 'unavailable' && !status.why))
 
+export type ScreenKind = 'browser' | 'desktop'
+/** What is seen on it, in its name: a coding agent has a browser and nothing else. */
+export const screenKind = (agent: Pick<AgentSummary, 'engine' | 'runtime'>): ScreenKind =>
+  isCodingProgram(agent) ? 'browser' : 'desktop'
+
 export type ScreenWords = {
   text: string
   link?: { to: string; label: string }

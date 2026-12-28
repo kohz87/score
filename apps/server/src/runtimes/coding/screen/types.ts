@@ -36,6 +36,7 @@ export interface CodingScreens {
   appRuns(goalId: string): boolean
   /** For the routes with what a person says of an app: why none can run now, and the seals of its values. */
   unready(): string | null
+  needsPostgres(): string | null
   seals: AppSeals
 }
 

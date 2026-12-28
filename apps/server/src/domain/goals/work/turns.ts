@@ -49,7 +49,7 @@ export function giveTurn(
   // Such as the answer to its question, written while the goal was paused.
   const words = takeWords(sqlite, goalId, now)
   const looks = newestOrders(sqlite, goalId).orders.screens[step.agent_id] === 'browser'
-  const heard = withApp(sqlite, goal, withWords(step.input, words, work.word), looks)
+  const heard = withWords(step.input, words, work.word)
   const engine = engineOf(sqlite, step.agent_id)
   const above = work.brought.map(({ place }) => place).filter(isAbsolute)
   const first = readFirst(above)
@@ -61,7 +61,8 @@ export function giveTurn(
   const partId = step.part_id!
   const room = sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id)
   const roomId = String(room!['room_id'])
-  reserve(sqlite, step, { roomId, messageId: work.message_id, tree }, now)
+  const input = withApp(sqlite, { id: goalId, commit_id: tree }, step.input, looks)
+  reserve(sqlite, { ...step, input }, { roomId, messageId: work.message_id, tree }, now)
   return setPart(sqlite, goalId, partId, {
     ...{ state: 'working', chat: { roomId, jobId: work.job_id } },
     ...(work.root === null ? {} : { copy: work.root }),

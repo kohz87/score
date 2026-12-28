@@ -9,6 +9,7 @@ import {
   confinementProblem,
   RULES_FILE,
   type Confinement,
+  type Layer,
 } from '../../src/runtimes/confine/args.ts'
 import { buildChildEnv } from '../../src/runtimes/coding/env.ts'
 
@@ -49,11 +50,15 @@ const confinement: fc.Arbitrary<Confinement> = fc
     home: inside('/home'),
     env: parentEnv.map((env) => buildChildEnv(env)),
     covered: fc.array(inside(''), { maxLength: 2 }),
+    packages: fc.array(inside(''), { maxLength: 2 }),
     browserRules: fc.constantFrom(undefined, 'agent' as const, 'shared' as const),
   })
-  .map(({ covered, browserRules, ...c }) => ({
+  .map(({ covered, packages, browserRules, ...c }) => ({
     ...c,
     ...(browserRules ? { browserRules } : {}),
+    layers: (c.workspaceWritable ? packages : []).map((path) => ({
+      ...{ from: `/srv/person${path}`, at: c.workspace + path },
+    })),
     emptyInside: covered.map((path) => c.workspace + path),
     program: `${c.programFolders[0]}/run`,
     resolvConf: c.network ? '/run/names/resolv.conf' : null,
@@ -70,6 +75,8 @@ const TAKES: Record<string, number> = {
   '--setenv': 2,
   '--ro-bind': 2,
   '--bind': 2,
+  '--overlay-src': 1,
+  '--tmp-overlay': 1,
   '--ro-bind-fd': 2,
   '--bind-fd': 2,
   '--remount-ro': 1,
@@ -127,6 +134,11 @@ test('the options are exactly the fixed list, whatever the folders, arguments an
         ['--tmpfs', '/home'],
         ...(c.network ? [open('--ro-bind', '/run/names/resolv.conf')] : []),
         open(c.workspaceWritable ? '--bind' : '--ro-bind', c.workspace),
+        // The person's folder is only ever what lies below; what is written stays in memory.
+        ...c.layers!.flatMap(({ from, at }) => [
+          ['--overlay-src', from],
+          ['--tmp-overlay', at],
+        ]),
         ...c.emptyInside!.flatMap((path) => [
           ['--tmpfs', path],
           ['--remount-ro', path],
@@ -164,7 +176,7 @@ test('a confinement of ordinary folders is accepted, and refused as soon as a bo
           list.some((a) => list.some((b) => a !== b && b.startsWith(`${a}/`)))
         fc.pre(!nested(c.programFolders))
         expect(confinementProblem(c, ['/srv/secret'], real)).toBeNull()
-        const bound = [c.workspace, ...c.programFolders]
+        const bound = [...[c.workspace, ...c.programFolders], ...c.layers!.map(({ from }) => from)]
         const folder = bound[pick % bound.length]!
         const forbidden = {
           same: folder,
@@ -192,6 +204,14 @@ const base: Confinement = {
   home: '/tmp',
   env: {},
 }
+const layer = (change: Partial<Layer>): Partial<Confinement> => ({
+  layers: [
+    {
+      ...{ from: '/srv/person/node_modules', at: '/srv/work/node_modules' },
+      ...change,
+    },
+  ],
+})
 const wide = ['/', '/home', '/proc', '/dev', '/run', '/tmp', '/sys', homedir(), '/run/user/1000']
 
 test.each([
@@ -214,6 +234,13 @@ test.each([
     'a workspace that holds the browser’s own rules',
     { workspace: dirname(RULES_FILE.agent), browserRules: 'agent' },
   ],
+  ['packages that the program can change', layer({ from: '/srv/work/packages' })],
+  ['packages shown over the whole workspace', layer({ at: '/srv/work' })],
+  ['packages shown outside the workspace', layer({ at: '/srv/other/node_modules' })],
+  ['packages shown behind a link', layer({ at: '/srv/work/link/node_modules' })],
+  ['packages that are a link', layer({ from: '/srv/link' })],
+  ['packages that hold the computer’s processes', layer({ from: '/proc/1' })],
+  ['packages in a read-only workspace', { ...layer({}), workspaceWritable: false }],
   ['a relative home', { home: 'x' }],
   ['name servers without the network', { resolvConf: '/run/names/resolv.conf' }],
   ['another file as name servers', { network: true, resolvConf: '/run/docker.sock' }],
@@ -228,6 +255,7 @@ test.each([
         ? null
         : real(path)
   expect(confinementProblem(base, [], paths)).toBeNull()
+  expect(confinementProblem({ ...base, ...layer({}) }, [], paths)).toBeNull()
   expect(confinementProblem({ ...base, ...change }, [], paths)).toEqual(expect.any(String))
 })
 

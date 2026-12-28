@@ -18,6 +18,7 @@ const STARTS = {
   'connector-programs/box/program.mjs': 'inside the box: the program of a connector',
   'desks/box/desk.mjs': 'inside the box: the screen and the browser',
   'work-apps/box/app.mjs': 'inside the box: the app that agents work on',
+  'work-apps/box/database.mjs': 'inside the same box: the PostgreSQL beside that app',
   'runtimes/score/sandbox/start-process.ts': 'docker, and the held helper that starts bwrap',
   'knowledge/git.ts': 'git in the knowledge vault',
   'knowledge/rename-noreplace.ts': 'the helper that renames without replacing',

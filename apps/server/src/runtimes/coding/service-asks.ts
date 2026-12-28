@@ -113,7 +113,10 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     // Of a launch before this one.
     await entry.endScreen?.()
     // Nobody sits at a step of a job's run, and its rights were approved without a screen.
-    const turn = entry.owner ? null : (this.screens?.begin({ agentId, runId, turnId }) ?? null)
+    const turn =
+      entry.owner || entry.unattended
+        ? null
+        : (this.screens?.begin({ agentId, runId, turnId }) ?? null)
     if (!turn) return null
     let token: string | undefined
     entry.endScreen = async () => {

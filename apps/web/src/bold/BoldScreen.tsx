@@ -29,7 +29,7 @@ import { Desk, DeskLine, RecordedDesk } from './screens/Desk.tsx'
 import { deskAt } from './screens/desk-lines.ts'
 import { ScreenAddress } from './screens/ScreenAddress.tsx'
 import { ScreenNote } from './screens/ScreenNote.tsx'
-import { isOwnScreen, screenWords } from './screens/screen-state.ts'
+import { isOwnScreen, screenKind, screenWords } from './screens/screen-state.ts'
 import { useTryAgain } from './screens/use-try-again.ts'
 import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
@@ -328,6 +328,7 @@ export function BoldScreenView({
                 live={picture}
                 agentId={agent.id}
                 agentName={name}
+                kind={screenKind(agent)}
                 boxRef={boxRef}
                 releaseRef={releaseRef}
               />
@@ -391,7 +392,13 @@ export function BoldScreenView({
         </div>
         <div className="bold-screen-control">
           {desktop && (
-            <LiveSide live={desktop} agentId={agent.id} agentName={name} boxRef={boxRef} />
+            <LiveSide
+              live={desktop}
+              agentId={agent.id}
+              agentName={name}
+              kind={screenKind(agent)}
+              boxRef={boxRef}
+            />
           )}
         </div>
         <BoldScreenSteps

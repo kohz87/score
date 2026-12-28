@@ -2,22 +2,45 @@ import { existsSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { BoxPlan } from '../connector-programs/box-start.ts'
-import { DEFAULT_PATH, type Confinement } from '../runtimes/confine/args.ts'
+import { DEFAULT_PATH, type Confinement, type Layer } from '../runtimes/confine/args.ts'
 import { isInside } from '../workspace/policy.ts'
+import { FILE_MAX_BYTES } from './disk-watch.ts'
+import type { Postgres } from './postgres.ts'
 
-// What an app sees in its box (decision 250): the system, Node with npm, the goal's copy and a folder of its own that is deleted
-// afterwards. No network, nothing of the person's home, and no other copy.
+// What an app sees in its box (decision 250): the system, Node with npm, the goal's copy and /tmp, which is in
+// memory, as far as the limit of its box goes; with a database, that one's folder. Of the person's own project it sees the packages, and can't change them. No network,
+// nothing else of the person's home, and no other copy.
 
+/** In memory, new with each box; `app.mjs` makes it. */
+const HOME_IN_BOX = '/tmp/home'
+const PRLIMIT = '/usr/bin/prlimit'
 export const APP_IN_BOX = fileURLToPath(new URL('./box/app.mjs', import.meta.url))
 
 export interface AppPlan {
   copy: string
-  own: string
   way: string
   socket: string
   argv: readonly string[]
   port: number
+  /** What the copy lacks of the packages. */
+  layers: readonly Layer[]
+  prepare: readonly { argv: readonly string[]; text: string; onlyNew: boolean }[]
+  database: BoxDatabase | null
 }
+export interface BoxDatabase {
+  postgres: Postgres
+  /** Its own folder, kept for the goal. */
+  folder: string
+  /** This start of the computer. */
+  boot: string
+  variable: string
+  fresh: boolean
+}
+/** Its exit when the database or a command before the app failed (`box/app.mjs`). */
+export const NOT_PREPARED = 123
+export const DATABASE_ENDED = 124
+export const PREPARE_MS = 10 * 60_000
+export const databasePort = (app: number) => (app === 5432 ? 5433 : 5432)
 
 /** npm lies beside Node, and only its own folder is shown. */
 function npmBeside(node: string): string[] {
@@ -26,22 +49,37 @@ function npmBeside(node: string): string[] {
 }
 
 export function appConfinement(plan: AppPlan, node: string): Confinement {
-  const { copy, own, way, socket, argv, port } = plan
+  const { copy, way, socket, argv, port, layers, prepare, database } = plan
   const inside = {
     ...{ file: argv[0]!, args: argv.slice(1), cwd: copy, port, socket },
+    prepare: prepare.map(({ argv: [file, ...args], text, onlyNew }) => ({
+      file,
+      args,
+      text,
+      onlyNew,
+    })),
+    prepareMs: PREPARE_MS,
+    database: database && {
+      ...{ bin: database.postgres.bin, libs: database.postgres.libs, port: databasePort(port) },
+      ...{ folder: database.folder, boot: database.boot, variable: database.variable },
+      fresh: database.fresh,
+    },
     env: {
       PATH: [join(copy, 'node_modules', '.bin'), dirname(node), DEFAULT_PATH].join(':'),
-      ...{ HOME: own, TMPDIR: '/tmp', LANG: 'C.UTF-8', PORT: String(port) },
+      ...{ HOME: HOME_IN_BOX, TMPDIR: '/tmp', LANG: 'C.UTF-8', PORT: String(port) },
       // It must not try to show itself: it has no screen.
       BROWSER: 'none',
     },
   }
   const shown = [dirname(node), ...npmBeside(node), dirname(APP_IN_BOX), way]
+  if (database?.postgres.shown) shown.push(database.postgres.shown)
   return {
-    program: node,
-    args: [APP_IN_BOX, JSON.stringify(inside)],
+    // The kernel holds each file that it writes to this size.
+    program: PRLIMIT,
+    args: [`--fsize=${FILE_MAX_BYTES}`, '--', node, APP_IN_BOX, JSON.stringify(inside)],
     programFolders: [...new Set(shown)].filter((path) => !isInside('/usr', path)),
-    writableFolders: [own],
+    writableFolders: database ? [database.folder] : [],
+    layers,
     workspace: copy,
     workspaceWritable: true,
     network: false,
@@ -54,12 +92,12 @@ export function appConfinement(plan: AppPlan, node: string): Confinement {
 /** For `startProgram`: all it takes of a plan when the confinement is given. */
 export const planOf = (
   id: string,
-  { way, socket, own }: AppPlan,
+  { way, socket }: AppPlan,
   values: BoxPlan['values'],
 ): BoxPlan => ({
   ...{
     id,
-    own,
+    own: way,
     values,
     place: { way, socket },
     args: [],

@@ -21,6 +21,10 @@ export const INPUTS = {
       .boolean()
       .default(false)
       .describe('Starts the app again first. For a change that it reads only at its start.'),
+    new_data: z
+      .boolean()
+      .default(false)
+      .describe('Starts the app again with a new database. What was put into the old one is gone.'),
   }),
   look: z.strictObject({
     picture: z.boolean().default(false).describe('Also a picture of what is visible now'),

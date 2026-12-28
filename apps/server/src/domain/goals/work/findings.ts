@@ -15,8 +15,9 @@ const NO_PICTURE = 'Score couldn’t keep the picture, so nothing was noted.'
 const RowSchema = z.object({
   ...{ n: z.int(), round: z.int(), agent_id: z.string(), title: z.string(), steps: z.string() },
   ...{ severity: z.enum(['high', 'medium', 'low']), should_be: z.string(), page: z.string() },
-  ...{ width: z.int(), height: z.int(), media_id: z.string(), news: z.int(), fixed: z.int() },
+  ...{ width: z.int(), height: z.int(), media_id: z.string(), fixed: z.int() },
   ...{ seen_media_id: z.string().nullable(), seen_round: z.int().nullable() },
+  ...{ found_commit: z.string().nullable(), seen_commit: z.string().nullable() },
   ...{ seen_by: z.string().nullable(), created_at: z.string() },
 })
 type Row = z.infer<typeof RowSchema>
@@ -43,7 +44,15 @@ export interface NewFinding {
   height: number
 }
 type Seen = { agentId: string; mediaId: string; now: string }
-type SeenGoal = Pick<GoalRow, 'id' | 'round' | 'news'>
+type SeenGoal = Pick<GoalRow, 'id' | 'round' | 'commit_id'>
+/** What was on the screen when somebody looked again. */
+export interface LookAgain {
+  number: number
+  fixed: boolean
+  page: string
+  width: number
+}
+const PAGE_MAX = 300
 
 /** Its number, or the sentence why it isn't noted. */
 export function addFinding(
@@ -60,13 +69,13 @@ export function addFinding(
   if (!hold(sqlite, mediaId, now)) return NO_PICTURE
   sqlite
     .prepare(
-      `INSERT INTO goal_findings (goal_id, n, round, agent_id, title, severity, steps, should_be, page, width, height, media_id, news, created_at)
+      `INSERT INTO goal_findings (goal_id, n, round, agent_id, title, severity, steps, should_be, page, width, height, media_id, found_commit, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
     .run(
       ...[goal.id, n, goal.round, agentId, short(found.title, 160), found.severity],
-      ...[short(found.steps, 600), short(found.shouldBe, 600), short(found.page, 300)],
-      ...[found.width, found.height, mediaId, goal.news, now],
+      ...[short(found.steps, 600), short(found.shouldBe, 600), short(found.page, PAGE_MAX)],
+      ...[found.width, found.height, mediaId, goal.commit_id, now],
     )
   return n
 }
@@ -74,30 +83,41 @@ export function addFinding(
 export function seenAgain(
   sqlite: DatabaseSync,
   goal: SeenGoal,
-  { number, fixed }: { number: number; fixed: boolean },
+  { number, fixed, page, width }: LookAgain,
   { agentId, mediaId, now }: Seen,
 ): string | null {
   const there = sqlite
-    .prepare('SELECT 1 FROM goal_findings WHERE goal_id = ? AND n = ?')
+    .prepare('SELECT page, width, found_commit FROM goal_findings WHERE goal_id = ? AND n = ?')
     .get(goal.id, number)
   if (there === undefined) return `There is no finding with the number ${number}.`
+  if (fixed) {
+    if (there['page'] !== short(page, PAGE_MAX) || there['width'] !== width)
+      return `Number ${number} was seen at ${String(there['page'])}, ${String(there['width'])} px wide. Open that page at that width and look there first.`
+    // The files of a turn are saved when it ends, so whoever repairs it can't be the one to see it repaired in the same turn.
+    if (goal.commit_id === null || goal.commit_id === there['found_commit'])
+      return `The saved files are still those in which number ${number} was seen. It can be right only after a change that is saved, in a later turn.`
+  }
   if (!hold(sqlite, mediaId, now)) return NO_PICTURE
   sqlite
     .prepare(
-      `UPDATE goal_findings SET fixed = ?, seen_media_id = ?, seen_round = ?, seen_by = ?, news = ?
+      `UPDATE goal_findings SET fixed = ?, seen_media_id = ?, seen_round = ?, seen_by = ?, seen_commit = ?
        WHERE goal_id = ? AND n = ?`,
     )
-    .run(fixed ? 1 : 0, mediaId, goal.round, agentId, goal.news, goal.id, number)
+    .run(fixed ? 1 : 0, mediaId, goal.round, agentId, goal.commit_id, goal.id, number)
   return null
 }
 
-const stateOf = (row: Row, goal: Pick<GoalRow, 'news'>): GoalFinding['state'] =>
-  row.fixed === 1 ? 'fixed' : goal.news > row.news ? 'changed' : 'open'
+const stateOf = (row: Row, goal: Pick<GoalRow, 'commit_id'>): GoalFinding['state'] =>
+  row.fixed === 1
+    ? 'fixed'
+    : goal.commit_id !== (row.seen_commit ?? row.found_commit)
+      ? 'changed'
+      : 'open'
 const pictureOf = (mediaId: string) => `/api/media/${mediaId}`
 
 export function findingsOf(
   sqlite: DatabaseSync,
-  goal: Pick<GoalRow, 'id' | 'news'>,
+  goal: Pick<GoalRow, 'id' | 'commit_id'>,
 ): GoalFinding[] {
   const nameOf = (id: string) => readAgent(sqlite, id)?.name ?? id
   return rowsOf(sqlite, goal.id).map((row) => ({
@@ -118,15 +138,16 @@ export function findingsOf(
 
 const HEAD = 'About the app of this goal:'
 const TOLD_MAX = 30
-/** What an agent is told with its turn: whether it can look at the app, and what is still wrong there. Any number of times. */
+/** What an agent is told with its turn: whether it can look at the app, and what is still wrong there. It is put
+ * together for each turn and never kept with the step's own words, so nobody has to look whether it is in them. */
 export function withApp(
   sqlite: DatabaseSync,
-  goal: Pick<GoalRow, 'id' | 'news'>,
+  goal: Pick<GoalRow, 'id' | 'commit_id'>,
   input: string,
   looks: boolean,
 ): string {
   const open = rowsOf(sqlite, goal.id).filter(({ fixed }) => fixed === 0)
-  if (input.includes(HEAD) || (!looks && open.length === 0)) return input
+  if (!looks && open.length === 0) return input
   return [
     ...[input, '', HEAD],
     ...(looks

@@ -50,28 +50,30 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
   return (
     <div ref={whole} className="bold-cs" data-protected="flex">
       <MoreCard id="agent-screen" title="Screen">
-        {phone ? (
-          <p className="bold-cs-phone">
-            <b>Browser</b> <span>{coding ? (on ? 'On' : 'Off') : ''}</span>
-          </p>
-        ) : (
-          <label className="bold-lw-row">
-            <b>Browser</b>
-            <input
-              type="checkbox"
-              role="switch"
-              className="bold-lw-switch"
-              checked={on}
-              disabled={!coding || save.isPending}
-              onChange={() => {
-                save.reset()
-                if (on) setOpen('off')
-                else turn(true)
-              }}
-            />
-          </label>
-        )}
-        <p>A locked browser of its own, for web apps.</p>
+        <div className="bold-cs-part">
+          {phone ? (
+            <p className="bold-cs-phone">
+              <b>Browser</b> <span>{coding ? (on ? 'On' : 'Off') : ''}</span>
+            </p>
+          ) : (
+            <label className="bold-lw-row">
+              <b>Browser</b>
+              <input
+                type="checkbox"
+                role="switch"
+                className="bold-lw-switch"
+                checked={on}
+                disabled={!coding || save.isPending}
+                onChange={() => {
+                  save.reset()
+                  if (on) setOpen('off')
+                  else turn(true)
+                }}
+              />
+            </label>
+          )}
+          <p>A locked browser of its own, for web apps.</p>
+        </div>
         {on && !phone && (
           <button
             type="button"
@@ -87,19 +89,22 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
             <Chevron />
           </button>
         )}
-        {on && apps.isError && (
-          <Fail>{problem(apps.error, 'Couldn’t read how the app starts.')}</Fail>
-        )}
-        {on && apps.data?.unready && <p className="small">{apps.data.unready}</p>}
-        <p className="small muted">
-          Without your files and sign-ins. In long work it sees only the work’s own copy of the app.
-          {phone && ' You can change this on a computer.'}
-        </p>
-        {on && (
-          <Link className="link" to={boldAgentScreenLink(agent.id)}>
-            Open {name}’s screen
-          </Link>
-        )}
+        <div className="bold-cs-part">
+          {on && apps.isError && (
+            <Fail>{problem(apps.error, 'Couldn’t read how the app starts.')}</Fail>
+          )}
+          {on && apps.data?.unready && <p className="small">{apps.data.unready}</p>}
+          <p className="small muted">
+            Without your files and sign-ins. In long work it sees only the work’s own copy of the
+            app.
+            {phone && ' You can change this on a computer.'}
+          </p>
+          {on && (
+            <Link className="link" to={boldAgentScreenLink(agent.id)}>
+              Open {name}’s screen
+            </Link>
+          )}
+        </div>
         <p role="status" className="bold-sr-only">
           {said}
         </p>

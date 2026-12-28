@@ -5,7 +5,8 @@ import { GONE } from '../long-work/long-work-model.ts'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { Frame } from '../shared-browser/SharedBrowserDialog.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
-import { formOf, putOf, type AppForm, type AppValue } from './app-model.ts'
+import { formOf, nextKey, putOf, type AppForm, type AppValue } from './app-model.ts'
+import { AppBefore } from './AppBefore.tsx'
 import { dropApp, putApp, workAppsQuery } from './app-queries.ts'
 
 /** How Score starts the app of a project, said by a person once, with the security password (decision 250). */
@@ -40,7 +41,6 @@ export function AppWindow({
       ...form,
       values: form.values.map((one) => (one.key === key ? { ...one, ...next } : one)),
     })
-  const nextKey = Math.max(-1, ...form.values.map(({ key }) => key)) + 1
   return (
     <Frame labelledBy={id} wide onClose={onClose}>
       <form className="bold-lw-window" autoComplete="off" onSubmit={submit}>
@@ -147,7 +147,7 @@ export function AppWindow({
               onClick={() =>
                 setForm({
                   ...form,
-                  values: [...form.values, { key: nextKey, name: '', value: '' }],
+                  values: [...form.values, { key: nextKey(form.values), name: '', value: '' }],
                 })
               }
             >
@@ -155,10 +155,14 @@ export function AppWindow({
             </button>
           </div>
         )}
+        <AppBefore
+          form={form}
+          needsPostgres={now.needsPostgres}
+          onChange={(next) => setForm({ ...form, ...next })}
+        />
         <p className="bold-lw-note">
-          A database in a file works. An app that needs a database server, such as Postgres, can’t
-          run here yet. Only this one address is reached, and everything the app needs has to be in
-          the copy.
+          There is no network, so nothing can be downloaded. The app gets the installed packages
+          (node_modules) of the folder; yours are never changed. Only this one address is reached.
         </p>
         <PasswordField {...secret.field} />
         <SettingRefusal problem={secret.problem} />
