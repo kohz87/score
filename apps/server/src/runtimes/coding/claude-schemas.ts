@@ -127,6 +127,41 @@ const TaskNotification = z.object({
   usage: SubUsage.optional(),
   is_error: z.boolean().optional(),
 })
+// A task that no tool call began, such as the reviewer of `/code-review` (2.1.358, recorded 2026-12-28): the same records
+// without `tool_use_id`. It has no row in the chat.
+const OwnTask = { tool_use_id: z.undefined().optional(), is_error: z.literal(false).optional() }
+const OwnTaskStarted = TaskStarted.extend(OwnTask)
+const OwnTaskNews = z.union([
+  TaskProgress.extend(OwnTask),
+  TaskUpdated.extend(OwnTask),
+  TaskNotification.extend(OwnTask),
+])
+/**
+ * Records of ordinary work that hold neither the answer nor a failure (2.1.358, recorded 2026-12-28): a check of the project
+ * that was late, a sign of life every 30 seconds of a command in front, a commit. Read by their whole shape, not by name only.
+ */
+const WorkNotice = z.union([
+  z.object({
+    type: z.literal('system'),
+    subtype: z.literal('informational'),
+    tag: z.literal('hook_no_verdict'),
+    hook_no_verdict: z.object({ hook_event: z.string().min(1) }).loose(),
+    is_error: z.literal(false).optional(),
+  }),
+  z.object({
+    type: z.literal('system'),
+    subtype: z.literal('vcs_state_changed'),
+    kind: z.string().min(1),
+    is_error: z.literal(false).optional(),
+  }),
+  z.object({
+    type: z.literal('tool_progress'),
+    tool_use_id: z.string().min(1),
+    tool_name: z.string().min(1),
+    elapsed_time_seconds: Count,
+    is_error: z.literal(false).optional(),
+  }),
+])
 const IGNORABLE_BLOCKS = new Set(['image', 'redacted_thinking', 'document'])
 
 export {
@@ -139,6 +174,8 @@ export {
   IGNORABLE_SYSTEM,
   InitEvent,
   MessageEvent,
+  OwnTaskNews,
+  OwnTaskStarted,
   ResultEvent,
   SystemNotice,
   TaskNotification,
@@ -149,4 +186,5 @@ export {
   ThinkingBlock,
   ToolResultBlock,
   ToolUseBlock,
+  WorkNotice,
 }

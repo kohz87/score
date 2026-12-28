@@ -4,7 +4,7 @@ import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
 import { FIXTURES } from './coding-fixtures.ts'
 
 // LW-1: what the real Claude Code 2.1.358 sent with its input kept open and background commands on, and what today's
-// parser makes of it. Part 2 of the long work changes the parser: the first table then changes with it, the facts stay.
+// parser makes of it. Streaming input (part 2 of the long work) changes the first table again; the facts stay.
 
 type Record_ = Record<string, unknown>
 const FOLDER = `${FIXTURES}long-work/`
@@ -42,20 +42,20 @@ test.each([
   ],
   // An empty result comes before the real one when a session goes on that was killed with a command open.
   ['resumed', 'Claude Code reported activity after its result', null],
-  // Its reviewer is a task that no tool call began.
-  ['review', `${LATE} (system/task_started)`, /^sum\.js:2/],
-  // Every 30 seconds of a command in front it says that it is still there.
-  ['long-front', 'Claude Code sent a record Score could not validate', 'finished front12'],
-  // A check of the project that gave no answer in time.
-  ['broken-hooks', `${LATE} (system/informational)`, 'done'],
-  ['exact-rule', `${LATE} (system/informational)`, 'done.'],
+  // LW1-1: its reviewer is a task that no tool call began.
+  ['review', null, /^sum\.js:2/],
+  // LW1-3: every 30 seconds of a command in front it says that it is still there.
+  ['long-front', null, 'finished front12'],
+  // LW1-2: a check of the project that gave no answer in time.
+  ['broken-hooks', null, 'done'],
+  ['exact-rule', null, 'done.'],
   // One result each: nothing is lost.
   ['asks', null, 'done.'],
   ['steps', null, 'Branch: job-two; word to remember: maple.'],
   ['side-by-side', null, 'all done.'],
   ['worktrees', null, 'all done.'],
-  // A commit has a record of its own.
-  ['worktree-base', `${LATE} (system/vcs_state_changed)`, 'all done.'],
+  // LW1-4: a commit has a record of its own.
+  ['worktree-base', null, 'all done.'],
   ['worktrees-background', 'Claude Code reported activity after its result', 'all done.'],
 ])('today: the parser on "%s"', (name, loss, reply) => {
   const { results, ...rest } = parsed(received(name).filter((one) => !OPTED_IN.test(kindOf(one))))
@@ -83,7 +83,7 @@ test('today: each command at the start of a message as a run of its own', () => 
     ['/nonesuch', 1, true, null],
     ['/trial-skill', 1, true, null],
     ['/goal', 1, true, null],
-    ['/code-review', 1, true, `${LATE} (system/task_started)`],
+    ['/code-review', 1, true, null],
     // Its result has no words.
     ['/compact', 1, false, null],
   ])

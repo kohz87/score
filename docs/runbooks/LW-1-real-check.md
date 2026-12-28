@@ -62,9 +62,9 @@ Ask for the state with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`.
 ## Today's parser
 
 It takes the first result for the whole run and calls the rest a contradiction. A command that takes more than about 3 seconds in front, and every
-background command, shows as a sub-agent; `task_type` tells them apart. The state records count as loss. Three faults exist already today (`docs/bugs/v2.md`,
-LW1-1 to LW1-3): `/code-review`, a late hook, and a command of more than 30 seconds in front make the answer count as incomplete.
-A commit does it too (LW1-4), if its record also comes without the state switched on. `apps/server/test/runtimes/coding-long-work-recordings.test.ts` holds all of this over the recordings in
+background command, shows as a sub-agent; `task_type` tells them apart. The state records count as loss. Four faults of ordinary turns are repaired since (`docs/bugs/v2.md`,
+LW1-1 to LW1-4): `/code-review`, a late hook, a command of more than 30 seconds in front and a commit made the answer count as incomplete.
+`apps/server/test/runtimes/coding-long-work-recordings.test.ts` holds all of this over the recordings in
 `apps/server/test/fixtures/coding/long-work/`.
 
 ## To repeat it for a new version

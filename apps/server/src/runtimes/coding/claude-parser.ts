@@ -12,6 +12,8 @@ import {
   IGNORABLE_SYSTEM,
   InitEvent,
   MessageEvent,
+  OwnTaskNews,
+  OwnTaskStarted,
   ResultEvent,
   SystemNotice,
   TaskNotification,
@@ -22,6 +24,7 @@ import {
   ThinkingBlock,
   ToolResultBlock,
   ToolUseBlock,
+  WorkNotice,
 } from './claude-schemas.ts'
 import { claudeCounts } from './claude-usage.ts'
 import { detail, preview, resultText, subStatus, systemKind } from './claude-helpers.ts'
@@ -45,6 +48,14 @@ function createInnerClaudeParser(cwd?: string): LineParser {
   let resultSeen = false
   // task_updated names the task, not the Agent tool call: remembered from the other task_* records.
   const taskCalls = new Map<string, string>()
+  // Tasks that no tool call began. News of one that never started stays unrecognised, as with the others.
+  const ownTasks = new Set<string>()
+  const ownTask = (value: unknown): boolean => {
+    const started = OwnTaskStarted.safeParse(value)
+    if (started.success) ownTasks.add(started.data.task_id)
+    const news = OwnTaskNews.safeParse(value)
+    return started.success || (news.success && ownTasks.has(news.data.task_id))
+  }
   // The latest rate-limit windows of the stream (8.1): kept for the meters, never part of a verdict.
   let quota: CodingQuotaWindow[] | null = null
   const subagentEvent = (value: unknown): CodingEvent | null => {
@@ -281,6 +292,7 @@ function createInnerClaudeParser(cwd?: string): LineParser {
         // A record that carries windows is understood; an odd one still counts.
         if (windows) return events
       }
+      if (!resultSeen && (WorkNotice.safeParse(value).success || ownTask(value))) return events
       if (envelopeType === 'system' && !resultSeen) {
         const sub = subagentEvent(value)
         if (sub) {
