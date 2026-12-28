@@ -2,6 +2,7 @@ import type { AgentDetail } from '@score/contract'
 import { usePlugins } from '../../routes/settings/settings-queries.ts'
 import { CanUseCard } from '../agent-more/CanUseCard.tsx'
 import { PluginsCard } from '../agent-more/PluginsCard.tsx'
+import { OwnSubagentsCard } from '../subagents/OwnSubagentsCard.tsx'
 import { ChannelsLine } from './ChannelsLine.tsx'
 import { OpenCard, useOpenState } from './OpenCard.tsx'
 import { ScoreAccessLine } from './ScoreAccessLine.tsx'
@@ -31,6 +32,7 @@ export function ToolsSection({
       <h2 id="agent-section-tools-title">Tools</h2>
       <div className="bold-agent-tools">
         <CanUseCard agent={agent} coding={coding} />
+        {coding && <OwnSubagentsCard agent={agent} />}
         {!coding && (
           <div className="bold-agent-stack">
             <OpenCard

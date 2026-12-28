@@ -4,9 +4,9 @@ import { createGoalDrafter } from './domain/goals/work/drafter.ts'
 import { reportsLimit } from './domain/goals/work/limit.ts'
 import type { GoalPlace } from './domain/goals/work/place.ts'
 import { createGoalRunner, type RunningGoals } from './domain/goals/work/runner.ts'
-import { goalCommands } from './domain/goals/work/store.ts'
 import type { EnginePort } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
+import { goalCommands, goalFolder } from './runtimes/coding/long-work/goal-list.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
 
 export interface ServerGoalsDeps {
@@ -37,5 +37,6 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })
   services.commands ??= goalCommands
   services.reportsLimit ??= reportsLimit
+  services.commandsIn ??= goalFolder
   return runner
 }

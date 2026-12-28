@@ -112,7 +112,7 @@ export function beginRound(
   const pause = (reason: 'asks' | 'brake', note: string) =>
     pauseGoal(sqlite, goalId, { reason, note }, now)
   const still = owed ? { ...orders, end: { kind: 'me' as const } } : orders
-  const problem = problemOf(sqlite, still, { services, round: goal.round, now })
+  const problem = problemOf(sqlite, still, { services, jobId: goal.job_id, round: goal.round, now })
   if (problem) return no('not_ready', pause('asks', problem))
   if (inVain(sqlite, goal, null, orders.starts) >= CIRCLE)
     return no('brake', pause('brake', `${CIRCLE} rounds with nothing new.`))

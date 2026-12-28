@@ -22,6 +22,7 @@ const STARTS = {
   'knowledge/rename-noreplace.ts': 'the helper that renames without replacing',
   'runtimes/check/spawn-check.ts': 'the result check the person wrote',
   'runtimes/coding/cli.ts': 'the locator: version and help probes',
+  'runtimes/coding/long-work/rules-try.ts': 'a folder’s own checks, asked about made-up commands',
   'runtimes/coding/pdeathsig-exec.py': 'ties a child to Score and execs the command it is given',
   'runtimes/coding/pdeathsig-exec.ts': 'finds python for the helper above',
   'runtimes/coding/pidfd-signal.ts': 'signals a process by pidfd',

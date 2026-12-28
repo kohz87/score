@@ -56,6 +56,8 @@ export interface World {
   copy: { trouble: string | null; isGrave: boolean; leftBehind: string[] }
   /** For each copy made: what each of the chat's earlier goals brought. */
   earlier: string[][][]
+  /** The project's list of commands that Score may run. */
+  listed: Set<string>
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -122,7 +124,8 @@ export async function world(
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
-  const services: GoalServices = { commands: () => ['make test', 'make build'] }
+  const listed = new Set(['make test', 'make build'])
+  const services: GoalServices = { commands: () => [...listed] }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -203,6 +206,7 @@ export async function world(
       writes,
       copy,
       earlier,
+      listed,
       settle,
     },
     now() {

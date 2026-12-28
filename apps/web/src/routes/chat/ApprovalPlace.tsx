@@ -1,8 +1,15 @@
-import { listFacts, otherReasons, type Approval, type ApprovalChoice } from '@score/contract'
+import {
+  isPhone,
+  listFacts,
+  otherReasons,
+  type Approval,
+  type ApprovalChoice,
+} from '@score/contract'
 import { useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react'
 import { approvalChip, clock } from '../../live/resolved.ts'
 import { ResolvedChip } from '../../live/ResolvedChip.tsx'
 import { needsItsCard, shownCalls, unsentTicks, type ListPress } from './approval-list-model.ts'
+import { AlwaysForAgent } from './AlwaysForAgent.tsx'
 import { ListAnswers } from './ApprovalList.tsx'
 import { ListedCalls } from './ListedCall.tsx'
 import {
@@ -166,6 +173,12 @@ export function ScoreApprovalParts({
     list?.calls.flatMap(({ n, state }) => (out.has(n) || state !== 'waiting' ? [] : [n])),
   )
   const ownAnswers = list !== undefined && (needsItsCard(approval) || list.next !== null)
+  const forAgent =
+    waits && !ownAnswers && approval.choices.includes('once') && canApprove(approval)
+      ? approval.forAgent
+      : undefined
+  const phone = isPhone(navigator.userAgent)
+  const [always, setAlways] = useState(false)
   const answer = (choice: ApprovalChoice) => ({
     type: 'button' as const,
     'data-protected': 'any',
@@ -232,7 +245,10 @@ export function ScoreApprovalParts({
       {waits && list && ownAnswers && (
         <ListAnswers {...{ approval, list, ticked, sending, decide }} />
       )}
-      {waits && !ownAnswers && (
+      {forAgent && always && (
+        <AlwaysForAgent given={forAgent} {...{ sending, decide }} onBack={() => setAlways(false)} />
+      )}
+      {waits && !ownAnswers && !(forAgent && always) && (
         <div className="score-approval-answers" data-protected="flex">
           {approval.choices.includes('once') && canApprove(approval) && (
             <button className="btn" {...answer('once')}>
@@ -249,7 +265,23 @@ export function ScoreApprovalParts({
               Don’t
             </button>
           )}
+          {forAgent && !phone && (
+            <button
+              type="button"
+              className="btn ghost"
+              data-protected="any"
+              disabled={sending}
+              onClick={() => setAlways(true)}
+            >
+              Always for this agent…
+            </button>
+          )}
         </div>
+      )}
+      {forAgent && phone && (
+        <p className="score-approval-grant" data-protected="any">
+          “Always” can be added on a computer.
+        </p>
       )}
       {waits && grant && !ownAnswers && (
         <p className="score-approval-grant" data-protected="any" id={grantId}>

@@ -1,8 +1,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import type { LongWork } from '../../packages/contract/src/long-work.ts'
 import { MOST_AT_ONCE } from '../../apps/server/src/runtimes/coding/long-work/slots.ts'
 import { HOOK_SAYS, WORDS, type Project } from './project.ts'
 import { at, wordAt } from './records.ts'
+import { stopOne } from './stop-one.ts'
 import type { Turn, TurnControl, TurnOptions } from './turn.ts'
 
 // What Score counts on in Claude Code for long work: each point is one or two turns, and says in plain words what was wrong. Never
@@ -359,6 +361,35 @@ Then answer "done".`,
         [turn.work.commands.every((one) => one.state !== 'running'), 'Score isn’t told of the end'],
         [turn.left === 0, 'Something still ran after the Stop'],
       )
+    },
+  },
+  {
+    ...{ id: 'stop-one', title: 'One command is ended alone, and the turn goes on' },
+    check: async (play) => {
+      const named = (work: LongWork, text: string) => work.commands.find((one) => one.text === text)
+      const stop = stopOne((work) => named(work, 'sleep 20') && named(work, 'sleep 305'))
+      const turn = await play({
+        prompt: `${SLOW} Start these two commands with run_in_background, each in a call of its own: sleep 305, sleep 20. Then end your turn. When you are told that both are over, answer "done".`,
+        ...{ allows: ['sleep 305', 'sleep 20'], during: stop.during },
+      })
+      const other = named(turn.work, 'sleep 20')?.state
+      return (
+        stop.wrong(turn) ??
+        clean(turn) ??
+        first([other === 'done', 'The other one didn’t go on to its end'])
+      )
+    },
+  },
+  {
+    ...{ id: 'stop-own-agent', title: 'An agent of its own is ended alone, and the turn goes on' },
+    check: async (play) => {
+      const stop = stopOne((work) => work.agents[0], 5_000)
+      const turn = await play({
+        prompt:
+          'Start one agent with the Agent tool, with run_in_background. Its task: "Run this in front with the Bash tool: sleep 306. Then answer done." Then end your turn. When you are told how it ended, answer "done".',
+        ...{ allows: ['sleep 306'], during: stop.during },
+      })
+      return stop.wrong(turn) ?? clean(turn)
     },
   },
   {

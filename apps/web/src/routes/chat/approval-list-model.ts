@@ -3,7 +3,11 @@ import type { Approval, ListAnswer } from '@score/contract'
 // What the card of a connector's calls decides without drawing (RT.R3-31).
 
 /** What an answer on a card holds. The password goes with the answer and is kept nowhere. */
-export type ListPress = ListAnswer & { password?: string }
+export type ListPress = ListAnswer & {
+  password?: string
+  /** Yes, and this command goes on the agent's list of commands without asking (decision 245). */
+  forAgent?: true
+}
 
 /** The lines that were ticked when an answer didn't get through: the card comes back with exactly these. */
 export const unsentTicks = new Map<string, readonly number[]>()

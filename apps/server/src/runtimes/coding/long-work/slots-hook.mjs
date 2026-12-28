@@ -27,7 +27,10 @@ if (input?.run_in_background === true && !takesPlace(String(id)))
       hookSpecificOutput: {
         hookEventName: 'PreToolUse',
         permissionDecision: 'deny',
-        permissionDecisionReason: `${most} commands run in the background already, and no more may. Wait for one to end, or stop one, then start this again.`,
+        permissionDecisionReason:
+          most === '0'
+            ? 'The person doesn’t want commands in the background. Run it in front and wait for it.'
+            : `${most} commands run in the background already, and no more may. Wait for one to end, or stop one, then start this again.`,
       },
     }),
   )

@@ -1,0 +1,326 @@
+/* Long work on an agent's page (decision 245). The tile keeps its size whatever is on: a row is one line of 46px, and what
+   needs room is a window. The windows are the dialog of the shared browser, which is a protected surface. */
+[data-ui='bold'] .bold-lw-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-lw-row:first-child,
+[data-ui='bold'] .bold-mc > .bold-lw-row {
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-lw-row > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-lw-card[data-off] .bold-lw-row:not(:first-child),
+[data-ui='bold'] .bold-lw-card[data-off] .bold-lw-value {
+  color: var(--muted);
+}
+
+[data-ui='bold'] button.bold-lw-row:hover > :first-child {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .bold-lw-rows {
+  width: 100%;
+}
+
+[data-ui='bold'] .bold-lw-value {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-lw-card > h2 {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  width: 100%;
+}
+
+[data-ui='bold'] .bold-lw-paused,
+[data-ui='bold'] .bold-lw-card [data-warn] {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .bold-lw-switch {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: var(--field);
+  box-shadow: inset 0 0 0 1px var(--faint);
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-lw-switch::before {
+  content: '';
+  position: absolute;
+  top: 4px;
+  left: 4px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+[data-ui='bold'] .bold-lw-switch:checked {
+  background: var(--hi-bg);
+  box-shadow: none;
+}
+
+[data-ui='bold'] .bold-lw-switch:checked::before {
+  left: 22px;
+  background: var(--hi-ink);
+}
+
+[data-ui='bold'] .bold-lw-switch:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* The windows. In a tile the colours of panel and field have changed places; a window stands on the page. */
+[data-ui='bold'] .bold-lw-card .bold-sb-dialog {
+  --panel: var(--on-tile);
+  --field: var(--tile);
+  width: min(480px, calc(100vw - 32px));
+  padding: 32px;
+  border-radius: var(--r-card);
+}
+
+[data-ui='bold'] .bold-lw-card .bold-sb-dialog[data-wide] {
+  width: min(640px, calc(100vw - 32px));
+}
+
+[data-ui='bold'] .bold-lw-window {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .bold-lw-window h2 {
+  font-size: 18px;
+}
+
+[data-ui='bold'] .bold-lw-window h3 {
+  margin: var(--s1) 0 0;
+  font-size: 15px;
+}
+
+[data-ui='bold'] .bold-lw-window p {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-lw-window p[role='alert'] {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .bold-lw-window p.small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .bold-lw-head,
+[data-ui='bold'] .bold-lw-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+}
+
+[data-ui='bold'] .bold-lw-line {
+  flex-wrap: wrap;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .bold-lw-line > span {
+  flex: 1;
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .bold-lw-acts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .bold-lw-window .bold-lw-warn {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: var(--r-in);
+  background: var(--need-bg);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .bold-lw-note {
+  padding: var(--s3) var(--s4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-in);
+}
+
+[data-ui='bold'] .bold-lw-window :is(.bold-lw-mono, code, dd) {
+  font-family: var(--font-m);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-lw-files {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-lw-files > div,
+[data-ui='bold'] .bold-lw-commands > li,
+[data-ui='bold'] .bold-lw-tried > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  min-height: 44px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+  font-size: 14px;
+}
+
+[data-ui='bold'] :is(.bold-lw-files, .bold-lw-commands, .bold-lw-tried) > :first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-lw-files dd {
+  margin: 0;
+  color: var(--muted);
+  text-align: right;
+}
+
+[data-ui='bold'] :is(.bold-lw-commands, .bold-lw-tried) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-lw-commands > li {
+  min-height: 72px;
+}
+
+[data-ui='bold'] .bold-lw-commands > li > div {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-lw-tried span {
+  color: var(--ink2);
+  text-align: right;
+}
+
+[data-ui='bold'] .bold-lw-window summary {
+  font-size: 14px;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .bold-lw-window .bold-lw-result {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .bold-lw-window :is([data-warn], [data-rules='failed'], [data-rules='changed']) {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .bold-lw-window .bold-lw-code {
+  margin: 0;
+  padding: var(--s3) var(--s4);
+  border-radius: var(--r-in);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font: 13px/1.55 var(--font-m);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .bold-lw-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--s4);
+}
+
+/* On a card that asks. */
+[data-ui='bold'] .bold-lw-always {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-lw-always > p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+[data-ui='bold'] .bold-lw-always code {
+  font-family: var(--font-m);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 1180px) {
+  [data-ui='bold'] .bold-agent-tiles-3:has(> .bold-lw-card) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  [data-ui='bold'] .bold-agent-tiles-3 > .bold-lw-card {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 860px) {
+  [data-ui='bold'] .bold-agent-tiles-3:has(> .bold-lw-card),
+  [data-ui='bold'] .bold-lw-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  [data-ui='bold'] .bold-lw-card .bold-sb-dialog {
+    padding: 20px;
+  }
+
+  [data-ui='bold'] .bold-lw-card .btn.btn {
+    min-height: 44px;
+  }
+}
+
+/* The project's list for goals, under the agent's own. */
+[data-ui='bold'] .bold-lw-goals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-lw-acts + .bold-lw-goals,
+[data-ui='bold'] p + .bold-lw-goals {
+  padding-top: var(--s4);
+  border-top: 1px solid var(--line);
+}

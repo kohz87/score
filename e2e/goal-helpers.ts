@@ -36,8 +36,12 @@ export async function withAgents(page: Page, tag: string, work: (ids: string[]) 
           style: { color: n ? '#FFB61E' : '#19C39A', shape: 'triangle' },
         })
       await work(ids)
-    } finally {
-      for (const [n, id] of ids.entries()) await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas')
+    } catch (error) {
+      // The agents may still be at work then. Its own failure is what the test has to show.
+      for (const [n, id] of ids.entries())
+        await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas').catch(() => {})
+      throw error
     }
+    for (const [n, id] of ids.entries()) await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas')
   })
 }

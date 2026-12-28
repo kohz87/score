@@ -22,6 +22,8 @@ import type { SessionRecords } from './project.ts'
 
 export interface TurnControl {
   host: ClaudeHost
+  /** What Score knows of the turn. */
+  work: WorkState
   /** Everything of the program, as when the computer kills it. */
   kill(): void
 }
@@ -119,7 +121,7 @@ export async function playTurn(
   const settingsPath = join(own, 'settings.json')
   writeFileSync(settingsPath, claudeLong.settings([], [], places.hook()), { mode: 0o600 })
   const note = join(own, 'note.md')
-  writeFileSync(note, claudeLong.note, { mode: 0o600 })
+  writeFileSync(note, claudeLong.note(true), { mode: 0o600 })
   if (options.breakPlaces) places.close()
 
   const records: unknown[] = []
@@ -144,7 +146,7 @@ export async function playTurn(
   })
   let child: ChildProcess | null = null
   const control: TurnControl = {
-    host,
+    ...{ host, work },
     kill: () => {
       // By now it may have ended by itself.
       if (child?.exitCode === null) child.kill('SIGKILL')

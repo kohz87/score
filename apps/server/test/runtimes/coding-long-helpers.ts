@@ -38,7 +38,9 @@ export async function reboot(all: Options = {}): Promise<void> {
   // Its commands are in groups of their own, and the unit holds them all the same.
   fake.hooks.members = (pids) =>
     notes().flatMap(({ pid, child }) => (child && pids.includes(pid) ? [child] : []))
-  const long = { ...(askTimes ? { askTimes } : {}), ...(forgottenMs ? { forgottenMs } : {}) }
+  const long = {
+    ...{ ...(askTimes ? { askTimes } : {}), ...(forgottenMs ? { forgottenMs } : {}) },
+  }
   await boot({ ...options, long })
 }
 export async function begin(options: Options = {}, permission = 'workspace-write'): Promise<void> {

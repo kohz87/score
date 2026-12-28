@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import { endLeftProgramTools } from '../../domain/open-tools.ts'
 import { closeRunQuestions } from '../../domain/questions.ts'
+import { endLeftWork } from './long-work/work-store.ts'
 import { CodingRuntimeStops } from './service-stops.ts'
 import { IntentPayload, KIND, ProcessRow, TERMINAL_NOTE, UNRESOLVED_NOTE } from './service-types.ts'
 import { getCodingAgent } from './store.ts'
@@ -82,6 +83,10 @@ export class CodingRuntime extends CodingRuntimeStops {
       })
     }
     db.tx((sqlite) => endLeftProgramTools(sqlite, new Date().toISOString()))
+    await this.deps.ingest.submit({
+      ...{ source: 'running', identity: `left:${randomUUID()}` },
+      apply: ({ sqlite }) => endLeftWork(sqlite),
+    })
     // Launches whose end is proven but whose run was already terminal (a crash between the result and `settled`).
     if (recovered && unit)
       for (const launch of recovered.launches)

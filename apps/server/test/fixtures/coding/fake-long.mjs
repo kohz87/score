@@ -53,8 +53,8 @@ export async function playLong(args, begun) {
   const told = []
   const listed = () =>
     system('background_tasks_changed', {
-      tasks: [...tasks].map(([id, { text }]) => ({
-        ...{ task_id: id, task_type: 'local_bash', description: text },
+      tasks: [...tasks].map(([id, { description }]) => ({
+        ...{ task_id: id, task_type: 'local_bash', description },
       })),
     })
   const taskOver = (id, status) => {
@@ -91,9 +91,12 @@ export async function playLong(args, begun) {
   const user = (line) => line.type === 'user'
   const interrupted = next((line) => line.request?.subtype === 'interrupt')
 
-  const background = (id, ms, text = `sleep ${id}`) => {
+  const background = (id, ms, text = `sleep ${id}`, description = text) => {
     const call = `toolu_${id}`
-    const file = join(tmpdir(), `${id}.output`)
+    // Below the program's own folder, as the real one writes them.
+    const folder = join(tmpdir(), `claude-${process.getuid()}`, 'made-up', 'tasks')
+    mkdirSync(folder, { recursive: true })
+    const file = join(folder, `${id}.output`)
     writeFileSync(file, `output of ${id}\n`)
     use(call, text, { run_in_background: true })
     // In a group of its own, as Claude Code starts them. It only stays once the test knows of it.
@@ -104,10 +107,10 @@ export async function playLong(args, begun) {
     child.stdin.on('error', () => {})
     note({ child: child.pid })
     child.stdin.end('stay')
-    tasks.set(id, { child, call, file, text })
+    tasks.set(id, { child, call, file, description })
     listed()
     system('task_started', {
-      ...{ task_id: id, tool_use_id: call, description: text, task_type: 'local_bash' },
+      ...{ task_id: id, tool_use_id: call, description, task_type: 'local_bash' },
       is_backgrounded: true,
     })
     answer(call, 'running', { backgroundTaskId: id, backgroundOutputPath: file })
@@ -208,6 +211,24 @@ export async function playLong(args, begun) {
       init()
       turn('it was stopped.', { origin: { kind: 'task-notification' } })
       break
+    case 'two-commands':
+    case 'two-commands-deaf': {
+      // The model has its own words for each, and the list of open tasks only has those.
+      deaf = name === 'two-commands-deaf'
+      background('bg1', 600_000, 'sleep 305', 'Wait in the background')
+      const short = background('bg2', 1_000, 'sleep 20', 'Wait in the background')
+      turn('started.')
+      life(first.uuid, 'completed')
+      state('idle')
+      await short
+      taskOver('bg2', 'completed')
+      await next((line) => line.request?.subtype === 'stop_task')
+      if (deaf) await new Promise(() => {})
+      state('running')
+      init()
+      turn('done.', { origin: { kind: 'task-notification' } })
+      break
+    }
     case 'two-asks': {
       // Both at once, and the same.
       use('toolu_ask1', 'du -sh build')
@@ -249,6 +270,14 @@ export async function playLong(args, begun) {
       const line = await readNext()
       turn('passed on.')
       life(line.uuid, 'completed')
+      break
+    }
+    case 'sub': {
+      // What starts an agent of its own is kept from it twice: by the arguments, and when it asks all the same.
+      const denied = args[args.indexOf('--disallowed-tools') + 1].split(',').includes('Agent')
+      const input = { description: 'Look around', prompt: 'x' }
+      const said = await askHost('toolu_sub', { tool_name: 'Agent', input })
+      turn(`kept back: ${denied}; ${said.behavior}: ${said.message}`)
       break
     }
     case 'taken-back': {

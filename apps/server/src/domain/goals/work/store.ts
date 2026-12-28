@@ -299,14 +299,3 @@ export function putRoundEnd(
     )
     .run(goal.id, goal.round, end.commit, end.words, end.files, end.nothingLeft ? 1 : 0)
 }
-
-/** Commands of the agent's folder that Score may run: the seam for the list on the agent's page. */
-export const goalCommands = (sqlite: DatabaseSync, agentId: string): string[] =>
-  z
-    .array(z.object({ command: z.string() }))
-    .parse(
-      sqlite
-        .prepare('SELECT command FROM goal_commands WHERE agent_id = ? ORDER BY command')
-        .all(agentId),
-    )
-    .map(({ command }) => command)

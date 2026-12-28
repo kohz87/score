@@ -22,6 +22,8 @@ import { FilesPanel } from './files/FilesPanel.tsx'
 import { useFilesPlace } from './files/files-state.ts'
 import { PanelFile } from './PanelFile.tsx'
 import { BoldElsewhere } from './room/BoldElsewhere.tsx'
+import { RunningCard, RunningOver } from './running/RunningCard.tsx'
+import { RunningWindow } from './running/RunningWindow.tsx'
 
 type Props = {
   directMode: boolean
@@ -188,12 +190,14 @@ function PanelFrame({
       />
     </ChatOfFile>
   )
+  const at = { roomId: chat.roomId, jobId: chat.jobId, members: chat.members }
   // Full screen has room for the tree and the file side by side.
   const beside = mode === 'full' && !sheet
   let body: ReactNode = null
   if (shownMode === 'results')
     body = (
       <PanelResults
+        running={<RunningCard {...at} visible={visible} sheet={sheet || mode === 'full'} />}
         goal={
           directAgent && visible && chat.roomId && goalCommands(directAgent).length > 0 ? (
             <GoalPanel roomId={chat.roomId} jobId={chat.jobId} />
@@ -214,7 +218,11 @@ function PanelFrame({
     )
   else if (shownMode === 'activity')
     body = chat.source ? (
-      visible && <ChatActivity source={chat.source} agents={agents} onCount={setSteps} />
+      visible && (
+        <ChatActivity source={chat.source} agents={agents} onCount={setSteps}>
+          <RunningOver {...at} visible={visible} />
+        </ChatActivity>
+      )
     ) : (
       <div className="sidebody">
         <p className="bold-chat-note">No steps yet.</p>
@@ -262,64 +270,67 @@ function PanelFrame({
   const away = shownMode === 'elsewhere'
 
   return (
-    <div
-      className={`bold-sidecol${sheet && sheetOpen ? ' open' : ''}`}
-      hidden={(sheet && !sheetOpen) || hidden}
-      style={width === null ? undefined : { width }}
-    >
-      <aside
-        className="side"
-        id="bold-side-panel"
-        ref={sideRef}
-        aria-label="Side panel"
-        aria-modal={sheet && sheetOpen ? true : undefined}
+    <>
+      <RunningWindow roomId={chat.roomId} jobId={chat.jobId} agents={agents} />
+      <div
+        className={`bold-sidecol${sheet && sheetOpen ? ' open' : ''}`}
+        hidden={(sheet && !sheetOpen) || hidden}
+        style={width === null ? undefined : { width }}
       >
-        <PanelTabs
-          tabs={tabs}
-          active={away ? null : (shownMode as PanelTab)}
-          onPick={onPick}
-          mode={mode}
-          sheet={sheet}
-          onMode={onMode}
-          onClose={onCloseSheet}
-          closeRef={phoneCloseRef}
-        />
-        {away && elsewhereAgent && (
-          <div className="sidehead">
-            <span className="bold-elsewhere-label">
-              <AgentGlyph
-                agent={elsewhereAgent}
-                size="sm"
-                bare
-                decorative
-                mood={agentMood(elsewhereAgent)}
-              />{' '}
-              {label}
-            </span>
-          </div>
-        )}
-        <div className="bold-needs-slot bold-panel-needs" data-protected ref={needsRef} />
-        <div
-          className="bold-panel-body"
-          id="bold-panel-body"
-          role="tabpanel"
-          aria-label={away ? label : undefined}
-          aria-labelledby={away ? undefined : `bold-panel-tab-${shownMode}`}
-          onKeyDown={(event) => {
-            // Beside the chat Escape in the file goes back to the list; a sheet and full screen have their own.
-            if (event.key !== 'Escape' || event.defaultPrevented) return
-            if (shownMode !== 'file' || !file || file.over) return
-            event.preventDefault()
-            file.onBack()
-          }}
+        <aside
+          className="side"
+          id="bold-side-panel"
+          ref={sideRef}
+          aria-label="Side panel"
+          aria-modal={sheet && sheetOpen ? true : undefined}
         >
-          {body}
-        </div>
-        {/* Activity counts its own rows; a panel out of sight counts nothing. */}
-        {chat.source && visible && shownMode !== 'activity' && (
-          <StepCount source={chat.source} onCount={setSteps} />
-        )}
-      </aside>
-    </div>
+          <PanelTabs
+            tabs={tabs}
+            active={away ? null : (shownMode as PanelTab)}
+            onPick={onPick}
+            mode={mode}
+            sheet={sheet}
+            onMode={onMode}
+            onClose={onCloseSheet}
+            closeRef={phoneCloseRef}
+          />
+          {away && elsewhereAgent && (
+            <div className="sidehead">
+              <span className="bold-elsewhere-label">
+                <AgentGlyph
+                  agent={elsewhereAgent}
+                  size="sm"
+                  bare
+                  decorative
+                  mood={agentMood(elsewhereAgent)}
+                />{' '}
+                {label}
+              </span>
+            </div>
+          )}
+          <div className="bold-needs-slot bold-panel-needs" data-protected ref={needsRef} />
+          <div
+            className="bold-panel-body"
+            id="bold-panel-body"
+            role="tabpanel"
+            aria-label={away ? label : undefined}
+            aria-labelledby={away ? undefined : `bold-panel-tab-${shownMode}`}
+            onKeyDown={(event) => {
+              // Beside the chat Escape in the file goes back to the list; a sheet and full screen have their own.
+              if (event.key !== 'Escape' || event.defaultPrevented) return
+              if (shownMode !== 'file' || !file || file.over) return
+              event.preventDefault()
+              file.onBack()
+            }}
+          >
+            {body}
+          </div>
+          {/* Activity counts its own rows; a panel out of sight counts nothing. */}
+          {chat.source && visible && shownMode !== 'activity' && (
+            <StepCount source={chat.source} onCount={setSteps} />
+          )}
+        </aside>
+      </div>
+    </>
   )
 }

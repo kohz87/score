@@ -58,7 +58,7 @@ export function tidied(orders: GoalOrders, known: KnownAgents): GoalOrders {
 export function problemOf(
   sqlite: DatabaseSync,
   orders: GoalOrders,
-  { services, round, now }: { services: GoalServices; round: number; now: string },
+  { services, jobId, round, now }: { services: GoalServices; jobId: string; round: number; now: string }, // prettier-ignore
 ): string | null {
   const known = goalAgents(sqlite)
   const { agents, unknown } = onTheList(orders, known)
@@ -74,7 +74,7 @@ export function problemOf(
     return `Round ${round} has begun, so at least ${round}.`
   if (orders.end.kind === 'time' && orders.end.at <= now)
     return 'Choose a time that is still to come.'
-  const commands = services.commands?.(sqlite, orders.starts) ?? []
+  const commands = services.commands?.(sqlite, orders.starts, jobId) ?? []
   const other = orders.doneWhen.find(({ kind, words }) => kind === 'command' && !commands.includes(words)) // prettier-ignore
   if (other) return 'Score can’t run one of the commands under “Done when”.'
   const blind = agents.find(({ agentId, screen }) => screen && !(services.screens?.(sqlite, agentId) ?? []).includes(screen)) // prettier-ignore

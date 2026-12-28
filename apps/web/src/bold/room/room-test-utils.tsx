@@ -14,7 +14,7 @@ import { vi } from 'vitest'
 import type { ReactNode } from 'react'
 import { createQueryClient, StreamContext } from '../../data/query-client.ts'
 import { createStreamQueryRegistry, immediateFrameScheduler } from '../../data/resync.ts'
-import type { StreamClient } from '../../data/stream.ts'
+import type { StreamClient, StreamControl } from '../../data/stream.ts'
 
 export const agents: AgentSummary[] = [
   {
@@ -162,6 +162,7 @@ export function renderInRoom(
   const queryClient = createQueryClient()
   queryClient.setDefaultOptions({ queries: { retry: false } })
   const listeners = new Set<(event: StreamEvent) => void>()
+  const controls = new Set<(control: StreamControl) => void>()
   const stream =
     client ??
     ({
@@ -169,7 +170,10 @@ export function renderInRoom(
         listeners.add(listener)
         return () => listeners.delete(listener)
       },
-      onControl: () => () => undefined,
+      onControl: (listener: (control: StreamControl) => void) => {
+        controls.add(listener)
+        return () => controls.delete(listener)
+      },
     } as unknown as StreamClient)
   const queries = createStreamQueryRegistry(queryClient, stream, immediateFrameScheduler)
   const result = render(
@@ -185,6 +189,12 @@ export function renderInRoom(
     queries,
     emit(event: StreamEvent) {
       for (const listener of listeners) listener(event)
+    },
+    /** The connection was lost and is back, and nothing was missed as far as the server knows. */
+    reconnect() {
+      const frame = { type: 'stream.hello' } as StreamControl['frame']
+      for (const listener of controls)
+        listener({ frame, resync: false, epochChanged: false, first: false })
     },
   }
 }
