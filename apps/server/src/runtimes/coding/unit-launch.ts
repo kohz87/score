@@ -5,8 +5,8 @@ export interface UnitLaunchOptions {
   unit: string
   /** One escalation grace (ms). */
   graceMs: number
-  /** Time left in the turn (ms) when the unit starts: the monotonic backstop for the wall-clock deadline. */
-  remainingTurnMs: number
+  /** Time left in the turn (ms) when the unit starts: the monotonic backstop for the wall-clock deadline. `none`: no end. */
+  remainingTurnMs: number | 'none'
   home: string
   /** Absolute node, supervisor.mjs and the spec file. */
   node: string
@@ -34,6 +34,9 @@ export function unitProperties(
   options: Pick<UnitLaunchOptions, 'graceMs' | 'remainingTurnMs' | 'managerEnvNames'>,
 ): string[] {
   const stop = 2 * options.graceMs + 5000
+  const left = options.remainingTurnMs
+  // Said outright: what is left out would be the manager's own default.
+  const most = left === 'none' ? 'infinity' : seconds(Math.max(0, left) + stop)
   return [
     'Type=exec',
     'ExitType=main',
@@ -42,7 +45,7 @@ export function unitProperties(
     `TimeoutStopSec=${seconds(stop)}`,
     'FinalKillSignal=SIGKILL',
     'SendSIGKILL=yes',
-    `RuntimeMaxSec=${seconds(Math.max(0, options.remainingTurnMs) + stop)}`,
+    `RuntimeMaxSec=${most}`,
     'TasksAccounting=yes',
     'StandardInput=null',
     'StandardOutput=null',

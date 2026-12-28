@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { fakeCodexLogin } from './fake-codex-login.mjs'
 import { fakeFeatures, fakeSearch, isSearch } from './fake-codex-search.mjs'
 import { openAsks } from './fake-asks.mjs'
+import { playLong } from './fake-long.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
 const here = dirname(fileURLToPath(import.meta.url))
@@ -59,6 +60,24 @@ if (runtime === 'claude-code' && args[0] === 'auth') {
     )
   process.exit(says === 'out' ? 1 : 0)
 }
+
+// LW-2: with its input kept open it plays a turn of its own kind, and never ends before that is closed.
+if (runtime === 'claude-code' && args.includes('--input-format'))
+  await playLong(args, (first) => {
+    const file = process.env.SCORE_CODING_FAKE_LOG
+    const at = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : null)
+    const read = (path) => (path ? readFileSync(path, 'utf8') : null)
+    if (file)
+      appendFileSync(
+        file,
+        `${JSON.stringify({
+          ...{ runtime, args, cwd: process.cwd(), prompt: first, pid: process.pid },
+          settings: read(at('--settings')),
+          appended: { content: read(at('--append-system-prompt-file')) },
+          env: Object.keys(process.env).sort(),
+        })}\n`,
+      )
+  })
 
 let prompt = ''
 process.stdin.setEncoding('utf8')

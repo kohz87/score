@@ -2,7 +2,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
 
-// Fixed bugs LW1-1 to LW1-4: four records of ordinary work made the answer count as incomplete. The recordings of the
+// Fixed bugs LW1-1 to LW1-4 and LW2-1: records of ordinary work made the answer count as incomplete, or as empty. The recordings of the
 // real program are in coding-long-work-recordings.test.ts; here is what may vary around them, and what still counts.
 
 type Line = Record<string, unknown>
@@ -84,4 +84,32 @@ test('news of a task that never began still counts as loss, also beside one that
     expect(run([record, success]).lost).not.toBeNull()
     expect(run([started, record, success]).lost).not.toBeNull()
   }
+})
+
+/** The first result after a kill: it only takes note of what was open then. */
+const noted = {
+  ...{ ...success, result: '', num_turns: 0, origin: { kind: 'task-notification' } },
+}
+
+test('LW2-1: any number of results that only take note come before the answer, and none is it', () => {
+  fc.assert(
+    fc.property(fc.array(fc.constantFrom(noted, lateHook, commit), { maxLength: 8 }), (records) => {
+      const { events, lost } = run([...records, text, success])
+      expect(lost).toBeNull()
+      expect(events.map(({ kind }) => kind)).toEqual(['text', 'result'])
+      expect(events.at(-1)).toMatchObject({ verdict: { eligible: true, reply: 'Done.' } })
+    }),
+  )
+})
+
+test('LW2-1: one that has words, an error, turns or no such origin is a result like every other', () => {
+  const others: Line[] = [
+    { ...noted, result: 'Words.' },
+    { ...noted, is_error: true },
+    { ...noted, num_turns: 1 },
+    { ...noted, origin: undefined },
+  ]
+  for (const record of others) expect(run([record, success]).lost).not.toBeNull()
+  // Alone it is no answer.
+  expect(run([noted]).events).toEqual([])
 })

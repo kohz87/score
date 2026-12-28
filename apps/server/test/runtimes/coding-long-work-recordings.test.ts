@@ -40,8 +40,8 @@ test.each([
     `${LATE} (system/thinking_tokens, after the result)`,
     /background agent is still running/,
   ],
-  // An empty result comes before the real one when a session goes on that was killed with a command open.
-  ['resumed', 'Claude Code reported activity after its result', null],
+  // LW2-1: an empty result comes before the real one when a session goes on that was killed with a command open.
+  ['resumed', null, /walnut/i],
   // LW1-1: its reviewer is a task that no tool call began.
   ['review', null, /^sum\.js:2/],
   // LW1-3: every 30 seconds of a command in front it says that it is still there.
@@ -94,17 +94,15 @@ test('today: the state of the session, once asked for, is loss in every run', ()
     expect(parsed(received(name)).loss, name).toContain('system/session_state_changed')
 })
 
-test('today: a command shows as a sub-agent, in the background and after some seconds in front', () => {
-  for (const [name, calls] of [
-    ['background', ['toolu_1']],
-    ['message', ['toolu_1', 'toolu_1']],
-  ] as const) {
+test('LW2-2: a command is no sub-agent, in the background and after some seconds in front', () => {
+  for (const name of ['background', 'message', 'long-front', 'resumed']) {
     const { events } = parsed(received(name))
-    const subs = events.filter((event) => event.kind === 'subagent')
-    expect(subs.map((event) => event.callId)).toEqual(calls)
-    expect(events).toContainEqual(expect.objectContaining({ tool: 'Bash', callId: 'toolu_1' }))
+    expect(events.filter((event) => event.kind === 'subagent')).toEqual([])
+    if (name !== 'resumed')
+      expect(events).toContainEqual(expect.objectContaining({ tool: 'Bash', callId: 'toolu_1' }))
   }
-  // What tells them apart is there and not read.
+  expect(parsed(received('subagents')).events.some(({ kind }) => kind === 'subagent')).toBe(true)
+  // What tells them apart.
   const types = (name: string) =>
     new Set(
       received(name).flatMap((one) => (one.subtype === 'task_started' ? [one.task_type] : [])),

@@ -9,6 +9,7 @@ import { createFrameHandler } from './supervisor-frames.mjs'
 import { createOutputPump } from './supervisor-output.mjs'
 import { EXIT, MAX_FRAME_BYTES, PROTOCOL_VERSION, hashSpec } from './supervisor-protocol.mjs'
 import { replaceReceipt, syncDirectory, writeReceipt } from './supervisor-receipts.mjs'
+import { isPast } from './supervisor-spec.mjs'
 import { notifyWatchdog } from './supervisor-watchdog.mjs'
 
 /**
@@ -200,7 +201,7 @@ export async function runSupervisor(spec, deps = {}) {
     // The receipt's fsyncs block, and the clock moves while they do: check the absolute expiry once more, after the
     // receipt is durable and right before the spawn (F1 #3). `released.json` stays (Score keeps the launch as possibly
     // executed and its step charge); `expired.json` says the CLI never started.
-    if (now() >= spec.deadline) return expireBeforeSpawn()
+    if (isPast(spec.deadline, now())) return expireBeforeSpawn()
     const useWrapper = Boolean(spec.python && spec.wrapper)
     const file = useWrapper ? spec.python : cmd.file
     const args = useWrapper
@@ -245,8 +246,8 @@ export async function runSupervisor(spec, deps = {}) {
       }
     })
     child.stdin.on('error', () => undefined)
-    if (cmd.stdin != null) child.stdin.end(cmd.stdin)
-    else child.stdin.end()
+    if (cmd.stdin != null) child.stdin.write(cmd.stdin)
+    if (!spec.long) child.stdin.end()
     pump(child.stdout, 'stdout')
     pump(child.stderr, 'stderr')
     child.on('exit', (code, signal) => {
@@ -316,6 +317,7 @@ export async function runSupervisor(spec, deps = {}) {
     eof,
     forced,
     limits,
+    long: spec.long === true,
     maybeDrained,
     pauseOutput,
     requestStop,
@@ -333,7 +335,7 @@ export async function runSupervisor(spec, deps = {}) {
   // ---- control loop: deadline, then the watchdog ping, in that order, so a stuck loop stops pinging
   const timer = setInterval(() => {
     if (finished) return
-    if (stopCause === null && now() >= spec.deadline) requestStop('deadline')
+    if (stopCause === null && isPast(spec.deadline, now())) requestStop('deadline')
     if (now() - lastWatchdog >= watchdogMs) {
       lastWatchdog = now()
       watchdog()
@@ -368,6 +370,9 @@ export async function runSupervisor(spec, deps = {}) {
     })()
   }
   const handleFrame = createFrameHandler({
+    get input() {
+      return child.stdin
+    },
     cgroup,
     send,
     finish,

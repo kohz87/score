@@ -1,4 +1,5 @@
 import { procStart } from './supervisor-protocol.mjs'
+import { isPast } from './supervisor-spec.mjs'
 
 export function createFrameHandler(ctx) {
   return function handleFrame(line) {
@@ -38,8 +39,16 @@ export function createFrameHandler(ctx) {
         if (ctx.phase !== 'waiting-go') return
         // The expiry is absolute and checked right before the spawn (7.7b A2): a `go` that was delayed past it (a slow
         // commit, a stalled socket) must not start the CLI, whatever the control loop's tick has noticed so far.
-        if (ctx.now() >= ctx.spec.deadline) return ctx.expireBeforeSpawn()
+        if (isPast(ctx.spec.deadline, ctx.now())) return ctx.expireBeforeSpawn()
         ctx.startCli()
+        return
+      // Long work: what Score still says to the program while it works, and that nothing more comes.
+      case 'in':
+        if (ctx.spec.long && ctx.phase === 'running' && typeof f.data === 'string')
+          ctx.input.write(Buffer.from(f.data, 'base64'))
+        return
+      case 'in-end':
+        if (ctx.spec.long && ctx.phase === 'running') ctx.input.end()
         return
       case 'cancel':
         if (ctx.phase === 'waiting-go' || ctx.phase === 'connecting') {

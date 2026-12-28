@@ -3,6 +3,12 @@ export const MAX_FRAME_BYTES: number
 export const MAX_CHUNK_BYTES: number
 export const EXIT: { ok: 0; failed: 1; socketLoss: 2; rejected: 3; badSpec: 4 }
 
+/** When a run ends by the clock (epoch ms), or `none`: not at all. Never Infinity (supervisor-spec.mjs says why). */
+export type Deadline = number | 'none'
+export const NO_DEADLINE: 'none'
+export function isPast(deadline: Deadline, now: number): boolean
+export function loadSpec(path: string): SupervisorSpec
+
 export interface SupervisorSpec {
   launch: string
   generation: number
@@ -20,8 +26,10 @@ export interface SupervisorSpec {
   }
   /** One escalation grace (ms). */
   graceMs: number
-  /** Wall-clock deadline of the turn (epoch ms). */
-  deadline: number
+  /** Wall-clock deadline of the turn (epoch ms), or `none` (long work). */
+  deadline: Deadline
+  /** Long work: the input stays open (`in`, `in-end`), and all output together has no limit. */
+  long?: true
   /** Interpreter and wrapper (pdeathsig-exec.py); both set => the CLI starts through the wrapper into the payload cgroup. */
   python?: string
   wrapper?: string

@@ -106,7 +106,11 @@ export interface ActiveRun {
   /** Nothing of the turn is allowed any more, and its clock stops. */
   endAsks?: () => void
   /** Set once the process (or unit) exists. */
-  process?: { stop(reason?: StopReason): void }
+  process?: { stop(reason?: StopReason, afterMs?: number): void }
+  /** Long work (LW-2): how it is asked to stop, and what is cleared away when it is over. */
+  long?: { stop(): void; end(): void }
+  /** The agent is set to work long, and this version of the program isn't tried for it. */
+  cantLong?: boolean
   /** Stop asked while the turn was still waiting for the agent's previous turn. */
   stopBeforeStart?: StopReason
   /** A process was started for this run: Stop must then wait for proof that its group ended. */

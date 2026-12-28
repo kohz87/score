@@ -1,54 +1,14 @@
 import { CODING_EFFORTS, type CodingSignedIn } from '@score/contract'
 import { join } from 'node:path'
 import { z } from 'zod'
-import { PROJECT_SETTINGS_BELOW } from './asks/protected.ts'
 import { checkedEffort } from './types.ts'
 import { inRoots } from './worker-sources.ts'
 import { createClaudeParser } from './claude-parser.ts'
+import { claudeDenyRules, claudeWriteRules } from './claude-rules.ts'
+import { claudeLong } from './long-work/claude-long.ts'
 import type { CodingDriver, DriverRunOptions } from './types.ts'
 
 const CLAUDE_EFFORTS = CODING_EFFORTS['claude-code']!
-
-/** Secret files nobody wants an agent to read, wherever they are. */
-// `//` roots a pattern at the file system: a relative one would not reach parent folders or other projects.
-// `.env*` covers .env, .env.local, .envrc and other suffixes.
-const DENY_FILE_PATTERNS = ['//**/.env*']
-
-const CLAUDE_DENY_TOOLS = ['Read', 'Grep', 'Glob', 'Edit', 'Write', 'NotebookEdit'] as const
-
-/**
- * What Claude Code may never read or write, whatever the permission level (review 2026-10-09, 7.2 #1b): the folders
- * Score is told are off limits (its own home, the Hermes home, ~/.ssh; `//` is Claude's absolute-path syntax) and
- * `.env` files.
- */
-export function claudeDenyRules(
-  denyPaths: readonly string[],
-  denyFiles: readonly string[] = [],
-): string[] {
-  const folders = [...new Set(denyPaths)].map((folder) => `/${folder.replace(/\/+$/, '')}/**`)
-  const files = denyFiles.map((file) => `/${file}`)
-  // Claude Code applies Read rules to Grep/Glob and Edit rules to Write/NotebookEdit; every tool is listed anyway.
-  return CLAUDE_DENY_TOOLS.flatMap((tool) =>
-    [...folders, ...files, ...DENY_FILE_PATTERNS].map((pattern) => `${tool}(${pattern})`),
-  )
-}
-
-const CLAUDE_WRITE_TOOLS = ['Edit', 'Write', 'NotebookEdit'] as const
-
-/**
- * What decides which questions Claude Code asks, and other programs' settings: edits in its folder are accepted without a
- * question, so without these an agent could allow itself everything (RT.CC-11).
- */
-export function claudeWriteRules({
-  folders,
-  settings,
-}: NonNullable<DriverRunOptions['denyWrites']>): string[] {
-  const own = [...folders, ...settings].flatMap((path) => [`/${path}`, `/${path}/**`])
-  const below = PROJECT_SETTINGS_BELOW.map((pattern) => `/${pattern}`)
-  return CLAUDE_WRITE_TOOLS.flatMap((tool) =>
-    [...new Set([...own, ...below])].map((pattern) => `${tool}(${pattern})`),
-  )
-}
 
 // Shell use at `workspace-write`: read-only queries. Everything else a shell could do is asked, or refused where nobody can be.
 const ALLOWED_UNASKED = ['Bash(git status:*)', 'Bash(git diff:*)', 'Bash(git log:*)', 'Bash(ls:*)']
@@ -106,9 +66,17 @@ export const claudeDriver: CodingDriver = {
   },
   buildArgs(options: DriverRunOptions) {
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
-    const asks = options.permission === 'workspace-write' && !options.worker && options.askConfig
+    const { long } = options
+    if (long) args.push('--input-format', 'stream-json')
+    const asks =
+      options.permission === 'workspace-write' &&
+      !options.worker &&
+      (long ? long.asks : options.askConfig)
     // What the mode doesn't allow is asked through Score's bridge (RT.CC-11), and refused where nobody could answer.
-    if (asks)
+    // In long work they come over the open input itself, with why it asks (docs/runbooks/LW-1-real-check.md, point 1).
+    if (asks === true)
+      args.push('--permission-prompts', 'host', '--permission-prompt-tool', 'stdio')
+    else if (asks)
       args.push(
         ...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'],
         ...['--mcp-config', asks],
@@ -143,6 +111,8 @@ export const claudeDriver: CodingDriver = {
         ...(options.subagentsOff ? ['Agent', 'Task'] : []),
         // It appears once somebody answers prompts, and Score has no place for its questions yet.
         ...(asks ? ['AskUserQuestion'] : []),
+        // Watches something without end, beside the commands that are counted.
+        ...(long ? ['Monitor'] : []),
       ].join(','),
     )
     if (options.model) args.push('--model', options.model)
@@ -287,6 +257,7 @@ export const claudeDriver: CodingDriver = {
             beyondWorkspace: false,
           },
   },
+  long: claudeLong,
   createParser: (options) => createClaudeParser(options.cwd),
   settingsFile(denyPaths, denyFiles) {
     return {

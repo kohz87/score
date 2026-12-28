@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { ScoreDb } from '../../../db/index.ts'
 import { closeApproval } from '../../../domain/approval-runs.ts'
-import { readApprovalRow } from '../../../domain/approval-store.ts'
+import { readApprovalRow, WITH_THE_RUN } from '../../../domain/approval-store.ts'
 import { readBaseline, readOverrides } from '../../../domain/team-rules.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { APPROVAL_WAIT_MS } from '../../score/tools/limits.ts'
@@ -15,16 +15,19 @@ import {
   allowByCard,
   allowByGrant,
   goOn,
+  goOnMeanwhile,
   look,
   putCard,
   requestIdOf,
+  setAsking,
   settingsOf,
   stepOf,
   type Asked,
   type AskRun,
   type Seen,
 } from './store.ts'
-import type { TurnClock } from './turn-clock.ts'
+import type { AskClock } from './turn-clock.ts'
+import { withReason } from './reason.ts'
 
 // From a question of a coding program to its answer (RT.CC-11): judge it, put the card there, wait, read the answer again from
 // the database, write the "allow" down, and only then let it go out. Every other way through here ends in a "deny".
@@ -46,9 +49,17 @@ export interface AskTurn extends AskRun {
   /** The program's name for the card. */
   label: string
   folder: string
-  clock: TurnClock
+  clock: AskClock
   /** Told whenever it begins or ends to wait for the person. */
   waits?: ((waits: boolean) => void) | undefined
+  /** Long work: a card stays after its time, and the program goes on with other work meanwhile. */
+  long?: LongAsks | undefined
+}
+export interface LongAsks {
+  /** Something for the program to read when it has a moment. */
+  tell(text: string): void
+  /** Whether a card stays open that nobody waits at. */
+  open(open: boolean): void
 }
 
 interface OpenTurn extends AskTurn {
@@ -56,6 +67,14 @@ interface OpenTurn extends AskTurn {
   /** Stopping or over: nothing is allowed any more. */
   over: boolean
   used: Set<string>
+  /** Cards that stayed after their time, by what they ask (`Question.digest`). */
+  kept: Map<string, Card>
+}
+interface Card {
+  approvalId: string
+  asked: Asked
+  /** The rules as they were when it was put there. */
+  rules: string
 }
 interface Waiting {
   turn: OpenTurn
@@ -77,6 +96,16 @@ const CHANGED =
   'What this would do has changed since the person was asked, like the file it runs, so it wasn’t allowed. Ask again.'
 const NO_TIME =
   'This turn has waited for the person as long as it may, so nobody was asked. Say in your reply what is left to do.'
+const NOT_NOW =
+  'Nobody has answered yet, so not now. Go on with other work that doesn’t need this. The question stays open, and you are told of the answer. Don’t look for another way to do it.'
+const GONE = 'What you asked before can’t be allowed any more. Ask again if you still need it:'
+const ANSWERED: Record<Exclude<Seen, 'pending'>, string> = {
+  yes: 'The person has now allowed what you asked before. If you still need it, do exactly the same again, and it runs:',
+  no: 'The person said no to what you asked before. Don’t do it, and don’t look for another way:',
+  ...{ expired: GONE, changed: GONE, stopped: GONE },
+}
+/** So much of a question as the program needs to know which one is meant. */
+const NAMED_CHARS = 500
 /** The program's stream names the step a moment before or after the question comes. */
 const STEP_TRIES = 10
 const STEP_EVERY_MS = 100
@@ -100,7 +129,10 @@ export class CodingAsks {
   begin(turn: AskTurn): Asker | null {
     const settings = settingsOf(this.deps.db.sqlite, turn.agentId)
     if (this.closed || settings === null) return null
-    const open: OpenTurn = { ...turn, settings, over: false, used: new Set() }
+    const open: OpenTurn = {
+      ...turn,
+      ...{ settings, over: false, used: new Set<string>(), kept: new Map<string, Card>() },
+    }
     this.turns.set(turn.runId, open)
     return (question, signal) => this.ask(open, question, signal)
   }
@@ -111,7 +143,12 @@ export class CodingAsks {
     if (!turn) return
     turn.over = true
     this.turns.delete(runId)
-    for (const one of this.waiting.values()) if (one.turn === turn) one.wake()
+    for (const [id, one] of this.waiting)
+      if (one.turn === turn) {
+        one.wake()
+        // Nobody waits at a card that stayed; it closes with the run.
+        if (turn.kept.get(one.asked.question.digest)?.approvalId === id) this.waiting.delete(id)
+      }
   }
 
   /** The engine's `deliverDecision`: `applied` only while a question waits here for exactly this request. */
@@ -140,7 +177,8 @@ export class CodingAsks {
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
-    return judgeQuestion(question, { folder: turn.folder, kept: kept(), never, contentOf })
+    const judged = judgeQuestion(question, { folder: turn.folder, kept: kept(), never, contentOf })
+    return judged.ok ? withReason(judged, question.why) : judged
   }
 
   private async submit(
@@ -173,23 +211,27 @@ export class CodingAsks {
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
     if (db.durableTx((sqlite) => allowByGrant(sqlite, asked, new Date().toISOString())))
       return { behavior: 'allow' }
+    const kept = turn.kept.get(judged.digest)
+    if (kept) return this.waitAt(turn, question, kept, over, signal)
     if (turn.clock.mayWait === 0) return deny(NO_TIME)
     for (let left = STEP_TRIES; left > 0 && !stepOf(db.sqlite, asked) && !over(); left -= 1)
       await pause(STEP_EVERY_MS)
     if (over()) return deny(STOPPED)
-    return this.askPerson(turn, question, asked, over, signal)
+    const rules = db.read((sqlite) => this.rules(sqlite, turn))
+    return this.waitAt(turn, question, { approvalId: randomUUID(), asked, rules }, over, signal)
   }
 
-  private async askPerson(
+  /** Waits at a card for its answer. One that isn't there yet is put there first. */
+  private async waitAt(
     turn: OpenTurn,
     question: AskedQuestion,
-    asked: Asked,
+    card: Card,
     over: () => boolean,
     signal: AbortSignal,
   ): Promise<AskAnswer> {
     const { db } = this.deps
-    const approvalId = randomUUID()
-    const rules = db.read((sqlite) => this.rules(sqlite, turn))
+    const { approvalId, asked, rules } = card
+    const long = turn.long !== undefined
     // Waits from before the card is there, so no answer to it can come too early.
     let woken = false
     let wake: () => void = () => undefined
@@ -197,31 +239,44 @@ export class CodingAsks {
       woken = true
       wake()
     }
+    let there = turn.kept.delete(asked.question.digest)
+    if (there) this.tellOpen(turn)
     this.waiting.set(approvalId, { turn, asked, wake: onWake })
     signal.addEventListener('abort', onWake)
     turn.clock.pause()
     turn.waits?.(turn.clock.waits)
-    let there = false
     let seen: Seen = 'stopped'
+    let notNow = false
     try {
-      const expires =
-        Date.now() + Math.min(this.deps.waitMs ?? APPROVAL_WAIT_MS, turn.clock.mayWait)
-      await this.submit(turn, (sqlite, now) => {
-        if (over()) return []
-        const drafts = putCard(
-          sqlite,
-          { ...asked, approvalId, label: turn.label, folder: turn.folder },
-          { now, at: new Date().toISOString(), expiresAt: new Date(expires).toISOString() },
+      const until = Date.now() + Math.min(this.deps.waitMs ?? APPROVAL_WAIT_MS, turn.clock.mayWait)
+      if (there)
+        await this.submit(turn, (sqlite, now) =>
+          over() ? [] : setAsking(sqlite, turn.runId, approvalId, now),
         )
-        there = drafts.length > 0
-        return drafts
-      })
+      else
+        await this.submit(turn, (sqlite, now) => {
+          if (over()) return []
+          const drafts = putCard(
+            sqlite,
+            { ...asked, approvalId, label: turn.label, folder: turn.folder, long },
+            {
+              ...{ now, at: new Date().toISOString() },
+              expiresAt: long ? WITH_THE_RUN : new Date(until).toISOString(),
+            },
+          )
+          there = drafts.length > 0
+          return drafts
+        })
       while (there) {
         woken = false
         if (over()) break
         seen = db.read((sqlite) => look(sqlite, approvalId, asked, turn.settings))
         if (seen !== 'pending') break
-        const left = expires - Date.now()
+        const left = until - Date.now()
+        if (left <= 0 && long) {
+          notNow = true
+          break
+        }
         if (left <= 0) {
           // An answer that was committed first stays: then the row isn't open any more.
           await this.closeCard(turn, approvalId, 'expired')
@@ -243,8 +298,14 @@ export class CodingAsks {
     } finally {
       this.waiting.delete(approvalId)
       signal.removeEventListener('abort', onWake)
+      // Before the clock goes on: from here an answer to the card finds somebody again.
+      if (notNow) this.keep(turn, card)
       turn.clock.resume()
       turn.waits?.(turn.clock.waits)
+    }
+    if (notNow) {
+      await this.submit(turn, (sqlite, now) => this.worksOn(sqlite, turn, now))
+      return deny(NOT_NOW)
     }
     if (!there) return deny(seen === 'pending' ? UNCHECKED : STOPPED)
     if (over()) {
@@ -257,7 +318,10 @@ export class CodingAsks {
       )
       return deny(UNCHECKED)
     }
-    await this.submit(turn, (sqlite, now) => goOn(sqlite, { runId: turn.runId, approvalId }, now))
+    await this.submit(turn, (sqlite, now) => [
+      ...goOn(sqlite, { runId: turn.runId, approvalId }, now),
+      ...this.worksOn(sqlite, turn, now),
+    ])
     if (seen !== 'yes') return deny(SAID[seen])
     // From here to the answer nothing waits, so a Stop comes either before all of it or after.
     if (over()) return deny(STOPPED)
@@ -268,15 +332,43 @@ export class CodingAsks {
       if (again.digest !== asked.question.digest) return CHANGED
       const mayGrant = this.rules(sqlite, turn) === rules
       const now = new Date().toISOString()
-      const said = allowByCard(
-        sqlite,
-        asked,
-        { approvalId, settings: turn.settings, mayGrant },
-        now,
-      )
+      const usedBy = question.toolUseId === asked.toolUseId ? null : question.toolUseId
+      const { settings } = turn
+      const said = allowByCard(sqlite, asked, { approvalId, settings, mayGrant, long, usedBy }, now)
       return said === 'yes' ? null : SAID[said]
     })
     return last === null ? { behavior: 'allow' } : deny(last)
+  }
+
+  /** A card that stayed keeps no long turn from being at work: only a question somebody waits at does. */
+  private worksOn(sqlite: DatabaseSync, turn: OpenTurn, now: string): DomainEventDraft[] {
+    return turn.long && !turn.clock.waits ? goOnMeanwhile(sqlite, turn.runId, now) : []
+  }
+
+  /** The card stays, and whoever answers it finds the turn: the program hears of the answer, once. */
+  private keep(turn: OpenTurn, card: Card): void {
+    const { approvalId, asked } = card
+    const { digest, title, text } = asked.question
+    turn.kept.set(digest, card)
+    const wake = () => {
+      if (this.closed || turn.over || turn.kept.get(digest) !== card) return
+      const seen = this.deps.db.read((sqlite) => look(sqlite, approvalId, asked, turn.settings))
+      if (seen === 'pending') return
+      this.waiting.delete(approvalId)
+      // A yes stays for the call that comes for it.
+      if (seen !== 'yes') turn.kept.delete(digest)
+      this.tellOpen(turn)
+      const named = text.length > NAMED_CHARS ? `${text.slice(0, NAMED_CHARS)} …` : text
+      turn.long?.tell(`${ANSWERED[seen]}\n${title}: ${named}`)
+    }
+    this.waiting.set(approvalId, { turn, asked, wake })
+    this.tellOpen(turn)
+    // It may have been answered in the same moment.
+    wake()
+  }
+
+  private tellOpen(turn: OpenTurn): void {
+    turn.long?.open([...turn.kept.values()].some((card) => this.waiting.has(card.approvalId)))
   }
 
   /** Rules that change while a card waits end what was allowed for a job; a yes from before must not begin that anew. */

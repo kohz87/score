@@ -151,17 +151,24 @@ export class Control {
 
   constructor(private readonly launchId: string) {}
 
+  private later: NodeJS.Timeout | undefined
+
   attach(session: RunSession): void {
     this.session = session
+    // Once it is over there is nothing left to signal.
+    void session.outcome.then(() => clearTimeout(this.later))
   }
 
-  requestStop(reason: StopReason, backend: StopTarget): void {
+  requestStop(reason: StopReason, backend: StopTarget, afterMs = 0): void {
     if (this.stopReason !== null) return
     this.stopReason = reason
     // Durable first, even before a session exists: the launch row may already be there.
     backend.recordStop(this.launchId, reason)
     this.wake()
-    if (this.session) backend.sendStop(this.launchId, this.session, reason)
+    const { session } = this
+    if (!session) return
+    if (afterMs === 0) return backend.sendStop(this.launchId, session, reason)
+    this.later = setTimeout(() => backend.sendStop(this.launchId, session, reason), afterMs)
   }
 }
 

@@ -6,6 +6,7 @@ import {
   PROTOCOL_VERSION,
   QUEUE_ENTRY_OVERHEAD_BYTES,
   SupervisorFrame,
+  inputFrames,
   type Budget,
   type ReadyInfo,
   type RunHandlers,
@@ -66,6 +67,7 @@ export class RunSession {
       bytes: 0,
       floor: 0,
     },
+    private readonly long = false, // What it writes in all is counted and never ends it.
   ) {
     this.ready = new Promise<ReadyInfo>((resolve, reject) => {
       this.resolveReady = resolve
@@ -84,6 +86,11 @@ export class RunSession {
   /** Releases the CLI (after the journal's `releasing` commit, design section 3). */
   go(): void {
     this.send({ t: 'go' })
+  }
+
+  /** Long work: more input for the program; null: nothing more comes. */
+  input(text: string | null): void {
+    for (const frame of inputFrames(text)) this.send(frame)
   }
 
   /** The launch will not run: only valid before `go`. */
@@ -215,12 +222,10 @@ export class RunSession {
     const raw = Buffer.from(data, 'base64')
     if (raw.length > MAX_CHUNK_BYTES) return this.protocolError('chunk-too-large')
     this.bytes[stream] += raw.length
-    if (
-      this.bytes[stream] > this.limits.maxStreamBytes ||
-      this.bytes.stdout + this.bytes.stderr > this.limits.maxRunBytes
-    ) {
+    const { maxStreamBytes, maxRunBytes } = this.limits
+    const all = this.bytes.stdout + this.bytes.stderr
+    if (!this.long && (this.bytes[stream] > maxStreamBytes || all > maxRunBytes))
       return this.violate('run-cap')
-    }
     const text = this.decoders[stream].write(raw)
     if (stream === 'stdout') this.takeStdout(text)
     else this.takeStderr(text)

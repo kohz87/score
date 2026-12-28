@@ -43,7 +43,11 @@ export function instructionOf(
 
 type Ask = Parameters<typeof reserveMessageRun>[1]
 /** Where the agent would work for this message; the same text for the same folder. */
-function placeOf(sqlite: DatabaseSync, { agentId, roomId }: Ask, messageId: string): string | null {
+export function placeOf(
+  sqlite: DatabaseSync,
+  { agentId, roomId }: Pick<Ask, 'agentId' | 'roomId'>,
+  messageId: string,
+): string | null {
   if (!isCodingId(sqlite, agentId)) return null
   const folder = turnFolder(sqlite, { agentId, roomId, messageId })
   return 'left' in folder ? folder.left : folder.path
@@ -101,6 +105,31 @@ export function copyMessages(sqlite: DatabaseSync, from: string, to: string): vo
     .run(to, from)
 }
 
+/** What a turn was to answer besides the message `without` gets a turn of its own, at the same place in the line. */
+export function giveAgain(
+  sqlite: DatabaseSync,
+  turn: MessageRun,
+  rows: readonly { messageId: string; input: string }[],
+  without: string,
+  now: string,
+): DomainEventDraft[] {
+  const [first] = rows
+  if (!first || !agentAdmits(sqlite, turn.agent_id)) return []
+  const again = reserveMessageRun(
+    sqlite,
+    {
+      ...{ parentMessageId: first.messageId, chainId: first.messageId, input: first.input },
+      ...{ roomId: turn.room_id, agentId: turn.agent_id, hop: 0, agents: turn.agents },
+      ...(turn.model ? { model: turn.model } : {}),
+      ...(turn.provider ? { provider: turn.provider } : {}),
+      retryNonce: `without:${without}`,
+    },
+    turn.created_at,
+  ).slice('reply:'.length)
+  for (const row of rows) add(sqlite, again, row.messageId, row.input)
+  return createBrief(sqlite, { id: first.messageId, roomId: turn.room_id, text: first.input }, now)
+}
+
 /**
  * A message is taken back or written anew: the turns that wait to answer it end. What else such a turn was to answer gets a turn of its own, at
  * the same place in the line.
@@ -118,29 +147,10 @@ export function takeBack(sqlite: DatabaseSync, messageId: string, now: string): 
   for (const turn of waiting) {
     sqlite.prepare("UPDATE message_runs SET state = 'failed' WHERE turn_id = ?").run(turn.turn_id)
     if (turn.hop !== 0) continue
-    const [first, ...rest] = rowsOf(sqlite, turn.turn_id).filter(
-      (row) => row.message_id !== messageId,
-    )
-    if (!first || !agentAdmits(sqlite, turn.agent_id)) continue
-    const again = reserveMessageRun(
-      sqlite,
-      {
-        ...{ parentMessageId: first.message_id, chainId: first.message_id, input: first.input },
-        ...{ roomId: turn.room_id, agentId: turn.agent_id, hop: 0, agents: turn.agents },
-        ...(turn.model ? { model: turn.model } : {}),
-        ...(turn.provider ? { provider: turn.provider } : {}),
-        retryNonce: `without:${messageId}`,
-      },
-      turn.created_at,
-    ).slice('reply:'.length)
-    for (const row of [first, ...rest]) add(sqlite, again, row.message_id, row.input)
-    drafts.push(
-      ...createBrief(
-        sqlite,
-        { id: first.message_id, roomId: turn.room_id, text: first.input },
-        now,
-      ),
-    )
+    const rows = rowsOf(sqlite, turn.turn_id)
+      .filter((row) => row.message_id !== messageId)
+      .map((row) => ({ messageId: row.message_id, input: row.input }))
+    drafts.push(...giveAgain(sqlite, turn, rows, messageId, now))
   }
   return drafts
 }

@@ -155,6 +155,7 @@ export class CodingSocketServer {
      * the terminal result awaiting delivery) and calls `releaseReservation` once that is cleared.
      */
     holdAfterOutcome?: boolean
+    long?: boolean
   }): {
     token: string
     session: RunSession
@@ -171,6 +172,7 @@ export class CodingSocketServer {
       this.limits,
       this.budget,
       reservation,
+      args.long,
     )
     this.pending.set(args.launch, {
       generation: args.generation,

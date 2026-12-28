@@ -18,7 +18,11 @@ export class UnitBackendLaunch extends UnitBackendDrive {
         stats: request.parser.stats,
       })
     })
-    return { launchId, stop: (reason = 'user') => ctl.requestStop(reason, this), done }
+    return {
+      launchId,
+      stop: (reason = 'user', afterMs = 0) => ctl.requestStop(reason, this, afterMs),
+      done,
+    }
   }
 
   /**

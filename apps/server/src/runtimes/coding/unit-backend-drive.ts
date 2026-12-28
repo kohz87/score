@@ -49,6 +49,10 @@ export class UnitBackendDrive extends UnitBackendProof {
     const blocked = this.block()
     if (blocked) return refuse(blocked, this.deps.frozen?.() != null ? 'frozen' : 'fenced')
     if (ctl.stopReason) return refuse('Stopped before it started.', 'stop')
+    const expiry = request.deadline === 'none' ? null : request.deadline
+    // Who owns a launch decides on it by its end, so such a launch has one.
+    if (request.authorise && expiry === null)
+      return refuse('A step of a job’s run needs an end.', 'start_failed')
 
     // Per-launch directories before `requested`: the receipt directory outside the home (each parent fsynced), and the
     // spec directory in the runtime dir (0700). Nothing external has happened yet, so a failure is a plain refusal.
@@ -75,7 +79,7 @@ export class UnitBackendDrive extends UnitBackendProof {
       generation: request.generation,
     }
     const project = this.projection(request, receiptDir, specDir, {
-      deadline_at: request.deadline,
+      deadline_at: expiry,
     })
     const requested = journal.requestLaunch(identity, project(launchId), {
       unit,
@@ -202,6 +206,7 @@ export class UnitBackendDrive extends UnitBackendProof {
       },
       graceMs: request.graceMs,
       deadline: request.deadline,
+      ...(request.long ? { long: true } : {}),
       python:
         (this.deps.python === undefined ? pdeathsigSupport().python : this.deps.python) ??
         undefined,
@@ -220,6 +225,7 @@ export class UnitBackendDrive extends UnitBackendProof {
         retainedBytes: RETAINED_RUN_BYTES,
         // Kept until the caller hands the run's result over (`holdDelivery`): proof and delivery still retain state.
         holdAfterOutcome: true,
+        long: request.long !== undefined,
       })
       this.reservations.set(request.runId, [
         ...(this.reservations.get(request.runId) ?? []),
@@ -249,7 +255,7 @@ export class UnitBackendDrive extends UnitBackendProof {
       const cmd = buildSystemRun({
         unit,
         graceMs: request.graceMs,
-        remainingTurnMs: request.deadline - this.clock(),
+        remainingTurnMs: request.deadline === 'none' ? 'none' : request.deadline - this.clock(),
         home,
         node: this.deps.node ?? process.execPath,
         supervisor: this.deps.supervisor ?? SUPERVISOR_FILE,
@@ -326,17 +332,9 @@ export class UnitBackendDrive extends UnitBackendProof {
       if (this.deps.frozen?.() != null) return { allowed: false, cause: 'frozen' }
       if (this.block() !== null) return { allowed: false, cause: 'fenced' }
       if (!request.authorised()) return { allowed: false, cause: 'stop' }
-      return (
-        request.authorise?.(
-          {
-            expiry: request.deadline,
-            ...(request.preparedPolicyId === undefined
-              ? {}
-              : { policyId: request.preparedPolicyId }),
-          },
-          tx,
-        ) ?? { allowed: true }
-      )
+      if (!request.authorise || expiry === null) return { allowed: true }
+      const policyId = request.preparedPolicyId
+      return request.authorise({ expiry, ...(policyId === undefined ? {} : { policyId }) }, tx)
     }
     let releasing: ReturnType<typeof journal.release>
     try {
@@ -375,6 +373,8 @@ export class UnitBackendDrive extends UnitBackendProof {
     }
     released = true
     ctl.attach(session)
+    const running = session
+    request.long?.({ write: (text) => running.input(text), end: () => running.input(null) })
     session.go()
     request.onReleased?.(launchId)
     if (ctl.stopReason) this.sendStop(launchId, session, ctl.stopReason)

@@ -178,20 +178,24 @@ export function spawnCli(options: SpawnOptions): CliRun {
       options.onStopError?.(error)
     }
   }
-  function stop(reason: StopReason = 'user'): void {
+  function stop(reason: StopReason = 'user', afterMs = 0): void {
     if (stopped !== null) return
     // After the leader has gone Stop still acts, as long as a member of the group lives.
     if (leaderExited && !groupAlive()) return
     stopped = reason
     recordStop(reason)
-    signal('SIGINT')
-    const term = setTimeout(() => signal('SIGTERM'), graceMs)
-    const kill = setTimeout(() => {
-      if (signal('SIGKILL') || leaderExited) return
-      const abandon = setTimeout(() => giveUp(), options.reapSlackMs ?? 10_000)
-      abandon.unref()
-      escalation.push(abandon)
-    }, graceMs * 2)
+    if (afterMs === 0) signal('SIGINT')
+    else escalation.push(setTimeout(() => signal('SIGINT'), afterMs).unref())
+    const term = setTimeout(() => signal('SIGTERM'), afterMs + graceMs)
+    const kill = setTimeout(
+      () => {
+        if (signal('SIGKILL') || leaderExited) return
+        const abandon = setTimeout(() => giveUp(), options.reapSlackMs ?? 10_000)
+        abandon.unref()
+        escalation.push(abandon)
+      },
+      afterMs + graceMs * 2,
+    )
     term.unref()
     kill.unref()
     escalation.push(term, kill)
@@ -200,9 +204,7 @@ export function spawnCli(options: SpawnOptions): CliRun {
     if (!leaderExited) noteMembers()
   }, options.memberScanMs ?? 100)
   scanner.unref()
-  const wall = setTimeout(() => stop('timeout'), maxMs)
-  wall.unref()
-  timers.push(wall)
+  if (maxMs !== 'none') timers.push(setTimeout(() => stop('timeout'), maxMs).unref())
 
   function handleLine(line: string): void {
     if (!line.trim()) return
@@ -215,7 +217,7 @@ export function spawnCli(options: SpawnOptions): CliRun {
   child.stdout.on('data', (chunk: string) => {
     if (abandoned) return
     total += Buffer.byteLength(chunk)
-    if (total > CODING_LIMITS.maxOutputBytes) {
+    if (!options.long && total > CODING_LIMITS.maxOutputBytes) {
       stop('output_limit')
       return
     }
@@ -259,7 +261,9 @@ export function spawnCli(options: SpawnOptions): CliRun {
   // Launches the CLI and hands it its prompt: only after the process has been recorded.
   const release = () => {
     gate?.end('g')
-    child.stdin.end(options.stdin)
+    if (!options.long) return void child.stdin.end(options.stdin)
+    child.stdin.write(options.stdin)
+    options.long({ write: (text) => void child.stdin.write(text), end: () => child.stdin.end() })
   }
 
   const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))

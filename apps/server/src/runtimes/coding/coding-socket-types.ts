@@ -85,6 +85,22 @@ export interface RunHandlers {
   retainedBytes?(): number
 }
 
+/** What stays open to a program that works long: more input, until it is told that nothing more comes. */
+export interface ProgramInput {
+  write(text: string): void
+  end(): void
+}
+
+/** More input as frames, in pieces that one can carry; null: nothing more comes. */
+export function inputFrames(text: string | null): Record<string, unknown>[] {
+  if (text === null) return [{ t: 'in-end' }]
+  const bytes = Buffer.from(text)
+  return Array.from({ length: Math.ceil(bytes.length / MAX_CHUNK_BYTES) }, (_, at) => ({
+    t: 'in',
+    data: bytes.subarray(at * MAX_CHUNK_BYTES, (at + 1) * MAX_CHUNK_BYTES).toString('base64'),
+  }))
+}
+
 export interface SocketLimits {
   /** Decoded stdout record limit (the driver's per-line allowance). */
   maxRecordBytes: number

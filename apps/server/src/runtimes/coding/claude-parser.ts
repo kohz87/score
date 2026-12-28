@@ -5,16 +5,19 @@ import type { CodingEvent, LineParser } from './types.ts'
 import {
   AdvisorResultBlock,
   AdvisorUseBlock,
+  CommandTaskStarted,
   ContentBlock,
   Envelope,
   IGNORABLE_BLOCKS,
   IGNORABLE_RECORDS,
   IGNORABLE_SYSTEM,
   InitEvent,
+  LeftOpen,
   MessageEvent,
-  OwnTaskNews,
+  NotedResult,
   OwnTaskStarted,
   ResultEvent,
+  RowlessTaskNews,
   SystemNotice,
   TaskNotification,
   TaskProgress,
@@ -37,7 +40,11 @@ export function createClaudeParser(cwd?: string): LineParser {
   return withBounds(createInnerClaudeParser(cwd))
 }
 
-function createInnerClaudeParser(cwd?: string): LineParser {
+/**
+ * `nextTurn` is for long work, where a run has several turns of the program, each with its own result: what comes after one
+ * belongs to the next (long-work/long-parser.ts).
+ */
+export function createInnerClaudeParser(cwd?: string): LineParser & { nextTurn(): void } {
   const stats = { unknown: 0, malformed: 0 }
   let spoke = false
   // Sticky for the whole attempt, also after the result record (like Codex): decided once the stream was processed.
@@ -48,13 +55,19 @@ function createInnerClaudeParser(cwd?: string): LineParser {
   let resultSeen = false
   // task_updated names the task, not the Agent tool call: remembered from the other task_* records.
   const taskCalls = new Map<string, string>()
-  // Tasks that no tool call began. News of one that never started stays unrecognised, as with the others.
-  const ownTasks = new Set<string>()
-  const ownTask = (value: unknown): boolean => {
-    const started = OwnTaskStarted.safeParse(value)
-    if (started.success) ownTasks.add(started.data.task_id)
-    const news = OwnTaskNews.safeParse(value)
-    return started.success || (news.success && ownTasks.has(news.data.task_id))
+  // Tasks without a row of their own: a command, and one that no tool call began. News of one that never started stays
+  // unrecognised, as with the others, unless it was left open when the session was killed.
+  const rowless = new Set<string>()
+  const rowlessTask = (value: unknown): boolean => {
+    const own = OwnTaskStarted.safeParse(value)
+    const started = own.success ? own : CommandTaskStarted.safeParse(value)
+    if (started.success) rowless.add(started.data.task_id)
+    const news = RowlessTaskNews.safeParse(value)
+    return (
+      started.success ||
+      LeftOpen.safeParse(value).success ||
+      (news.success && rowless.has(news.data.task_id))
+    )
   }
   // The latest rate-limit windows of the stream (8.1): kept for the meters, never part of a verdict.
   let quota: CodingQuotaWindow[] | null = null
@@ -110,6 +123,9 @@ function createInnerClaudeParser(cwd?: string): LineParser {
   }
   return {
     stats,
+    nextTurn: () => {
+      resultSeen = false
+    },
     quota: () => quota,
     lossReason: () =>
       lossNote ?? (stats.malformed > 0 ? 'Score dropped a record of this turn' : null),
@@ -232,6 +248,7 @@ function createInnerClaudeParser(cwd?: string): LineParser {
         }
         return events
       }
+      if (!resultSeen && NotedResult.safeParse(value).success) return events
       const result = ResultEvent.safeParse(value)
       if (result.success) {
         // One terminal per attempt (re-review 6 #1): a second result, success or not, is loss and never replaces the first.
@@ -292,7 +309,7 @@ function createInnerClaudeParser(cwd?: string): LineParser {
         // A record that carries windows is understood; an odd one still counts.
         if (windows) return events
       }
-      if (!resultSeen && (WorkNotice.safeParse(value).success || ownTask(value))) return events
+      if (!resultSeen && (WorkNotice.safeParse(value).success || rowlessTask(value))) return events
       if (envelopeType === 'system' && !resultSeen) {
         const sub = subagentEvent(value)
         if (sub) {

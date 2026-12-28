@@ -246,6 +246,7 @@ const NONE =
   `answered_questions app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   coding_session_totals coding_tokens
+  coding_work coding_work_output
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
   fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations

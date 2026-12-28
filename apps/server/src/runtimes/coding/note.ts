@@ -249,15 +249,17 @@ export function withBounds(
   inner: LineParser & { ownBytes?(): number },
 ): LineParser & { retainedBytes(): number } {
   let result: CodingEvent | null = null
+  const keep = (raw: CodingEvent[]): CodingEvent[] => {
+    const events = raw.map(boundEvent)
+    for (const event of events) if (event.kind === 'result') result = event
+    return events
+  }
   return {
     stats: inner.stats,
     ...(inner.lossReason ? { lossReason: () => inner.lossReason!() } : {}),
     ...(inner.quota ? { quota: () => inner.quota!() } : {}),
-    parse(line) {
-      const events = inner.parse(line).map(boundEvent)
-      for (const event of events) if (event.kind === 'result') result = event
-      return events
-    },
+    parse: (line) => keep(inner.parse(line)),
+    ...(inner.finish ? { finish: () => keep(inner.finish!()) } : {}),
     retainedBytes: () => (inner.ownBytes?.() ?? 0) + eventBytes(result),
   }
 }

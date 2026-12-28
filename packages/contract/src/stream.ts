@@ -15,6 +15,7 @@ import { AppDataChangedSchema, AppUpsertedSchema } from './apps.ts'
 import { ConnectorUpdatedSchema } from './connector-sign-in.ts'
 import { CodeFolderChangedSchema, CodeThingChangedSchema } from './code.ts'
 import { HomeChangedSchema } from './home.ts'
+import { LongWorkChangedSchema } from './long-work.ts'
 import { BoardChangedSchema, BoardUpsertedSchema } from './boards.ts'
 import { ExchangeSchema, JobDeletedSchema, JobSchema, RoomPinsChangedSchema } from './exchanges.ts'
 import {
@@ -139,6 +140,10 @@ export const StreamEventSchema = z.discriminatedUnion('type', [
   StreamEnvelopeSchema.extend({ type: z.literal('job.upserted'), data: JobSchema }),
   StreamEnvelopeSchema.extend({ type: z.literal('subagent.upserted'), data: SubagentRowSchema }),
   StreamEnvelopeSchema.extend({ type: z.literal('effort.changed'), data: EffortChangedSchema }),
+  StreamEnvelopeSchema.extend({
+    type: z.literal('long-work.changed'),
+    data: LongWorkChangedSchema,
+  }),
   StreamEnvelopeSchema.extend({ type: z.literal('model.changed'), data: ModelChangedSchema }),
   StreamEnvelopeSchema.extend({
     type: z.literal('subagents.changed'),

@@ -5,9 +5,10 @@ import { fileURLToPath } from 'node:url'
 import type { ApprovalChoice } from '@score/contract'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { AskSocket } from './asks/ask-socket.ts'
-import { CodingAsks } from './asks/asks.ts'
+import { CodingAsks, type LongAsks } from './asks/asks.ts'
 import { contentOf, realOf } from './asks/files.ts'
-import { TurnClock } from './asks/turn-clock.ts'
+import type { Asker } from './asks/ask-session.ts'
+import { TurnClock, type AskClock } from './asks/turn-clock.ts'
 import type { driverFor } from './drivers.ts'
 import { helpMismatch } from './help-check.ts'
 import type { StopReason } from './process.ts'
@@ -19,7 +20,7 @@ const BRIDGE_FILE = fileURLToPath(new URL('./asks/ask-bridge.mjs', import.meta.u
 /** Claude Code ends a call of a tool that is silent this long; its own limit is 30 minutes, shorter than a card waits. */
 const TOOL_WAIT_MS = 4_000_000
 
-type Driver = ReturnType<typeof driverFor>
+export type Driver = ReturnType<typeof driverFor>
 
 /** Whether a turn may ask, and what it needs for it (RT.CC-11). */
 export interface TurnAsks {
@@ -92,7 +93,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
    * The room and job of a turn that a person watches, or null. Only their own message, in a chat or room, and what agents hand
    * on from it: nobody sits at a schedule, a trigger, an app, a step of a job's run or a summary Score writes by itself.
    */
-  private watchedJob(entry: ActiveRun): string | null {
+  protected watchedJob(entry: ActiveRun): string | null {
     if (entry.unattended) return null
     const { sqlite } = this.deps.db
     const turn = sqlite
@@ -100,6 +101,29 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
       .get(entry.turnId) as { job_id: string | null; purpose: string | null } | undefined
     if (!turn?.job_id || turn.purpose !== null) return null
     return originOfTurn(sqlite, entry.turnId) === 'person' ? turn.job_id : null
+  }
+
+  /** What answers the questions of a turn. Null: nobody can be asked, or its agent isn't what it was started as. */
+  protected askerOf(
+    entry: ActiveRun,
+    agent: StoredCodingAgent,
+    turn: { jobId: string; label: string; folder: string; clock: AskClock; long?: LongAsks },
+  ): Asker | null {
+    const { runId } = entry
+    return (
+      this.asking()?.begin({
+        ...{ ...turn, runId, agentId: agent.id },
+        waits: (waits) => {
+          entry.asking = waits
+          this.places.asks(agent.runtime, runId, waits)
+          void this.tellWaits()
+        },
+      }) ?? null
+    )
+  }
+
+  protected endAsker(runId: string): void {
+    this.asks?.stop(runId)
   }
 
   /** Null: this turn doesn't ask, and what would ask is refused by the program as before. */
@@ -111,8 +135,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     turnMs: number,
   ): Promise<TurnAsks | null> {
     if (!driver.asks || agent.permission !== 'workspace-write') return null
-    const asks = this.asking()
-    if (!asks) return null
+    if (!this.asking()) return null
     const jobId = this.watchedJob(entry)
     if (jobId === null) return null
     if (!(await this.versionAsks(driver))) {
@@ -125,23 +148,11 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
       this.deps.askTimes?.turnWaitMs,
     )
     const { runId } = entry
-    const asker = asks.begin({
-      runId,
-      agentId: agent.id,
-      jobId,
-      label: driver.label,
-      folder,
-      clock,
-      waits: (waits) => {
-        entry.asking = waits
-        this.places.asks(agent.runtime, runId, waits)
-        void this.tellWaits()
-      },
-    })
+    const asker = this.askerOf(entry, agent, { jobId, label: driver.label, folder, clock })
     const tokens: string[] = []
     const end = () => {
       clock.stop()
-      asks.stop(runId)
+      this.endAsker(runId)
       for (const token of tokens) this.line.forget(token)
     }
     if (!asker) {
@@ -199,16 +210,26 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     return can
   }
 
-  /** The sentence under the reply, the first time a version can't ask; null afterwards. */
-  protected async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string | null> {
-    if (!entry.cantAsk) return null
+  /** The sentences under the reply about what this version can't do, each the first time only; `''` for none. */
+  protected async cantNotes(entry: ActiveRun, driver: Driver): Promise<string> {
+    if (!entry.cantAsk && !entry.cantLong) return ''
     const { version } = await this.deps.locator.detect(driver)
-    const key = `cant_ask:${driver.runtime}@${version ?? 'unknown'}`
-    const { changes } = this.deps.db.sqlite
-      .prepare("INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING")
-      .run(key)
-    return Number(changes) === 0
-      ? null
-      : `${driver.label} ${version ?? ''} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`
+    const it = `${driver.label} ${version ?? ''}`
+    const first = (kind: string): boolean =>
+      Number(
+        this.deps.db.sqlite
+          .prepare("INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING")
+          .run(`${kind}:${driver.runtime}@${version ?? 'unknown'}`).changes,
+      ) > 0
+    const notes: string[] = []
+    if (entry.cantAsk && first('cant_ask'))
+      notes.push(
+        `${it} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`,
+      )
+    if (entry.cantLong && first('cant_long'))
+      notes.push(
+        `Score hasn’t been tried with ${it} for long work, so this was an ordinary turn. Score says this once for each version.`,
+      )
+    return notes.join('\n\n')
   }
 }

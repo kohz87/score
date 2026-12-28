@@ -113,6 +113,8 @@ export async function boot(
     /** Another locator (RT.E1: the one a real server builds). Absent: every runtime, through the fake CLI. */
     locator?: CliLocator
     memory?: CodingRuntimeDeps['memory']
+    /** A program made up in the test itself (LW-2). */
+    program?: CodingRuntimeDeps['spawn']
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -137,6 +139,7 @@ export async function boot(
     // Counts launches and keeps the pids, so a test can prove nothing started or that a child is gone.
     spawn: (spawnOptions) => {
       launches++
+      if (options.program) return options.program(spawnOptions)
       return spawnCli({
         ...spawnOptions,
         ...readSpawnExtra(),

@@ -1,10 +1,10 @@
 import type { ScoreDb } from '../../db/index.ts'
 import type { CodingJournal, ReleaseDecision } from '../../domain/orchestration/coding-journal.ts'
 import type { OwnedLaunchJournal, PreparedLaunch } from '../../domain/orchestration/owner.ts'
-import type { CodingSocketServer } from './coding-socket.ts'
+import type { CodingSocketServer, ProgramInput } from './coding-socket.ts'
 import type { PidSignalResult } from './pidfd-signal.ts'
 import type { StopReason } from './process.ts'
-import type { SupervisorSpec, writeReceipt } from './supervisor.mjs'
+import type { Deadline, SupervisorSpec, writeReceipt } from './supervisor.mjs'
 import type { CodingEvent, LineParser } from './types.ts'
 import type { ManagerIncarnation, Population, RunTool } from './units.ts'
 
@@ -113,8 +113,10 @@ export interface UnitLaunchRequest {
   retainedBytes?(): number
   /** Processes one parsed event, strictly in order. A rejection makes the result ineligible and stops the run. */
   onEvent(event: CodingEvent): Promise<void>
-  /** Wall-clock deadline of the whole turn (epoch ms), shared by every launch attempt. */
-  deadline: number
+  /** Wall-clock deadline of the whole turn (epoch ms), shared by every launch attempt; `none` for long work. */
+  deadline: Deadline
+  /** Long work: gets the program's input once it runs, and what the program writes in all has no limit. */
+  long?: (input: ProgramInput) => void
   graceMs: number
   /** Re-evaluated inside the release critical section: not stopped, runtime open, agent not held. */
   authorised(): boolean
@@ -161,7 +163,8 @@ export interface UnitOutcome {
 
 export interface UnitRun {
   readonly launchId: string
-  stop(reason?: StopReason): void
+  /** `afterMs`: the reason is recorded at once, the signals come that much later. */
+  stop(reason?: StopReason, afterMs?: number): void
   done: Promise<UnitOutcome>
 }
 

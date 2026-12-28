@@ -8,6 +8,11 @@ import { CodingRuntimeDelivery } from './service-delivery.ts'
 import type { StoredCodingAgent } from './store.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 import type { UnitBackend } from './unit-backend.ts'
+import type { ProgramInput } from './coding-socket.ts'
+import type { Deadline } from './supervisor.mjs'
+
+/** How long a program that works long has to stop by itself what it started, before it is signalled. */
+const POLITE_MS = 1_500
 
 interface AttemptLaunchInput {
   entry: ActiveRun
@@ -16,7 +21,9 @@ interface AttemptLaunchInput {
   command: { file: string; args: string[]; env: Record<string, string>; cwd: string; stdin: string }
   parser: LineParser
   retainedBytes: () => number
-  deadline: number
+  deadline: Deadline
+  /** Long work: gets the program's input, which stays open. */
+  long?: ((input: ProgramInput) => void) | undefined
   preparedPolicyId: string | undefined
   owner: OrchestrationOwner | undefined
   stopCause: (reason: StopReason) => string
@@ -75,13 +82,18 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       await this.executeRun(temporary, entry, admitted, input, job, model)
     } finally {
       entry.endAsks?.()
+      entry.long?.end()
       for (const file of temporary) rmSync(file, { force: true })
     }
   }
 
   protected requestStop(entry: ActiveRun, reason: StopReason): void {
-    if (entry.process) entry.process.stop(reason)
-    else {
+    // Asked first, it can end its commands itself. A restart of Score doesn't wait for that.
+    const politely = entry.long !== undefined && reason !== 'shutdown'
+    if (entry.process) {
+      entry.process.stop(reason, politely ? POLITE_MS : 0)
+      if (politely) entry.long?.stop()
+    } else {
       entry.stopBeforeStart ??= reason
       this.places.look()
     }
@@ -108,6 +120,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
       parser,
       retainedBytes,
       deadline,
+      long,
       preparedPolicyId,
       owner,
       stopCause,
@@ -127,6 +140,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
         retainedBytes,
         onEvent,
         deadline,
+        ...(long ? { long } : {}),
         graceMs: this.deps.graceMs ?? 5_000,
         authorised: owner
           ? () => true
@@ -203,7 +217,8 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
         onStop: (cause) => this.deps.onStop?.(cause),
         onStopError: (error) => this.deps.onError?.(error),
         parser,
-        maxMs: Math.max(1, deadline - Date.now()),
+        maxMs: deadline === 'none' ? 'none' : Math.max(1, deadline - Date.now()),
+        long,
         graceMs: this.deps.graceMs ?? 5_000,
         onEvent: (event) =>
           onEvent(event).catch((error: unknown) => {

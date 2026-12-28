@@ -1,0 +1,213 @@
+import { randomUUID } from 'node:crypto'
+import {
+  MAX_OPEN_QUESTIONS,
+  TOO_MANY,
+  UNCHECKED,
+  type Asker,
+  type AskAnswer,
+} from '../asks/ask-session.ts'
+import type { ProgramInput } from '../coding-socket-types.ts'
+import { rememberId } from '../note.ts'
+import { HostRecord, ToolQuestion } from './records.ts'
+
+// Score's side of a Claude Code whose input stays open (LW-2): it says what the person writes, answers what the program asks,
+// and closes the input once nothing is left to do. Then the program ends by itself, and its answer is read to the end.
+
+/**
+ * Between the end of a command and the turn that tells of it everything looks over for some milliseconds (LW-1 saw 5). So it
+ * has to look so for this long.
+ */
+export const SETTLE_MS = 1_000
+
+interface Said {
+  /** Told once the program has read it. Never for one that it has not. */
+  read?: () => void
+  state: 'sent' | 'read' | 'done'
+}
+
+export interface HostOptions {
+  asker: Asker | null
+  onError?: ((error: unknown) => void) | undefined
+  /** The input is closed: what comes now is for the next turn. */
+  onClosed?: (() => void) | undefined
+}
+
+const line = (value: unknown) => `${JSON.stringify(value)}\n`
+const userLine = (id: string, text: string) =>
+  line({
+    ...{ type: 'user', message: { role: 'user', content: text } },
+    ...{ parent_tool_use_id: null, uuid: id },
+  })
+
+export class ClaudeHost {
+  private input: ProgramInput | null = null
+  private closed = false
+  private stopping = false
+  private state: 'running' | 'requires_action' | 'idle' | null = null
+  private readonly messages = new Map<string, Said>()
+  private tasks: string[] = []
+  private results = 0
+  private readonly questions = new Map<string, AbortController>()
+  /** One answer for one question, also when it comes twice. */
+  private readonly seen = new Set<string>()
+  private cards = false
+  private settle: NodeJS.Timeout | undefined
+
+  constructor(private readonly options: HostOptions) {}
+
+  /** The first line: what the turn is about. It goes in as the program starts. */
+  first(text: string): string {
+    const id = randomUUID()
+    this.messages.set(id, { state: 'sent' })
+    return userLine(id, text)
+  }
+
+  attach(input: ProgramInput): void {
+    this.input = input
+    if (this.stopping) this.endOpen()
+  }
+
+  get open(): boolean {
+    return this.input !== null && !this.closed && !this.stopping
+  }
+
+  /** False: it is too late for this turn, or too early. `read` is called at most once. */
+  say(text: string, read?: () => void): boolean {
+    if (!this.open) return false
+    const id = randomUUID()
+    this.messages.set(id, { state: 'sent', ...(read ? { read } : {}) })
+    this.input?.write(userLine(id, text))
+    this.look()
+    return true
+  }
+
+  /** Cards are open that the program doesn't wait at: their answers are for it, so it isn't over. */
+  cardsOpen(open: boolean): void {
+    this.cards = open
+    this.look()
+  }
+
+  /** Asks the program to stop everything it has open. Who asks this ends it a moment later in any case. */
+  stop(): void {
+    if (this.stopping) return
+    this.stopping = true
+    for (const asked of this.questions.values()) asked.abort()
+    if (this.input) this.endOpen()
+  }
+
+  /** The program has ended. */
+  end(): void {
+    this.closed = true
+    clearTimeout(this.settle)
+    for (const asked of this.questions.values()) asked.abort()
+    this.questions.clear()
+  }
+
+  result(): void {
+    this.results += 1
+    this.look()
+  }
+
+  record(value: unknown): void {
+    const { data } = HostRecord.safeParse(value)
+    if (!data) return
+    if (data.type === 'command_lifecycle') this.lifecycle(data.command_uuid, data.state)
+    else if (data.type === 'control_request') this.asked(data.request_id, data.request)
+    else if (data.type === 'control_cancel_request') {
+      this.questions.get(data.request_id)?.abort()
+      this.questions.delete(data.request_id)
+    } else if (data.type === 'system')
+      if (data.subtype === 'session_state_changed') this.state = data.state
+      else this.tasks = data.tasks.map((task) => task.task_id)
+    this.look()
+  }
+
+  private endOpen(): void {
+    // Each task by its own name: an interrupt only ends what runs in front.
+    for (const task of this.tasks) this.control({ subtype: 'stop_task', task_id: task })
+    this.control({ subtype: 'interrupt' })
+  }
+
+  private control(request: object): void {
+    if (!this.closed)
+      this.input?.write(line({ type: 'control_request', request_id: randomUUID(), request }))
+  }
+
+  private lifecycle(id: string, state: 'queued' | 'started' | 'completed' | 'cancelled'): void {
+    const message = this.messages.get(id)
+    if (!message || message.state === 'done' || state === 'queued') return
+    // Cancelled before it was read: it stays with the person's next turn.
+    if (message.state === 'sent' && state !== 'cancelled') message.read?.()
+    message.state = state === 'started' ? 'read' : 'done'
+    if (message.state === 'done') delete message.read
+  }
+
+  private asked(id: string, request: { subtype: string }): void {
+    if (this.seen.has(id)) return
+    rememberId(this.seen, id)
+    if (request.subtype !== 'can_use_tool')
+      return this.reply({ subtype: 'error', request_id: id, error: 'Score doesn’t answer this' })
+    const { data } = ToolQuestion.safeParse(request)
+    const { asker } = this.options
+    const deny = (message: string) => this.answer(id, { behavior: 'deny', message }, {})
+    if (!data || !asker || this.stopping) return deny(UNCHECKED)
+    if (this.questions.size >= MAX_OPEN_QUESTIONS) return deny(TOO_MANY)
+    const ended = new AbortController()
+    this.questions.set(id, ended)
+    const { tool_name: tool, tool_use_id: toolUseId, input } = data
+    const why = {
+      kind: data.decision_reason_type ?? 'unknown',
+      words: data.decision_reason ?? null,
+    }
+    void asker({ tool, toolUseId, input, why }, ended.signal)
+      .catch((error: unknown): AskAnswer => {
+        this.options.onError?.(error)
+        return { behavior: 'deny', message: UNCHECKED }
+      })
+      .then((answer) => {
+        // Taken back meanwhile: nobody waits for it.
+        if (this.questions.delete(id)) this.answer(id, answer, input)
+        this.look()
+      })
+      .catch((error: unknown) => this.options.onError?.(error))
+  }
+
+  private answer(id: string, answer: AskAnswer, input: object): void {
+    const response = answer.behavior === 'allow' ? { ...answer, updatedInput: input } : answer
+    this.reply({ subtype: 'success', request_id: id, response })
+  }
+
+  private reply(response: object): void {
+    if (!this.closed) this.input?.write(line({ type: 'control_response', response }))
+  }
+
+  private get over(): boolean {
+    if (this.input === null) return false
+    if (this.stopping) return this.state === 'idle' && this.tasks.length === 0
+    if (this.results === 0 || this.questions.size > 0 || this.cards) return false
+    // A program that says nothing of its state would be waited for without end: then the first result counts, as ever.
+    if (this.state === null) return true
+    return (
+      this.state === 'idle' &&
+      this.tasks.length === 0 &&
+      [...this.messages.values()].every((message) => message.state === 'done')
+    )
+  }
+
+  private look(): void {
+    if (this.closed || !this.over) {
+      clearTimeout(this.settle)
+      this.settle = undefined
+      return
+    }
+    this.settle ??= setTimeout(
+      () => {
+        if (this.closed || !this.over) return
+        this.closed = true
+        this.input?.end()
+        this.options.onClosed?.()
+      },
+      this.stopping ? 0 : SETTLE_MS,
+    )
+  }
+}

@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { SETTINGS_CHANGED } from '../../../domain/approval-runs.ts'
-import { readApprovalRow, readDelivery } from '../../../domain/approval-store.ts'
+import { readApprovalRow, readDelivery, WITH_THE_RUN } from '../../../domain/approval-store.ts'
 import { insertProgramApproval, mutate } from '../../../domain/approval-writes.ts'
 import { runDraft } from '../../../domain/engine/run-records.ts'
 import { approvalMessage, noteProgramHeard } from '../../../domain/message-runs.ts'
@@ -27,6 +27,8 @@ export interface Asked extends AskRun {
 /** "Always for this job" ends with the job, and at the latest after this: a chat's own job never closes. */
 export const GRANT_HOURS = 12
 const GRANT_ENDS = `until the job ends, ${GRANT_HOURS} hours at most`
+/** In long work it lasts as long as the turn does; a trigger ends it with the run (0164). */
+const GRANT_ENDS_LONG = 'until this long work ends'
 
 export const requestIdOf = ({ runId, toolUseId }: Pick<Asked, 'runId' | 'toolUseId'>): string =>
   `${runId}:${toolUseId}`
@@ -56,7 +58,7 @@ export const stepOf = (
 /** Puts the card there; no drafts when the run is over. */
 export function putCard(
   sqlite: DatabaseSync,
-  asked: Asked & { approvalId: string; label: string; folder: string },
+  asked: Asked & { approvalId: string; label: string; folder: string; long: boolean },
   times: { now: string; at: string; expiresAt: string },
 ): DomainEventDraft[] {
   const { runId, agentId, jobId, toolUseId, approvalId, question } = asked
@@ -73,7 +75,8 @@ export function putCard(
         ...{
           digest: question.digest,
           command: question.text,
-          grant: question.grant && `${question.grant}, ${GRANT_ENDS}`,
+          grant:
+            question.grant && `${question.grant}, ${asked.long ? GRANT_ENDS_LONG : GRANT_ENDS}`,
         },
         description: `${question.title}\n${question.reason}`,
         place: { sandbox: 'local', network: true, folder: asked.folder },
@@ -116,6 +119,30 @@ export function goOn(
   return [...(goes ? [runDraft(sqlite, runId)] : []), ...(from ? subagentDraft(sqlite, from) : [])]
 }
 
+/** The program asks again for what a card that stayed already asks: it waits for the person once more. */
+export const setAsking = (
+  sqlite: DatabaseSync,
+  runId: string,
+  approvalId: string,
+  now: string,
+): DomainEventDraft[] =>
+  readApprovalRow(sqlite, approvalId)?.status === 'pending' &&
+  setRun(sqlite, runId, now, { status: 'waiting_for_approval' })
+    ? [runDraft(sqlite, runId)]
+    : []
+
+/** The card stays, and the program works on without an answer (long work). */
+export const goOnMeanwhile = (
+  sqlite: DatabaseSync,
+  runId: string,
+  now: string,
+): DomainEventDraft[] => {
+  const { status } = sqlite.prepare('SELECT status FROM runs WHERE id = ?').get(runId) ?? {}
+  const goes =
+    status === 'waiting_for_approval' && setRun(sqlite, runId, now, { status: 'running' })
+  return goes ? [runDraft(sqlite, runId)] : []
+}
+
 export type Seen = 'yes' | 'pending' | 'no' | 'expired' | 'changed' | 'stopped'
 
 /** What the row says now. Everything counts as "no" but the one that says yes. */
@@ -152,24 +179,32 @@ const recordAllow = (
   by: 'approval' | 'grant',
   approvalId: string,
   at: string,
+  usedBy: string | null = null,
 ) =>
   sqlite
     .prepare(
-      `INSERT INTO coding_allows (run_id, tool_use_id, digest, grant_key, allowed_by, approval_id, at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO coding_allows (run_id, tool_use_id, digest, grant_key, allowed_by, approval_id, at, used_call)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(runId, toolUseId, question.digest, question.grantKey, by, approvalId, at)
+    .run(runId, toolUseId, question.digest, question.grantKey, by, approvalId, at, usedBy)
 
 /** For the caller's `durableTx`: the answer is read again, and the "allow" is on disk before the program hears it. */
 export function allowByCard(
   sqlite: DatabaseSync,
   asked: Asked,
-  card: { approvalId: string; settings: string; mayGrant: boolean },
+  /** `usedBy`: the later call that does exactly what the card asked about (long work). */
+  card: {
+    approvalId: string
+    settings: string
+    mayGrant: boolean
+    long: boolean
+    usedBy: string | null
+  },
   at: string,
 ): Exclude<Seen, 'pending'> {
   const seen = look(sqlite, card.approvalId, asked, card.settings)
   if (seen !== 'yes') return seen === 'pending' ? 'no' : seen
-  recordAllow(sqlite, asked, 'approval', card.approvalId, at)
+  recordAllow(sqlite, asked, 'approval', card.approvalId, at, card.usedBy)
   const { decision_choice: choice } = readApprovalRow(sqlite, card.approvalId)!
   const { agentId, jobId, question } = asked
   if (
@@ -178,7 +213,9 @@ export function allowByCard(
     card.mayGrant &&
     jobIsOpen(sqlite, jobId)
   ) {
-    const ends = new Date(Date.parse(at) + GRANT_HOURS * 3_600_000).toISOString()
+    const ends = card.long
+      ? WITH_THE_RUN
+      : new Date(Date.parse(at) + GRANT_HOURS * 3_600_000).toISOString()
     // One whose time is over makes room for the new one.
     sqlite
       .prepare(
@@ -188,10 +225,18 @@ export function allowByCard(
       .run(at, agentId, jobId, question.grantKey)
     sqlite
       .prepare(
-        `INSERT INTO coding_grants (approval_id, agent_id, job_id, grant_key, created_at, ends_at) VALUES (?, ?, ?, ?, ?, ?)
+        `INSERT INTO coding_grants (approval_id, agent_id, job_id, grant_key, created_at, ends_at, of_run) VALUES (?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (agent_id, job_id, grant_key) WHERE ended_at IS NULL DO NOTHING`,
       )
-      .run(card.approvalId, agentId, jobId, question.grantKey, at, ends)
+      .run(
+        card.approvalId,
+        agentId,
+        jobId,
+        question.grantKey,
+        at,
+        ends,
+        card.long ? asked.runId : null,
+      )
   }
   return 'yes'
 }

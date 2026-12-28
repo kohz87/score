@@ -14,6 +14,9 @@ import { actionableHistoryId } from './ownership.ts'
 import { kanbanAttemptsEnabled } from './kanban-attempts.ts'
 import { taskOfRun } from './score-tasks/belongs.ts'
 
+/** A card or an "always" of long work (LW-2) has no time of its own: it ends with its run. The table wants a time, so this one. */
+export const WITH_THE_RUN = '9999-12-31T23:59:59.999Z'
+
 const jsonStrings = z.string().transform((value) => z.array(z.string()).parse(JSON.parse(value)))
 export const ApprovalRowSchema = z.object({
   id: z.string(),
@@ -329,7 +332,7 @@ export function approvalView(
     ...(list ? { list } : {}),
     ...(closedReason ? { closedReason } : {}),
     createdAt: row.created_at,
-    expiresAt: row.expires_at,
+    expiresAt: row.expires_at === WITH_THE_RUN ? null : row.expires_at,
     decision:
       row.decision_choice && row.decision_by && row.decided_at
         ? { choice: row.decision_choice, by: row.decision_by, at: row.decided_at }
