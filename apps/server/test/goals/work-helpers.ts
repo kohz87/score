@@ -42,6 +42,8 @@ export interface World {
   clock: { at: number }
   /** How the next runs of a command end; empty: well. */
   fails: Set<string>
+  /** The project's list of commands that Score may run. */
+  listed: Set<string>
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -89,7 +91,8 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
-  const services: GoalServices = { commands: () => ['make test', 'make build'] }
+  const listed = new Set(['make test', 'make build'])
+  const services: GoalServices = { commands: () => [...listed] }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -157,7 +160,7 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
   await settle()
   if (start) await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
   return {
-    ...{ sqlite, id, begun, commands, commits, errors, clock, fails, settle },
+    ...{ sqlite, id, begun, commands, commits, errors, clock, fails, listed, settle },
     now() {
       const row = active()[0]
       return row === undefined

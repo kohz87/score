@@ -2,6 +2,7 @@ import { isPersonalRuntime, type AgentDetail } from '@score/contract'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router'
+import { LongWorkCard } from '../long-work/LongWorkCard.tsx'
 import { EffortChatsCard } from '../efforts/EffortChatsCard.tsx'
 import { ModelChatsCard } from '../models/ModelChatsCard.tsx'
 import { codingAgentsQuery } from '../../routes/team/coding-agent-queries.ts'
@@ -111,7 +112,7 @@ export function CodingSections({
           {menu}
           <section className="bold-agent-section" id="agent-safety" aria-labelledby="coding-safety">
             <h2 id="coding-safety">Safety</h2>
-            <div className="bold-agent-tiles">
+            <div className="bold-agent-tiles bold-agent-tiles-3">
               <section className="team-card" aria-labelledby="coding-limits" data-protected="block">
                 <h2 id="coding-limits">Limits left</h2>
                 <AgentQuota
@@ -125,6 +126,7 @@ export function CodingSections({
                 coding={coding}
                 onChanged={changed}
               />
+              <LongWorkCard agent={agent} />
             </div>
           </section>
         </>

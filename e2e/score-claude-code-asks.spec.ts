@@ -62,7 +62,7 @@ for (const colorScheme of ['dark', 'light'] as const)
           await expect(card).toContainText('The agent calls it: “Builds the staging version”')
           await expect(card).toContainText('Score can’t see everything that a command does.')
           // What stands in the folder's files can change, so there is no yes for the whole job.
-          await expect(card).toContainText('“Always” isn’t offered')
+          await expect(card).toContainText('“Always for this job” isn’t offered')
           await expect(answer(card, 'Always for this job')).toHaveCount(0)
           await expect(from(room, id).last()).toContainText('Waiting for your approval')
           await noSideScroll(page)

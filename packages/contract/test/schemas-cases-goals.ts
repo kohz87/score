@@ -17,6 +17,7 @@ const goal = {
   ...{ parts: [part], startedAt: '2026-12-28T08:00:00.000Z', paused: null, ended: null },
   offers: {
     ...{ agents: [{ agentId: 'atlas', name: 'Atlas', label: 'Codex' }], commands: ['make test'] },
+    commandsIn: '/srv/list',
     ...{ screens: { atlas: ['browser'] }, limit: false, draft: false, noStart: null },
   },
 }

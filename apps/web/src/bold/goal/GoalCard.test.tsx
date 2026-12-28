@@ -100,6 +100,35 @@ test('agents: named, added, let start, given a screen and taken off', async () =
   expect(within(group).queryByRole('button', { name: 'builder' })).toBeNull()
 })
 
+test('a command for “Done when” is added from the card with the password, and is a line at once', async () => {
+  const none = madeUpGoal({ offers: { ...offers, commands: [] } })
+  const { sent } = openChat(none)
+  await text()
+  fireEvent.click(button(/^More/))
+  fireEvent.click(button(/^Done when/))
+  expect(screen.queryByRole('button', { name: 'Pick a command' })).toBeNull()
+  fireEvent.click(button('Add a command'))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add one for goals' }))
+  fireEvent.change(screen.getByLabelText('Command'), { target: { value: 'make test' } })
+  const password = () => screen.getByLabelText('Security password')
+  fireEvent.change(password(), { target: { value: 'wrong' } })
+  fireEvent.click(button('Add'))
+  await screen.findByRole('alert')
+  fireEvent.change(password(), { target: { value: 'made up' } })
+  fireEvent.click(button('Add'))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  expect(screen.getByRole('combobox', { name: 'A command' })).toHaveProperty('value', 'make test')
+  await waitFor(() => expect(sent.at(-1)?.body.orders?.doneWhen).toMatchObject([{ kind: 'command', words: 'make test' }])) // prettier-ignore
+})
+
+test('a goal whose agent has no project here offers no list', async () => {
+  openChat(madeUpGoal({ offers: { ...offers, commands: [], commandsIn: null } }))
+  await text()
+  fireEvent.click(button(/^More/))
+  fireEvent.click(button(/^Done when/))
+  expect(screen.queryByRole('button', { name: /command/ })).toBeNull()
+})
+
 test('under More: lines that Score runs or somebody sees, and what is asked first', async () => {
   const { sent } = openChat(madeUpGoal())
   await text()

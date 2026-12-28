@@ -34,7 +34,7 @@ test('only the runner gives a turn for a goal and says something in its chat', (
 })
 test('only the runner’s own files write what works on a goal, and a chat that is deleted', () => {
   const tables =
-    /(?:INSERT (?:OR IGNORE )?INTO|UPDATE|DELETE FROM) goal_(?:work|steps|rooms|words|round_ends|commands)\b/
+    /(?:INSERT (?:OR IGNORE )?INTO|UPDATE|DELETE FROM) goal_(?:work|steps|rooms|words|round_ends)\b/
   expect(having(tables).filter((path) => !path.startsWith(`${WORK}/`))).toEqual([
     `${ROOT}/domain/room-delete.ts`,
   ])

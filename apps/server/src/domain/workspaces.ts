@@ -60,3 +60,19 @@ export function roomWorkspacePathFor(
     .get(agentId, roomId)
   return row === undefined ? null : z.object({ path: z.string() }).parse(row).path
 }
+
+/** The folders of the projects an agent is in, as they were given. */
+export const projectFoldersOf = (sqlite: DatabaseSync, agentId: string): string[] =>
+  sqlite
+    .prepare(
+      `SELECT w.path FROM workspaces w JOIN workspace_agents a ON a.workspace_id = w.id
+       WHERE a.agent_id = ? ORDER BY w.path`,
+    )
+    .all(agentId)
+    .map((row) => String(row['path']))
+
+/** The folder a copy for long work was made from (decision 239); null: it is no such copy. */
+export function copiedFrom(sqlite: DatabaseSync, root: string): string | null {
+  const row = sqlite.prepare('SELECT chosen FROM work_copies WHERE root = ?').get(root)
+  return row === undefined ? null : String(row['chosen'])
+}

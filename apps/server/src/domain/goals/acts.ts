@@ -68,7 +68,9 @@ export function saveOrders(
   const goal = asRead(sqlite, id, version)
   const filling = goal.state === 'filling'
   const next = filling ? orders : tidied(orders, goalAgents(sqlite))
-  const problem = filling ? null : problemOf(sqlite, next, { services, round: goal.round, now })
+  const problem = filling
+    ? null
+    : problemOf(sqlite, next, { services, jobId: goal.job_id, round: goal.round, now })
   if (problem) throw new HttpError(422, 'not_ready', problem)
   // Nobody would work on it any more, and the goal could only end as not met. An end by a time has to be still to come anyway.
   const last = goal.round > 0 && next.end.kind === 'rounds' && next.end.rounds <= goal.round
@@ -90,7 +92,7 @@ export function startGoal(
   if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
   assertJobOpen(sqlite, goal.job_id)
   const orders = tidied(newestOrders(sqlite, id).orders, goalAgents(sqlite))
-  const problem = problemOf(sqlite, orders, { services, round: 0, now })
+  const problem = problemOf(sqlite, orders, { services, jobId: goal.job_id, round: 0, now })
   if (problem) throw new HttpError(422, 'not_ready', problem)
   writeOrders(sqlite, id, orders, now)
   updateGoal(sqlite, id, { state: 'waiting', started_at: now, version: goal.version + 1 }, now)

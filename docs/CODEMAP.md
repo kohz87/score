@@ -145,6 +145,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/room/` — team room shell, loaded-room parts, message stream, needs-you cards, menus, room state and split room styles, with the BoldTeamRoom, RoomMessageStream and RoomRequests test suites.
 - `apps/web/src/bold/subagents/` — subagents on screen (SA.3): the room's rows and limits, the chat status card, the `/subagents` control and styles.
 - `apps/web/src/bold/subagents/subagent-queries.ts` — job and room subagent rows kept live by stream events; the agent's ceiling and the PUT calls.
+- `apps/web/src/bold/subagents/OwnSubagentsCard.tsx` — "Own sub-agents" of a coding agent, one switch on Tools.
 - `apps/web/src/bold/subagents/subagent-model.ts` — pure helpers: counts, cost and state text, the limit label, and which message each row group belongs to.
 - `apps/web/src/bold/subagents/use-subagent-cards.ts` — the room's subagent rows grouped under the messages that started them.
 - `apps/web/src/bold/subagents/MessageSubagentCard.tsx` — the status card under one message, or nothing when it started no subagents.
@@ -322,6 +323,7 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/needs/NeedsMemory.tsx` — a quiet row for each agent with suggestions about its memory, counted by no number; `NeedsMemory.test.tsx`.
 - `apps/web/src/bold/running/` — what runs beside the work of a chat's agents (decision 246): the card “Running now”, the list over the chat, the window with the output, the strip of an ordinary long turn.
 - `apps/web/src/bold/goal/` — long work: the goal’s card in the chat, the strip over the message box, who does what (decision 240).
+- `apps/web/src/bold/long-work/` — Long work on an agent’s page (decision 245): `LongWorkCard.tsx` (the tile), `LongWorkWindow.tsx` (switching on), `FolderRulesWindow.tsx`, `CommandsWindow.tsx`, `AddCommand.tsx`, `GoalCommands.tsx` and `goal-commands-queries.ts` (what Score may run for goals, also from a goal’s card), `ReadWindow.tsx` (their frame), `long-work-model.ts` (words), `long-work-queries.ts`, `long-work.css` (also the card’s form and Own sub-agents); `long-work-card.test.tsx`.
 - `apps/web/src/bold/home/` — Home: `HomePage.tsx` (loads, or asks for a main agent in `ChooseMain.tsx`), `HomeChat.tsx` (the chat and its message box), `HomeHead.tsx`, `HomeSide.tsx` (rooms and agents), `HomeTo.tsx` (who gets the message), `WorkCard.tsx` (work passed on), `WaitingWork.tsx` with `use-start-work.ts` and `waiting-work.css` (work that waits for the person's Start), `SentItem.tsx` (words to another agent and the answer), `MainAgentItem.tsx` (the agent page's menu), `home-model.ts` (who gets the words, which card stands where), `home-queries.ts` (reads, kept fresh), `use-choose-main.ts`, `OutsideLine.tsx` with `use-new-chat.ts` (since when the chat holds words from outside, and a clean one), `home.css`; the morning brief and the suggestions: `use-brief.tsx` (one thing between the messages, folded or not), `MorningBrief.tsx`, `Suggestions.tsx` with `SuggestionRow.tsx` (a press; words from outside are read first) and `SuggestionMenu.tsx` (its other buttons on a phone), `MoreRows.tsx` (three rows and "N more"), `brief-place.ts` (the card comes to stand under the top bar), `WhereRead.tsx` (links of the server), `brief-words.ts` (what they say), `use-brief-first.ts` (Home opens at its first line), `looking-queries.ts`, `morning-brief.css`; tests with `home-test-helpers.tsx` and `looking-test-helpers.ts`, `e2e/v2-home.spec.ts` and `e2e/v2-home-brief.spec.ts` (both with `e2e/home-samples.ts`).
 - `apps/web/src/bold/needs/` — what needs you: the bell's panel with everything waiting from every chat and run, and the number that counts it.
 - `apps/web/src/bold/needs/NeedsPanel.tsx`, `apps/web/src/bold/needs/needs-panel.css` — the panel over the page: its place, what closes it, the focus, and typed text kept while it is closed.
@@ -1224,6 +1226,7 @@ likely to be the entry point for a change.
 - `apps/web/src/routes/chat/approvals-query.test.ts` — the read finds every waiting request, however many are newer.
 - `apps/web/src/routes/chat/score-approval-model.ts` — that card's words and when Approve exists (pure).
 - `apps/web/src/routes/chat/ApprovalList.tsx` — the calls of a list, their ticks and buttons, a server's question, and how far it is; `ListedCall.tsx` — one call: its names, each in a place of its own, and its arguments; `approval-list-model.ts` — when it needs its own card, its two sentences, and the short form of a date (pure); `approval-list.css`; `approval-list.test.tsx`; `approval-list-good.test.tsx` — the tick that answers a question for good.
+- `apps/web/src/routes/chat/AlwaysForAgent.tsx` — "Always for this agent" on a card, with the password (decision 245); `always-for-agent.test.tsx`.
 - `apps/web/src/routes/chat/score-approval.css` — that card's look; the shell's part is `apps/web/src/bold/bold-score-approval.css`.
 - `apps/web/src/routes/chat/score-approval.test.tsx` — the card's states, and R3-16a and R3-16c.
 - `apps/web/src/routes/chat/score-approval-program.test.tsx` — the card of a question of Claude Code, and the words for its access levels (RT.CC-11).
@@ -2160,6 +2163,7 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/asks/scripts.ts` — whether a command runs files the agent can change: then there is no "always".
 - `apps/server/src/runtimes/coding/asks/files.ts` — where a path leads and what stands in a script, read from the disk.
 - `apps/server/src/runtimes/coding/asks/only-reads.ts` — whether a command only looks, for long work.
+- `apps/server/src/runtimes/coding/asks/at-once.ts` — what is answered without the person: the list of commands, a grant, and own agents that are switched off.
 - `apps/server/src/runtimes/coding/asks/protected.ts` — the files Score keeps from every agent and the settings none may write, found in paths and in commands.
 - `apps/server/src/runtimes/coding/asks/store.ts` — cards, grants and allows in the database (migration `coding_asks`).
 - `apps/server/src/runtimes/coding/asks/asks.ts` — `CodingAsks`: from a question to its one answer.
@@ -2235,6 +2239,13 @@ likely to be the entry point for a change.
 - `packages/contract/src/running.ts` — what runs beside the turns of a chat.
 - `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
 - `apps/server/migrations/0166_long_work.sql` — the switch, the work of a turn, cards answered later, "always" for one turn.
+- `apps/server/migrations/0168_long_work_settings.sql` — the switch for background commands, tries of a folder's rules, the commands without asking and where they were used (decision 245).
+- `apps/server/src/runtimes/coding/long-work/settings.ts` — what the Long work card shows, what keeps it off, and the one writer of its switches.
+- `apps/server/src/runtimes/coding/long-work/list-rule.ts`, `list-store.ts` — commands without asking: what is never taken and the comparison; the list, its use and "always" from a card.
+- `apps/server/src/runtimes/coding/long-work/rules-files.ts`, `rules-try.ts`, `rules.ts`, `rules-gate.ts` — the folder's own checks: which files, asking them about made-up commands, what a try found, and the wait before a turn.
+- `apps/server/src/runtimes/coding/long-work/goal-list.ts` — what Score itself may run for “Done when” of a goal, for each project; `apps/server/src/http/goal-commands.ts` — its routes; `apps/server/test/runtimes/goal-commands.test.ts`.
+- `apps/server/src/http/long-work-settings.ts` — the routes of all that, with the security password.
+- `packages/contract/src/long-work-settings.ts` — its schemas.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
@@ -2422,6 +2433,7 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
 - `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-guard.test.ts` — what keeps `.claude` closed; `coding-long-bearing.property.test.ts` — no record throws; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
 - `apps/server/test/runtimes/coding-long-hours.test.ts` — fourteen hours of long work on a made-up clock; `coding-long-limits.test.ts` — what no longer ends a long turn, three commands at once, a command's output.
+- `apps/server/test/runtimes/coding-long-settings.test.ts` — switching on, the list, folder rules and own sub-agents over the whole server with the stand-in; `long-list-rule.property.test.ts` — odd texts and folders; `folder-rules.test.ts` — trying checks.
 - `apps/server/test/runtimes/coding-long-records.property.test.ts`, `coding-long-messages.property.test.ts` — the recordings whole, cut and in any order; messages written meanwhile.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
@@ -2630,6 +2642,7 @@ likely to be the entry point for a change.
 ### Key files
 
 - `scripts/goal-door-static.test.mjs` — who may import the runner’s door of goals, and who writes their tables.
+- `scripts/long-work-door-static.test.mjs` — who switches long work on and who fills its list (decision 245).
 - `scripts/check.mjs` — `pnpm check`: the gate steps timed with one log each, in parallel on 8+ cores (cached lint and format, incremental tsc; on 12+ cores the server tests get 6 workers and web 3), serial otherwise. Tested by `check.test.mjs`.
 - `scripts/structure-check.mjs` — size-exception and code-map enforcement.
 - `scripts/ledger-check.mjs` — checks the v2 lists of fixed bugs and invariants (`docs/bugs/v2.md`, `docs/invariants/v2-runtime.md`); run by `structure-check.mjs`. Its test is `scripts/ledger-check.test.mjs`.
@@ -2648,6 +2661,7 @@ likely to be the entry point for a change.
 - `scripts/past-programs-static.test.mjs` — a program that left Score is named in one source file and in the tests of old homes (RT.CC-10).
 - `e2e/score-claude-code.spec.ts` — Claude Code: its row in Settings, the form, a fourth turn that waits, on the server of Score's own agents (RT.CC-1).
 - `e2e/score-claude-code-asks.spec.ts` — Claude Code's questions as cards: Approve, Don’t, several at once, a long file, the bell, Stop, on a phone too (RT.CC-11).
+- `e2e/score-claude-code-long.spec.ts` — the Long work card, its windows and "Always for this agent", at three widths; nothing beside the card moves (decision 245).
 - `e2e/engines-off.spec.ts` — how an agent of a coding tool this version doesn’t start (OpenCode) looks on a real server.
 - `scripts/size-exceptions.json` — the shrinking list of files still over 450 lines.
 - `scripts/license-check.mjs` — dependency license gate.

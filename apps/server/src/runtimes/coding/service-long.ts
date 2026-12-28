@@ -8,7 +8,9 @@ import {
   stillWaits,
   type LiveMessage,
 } from '../../domain/live-messages.ts'
+import { copiedFrom } from '../../domain/workspaces.ts'
 import type { Observation } from '../../hub/ingest.ts'
+import { realOf } from './asks/files.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
 import { each } from './long-work/each.ts'
@@ -16,8 +18,11 @@ import { Forgotten } from './long-work/forgotten.ts'
 import { ClaudeHost, type TaskStop } from './long-work/host.ts'
 import { OwnAgents } from './long-work/own-agents.ts'
 import { PersonQuestions } from './long-work/person-questions.ts'
+import { FolderRulesKeeper, holds } from './long-work/rules.ts'
+import { ORDINARY, rulesGate } from './long-work/rules-gate.ts'
+import { LongSettings } from './long-work/settings.ts'
 import { chatRunning, noteSeen } from './long-work/running.ts'
-import { BackgroundPlaces } from './long-work/slots.ts'
+import { BackgroundPlaces, MOST_AT_ONCE } from './long-work/slots.ts'
 import { readOutput, readWork, WorkKeeper, type WorkSink } from './long-work/work-store.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeAsks, type Driver } from './service-asks.ts'
@@ -36,7 +41,7 @@ const LOOK_AFTER = /^(?:message\.|brief\.|agent\.updated$|job\.upserted$|system\
 export const NEEDS_UNIT =
   'Long work needs a computer on which Score can start programs as units of systemd, so that a Stop leaves nothing running. This one can’t do that now, so nothing was started. The page of this agent says what is missing. Switch long work off for the agent to go on with ordinary turns.'
 const AGAIN = 'Check the version again'
-const ORDINARY = 'Do this as an ordinary turn'
+const NOBODY = { refused: 'Score couldn’t ask you how to go on, so nothing was started.' }
 
 /** What a turn becomes. `later`: Score ends while it waits, and goes on asking when it is back. `refused`: it isn't started, and why. */
 export type Way = 'long' | 'ordinary' | 'later' | { refused: string }
@@ -57,12 +62,22 @@ export interface LongTurn {
   end(): void
 }
 
-/** Long work of an agent: only behind its own switch, which is off for all (`coding_agents.long_work`). */
+/** Long work of an agent: only behind its own switch, which a person turns with the password (decision 245). */
 export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   private readonly keepers = new Map<string, WorkKeeper>()
   private readonly taskStops = new Map<string, (id: string) => Promise<TaskStop>>()
   /** What Score itself asks about long work. */
   private readonly questions = new PersonQuestions(this.deps)
+  /** The checks of the folders they work in. */
+  private readonly rules = new FolderRulesKeeper({
+    ...{ db: this.deps.db, env: () => this.deps.locator.childEnv() },
+    checkMs: this.deps.folderCheckMs,
+  })
+  /** The Long work card of an agent's page. */
+  readonly longSettings = new LongSettings({
+    ...{ db: this.deps.db, locator: this.deps.locator, rules: this.rules },
+    ...{ units: () => this.deps.unit?.usable() ?? false },
+  })
 
   /** The engine's `answerQuestion`. */
   answerQuestion(req: { runId: string; promptId: string; answer: string }) {
@@ -126,13 +141,24 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         const said = await answer
         if (said === ORDINARY) return 'ordinary'
         // Without a card nobody can say anything, and nobody would know that it waits.
-        if (said === null && !entry.stopBeforeStart)
-          return { refused: 'Score couldn’t ask you how to go on, so nothing was started.' }
+        if (said === null && !entry.stopBeforeStart) return NOBODY
         if (!entry.stopBeforeStart)
           version = (await this.deps.locator.detect(driver, { fresh: true })).version
       }
+      const folder = realOf(agent.workspace)
+      const way = await rulesGate({
+        ...{ rules: this.rules, folder, copyOf: copiedFrom(this.deps.db.sqlite, folder) },
+        stopped: () => Boolean(entry.stopBeforeStart),
+        ask: (question, options) => {
+          if (!asked) this.waitsForPerson(entry, agent, true)
+          asked = true
+          return this.questions.ask({ agentId: agent.id, runId: entry.runId, question, options })
+            .answer
+        },
+      })
       // Stopped meanwhile: the caller looks at that itself.
-      return asked && entry.stopBeforeStart === 'shutdown' ? 'later' : 'long'
+      if (asked && entry.stopBeforeStart === 'shutdown') return 'later'
+      return way === 'nobody' ? NOBODY : way
     } finally {
       if (asked) this.waitsForPerson(entry, agent, false)
     }
@@ -152,7 +178,10 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     if (!long || !ingest.onCommitted || jobId === null) return null
     const { runId, turnId } = entry
     // First what may fail, as nothing has to be cleared away yet.
-    const places = new BackgroundPlaces(join(home, 'coding', agent.id, `places-${runId}`))
+    const places = new BackgroundPlaces(
+      join(home, 'coding', agent.id, `places-${runId}`),
+      agent.longBackground ? MOST_AT_ONCE : 0,
+    )
     const settingsPath = writeSettings(home, agent.id, {
       name: `claude-settings-${runId}.json`,
       content: long.settings(this.denyPaths(), this.denyFiles(), places.hook()),
@@ -177,6 +206,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
             long: {
               tell: (text) => void host?.say(text),
               open: (open) => host?.cardsOpen(open),
+              rulesHold: () => holds(this.rules.read(folder)),
             },
           })
         : null
@@ -220,7 +250,12 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
 
     let over = false
     return {
-      ...{ settingsPath, env: long.env, note: long.note, asks: asker !== null },
+      ...{
+        settingsPath,
+        env: long.env,
+        note: long.note(agent.longBackground),
+        asks: asker !== null,
+      },
       createParser: (options) =>
         long.createParser(options, {
           record: (value) =>

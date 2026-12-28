@@ -12,6 +12,8 @@ const SCREENS: Record<string, string> = {
   'bold-sb-driver': 'bold/shared-browser/DriverSwitch.tsx',
   'bold-sb-dialog': 'bold/shared-browser/SharedBrowserDialog.tsx',
   'bold-screen-switch': 'bold/agent-page/ScreenSwitch.tsx',
+  'bold-lw-card': 'bold/long-work/LongWorkCard.tsx',
+  'bold-lw-always': 'routes/chat/AlwaysForAgent.tsx',
   // RT.U2-13: what an agent suggests to remember, and what a move or forgetting does, before it happens.
   'kn-mem-asks': 'routes/knowledge/memory/MemorySuggestions.tsx',
   'kn-mem-decide': 'routes/knowledge/memory/MemoryDialogs.tsx',

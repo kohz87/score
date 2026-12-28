@@ -94,7 +94,7 @@ function stateOf(sqlite: DatabaseSync) {
     // The tables of the rebuild's day; newer ones are in `db-score-tools.test.ts`, `coding-asks.property.test.ts` and
     // `approval-lists-db.property.test.ts`.
     pointing: all(
-      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT IN ('approvals', 'score_grants', 'score_tool_runs', 'coding_asks', 'coding_grants', 'coding_allows', 'approval_lists', 'server_confirms') AND sql LIKE '%approvals%' ORDER BY name",
+      "SELECT name, sql FROM sqlite_schema WHERE type = 'table' AND name NOT IN ('approvals', 'score_grants', 'score_tool_runs', 'coding_asks', 'coding_grants', 'coding_allows', 'coding_ask_commands', 'approval_lists', 'server_confirms') AND sql LIKE '%approvals%' ORDER BY name",
     ),
   }
 }

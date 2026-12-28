@@ -14,12 +14,13 @@ import {
   type Asker,
   type Sender,
 } from './ask-session.ts'
+import { allowedAtOnce, noOwnAgents } from './at-once.ts'
+import { entryOf, type OnList } from '../long-work/list-store.ts'
 import type { Kept } from './protected.ts'
 import { judgeQuestion } from './question.ts'
 import type { Asking, Judged } from './question-types.ts'
 import {
   allowByCard,
-  allowByGrant,
   goOn,
   goOnMeanwhile,
   look,
@@ -66,6 +67,8 @@ export interface LongAsks {
   tell(text: string): void
   /** Whether a card stays open that nobody waits at. */
   open(open: boolean): void
+  /** The checks of its folder are as they were tried: without that the list of commands allows nothing (decision 245). */
+  rulesHold(): boolean
 }
 
 interface OpenTurn extends AskTurn {
@@ -79,6 +82,8 @@ interface OpenTurn extends AskTurn {
 interface Card {
   approvalId: string
   asked: Asked
+  /** What "always for this agent" would add. */
+  entry: OnList | null
   /** The rules as they were when it was put there. */
   rules: string
   from: Sender | undefined
@@ -191,6 +196,8 @@ export class CodingAsks {
   }
 
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
+    const refused = noOwnAgents(sqlite, question.tool, turn)
+    if (refused) return refused
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
     const folder = folderOf(turn, question)
@@ -230,7 +237,8 @@ export class CodingAsks {
     if (!judged.ok) return deny(judged.message)
     const { runId, agentId, jobId } = turn
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
-    if (db.durableTx((sqlite) => allowByGrant(sqlite, asked, new Date().toISOString())))
+    const entry = turn.long ? entryOf(question, turn.folder) : null
+    if (allowedAtOnce(db, asked, entry, () => turn.long?.rulesHold() === true))
       return { behavior: 'allow' }
     const kept = this.keptFor(turn, judged.digest)
     if (kept) return this.waitAt(turn, question, kept, over, signal)
@@ -242,7 +250,7 @@ export class CodingAsks {
     return this.waitAt(
       turn,
       question,
-      { approvalId: randomUUID(), asked, rules, from: question.from },
+      { approvalId: randomUUID(), asked, entry, rules, from: question.from },
       over,
       signal,
     )
@@ -263,7 +271,7 @@ export class CodingAsks {
     signal: AbortSignal,
   ): Promise<AskAnswer> {
     const { db } = this.deps
-    const { approvalId, asked, rules } = card
+    const { approvalId, asked, entry, rules } = card
     const long = turn.long !== undefined
     // Waits from before the card is there, so no answer to it can come too early.
     let woken = false
@@ -293,7 +301,14 @@ export class CodingAsks {
           if (over()) return []
           const drafts = putCard(
             sqlite,
-            { ...asked, approvalId, label: turn.label, folder: folderOf(turn, question), long },
+            {
+              ...asked,
+              approvalId,
+              entry,
+              label: turn.label,
+              folder: folderOf(turn, question),
+              long,
+            },
             {
               ...{ now, at: new Date().toISOString() },
               expiresAt: long ? WITH_THE_RUN : new Date(Date.now() + waitMs).toISOString(),

@@ -6,6 +6,8 @@ import { runDraft } from '../../../domain/engine/run-records.ts'
 import { approvalMessage, noteProgramHeard } from '../../../domain/message-runs.ts'
 import { isSubagentSession, subagentDraft } from '../../../domain/subagent-rows.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
+import type { ListEntry } from '../long-work/list-rule.ts'
+import { offerOnCard } from '../long-work/list-store.ts'
 import { getCodingAgent } from '../store.ts'
 import { setRun } from '../translate-runs.ts'
 import type { Question } from './question-types.ts'
@@ -58,7 +60,14 @@ export const stepOf = (
 /** Puts the card there; no drafts when the run is over. */
 export function putCard(
   sqlite: DatabaseSync,
-  asked: Asked & { approvalId: string; label: string; folder: string; long: boolean },
+  asked: Asked & {
+    approvalId: string
+    label: string
+    folder: string
+    long: boolean
+    /** What "always for this agent" would add to its list. */
+    entry: ListEntry | null
+  },
   times: { now: string; at: string; expiresAt: string },
 ): DomainEventDraft[] {
   const { runId, agentId, jobId, toolUseId, approvalId, question } = asked
@@ -92,6 +101,7 @@ export function putCard(
           ...([approvalId, runId, agentId, jobId, asked.label, question.text] as const),
           ...([question.words, question.hides ? 1 : 0, question.grantKey] as const),
         )
+      if (asked.entry) offerOnCard(sqlite, agentId, approvalId, asked.entry)
     }),
     runDraft(sqlite, runId),
     ...approvalMessage(sqlite, approvalId, at),

@@ -89,7 +89,7 @@ test('a script that changed after the card came isn’t run, whatever the answer
   await say('@one [fixture:asksscript] go')
   const [card] = await untilAsked()
   expect(card).toMatchObject({ choices: ['once', 'deny'], grant: null })
-  expect(card!.description).toContain('“Always” isn’t offered')
+  expect(card!.description).toContain('“Always for this job” isn’t offered')
   // Nobody is offered it, and nobody can send it.
   expect((await answer(card!.id, 'session')).statusCode).toBeGreaterThanOrEqual(400)
   writeFileSync(script, 'echo two\n')

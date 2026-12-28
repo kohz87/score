@@ -64,7 +64,8 @@ export function goalView(sqlite: DatabaseSync, id: string, services: GoalService
         : null,
     offers: {
       agents: known,
-      commands: services.commands?.(sqlite, card.orders.starts) ?? [],
+      commands: services.commands?.(sqlite, card.orders.starts, goal.job_id) ?? [],
+      commandsIn: services.commandsIn?.(sqlite, card.orders.starts, goal.job_id) ?? null,
       screens: Object.fromEntries(
         known.flatMap(({ agentId }) => {
           const has = services.screens?.(sqlite, agentId) ?? []

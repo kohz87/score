@@ -185,7 +185,12 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       for (const { id: lineId, words } of lines) {
         const runs = db.read((sqlite) => findGoal(sqlite, goal.id)?.state === 'running')
         if (!runs || closed || ending.signal.aborted) return false
-        const found = await place.run(chatOf(work, goal), placeOfWork(work), words, ending.signal)
+        const chat = chatOf(work, goal)
+        // Read again before each: the person may have taken it off the list while the goal worked.
+        const listed = db.read((sqlite) => services().commands?.(sqlite, chat.agentId, goal.job_id))
+        const found = listed?.includes(words)
+          ? await place.run(chat, placeOfWork(work), words, ending.signal)
+          : { met: false, note: 'It isn’t on the list of this project any more.' }
         // Stopped halfway, it says nothing of the files.
         if (ending.signal.aborted) return false
         const note = short(found.note) || null

@@ -16,12 +16,14 @@ import './shared-browser-dialog.css'
 export type SharedAct = 'on' | 'off' | 'drive' | 'forget'
 
 /** Score's own dialog, over everything a page or a look can draw: here a person types the security password. */
-function Frame({
+export function Frame({
   labelledBy,
+  wide = false,
   onClose,
   children,
 }: {
   labelledBy: string
+  wide?: boolean
   onClose: () => void
   children: ReactNode
 }) {
@@ -42,6 +44,7 @@ function Frame({
       open={typeof HTMLDialogElement.prototype.showModal !== 'function'}
       className="bold-sb-dialog"
       data-protected="block"
+      data-wide={wide || undefined}
       aria-labelledby={labelledBy}
       onKeyDown={(event) => {
         event.stopPropagation()

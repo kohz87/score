@@ -119,7 +119,7 @@ export async function playTurn(
   const settingsPath = join(own, 'settings.json')
   writeFileSync(settingsPath, claudeLong.settings([], [], places.hook()), { mode: 0o600 })
   const note = join(own, 'note.md')
-  writeFileSync(note, claudeLong.note, { mode: 0o600 })
+  writeFileSync(note, claudeLong.note(true), { mode: 0o600 })
   if (options.breakPlaces) places.close()
 
   const records: unknown[] = []
