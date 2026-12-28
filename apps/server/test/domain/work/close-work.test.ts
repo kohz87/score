@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test } from 'vitest'
 import { emptyOrders, endGoal } from '../../../src/domain/goals/acts.ts'
+import { finishGoal } from '../../../src/domain/goals/door.ts'
 import { writeOrders } from '../../../src/domain/goals/store.ts'
 import { reportBackOf, startReportBack } from '../../../src/domain/triggers/report-back.ts'
 import { closeWork } from '../../../src/domain/work/close-work.ts'
@@ -58,22 +59,26 @@ test('the turn that is ending may be named: it still counts as running', () => {
   expect(w.state(jobId)).toBe('closed')
 })
 
-test('a goal at work keeps its chat open, and lets go of it once it has ended', () => {
-  const jobId = begin()
-  const now = w.tick()
-  w.h.finish(w.h.start('builder'), 'Done.')
-  w.db.sqlite
-    .prepare(
-      `INSERT INTO goals (id, room_id, job_id, message_id, state, started_at, created_at, updated_at)
-       VALUES ('g', 'team', ?1, 'm', 'waiting', ?2, ?2, ?2)`,
-    )
-    .run(jobId, now)
-  expect(close(jobId)).toEqual([])
-  const orders = emptyOrders('Tidy', 'builder')
-  writeOrders(w.db.sqlite, 'g', orders, now)
-  endGoal(w.db.sqlite, 'g', now)
-  expect(w.state(jobId)).toBe('closed')
-})
+test.each(['its person', 'its runner'])(
+  'a goal at work keeps its chat open until %s ends it',
+  (who) => {
+    const jobId = begin()
+    const now = w.tick()
+    w.h.finish(w.h.start('builder'), 'Done.')
+    w.db.sqlite
+      .prepare(
+        `INSERT INTO goals (id, room_id, job_id, message_id, state, started_at, created_at, updated_at)
+       VALUES ('g', 'team', ?1, 'm', 'running', ?2, ?2, ?2)`,
+      )
+      .run(jobId, now)
+    expect(close(jobId)).toEqual([])
+    const orders = emptyOrders('Tidy', 'builder')
+    writeOrders(w.db.sqlite, 'g', orders, now)
+    if (who === 'its person') endGoal(w.db.sqlite, 'g', now)
+    else finishGoal(w.db.sqlite, 'g', { met: false, note: null }, now)
+    expect(w.state(jobId)).toBe('closed')
+  },
+)
 
 test('a hand-off keeps the job open until its work is back', () => {
   const jobId = begin()

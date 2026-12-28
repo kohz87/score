@@ -4549,7 +4549,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
-  `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`).
+  `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.
 - `parts`: who does what in this round, `parentId` from whom; `own` is a sub-agent of the agent itself; `chat` is where its work can be read.

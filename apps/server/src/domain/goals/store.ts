@@ -110,9 +110,13 @@ export function ordersInForce(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | '
 }
 
 /** Since the round began the person wrote other words, or another line under "Done when": nobody worked on that yet. */
-export function changeWaits(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): boolean {
-  const asked = ({ orders: { text, doneWhen } }: Orders) => JSON.stringify([text, doneWhen])
-  return asked(newestOrders(sqlite, goal.id)) !== asked(ordersInForce(sqlite, goal))
+export function changeWaits(
+  sqlite: DatabaseSync,
+  goal: Pick<GoalRow, 'id' | 'round'>,
+  newest = newestOrders(sqlite, goal.id).orders,
+): boolean {
+  const asked = ({ text, doneWhen }: GoalOrders) => JSON.stringify([text, doneWhen])
+  return asked(newest) !== asked(ordersInForce(sqlite, goal).orders)
 }
 
 /** A version that a round has worked by stays as it is; the change is the next one. */

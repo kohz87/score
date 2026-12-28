@@ -3,7 +3,7 @@ import { hashKey } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import {
-  filledFrom,
+  opened,
   ordersOf,
   problemIn,
   takeDraft,
@@ -33,7 +33,7 @@ const wordsOf = (error: unknown) =>
  * after a restart; a change of a goal that was started holds only once it is saved.
  */
 export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
-  const [filled, setFilled] = useState<Filled>(() => filledFrom(goal.orders))
+  const [filled, setFilled] = useState<Filled>(() => opened(goal.orders, goal.round, new Date()))
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState<'start' | 'draft' | 'save' | 'end' | null>(null)
   /** The card as the server has it, and what is on its way there. */
@@ -42,6 +42,8 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
   const sending = useRef<string | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const latest = useRef(filled)
+  /** The card as it was put here: the same one still, and nobody has written on it. */
+  const shown = useRef(filled)
   useEffect(() => {
     latest.current = filled
   }, [filled])
@@ -49,7 +51,8 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
   const adopt = useCallback((next: GoalView) => {
     if (next.version < known.current.version) return
     known.current = { version: next.version, orders: next.orders }
-    setFilled(filledFrom(next.orders))
+    shown.current = opened(next.orders, next.round, new Date())
+    setFilled(shown.current)
   }, [])
 
   const keep = useCallback(() => {
@@ -76,13 +79,19 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
 
   // The card as another window left it, unless something is written here that isn't kept yet.
   useEffect(() => {
-    if (goal.version <= known.current.version) return
+    const untouched = latest.current === shown.current
+    if (goal.version <= known.current.version) {
+      // The last round began while the card was open.
+      const { rounds } = opened(goal.orders, goal.round, new Date())
+      if (mode === 'change' && untouched && rounds !== latest.current.rounds) adopt(goal)
+      return
+    }
     const theirs = print(goal.orders)
     const mine = print(ordersOf(latest.current, new Date()))
     if (theirs === sending.current || theirs === mine)
       known.current = { version: goal.version, orders: goal.orders }
-    else if (mine === print(known.current.orders)) adopt(goal)
-  }, [adopt, goal])
+    else if (untouched || mine === print(known.current.orders)) adopt(goal)
+  }, [adopt, goal, mode])
 
   const keeps = mode === 'fill'
   useEffect(() => {

@@ -19,6 +19,20 @@ export function filledFrom(orders: GoalOrders): Filled {
   }
 }
 
+/** No round comes after this one, as the card stands. */
+export const lastRound = ({ end }: GoalOrders, round: number, now: Date): boolean =>
+  round > 0 &&
+  ((end.kind === 'rounds' && end.rounds <= round) ||
+    (end.kind === 'time' && new Date(end.at) <= now))
+
+/** The card as it opens. In the last round one more is ready in its field; a time that has passed is read as its next one. */
+export function opened(orders: GoalOrders, round: number, now: Date): Filled {
+  const filled = filledFrom(orders)
+  return orders.end.kind === 'rounds' && lastRound(orders, round, now)
+    ? { ...filled, rounds: String(Math.min(round + 1, GOAL_ROUNDS_MAX)) }
+    : filled
+}
+
 /** The next time that the clock shows it: today, or tomorrow when it is past. Null: no time was typed. */
 export function nextAt(time: string, now: Date): string | null {
   const found = /^(\d{2}):(\d{2})$/.exec(time)

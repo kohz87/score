@@ -6,13 +6,14 @@ import { assertJobOpen } from '../exchanges/job-life.ts'
 import { closeChatAfter } from './chat-after.ts'
 import { goalAgents, problemOf, tidied } from './orders.ts'
 import { NO_RUNNER, type GoalServices } from './seam.ts'
-import { closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
+import { changeWaits, closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
 
 // What a person does with a goal (decision 240). Only routes for a paired browser and the person's own message lead here:
 // no agent, trigger or text from outside does. What the runner does is in `door.ts`.
 
 const refuse = (message: string) => new HttpError(409, 'conflict', message)
 const OVER = 'This goal has ended.'
+const LAST_ROUND = 'This is the last round. Give the goal one more round for this change.'
 interface With {
   services: GoalServices
   now: string
@@ -69,6 +70,10 @@ export function saveOrders(
   const next = filling ? orders : tidied(orders, goalAgents(sqlite))
   const problem = filling ? null : problemOf(sqlite, next, { services, round: goal.round, now })
   if (problem) throw new HttpError(422, 'not_ready', problem)
+  // Nobody would work on it any more, and the goal could only end as not met. An end by a time has to be still to come anyway.
+  const last = goal.round > 0 && next.end.kind === 'rounds' && next.end.rounds <= goal.round
+  if (!filling && last && changeWaits(sqlite, goal, next))
+    throw new HttpError(422, 'not_ready', LAST_ROUND)
   writeOrders(sqlite, id, next, now)
   updateGoal(sqlite, id, { version: goal.version + 1 }, now)
   return [goalEvent(goal)]
