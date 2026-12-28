@@ -9,6 +9,8 @@ import {
   runtimes,
 } from './coding-agent-test-helpers.ts'
 
+// Reads the live stream, which these cards have no part in; CodingDanger.test.tsx has it.
+vi.mock('../../bold/goal/GoalEndsToo.tsx', () => ({ GoalEndsToo: () => null }))
 installCodingAgentTestSetup()
 
 test('the Model card offers Effort: Claude Code lists five levels, Codex the chosen model’s; Default sends null', async () => {

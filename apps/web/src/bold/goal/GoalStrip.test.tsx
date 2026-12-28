@@ -96,6 +96,31 @@ test('Change opens the card at the end of the chat; it holds once it is saved', 
   expect(document.activeElement).toBe(change)
 })
 
+test('in the last round the card says so and has one more ready, also when that round begins under it', async () => {
+  const at = (round: number) => atWork({ round, orders: { ...madeUpGoal().orders, end: { kind: 'rounds', rounds: 4 } } }) // prettier-ignore
+  const { set, sent } = openChat(at(3))
+  fireEvent.click(within(await strip()).getByRole('button', { name: 'Change' }))
+  const card = within(screen.getByRole('region', { name: 'Change the goal' }))
+  const rounds = card.getByRole<HTMLInputElement>('spinbutton')
+  expect([card.getByText('Holds from round 4'), rounds.value]).toEqual([expect.anything(), '4'])
+  set(at(4))
+  expect(await card.findByText('This is the last round')).toBeTruthy()
+  expect(rounds.value).toBe('5')
+  fireEvent.change(card.getByRole('textbox', { name: 'Goal' }), { target: { value: 'More' } })
+  fireEvent.click(card.getByRole('button', { name: 'Save' }))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]!.body.orders).toMatchObject({ text: 'More', end: { rounds: 5 } })
+})
+
+test('after the time that was chosen the card has its next one ready', async () => {
+  const end = { kind: 'time', at: '2026-10-24T10:00:00.000Z' } as const
+  openChat(atWork({ orders: { ...madeUpGoal().orders, end } }))
+  fireEvent.click(within(await strip()).getByRole('button', { name: 'Change' }))
+  const card = within(screen.getByRole('region', { name: 'Change the goal' }))
+  expect(card.getByText('This is the last round')).toBeTruthy()
+  expect(card.getByText(/^(today|tomorrow)$/)).toBeTruthy()
+})
+
 test('on a phone a running goal changes only its end and what happens at a limit', async () => {
   vi.stubGlobal('matchMedia', () => ({
     ...{ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined },

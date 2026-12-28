@@ -1,7 +1,7 @@
 import { GOAL_TEXT_MAX, type AgentSummary, type GoalEnd, type GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
-import { dayWords, namesAt, nextAt, ordersOf } from './goal-form-model.ts'
+import { dayWords, lastRound, namesAt, nextAt, ordersOf } from './goal-form-model.ts'
 import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
 import { useGoalPlaceLook, useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
@@ -31,6 +31,7 @@ export function GoalForm({
   const form = useGoalForm(goal, mode)
   const { problem, busy } = form
   const change = mode === 'change'
+  const [now] = useState(() => new Date())
   const phone = useMediaQuery(PHONE_QUERY)
   const only = change && phone
   const root = useRef<HTMLElement>(null)
@@ -68,7 +69,11 @@ export function GoalForm({
           {change ? 'Change the goal' : 'Goal'}
         </h2>
         {change ? (
-          <span className="goal-quiet">Holds from round {goal.round + 1}</span>
+          <span className="goal-quiet">
+            {lastRound(goal.orders, goal.round, now)
+              ? 'This is the last round'
+              : `Holds from round ${goal.round + 1}`}
+          </span>
         ) : busy === 'draft' ? (
           <span className="goal-quiet goal-busy" role="status">
             <i className="goal-spin" /> {starter} writes a draft…

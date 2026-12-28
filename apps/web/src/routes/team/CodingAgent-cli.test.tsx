@@ -9,6 +9,8 @@ import {
   runtimes,
 } from './coding-agent-test-helpers.ts'
 
+// Reads the live stream, which these cards have no part in; CodingDanger.test.tsx has it.
+vi.mock('../../bold/goal/GoalEndsToo.tsx', () => ({ GoalEndsToo: () => null }))
 installCodingAgentTestSetup()
 
 // 3.15.3 (decision 157): no "Run anyway" step; a newer version runs unless Score's check found it broken.

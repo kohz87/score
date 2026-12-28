@@ -5,7 +5,7 @@ import { PAUSED } from '../goal/goal-words.ts'
 import { PinCard } from '../room/PinCards.tsx'
 
 /**
- * The goals that stand still, as a group of the panel (decision 240). They ask nothing here: who does what, and Go on,
+ * The goals that Score paused or that wait for an answer, as a group of the panel (decision 240). They ask nothing here: who does what, and Go on,
  * Change and End, are on the goal's card in its chat.
  */
 export function NeedsGoals({ goals }: { goals: readonly StartedGoal[] }) {
