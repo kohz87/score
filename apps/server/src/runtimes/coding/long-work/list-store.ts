@@ -7,6 +7,7 @@ import type { AskedQuestion } from '../asks/ask-session.ts'
 import { realOf } from '../asks/files.ts'
 import { getCodingAgent } from '../store.ts'
 import { isListed, listRefusal, plainCall, programKnown, type ListEntry } from './list-rule.ts'
+import { scriptRefusal } from './list-scripts.ts'
 
 // The list "Commands without asking" in the database (decision 245): who may write it is `http/long-work-settings.ts` and a
 // card's answer with the password (`http/approvals.ts`); `scripts/long-work-door-static.test.mjs` holds that.
@@ -62,7 +63,7 @@ export function addCommand(
   { command, folder }: ListEntry,
   now: string,
 ): void {
-  const refused = listRefusal(command)
+  const refused = listRefusal(command) ?? scriptRefusal(command, folder)
   if (refused !== null) throw new HttpError(422, 'unsupported', refused)
   const rows = rowsOf(sqlite, agentId)
   if (!foldersOf(sqlite, agentId).includes(folder))
@@ -104,6 +105,8 @@ export function allowByList(
   now: string,
 ): boolean {
   const agent = getCodingAgent(sqlite, agentId)
+  // As its package.json is now, also in a copy.
+  if (scriptRefusal(asked.command, asked.folder) !== null) return false
   if (!agent?.longWork || (asked.beside && !agent.longBackground)) return false
   const original = { ...asked, folder: originalOf(sqlite, asked.folder) }
   const row = rowsOf(sqlite, agentId).find((one) => isListed(one, asked) || isListed(one, original))
@@ -126,6 +129,7 @@ export function offerOnCard(
 ): void {
   const folder = originalOf(sqlite, entry.folder)
   if (!foldersOf(sqlite, agentId).includes(folder)) return
+  if (scriptRefusal(entry.command, folder) !== null) return
   sqlite
     .prepare('INSERT INTO coding_ask_commands (approval_id, command, folder) VALUES (?, ?, ?)')
     .run(approvalId, entry.command, folder)

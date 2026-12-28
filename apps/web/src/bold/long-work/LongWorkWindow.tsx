@@ -85,7 +85,16 @@ export function LongWorkWindow(props: LongWindowProps & { window: LongWindow }) 
     <SwitchOn
       title={`Let ${name} work without a time limit?`}
       ready={rulesAllow(rules) || rules === 'gone'}
-      work={async (password) => acts.keep(await turnLong(agentId, { on: true, password }))}
+      work={async (password) => {
+        const { state, triedAt } = now.rules
+        try {
+          acts.keep(await turnLong(agentId, { on: true, password, rules: { state, triedAt } }))
+        } catch (error) {
+          // Perhaps the rules are others by now: then the new ones stand here before the next press.
+          void acts.again()
+          throw error
+        }
+      }}
       onClose={onClose}
     >
       <p className="bold-lw-warn">

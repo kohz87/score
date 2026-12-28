@@ -147,6 +147,27 @@ export function checksOf(given: string, env: Record<string, string>): FolderChec
   return found
 }
 
+/** A digest of a big file or one of secrets, which isn't read: its place, size and times, never the same in two folders. */
+const UNREAD = /^\d+:\d+:/
+/**
+ * What the checks of a copy have that those of its original hadn't, by name. What didn't come along (a list outside Git) isn't
+ * another check: their answers tell.
+ */
+export function newInCopy(
+  was: Record<string, string>,
+  now: Record<string, string>,
+  original: string,
+): string[] {
+  const own = (name: string) =>
+    name.startsWith(`${original}/`) ? name.slice(original.length + 1) : name
+  return Object.keys(now)
+    .filter((name) => {
+      const before = was[name] ?? was[own(name)]
+      return before !== WRITTEN && before !== now[name] && !UNREAD.test(now[name]!)
+    })
+    .sort()
+}
+
 /** In place of a digest: the checks write this file themselves whenever they are asked. */
 export const WRITTEN = 'written'
 /** The names of the files that aren't as they were. */

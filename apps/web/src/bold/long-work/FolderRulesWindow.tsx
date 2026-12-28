@@ -1,5 +1,5 @@
 import { settingProblem } from '../setting-problem.ts'
-import { GONE, outcomeWords, telling, triedWords } from './long-work-model.ts'
+import { GONE, outcomeWords, telling, triedWords, watchedWords } from './long-work-model.ts'
 import { ReadWindow, type LongWindowProps } from './ReadWindow.tsx'
 
 /** The folder's own rules, by the names of their files, and whether its checks work. Never what is in the files. */
@@ -82,6 +82,11 @@ export function FolderRulesWindow({ now, rules, acts, onClose }: LongWindowProps
         rules !== 'trying' &&
         rules !== 'gone' &&
         notes.map((note) => <p key={note}>{note}</p>)}
+      {now.rules.watched.length > 0 && rules !== 'gone' && (
+        <p>
+          {watchedWords(now.rules)} Made-up commands can’t prove what a check does with a real one.
+        </p>
+      )}
       {acts.tryRules.isError && (
         <p role="alert">{settingProblem(acts.tryRules.error, GONE).text}</p>
       )}

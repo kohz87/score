@@ -4,13 +4,14 @@ import { z } from 'zod'
 import { FolderRulesSchema } from '@score/contract'
 import type { ScoreDb } from '../../../db/index.ts'
 import { realOf } from '../asks/files.ts'
-import { changedFiles, checksOf, WRITTEN } from './rules-files.ts'
+import { changedFiles, checksOf, newInCopy, WRITTEN } from './rules-files.ts'
 import { tryChecks, type Tried, type TryResult } from './rules-try.ts'
 
+const TriedRow = FolderRulesSchema.shape.tried.element.extend({ form: z.string() })
 const Row = z.object({
   state: z.enum(['passed', 'failed', 'none']),
   files: z.string().transform((text) => z.record(z.string(), z.string()).parse(JSON.parse(text))),
-  tried: z.string().transform((text) => FolderRulesSchema.shape.tried.parse(JSON.parse(text))),
+  tried: z.string().transform((text) => z.array(TriedRow).parse(JSON.parse(text))),
   notes: z.string().transform((text) => FolderRulesSchema.shape.notes.parse(JSON.parse(text))),
   tried_at: z.string(),
 })
@@ -25,12 +26,26 @@ export interface Look extends TryResult {
   /** Files that changed while it was made: then it says nothing. */
   moved: string[]
 }
+const NAMED_MOST = 50
+/** By name, those of the project first. */
+const watchedOf = (files: Record<string, string>): Pick<FolderRules, 'watched' | 'watchedMore'> => {
+  const names = Object.keys(files).sort(
+    (a, b) => Number(a.startsWith('/')) - Number(b.startsWith('/')) || (a < b ? -1 : 1),
+  )
+  return {
+    watched: names.slice(0, NAMED_MOST),
+    watchedMore: Math.max(0, names.length - NAMED_MOST),
+  }
+}
 /** Kinds of files that checks write for themselves. Never a script. */
 const NOTES = /\.(?:json|jsonl|txt|csv|db|sqlite|lock|cache|tmp|state|stamp)$|\/[^./]+$/
 
 /** The checks of a folder, and whether they were seen to work (decision 245). A try counts only for the files it was made with. */
 export class FolderRulesKeeper {
-  private readonly looking = new Map<string, Promise<Look>>()
+  private readonly looking = new Map<
+    string,
+    { look: Promise<Look>; waiting: number; stop: AbortController }
+  >()
   /** Made-up commands that got another answer since the try that counts, by folder. Each long turn finds out again. */
   private readonly others = new Map<string, string[]>()
 
@@ -71,7 +86,8 @@ export class FolderRulesKeeper {
       before: [...new Set([...checks.before.map(({ name }) => name), ...checks.untried])],
       after: checks.after,
       changed: [...changed, ...others.map((command) => `the answer to “${command}”`)],
-      ...{ tried: row?.tried ?? [], notes: row?.notes ?? [] },
+      ...{ tried: (row?.tried ?? []).map(({ form: _, ...one }) => one), notes: row?.notes ?? [] },
+      ...watchedOf(none ? {} : checks.files),
     }
   }
 
@@ -81,22 +97,70 @@ export class FolderRulesKeeper {
     return row?.state === 'passed' ? row.tried : null
   }
 
+  /** The files of now, as a try would keep them. */
+  files(given: string): Record<string, string> {
+    const folder = realOf(given)
+    const { files } = checksOf(folder, this.deps.env())
+    const was = this.row(folder)?.files ?? {}
+    return Object.fromEntries(
+      Object.entries(files).map(([name, at]) => [name, was[name] === WRITTEN ? WRITTEN : at]),
+    )
+  }
+
+  /** What isn't as it was when a person saw it work, here or in the folder this one is a copy of. Nothing is run for it. */
+  changedFrom(folder: string, copyOf: string | null): string[] {
+    const own = this.row(folder)
+    if (own) return changedFiles(own.files, this.files(folder))
+    const source = copyOf === null ? null : this.row(realOf(copyOf))
+    if (!source || source.state === 'failed') return []
+    return newInCopy(source.files, this.files(folder), realOf(copyOf!))
+  }
+
   /** A person's press: what comes out counts from now on. Checks that are gone aren't an answer. */
   async try(given: string): Promise<FolderRules> {
     const folder = realOf(given)
-    const look = await this.look(folder)
+    const look = (await this.look(folder))!
     if (this.read(folder).state !== 'gone') this.keep(folder, look)
     return this.read(folder)
   }
 
-  /** Tries them and keeps nothing. One at a time for each folder: who comes meanwhile gets the same answer. */
-  look(given: string): Promise<Look> {
+  /**
+   * Tries them and keeps nothing. Who comes meanwhile with the same question gets the same answer. Null: the signal came, at once;
+   * what was started ends with the last one who waits for it. `seen`: only one of each kind, to compare with these.
+   */
+  async look(
+    given: string,
+    { seen = null, signal }: { seen?: readonly Tried[] | null; signal?: AbortSignal } = {},
+  ): Promise<Look | null> {
+    if (signal?.aborted) return null
     const folder = realOf(given)
-    const known = this.looking.get(folder)
-    if (known) return known
-    const made = this.make(folder).finally(() => this.looking.delete(folder))
-    this.looking.set(folder, made)
-    return made
+    const key = JSON.stringify([folder, seen])
+    let one = this.looking.get(key)
+    if (!one) {
+      const stop = new AbortController()
+      const look = this.make(folder, seen, stop.signal).finally(() => {
+        if (this.looking.get(key)?.stop === stop) this.looking.delete(key)
+      })
+      this.looking.set(key, (one = { look, waiting: 0, stop }))
+    }
+    const { look, stop } = one
+    one.waiting += 1
+    let left = () => {}
+    const gone = new Promise<null>((resolve) => {
+      left = () => resolve(null)
+      signal?.addEventListener('abort', left)
+    })
+    try {
+      return await Promise.race([look, gone])
+    } finally {
+      signal?.removeEventListener('abort', left)
+      one.waiting -= 1
+      if (one.waiting === 0 && signal?.aborted) {
+        this.looking.delete(key)
+        stop.abort()
+        look.catch(() => undefined)
+      }
+    }
   }
 
   /** What a long turn has found out; nothing: they answer as they did. */
@@ -105,7 +169,11 @@ export class FolderRulesKeeper {
     else this.others.delete(folder)
   }
 
-  private async make(folder: string): Promise<Look> {
+  private async make(
+    folder: string,
+    seen: readonly Tried[] | null,
+    signal: AbortSignal,
+  ): Promise<Look> {
     const env = this.deps.env()
     const written = new Set(
       Object.entries(this.row(folder)?.files ?? {}).flatMap(([name, at]) => at === WRITTEN ? [name] : []), // prettier-ignore
@@ -115,7 +183,7 @@ export class FolderRulesKeeper {
       const { files, ...checks } = checksOf(folder, env)
       const result = await tryChecks(
         { ...checks, files },
-        { folder, env, checkMs: this.deps.checkMs },
+        { folder, env, checkMs: this.deps.checkMs, seen, signal },
       )
       const after = checksOf(folder, env).files
       return { files, result, moved: changedFiles(files, after).filter((one) => !written.has(one)) }

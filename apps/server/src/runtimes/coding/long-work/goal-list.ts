@@ -6,6 +6,7 @@ import { HttpError } from '../../../errors.ts'
 import { realOf } from '../asks/files.ts'
 import { foldersOf, LIST_MOST } from './list-store.ts'
 import { isListed, listRefusal, programKnown, type ListEntry } from './list-rule.ts'
+import { scriptRefusal } from './list-scripts.ts'
 
 // What Score itself may run for "Done when" of a goal (decision 245): the person's list for each project. Its rules and its
 // comparison are those of "Commands without asking". Who may write it is `http/goal-commands.ts`.
@@ -35,7 +36,7 @@ export function addGoalCommand(
   entry: ListEntry,
   now: string,
 ): void {
-  const refused = listRefusal(entry.command)
+  const refused = listRefusal(entry.command) ?? scriptRefusal(entry.command, entry.folder)
   if (refused !== null) throw new HttpError(422, 'unsupported', refused)
   if (!foldersOf(sqlite, agentId).includes(entry.folder))
     throw new HttpError(422, 'unsupported', 'This agent doesn’t work in that folder.')
@@ -70,5 +71,5 @@ export function goalCommands(sqlite: DatabaseSync, agentId: string, jobId: strin
   // The rules of now: they may have become stricter since it was added.
   return rowsIn(sqlite, folder)
     .map(({ command }) => command)
-    .filter((command) => listRefusal(command) === null)
+    .filter((command) => (listRefusal(command) ?? scriptRefusal(command, folder)) === null)
 }

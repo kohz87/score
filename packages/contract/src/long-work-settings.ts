@@ -43,6 +43,9 @@ export const FolderRulesSchema = z.object({
   tried: z.array(TriedCommandSchema),
   /** What the person should know about these checks. */
   notes: z.array(Text),
+  /** The files that Score compares, by name, and how many more there are. What else a check reads it can't see. */
+  watched: z.array(z.string()).max(50),
+  watchedMore: z.int().nonnegative(),
 })
 export type FolderRules = z.infer<typeof FolderRulesSchema>
 
@@ -67,7 +70,15 @@ export const LongWorkSettingsSchema = z.object({
 export type LongWorkSettings = z.infer<typeof LongWorkSettingsSchema>
 
 const Password = z.string().min(1).max(1024)
-/** Off needs no password. */
+/** What the window showed of the folder's rules as the person agreed. Another one now is refused. */
+const RulesShownSchema = FolderRulesSchema.pick({ state: true, triedAt: true })
+/** `PUT /api/coding-agents/:agentId/long-work`. Off needs no password. */
+export const LongWorkTurnSchema = z.discriminatedUnion('on', [
+  z.strictObject({ on: z.literal(true), password: Password, rules: RulesShownSchema }),
+  z.strictObject({ on: z.literal(false) }),
+])
+export type LongWorkTurn = z.infer<typeof LongWorkTurnSchema>
+/** `PUT …/long-work/background`. */
 export const LongWorkSwitchSchema = z.discriminatedUnion('on', [
   z.strictObject({ on: z.literal(true), password: Password }),
   z.strictObject({ on: z.literal(false) }),

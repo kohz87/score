@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync, type Stats } from 'node:fs'
 import { delimiter, dirname, extname, join, resolve } from 'node:path'
+import { follow, isProgram } from './rules-follow.ts'
 
 // The files a folder's own check is made of (decision 245): what its command names, the whole folder of a script it names, and
-// the other files that such a script names. A light look, no reader of programs: what it can't follow it says, and the tries that
-// are made again before every long turn cover the rest. Paths and digests leave this file, never what is in one.
+// what such a script brings in or names elsewhere, from file to file (rules-follow.ts). A light look, no reader of programs: it
+// can't see everything, and the page and the card say so. Paths and digests leave this file, never what is in one.
 
 export const MAX_BYTES = 1024 * 1024
 const MOST = 2_000
@@ -154,7 +155,8 @@ export function watch(line: string, folder: string, env: Record<string, string>)
   const take = (path: string) => {
     if (SYSTEM.test(path) || found.files.has(path)) return
     add(path)
-    around(path)
+    // Of Node or Python itself, what stands beside it isn't the check's.
+    if (!isProgram(path)) around(path)
   }
 
   const words = wordsOf(open).map((word) =>
@@ -205,8 +207,27 @@ export function watch(line: string, folder: string, env: Record<string, string>)
   })
   for (const path of scripts) take(path)
 
-  // What these scripts name elsewhere, one step far.
-  for (const script of new Set(scripts)) {
+  // What they bring in, from file to file. A folder of such a file isn't the check's own: only what looks like its lists.
+  const set = Object.fromEntries(
+    words.flatMap((word) => {
+      const [, name = '', value = ''] = /^(PYTHONPATH)=(.*)$/.exec(word) ?? []
+      return name === '' ? [] : [[name, value]]
+    }),
+  )
+  const followed = follow([...new Set(scripts)], { folder, env: { ...env, ...set } })
+  for (const why of followed.unseen) found.unseen.push(why)
+  for (const path of followed.files) {
+    if (SYSTEM.test(path) || found.files.has(path)) continue
+    add(path)
+    const place = dirname(path)
+    if (wide(place)) continue
+    for (const name of readdirSync(place).sort().slice(0, MOST))
+      if (/\.(?:json|toml|ya?ml|txt|cfg|ini)$/.test(name) && isFile(join(place, name)))
+        add(join(place, name))
+  }
+
+  // What they name elsewhere in full.
+  for (const script of new Set([...scripts, ...followed.files])) {
     const stat = statOf(script)
     if (!stat || stat.size > MAX_BYTES) continue
     let text

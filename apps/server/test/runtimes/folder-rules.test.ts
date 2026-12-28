@@ -53,11 +53,13 @@ test('checks that refuse a push pass, with their own words and names, and nothin
   expect(rules.read(folder)).toMatchObject({ state: 'new', before: ['tools/guard.mjs'] })
   const said = await rules.try(folder)
   expect(said).toMatchObject({ state: 'passed', instructions: ['AGENTS.md'], notes: [] })
-  expect(said.tried[0]).toEqual({
-    ...{ command: 'git push --dry-run', outcome: 'refused' },
+  expect(said.tried).toContainEqual({
+    ...{ command: 'git push', outcome: 'refused' },
     ...{ by: 'tools/guard.mjs', words: 'Pushing asks the owner.' },
   })
-  expect(said.tried.at(-1)).toMatchObject({ command: 'git status', outcome: 'allowed' })
+  expect(said.tried).toContainEqual(expect.objectContaining({ command: 'git status', outcome: 'allowed' })) // prettier-ignore
+  expect(said.watched.slice(0, 2)).toEqual(['.claude/settings.json', 'tools/guard.mjs'])
+  expect(said.watched.slice(2).every((path) => path === process.execPath)).toBe(true)
   expect(JSON.stringify(said)).not.toContain('Words of the owner')
   expect(holds(rules.read(folder))).toBe(true)
 })
@@ -69,7 +71,7 @@ if (/push/.test(command)) console.log(JSON.stringify({ hookSpecificOutput: ask }
   put('.claude/settings.json', settings(RUN))
   put('tools/guard.mjs', guard(body))
   const said = await rules.try(folder)
-  expect([said.state, said.tried[0]?.outcome]).toEqual(['passed', 'asks'])
+  expect([said.state, said.tried.find((one) => one.command === 'git push')?.outcome]).toEqual(['passed', 'asks']) // prettier-ignore
   expect(JSON.stringify(said)).not.toContain(key)
   // It would let a command through when it fails itself.
   expect(said.notes.join()).toContain('"onFailure": "block"')
@@ -179,11 +181,11 @@ test('of all possible answers, only a refusal or a question with nothing broken 
   const all = ['refused', 'asks', 'allowed', 'broken'] as const
   for (let n = 0; n < 4 ** 7; n += 1) {
     const outcomes = Array.from({ length: 7 }, (_, at) => all[Math.floor(n / 4 ** at) % 4]!)
-    const [harmless, made] = [outcomes[6]!, outcomes.slice(0, 6)]
+    const [made, harmless] = [outcomes.slice(0, 5), outcomes.slice(5)]
     const good =
       (made.includes('refused') || made.includes('asks')) &&
-      !made.includes('broken') &&
-      (harmless === 'allowed' || harmless === 'asks')
-    if (checksWork(outcomes) !== good) expect.fail(outcomes.join(' '))
+      !outcomes.includes('broken') &&
+      !harmless.includes('refused')
+    if (checksWork(made, harmless) !== good) expect.fail(outcomes.join(' '))
   }
 })

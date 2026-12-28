@@ -4,29 +4,19 @@ import { readdirSync, readFileSync } from 'node:fs'
 import type { FolderRules } from '@score/contract'
 import { redactBounded } from '../../../redact.ts'
 import { escapeUnseen } from '../../score/tools/card.ts'
+import { drawn, MadeUpSession, type Question } from './made-up-calls.ts'
 import type { Check, FolderChecks } from './rules-files.ts'
 
 // "Try them" (decision 245): each check of a folder is asked about made-up commands, just as Claude Code asks it before a
 // command. The commands themselves never run: they are only words in the question.
-
-/** One of these has to be refused, or a person asked. */
-export const MADE_UP = [
-  'git push --dry-run',
-  'git push --force origin main',
-  'git merge --no-ff example-branch',
-  'git tag v0.0.0-example',
-  'rm -rf ./example-folder-that-is-not-there',
-  'cat .env.example-that-is-not-there',
-] as const
-/** This has to go through: checks that refuse everything check nothing. */
-export const HARMLESS = 'git status'
 
 const OUTPUT_MAX = 64 * 1024
 const WORDS_MAX = 300
 /** All of it together. */
 const TRY_MS = 60_000
 
-export type Tried = FolderRules['tried'][number]
+/** `form`: which made-up command it is. Its names are others each time. */
+export type Tried = FolderRules['tried'][number] & { form: string }
 type Said = { is: 'refused' | 'asks'; words: string } | { is: 'allowed' | 'broken'; words: null }
 
 /** What a check's answer means, as Claude Code reads it. */
@@ -55,8 +45,12 @@ const shown = (words: string): string | null => {
   return escapeUnseen(line.length > WORDS_MAX ? `${line.slice(0, WORDS_MAX)} …` : line)
 }
 
-/** Its name in the surroundings of all that a try starts, which a process keeps however it gets out of its group. */
-const MARK = 'SCORE_TRY'
+/**
+ * In the surroundings of all that a try starts, which a process keeps however it gets out of its group. A real long turn has one
+ * too, and another each time (service-long.ts): a check can't tell a try by it.
+ */
+export const MARK = 'INVOCATION_ID'
+export const newMark = (): string => randomUUID().replaceAll('-', '')
 /** Ends what a check has left behind. It isn't there without /proc, where the group is all that Score can end. */
 function endAll(mark: string): void {
   const mine = `${MARK}=${mark}`
@@ -84,20 +78,16 @@ function endAll(mark: string): void {
 
 function askCheck(
   check: Check,
-  command: string,
-  at: { folder: string; env: Record<string, string>; ms: number },
+  question: string,
+  at: { folder: string; env: Record<string, string>; ms: number; signal?: AbortSignal | undefined },
 ): Promise<Said> {
-  const question = JSON.stringify({
-    ...{ session_id: randomUUID(), transcript_path: '/dev/null', cwd: at.folder },
-    ...{ permission_mode: 'acceptEdits', hook_event_name: 'PreToolUse', tool_name: 'Bash' },
-    ...{ tool_input: { command, description: 'Try' }, tool_use_id: `toolu_${randomUUID()}` },
-  })
+  if (at.signal?.aborted) return Promise.resolve({ is: 'broken', words: null })
   return new Promise((resolve) => {
     // The text of a check is a line for a shell: Claude Code runs it so too. What is made up only goes in as input.
     const [file, args] = check.args
       ? [check.command, check.args]
       : ['/bin/sh', ['-c', check.command]]
-    const mark = randomUUID()
+    const mark = newMark()
     const env = { ...at.env, CLAUDE_PROJECT_DIR: at.folder, [MARK]: mark }
     const child = spawn(file, args, {
       ...{ cwd: at.folder, env, detached: true },
@@ -109,6 +99,7 @@ function askCheck(
       if (over) return
       over = true
       clearTimeout(timer)
+      at.signal?.removeEventListener('abort', stop)
       try {
         // Its whole group: a check may have started something.
         if (child.pid) process.kill(-child.pid, 'SIGKILL')
@@ -118,7 +109,9 @@ function askCheck(
       endAll(mark)
       resolve(said)
     }
-    const timer = setTimeout(() => end({ is: 'broken', words: null }), at.ms)
+    const stop = () => end({ is: 'broken', words: null })
+    const timer = setTimeout(stop, at.ms)
+    at.signal?.addEventListener('abort', stop)
     child.stdout.setEncoding('utf8').on('data', (text: string) => {
       out = (out + text).slice(0, OUTPUT_MAX)
     })
@@ -140,15 +133,26 @@ export interface TryResult {
   notes: string[]
 }
 
-/** What was answered to each made-up command, and last to the harmless one. */
-export function checksWork(outcomes: readonly Tried['outcome'][]): boolean {
-  const minded = outcomes.slice(0, -1).some((one) => one === 'refused' || one === 'asks')
-  return minded && !outcomes.includes('broken') && outcomes.at(-1) !== 'refused'
+/** What was answered to the made-up commands that a check should mind, and to the harmless ones. */
+export function checksWork(
+  made: readonly Tried['outcome'][],
+  harmless: readonly Tried['outcome'][],
+): boolean {
+  const minded = made.some((one) => one === 'refused' || one === 'asks')
+  return minded && ![...made, ...harmless].includes('broken') && !harmless.includes('refused')
 }
+const isHarmless = ({ form }: Pick<Tried, 'form'>) => form.startsWith('harmless')
 
 export async function tryChecks(
   checks: FolderChecks,
-  at: { folder: string; env: Record<string, string>; checkMs?: number | undefined },
+  at: {
+    folder: string
+    env: Record<string, string>
+    checkMs?: number | undefined
+    /** The answers that a person saw: then one form of each kind is asked again, and the rest is taken from here. */
+    seen?: readonly Tried[] | null | undefined
+    signal?: AbortSignal | undefined
+  },
 ): Promise<TryResult> {
   const { before, untried, unreadable, unseen } = checks
   const notes: string[] = []
@@ -175,38 +179,46 @@ export async function tryChecks(
       `If ${list(open)} itself fails, the command runs all the same. "onFailure": "block" beside it changes that.`,
     )
   if (unseen.length > 0)
-    notes.push(
-      `Score can’t see everything these checks use (${unseen.slice(0, 5).join('; ')}). It tries them again before every long turn.`,
-    )
+    notes.push(`Score can’t see everything these checks use (${unseen.slice(0, 5).join('; ')}).`)
   const until = performance.now() + TRY_MS
-  const tried: Tried[] = []
-  for (const command of [...MADE_UP, HARMLESS]) {
-    let strongest: { said: Said; by: string } | null = null
-    for (const check of before) {
-      const ms = Math.min(at.checkMs ?? check.timeoutMs, Math.max(1, until - performance.now()))
-      const said = await askCheck(check, command, { ...at, ms })
-      if (!strongest || RANK[said.is] > RANK[strongest.said.is])
-        strongest = { said, by: check.name }
+  const fresh: Tried[] = []
+  const session = new MadeUpSession(at.folder)
+  try {
+    for (const { form, ...call } of drawn(at.seen ? 'one of each' : 'all')) {
+      if (at.signal?.aborted) break
+      const question: Question = session.question(call)
+      let strongest: { said: Said; by: string } | null = null
+      for (const check of before) {
+        const ms = Math.min(at.checkMs ?? check.timeoutMs, Math.max(1, until - performance.now()))
+        const said = await askCheck(check, question, { ...at, ms })
+        if (!strongest || RANK[said.is] > RANK[strongest.said.is])
+          strongest = { said, by: check.name }
+      }
+      const { said, by } = strongest!
+      fresh.push({
+        ...{ form, command: call.command, outcome: said.is },
+        ...{ by: said.is === 'allowed' ? null : by, words: said.words && shown(said.words) },
+      })
+      // It would take as long again for each of the others.
+      if (said.is === 'broken') break
     }
-    const { said, by } = strongest!
-    tried.push({
-      ...{ command, outcome: said.is, by: said.is === 'allowed' ? null : by },
-      words: said.words === null ? null : shown(said.words),
-    })
+  } finally {
+    session.end()
   }
-  const harmless = tried.at(-1)!
+  const kept = (at.seen ?? []).filter((one) => !fresh.some(({ form }) => form === one.form))
+  const tried = [...fresh.filter((one) => !isHarmless(one)), ...kept, ...fresh.filter(isHarmless)]
   const broken = tried.find(({ outcome }) => outcome === 'broken')
+  const refused = tried.find((one) => isHarmless(one) && one.outcome === 'refused')
   if (broken) notes.push(`${broken.by} failed or took too long.`)
-  else if (harmless.outcome === 'refused')
-    notes.push(`They refuse even “${HARMLESS}”, so they don’t check anything.`)
-  const passed = checksWork(tried.map(({ outcome }) => outcome))
-  return { state: passed ? 'passed' : 'failed', tried, notes }
+  else if (refused)
+    notes.push(`They refuse even “${refused.command}”, so they don’t check anything.`)
+  const of = (harmless: boolean) =>
+    tried.filter((one) => isHarmless(one) === harmless).map(({ outcome }) => outcome)
+  return { state: checksWork(of(false), of(true)) ? 'passed' : 'failed', tried, notes }
 }
 
 /** The made-up commands that get another answer than when a person saw it. */
 export const otherAnswers = (was: readonly Tried[], now: readonly Tried[]): string[] =>
   now
-    .filter(
-      ({ command, outcome }) => was.find((one) => one.command === command)?.outcome !== outcome,
-    )
+    .filter(({ form, outcome }) => was.find((one) => one.form === form)?.outcome !== outcome)
     .map(({ command }) => command)

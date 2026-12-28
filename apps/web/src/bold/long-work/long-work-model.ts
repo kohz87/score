@@ -57,6 +57,14 @@ export function triedWords({ state, triedAt }: FolderRules, now = new Date()): s
   return state === 'passed' ? `${when}, passed` : 'The checks don’t work'
 }
 
+const NAMED = 8
+/** What Score compares, and that a check may read more. */
+export function watchedWords({ watched, watchedMore }: FolderRules): string {
+  const more = watched.length - NAMED + watchedMore
+  const names = watched.slice(0, NAMED).join(', ')
+  return `Score watches these files: ${names}${more > 0 ? ` and ${more} more` : ''}. It can’t see what else the checks read.`
+}
+
 type Tried = FolderRules['tried'][number]
 const by = (tried: Tried) => (tried.by === null ? '' : ` by ${tried.by}`)
 export const outcomeWords = (tried: Tried): string =>

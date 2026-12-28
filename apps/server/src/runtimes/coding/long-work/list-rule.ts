@@ -7,7 +7,7 @@ import {
   RIGHTS,
   STARTS_OTHERS,
 } from '../../../domain/engine/command-check/plain-programs.ts'
-import { ELSEWHERE, formOf, HARMS } from './list-forms.ts'
+import { AGENTS, ELSEWHERE, formOf, HARMS, KEEPERS } from './list-forms.ts'
 
 // What may stand on the list "Commands without asking" (decision 245). A command there runs with nobody looking, so only plain
 // words are taken: what a shell would read in another way than a person does isn't, and then nothing can hide in it.
@@ -21,6 +21,7 @@ const WRAPPED =
 const NEVER =
   'This is never on the list. Pushing, merging, tags, releases, publishing and deleting ask you each time.'
 const SECRET = 'This has to do with a secret, so it asks you each time.'
+const AGENT = 'This starts another agent, which could do anything, so it asks you each time.'
 const RISKY = 'Score takes this for risky, so it asks you each time.'
 const GIT =
   'Of Git, only commands that look, add or commit can be on the list, with simple options.'
@@ -51,7 +52,7 @@ const NEVER_WORDS = new Set(
   ),
 )
 const SECRET_IN =
-  /secret|token|passw|credential|apikey|\.env|\.ssh|\.gnupg|\.aws|\.npmrc|\.netrc|\.pgpass|\.pem\b|\.p12\b|id_rsa|id_ed25519|printenv|auth\.json|\.envrc|git-credentials|docker\/config|dockerconfig|\.kube|kubeconfig|id_[a-z]|\.pypirc|\.pfx|\.jks|\.keystore|\.key\b|\.crt\b|\.git\/config|hosts\.yml|\.(?:hermes|codex|score|claude|config|docker)\/|\.htpasswd|shadow\b/
+  /secret|token|passw|credential|apikey|\.env|\.ssh|\.gnupg|\.aws|\.npmrc|\.netrc|\.pgpass|\.pem\b|\.p12\b|id_rsa|id_ed25519|printenv|auth\.json|\.envrc|git-credentials|docker\/config|dockerconfig|\.kube|kubeconfig|id_[a-z]|\.pypirc|\.pfx|\.jks|\.keystore|\.key\b|\.crt\b|\.git\/config|hosts\.yml|\.(?:hermes|codex|score|claude|config|docker)\/|\.htpasswd|shadow\b|service[-_.]?account|google-services|\.(?:my|mylogin)\.cnf|\.boto\b|\.s3cfg|\.dockercfg|tfstate|tfvars|_history\b|cookies|wp-config|wallet|\.(?:asc|gpg|kdbx|keytab|ppk)\b|database\.yml|\/run\/user/
 const SECRET_WORDS = new Set(['key', 'keys', 'vault', 'keychain', 'keyring', 'gpg'])
 const GIT_MAY = new Set(['status', 'diff', 'log', 'show', 'add', 'commit', 'rev-parse', 'ls-files'])
 const GIT_FLAGS = new Set(
@@ -84,6 +85,8 @@ export function listRefusal(command: string): string | null {
   )
     return NOT_PLAIN
   const form = formOf(program)
+  if (AGENTS.has(program)) return AGENT
+  if (KEEPERS.has(program)) return SECRET
   const others = (name: string) => WRAPPERS.has(name) || RIGHTS.has(name) || SHELL.test(name)
   if (others(program) || BUILTINS.has(program)) return WRAPPED
   if (!form && STARTS_OTHERS.has(program) && !ELSEWHERE.has(program) && !HARMS.has(program))

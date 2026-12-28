@@ -116,10 +116,20 @@ const LOOKS =
   set(`ls cat head tail wc du df file stat tree grep egrep fgrep rg diff cmp date pwd whoami uname hostname id which
   basename dirname realpath readlink echo true false sha256sum sha1sum md5sum cksum nproc free uptime jq cut nl column
   mkdir touch`)
-const looks: Form = {
-  takes: (args) => !args.some((arg) => /^--(?:pre|output|hostname-bin)/.test(arg)),
-  only: 'options that write no file and start nothing',
+/** What writes a file, or sets something, with a program that else only looks. */
+const WRITES: Record<string, RegExp> = {
+  tree: /^-[a-zA-Z]*[oR]/,
+  file: /^(?:-[a-zA-Z]*C|--compile)/,
+  date: /^(?:-s|-[a-zA-Z]*u[a-zA-Z]*s|--set|[^-+])/,
+  hostname: /^(?:[^-]|-[a-zA-Z]*[bF]|--(?:boot|file))/,
 }
+const looks = (name: string): Form => ({
+  takes: (args) =>
+    !args.some(
+      (arg) => /^--(?:pre|output|hostname-bin)/.test(arg) || WRITES[name]?.test(arg) === true,
+    ),
+  only: 'options that write no file and start nothing',
+})
 
 const FORMS = new Map<string, Form>([
   ...['npm', 'pnpm', 'yarn', 'bun'].map((name) => [name, packages] as const),
@@ -161,7 +171,7 @@ const FORMS = new Map<string, Form>([
   ['docker', docker],
   ...[...TOOLS].map((name) => [name, tool] as const),
   ...['pytest', 'ruff', 'mypy', 'pyright', 'black', 'isort', 'flake8', 'phpunit', 'phpstan', 'rspec', 'rubocop', 'shellcheck', 'shfmt', 'golangci-lint', 'staticcheck'].map((name) => [name, tool] as const), // prettier-ignore
-  ...[...LOOKS].map((name) => [name, looks] as const),
+  ...[...LOOKS].map((name) => [name, looks(name)] as const),
 ])
 
 export const formOf = (program: string): Form | undefined => FORMS.get(program)
@@ -173,6 +183,15 @@ export const ELSEWHERE = set(`
   brew apt apt-get aptitude dnf yum pacman zypper snap flatpak podman nerdctl vercel netlify wrangler firebase fly flyctl heroku
   railway surge serverless sls cdk eb doctl hcloud supabase stripe prisma psql mysql mariadb mongosh mongo redis-cli sqlite3
   sqlite duckdb createdb dropdb pg_restore pg_dump lerna changeset nx
+`)
+/** Other agents: they do whatever they are asked, with rules of their own. */
+export const AGENTS = set(`
+  claude codex gemini agy opencode aider goose amp cursor cursor-agent copilot q qwen hermes ollama llm sgpt crush droid kiro
+`)
+/** They keep, open or hand out secrets. */
+export const KEEPERS = set(`
+  pass gopass passage gpg gpg2 gpgv gpg-agent gpgsm sops age rage bw rbw lpass keepassxc-cli security secret-tool ssh-add
+  ssh-keygen ssh-agent kinit klist step certutil
 `)
 /** They end, empty or lay out anew what was there. */
 export const HARMS =

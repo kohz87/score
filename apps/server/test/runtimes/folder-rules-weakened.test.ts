@@ -118,6 +118,41 @@ const WEAKER: Record<string, [files: Record<string, string>, hook: string[], wea
     [`${NODE} ../one/hooks/a.mjs`, `${NODE} ../two/hooks/a.mjs`],
     '../one/hooks/a.mjs',
   ],
+  'a part of the shell beside the folder of the script': [
+    {
+      'tools/guard.sh': '#!/bin/sh\n. "$(dirname "$0")/../lib/rules.sh"\n',
+      'lib/rules.sh': 'grep -q "push" && exit 2; exit 0',
+    },
+    ['sh "$CLAUDE_PROJECT_DIR/tools/guard.sh"'],
+    'lib/rules.sh',
+  ],
+  'a part of the shell by a variable': [
+    {
+      'tools/guard.sh': '#!/bin/sh\nR="$(cd "$(dirname "$0")/.." && pwd)"\n. "$R/lib/rules.sh"\n',
+      'lib/rules.sh': 'grep -q "push" && exit 2; exit 0',
+    },
+    ['sh tools/guard.sh'],
+    'lib/rules.sh',
+  ],
+  'two steps of Node, without an ending': [
+    {
+      'tools/guard.cjs': "require('../lib/deny')",
+      'lib/deny.js': "require('../shared/words')",
+      'shared/words.js': `let t = ''
+process.stdin.on('data', (d) => (t += d)).on('end', () => process.exit(t.includes("push") ? 2 : 0))`,
+    },
+    [`${NODE} tools/guard.cjs`],
+    'shared/words.js',
+  ],
+  'a list beside what a script brings in': [
+    {
+      'tools/guard.mjs': "import '../lib/rules.mjs'",
+      'lib/rules.mjs': JSON_BESIDE,
+      'lib/deny.json': '["push"]',
+    },
+    [`${NODE} tools/guard.mjs`],
+    'lib/deny.json',
+  ],
   'a line inside a line': [
     { 'tools/guard.mjs': PUSH },
     [`sh -c '${NODE} tools/guard.mjs'`],
@@ -207,7 +242,7 @@ const gate = (at: string, answers: (string | null)[], copyOf: string | null = nu
   return way.then((is) => ({ is, asked }))
 }
 /** Its list is where nobody can see it: put together only when it runs. */
-const UNSEEN = guard("JSON.parse(readFileSync(['..', 'unseen', 'deny'].join('/'), 'utf8'))")
+const UNSEEN = guard("JSON.parse(readFileSync([...'yned/neesnu/..'].reverse().join(''), 'utf8'))")
 
 test('every long turn tries them again: another answer than the one that was seen waits for the person', async () => {
   put('../unseen/deny', '["push", "merge"]')
@@ -220,7 +255,10 @@ test('every long turn tries them again: another answer than the one that was see
   expect(rules.read(folder).state).toBe('passed')
   const waits = await gate(folder, [null])
   expect(waits.is).toBe('nobody')
-  expect(waits.asked[0]).toContain('now answer otherwise to “git merge --no-ff example-branch”')
+  expect(waits.asked[0]).toMatch(/now answer otherwise to “git merge .*”, “git merge /)
+  expect(waits.asked[0]).toMatch(
+    /Score watches these files: \.claude\/settings\.json, tools\/guard\.mjs.*\. It can’t see what else the checks read\./,
+  )
   // The page says so, and who presses nothing has agreed to nothing.
   expect(rules.read(folder)).toMatchObject({ state: 'changed' })
   expect((await gate(folder, [ORDINARY])).is).toBe('ordinary')
@@ -281,9 +319,11 @@ test('a copy has to answer as the folder it came from', async () => {
   folder = join(root, 'work', 'copy')
   put('tools/guard.mjs', PUSH)
   hooks(`${NODE} tools/guard.mjs`)
-  const first = await gate(folder, [null], source)
+  // Another check than the one that was seen: it isn't run before the person says so.
+  const first = await gate(folder, [TRY_AGAIN, null], source)
   expect(first.is).toBe('nobody')
-  expect(first.asked[0]).toContain('“git merge')
+  expect(first.asked[0]).toContain('changed since they were tried: tools/guard.mjs')
+  expect(first.asked[1]).toContain('“git merge')
   put('tools/guard.mjs', guard('["push", "merge"]'))
   expect(await gate(folder, [], source)).toEqual({ is: 'long', asked: [] })
 })

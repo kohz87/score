@@ -26,6 +26,16 @@ export function turnLongWork(
   sqlite.prepare(`UPDATE coding_agents SET ${what} = ? WHERE id = ?`).run(on ? 1 : 0, agentId)
 }
 
+type RulesShown = Pick<FolderRules, 'state' | 'triedAt'>
+const NOW: Record<FolderRules['state'], string> = {
+  new: 'They haven’t been tried.',
+  passed: 'They were tried again, and they hold.',
+  failed: 'They were tried again and don’t hold.',
+  none: 'There are no checks now.',
+  changed: 'They have changed.',
+  gone: 'The checks are gone or switched off now.',
+}
+
 /** What the Long work card shows, and what keeps long work from being switched on (decision 245). */
 export class LongSettings {
   constructor(
@@ -86,13 +96,19 @@ export class LongSettings {
   }
 
   /** Throws with what is missing. Asked again in the write itself, for the folder's rules. */
-  async mayTurnOn(agentId: string): Promise<void> {
+  async mayTurnOn(agentId: string, shown: RulesShown): Promise<void> {
     const [missing] = await this.missing(this.agent(agentId))
     if (missing !== undefined) throw new HttpError(422, 'not_ready', missing)
-    this.rulesHold(agentId)
+    this.rulesHold(agentId, shown)
   }
-  rulesHold(agentId: string): void {
+  /** `shown`: what the person had before them. A yes to that isn't one to anything else. */
+  rulesHold(agentId: string, shown: RulesShown): void {
     const rules = this.deps.rules.read(this.agent(agentId).workspace)
+    if (rules.state !== shown.state || rules.triedAt !== shown.triedAt)
+      throw new HttpError(
+        ...([409, 'conflict'] as const),
+        `The folder’s rules aren’t as this window showed them. ${NOW[rules.state]} Look again before you switch this on.`,
+      )
     // Without the checks it had: the person says so, with the password.
     if (!holds(rules) && rules.state !== 'gone')
       throw new HttpError(422, 'not_ready', 'Try the folder’s rules first. They have to hold.')
