@@ -731,10 +731,19 @@ minutes (waiting for your approval doesn't count), and **Stop** works as for oth
 A card comes up in the chat and no turn starts: write the goal, name with @ who else works on it, and choose when it ends. Under **More** you
 can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. **Start**
 sends the agents to work in rounds, in a copy of the project of their own; your folder stays as it is. The card says first what the copy won't
-have, such as files that aren't committed, and you can tick single files to bring along. Over the message box you see the round and who works;
+have, such as files that aren't committed, and you can tick single files to bring along, also instruction files (`CLAUDE.md`, `AGENTS.md`, rules) from
+folders above the project. Those lie beside the copy and never get into a commit. Codex doesn't read instructions above a project, here or there. Over the message box you see the round and who works;
 **Change** holds from the next round, **Stop** stops everything, and **Go on** goes on from there. What you write in the chat is read when the
-step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch and
-never pushed. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
+step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch.
+**Merge…** on that card brings it into the branch your folder is on, when nothing there is uncommitted; if it doesn't fit, nothing is changed. **Push…** asks as every push in Code does. Neither happens by itself.
+When the limit of a plan is used up, the goal waits until it resets if you ticked **Go on once it resets** under **More**; otherwise it pauses and asks. You can also write to a goal at work from your phone.
+What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. Files that you tick for a goal go into its copy only and are never merged or pushed. If an agent commits one, the goal pauses and names it, also when it comes from an earlier goal's branch. **Start clean** then ends the goal and gives the next one in that chat a new copy; the old copy is kept until you press **Remove** on that goal's end card, which first names what would be lost with it. A new file with the name of one that was brought along once isn't saved either: the round's line and the end card say so, and **It's another file, save it** lets that name into the project's commits from then on. Files that may hold a key or password are listed apart: look into one before you tick it.
+If packages (`node_modules`) are installed in your folder, Score copies them into the goal's copy once, up to 4 GB, when the lock file there is the same; the card and the panel say how much, or why not. Your own files stay apart from the copy's. Score never installs packages: the agent asks you for that command.
+An agent that has to ask you something first pauses the goal: write your answer in the chat, then press **Go on**. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
+
+**Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
+**Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.
+The strip above the message box counts them too.
 
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
 **Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet
@@ -743,7 +752,8 @@ never run. Score asks them again before every long turn. When a check changes, a
 isn't run before you say yes. The window names the files Score watches. It can't see what else a check reads, nor prove what a check does with a real command.
 **Commands without asking** is a list of exact commands, each in one folder and in Score's own copies of it. It says so when Score doesn't know a program:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
-In the same window, the page **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
+In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
+**Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file. Each has 15 minutes; after one that takes longer, none runs again for that goal unless you change the list.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
 **Tools › Own sub-agents** says whether the agent may split up its work.
 

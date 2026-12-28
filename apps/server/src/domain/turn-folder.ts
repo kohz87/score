@@ -33,7 +33,7 @@ function copyFolder(
     .prepare(
       `SELECT c.root FROM work_copies c JOIN messages m ON m.job_id = c.job_id
        WHERE m.id = ? AND c.agent_id = ? AND c.state = 'ready'
-         AND c.chosen = ?`,
+         AND c.set_aside_at IS NULL AND c.chosen = ?`,
     )
     .get(messageId, agentId, path ?? codingFolderOf(sqlite, agentId)) as
     { root: string } | undefined

@@ -4,13 +4,13 @@ import { codingProjection } from '../../domain/orchestration/coding-checkpoint.t
 import { foldCodingLaunches, type CodingState } from '../../domain/orchestration/coding-records.ts'
 import { LAUNCHES_DIR } from '../../installation.ts'
 import { CodingSocketServer } from './coding-socket.ts'
+import { LAUNCHES_PER_MINUTE } from './launch-pace.ts'
 import { redactNote } from './note.ts'
 import {
   EXTRA_COLUMNS,
   FALLBACK_NOTE,
   IDENTITY_FILE,
   IdentityFile,
-  LAUNCHES_PER_MINUTE,
   ROUTING_FILE,
   RoutingFile,
   UNIT_CAPABLE_FILE,

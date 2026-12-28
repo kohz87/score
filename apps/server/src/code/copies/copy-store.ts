@@ -2,8 +2,10 @@ import type { DatabaseSync } from 'node:sqlite'
 import { FolderRefSchema } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
+import type { Brought } from '../../domain/goals/work/place.ts'
+import { folded, nameInCopy, type Never } from './brought.ts'
 
-// The rows of `work_copies` and `work_installs` (decision 239).
+// The rows of `work_copies`, `work_installs` (decision 239) and `work_brought` (decision 241).
 
 const RowSchema = z.object({
   ...{ id: z.string(), job_id: z.string(), agent_id: z.string() },
@@ -17,7 +19,7 @@ const RowSchema = z.object({
     .enum(['running', 'passed', 'failed', 'timed_out', 'stopped', 'refused'])
     .nullable(),
   ...{ install_code: z.int().nullable(), install_output: z.string().nullable() },
-  ...{ made_at: z.string(), used_at: z.string() },
+  ...{ made_at: z.string(), used_at: z.string(), set_aside_at: z.string().nullable() },
 })
 export type CopyRow = z.infer<typeof RowSchema>
 export interface Chat {
@@ -48,9 +50,61 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
   return {
     all: () => rows('SELECT * FROM work_copies ORDER BY made_at, id'),
     get: (id: string) => rows('SELECT * FROM work_copies WHERE id = ?', id)[0] ?? null,
+    /** The one that the chat works in. */
     ofChat: ({ jobId, agentId }: Chat) =>
-      rows('SELECT * FROM work_copies WHERE job_id = ? AND agent_id = ?', jobId, agentId)[0] ??
-      null,
+      rows(
+        'SELECT * FROM work_copies WHERE job_id = ? AND agent_id = ? AND set_aside_at IS NULL',
+        ...[jobId, agentId],
+      )[0] ?? null,
+    at: (root: string) => rows('SELECT * FROM work_copies WHERE root = ?', root)[0] ?? null,
+    /** The chat's next job gets a new copy. False: a goal still works in this one. */
+    setAside: (id: string): boolean =>
+      db.tx(
+        (sqlite) =>
+          sqlite
+            .prepare(
+              `UPDATE work_copies SET set_aside_at = ? WHERE id = ? AND set_aside_at IS NULL AND NOT EXISTS (
+                 SELECT 1 FROM goal_work w JOIN goals g ON g.id = w.goal_id
+                 WHERE w.job_id = work_copies.job_id AND g.state != 'ended')`,
+            )
+            .run(now(), id).changes === 1,
+      ),
+    /** Before the file is there, and for good. */
+    remember: (source: string, { place, ids }: Brought) =>
+      void db.durableTx((sqlite) => {
+        const add = sqlite.prepare(
+          'INSERT OR IGNORE INTO work_brought (source, name, id) VALUES (?, ?, ?)',
+        )
+        const name = nameInCopy(place)
+        for (const id of ids.length > 0 ? ids : ['']) add.run(source, name ?? '', id)
+        // Brought along again, it is the person's own once more.
+        if (name === null) return
+        const freed = sqlite.prepare('SELECT name FROM work_freed WHERE source = ?').all(source)
+        for (const { name: one } of freed)
+          if (one === folded(name) || String(one).startsWith(`${folded(name)}/`))
+            sqlite
+              .prepare('DELETE FROM work_freed WHERE source = ? AND name = ?')
+              .run(source, String(one))
+      }),
+    /** The person says that the file of this name is another one: it may be committed in every copy of the project from now on. */
+    free: (source: string, name: string) =>
+      run('INSERT OR IGNORE INTO work_freed (source, name) VALUES (?, ?)', source, folded(name)),
+    /** All that was ever brought into a copy of this project, whatever became of the copy and its goal. */
+    neverIn: (source: string): Never =>
+      db.read((sqlite) => {
+        const found = (what: 'name' | 'id') =>
+          sqlite
+            .prepare(
+              `SELECT DISTINCT ${what} AS one FROM work_brought WHERE source = ? AND ${what} != ''`,
+            )
+            .all(source)
+            .map(({ one }) => String(one))
+        const freed = sqlite
+          .prepare('SELECT name FROM work_freed WHERE source = ?')
+          .all(source)
+          .map(({ name }) => String(name))
+        return { names: found('name'), ids: found('id'), freed }
+      }),
     making: (row: NewCopy) =>
       run(
         `INSERT INTO work_copies (id, job_id, agent_id, root, source, chosen, source_ref, main, state, made_at, used_at)

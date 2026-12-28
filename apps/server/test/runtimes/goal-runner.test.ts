@@ -129,5 +129,22 @@ test('a draft may only read, and starts nothing', async () => {
   expect(existsSync(join(dir, 'atlas', 'round-1.txt'))).toBe(false)
   // Without Git there is nothing to say of the place.
   const place = await request('GET', `/api/goals/${id}/place`)
-  expect(GoalPlaceResponseSchema.parse(place.json())).toEqual({ notes: [], leftOut: [], leftOutMore: false }) // prettier-ignore
+  expect(GoalPlaceResponseSchema.parse(place.json())).toEqual({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }) // prettier-ignore
+})
+
+test('“Try again” on an old reply starts no second program beside the goal, and says why', async () => {
+  await say('Hello')
+  const over = () => db.sqlite.prepare("SELECT message_id FROM message_runs WHERE state = 'completed'").get() // prettier-ignore
+  await vi.waitFor(() => expect(over()).toBeDefined(), { timeout: 15_000 })
+  const old = String(over()!['message_id'])
+  const id = await goal('Write. [slow]')
+  await vi.waitFor(async () => expect((await work(id)).now).toMatchObject({ runId: expect.any(String) }), { timeout: 15_000 }) // prettier-ignore
+  await vi.waitFor(() => expect(launches).toBe(2))
+  await post(`/api/rooms/${chat}/messages/${old}/retry`)
+  const said = () => JSON.stringify(db.sqlite.prepare('SELECT parts FROM messages WHERE room_id = ?').all(chat)) // prettier-ignore
+  await vi.waitFor(() => expect(said()).toContain('A goal is at work in this chat'), { timeout: 15_000 }) // prettier-ignore
+  expect(launches).toBe(2)
+  expect((await get(id)).state).toBe('running')
+  await post(`/api/goals/${id}/end`)
+  await becomes(id, 'ended')
 })

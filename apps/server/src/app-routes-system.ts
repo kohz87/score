@@ -26,6 +26,7 @@ import { registerCodingSignInRoutes } from './http/coding-sign-in.ts'
 import { registerGoalCommandRoutes } from './http/goal-commands.ts'
 import { registerLongWorkSettingsRoutes } from './http/long-work-settings.ts'
 import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
+import { registerRunningRoutes } from './http/running.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
@@ -99,6 +100,7 @@ export function registerSystemAndSessionRoutes({
       ...(clock ? { clock } : {}),
     })
   if (db && coding) {
+    registerRunningRoutes(app, { db, coding })
     registerLongWorkSettingsRoutes(app, { db, coding, security: securityPassword, clock })
     registerGoalCommandRoutes(app, { db, security: securityPassword, clock })
   }

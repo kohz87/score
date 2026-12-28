@@ -55,6 +55,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'profile-description',
   'questions',
   'repeating',
+  'running',
   'score-agents',
   'shared-browser',
   'team-rules',

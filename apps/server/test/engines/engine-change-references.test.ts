@@ -254,7 +254,7 @@ const NONE =
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   coding_session_totals coding_tokens
   coding_ask_commands coding_list_allows folder_rule_tries
-  coding_work coding_work_output
+  coding_work coding_work_output coding_work_seen
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
   fake_profiles gaps goal_commands goal_orders goal_rooms goal_round_ends goal_rounds goal_words goal_work goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
@@ -269,7 +269,7 @@ const NONE =
     mcp_server_ways server_confirms phone_door phone_files phone_sends phones
   team_rules team_state telegram_asked telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages typed_words wf_consumed wf_nodes wf_results wf_steps
-  work_installs workflow_definitions workspaces`.split(/\s+/)
+  work_brought work_freed work_installs workflow_definitions workspaces`.split(/\s+/)
 
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']

@@ -4,12 +4,21 @@ import path from 'node:path'
 import type { GitRemote } from '@score/contract'
 import { HttpError } from '../../errors.ts'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
-import { nameOf, remotesOf, settingsOf } from '../git/git-parse.ts'
+import { nameOf, remotesOf, settingsOf, stateOf } from '../git/git-parse.ts'
 import type { GitRows } from '../git/git-rows.ts'
-import { createGitAsk, inTurn, TRANSFER_MAX_BYTES, type GitFolder } from '../git/git-run.ts'
+import {
+  createGitAsk,
+  inTurn,
+  TRANSFER_MAX_BYTES,
+  type GitFolder,
+  type GitDone,
+  type HomeAsk,
+} from '../git/git-run.ts'
 import { refusalOf } from '../git/refusals.ts'
 import { dropFile, keepTransferFolder, putIn, takeOut } from '../git/transfer-file.ts'
 import { isBundle } from '../remote/bundle-file.ts'
+import type { Never } from './brought.ts'
+import { troubleWords } from './copy-words.ts'
 import { LOADED_FROM } from './left-out.ts'
 
 // Git for the copies of a project (decision 239), all of it in the box. Commits go from the project to its copy as one file, a
@@ -48,32 +57,67 @@ export interface About {
 export interface Saved {
   /** The same id: the same files. */
   tree: string
-  commit: string
+  /** Null: nothing could be committed; `trouble` says why. */
+  commit: string | null
   /** Changed since `base`; names that aren't UTF-8 are only counted. */
   files: { path: string; added: number | null; removed: number | null }[]
   filesLeft: number
+  /** What isn't as it should be in the copy, in a sentence. */
+  trouble: string | null
+  /** It is one that the person has to know of at once. */
+  isGrave: boolean
+  /** Worktrees of sub-agents with work that isn't on the goal's branch. */
+  leftBehind: string[]
+  /** Left out for its name. `isFree`: its text was never brought along. */
+  notSaved: Named[]
+  /** In a commit all the same; the first of them are in `trouble`. */
+  held: Named[]
+}
+export interface Named {
+  path: string
+  isFree: boolean
 }
 /** So many changed files are named. */
 export const SAVED_SHOWN = 200
 export interface CopyGit {
   project(folder: GitFolder): Promise<ProjectNow>
   about(folder: GitFolder, now: ProjectNow): Promise<About>
+  /** Which of these folders of the project Git ignores. */
+  ignored(folder: GitFolder, names: readonly string[]): Promise<ReadonlySet<string>>
   begin(copy: GitFolder, from: ProjectNow): Promise<void>
-  /** A new branch in the copy at exactly `head` of the project. `known`: a commit that the copy has. */
+  /**
+   * A new branch in the copy at exactly `head` of the project. `known`: a commit that the copy has. `aside`: what is open there is
+   * kept on a branch of this name; without it nothing is begun then. Comes back with the branches that were made for it.
+   */
   job(
     folder: GitFolder,
     copy: GitFolder,
-    job: { main: string; head: string; branch: string; known: string | null },
-  ): Promise<void>
+    job: { main: string; head: string; branch: string; known: string | null; aside?: string },
+  ): Promise<string[]>
   /** After a job that was cut off. Whether it is begun all the same; else everything is as it was. */
   putBack(copy: GitFolder): Promise<boolean>
-  uncommitted(copy: GitFolder): Promise<number>
+  /** Without files of these names, which are never committed. */
+  uncommitted(copy: GitFolder, never?: Pick<Never, 'names' | 'freed'>): Promise<number>
+  /** Where such a file is in a commit since `base` all the same: a few of the paths. */
+  broughtIn(copy: GitFolder, at: { base: string; id: string; never: Never }): Promise<string[]>
+  /** Whether the branch has the commit. */
+  has(folder: GitFolder, branch: string, id: string): Promise<boolean>
   workLeft(folder: GitFolder, copy: GitFolder, main: string): Promise<WorkLeft>
   /** What the copy's files are now; with a `message` they are committed on `branch` (decision 241). */
   save(
     copy: GitFolder,
-    job: { branch: string; base: string; message: string | null },
+    job: { branch: string; base: string; message: string | null; never?: Never },
   ): Promise<Saved>
+  /** The newest commit of a branch; null: there is no such branch. */
+  tip(folder: GitFolder, branch: string): Promise<string | null>
+  /** The person's folder: the branch it is on, its newest commit and how many files aren't committed. */
+  now(folder: GitFolder): Promise<{ on: string | null; head: string | null; open: number }>
+  /** The copy's branch goes into the person's folder, and with `into` its commits into the branch the folder is on (decision 243). */
+  home(
+    copy: GitFolder,
+    folder: GitFolder,
+    work: Pick<HomeAsk, 'branch' | 'id' | 'into' | 'head' | 'author'> & { message: string },
+  ): Promise<void>
   /** Files an earlier server left on their way are gone. */
   tidy(): Promise<void>
 }
@@ -92,6 +136,39 @@ export function createCopyGit(deps: {
 }): CopyGit {
   const ask = createGitAsk(deps)
   const onTheWay = path.join(deps.home, 'code', 'to-copies')
+  /** The commits of a branch go from one folder into another as a file; `known`: one that the other has. */
+  async function carry(
+    from: GitFolder,
+    to: GitFolder,
+    { head, branch, known }: { head: string; branch: string; known: string | null },
+    takeIn: (name: string, packed: boolean) => Promise<GitDone>,
+  ): Promise<GitDone> {
+    const name = randomUUID()
+    const file = path.join(onTheWay, `${name}.bundle`)
+    await mkdir(onTheWay, { recursive: true, mode: 0o700 })
+    try {
+      const packed = await inTurn(from, () =>
+        keepTransferFolder(from.root, async () => {
+          const wanted = { head, branch, name, known: known === null ? [] : [known] }
+          const done = await ask(from, { act: 'pack', ...wanted })
+          if (done.packed) await takeOut(from.root, name, file, TRANSFER_MAX_BYTES)
+          return done.packed === true
+        }),
+      )
+      if (packed && !(await isBundle(file))) throw refusalOf('changed', '', 'pack')
+      return await inTurn(to, async () => {
+        try {
+          if (packed) await putIn(to.root, name, file)
+          await rm(file, { force: true })
+          return await takeIn(name, packed)
+        } finally {
+          await dropFile(to.root, name)
+        }
+      })
+    } finally {
+      await rm(file, { force: true })
+    }
+  }
 
   return {
     tidy: () => rm(onTheWay, { recursive: true, force: true }),
@@ -124,6 +201,12 @@ export function createCopyGit(deps: {
         const tracked = about.tracked && new Set(known(about.tracked))
         return { ...about, names: known(about.names), tracked }
       }),
+    ignored: (folder, asked) =>
+      inTurn(folder, async () => {
+        const { names } = await ask(folder, { act: 'ignored', names: asked })
+        if (!names) throw refusalOf('failed', '', 'about')
+        return new Set(names.flatMap((name) => nameOf(name) ?? []))
+      }),
     begin: (copy, { main, head, remotes }) =>
       inTurn(copy, async () => {
         const settings = remotes.flatMap(({ name, address }) => [
@@ -133,56 +216,100 @@ export function createCopyGit(deps: {
         const format = head.length === 64 ? 'sha256' : 'sha1'
         await ask(copy, { act: 'begin', format, main, settings })
       }),
-    async job(folder, copy, { main, head, branch, known }) {
-      const name = randomUUID()
-      const file = path.join(onTheWay, `${name}.bundle`)
-      await mkdir(onTheWay, { recursive: true, mode: 0o700 })
-      try {
-        const packed = await inTurn(folder, () =>
-          keepTransferFolder(folder.root, async () => {
-            const wanted = { head, branch: main, name, known: known === null ? [] : [known] }
-            const done = await ask(folder, { act: 'pack', ...wanted })
-            if (done.packed) await takeOut(folder.root, name, file, TRANSFER_MAX_BYTES)
-            return done.packed === true
+    async job(folder, copy, { main, head, branch, known, aside }) {
+      const { kept = [] } = await carry(
+        folder,
+        copy,
+        { head, branch: main, known },
+        (name, packed) =>
+          ask(copy, {
+            act: 'job',
+            main,
+            branch,
+            id: head,
+            known,
+            name,
+            packed,
+            ...(aside && { aside }),
           }),
-        )
-        if (packed && !(await isBundle(file))) throw refusalOf('changed', '', 'pack')
-        await inTurn(copy, async () => {
-          try {
-            if (packed) await putIn(copy.root, name, file)
-            await rm(file, { force: true })
-            await ask(copy, { act: 'job', main, branch, id: head, known, name, packed })
-          } finally {
-            await dropFile(copy.root, name)
-          }
-        })
-      } finally {
-        await rm(file, { force: true })
-      }
+      )
+      return kept
+    },
+    tip: (folder, branch) =>
+      inTurn(folder, async () => (await ask(folder, { act: 'branchTip', branch })).id ?? null),
+    now: (folder) =>
+      inTurn(folder, async () => {
+        const { state } = await ask(folder, { act: 'state' })
+        if (!state) throw refusalOf('failed', '', 'state')
+        const { branch, head } = stateOf(state, false)
+        return { on: branch, head, open: state.rows.length + state.more }
+      }),
+    async home(copy, folder, { message, ...work }) {
+      await carry(
+        copy,
+        folder,
+        { head: work.id, branch: work.branch, known: work.head },
+        (name, packed) =>
+          ask(folder, { act: 'home', ...work, name, packed, body: Buffer.from(message) }),
+      )
     },
     putBack: (copy) =>
       inTurn(copy, async () => (await ask(copy, { act: 'putBack' })).moved === true),
-    uncommitted: (copy) =>
+    broughtIn: (copy, { base, id, never }) =>
       inTurn(copy, async () => {
-        const { files } = await ask(copy, { act: 'work' })
+        const { names } = await ask(copy, { act: 'inBranch', base, id, ...never })
+        if (!names) throw refusalOf('failed', '', 'inBranch')
+        return names.map((name) => nameOf(name) ?? 'A file')
+      }),
+    has: (folder, branch, id) =>
+      inTurn(folder, async () => {
+        const { tips } = await ask(folder, { act: 'unmerged', main: branch, ids: [id] })
+        return tips?.length === 0
+      }),
+    uncommitted: (copy, { names, freed } = { names: [], freed: [] }) =>
+      inTurn(copy, async () => {
+        const { files } = await ask(copy, { act: 'work', names, freed })
         if (files === undefined) throw refusalOf('failed', '', 'work')
         return files
       }),
-    save: (copy, { branch, base, message }) =>
+    save: (copy, { branch, base, message, never = { names: [], ids: [], freed: [] } }) =>
       inTurn(copy, async () => {
         const body = Buffer.from(message ?? '')
-        const done = await ask(copy, { act: 'save', branch, base, show: SAVED_SHOWN, body })
-        if (done.moved)
-          throw conflict(
-            `The goal’s copy isn’t on its branch ${branch} any more, so Score commits nothing there. Switch it back, then go on.`,
-          )
-        const { tree, id, counts, files } = done
-        if (!tree || !id || !counts || files === undefined) throw refusalOf('failed', '', 'save')
+        const done = await ask(copy, {
+          act: 'save',
+          branch,
+          base,
+          show: SAVED_SHOWN,
+          body,
+          ...never,
+        })
+        const {
+          tree,
+          id = null,
+          counts,
+          files,
+          trouble,
+          left = [],
+          held = [],
+          named: out = [],
+        } = done
+        if (!tree || !counts || files === undefined) throw refusalOf('failed', '', 'save')
         const named = counts.flatMap(({ path: raw, ...count }) => {
           const name = nameOf(raw)
           return name === null ? [] : [{ path: name, ...count }]
         })
-        return { tree, commit: id, files: named, filesLeft: files - named.length }
+        const known = (some: string[]) => some.flatMap((name) => nameOf(name) ?? [])
+        const those = (some: { path: string; free: boolean }[]) =>
+          some.flatMap(({ path: raw, free: isFree }) => {
+            const name = nameOf(raw)
+            return name === null ? [] : [{ path: name, isFree }]
+          })
+        return {
+          ...{ tree, commit: id, files: named, filesLeft: files - named.length },
+          trouble: trouble ? troubleWords(trouble.kind, branch, known(trouble.names)) : null,
+          isGrave: trouble?.kind === 'committed',
+          ...{ leftBehind: known(left), notSaved: those(out), held: those(held) },
+        }
       }),
     async workLeft(folder, copy, main) {
       const {

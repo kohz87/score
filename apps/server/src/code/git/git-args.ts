@@ -160,6 +160,10 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
     ...['--no-verify-signatures', '--no-stat', '--no-progress', '{id}'],
   ),
 
+  // For the way back of a goal's work (decision 243). Nothing but new objects is written; code 1: the two sides don't fit.
+  joinTrees: write('merge-tree', '--write-tree', '--name-only', '--no-messages', '{old}', '{id}'),
+  joinCommit: write(...signed(author), 'commit-tree', '{tree}', '-p', '{old}', '-p', '{id}'),
+
   // For a review (RT.U4-9).
   base: read('merge-base', '{ref}', '{id}'),
   changedNames: between('--raw', '-z', '--no-abbrev'),
@@ -184,7 +188,17 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   reset: write(...signed(author), 'reset', '--hard', '--quiet', 'HEAD', '--'),
   /** All that Git doesn't ignore: on a copy of the index, or right after the commit of the same. */
   addAll: write('add', '--all', '--', '.'),
+  /** In a worktree of the same repository, which the program names in the environment. */
+  statusThere: status('all').filter((arg) => arg !== '--git-dir=.git' && arg !== '--work-tree=.'),
+  /** The copy stands on no branch then. */
+  detach: write(...signed(author), 'update-ref', '--no-deref', '-m', 'in Score', 'HEAD', '{id}'),
   headTree: read('rev-parse', '--quiet', '--verify', 'HEAD^{tree}'),
+  /** What each commit of a range put where, against each of its parents. */
+  since: read(
+    ...['log', '--format=', '--raw', '-z', '--no-abbrev', '--no-renames', '--root', '-m'],
+    ...['--no-show-signature', '--no-color', '--no-relative', '--no-ext-diff', '--no-textconv'],
+    ...['-O/dev/null', '{range}', '--'],
+  ),
   counted: read('diff-tree', '-r', '-z', '--no-renames', '--numstat', '{old}', '{id}', '--'),
   ever: read(
     ...['log', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=A'],

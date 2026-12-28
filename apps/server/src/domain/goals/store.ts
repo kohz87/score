@@ -49,7 +49,6 @@ const PartRowSchema = z.object({
   work_room_id: z.string().nullable(),
   work_job_id: z.string().nullable(),
   restarts: z.int(),
-  clashes: z.int(),
 })
 export type PartRow = z.infer<typeof PartRowSchema>
 
@@ -64,6 +63,18 @@ export function goalRow(sqlite: DatabaseSync, id: string): GoalRow {
 }
 
 /** The open goal of a chat. One whose message was deleted before it was started shows nowhere, so it isn't open to anybody. */
+/** The newest goal that was started in this chat, over or not. */
+export function lastStarted(
+  sqlite: DatabaseSync,
+  { roomId, jobId }: { roomId: string; jobId: string },
+): string | null {
+  const row = sqlite
+    .prepare(
+      'SELECT id FROM goals WHERE job_id = ? AND room_id = ? AND started_at IS NOT NULL ORDER BY started_at DESC, rowid DESC LIMIT 1',
+    ) // prettier-ignore
+    .get(jobId, roomId)
+  return row === undefined ? null : String(row['id'])
+}
 export function openGoal(sqlite: DatabaseSync, jobId: string): GoalRow | null {
   const row = sqlite
     .prepare(

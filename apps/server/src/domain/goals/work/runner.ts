@@ -5,15 +5,18 @@ import type { ScoreDb } from '../../../db/index.ts'
 import { HttpError } from '../../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
-import { countAgain, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
+import { countRestart, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
-import { findGoal, newestOrders, ordersInForce, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
+import { goalAgents } from '../orders.ts'
+import { findGoal, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { ownParts } from './own-parts.ts'
 import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
-import { readStep } from './read-step.ts'
+import { createReady } from './ready.ts'
+import { readStep, withoutAgent } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
 import { cutRound, nextRound, roundIsLate, roundIsOpen, roundOver } from './round-end.ts'
-import { noteChange, noteFiles, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
+import { isReset } from './limit.ts'
+import { broughtBefore, noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
 
@@ -73,6 +76,20 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       : 'Something went wrong in Score. Its log says more.'
     return write(goalId, ['waiting', 'running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'asks', note }, now)) // prettier-ignore
   }
+  const ready = createReady({
+    ...{ db, place, services, onError, clock: () => deps.clock() },
+    write: (goalId, apply) => write(goalId, ['waiting', 'running'], apply),
+  })
+  /** What Score itself does for a goal, until `halt` ends it. False: it was ended. */
+  async function itself(goalId: string, work: (signal: AbortSignal) => Promise<boolean | void>) {
+    const ending = new AbortController()
+    commands.set(goalId, ending)
+    try {
+      return (await work(ending.signal)) !== false && !ending.signal.aborted && !closed
+    } finally {
+      commands.delete(goalId)
+    }
+  }
   const chatOf = (work: WorkRow, goal: GoalRow): WorkChat =>
     db.read((sqlite) => ({
       jobId: work.job_id,
@@ -111,9 +128,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     if (work.made === 0) {
       const { orders } = db.read((sqlite) => newestOrders(sqlite, goalId))
+      const before = db.read((sqlite) => broughtBefore(sqlite, goal))
       const made = await place.make(
         { jobId: work.job_id, agentId: orders.starts },
         orders.bring ?? [],
+        { withKeys: orders.bringWithKeys ?? [], before },
       )
       db.tx((sqlite) => {
         const { root: copy, branch } = made
@@ -122,12 +141,17 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       })
       return true
     }
+    if (work.packages === null) {
+      await itself(goalId, (signal) => ready.packages(goal, work, signal))
+      return true
+    }
     // The turn that was stopped is still ending. Its end calls again.
     if (goal.state === 'waiting' && open?.state === 'going') {
       await halt(goalId)
       return db.read((sqlite) => openStep(sqlite, goalId)?.state) !== 'going'
     }
     if (goal.state === 'waiting' || (!open && !roundOpen(goal))) {
+      if (goal.round === 0 && !(await getReady(goal, work))) return true
       const { tree } = await save(goal, work, null)
       await write(goalId, [goal.state], (sqlite, now) => nextRound(sqlite, goalId, { tree, services: services() }, now)) // prettier-ignore
       return true
@@ -138,35 +162,63 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       if (late) await halt(goalId)
       return late && db.read((sqlite) => openStep(sqlite, goalId)?.state) === 'next'
     }
+    // The same step is given again, so no round is counted for it.
+    if (open.state === 'next' && !late && work.wait_until !== null) {
+      const wants =
+        work.wait_is_short === 1 ||
+        db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
+      if (wants && !isReset(work.wait_until, now())) return false
+      if (!wants) {
+        await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
+        return true
+      }
+    }
     const saved = await save(goal, work, null)
     db.tx((sqlite) => noteFiles(sqlite, goalId, saved))
     await write(goalId, ['running'], (sqlite, now, fresh) => {
       const still = openStep(sqlite, goalId)
       if (still?.n !== open.n || still.state !== open.state) return []
-      const { tree } = saved
+      const { tree, trouble = null, isGrave = false } = saved
       if (late) {
         if (open.state === 'ended' && open.tree !== tree && open.part_id !== null)
           noteChange(sqlite, fresh, open.part_id, tree, now)
         return cutRound(sqlite, goalId, now)
       }
-      if (open.state === 'next') return giveTurn(sqlite, goalId, tree, now)
+      if (open.state === 'next') {
+        noteLimit(sqlite, goalId, null)
+        const known = goalAgents(sqlite)
+        const part = partsOfRound(sqlite, goalId, fresh.round).find(
+          ({ id }) => id === still.part_id,
+        )
+        if (part && isOpenPart(part) && !known.some(({ agentId }) => agentId === still.agent_id))
+          return withoutAgent(sqlite, fresh, still, part, known, now)
+        return giveTurn(sqlite, goalId, tree, now)
+      }
       const why = open.turn_id === null ? null : (runOfStep(sqlite, open.turn_id)?.why ?? null)
-      return readStep(sqlite, goalId, { step: still, tree, why }, now)
+      return readStep(sqlite, goalId, { step: still, tree, trouble, isGrave, why }, now)
     })
     if (open.state === 'next') kick()
     return true
   }
   const roundOpen = (goal: GoalRow) => db.read((sqlite) => roundIsOpen(sqlite, goal))
 
-  /** The commit, Score's own commands on exactly that, then what follows. */
+  const getReady = (goal: GoalRow, work: WorkRow) =>
+    itself(goal.id, (signal) => ready.prepare(goal, work, chatOf(work, goal), signal))
+  /** What prepares the copy if its packages are others now, the commit, Score's own commands on exactly that, then what follows. */
   async function endRound(goal: GoalRow, work: WorkRow): Promise<boolean> {
     const { id } = goal
+    if (!(await getReady(goal, work))) return false
     const saved = await save(goal, work, `Round ${goal.round} of a goal in Score`)
     db.tx((sqlite) => noteFiles(sqlite, id, saved))
     await write(id, ['running'], (sqlite, now, fresh) => {
       if (fresh.commit_id !== saved.tree) updateGoal(sqlite, id, { commit_id: saved.tree }, now)
       return []
     })
+    if (saved.isGrave) {
+      const note = `${saved.trouble} Take it out of them, end the goal or start clean.`
+      await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'asks', note }, now)) // prettier-ignore
+      return true
+    }
     if (!(await runCommands(goal, work, saved))) return false
     await write(id, ['running'], (sqlite, now, fresh) => {
       if (fresh.round !== goal.round || !roundIsOpen(sqlite, fresh)) return []
@@ -179,27 +231,26 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     const lines = db
       .read((sqlite) => ordersInForce(sqlite, goal).orders.doneWhen)
       .filter(({ kind }) => kind === 'command')
-    const ending = new AbortController()
-    commands.set(goal.id, ending)
-    try {
+    return itself(goal.id, async (signal) => {
       for (const { id: lineId, words } of lines) {
         const runs = db.read((sqlite) => findGoal(sqlite, goal.id)?.state === 'running')
-        if (!runs || closed || ending.signal.aborted) return false
+        if (!runs || closed || signal.aborted) return false
         const chat = chatOf(work, goal)
         // Read again before each: the person may have taken it off the list while the goal worked.
         const listed = db.read((sqlite) => services().commands?.(sqlite, chat.agentId, goal.job_id))
         const found = listed?.includes(words)
-          ? await place.run(chat, placeOfWork(work), words, ending.signal)
+          ? await place.run(chat, placeOfWork(work), words, signal)
           : { met: false, note: 'It isn’t on the list of this project any more.' }
         // Stopped halfway, it says nothing of the files.
-        if (ending.signal.aborted) return false
-        const note = short(found.note) || null
-        await write(goal.id, ['running'], (sqlite, now) => tickLine(sqlite, goal.id, { lineId, by: null, met: found.met, commit: saved.tree, note }, now).events) // prettier-ignore
+        if (signal.aborted) return false
+        // A command that changes files was not run on what was committed.
+        const same = !found.met || (await save(goal, work, null)).tree === saved.tree
+        const met = found.met && same
+        const note = same ? short(found.note) || null : 'The files were changed while it ran, so it doesn’t count.' // prettier-ignore
+        await write(goal.id, ['running'], (sqlite, now) => tickLine(sqlite, goal.id, { lineId, by: null, met, commit: saved.tree, note }, now).events) // prettier-ignore
       }
       return true
-    } finally {
-      commands.delete(goal.id)
-    }
+    })
   }
 
   /** A step whose end nobody waits for. */
@@ -252,6 +303,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       source: 'goals',
       identity: randomUUID(),
       apply({ sqlite, now }) {
+        sqlite.exec('UPDATE goal_work SET doing = NULL WHERE doing IS NOT NULL')
         // A draft that nobody waits for any more.
         sqlite.exec(
           "UPDATE goal_steps SET state = 'read' WHERE part_id IS NULL AND state != 'read'",
@@ -261,9 +313,12 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
           .all()
         return open.flatMap(({ id }) => {
           const open = openStep(sqlite, String(id))
+          // Nothing of it was cut off: it waits for a plan's limit.
+          if (open?.state === 'next' && workOfGoal(sqlite, String(id))?.wait_until != null)
+            return []
           if (open?.state === 'going' || open?.state === 'ended') {
             stepHalted(sqlite, open.n)
-            if (open.part_id !== null) countAgain(sqlite, open.part_id, 'restarts')
+            if (open.part_id !== null) countRestart(sqlite, open.part_id)
           }
           return pauseGoal(sqlite, String(id), { reason: 'restart', note: null }, now)
         })
@@ -273,7 +328,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       const left = db.read(
         (sqlite) =>
         sqlite
-          .prepare("SELECT g.id FROM goals g JOIN goal_work w ON w.goal_id = g.id WHERE g.state = 'ended' AND w.closed = 0")
+          .prepare("SELECT g.id FROM goals g JOIN goal_work w ON w.goal_id = g.id WHERE (g.state = 'ended' AND w.closed = 0) OR w.wait_until IS NOT NULL AND g.state = 'running'")
           .all(), // prettier-ignore
       )
       for (const { id } of left) look(String(id))

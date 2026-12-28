@@ -34,6 +34,8 @@ test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothi
       'knowledge/git.ts',
       // The same repository of Score's own: it looks whether an older copy is there.
       'knowledge/memory/git-look.ts',
+      // The flags that a command on the person's list may have (decision 245): it reads them and starts nothing.
+      'runtimes/coding/long-work/list-rule.ts',
       'workspace/git.ts',
     ],
   ])
@@ -66,7 +68,11 @@ test('every command has the arguments that always stand in front, before Git’s
       ...['protocol.allow=never', 'commit.gpgSign=false'],
     ])
       // `check-ignore` refuses this one, and gets names that begin with `./` instead (copies/copy-git.test.ts).
-      if (name !== 'ignored' || wanted !== '--literal-pathspecs')
+      // `statusThere` is for another worktree of the copy; the program names both folders in the environment (box-goal.ts).
+      if (
+        !(name === 'ignored' && wanted === '--literal-pathspecs') &&
+        !(name === 'statusThere' && /^--(?:git-dir|work-tree)=/.test(wanted))
+      )
         expect(front, name).toContain(wanted)
     // A path stands after `--` and nowhere else; the program in the box writes no option of its own.
     if (args.includes('{paths}')) expect(args.at(-2), name).toBe('--')

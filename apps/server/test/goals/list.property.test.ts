@@ -135,12 +135,11 @@ test('what the runner has to find again after a restart stays with the goal and 
   const sqlite = team()
   const id = started(sqlite)
   const { partId } = door.beginRound(sqlite, id, { commit: 'c', services, now: AT })
-  expect([1, 2].map(() => door.countAgain(sqlite, partId!, 'restarts'))).toEqual([1, 2])
-  expect(door.countAgain(sqlite, partId!, 'clashes')).toBe(1)
-  expect(() => door.countAgain(sqlite, 'nobody', 'clashes')).toThrow('no such part')
+  expect([1, 2].map(() => door.countRestart(sqlite, partId!))).toEqual([1, 2])
+  expect(() => door.countRestart(sqlite, 'nobody')).toThrow('no such part')
   door.setGoalCopy(sqlite, id, { branch: 'goal/tidy', copy: 'copy-1' }, AT)
   expect(goalRow(sqlite, id)).toMatchObject({ branch: 'goal/tidy', work_copy: 'copy-1' })
-  expect(partsOfRound(sqlite, id, 1)[0]).toMatchObject({ restarts: 2, clashes: 1 })
+  expect(partsOfRound(sqlite, id, 1)[0]).toMatchObject({ restarts: 2 })
 })
 
 test('rounds that bring nothing pause, also without another end; "Go on" lets it try again', () => {

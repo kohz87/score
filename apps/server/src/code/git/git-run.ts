@@ -9,6 +9,7 @@ import {
 import { z } from 'zod'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
+import type { Never } from '../copies/brought.ts'
 import { BOX_PROGRAM } from './box-program.ts'
 import { gitCommands, TIPS_MAX } from './git-args.ts'
 import type { GitRows } from './git-rows.ts'
@@ -53,6 +54,7 @@ export type GitAsk =
   | TransferAsk
   | ReviewAsk
   | CopyAsk
+  | HomeAsk
 /** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
 export type TransferAsk =
   | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
@@ -64,7 +66,7 @@ export type ReviewAsk =
   | { act: 'branchTip'; branch: string }
   | { act: 'compare'; base: string; id: string }
   | { act: 'texts'; id: string; paths: readonly string[] }
-/** `copies/copy-git.ts`: the first four in a copy, the last two in the project it was made from. */
+/** `copies/copy-git.ts`: the first four in a copy, the last three in the project it was made from. */
 export type CopyAsk =
   | { act: 'begin'; format: string; main: string; settings: readonly (readonly [string, string])[] }
   | {
@@ -76,13 +78,37 @@ export type CopyAsk =
       known: string | null
       name: string
       packed: boolean
+      /** What is open or unfinished goes on this new branch first; absent: then nothing is begun. */
+      aside?: string
     }
   | { act: 'putBack' }
-  | { act: 'work' }
+  | { act: 'work'; names?: readonly string[]; freed?: readonly string[] }
+  /** `names`, `ids`: files that are in no commit, and Git's ids of their texts; `freed`: names that may be all the same (`copies/brought.ts`). */
+  | ({ act: 'inBranch'; base: string; id: string } & Never)
   /** `body` empty: only looked at. `show`: so many names come back. */
-  | { act: 'save'; branch: string; base: string; show: number; body: Buffer }
+  | ({
+      act: 'save'
+      branch: string
+      base: string
+      show: number
+      body: Buffer
+    } & Never)
   | { act: 'unmerged'; main: string; ids: readonly string[] }
+  /** Names of folders. */
+  | { act: 'ignored'; names: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
+/** `copies/bring-home.ts`, in the person's folder. `into` null: only the branch comes in. `body`: the text of a commit that joins both. */
+export type HomeAsk = {
+  act: 'home'
+  branch: string
+  id: string
+  name: string
+  packed: boolean
+  into: string | null
+  head: string | null
+  author: CodeAuthor | undefined
+  body: Buffer
+}
 interface Tracked {
   id: string
   tracking: string
@@ -102,7 +128,7 @@ const NoSchema = z.enum([
   ] as const),
   ...(['author', 'no_branch', 'branch_exists', 'in_the_way', 'elsewhere', 'none'] as const),
   ...(['shallow', 'both_changed', 'pull_in_the_way'] as const),
-  ...(['unsaved', 'own_commits'] as const),
+  ...(['unsaved', 'own_commits', 'not_clean', 'merge_conflict', 'merge_in_the_way'] as const),
   ...(['too_large', 'late', 'failed'] as const),
 ])
 export type GitNo = z.infer<typeof NoSchema> | 'no_box'
@@ -147,6 +173,16 @@ const DoneSchema = z.object({
   executable: z.array(z.string()).optional(),
   tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
   moved: z.boolean().optional(),
+  kept: z.array(z.string()).optional(),
+  trouble: z
+    .object({
+      kind: z.enum(['unfinished', 'moved', 'committed', 'copied', 'inside']),
+      names: z.array(bytes),
+    })
+    .optional(),
+  left: z.array(bytes).optional(),
+  held: z.array(z.object({ path: bytes, free: z.boolean() })).optional(),
+  named: z.array(z.object({ path: bytes, free: z.boolean() })).optional(),
   tree: z.string().refine(isId).optional(),
   counts: z
     .array(
@@ -208,7 +244,9 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
-    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save'].includes(ask.act)
+    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'inBranch', 'home'].includes(
+      ask.act,
+    )
     const mark = randomBytes(16).toString('hex')
     const head = {
       ...{ ...ask, mark, git: gitCommands(author), length: body.length },

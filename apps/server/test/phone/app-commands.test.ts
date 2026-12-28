@@ -4,6 +4,9 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { COMMANDS, parseMessage } from '../../src/domain/parse.ts'
 import { PHONE_COMMANDS, refusedCommand } from '../../src/phone/api/commands.ts'
+import { makeGoal } from '../../src/domain/goals/acts.ts'
+import { defaultJobId } from '../../src/domain/job-sessions.ts'
+import { insertRow } from '../db-helpers.ts'
 import { addAgent, rowsOf } from '../score/join-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 
@@ -90,5 +93,26 @@ test('sent from a phone it does nothing at all, and says where to do it', async 
   expect(rowsOf(score, "SELECT 1 FROM messages WHERE parts LIKE '%Look around%' OR parts LIKE '%/anything%'")).toEqual([]) // prettier-ignore
   expect(rowsOf(score, "SELECT 1 FROM score_tasks WHERE title LIKE '%Tidy up%'")).toEqual([])
   expect(JSON.stringify(await score.api('GET', '/api/routines'))).not.toContain('Look around')
+  phone.leave()
+})
+
+test('words from a phone reach the goal at work and start no turn; what others wrote doesn’t (decision 241)', async () => {
+  const { score } = await withDoor()
+  const phone = await linkPhone(score)
+  await addAgent(score)
+  const { items } = AppChatsSchema.parse(await phone.good('GET', '/chats'))
+  const chat = items[0]!
+  const { sqlite } = score.server.db
+  const at = new Date().toISOString()
+  insertRow(sqlite, 'messages', { id: 'goal-message', room_id: chat.id, author_kind: 'you', to: '[]', parts: '[]', refs: '[]', streaming: 0, created_at: at, updated_at: at }) // prettier-ignore
+  makeGoal(sqlite, { id: 'goal', roomId: chat.id, jobId: defaultJobId(sqlite, chat.id)!, messageId: 'goal-message', agentId: 'helper', text: 'Tidy' }, at) // prettier-ignore
+  sqlite.prepare("UPDATE goals SET state = 'paused', started_at = ?, paused_at = ?, pause_reason = 'you'").run(at, at) // prettier-ignore
+  const send = (more: object) => phone.ask('POST', `/chats/${chat.id}/messages`, { key: randomUUID(), text: 'Shorter, please', ...more }) // prettier-ignore
+  expect((await send({ shared: { text: 'Words of others' } })).json.error.message).toMatch(/only what you write yourself/) // prettier-ignore
+  const runs = rowsOf(score, 'SELECT turn_id FROM message_runs')
+  const sent = await send({})
+  expect(sent.status, JSON.stringify(sent.json)).toBeLessThan(300)
+  expect(rowsOf(score, 'SELECT text FROM goal_words')).toEqual([{ text: 'Shorter, please' }])
+  expect(rowsOf(score, 'SELECT turn_id FROM message_runs')).toEqual(runs)
   phone.leave()
 })

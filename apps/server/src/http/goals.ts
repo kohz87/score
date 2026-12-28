@@ -16,7 +16,7 @@ import { endGoal, goOn, saveOrders, startGoal, stopGoal } from '../domain/goals/
 import { readDraft, withDraft } from '../domain/goals/draft.ts'
 import { goalAgents, onTheList } from '../domain/goals/orders.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
-import { goalRow, newestOrders, openGoal } from '../domain/goals/store.ts'
+import { goalRow, lastStarted, newestOrders, openGoal } from '../domain/goals/store.ts'
 import { goalView, startedGoals } from '../domain/goals/view.ts'
 import { defaultJobId } from '../domain/job-sessions.ts'
 import { HttpError } from '../errors.ts'
@@ -55,9 +55,12 @@ export function registerGoalRoutes(
     const { asOfSeq, data } = snapshot(db, (sqlite) => {
       const job = jobId ?? defaultJobId(sqlite, roomId)
       const open = job === null ? null : openGoal(sqlite, job)
-      return open?.room_id === roomId ? goalView(sqlite, open.id, services) : null
+      return {
+        goal: open?.room_id === roomId ? goalView(sqlite, open.id, services) : null,
+        last: job === null ? null : lastStarted(sqlite, { roomId, jobId: job }),
+      }
     })
-    return OpenGoalResponseSchema.parse({ asOfSeq, goal: data })
+    return OpenGoalResponseSchema.parse({ asOfSeq, ...data })
   })
   app.get('/api/goals/started', () => {
     const { asOfSeq, data } = snapshot(db, startedGoals)

@@ -57,6 +57,8 @@ export const LongWorkSchema = z.object({
   commandsLeft: Count,
   agents: z.array(LongWorkAgentSchema).max(LONG_WORK_MOST.agents),
   agentsLeft: Count,
+  /** Those of the left out that failed. Not there: none did. */
+  failedLeft: z.array(Id).optional(),
   updatedAt: z.iso.datetime(),
 })
 export type LongWork = z.infer<typeof LongWorkSchema>

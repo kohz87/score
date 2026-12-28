@@ -16,6 +16,8 @@ export const short = (text: string, max = NOTE_MAX): string =>
 const SaidSchema = z.object({
   nothing_left: z.boolean().default(false),
   words: z.string().default(''),
+  ask: z.string().default(''),
+  word: z.string().default(''),
   seen: z
     .array(z.object({ line: z.string(), met: z.boolean(), note: z.string().default('') }))
     .max(50)
@@ -24,26 +26,32 @@ const SaidSchema = z.object({
 export interface Said {
   nothingLeft: boolean
   words: string
+  /** A question that the person has to answer first; empty: none. */
+  ask: string
   seen: { line: string; met: boolean; note: string }[]
 }
-const NOTHING: Said = { nothingLeft: false, words: '', seen: [] }
-const BLOCK = /```score-goal[ \t]*\r?\n([\s\S]*?)\r?\n```/g
+const NOTHING: Said = { nothingLeft: false, words: '', ask: '', seen: [] }
+const LAST = /(?:^|\n)```score-goal[ \t]*\r?\n((?:(?!```)[\s\S])*?)\r?\n```$/
+const ACTION_LAST = /(?:^|\n)```score-action[ \t]*\r?\n(?:(?!\n```)[\s\S])*\n```$/
 
-/** Exactly one whole block counts; anything else says nothing, so that no doubt ever ends a goal. */
-export function readSaid(reply: string): Said {
-  const found = [...reply.matchAll(BLOCK)]
-  if (found.length !== 1 || reply.split('```score-goal').length !== 2) return NOTHING
+/**
+ * Only a whole block at the very end counts, with the word that this round has; a block for handing on may follow it. Whatever
+ * else looks like one, such as a text quoted from a file, says nothing, so that no doubt ever ends a goal.
+ */
+export function readSaid(reply: string, word: string): Said {
+  const found = LAST.exec(reply.trimEnd().replace(ACTION_LAST, '').trimEnd())
+  if (!found || word === '') return NOTHING
   let value: unknown
   try {
-    value = JSON.parse(found[0]![1]!)
+    value = JSON.parse(found[1]!)
   } catch {
     return NOTHING
   }
   const said = SaidSchema.safeParse(value)
-  if (!said.success) return NOTHING
-  const { nothing_left: nothingLeft, words, seen } = said.data
+  if (!said.success || said.data.word !== word) return NOTHING
+  const { nothing_left: nothingLeft, words, ask, seen } = said.data
   return {
-    ...{ nothingLeft, words: short(words, SAID_MAX) },
+    ...{ nothingLeft, words: short(words, SAID_MAX), ask: short(ask, SAID_MAX) },
     seen: seen.map((one) => ({ ...one, note: short(one.note) })),
   }
 }
@@ -67,7 +75,7 @@ export function resultOf(reply: string, action: ExchangeAction | undefined): str
 
 const RULES = (copy: boolean) =>
   copy
-    ? 'You work in the goal’s own copy of the project, on its own branch. Score commits everything after each round. Don’t push, don’t change the branch, and start nothing that goes on after your turn.'
+    ? 'You work in the goal’s own copy of the project, on its own branch. Score commits everything after each round. Don’t push, don’t change the branch, and start nothing that goes on after your turn. Score never installs packages: when they are missing, or you change the lock file, run the project’s install command yourself. The person is asked about it like about any other command.'
     : 'You work in your own folder. Start nothing that goes on after your turn.'
 const SAY_LINES = (lines: readonly GoalLineView[]) => {
   const seen = lines.filter(({ kind }) => kind === 'see')
@@ -83,13 +91,26 @@ const SAY_LINES = (lines: readonly GoalLineView[]) => {
     ),
   ]
 }
-const HOW_TO_SAY = (example: string, starter: boolean) =>
+const HOW_TO_SAY = (example: string, starter: boolean, word: string) =>
   [
-    `At the end of your last message put one block like this${starter ? '. "nothing_left": true only when nothing of the goal is left to do' : ''}. In "seen" stand only lines you have looked at yourself, by their id; leave it out otherwise:`,
-    `\`\`\`score-goal\n{${starter ? '"nothing_left": false, ' : ''}"words": "In one sentence: what was done", "seen": [{"line": "${example}", "met": true, "note": "what you saw"}]}\n\`\`\``,
+    `End your last message with one block like this, with nothing after it${starter ? '. "nothing_left": true only when nothing of the goal is left to do' : ''}. In "seen" stand only lines you have looked at yourself, by their id; leave it out otherwise. A question that the person has to answer before you can go on goes in as "ask": "…"; the goal waits for them then. "word" stays as it is:`,
+    `\`\`\`score-goal\n{"word": "${word}", ${starter ? '"nothing_left": false, ' : ''}"words": "In one sentence: what was done", "seen": [{"line": "${example}", "met": true, "note": "what you saw"}]}\n\`\`\``,
   ].join('\n')
 const personWrote = (words: readonly string[]) =>
   words.length ? ['', 'The person wrote meanwhile:', ...words.map((text) => `> ${text.replaceAll('\n', '\n> ')}`)] : [] // prettier-ignore
+
+/** What the card says under "Ask me first about". */
+const ASK_FIRST = ({ look, packages }: GoalOrders['askFirst']): string[] => {
+  const what = [
+    look ? 'change how something looks' : '',
+    packages ? 'add or change a package that the project uses' : '',
+  ].filter(Boolean)
+  return what.length
+    ? [
+        `The person wants to be asked before you ${what.join(', or ')}. Don’t do it before they said yes: end your turn with the question as "ask" in the block below. That holds for your sub-agents too.`,
+      ]
+    : []
+}
 
 export interface RoundAsk {
   round: number
@@ -99,13 +120,19 @@ export interface RoundAsk {
   /** The person's words that nobody has read yet. */
   words: readonly string[]
   copy: boolean
+  /** What an agent has to say in its block. */
+  word: string
+  /** Worktrees whose work isn't on the goal's branch. */
+  leftBehind?: readonly string[]
+  /** How ready the copy is: its packages, and what prepares it. */
+  ready?: readonly string[]
   /** The time is over; this one is for a change that came before. */
   last?: boolean
 }
 
 /** For the agent who starts, at the beginning of a round. */
 export function roundInput(ask: RoundAsk): string {
-  const { round, orders, lines, others, words, copy } = ask
+  const { round, orders, lines, others, words, copy, word, leftBehind = [], ready = [] } = ask
   const { end } = orders
   const until =
     end.kind === 'rounds' ? ` of at most ${end.rounds}` : ask.last ? ', the last one: the time is over' : end.kind === 'time' ? `; it ends at ${end.at}` : '; it ends when the person stops it' // prettier-ignore
@@ -123,14 +150,21 @@ export function roundInput(ask: RoundAsk): string {
     ...(found.length ? ['', 'As it stands now:', ...found] : []),
     '',
     RULES(copy),
+    ...ready,
     others.length
       ? `You may use sub-agents of your own. You may also give parts to ${others.map(({ agentId, name }) => `${name} (“${agentId}”)`).join(', ')} and nobody else, with a score-action block; what they find comes back to you. They work one after the other, never at the same time as you.`
       : 'You may use sub-agents of your own.',
+    ...ASK_FIRST(orders.askFirst),
+    ...(leftBehind.length
+      ? [
+          `A sub-agent’s work is still in ${leftBehind.join(', ')} and not on the goal’s branch. Score never commits those folders. Take over what is good, then remove them.`,
+        ]
+      : []),
     'Do as much of the goal as makes sense in one go. The next round begins with you again.',
     ...(orders.stopEarly ? [] : ['The person wants it to go on until the end above, also when it looks done: look for what could be better.']), // prettier-ignore
     ...personWrote(words),
     '',
-    HOW_TO_SAY(lines.find(({ kind }) => kind === 'see')?.id ?? 'id', true),
+    HOW_TO_SAY(lines.find(({ kind }) => kind === 'see')?.id ?? 'id', true, word),
   ].join('\n')
 }
 
@@ -140,7 +174,17 @@ export function partInput(
     from: string
     action: Extract<ExchangeAction, { action: 'ask' | 'review' | 'handoff' }>
   },
-  { lines, words, copy, goal }: Pick<RoundAsk, 'lines' | 'words' | 'copy'> & { goal: string },
+  {
+    lines,
+    words,
+    copy,
+    goal,
+    word,
+    askFirst,
+  }: Pick<RoundAsk, 'lines' | 'words' | 'copy' | 'word'> & {
+    goal: string
+    askFirst: GoalOrders['askFirst']
+  },
 ): string {
   const { from, action } = given
   const what =
@@ -163,9 +207,10 @@ export function partInput(
     ...SAY_LINES(lines),
     '',
     RULES(copy),
+    ...ASK_FIRST(askFirst),
     ...personWrote(words),
     '',
-    HOW_TO_SAY(lines.find(({ kind }) => kind === 'see')?.id ?? 'id', false),
+    HOW_TO_SAY(lines.find(({ kind }) => kind === 'see')?.id ?? 'id', false, word),
   ].join('\n')
 }
 
@@ -194,12 +239,38 @@ export const REFUSED = {
 export const refusedInput = (reasons: readonly string[]): string =>
   `Score didn’t pass that on: ${reasons.join('; ')}. Do it yourself, or end your part.`
 
-export const goOnInput = (words: readonly string[], why?: string): string =>
+const TASK = '\n\nWhat you were asked:\n\n'
+/** `task`: what the turn that broke off was asked. Its program may never have read it, so it stands there again. */
+export const goOnInput = (words: readonly string[], why?: string, task?: string): string =>
   [
     why ?? 'You were stopped in the middle. Look at what is there, then go on with your part.',
     ...personWrote(words),
     '',
     'End with the score-goal block as before.',
+  ].join('\n') + (task === undefined ? '' : TASK + task.split(TASK).at(-1)!)
+/** The copy can't be committed as it is. */
+export const troubleInput = (words: readonly string[], trouble: string): string =>
+  goOnInput(
+    words,
+    `Score can’t commit the work of this goal: ${trouble} Put that right first, without losing work, then go on with your part.`,
+  )
+/** After a question to the person. */
+export const askedInput = (question: string): string =>
+  goOnInput(
+    [],
+    `You asked the person: “${question}” Their answer stands below. If there is none, do it without what you asked for.`,
+  )
+/** For an agent whose program doesn't look for them itself. */
+export const readFirst = (files: readonly string[]): string =>
+  `The person’s instructions for this project also lie above the goal’s copy. Your program doesn’t show them to you. Read ${files.length === 1 ? 'this file' : 'these files, in this order,'} before you do anything else, and hold to ${files.length === 1 ? 'it' : 'them'}, your sub-agents too:\n${files.map((file) => `- ${file}`).join('\n')}`
+/** As its turn begins: with what the person wrote since the step was made, and the word of the round, which the agent may have lost. */
+export const withWords = (input: string, words: readonly string[], word: string): string =>
+  [
+    input,
+    ...personWrote(words),
+    ...(word === '' || input.includes(`"word": "${word}"`)
+      ? []
+      : ['', `The score-goal block has the word “${word}” as "word".`]),
   ].join('\n')
 export const toldInput = (words: readonly string[]): string =>
   [

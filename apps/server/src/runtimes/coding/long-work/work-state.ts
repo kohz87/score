@@ -4,18 +4,30 @@ import {
   type LongWorkAgent,
   type LongWorkCommand,
   type LongWorkEnd,
+  type LongWorkOutput,
   type LongWorkStep,
 } from '@score/contract'
 import { z } from 'zod'
 import { redactBounded } from '../../../redact.ts'
+import { plainOutput } from '../../score/sandbox/clean-pieces.ts'
 import { preview } from '../claude-helpers.ts'
+import { lastOf, plainWords } from './last-of.ts'
 import { HostRecord } from './records.ts'
 
 // What a long turn does now (LW-2), read from Claude Code's own records. It only looks: a record it can't read changes nothing
 // here, and whether one is loss is for the parser to say.
 
 const TEXT_BYTES = 480
-const line = (text: string) => redactBounded(text.replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+/** Cleaned like output, and before the cut: a colour could hide a key, and a sign that turns the direction what a command does. */
+const line = (text: string) =>
+  redactBounded(plainOutput(text).replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+/** The same for what goes through JSON, where a colour code would be written out. */
+const plainInput = (input: unknown): unknown =>
+  JSON.parse(
+    JSON.stringify(input ?? null, (_key, value: unknown) =>
+      typeof value === 'string' ? plainOutput(value) : value,
+    ),
+  )
 
 const Id = z.string().min(1).max(200)
 const Count = z.number().finite().nonnegative().transform(Math.round)
@@ -88,11 +100,29 @@ const STEP = new Map<string, LongWorkStep['state']>([
 function newest<T>(all: T[], most: number): [T[], number] {
   return [all.slice(-most), Math.max(0, all.length - most)]
 }
+/** Lines of what an own agent did. */
+const DID_KEPT = 200
+interface Early {
+  end: LongWorkEnd
+  at: string
+  exitCode: number | null
+}
 /** Remembered beyond what is shown, so that a late record still finds its line. */
 const KEPT = 500
 function put<T>(map: Map<string, T>, id: string, value: T): void {
   map.set(id, value)
   if (map.size > KEPT) map.delete(map.keys().next().value as string)
+}
+/** What matters least first: what is over, then what failed, and what runs last. */
+const WORTH = { done: 0, stopped: 0, failed: 1, running: 2 } as const
+/** The same for what has an end: what runs or failed isn't what is forgotten. Says which one was. */
+function keep<T extends { state: LongWorkEnd }>(map: Map<string, T>, id: string, value: T) {
+  map.set(id, value)
+  if (map.size <= KEPT) return null
+  const all = [...map].filter(([one]) => one !== id)
+  const gone = [0, 1, 2].flatMap((worth) => all.filter(([, one]) => WORTH[one.state] === worth))[0]!
+  map.delete(gone[0])
+  return gone[0]
 }
 
 export class WorkState {
@@ -102,6 +132,10 @@ export class WorkState {
   /** The whole words of a command, by its call: a task only has a description. */
   private readonly words = new Map<string, string>()
   private readonly files = new Map<string, string>()
+  /** What each own agent did, a line for each step, and its answer. */
+  private readonly did = new Map<string, string[]>()
+  /** Ends that were told before their beginning. */
+  private readonly early = new Map<string, Early>()
   private listed: string[] = []
   private session: 'running' | 'requires_action' | 'idle' = 'running'
   private now: string | null = null
@@ -109,9 +143,19 @@ export class WorkState {
 
   constructor(
     private readonly runId: string,
-    /** A command is over: what it wrote can be kept now. */
-    private readonly onOutput: (commandId: string, file: string) => void = () => undefined,
+    /** One is over: what it wrote can be kept now. Without a file it is an own agent. */
+    private readonly onOver: (id: string, file: string | null) => void = () => undefined,
   ) {}
+
+  /** The end of what an own agent did; null: there is no such agent. */
+  agentOutput(id: string): LongWorkOutput | null {
+    const lines = this.did.get(id)
+    return lines ? lastOf(lines.join('\n'), lines.length >= DID_KEPT) : null
+  }
+  /** The program names it as open in the background: only such a one it can end alone. */
+  canStop(id: string): boolean {
+    return !this.over && this.listed.includes(id)
+  }
 
   /** Where the program says a command of this turn writes to. */
   fileOf(commandId: string): string | null {
@@ -149,12 +193,17 @@ export class WorkState {
     const [steps, stepsLeft] = newest([...this.steps.values()], LONG_WORK_MOST.steps)
     const [commands, commandsLeft] = newest(shown(this.commands), LONG_WORK_MOST.commands)
     const [agents, agentsLeft] = newest(shown(this.agents), LONG_WORK_MOST.agents)
+    const sent = new Set([...commands, ...agents].map((one) => one.id))
+    const failedLeft = [...this.commands.values(), ...this.agents.values()]
+      .filter((one) => one.state === 'failed' && !sent.has(one.id))
+      .map((one) => one.id)
     const state = this.over
       ? 'ended'
       : ({ running: 'working', requires_action: 'asking', idle: 'waiting' } as const)[this.session]
     return {
       ...{ runId: this.runId, state, now: state === 'working' ? this.now : null },
       ...{ steps, stepsLeft, commands, commandsLeft, agents, agentsLeft, updatedAt: at },
+      ...(failedLeft.length > 0 ? { failedLeft } : {}),
     }
   }
 
@@ -167,7 +216,7 @@ export class WorkState {
       if (background) put(this.words, use.id, background.command)
       // What its own agents do stands with them.
       if (parent) continue
-      const about = preview(use.name, use.input)
+      const about = preview(use.name, plainInput(use.input))
       this.now = line(about === '' ? use.name : `${use.name}: ${about}`)
       changed = true
     }
@@ -209,9 +258,28 @@ export class WorkState {
   }
 
   private command(id: string, text: string, startedAt: string): void {
-    put(this.commands, id, {
+    const gone = keep(this.commands, id, {
       ...{ id, text: line(text), state: 'running', exitCode: null, startedAt, endedAt: null },
     })
+    if (gone) this.files.delete(gone)
+    this.endedEarly(id)
+  }
+  /** An own agent that was given more to do begins once more by the same id. A list alone may be late: an end stays an end. */
+  private startedAgain(id: string, at: string): void {
+    const agent = this.agents.get(id)
+    if (!agent || agent.state === 'running') return
+    this.agents.delete(id)
+    this.agents.set(id, { ...agent, state: 'running', startedAt: at, endedAt: null })
+  }
+  private endedEarly(id: string): void {
+    const early = this.early.get(id)
+    if (early) this.finish(id, early.end, early.at, early.exitCode, true)
+  }
+  private note(id: string, text: string): void {
+    const lines = this.did.get(id)
+    if (!lines || text === '') return
+    lines.push(text)
+    if (lines.length > DID_KEPT) lines.shift()
   }
 
   private task(value: unknown, at: string): boolean {
@@ -225,19 +293,25 @@ export class WorkState {
         const text = (call && this.words.get(call)) ?? description
         if (known) this.commands.set(id, { ...known, text: line(text) })
         else this.command(id, text, at)
-      } else if (!this.agents.has(id))
-        put(this.agents, id, {
+      } else if (!this.agents.has(id)) {
+        this.did.set(id, [])
+        const gone = keep(this.agents, id, {
           ...{ id, name: line(description), kind: null, state: 'running' },
           ...(started.subagent_type ? { kind: line(started.subagent_type) } : {}),
           ...{ doing: null, tokens: null, calls: null, startedAt: at, endedAt: null },
         })
+        if (gone) this.did.delete(gone)
+        this.endedEarly(id)
+      } else this.startedAgain(id, at)
       return true
     }
     const progress = Progress.safeParse(value).data
     const agent = progress && this.agents.get(progress.task_id)
     if (progress && agent) {
       const { total_tokens: tokens, tool_uses: calls } = progress.usage
-      const doing = agent.state === 'running' ? line(progress.description) : agent.doing
+      const step = line(progress.description)
+      const doing = agent.state === 'running' ? step : agent.doing
+      if (calls !== agent.calls || step !== agent.doing) this.note(agent.id, step)
       this.agents.set(agent.id, { ...agent, doing, tokens, calls })
       return true
     }
@@ -246,6 +320,7 @@ export class WorkState {
     const told = Notified.safeParse(value).data
     if (!told) return false
     if (told.output_file) put(this.files, told.task_id, told.output_file)
+    if (told.summary) this.note(told.task_id, plainWords(told.summary))
     const code = /\bexit code (-?\d{1,9})\b/.exec(told.summary ?? '')?.[1]
     return this.finish(
       told.task_id,
@@ -266,27 +341,27 @@ export class WorkState {
   ): boolean {
     if (end === null) return false
     const command = this.commands.get(id)
+    if (!command && !this.agents.has(id)) {
+      if (sure || !this.early.has(id)) put(this.early, id, { end, at, exitCode })
+      return false
+    }
     if (command && (command.state === 'running' || sure)) {
       const endedAt = command.endedAt ?? at
       this.commands.set(id, {
         ...{ ...command, state: end, endedAt, exitCode: exitCode ?? command.exitCode },
       })
       const file = this.files.get(id)
-      if (file) this.onOutput(id, file)
+      if (file) this.onOver(id, file)
       return true
     }
     const agent = this.agents.get(id)
     if (!agent || (agent.state !== 'running' && !sure)) return false
     this.agents.set(id, { ...agent, state: end, doing: null, endedAt: agent.endedAt ?? at })
+    this.onOver(id, null)
     return true
   }
 }
 
-/** What still runs comes last, so that it is never what is left out. */
-function shown<T extends { state: LongWorkEnd }>(map: Map<string, T>): T[] {
-  const all = [...map.values()]
-  return [
-    ...all.filter((one) => one.state !== 'running'),
-    ...all.filter((one) => one.state === 'running'),
-  ]
-}
+/** What runs comes last and what failed before it, so that neither is what is left out for something that is done. */
+const shown = <T extends { state: LongWorkEnd }>(map: Map<string, T>): T[] =>
+  [...map.values()].sort((a, b) => WORTH[a.state] - WORTH[b.state])

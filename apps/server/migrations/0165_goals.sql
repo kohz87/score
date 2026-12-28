@@ -90,9 +90,8 @@ CREATE TABLE goal_parts (
   -- 1: it changed files, so its agent can't tick a line of this goal any more, only say so.
   changed INTEGER NOT NULL DEFAULT 0 CHECK (changed IN (0, 1)),
   result TEXT,
-  -- How often Score started it again after a restart, and how often its work clashed with what was joined before.
+  -- How often Score started it again after a restart.
   restarts INTEGER NOT NULL DEFAULT 0 CHECK (restarts >= 0),
-  clashes INTEGER NOT NULL DEFAULT 0 CHECK (clashes >= 0),
   -- What `goals.news` was when it was given.
   news INTEGER NOT NULL CHECK (news >= 0),
   given_at TEXT NOT NULL,

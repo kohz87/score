@@ -22,6 +22,7 @@ export const codexDriver: CodingDriver = {
   testedVersions: ['0.160.1'],
   supported: true,
   quota: 'Uses your ChatGPT plan quota, shared with other Codex work on that account.',
+  missesAbove: true,
   verifiedPermissions: ['read-only', 'workspace-write', 'full'],
   requiresReadAck: () => true,
   signInStatus: {

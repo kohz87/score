@@ -7,6 +7,7 @@ import { closeChatAfter } from './chat-after.ts'
 import { goalAgents, problemOf, tidied } from './orders.ts'
 import { NO_RUNNER, type GoalServices } from './seam.ts'
 import { changeWaits, closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
+import { noteLimit } from './work/store.ts'
 
 // What a person does with a goal (decision 240). Only routes for a paired browser and the person's own message lead here:
 // no agent, trigger or text from outside does. What the runner does is in `door.ts`.
@@ -116,6 +117,8 @@ export function goOn(sqlite: DatabaseSync, id: string, { services, now }: With) 
   if (goal.state !== 'paused')
     throw refuse(goal.state === 'ended' ? OVER : 'This goal isn’t paused.')
   if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
+  // It tries at once, whatever a plan's limit was thought to do.
+  noteLimit(sqlite, id, null)
   // The person says that it is worth going on, so the brake begins to count anew.
   updateGoal(sqlite, id, { state: 'waiting', ...NOT_PAUSED, news: goal.news + 1 }, now)
   return [goalEvent(goal)]

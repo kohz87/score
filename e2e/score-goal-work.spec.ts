@@ -43,9 +43,14 @@ for (const { colorScheme, width } of looks)
       await expect(met).toBeVisible({ timeout: 120_000 })
       await expect(met).toContainText('3 rounds')
       await expect(met).toContainText('Birch saw it in round 3')
-      const line = (round: number) => page.getByRole('button', { name: new RegExp(`^Round ${round} `) }) // prettier-ignore
-      for (const round of [1, 2, 3]) await expect(line(round)).toHaveCount(1)
-      await line(2).click()
+      // One line for all of them, where the newest one ended.
+      const line = page.getByRole('button', { name: /^Rounds 1 to 3 / })
+      await expect(line).toHaveCount(1)
+      await expect(page.getByRole('button', { name: /^Round \d / })).toHaveCount(0)
+      await line.click()
+      await expect(page.getByText('Wrote file 2')).toBeVisible()
+      await expect(met).toContainText(/Used\d+ tokens/)
+      if (width === 1440) await expect(page.getByRole('region', { name: 'Done when' }).last()).toContainText('The list is short.') // prettier-ignore
       await met.getByRole('button', { name: /files changed/ }).click()
       await expect(met).toContainText('round-3.txt')
       await expect(page.getByRole('region', { name: 'Goal at work' })).toHaveCount(0)
@@ -68,6 +73,34 @@ for (const { colorScheme, width } of looks)
       await shot(page, name('room'))
       await page.getByRole('link', { name: '← Goal' }).click()
       await expect(met).toBeVisible()
+
+      // Fake mode has no copy, so this is as the server would say it: a file left out for its name, and an old copy.
+      await page.route(/\/api\/goals\/[^/]+\/work$/, async (route) => {
+        const json = (await (await route.fetch()).json()) as { work: { rounds: object[] } }
+        const notSaved = [
+          { path: 'notes.md', canSave: true },
+          { path: 'local.json', canSave: false },
+        ]
+        const rounds = json.work.rounds.map((round) => ({ ...round, notSaved }))
+        const copy = { branch: 'goal-1', note: null, mergedInto: 'main', startClean: 'done' }
+        await route.fulfill({ json: { ...json, work: { ...json.work, copy, rounds, notSaved } } })
+      })
+      const lost = 'This copy still has 2 files that aren’t committed. It would be lost for good.'
+      await page.route(/\/old-copy$/, (route) => route.fulfill({ json: { lost } }))
+      await page.reload()
+      await expect(met.getByRole('button', { name: 'It’s another file, save it: notes.md' })).toBeVisible() // prettier-ignore
+      await expect(page.getByText('a file of that name was brought along once')).toHaveCount(2)
+      const old = met.getByRole('button', { name: 'Remove the old copy' })
+      await old.scrollIntoViewIfNeeded()
+      await noSideScroll(page)
+      await shot(page, name('not-saved'))
+      await old.click()
+      const asks = page.getByRole('dialog', { name: 'Remove the old copy?' })
+      await expect(asks).toContainText('2 files that aren’t committed')
+      await shot(page, name('remove'))
+      await asks.getByRole('button', { name: 'Cancel' }).click()
+      await expect(asks).toHaveCount(0)
+      await page.unrouteAll({ behavior: 'wait' })
     })
     await page.close()
   })
@@ -83,6 +116,19 @@ test('Stop stops it, it goes on where it stood, and what is ended stays so', asy
     await strip.getByRole('button', { name: /working/ }).click()
     await shot(page, 'run-work')
     await page.keyboard.press('Escape')
+
+    // Fake mode has no copy, so this is as the server would say it.
+    const work = /\/api\/goals\/[^/]+\/work$/
+    await page.route(work, async (route) => {
+      const json = (await (await route.fetch()).json()) as { work: object }
+      const now = { kind: 'packages', done: 430_000_000, total: 1_290_000_000 }
+      await route.fulfill({ json: { ...json, work: { ...json.work, now } } })
+    })
+    await page.reload()
+    await expect(strip).toContainText('Copying the installed packages: 0.4 of 1.2 GB')
+    await shot(page, 'run-packages')
+    await page.unroute(work)
+
     await strip.getByRole('button', { name: 'Stop' }).click()
     const paused = page.getByRole('region', { name: 'You stopped it' })
     await expect(paused).toBeVisible()

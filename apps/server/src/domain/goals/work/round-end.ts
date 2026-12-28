@@ -8,7 +8,7 @@ import type { GoalServices } from '../seam.ts'
 import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, timeIsOver, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import type { SavedPlace } from './place.ts'
 import { membersAre } from './room.ts'
-import { addStep, goalRoom, lastStepOf, putRoundEnd, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
+import { addStep, goalRoom, lastStepOf, newWord, putRoundEnd, readyNotes, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
 import { readSaid, roundInput, short, withoutBlocks } from './words.ts'
 
 // How rounds begin and end, and when the goal is over (decision 241).
@@ -47,8 +47,10 @@ export function nextRound(
   const known = goalAgents(sqlite)
   const { agents } = onTheList(inForce.orders, known)
   const work = workOfGoal(sqlite, goalId)!
+  const word = newWord(sqlite, goalId)
   const input = roundInput({
-    ...{ round: fresh.round, orders: inForce.orders, copy: work.root !== null },
+    ...{ round: fresh.round, orders: inForce.orders, copy: work.root !== null, word },
+    ...{ leftBehind: work.left_behind, ready: readyNotes(work) },
     lines: lineViews(sqlite, fresh, inForce, known),
     others: agents.filter(({ starts }) => !starts),
     words: takeWords(sqlite, goalId, now),
@@ -116,7 +118,7 @@ export function roundOver(
   const root = partsOfRound(sqlite, goalId, goal.round).find(({ parent_id }) => parent_id === null)
   const last = root ? lastStepOf(sqlite, root.id) : null
   const cut = root?.state === 'stopped'
-  const said = readSaid(last?.reply ?? '')
+  const said = readSaid(last?.reply ?? '', workOfGoal(sqlite, goalId)?.word ?? '')
   const nothingLeft = !cut && said.nothingLeft
   const words =
     said.words ||
@@ -124,7 +126,7 @@ export function roundOver(
       ? 'Stopped in the middle.'
       : short(withoutBlocks(last?.reply ?? '').split('\n')[0] ?? '', 200)) || // prettier-ignore
     'No words about it.'
-  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft }) // prettier-ignore
+  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft, notSaved: saved.notSaved ?? [] }) // prettier-ignore
   const events = endRound(sqlite, goalId, now)
   const add = (more: DomainEventDraft[]) => [...events, ...more]
 
@@ -133,9 +135,13 @@ export function roundOver(
   const own = ownWork(sqlite, goalId, listed)
   // Its own word is enough only when nobody is left who could look.
   const alone = listed.every((id) => own.has(id))
-  const met = lines.length
-    ? lines.every(({ state }) => state === 'met' || (state === 'says' && alone))
-    : nothingLeft
+  const { trouble = null } = saved
+  // What can't be committed isn't done.
+  const met =
+    trouble === null &&
+    (lines.length
+      ? lines.every(({ state }) => state === 'met' || (state === 'says' && alone))
+      : nothingLeft)
   // A change of the card or words of the person that nobody has worked by yet: what was met isn't what they want now.
   const unread = wordsLeft(sqlite, goalId).length > 0
   const { end, stopEarly } = newest.orders
@@ -146,7 +152,10 @@ export function roundOver(
   const open = over ? changeWaits(sqlite, goal) : newest.n !== inForce.n
   if (met && !open && !unread && (stopEarly || over))
     return add(finishGoal(sqlite, goalId, { met: true, note: words }, now))
-  if (over) return add(finishGoal(sqlite, goalId, { met: false, note: overNote(sqlite, goal, now) }, now)) // prettier-ignore
+  if (over) {
+    const note = [overNote(sqlite, goal, now), trouble].filter(Boolean).join(' ')
+    return add(finishGoal(sqlite, goalId, { met: false, note }, now))
+  }
   const command = failsAgain(sqlite, goal, workOfGoal(sqlite, goalId)?.brake_after ?? 0)
   if (command !== null) {
     sqlite

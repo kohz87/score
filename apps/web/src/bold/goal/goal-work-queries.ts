@@ -6,9 +6,14 @@ import {
   type GoalWork,
   type LongWork,
 } from '@score/contract'
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { apiFetch } from '../../data/api.ts'
-import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import {
+  useOnReconnect,
+  useStream,
+  useStreamQuery,
+  useStreamQueryRefetch,
+} from '../../data/query-client.ts'
 import { defineStreamQuery } from '../../data/resync.ts'
 
 // What works on a goal, and where it would (decision 241; contract section 34).
@@ -27,6 +32,7 @@ const workQuery = (id: string | null) =>
     reduce: (work) => work,
   })
 
+const COPY_LOOK_MS = 2000
 /** Read again whenever the goal changes. Null: nothing is asked. */
 export function useGoalWork(id: string | null): GoalWork | null {
   const definition = useMemo(() => workQuery(id), [id])
@@ -39,7 +45,15 @@ export function useGoalWork(id: string | null): GoalWork | null {
       }),
     [again, id, stream],
   )
-  return useStreamQuery(definition).data ?? null
+  const work = useStreamQuery(definition).data ?? null
+  const isCopying = work?.now?.kind === 'packages'
+  // How far a copy is doesn't change the goal, so nothing tells of it.
+  useEffect(() => {
+    if (!isCopying) return
+    const timer = setInterval(() => void again(), COPY_LOOK_MS)
+    return () => clearInterval(timer)
+  }, [again, isCopying])
+  return work
 }
 
 /** One round that is over. It never changes, so many of them in a chat read the goal once. */
@@ -52,7 +66,7 @@ export function useGoalRound(id: string, round: number) {
   useEffect(() => {
     if (behind) void again()
   }, [again, behind])
-  return { round: found, failed: status === 'error' }
+  return { rounds: data?.rounds ?? [], round: found, failed: status === 'error' }
 }
 
 /** Where it would work: asked once, when the card is opened, because Git has to look. */
@@ -112,5 +126,6 @@ export function useRunWork(runId: string | null): LongWork | null {
       }),
     [again, runId, stream],
   )
+  useOnReconnect(useCallback(() => void (runId !== null && again()), [again, runId]))
   return useStreamQuery(definition).data ?? null
 }

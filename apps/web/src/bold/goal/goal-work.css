@@ -38,6 +38,7 @@
   white-space: nowrap;
 }
 
+[data-ui='bold'] .bold-panel-card .goal-found,
 [data-ui='bold'] .goal-files,
 [data-ui='bold'] .goal-before {
   margin: 0;
@@ -81,8 +82,79 @@
   color: var(--ink);
 }
 
+[data-ui='bold'] .goal-home {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding: var(--s3) 0;
+}
+
+[data-ui='bold'] .goal-home + .goal-home {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-home > div:first-child {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+[data-ui='bold'] .goal-home p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-home-acts {
+  display: flex;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .goal-named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin: var(--s2) 0;
+}
+
+[data-ui='bold'] .goal-named p {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-named .goal-error {
+  flex-basis: 100%;
+}
+
 @media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .goal-old-copy .link {
+    min-height: 44px;
+  }
+
   [data-ui='bold'] :is(.goal-round-head, .goal-room-line a) {
     min-height: 44px;
   }
+}
+
+/* Its words stand in the line of the newest round. */
+[data-ui='bold'] .bold-message:has(.goal-earlier) {
+  display: none;
+}
+
+[data-ui='bold'] .goal-round-one + .goal-round-one {
+  margin-top: var(--s4);
+}
+
+[data-ui='bold'] :is(.goal-round-one, .goal-use) h3 {
+  margin: 0 0 var(--s1);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-use p {
+  margin: 0;
+  overflow-wrap: anywhere;
 }

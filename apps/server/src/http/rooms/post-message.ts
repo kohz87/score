@@ -40,6 +40,8 @@ export interface WrittenElsewhere {
   /** Whoever sends it can send it again after a lost answer: its message has the same id then (decision 232). */
   id?: string | undefined
   via?: 'telegram' | undefined
+  /** Written in the app on a linked phone of the person. */
+  phone?: true | undefined
   /** Whether the person typed these words (decision 231). Null: they pressed a button on what an agent wrote. */
   typed: Typed | null
   /** In Telegram it answers a message that Score no longer knows, so it came to the usual chat. */

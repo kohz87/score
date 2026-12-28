@@ -52,6 +52,8 @@ test('only the store and the acts write goals', () => {
 })
 test('a person’s acts are reached from their routes and from their own message', () => {
   expect(having(/goals\/acts\.ts/)).toEqual([
+    // "Start clean" ends a paused goal (decision 247).
+    `${ROOT}/http/goal-work.ts`,
     `${ROOT}/http/goals.ts`,
     `${ROOT}/http/rooms/post-goal.ts`,
   ])

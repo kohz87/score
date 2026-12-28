@@ -1,125 +1,43 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
-import type { ScoreDb } from '../../db/index.ts'
 import { copyKey, heldCopies } from '../../domain/copy-holds.ts'
 import { HttpError } from '../../errors.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
-import type { CheckSpawner } from '../../runtimes/check/spawn-check.ts'
-import type { Disk } from '../../runtimes/score/sandbox/disk-guard.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
-import { checkRoot, type RootPolicy } from '../../workspace/policy.ts'
-import { gitHooks, gitOf, isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
+import { checkRoot } from '../../workspace/policy.ts'
+import { gitHooks, gitOf, isClosed, type OpenFolder } from '../folders.ts'
 import { inTurn, type GitFolder } from '../git/git-run.ts'
 import { refusalOf } from '../git/refusals.ts'
-import { isBranch } from '../git/refs.ts'
 import { dropTransferFolder } from '../git/transfer-file.ts'
-import { assertIdle, folderOfChat, lifeOf, type ChatFolder } from './copy-chat.ts'
-import type { CopyGit, ProjectNow } from './copy-git.ts'
+import { branchFor, ownNames } from './copy-branch.ts'
+import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
+import type { ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
 import { assertRoom } from './copy-room.ts'
 import {
   branchIn,
   copiesPlace,
   COPIES,
+  copyRoot,
   isHalfSwitched,
   isThere,
   makeCopyFolder,
   placeIsThere,
   removeCopy,
 } from './copy-place.ts'
-import { createCopyStore, type Chat, type CopyRow, type InstallEnd } from './copy-store.ts'
-import { lostWords, notesOf, uncommittedNote } from './copy-words.ts'
-import { leftOut, missingFrom, missingIn, type LeftOut } from './left-out.ts'
+import { createCopyStore, type Chat, type CopyRow } from './copy-store.ts'
+import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, uncommittedNote } from './copy-words.ts' // prettier-ignore
+import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
+import { leftOut, missingFrom, missingIn } from './left-out.ts'
+import { bringPackages } from './packages.ts'
 
-// A full copy of a project for the long work of one chat and agent (decision 239). It is made from the main branch as it was
-// committed; what lies in the project beside that is neither taken nor touched. The next job of the same chat goes on in the same
-// folder, on a new branch, so the agent's session is kept.
+// A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
+// what else lies in the project is neither taken nor touched. The chat's next job goes on in the same folder, on a new branch.
 
-export interface ProjectLook extends Pick<ProjectNow, 'main' | 'head' | 'uncommitted'> {
-  /** The project's real path. */
-  source: string
-  /** For the person: what doesn't come along, and what does although they may not expect it. */
-  notes: string[]
-  leftOut: LeftOut[]
-  /** There may be more than these. */
-  leftOutMore: boolean
-  /** What the person set, or null. */
-  install: string | null
-  /** The copy this chat has already. */
-  copyId: string | null
-  /** How many jobs its copy has had; 0 without one. */
-  jobs: number
-}
-/** Of the look that the person decided on. A second press finds one job more. */
-export type Seen = Pick<ProjectLook, 'main' | 'head' | 'jobs'>
-export interface WorkCopy extends Chat {
-  id: string
-  /** False: the chat was deleted, and its copy stays until somebody removes it. */
-  chatIsThere: boolean
-  source: string
-  root: string
-  state: CopyRow['state']
-  main: string
-  branch: string | null
-  base: string | null
-  jobs: number
-  /** Bytes on the disk. */
-  size: number
-  madeAt: string
-  lastUsed: string
-  install: {
-    state: NonNullable<CopyRow['install_state']>
-    code: number | null
-    output: string
-  } | null
-  leftOut: LeftOut[]
-  /** There may be more than these. */
-  leftOutMore: boolean
-}
-export interface WorkCopies {
-  look(chat: Chat): Promise<ProjectLook>
-  /** The chat's copy on a new branch from `seen.head`, made when there is none. `branch` left out: Score names it. */
-  startJob(
-    chat: Chat,
-    job: { seen: Seen; branch?: string },
-  ): Promise<{ copy: WorkCopy; note: string | null }>
-  list(): Promise<WorkCopy[]>
-  /** `evenWork`: the person was told what isn't merged and said yes. */
-  remove(id: string, options?: { evenWork?: boolean }): Promise<void>
-  /** For every copy of the project this chat works in. Null: none any more. */
-  setInstall(chat: Chat, command: string | null): Promise<void>
-  install(id: string): Promise<InstallEnd>
-  /** What an earlier server left half done is finished or gone. */
-  ready: Promise<void>
-  close(): Promise<void>
-}
-export interface WorkCopiesDeps {
-  db: ScoreDb
-  /** Score's own folder. */
-  home: string
-  /** The folder of the agents' workspaces, as it is now. */
-  base(): string
-  policy: RootPolicy
-  /** Where Claude Code keeps the person's settings, and what it remembers of each folder. */
-  claude: string
-  folders: Pick<CodeFolders, 'openFolder' | 'openFiles'>
-  git: CopyGit
-  spawn: CheckSpawner
-  disk: Disk
-  clock(): number
-  onError(this: void, error: unknown): void
-  /** Starts the turns that waited for a copy. */
-  kick(this: void): void
-}
+export type * from './copy-types.ts'
 
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 const noCopy = () => new HttpError(404, 'not_found', 'Couldn’t find that copy. It may be gone.')
-const MOVED =
-  'This copy was made from another folder than the one this chat works in now, so the next job wasn’t begun. Remove the copy, then start again.'
-const NOT_THERE =
-  'The folder of this copy isn’t there any more, or it is a link now. Remove the copy from the list, then start again.'
-const AWAY =
-  'Score’s folder for copies isn’t there right now, so nothing was done. Perhaps its disk isn’t connected.'
 
 export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   const { db, home, policy, folders, git, disk, onError, kick } = deps
@@ -127,6 +45,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   const store = createCopyStore(db, deps.clock)
   const installs = createCopyInstall({ store, spawn: deps.spawn })
   const underWay = new Set<Promise<unknown>>()
+  const ending = new AbortController()
   let closing = false
 
   const ready = recover().catch(onError)
@@ -169,13 +88,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   })
 
   const refOf = (chat: Chat) => db.read((sqlite) => folderOfChat(sqlite, chat))
-  async function projectOf({ ref }: Pick<ChatFolder, 'ref'>): Promise<OpenFolder> {
-    const folder = await folders.openFolder(ref)
-    if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
-    const reason = folder.git.reason ?? folder.box.reason
-    if (reason !== null) throw conflict(reason)
-    return folder
-  }
+  const projectOf = ({ ref }: Pick<ChatFolder, 'ref'>) => openProject(folders, ref)
 
   /** The folder goes first and its row last, so it can always be found again. */
   async function discard({ id, root }: CopyRow): Promise<void> {
@@ -231,20 +144,21 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     chosen: string,
     folder: OpenFolder,
     now: ProjectNow,
+    levels: number,
     wanted?: string,
   ) {
     const place = await copiesPlace(deps.base(), policy)
     await assertRoom({ disk, home }, folder.root, place, true)
     const id = randomUUID()
     const job: Job = { main: now.main, head: now.head, branch: branchFor(id, 1, now.main, wanted) }
-    const root = path.join(place, id)
+    const root = copyRoot(place, id, levels)
     store.making({
       ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
       ...{ source: folder.root, chosen, source_ref: folder.ref },
     })
     const row = store.get(id)!
     try {
-      await makeCopyFolder(place, id)
+      await makeCopyFolder(root)
       await git.begin(folderOf(row), now)
       await git.job(folder, folderOf(row), { ...job, known: null })
       store.began(id, job.branch, job.head)
@@ -260,19 +174,30 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     chosen: string,
     folder: OpenFolder,
     now: ProjectNow,
-    wanted?: string,
+    /** `kept` takes the branches of what was open; null: nothing may be open. */
+    { wanted, kept }: { wanted: string | undefined; kept: string[] | null },
   ) {
     const { id, root } = row
     if (row.source !== folder.root || row.main !== now.main) throw conflict(MOVED)
     await assertCopy(row)
-    const branch = branchFor(id, row.jobs + 1, now.main, wanted)
+    const first = branchFor(id, row.jobs + 1, now.main, wanted)
+    const { other, aside } = ownNames(id, row.jobs, first)
+    // An agent may have made one of this name itself.
+    const isTaken = kept !== null && (await git.tip(folderOf(row), first)) !== null
+    const branch = isTaken ? other : first
     if ((await branchIn(root)) === branch) throw refusalOf('branch_exists', '', 'job')
-    if ((await git.uncommitted(folderOf(row))) > 0) throw refusalOf('unsaved', '', 'job')
+    if (kept === null && (await git.uncommitted(folderOf(row))) > 0)
+      throw refusalOf('unsaved', '', 'job')
     await assertRoom({ disk, home }, folder.root, root, false)
     store.going(id, branch, now.head, chosen)
     try {
       const job: Job = { main: now.main, head: now.head, branch }
-      await git.job(folder, folderOf(row), { ...job, known: row.base })
+      const made = await git.job(folder, folderOf(row), {
+        ...job,
+        known: row.base,
+        ...(kept && { aside }),
+      })
+      kept?.push(...made)
       store.began(id, branch, now.head)
     } catch (error) {
       // Where that fails the row says so, and no turn begins in the copy until it is in order.
@@ -280,13 +205,6 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       if (store.get(id)?.branch !== branch) throw error
     }
     return id
-  }
-  function branchFor(id: string, n: number, main: string, wanted?: string): string {
-    const branch = wanted ?? `work-${id.slice(0, 8)}-${n}`
-    if (!isBranch(branch))
-      throw new HttpError(400, 'bad_request', 'Git doesn’t take this name for a branch.')
-    if (branch === main) throw refusalOf('branch_exists', '', 'job')
-    return branch
   }
   async function assertCopy({ root }: CopyRow): Promise<void> {
     const found = await checkRoot(root, policy)
@@ -326,6 +244,18 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     if (words !== null) throw new HttpError(409, 'unmerged_work', words, left)
   }
 
+  /** Why it can't go without a yes; null: nothing would be lost. */
+  async function lossOf(row: CopyRow): Promise<HttpError | null> {
+    try {
+      await settle(row)
+      await assertNothingLost(row)
+      return null
+    } catch (error) {
+      if (error instanceof HttpError && error.message !== AWAY) return error
+      throw error
+    }
+  }
+
   return {
     ready,
     async look(chat) {
@@ -354,12 +284,12 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         leftOutMore: missing.more,
         ...{
           install: store.installOf(folder.root),
-          copyId: made ? row.id : null,
+          copy: made ? { id: row.id, root: row.root } : null,
           jobs: row?.jobs ?? 0,
         },
       }
     },
-    startJob: (chat, { seen, branch }) =>
+    startJob: (chat, { seen, branch, levels = 0, aside = false }) =>
       alone(chat, async () => {
         const { ref, chosen } = refOf(chat)
         const folder = await projectOf({ ref })
@@ -378,11 +308,13 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.ofChat(chat)
         // One whose removal had failed goes now.
         if (row && row.state !== 'ready') await discardOrSay(row)
+        const kept: string[] = []
         const id =
           row?.state === 'ready'
-            ? await goOn(row, chosen, folder, now, branch)
-            : await make(chat, chosen, folder, now, branch)
-        return { copy: await shown(store.get(id)!), note: uncommittedNote(now.uncommitted) }
+            ? await goOn(row, chosen, folder, now, { wanted: branch, kept: aside ? kept : null })
+            : await make(chat, chosen, folder, now, levels, branch)
+        const notes = [uncommittedNote(now.uncommitted), keptNote(kept)]
+        return { copy: await shown(store.get(id)!), note: notes.filter(Boolean).join(' ') || null }
       }),
     async list() {
       await ready
@@ -390,6 +322,17 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       // One after another: each is a walk through a whole folder.
       for (const row of store.all()) copies.push(await shown(row))
       return copies
+    },
+    async lost(id) {
+      await ready
+      const found = store.get(id)
+      if (!found) throw noCopy()
+      return alone(chatOf(found), async () => {
+        const row = store.get(id)
+        if (!row) throw noCopy()
+        if (!(await placeIsThere(row.root))) throw conflict(AWAY)
+        return row.state === 'ready' ? ((await lossOf(row))?.message ?? null) : null
+      })
     },
     async remove(id, { evenWork = false } = {}) {
       await ready
@@ -399,19 +342,41 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.get(id)
         if (!row) throw noCopy()
         if (!(await placeIsThere(row.root))) {
-          if (!evenWork) throw conflict(AWAY)
+          if (evenWork !== true) throw conflict(AWAY)
           return store.gone(id)
         }
         if (row.state === 'ready') {
-          if (!evenWork) {
-            await settle(row)
-            await assertNothingLost(row)
-          }
+          const why = evenWork === true ? null : await lossOf(row)
+          if (why !== null && why.message !== evenWork) throw why
           // A message can have come while this looked: its turn waits, and would then work in the project.
           db.read((sqlite) => assertIdle(sqlite, chatOf(row)))
           store.removing(id)
         }
         await discardOrSay(row)
+      })
+    },
+    async setAside(root) {
+      const row = store.at(root)
+      if (!row) throw noCopy()
+      await alone(chatOf(row), async () => {
+        if (!store.setAside(row.id) && store.at(root)?.set_aside_at == null)
+          throw conflict('A goal still works in this copy. Wait for its end or end it first.')
+      })
+    },
+    async bringPackages(root, { signal, progress }) {
+      const found = store.at(root)
+      if (!found) throw noCopy()
+      return alone(chatOf(found), async () => {
+        const row = store.at(root)
+        if (row?.state !== 'ready') throw noCopy()
+        await assertCopy(row)
+        const folder = await projectOf({ ref: row.source_ref })
+        if (folder.root !== row.source) throw conflict(MOVED)
+        return bringPackages(
+          { source: row.source, copy: root },
+          { disk, ignored: (names) => git.ignored(folder, names) },
+          { signal: AbortSignal.any([signal, ending.signal]), progress },
+        )
       })
     },
     async setInstall(chat, command) {
@@ -433,6 +398,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     },
     async close() {
       closing = true
+      ending.abort()
       installs.close()
       await ready
       while (underWay.size > 0) await Promise.all(underWay)

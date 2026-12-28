@@ -186,7 +186,7 @@ export const ELSEWHERE = set(`
 `)
 /** Other agents: they do whatever they are asked, with rules of their own. */
 export const AGENTS = set(`
-  claude codex gemini agy opencode aider goose amp cursor cursor-agent copilot q qwen hermes ollama llm sgpt crush droid kiro
+  claude codex gemini opencode aider goose amp cursor cursor-agent copilot q qwen hermes ollama llm sgpt crush droid kiro
 `)
 /** They keep, open or hand out secrets. */
 export const KEEPERS = set(`

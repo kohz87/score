@@ -8,7 +8,7 @@ import { foldersOf, LIST_MOST } from './list-store.ts'
 import { isListed, listRefusal, programKnown, type ListEntry } from './list-rule.ts'
 import { scriptRefusal } from './list-scripts.ts'
 
-// What Score itself may run for "Done when" of a goal (decision 245): the person's list for each project. Its rules and its
+// What Score itself may run for a goal: for "Done when" (decision 245), and to prepare its copy (decision 253): the person's one list for each project. Its rules and its
 // comparison are those of "Commands without asking". Who may write it is `http/goal-commands.ts`.
 
 type Row = GoalCommands['commands'][number]
@@ -16,7 +16,7 @@ const rowsIn = (sqlite: DatabaseSync, folder: string): Row[] =>
   (
     sqlite
       .prepare(
-        `SELECT id, command, folder FROM goal_commands WHERE folder = ? AND removed_at IS NULL
+        `SELECT id, command, folder, runs FROM goal_commands WHERE folder = ? AND removed_at IS NULL
        ORDER BY added_at, rowid`,
       )
       .all(folder) as unknown as Omit<Row, 'known'>[]
@@ -33,7 +33,7 @@ export function goalCommandsOf(sqlite: DatabaseSync, agentId: string): GoalComma
 export function addGoalCommand(
   sqlite: DatabaseSync,
   agentId: string,
-  entry: ListEntry,
+  entry: ListEntry & Pick<Row, 'runs'>,
   now: string,
 ): void {
   const refused = listRefusal(entry.command) ?? scriptRefusal(entry.command, entry.folder)
@@ -41,12 +41,14 @@ export function addGoalCommand(
   if (!foldersOf(sqlite, agentId).includes(entry.folder))
     throw new HttpError(422, 'unsupported', 'This agent doesn’t work in that folder.')
   const rows = rowsIn(sqlite, entry.folder)
-  if (rows.some((row) => isListed(row, entry))) return
+  if (rows.some((row) => row.runs === entry.runs && isListed(row, entry))) return
   if (rows.length >= LIST_MOST)
     throw new HttpError(409, 'conflict', `The list holds ${LIST_MOST} commands. Remove one first.`)
   sqlite
-    .prepare('INSERT INTO goal_commands (id, folder, command, added_at) VALUES (?, ?, ?, ?)')
-    .run(randomUUID(), entry.folder, entry.command, now)
+    .prepare(
+      'INSERT INTO goal_commands (id, folder, command, runs, added_at) VALUES (?, ?, ?, ?, ?)',
+    )
+    .run(randomUUID(), entry.folder, entry.command, entry.runs, now)
 }
 
 /** Only from the lists of this agent's folders. */
@@ -65,11 +67,16 @@ export function goalFolder(sqlite: DatabaseSync, agentId: string, jobId: string)
   }
 }
 /** What stands on the project's list now, for `GoalServices`. */
-export function goalCommands(sqlite: DatabaseSync, agentId: string, jobId: string): string[] {
-  const folder = goalFolder(sqlite, agentId, jobId)
-  if (folder === null) return []
-  // The rules of now: they may have become stricter since it was added.
-  return rowsIn(sqlite, folder)
-    .map(({ command }) => command)
-    .filter((command) => (listRefusal(command) ?? scriptRefusal(command, folder)) === null)
-}
+const listFor =
+  (runs: Row['runs']) =>
+  (sqlite: DatabaseSync, agentId: string, jobId: string): string[] => {
+    const folder = goalFolder(sqlite, agentId, jobId)
+    if (folder === null) return []
+    // The rules of now: they may have become stricter since it was added.
+    return rowsIn(sqlite, folder)
+      .filter((row) => row.runs === runs)
+      .map(({ command }) => command)
+      .filter((command) => (listRefusal(command) ?? scriptRefusal(command, folder)) === null)
+  }
+export const goalCommands = listFor('check')
+export const prepareCommands = listFor('start')

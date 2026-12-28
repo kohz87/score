@@ -10,6 +10,7 @@ export function AddCommand({
   title = 'Add a command',
   folders,
   note = HONEST,
+  example = 'npm run check',
   add,
   onClose,
   onBack,
@@ -17,6 +18,7 @@ export function AddCommand({
   title?: string
   folders: readonly string[]
   note?: string
+  example?: string | undefined
   add: (command: LongCommandAdd) => Promise<unknown>
   onClose: () => void
   onBack: () => void
@@ -44,7 +46,7 @@ export function AddCommand({
               autoComplete="off"
               spellCheck={false}
               maxLength={LONG_COMMAND_MAX}
-              placeholder="npm run check"
+              placeholder={example}
               value={command}
               onChange={(event) => setCommand(event.target.value)}
             />

@@ -27,7 +27,7 @@ function moveMain(main, from, to) {
 function job() {
   try {
     const main = HEADS + ask.main
-    const seen = look()
+    const seen = ask.aside === undefined ? look() : setAside(ask.aside)
     nothingUnfinished()
     if (seen.rows.length > 0) end('unsaved')
     if (ask.packed)
@@ -38,7 +38,11 @@ function job() {
     if (present([ask.id]).length === 0) end('changed')
     const old = idOf(main)
     // What Score itself put there last may have been written anew in the project since; it is still in the old branches.
-    if (old !== null && old !== ask.known && !isWithin(old, ask.id)) end('own_commits')
+    if (old !== null && old !== ask.known && !isWithin(old, ask.id)) {
+      if (ask.aside === undefined) end('own_commits')
+      must('track', { fill: { '{ref}': nameOf(HEADS + ask.aside + '-' + ask.main), '{id}': old } })
+      seen.kept.push(ask.aside + '-' + ask.main)
+    }
     if (idOf(HEADS + ask.branch) !== null) end('branch_exists')
     if (seen.head !== null) {
       const added = must('added', { fill: { '{old}': seen.head, '{id}': ask.id } }).out.split('\0').filter(Boolean)
@@ -54,7 +58,8 @@ function job() {
     if (done.code !== 0) failed(done)
     if (isOnMain) moveMain(main, old, ask.id)
     fs.rmSync(NOTE, { force: true })
-    return {}
+    if (ask.aside !== undefined) fs.writeFileSync(OLD_ONES, JSON.stringify(allWorktrees()))
+    return { kept: seen.kept }
   } finally {
     noTransfer()
   }
@@ -103,7 +108,9 @@ function work() {
   const ids = new Set(must('named').out.split('\n').filter(Boolean))
   if (head !== null) ids.add(head)
   const tips = present([...ids])
-  return { files: rows.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
+  const isOne = broughtOnes(null)
+  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, '').name)
+  return { files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
 }
 /** Those of these commits that the main branch of the project doesn't have. */
 function unmerged() {
@@ -158,31 +165,11 @@ function about() {
   const tracked = [...here].filter((name) => ask.from.includes(name.split('/')[0]))
   return { about: { unsure, tracked: tracked.length > TRACKED_MAX ? null : tracked, behind, lfs, once: once.length, names: once.slice(0, 5) } }
 }
-/** Every change in the copy as the id of one tree; with a text it is committed too, on the goal's own branch (decision 241). */
-function save() {
-  if (body.length > 0) nothingUnfinished()
-  const own = ownIndex()
-  try {
-    must('addAll', { env: own.env })
-    const tree = must('tree', { env: own.env }).out.trim()
-    const now = git('branch')
-    if (body.length > 0 && (now.code !== 0 || now.out.trim() !== nameOf(HEADS + ask.branch))) return { moved: true }
-    let id = must('head').out.trim()
-    if (body.length > 0 && must('headTree').out.trim() !== tree) {
-      const made = must('commit', { fill: { '{tree}': tree, '{head}': id }, input: body }).out.trim()
-      must('move', { fill: { '{ref}': nameOf(HEADS + ask.branch), '{id}': made, '{old}': id } })
-      id = made
-      must('addAll')
-    }
-    const lines = must('counted', { fill: { '{old}': ask.base, '{id}': tree } }).out.split('\0').filter(Boolean)
-    const counts = lines.slice(0, ask.show).map((line) => {
-      const [added, removed, ...path] = line.split('\t')
-      return { path: path.join('\t'), added: added === '-' ? null : Number(added), removed: removed === '-' ? null : Number(removed) }
-    })
-    return { tree, id, counts, files: lines.length }
-  } finally {
-    own.remove()
-  }
+/** Which of these folders Git ignores, by the rules alone. */
+function ignoredOnes() {
+  const found = git('ignored', { input: list(ask.names.map((name) => './' + name + '/')) })
+  if (found.code !== 0 && found.code !== 1) failed(found)
+  return { names: found.out.split('\0').filter(Boolean).map((name) => name.slice(2, -1)) }
 }
-const COPIES = { begin, job, putBack, work, unmerged, about, save }
+const COPIES = { ignored: ignoredOnes, begin, job, putBack, work, unmerged, about }
 `

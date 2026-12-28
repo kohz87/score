@@ -52,6 +52,46 @@ const allRefused = async (h: Copies, id: string, why: RegExp) => {
   expect(await refusal(h.copies.install(id))).toMatch(why)
 }
 
+test('a copy that is set aside stays as it is, and the chat’s next job gets another', async () => {
+  const h = copies()
+  const { sqlite } = h.at.at.db
+  const { copy } = await h.start()
+  fs.writeFileSync(path.join(copy.root, 'open.txt'), 'x')
+  // Never under a turn or a goal: it would go on in the project itself.
+  turn(h, 't', 'active')
+  expect(await refusal(h.copies.setAside(copy.root))).toMatch(/still at work/)
+  sqlite.exec("UPDATE message_runs SET state = 'completed'")
+  const goal = { id: 'g', room_id: 'room', job_id: 'chat', created_at: NOW, updated_at: NOW }
+  insertRow(sqlite, 'goals', { ...goal, message_id: 'm-t', state: 'paused', paused_at: NOW, pause_reason: 'you', started_at: NOW }) // prettier-ignore
+  insertRow(sqlite, 'goal_work', { goal_id: 'g', job_id: 'job', message_id: 'm-t' })
+  expect(await refusal(h.copies.setAside(copy.root))).toMatch(/A goal still works/)
+  expect(h.store.at(copy.root)?.set_aside_at).toBeNull()
+  sqlite.exec('DELETE FROM goals')
+  await h.copies.setAside(copy.root)
+  await h.copies.setAside(copy.root)
+
+  const place = { agentId: 'builder', roomId: 'room', messageId: 'm-t' }
+  expect(turnFolder(sqlite, place)).toEqual({ path: null })
+  expect((await h.copies.look(CHAT)).copy).toBeNull()
+  const next = await h.start()
+  expect(next.copy.root).not.toBe(copy.root)
+  expect(turnFolder(sqlite, place)).toEqual({ path: next.copy.root })
+  expect(fs.readFileSync(path.join(copy.root, 'open.txt'), 'utf8')).toBe('x')
+  // It goes only as any other: not with work in it.
+  expect((await h.copies.list()).map(({ id }) => id).sort()).toEqual([copy.id, next.copy.id].sort())
+  expect(await refusal(h.copies.remove(copy.id))).toMatch(/isn’t committed/)
+  // What the person was told goes, and nothing that came since.
+  const told = (await h.copies.lost(copy.id))!
+  expect(told).toMatch(/1 file that isn’t committed/)
+  expect(await h.copies.lost(next.copy.id)).toBeNull()
+  fs.writeFileSync(path.join(copy.root, 'more.txt'), 'x')
+  expect(await refusal(h.copies.remove(copy.id, { evenWork: told }))).toMatch(/2 files that aren’t/)
+  expect(fs.existsSync(copy.root)).toBe(true)
+  await h.copies.remove(copy.id, { evenWork: (await h.copies.lost(copy.id))! })
+  expect(fs.existsSync(copy.root)).toBe(false)
+  expect(turnFolder(sqlite, place)).toEqual({ path: next.copy.root })
+})
+
 test('while a turn works or waits, no job is begun and nothing is removed or installed', async () => {
   const h = copies()
   const { copy } = await h.start()

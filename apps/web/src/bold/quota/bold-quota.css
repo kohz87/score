@@ -292,7 +292,8 @@
     display: none;
   }
 
-  [data-ui='bold'] .bold-quota-pill::before {
+  /* Between it and what stands before it in the line. */
+  [data-ui='bold'] .bold-quota-pill:not(:first-child)::before {
     content: '·';
     margin-right: 6px;
     color: var(--muted);

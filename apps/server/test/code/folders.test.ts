@@ -327,13 +327,19 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
   )
   expect(reach.sort()).toEqual([
     // A project's copies (decision 239): held to Score's place by copies/static.test.ts and copies.property.test.ts.
-    // The person's ticked files, into a goal's copy: no link, no place above, nothing written over (goal-place.test.ts).
+    // Instruction files above the project: their names, no link followed (above.test.ts).
+    'code/copies/above.ts: { lstat, readdir }',
+    // The person's ticked files, into a goal's copy: no link, no place above, nothing written over but what Score brought
+    // there before (goal-place.test.ts, goal-trouble.test.ts).
     'code/copies/bring-along.ts: { constants as C }',
-    'code/copies/bring-along.ts: { open, type FileHandle }',
+    'code/copies/bring-along.ts: { open, unlink, type FileHandle }',
     'code/copies/copy-git.ts: { mkdir, rm }',
     'code/copies/copy-place.ts: { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink }',
     'code/copies/copy-place.ts: { constants as C }',
     'code/copies/left-out.ts: { lstat, readdir }',
+    // The installed packages, read without following a link and written into the copy (decision 253; packages.test.ts).
+    'code/copies/packages.ts: { chmod, copyFile, lstat, mkdir, open, readdir, readlink, rename, symlink, writeFile }',
+    'code/copies/packages.ts: { constants as C }',
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
     'code/git/transfer-file.ts: { constants as C }',

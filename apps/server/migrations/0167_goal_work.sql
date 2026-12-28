@@ -29,7 +29,36 @@ CREATE TABLE goal_work (
   brake_after INTEGER NOT NULL DEFAULT 0,
   -- 1: it is over and all is put away: the last commit is made and the end is told.
   closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
-  CHECK (made = 1 OR base IS NULL)
+  -- Decision 243: the branch of the person's folder that they merged it into.
+  merged_into TEXT,
+  -- Decision 244: a plan's limit ended its last turn, and resets then. While the goal runs, its next turn waits for it.
+  wait_until TEXT,
+  -- 1: it isn't a plan's limit that it waits for, but Score's own pace of starting programs.
+  wait_is_short INTEGER NOT NULL DEFAULT 0 CHECK (wait_is_short IN (0, 1)),
+  -- Stands in what an agent tells Score at the end of a turn; new for each round. A block quoted from a file doesn't have it.
+  word TEXT NOT NULL DEFAULT '',
+  -- 1: the agent was told that its copy can't be committed as it is (an open merge, another branch). The next time the person is asked.
+  trouble_told INTEGER NOT NULL DEFAULT 0 CHECK (trouble_told IN (0, 1)),
+  -- Worktrees of sub-agents whose work isn't on the goal's branch, by name.
+  left_behind TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_behind)),
+  -- Files that no commit has because one of that name was brought along once, for another goal; and those that an agent committed.
+  not_saved TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(not_saved)),
+  held TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(held)),
+  -- The person's files that Score put into its copy or above it: name, place and Git's ids of the text. They are never committed.
+  brought TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(brought)),
+  -- 1: as of the last look a commit on its branch has a file that was only brought along.
+  holds_brought INTEGER NOT NULL DEFAULT 0 CHECK (holds_brought IN (0, 1)),
+  -- Decision 253: what became of the installed packages, in a sentence ('': nothing to say). NULL: nobody has looked yet.
+  packages TEXT,
+  -- The commands that prepare a copy ran for this: the lock files and the list, as one digest. '': for none, or one failed.
+  -- "late" and a digest of the list alone: one took too long, and none runs again until the list is another.
+  prepared TEXT NOT NULL DEFAULT '',
+  -- Which of them failed, and how.
+  prepare_note TEXT,
+  -- What Score itself does for it right now, beside its commands for "Done when".
+  doing TEXT CHECK (doing IS NULL OR json_valid(doing)),
+  CHECK (made = 1 OR base IS NULL),
+  CHECK (made = 1 OR packages IS NULL)
 ) STRICT;
 
 -- One turn after another. The one that is open is the only turn that may run in the goal's room.
@@ -79,6 +108,8 @@ CREATE TABLE goal_round_ends (
   files INTEGER NOT NULL CHECK (files >= 0),
   -- The starting agent said that nothing is left to do.
   nothing_left INTEGER NOT NULL CHECK (nothing_left IN (0, 1)),
+  -- As in goal_work, when this round ended.
+  not_saved TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(not_saved)),
   PRIMARY KEY (goal_id, round),
   FOREIGN KEY (goal_id, round) REFERENCES goal_rounds(goal_id, round) ON DELETE CASCADE
 ) STRICT;

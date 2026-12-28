@@ -1,4 +1,11 @@
-import type { GoalPart, GoalPlaceResponse, GoalView, GoalWork, LongWork } from '@score/contract'
+import type {
+  CodeAsk,
+  GoalPart,
+  GoalPlaceResponse,
+  GoalView,
+  GoalWork,
+  LongWork,
+} from '@score/contract'
 import { screen } from '@testing-library/react'
 import { act, type ReactNode } from 'react'
 import { vi } from 'vitest'
@@ -82,7 +89,8 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
 /** What works on it: Score's checks, when nothing else is said. */
 export const workOf = (over: Partial<GoalWork> = {}): GoalWork => ({
   ...{ id: 'goal-1', long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0 },
-  ...{ rounds: [], now: null, chat: null, unread: 0 },
+  ...{ rounds: [], now: null, waitsUntil: null, chat: null, unread: 0 },
+  ...{ leftBehind: [], notSaved: [], held: [], waitsShort: false, use: null },
   ...over,
 })
 
@@ -114,14 +122,22 @@ export function openChat(
   /** What else the server knows, and what stands in the chat besides. */
   {
     work = workOf(),
-    place = { notes: [], leftOut: [], leftOutMore: false },
+    place = { notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] },
     run = null,
     more = null,
+    merge = jsonResponse({}, 500),
+    asks = [],
+    lost = null,
   }: {
     work?: GoalWork
     place?: GoalPlaceResponse
     run?: LongWork | null
     more?: ReactNode
+    /** What a look before a merge says. */
+    merge?: Response
+    asks?: CodeAsk[]
+    /** What would go with the old copy. */
+    lost?: string | null
   } = {},
 ) {
   let goal = first
@@ -133,6 +149,7 @@ export function openChat(
       command,
       folder: '/srv/list',
       known: true,
+      runs: 'check',
     })),
   }
   const reply = () => jsonResponse({ asOfSeq: 1, goal })
@@ -140,14 +157,26 @@ export function openChat(
     'fetch',
     mockFetch(async (url, init) => {
       if (url.startsWith('/api/goals?'))
-        return jsonResponse({ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal })
+        return jsonResponse({
+          ...{ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal },
+          last: goal.state === 'filling' ? null : goal.id,
+        })
       if (url.endsWith('/goals/goal-1/work')) return jsonResponse({ asOfSeq: 1, work })
+      if (url.endsWith('/code/asks')) return jsonResponse({ asks })
+      if (url.endsWith('/merge') && init.method !== 'POST') return merge
+      if (url.endsWith('/goals/goal-1/old-copy')) return jsonResponse({ lost })
       if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
       if (url.endsWith('/coding-agents/builder/goal-commands')) {
         if (init.method === 'POST') {
-          const { command, folder, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
+          const { command, folder, runs, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
           if (password !== 'made up') return jsonResponse({ error: { code: 'wrong_password', message: 'No.' } }, 403) // prettier-ignore
-          listed.commands.push({ id: command!, command: command!, folder: folder!, known: true })
+          listed.commands.push({
+            id: command!,
+            command: command!,
+            folder: folder!,
+            runs: runs!,
+            known: true,
+          })
         }
         return jsonResponse(listed)
       }

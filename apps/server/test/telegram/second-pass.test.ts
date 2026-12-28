@@ -22,6 +22,15 @@ async function linked(): Promise<World> {
 }
 const texts = (world: World) => world.telegram.sent.map(({ text }) => text)
 
+test('an answer leaves without the block by which the agent hands work on', async () => {
+  const world = await linked()
+  world.telegram.write(ME, 'you\n\n```score-action\n{"action":"approve","note":"Good."}\n```')
+  await world.settle()
+  expect(texts(world).some((text) => text.endsWith('Answer to you'))).toBe(true)
+  expect(texts(world).join('\n')).not.toMatch(/score-action|approve/)
+  await world.service.stop()
+})
+
 test('switched off, a question that waits to be sent becomes the plain line, and one that is there loses its buttons', async () => {
   const world = await linked()
   world.approvalsOn(true)

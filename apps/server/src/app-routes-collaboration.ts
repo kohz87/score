@@ -153,7 +153,7 @@ export function registerCollaborationRoutes({
   const place = goalPlace?.(db) ?? (config.mode === 'fake' ? undefined : app.code?.goals)
   const services = { ...goals }
   registerGoalRoutes(app, { db, ingest, services })
-  registerGoalWorkRoutes(app, { db, place })
+  registerGoalWorkRoutes(app, { db, ingest, place, services })
   if (place && coding) {
     const onError = (error: unknown) => app.log.error({ err: error }, 'A goal failed')
     const parts = { db, ingest, port, coding, place, services, onError }

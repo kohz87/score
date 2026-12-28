@@ -221,6 +221,8 @@ export interface CodingDriver {
   /** Whether Score can run this CLI at all. */
   readonly supported: boolean
   readonly quota: string
+  /** It reads no instruction files in the folders above a Git repository, so Score's words have to name them. */
+  readonly missesAbove?: boolean
   /** Permission levels live-verified for this CLI. Others are shown disabled and refused (PLAN 7.6). */
   readonly verifiedPermissions: readonly CodingPermission[]
   /** Creating an agent needs the "it can read every file you can" acknowledgement. */

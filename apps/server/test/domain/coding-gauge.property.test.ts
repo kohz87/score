@@ -187,8 +187,11 @@ test('U36-d: only Reports and an agent’s list of runs can read these amounts, 
     files.filter((name) => words.test(readFileSync(join(src, name), 'utf8'))).sort()
   expect(naming(/\b(?:FROM|JOIN|INTO|UPDATE) coding_tokens\b/)).toEqual(['domain/coding-tokens.ts'])
   expect(naming(/\bcodingUse(?:InWindow|OfRuns)\(/)).toEqual([
-    ...['domain/coding-gauge.ts', 'domain/coding-tokens.ts', 'http/agent-history.ts'],
+    ...['domain/coding-gauge.ts', 'domain/coding-tokens.ts'],
+    ...['domain/goals/work/goal-use.ts', 'http/agent-history.ts'],
   ])
+  // Of a goal it is only shown (decision 241): what works on it can't read it.
+  expect(naming(/goalUse\(/)).toEqual(['domain/goals/work/goal-use.ts', 'domain/goals/work/work-view.ts']) // prettier-ignore
   expect(naming(/\b(?:codingGauge|codingDayPrice)\(/)).toEqual([
     ...['domain/coding-gauge.ts', 'http/report-loader.ts'],
   ])

@@ -37,6 +37,7 @@ async function withAgent(page: Page, tag: string, work: (id: string) => Promise<
 const passed = {
   ...{ state: 'passed' as const, triedAt: new Date().toISOString(), instructions: ['AGENTS.md'] },
   ...{ before: ['tools/guard.py'], after: ['tools/format.sh'], changed: [], notes: [] },
+  ...{ watched: ['.claude/settings.json', 'tools/guard.py'], watchedMore: 0 },
   tried: [
     {
       ...{ command: 'git push --dry-run', outcome: 'refused' as const, by: 'tools/guard.py' },
@@ -123,18 +124,18 @@ for (const colorScheme of ['dark', 'light'] as const)
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog.getByRole('alert')).toBeVisible()
-            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByLabel('Command').fill('npm test')
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await shot(page, name('add'))
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog).toContainText('Not used yet')
             await shot(page, name('commands'))
-            await dialog.getByRole('button', { name: 'Remove npm run check' }).click()
-            await expect(dialog.getByRole('group', { name: 'The list' })).toBeFocused()
-            await dialog.getByRole('button', { name: 'For goals' }).click()
-            await expect(dialog.getByRole('button', { name: /^Add/ })).toHaveCount(1)
+            await dialog.getByRole('button', { name: 'Remove npm test' }).click()
+            await expect(dialog.getByRole('group', { name: 'The list' }).first()).toBeFocused()
+            await dialog
+              .getByRole('button', { name: 'Add one before the start' })
+              .scrollIntoViewIfNeeded()
             await shot(page, name('commands-goals'))
-            await dialog.getByRole('button', { name: 'Back' }).click()
             await page.keyboard.press('Escape')
             expect(await places(page)).toEqual(before)
           }
@@ -198,16 +199,14 @@ for (const colorScheme of ['dark', 'light'] as const)
             const dialog = page.getByRole('dialog')
             await expect(dialog).toContainText('Nothing yet.')
             await shot(page, name('goal-list'))
-            await dialog.getByRole('button', { name: 'Add a command' }).click()
-            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByRole('button', { name: 'Add one for goals' }).click()
+            await dialog.getByLabel('Command').fill('npm test')
             await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
             await noSideScroll(page)
             await shot(page, name('goal-add'))
             await dialog.getByRole('button', { name: 'Add', exact: true }).click()
             await expect(dialog).toHaveCount(0)
-            await expect(goal.getByRole('combobox', { name: 'A command' })).toHaveValue(
-              'npm run check',
-            )
+            await expect(goal.getByRole('combobox', { name: 'A command' })).toHaveValue('npm test')
             await noSideScroll(page)
             await shot(page, name('goal-line'))
             await goal.getByRole('button', { name: 'Discard' }).click()

@@ -6,6 +6,8 @@ import { createCodeChanged, type CodeChanged } from './code/changed.ts'
 import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
 import { createCopyGit } from './code/copies/copy-git.ts'
+import { createGoalHome } from './code/copies/bring-home.ts'
+import { createCopyStore } from './code/copies/copy-store.ts'
 import { createGoalPlace } from './code/copies/goal-place.ts'
 import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
 import { createCodeFolders, gitOf } from './code/folders.ts'
@@ -33,7 +35,7 @@ import { registerCodeChangesRoutes } from './http/code-changes.ts'
 import { registerCodeCommandRoutes } from './http/code-commands.ts'
 import { registerCodeCommentRoutes } from './http/code-comments.ts'
 import { registerCodeFileRoutes } from './http/code-files.ts'
-import { registerCodeGitRoutes } from './http/code-git.ts'
+import { codeAuthor, registerCodeGitRoutes } from './http/code-git.ts'
 import { registerCodeRemoteRoutes } from './http/code-remote.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { MediaStore } from './media/store.ts'
@@ -168,6 +170,9 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     ...{ git: copyGit, spawn },
   })
 
+  const author = () => codeAuthor(db)
+  const goalHome = createGoalHome({ db, folders, git: copyGit, remote, author, clock: now })
+
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
   registerCodeGitRoutes(app, { db, folders, git, clock: now })
@@ -210,7 +215,10 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   return {
     screen,
     copies: workCopies,
-    goals: createGoalPlace({ copies: workCopies, git: copyGit, spawn }),
+    goals: createGoalPlace({
+      ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
+      home: goalHome,
+    }),
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(
       () => undefined,
     ),

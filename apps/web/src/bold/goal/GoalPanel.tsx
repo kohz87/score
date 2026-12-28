@@ -1,20 +1,24 @@
-import { useOpenGoal } from './goal-queries.ts'
+import { useGoal, useLastGoal } from './goal-queries.ts'
 import { useGoalWork } from './goal-work-queries.ts'
 import { GoalLines } from './GoalLines.tsx'
-import { GoalFiles } from './GoalNote.tsx'
+import { GoalFiles, LeftBehind } from './GoalNote.tsx'
 
-/** In the panel beside the chat: what is met, and the files that the goal has changed. */
+/** In the panel beside the chat: what is met, and the files that the goal has changed. It stays after the end, until the next one. */
 export function GoalPanel({ roomId, jobId }: { roomId: string; jobId: string | null }) {
-  const goal = useOpenGoal(roomId, jobId, true)
-  const started = goal && goal.state !== 'filling' ? goal : null
-  const work = useGoalWork(started?.id ?? null)
-  if (!started) return null
+  const id = useLastGoal(roomId, jobId)
+  return id === null ? null : <OfGoal id={id} />
+}
+
+function OfGoal({ id }: { id: string }) {
+  const { data: goal } = useGoal(id)
+  const work = useGoalWork(id)
+  if (!goal) return null
   return (
     <>
-      {started.lines.length > 0 && (
+      {goal.lines.length > 0 && (
         <section className="bold-panel-card" aria-label="Done when">
           <h3>Done when</h3>
-          <GoalLines lines={started.lines} />
+          <GoalLines lines={goal.lines} />
         </section>
       )}
       {work?.copy && (
@@ -23,11 +27,19 @@ export function GoalPanel({ roomId, jobId }: { roomId: string; jobId: string | n
           {work.files.length > 0 ? (
             <GoalFiles files={work.files} left={work.filesLeft} />
           ) : (
-            <p className="goal-quiet">Nothing changed yet</p>
+            <p className="goal-quiet">
+              {goal.state === 'ended' ? 'Nothing was changed' : 'Nothing changed yet'}
+            </p>
           )}
+          <LeftBehind names={work.leftBehind} />
           <p className="goal-quiet">
             On its own branch, <span className="goal-mono">{work.copy.branch}</span>
           </p>
+          {work.copy.ready.map((note) => (
+            <p key={note} className="goal-quiet">
+              {note}
+            </p>
+          ))}
         </section>
       )}
     </>

@@ -49,10 +49,9 @@ function open(first: Partial<LongWorkSettings> = {}, answers: Parameters<typeof 
     },
     'GET coding-agents/builder/goal-commands': () => Response.json(goals),
     'POST coding-agents/builder/goal-commands': (body) => {
-      const { command, folder } = body as { command: string; folder: string }
-      return Response.json(
-        (goals = { ...goals, commands: [{ id: 'g1', command, folder, known: true }] }),
-      )
+      const { command, folder, runs } = body as Omit<GoalCommands['commands'][number], 'id'>
+      const added = { id: 'g1', command, folder, runs, known: true }
+      return Response.json((goals = { ...goals, commands: [added] }))
     },
     'DELETE coding-agents/builder/goal-commands/g1': () =>
       Response.json((goals = { ...goals, commands: [] })),
@@ -215,13 +214,10 @@ test('after Remove the keyboard stays in the list, and a program Score doesn’t
   }
 })
 
-test('the list for goals is a page of the same window, takes the password too, and is another list', async () => {
+test('the list for goals stands in the same window, takes the password too, and is another list', async () => {
   const { by } = open()
   fireEvent.click(await row(/^Commands without asking/))
-  // One Add at a time.
-  expect(screen.getAllByRole('button', { name: /^Add/ })).toHaveLength(1)
-  fireEvent.click(button('For goals'))
-  fireEvent.click(await screen.findByRole('button', { name: 'Add a command' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add one for goals' }))
   expect(screen.queryByText('Nothing yet. It asks you each time.')).toBeNull()
   const adds = screen.getByRole('dialog', { name: 'Add a command for goals' })
   expect(adds.textContent).toContain('Score runs such a command itself, with nobody asked')
@@ -229,18 +225,38 @@ test('the list for goals is a page of the same window, takes the password too, a
   expect(button('Add').disabled).toBe(true)
   type(password(), 'made up')
   fireEvent.click(button('Add'))
-  const goals = await screen.findByRole('region', { name: 'For goals' })
+  const goals = await screen.findByRole('region', { name: 'For “Done when” of goals' })
   await within(goals).findByText('make test')
   expect(by('POST')).toMatchObject([
     {
       path: 'coding-agents/builder/goal-commands',
-      body: { command: 'make test', folder: '/srv/example/shop', password: 'made up' },
+      body: {
+        command: 'make test',
+        folder: '/srv/example/shop',
+        password: 'made up',
+        runs: 'check',
+      },
     },
   ])
   fireEvent.click(button('Remove make test for goals'))
   await within(goals).findByText('Nothing yet.')
-  fireEvent.click(button('Back'))
   expect(screen.getByText('Nothing yet. It asks you each time.')).toBeTruthy()
+})
+
+test('what prepares a goal’s copy has a part of its own there', async () => {
+  const { by } = open()
+  fireEvent.click(await row(/^Commands without asking/))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add one before the start' }))
+  expect(screen.getByRole('dialog', { name: 'Add a command before a goal starts' })).toBeTruthy()
+  type(screen.getByLabelText('Command'), 'npm run db:generate')
+  type(password(), 'made up')
+  fireEvent.click(button('Add'))
+  const start = await screen.findByRole('region', { name: 'Before a goal starts' })
+  await within(start).findByText('npm run db:generate')
+  expect(by('POST').at(-1)?.body).toMatchObject({ runs: 'start' })
+  const others = screen.getByRole('region', { name: 'For “Done when” of goals' })
+  expect(within(others).getByText('Nothing yet.')).toBeTruthy()
+  expect(button('Remove npm run db:generate before the start')).toBeTruthy()
 })
 
 test('the folder’s window shows what a check said, and what it let through', async () => {

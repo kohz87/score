@@ -22,7 +22,12 @@ function placed() {
     sleep: async () => {},
     home: at.home,
   })
-  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy) })
+  const place = createGoalPlace({
+    copies: all.copies,
+    store: all.store,
+    git,
+    spawn: makeCheckSpawner(policy),
+  })
   return { ...all, place, own: at.at.own }
 }
 
@@ -65,7 +70,7 @@ test('what an agent committed itself counts, and a copy on another branch gets n
   expect((await place.save(CHAT, made, 'Round 1')).files.map((file) => file.path)).toEqual(['mine.txt']) // prettier-ignore
   inCopy(root, 'switch', '-qc', 'elsewhere')
   fs.writeFileSync(path.join(root, 'more.txt'), 'x\n')
-  await expect(place.save(CHAT, made, 'Round 2')).rejects.toThrow(/isn’t on its branch/)
+  expect(await place.save(CHAT, made, 'Round 2')).toMatchObject({ commit: null, trouble: expect.stringContaining(`isn’t on its branch ${made.branch}`) }) // prettier-ignore
   expect(inCopy(root, 'log', '-1', '--format=%s').trim()).toBe('By the agent')
 })
 
@@ -116,9 +121,12 @@ test('any name that comes along is ignored by Git, and no other one is', async (
   await fc.assert(
     fc.asyncProperty(name, async (one) => {
       const folder = `d${++n}`
+      const name1 = `${folder}/${one}`
       fs.mkdirSync(path.join(source, folder), { recursive: true })
       fs.writeFileSync(path.join(source, folder, one), 'x')
-      expect(await bringAlong(source, root!, [`${folder}/${one}`])).toEqual([])
+      expect(
+        (await bringAlong(source, root!, [name1], () => undefined, new Set([name1]))).missed,
+      ).toEqual([])
       fs.writeFileSync(path.join(root!, folder, `${one}x`), 'other')
       const rest = inCopy(root!, 'status', '--porcelain', '-z', '-uall', '--', folder)
       expect(rest).toBe(`?? ${folder}/${one}x\0`)
@@ -142,6 +150,8 @@ test('Score runs a command there and says in a line how it ended; Stop ends it',
   expect(await run('sh -c "echo first; echo broken; exit 3"')).toEqual({ met: false, note: 'It ended with 3: broken' }) // prettier-ignore
   expect(await run('no-such-program-here')).toMatchObject({ met: false })
   expect(await run("echo 'open")).toMatchObject({ met: false })
+  const late = await place.run(CHAT, made, 'sleep 30', never, 0.005)
+  expect(late).toEqual({ met: false, note: 'It took more than 0.005 minutes, so Score stopped it.', late: true }) // prettier-ignore
   const stop = new AbortController()
   const began = Date.now()
   const long = run('sleep 30', stop.signal)

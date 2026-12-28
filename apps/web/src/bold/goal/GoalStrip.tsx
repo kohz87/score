@@ -1,7 +1,12 @@
 import type { AgentSummary, GoalView } from '@score/contract'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useChatRunning, useRows } from '../running/running-queries.ts'
+import { useListAsked } from '../running/running-window.ts'
+import { RunningCount, RunningOverChat } from '../running/RunningCount.tsx'
+import '../running/running.css'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
+import { GoalUse } from './GoalUse.tsx'
 import { Chevron } from './goal-parts.tsx'
 import { useGoalWork, useRunWork } from './goal-work-queries.ts'
 import { countWords, lineNow, roundWords } from './goal-words.ts'
@@ -25,13 +30,16 @@ export function GoalStrip({
   onStop: () => Promise<string | null>
 }) {
   const id = useId()
-  const [open, setOpen] = useState<'tree' | 'lines' | null>(null)
+  const [open, setOpen] = useState<'tree' | 'lines' | 'running' | null>(null)
   const [stopping, setStopping] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const root = useRef<HTMLElement>(null)
   const { parts, lines } = goal
   const work = useGoalWork(goal.id)
   const run = useRunWork(work?.now?.kind === 'agent' ? work.now.runId : null)
+  const running = useChatRunning(goal.roomId, goal.jobId)
+  const rows = useRows(running)
+  useListAsked(useCallback(() => setOpen('running'), []))
   useEffect(() => {
     if (open === null) return
     const outside = (event: PointerEvent) => {
@@ -40,7 +48,8 @@ export function GoalStrip({
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
-  const toggle = (what: 'tree' | 'lines') => ({
+  const title = open === 'tree' ? 'Who does what' : open === 'lines' ? 'Done when' : 'Running now'
+  const toggle = (what: 'tree' | 'lines' | 'running') => ({
     'aria-expanded': open === what,
     'aria-controls': open === what ? `${id}-over` : undefined,
     onClick: () => setOpen(open === what ? null : what),
@@ -60,18 +69,17 @@ export function GoalStrip({
       }}
     >
       {open && (
-        <div
-          className="goal-over"
-          id={`${id}-over`}
-          role="region"
-          aria-label={open === 'tree' ? 'Who does what' : 'Done when'}
-          tabIndex={-1}
-        >
-          <h3>{open === 'tree' ? `Round ${goal.round}` : 'Done when'}</h3>
+        <div className="goal-over" id={`${id}-over`} role="region" aria-label={title} tabIndex={-1}>
+          <h3>{open === 'tree' ? `Round ${goal.round}` : title}</h3>
           {open === 'tree' ? (
-            <GoalTree parts={parts} agents={agents} paused={false} />
-          ) : (
+            <>
+              <GoalTree parts={parts} agents={agents} paused={false} />
+              <GoalUse use={work?.use ?? null} />
+            </>
+          ) : open === 'lines' ? (
             <GoalLines lines={lines} />
+          ) : (
+            <RunningOverChat running={running} rows={rows} />
           )}
         </div>
       )}
@@ -109,14 +117,18 @@ export function GoalStrip({
           {error ??
             (goal.changed
               ? `Your change holds from round ${goal.round + 1}`
-              : lineNow(parts, work, run))}
+              : // The button beside it says how many commands run.
+                lineNow(parts, work, run && running ? { ...run, commands: [] } : run))}
         </p>
-        {lines.length > 0 && (
-          <button type="button" className="goal-count" {...toggle('lines')}>
-            {met} of {lines.length} met
-            <Chevron />
-          </button>
-        )}
+        <div className="run-toggles">
+          {lines.length > 0 && (
+            <button type="button" className="goal-count" {...toggle('lines')}>
+              {met} of {lines.length} met
+              <Chevron />
+            </button>
+          )}
+          <RunningCount items={running?.items ?? []} {...toggle('running')} />
+        </div>
       </div>
     </section>
   )

@@ -1,6 +1,6 @@
 import { GoalCommandsSchema, GoalViewSchema, type Message } from '@score/contract'
 import fc from 'fast-check'
-import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, onTestFinished, test } from 'vitest'
@@ -8,7 +8,11 @@ import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { problemOf } from '../../src/domain/goals/orders.ts'
 import { goalView } from '../../src/domain/goals/view.ts'
 import { listRefusal } from '../../src/runtimes/coding/long-work/list-rule.ts'
-import { goalCommands, goalFolder } from '../../src/runtimes/coding/long-work/goal-list.ts'
+import {
+  goalCommands,
+  goalFolder,
+  prepareCommands,
+} from '../../src/runtimes/coding/long-work/goal-list.ts'
 import {
   addAgent,
   app,
@@ -37,8 +41,12 @@ beforeEach(async () => {
 afterEach(nothingLeft)
 
 const here = () => realpathSync(workspace)
-const add = (command: unknown, password: unknown = PASSWORD, folder: unknown = here()) =>
-  request('POST', at(), { command, folder, password })
+const add = (
+  command: unknown,
+  password: unknown = PASSWORD,
+  folder: unknown = here(),
+  runs = 'check',
+) => request('POST', at(), { command, folder, password, runs })
 const list = async (agent?: string) =>
   GoalCommandsSchema.parse((await request('GET', at(agent))).json())
 async function chat() {
@@ -61,7 +69,7 @@ test('nobody adds one without the password, or from a phone', async () => {
     { numRuns: 40 },
   )
   await reboot()
-  const payload = { command: 'npm test', folder: here(), password: PASSWORD }
+  const payload = { command: 'npm test', folder: here(), password: PASSWORD, runs: 'check' }
   const phone = { ...headers, 'user-agent': PHONE }
   const said = await app.inject({ method: 'POST', url: at(), payload, headers: phone })
   expect(said.statusCode).toBe(403)
@@ -93,6 +101,28 @@ test('the list belongs to the project: other agents there have it, and a link to
   expect((await list()).commands).toMatchObject([{ command: 'make lint' }])
   expect(() => db.sqlite.exec('UPDATE goal_commands SET removed_at = NULL')).toThrow('stays')
   expect((await request('GET', at('nobody'))).statusCode).toBe(404)
+})
+
+test('what prepares a copy is on the same list, by the same rules, and is no command of “Done when”', async () => {
+  const start = (command: string, password = PASSWORD) => add(command, password, here(), 'start')
+  expect((await start('npm run generate', 'wrong')).statusCode).toBe(403)
+  expect((await start('git push')).statusCode).toBe(422)
+  expect((await add('npm test', PASSWORD, here(), 'always')).statusCode).toBe(400)
+  // Only a script that is there.
+  expect((await start('npm run generate')).statusCode).toBe(422)
+  writeFileSync(join(workspace, 'package.json'), '{"scripts":{"generate":"node make.mjs"}}')
+  await start('npm run generate')
+  await start('npm test')
+  await add('npm test')
+  expect((await list()).commands.map(({ command, runs }) => [command, runs])).toEqual([
+    ['npm run generate', 'start'],
+    ['npm test', 'start'],
+    ['npm test', 'check'],
+  ])
+  const { id } = db.sqlite.prepare("SELECT j.id FROM jobs j JOIN rooms r ON r.id = j.room_id WHERE r.id = ? LIMIT 1").get(await chat()) as { id: string } // prettier-ignore
+  expect(prepareCommands(db.sqlite, 'coder', id)).toEqual(['npm run generate', 'npm test'])
+  expect(goalCommands(db.sqlite, 'coder', id)).toEqual(['npm test'])
+  expect(() => db.sqlite.exec("UPDATE goal_commands SET runs = 'check'")).toThrow('cannot change')
 })
 
 test('property: a goal is offered exactly what was added, and starts with nothing else', async () => {

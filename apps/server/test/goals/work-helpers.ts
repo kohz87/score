@@ -6,13 +6,14 @@ import { goOn, endGoal, startGoal, stopGoal } from '../../src/domain/goals/acts.
 import type { GoalServices } from '../../src/domain/goals/seam.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { goalRefusal } from '../../src/domain/goals/work/gate.ts'
-import type { GoalPlace } from '../../src/domain/goals/work/place.ts'
+import type { GoalPlace, SavedPlace } from '../../src/domain/goals/work/place.ts'
 import { createGoalRunner, type RunningGoals } from '../../src/domain/goals/work/runner.ts'
 import { keepWords } from '../../src/domain/goals/work/store.ts'
 import { goalWork } from '../../src/domain/goals/work/work-view.ts'
 import { MessageRunSchema } from '../../src/domain/message-runs.ts'
 import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
-import { connections } from '../db-helpers.ts'
+import { removeCodingAgent } from '../../src/runtimes/coding/store.ts'
+import { connections, insertRow } from '../db-helpers.ts'
 import { AT, change, newGoal, ROOM, team, view } from './helpers.ts'
 
 // The runner of goals with made-up programs: a turn is a row, and the test says how it ends. The files are one number.
@@ -29,6 +30,28 @@ export interface End {
   error?: string
   /** It changed files. */
   changes?: boolean
+  /** As it is, without the word of the round. */
+  raw?: boolean
+}
+const withWord = (sqlite: DatabaseSync, id: string, reply: string): string =>
+  reply.replaceAll('```score-goal\n{', () => `\`\`\`score-goal\n{"word":"${wordOf(sqlite, id)}",`)
+export const wordOf = (sqlite: DatabaseSync, id: string): string =>
+  String(sqlite.prepare('SELECT word FROM goal_work WHERE goal_id = ?').get(id)?.['word'])
+
+/** How the copy gets ready (decision 253). */
+export interface Ready {
+  /** What prepares it. */
+  prepare: string[]
+  locks: string
+  said: string
+  /** Commands that take too long. */
+  late: string[]
+  /** The time that each run of a command was given. */
+  minutes: (number | undefined)[]
+  /** The person presses Stop while the packages are copied, once. */
+  stops: boolean
+  /** What the strip showed meanwhile; one for each try. */
+  shown: unknown[]
 }
 export interface World {
   sqlite: DatabaseSync
@@ -42,8 +65,15 @@ export interface World {
   clock: { at: number }
   /** How the next runs of a command end; empty: well. */
   fails: Set<string>
+  /** Commands that change files. */
+  writes: Set<string>
+  /** What isn't as it should be in the copy; null: nothing. */
+  copy: Pick<Required<SavedPlace>, 'trouble' | 'isGrave' | 'leftBehind' | 'notSaved' | 'held'>
+  /** For each copy made: what each of the chat's earlier goals brought. */
+  earlier: string[][][]
   /** The project's list of commands that Score may run. */
   listed: Set<string>
+  ready: Ready
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -53,7 +83,13 @@ export interface World {
   change(orders: Partial<GoalOrders>): void
   restart(): Promise<void>
   settle(): Promise<void>
+  /** What the runner's own timer does. */
+  look(): Promise<void>
   notes(): (number | null)[]
+  /** "Try again" of an old reply: a turn of the chat itself. Comes back with what the one door says. */
+  retry(agent?: string): string | null
+  /** From the team. */
+  remove(agent: string): void
   close(): Promise<void>
 }
 
@@ -64,7 +100,22 @@ export const said = (words: string, more: object = {}) =>
 export const ask = (to: string, question = 'Look at it.') =>
   `Here it is.${block('action', { action: 'ask', to, question })}`
 
-export async function world(orders: Partial<GoalOrders> = {}, start = true): Promise<World> {
+export async function world(
+  orders: Partial<GoalOrders> = {},
+  start = true,
+  above: string[] = [],
+  given: Partial<Ready> = {},
+): Promise<World> {
+  const ready: Ready = {
+    prepare: [],
+    locks: 'one',
+    said: '',
+    late: [],
+    minutes: [],
+    stops: false,
+    shown: [],
+    ...given,
+  }
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
@@ -77,22 +128,50 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
   const commands: World['commands'] = []
   const commits: string[] = []
   const fails = new Set<string>()
+  const writes = new Set<string>()
+  const earlier: string[][][] = []
+  const copy: World['copy'] = {
+    trouble: null,
+    isGrave: false,
+    leftBehind: [],
+    notSaved: [],
+    held: [],
+  }
   let files = 0
   let dead = false
   const place: GoalPlace = {
-    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false }),
-    make: () => Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null }),
-    save(_chat, _at, message) {
-      if (message) commits.push(message)
-      return Promise.resolve({ tree: `tree-${files}`, commit: 'c', files: [], filesLeft: 0 })
+    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false, mayHoldKeys: [] }),
+    make: (_chat, bring, { before = [] } = {}) => {
+      earlier.push(before.map((one) => one.brought.map(({ name }) => name)))
+      const brought = [...above, ...bring].map((name) => ({ name, place: name, ids: [] }))
+      return Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null, brought })
     },
-    run(_chat, _at, command) {
+    packages(_at, { signal, progress }) {
+      progress(1, 2)
+      ready.shown.push(goalWork(sqlite, id).now)
+      if (ready.stops) {
+        ready.stops = false
+        stopGoal(sqlite, id, now())
+        running.halt(id)
+      }
+      return signal.aborted ? Promise.reject(new Error('Ended.')) : Promise.resolve(ready.said)
+    },
+    locks: () => Promise.resolve(ready.locks),
+    save(_chat, _at, message) {
+      if (message && copy.trouble === null) commits.push(message)
+      const commit = copy.trouble === null ? 'c' : null
+      return Promise.resolve({ tree: `tree-${files}`, commit, files: [], filesLeft: 0, ...copy })
+    },
+    run(_chat, _at, command, _signal, minutes) {
+      ready.minutes.push(minutes)
       commands.push({ command, tree: `tree-${files}` })
+      if (writes.has(command)) files += 1
+      if (ready.late.includes(command)) return Promise.resolve({ met: false, note: 'Too long.', late: true }) // prettier-ignore
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
   const listed = new Set(['make test', 'make build'])
-  const services: GoalServices = { commands: () => [...listed] }
+  const services: GoalServices = { commands: () => [...listed], prepare: () => [...ready.prepare] }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -119,6 +198,7 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
     reply = said('It is done.'),
     error,
     changes,
+    raw,
   }: End = {}) => {
     const row = active()[0]
     if (!row) return
@@ -129,7 +209,7 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
       apply({ sqlite, now }) {
         sqlite.prepare("UPDATE message_runs SET state = ? WHERE turn_id = ?").run(status === 'completed' ? 'completed' : 'failed', mapping.turn_id) // prettier-ignore
         sqlite.prepare('UPDATE runs SET status = ?, error = ? WHERE id = ?').run(status === 'timeout' ? 'failed' : status, error ?? null, mapping.run_id ?? '') // prettier-ignore
-        return settleExchangeTurn(sqlite, mapping, mapping.message_id, { status, reply, coding: true }, now).drafts // prettier-ignore
+        return settleExchangeTurn(sqlite, mapping, mapping.message_id, { status, reply: raw ? reply : withWord(sqlite, id, reply), coding: true }, now).drafts // prettier-ignore
       },
     })
   }
@@ -160,7 +240,22 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
   await settle()
   if (start) await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
   return {
-    ...{ sqlite, id, begun, commands, commits, errors, clock, fails, listed, settle },
+    ...{
+      sqlite,
+      id,
+      begun,
+      commands,
+      commits,
+      errors,
+      clock,
+      fails,
+      writes,
+      copy,
+      earlier,
+      listed,
+      ready,
+      settle,
+    },
     now() {
       const row = active()[0]
       return row === undefined
@@ -173,6 +268,7 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
     },
     stop: () => act(() => stopGoal(sqlite, id, now()), 'halt'),
     goOn: () => act(() => goOn(sqlite, id, { services, now: now() }), 'wake'),
+    look: () => act(() => undefined, 'wake'),
     endGoal: () => act(() => endGoal(sqlite, id, now()), 'halt'),
     async say(text) {
       const messageId = `words-${id}-${++count}`
@@ -184,6 +280,31 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
       keepWords(sqlite, { goalId: id, messageId, text })
       await settle()
     },
+    retry(agent = 'atlas') {
+      const turnId = `again-${id}-${++count}`
+      const goal = goalRow(sqlite, id)
+      insertRow(sqlite, 'message_runs', {
+        ...{ turn_id: turnId, room_id: ROOM, message_id: `reply-${turnId}`, job_id: goal.job_id },
+        ...{
+          agent_id: agent,
+          input: 'Again',
+          state: 'pending',
+          hop: 0,
+          agents: '[]',
+          created_at: AT,
+          chain_id: String(
+            sqlite.prepare('SELECT message_id FROM goals WHERE id = ?').get(id)!['message_id'],
+          ),
+          parent_message_id: String(
+            sqlite.prepare('SELECT message_id FROM goals WHERE id = ?').get(id)!['message_id'],
+          ),
+        },
+      })
+      const refusal = goalRefusal(sqlite, turnId)
+      sqlite.prepare('DELETE FROM message_runs WHERE turn_id = ?').run(turnId)
+      return refusal
+    },
+    remove: (agent) => void removeCodingAgent(sqlite, agent, AT),
     change: (next) => void change(sqlite, id, next, now()),
     async restart() {
       dead = true
@@ -205,6 +326,7 @@ export async function world(orders: Partial<GoalOrders> = {}, start = true): Pro
     async close() {
       await running.close()
       await ingest.close()
+      sqlite.exec("UPDATE coding_agents SET removed_at = NULL WHERE id IN ('atlas', 'birch')")
       sqlite.exec('DELETE FROM goals; DELETE FROM exchange_actions; DELETE FROM message_runs; DELETE FROM messages') // prettier-ignore
     },
   }

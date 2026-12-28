@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
-import type { Chat } from '../../../src/code/copies/copy-store.ts'
+import { createCopyStore, type Chat, type CopyStore } from '../../../src/code/copies/copy-store.ts'
 import {
   createWorkCopies,
   type WorkCopies,
@@ -27,6 +27,7 @@ export const SECRET = 'kept-in-the-project'
 export interface Copies {
   at: World
   copies: WorkCopies
+  store: CopyStore
   errors: unknown[]
   /** The folder of the agents' workspaces, and Score's place in it. */
   base: string
@@ -85,6 +86,7 @@ export function copies(deps: Partial<WorkCopiesDeps> = {}, at = world()): Copies
     })
   const mine = server()
   return {
+    store: createCopyStore(db, () => at.clock.now()),
     ...{ at, copies: mine, errors, base, place: path.join(base, '_copies'), policy, server },
     async start(branch) {
       return mine.startJob(CHAT, { seen: await mine.look(CHAT), ...(branch && { branch }) })

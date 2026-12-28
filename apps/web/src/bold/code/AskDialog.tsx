@@ -10,7 +10,8 @@ export function AskDialog({
   onClose,
 }: {
   ask: CodeAsk
-  folderName: string
+  /** Undefined: as in `AskCard`. */
+  folderName: string | undefined
   onClose: () => void
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
