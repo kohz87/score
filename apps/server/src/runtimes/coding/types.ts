@@ -144,7 +144,7 @@ export interface DriverRunOptions {
   refreshSystemPrompt?: boolean
   /** The program's questions go to Score's bridge, which this MCP file names (RT.CC-11). Only at `workspace-write`. */
   askConfig?: string | null
-  /** The screen that Score lends the agent for this turn (decision 248). Never of a worker. */
+  /** The screen that Score lends the agent for this turn (decision 249). Never of a worker. */
   screen?: ScreenLaunch | null
   /** Long work (LW-2): its input stays open; `asks`: its questions come over the same line. */
   long?: { asks: boolean } | null

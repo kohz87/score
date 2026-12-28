@@ -56,7 +56,7 @@ export interface StoredCodingAgent {
   maySchedule: boolean
   /** Long work (LW-2): no end by the clock, messages while it works, commands in the background. Written only by `turnLongWork`. */
   longWork: boolean
-  /** A browser of its own in long work, for the app it works on (decision 248). */
+  /** A browser of its own in long work, for the app it works on (decision 249). */
   browser: boolean
   /** In long work, whether commands may run beside it. */
   longBackground: boolean

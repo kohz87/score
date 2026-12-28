@@ -1,5 +1,6 @@
 import { readdirSync, writeFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
+import { lookAtApp } from './fake-screen.mjs'
 
 // A turn for a goal (decision 241), made up from what Score asks: whoever starts writes a file each round and lets the next agent on the
 // list look at it, who finds it good from the third round on. "[slow]" in the goal: the first turn of a round never ends.
@@ -10,7 +11,7 @@ const last = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.slice(1).fin
 export const isGoal = (prompt) => prompt.includes('score-goal') || prompt.includes('{"goal": "…"')
 
 /** The answer, or null: it never comes. */
-function answer(prompt) {
+async function answer(prompt, args) {
   const word = last(prompt, /"word": "(\w+)"|the word “(\w+)”/g)
   const said = (value) => block('goal', { word, ...value })
   if (prompt.includes('{"goal": "…"'))
@@ -20,7 +21,8 @@ function answer(prompt) {
     const seen = [...prompt.matchAll(/^- \[([\w-]+)\] /gm)].map(([, line]) => ({
       ...{ line, met: round >= 3, note: round >= 3 ? 'I looked at it' : 'Something is missing' },
     }))
-    return `I looked at round ${round}.${said({ words: 'Looked at it', seen })}`
+    const saw = await lookAtApp(args, round)
+    return `I looked at round ${round}.${saw}${said({ words: 'Looked at it', seen })}`
   }
   const round = last(prompt, /This is round (\d+)/g)
   if (round !== undefined) {
@@ -34,8 +36,8 @@ function answer(prompt) {
   return `Put together.${said({ nothing_left: rounds >= 3, words: `Wrote file ${rounds}` })}`
 }
 
-export async function playGoal(runtime, prompt) {
-  const text = answer(prompt)
+export async function playGoal(runtime, prompt, args) {
+  const text = await answer(prompt, args)
   if (text === null) await new Promise((resolve) => setTimeout(resolve, 600_000))
   const id = randomUUID()
   const usage = { input_tokens: 10, output_tokens: 12 }

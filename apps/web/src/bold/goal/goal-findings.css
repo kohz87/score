@@ -1,0 +1,100 @@
+/* What agents found in the app of a goal: a line each, open to its pictures (decision 251). */
+[data-ui='bold'] .goal-finds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .goal-finds > li + li {
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s1) var(--s3);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--s3) 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+[data-ui='bold'] .goal-find-weight {
+  flex: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-find-weight[data-severity='high'] {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .goal-find-weight[data-severity='medium'] {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .goal-find-title {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-find-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+  padding-bottom: var(--s4);
+}
+
+[data-ui='bold'] .goal-find-pictures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .goal-find-pictures figure {
+  min-width: 0;
+  margin: 0;
+}
+
+[data-ui='bold'] .goal-find-pictures .chat-step-picture {
+  margin: 0 0 var(--s2);
+}
+
+[data-ui='bold'] .goal-find-pictures .chat-step-picture > img {
+  max-width: 100%;
+  max-height: 260px;
+}
+
+[data-ui='bold'] .goal-find-body dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--s1) var(--s4);
+  margin: 0;
+  font-size: 14px;
+}
+
+[data-ui='bold'] .goal-find-body dt {
+  color: var(--muted);
+}
+
+[data-ui='bold'] .goal-find-body dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-app {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--s3);
+  margin: 0;
+  font-size: 14px;
+}

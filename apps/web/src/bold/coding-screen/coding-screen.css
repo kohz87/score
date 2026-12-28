@@ -1,0 +1,56 @@
+/* "Screen" on a coding agent's page (decision 249): beside its other tools, as high as they are together. */
+[data-ui='bold'] .bold-cs {
+  display: flex;
+  min-width: 0;
+}
+
+[data-ui='bold'] .bold-cs > .bold-mc {
+  flex: 1;
+  min-width: 0;
+  gap: var(--s3);
+}
+
+[data-ui='bold'] .bold-cs > .bold-mc > p {
+  margin: 0;
+}
+
+[data-ui='bold'] .bold-cs > .bold-mc > .bold-lw-row {
+  border-top: 0;
+}
+
+[data-ui='bold'] .bold-cs .bold-lw-value {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .bold-cs .bold-lw-value[data-warn] {
+  color: var(--warn);
+}
+
+[data-ui='bold'] .bold-cs-phone {
+  display: flex;
+  justify-content: space-between;
+}
+
+[data-ui='bold'] .bold-cs-wide {
+  grid-column: 1 / -1;
+}
+
+[data-ui='bold'] .bold-cs-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .bold-cs-values > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s3);
+}

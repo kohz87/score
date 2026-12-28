@@ -1,4 +1,4 @@
--- Decision 250: what an agent saw to be wrong in the app of a goal, each with a picture that Score took.
+-- Decision 251: what an agent saw to be wrong in the app of a goal, each with a picture that Score took.
 CREATE TABLE goal_findings (
   goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
   n INTEGER NOT NULL CHECK (n > 0),

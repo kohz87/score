@@ -1,7 +1,7 @@
 import type { z } from 'zod'
 import type { AppSeals } from '../../../work-apps/store.ts'
 
-// What a coding agent's program gets of a screen for one turn (decision 248): a few tools over Score's own tool server, the
+// What a coding agent's program gets of a screen for one turn (decision 249): a few tools over Score's own tool server, the
 // one that brings its questions to the person.
 
 /** Its name in both programs. The person's own servers could have a plainer one. */

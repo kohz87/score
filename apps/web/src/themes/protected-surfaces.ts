@@ -216,6 +216,8 @@ export const protectedClasses = [
   // decision 245: the switches of long work on an agent's page, and "Always for this agent" on a card
   'bold-lw-card',
   'bold-lw-always',
+  // Decision 249: the switch of a coding agent's browser, and how the app starts that it looks at
+  'bold-cs',
   // 3.16.0: the Tasks board's count of what needs you, its needs-you cards and the panel's needs-you block
   'bold-tb-pill',
   'bold-tb-need',

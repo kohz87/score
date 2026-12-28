@@ -11,13 +11,12 @@ import {
   lastStepsQuery,
   SHARED_BROWSER,
 } from '../../routes/watch/watch-queries.ts'
-import { agentCan } from '../agent-page/engine-sections.ts'
 import { boldAgentScreenLink, SHARED_BROWSER_LINK } from '../bold-links.ts'
 import { notOffered } from '../shared-browser/shared-browser-queries.ts'
 import { RailIcon } from '../shell/RailIcon.tsx'
 import { deskAt } from './desk-lines.ts'
 import { Desk, DeskLine, SmallDesk } from './Desk.tsx'
-import { cardLine } from './screen-state.ts'
+import { cardLine, isOwnScreen } from './screen-state.ts'
 
 // The cards of the Screens page (prototype `V.screens`): one per desktop, then the shared browser and this computer.
 
@@ -33,7 +32,7 @@ export type Card = {
 /** A screen of Score's own that a person can turn on. */
 export const isSwitchedOff = ({ bot }: Card) => bot?.why === 'switched_off'
 const hasOwnScreen = (card: Card) =>
-  agentCan(card.agent, 'ownProviders') && card.bot !== undefined && !isSwitchedOff(card)
+  isOwnScreen(card.agent, card.bot) && card.bot !== undefined && !isSwitchedOff(card)
 
 /** Whether there is a desktop to show: it has one now, or the agent has once opened a terminal, a file or a page. */
 export function hasDesktop(card: Card): boolean {

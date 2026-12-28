@@ -23,13 +23,13 @@ import { BoldScreenAsk } from './BoldScreenApproval.tsx'
 import { BoldScreenHeader, type ScreenAction } from './BoldScreenHeader.tsx'
 import { BoldScreenReplay } from './BoldScreenReplay.tsx'
 import { BoldScreenSteps } from './BoldScreenSteps.tsx'
-import { agentCan } from './agent-page/engine-sections.ts'
+import { isCodingProgram } from './agent-page/engine-sections.ts'
 import { agentDisplayName } from './bold-agents.ts'
 import { Desk, DeskLine, RecordedDesk } from './screens/Desk.tsx'
 import { deskAt } from './screens/desk-lines.ts'
 import { ScreenAddress } from './screens/ScreenAddress.tsx'
 import { ScreenNote } from './screens/ScreenNote.tsx'
-import { screenWords } from './screens/screen-state.ts'
+import { isOwnScreen, screenWords } from './screens/screen-state.ts'
 import { useTryAgain } from './screens/use-try-again.ts'
 import { liveNote, liveView, type LiveScreen } from './screens/use-live-screen.ts'
 import './bold-screen.css'
@@ -256,8 +256,10 @@ export function BoldScreenView({
   const size =
     (view === 'control' || view === 'picture') && width && height ? { width, height } : null
   // Its models are Score's own, and so is its screen: Score knows the page on it, and what to do when it is off.
-  const own = agentCan(agent, 'ownProviders')
-  const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name }) : null
+  const own = isOwnScreen(agent, desktop?.status)
+  // A coding agent sees only the app of the work it is on.
+  const works = own && isCodingProgram(agent)
+  const words = own && live && desktop ? screenWords(desktop, { id: agent.id, name, works }) : null
   const note = !own && live && desktop ? liveNote(desktop) : null
   const last = step ? ' This is its last recorded step.' : ''
 
@@ -361,6 +363,11 @@ export function BoldScreenView({
             onSelect={select}
             onLive={goLive}
           />
+          {works && !words && (
+            <p className="bold-screen-quiet">
+              This is the work’s own copy of the app. Other sites are closed.
+            </p>
+          )}
           {note && (
             <p className="bold-screen-quiet" role="status">
               {note}

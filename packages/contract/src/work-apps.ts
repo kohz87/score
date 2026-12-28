@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-// How the app of a project is started, so that an agent can look at it in long work (decision 249; contract section 8).
+// How the app of a project is started, so that an agent can look at it in long work (decision 250; contract section 8).
 
 export const WORK_APP_COMMAND_MAX = 300
 export const WORK_APP_VALUES_MAX = 30

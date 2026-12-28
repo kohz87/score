@@ -100,7 +100,7 @@
 }
 
 /* The windows. In a tile the colours of panel and field have changed places; a window stands on the page. */
-[data-ui='bold'] .bold-lw-card .bold-sb-dialog {
+[data-ui='bold'] :is(.bold-lw-card, .bold-cs) .bold-sb-dialog {
   --panel: var(--on-tile);
   --field: var(--tile);
   width: min(480px, calc(100vw - 32px));
@@ -108,7 +108,7 @@
   border-radius: var(--r-card);
 }
 
-[data-ui='bold'] .bold-lw-card .bold-sb-dialog[data-wide] {
+[data-ui='bold'] :is(.bold-lw-card, .bold-cs) .bold-sb-dialog[data-wide] {
   width: min(640px, calc(100vw - 32px));
 }
 

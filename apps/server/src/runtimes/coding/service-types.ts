@@ -111,7 +111,7 @@ export interface ActiveRun {
   endAsks?: () => void
   /** Set once the process (or unit) exists. */
   process?: { stop(reason?: StopReason, afterMs?: number): void }
-  /** The screen of the turn goes off (decision 248). */
+  /** The screen of the turn goes off (decision 249). */
   endScreen?: () => Promise<void>
   /** Long work (LW-2): how it is asked to stop, and what is cleared away when it is over. */
   long?: { stop(): void; end(): void }

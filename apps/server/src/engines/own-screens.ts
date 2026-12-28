@@ -14,7 +14,7 @@ const NOT_ITS_OWN = 'An agent with this name has no screen: the shared browser i
 /** Whose runs have steps to watch. The coding programs' own have none. */
 export const WATCHED: readonly Engine[] = ['hermes', 'score']
 
-/** On one of Score's own desks: its agents, and the coding ones for the app they work on (decision 248). */
+/** On one of Score's own desks: its agents, and the coding ones for the app they work on (decision 249). */
 const onDesk = (engine: Engine | null): boolean => engine === 'score' || isCodingRuntime(engine)
 
 /** Score's own desk can show what the agent is signed in to, so only a paired browser sees it (R6-8h). */

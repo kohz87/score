@@ -47,7 +47,7 @@ export interface ServerDesks {
   make: MakeDeskPart
   /** For the port alone. */
   screens: DeskScreens
-  /** For the coding agents' screens alone (decision 248): what such a desk reaches is its one app. */
+  /** For the coding agents' screens alone (decision 249): what such a desk reaches is its one app. */
   apps: AppDesks
   /** For the page: which are on, and what each reached since Score started. */
   running(this: void): DeskId[]

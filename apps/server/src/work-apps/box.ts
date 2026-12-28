@@ -5,7 +5,7 @@ import type { BoxPlan } from '../connector-programs/box-start.ts'
 import { DEFAULT_PATH, type Confinement } from '../runtimes/confine/args.ts'
 import { isInside } from '../workspace/policy.ts'
 
-// What an app sees in its box (decision 249): the system, Node with npm, the goal's copy and a folder of its own that is deleted
+// What an app sees in its box (decision 250): the system, Node with npm, the goal's copy and a folder of its own that is deleted
 // afterwards. No network, nothing of the person's home, and no other copy.
 
 export const APP_IN_BOX = fileURLToPath(new URL('./box/app.mjs', import.meta.url))

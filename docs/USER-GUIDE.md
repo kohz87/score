@@ -739,6 +739,12 @@ step ends. Each round leaves a line in the chat, and a card at the end says what
 When the limit of a plan is used up, the goal waits until it resets if you ticked **Go on once it resets** under **More**; otherwise it pauses and asks. You can also write to a goal at work from your phone.
 What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. Files that you tick for a goal go into its copy only and are never merged or pushed. If an agent commits one, the goal pauses and names it, also when it comes from an earlier goal's branch. **Start clean** then ends the goal and gives the next one in that chat a new copy; the old copy is kept. Files that may hold a key or password are listed apart: look into one before you tick it.
 An agent that has to ask you something first pauses the goal: write your answer in the chat, then press **Go on**. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
+**Long work: looking at the app.** On the page of a Codex or Claude Code agent, under **Tools**, the card **Screen** has a switch **Browser**. With it the agent
+can open the app it works on, click, type and see it at any width. Press **The app** once and say how it starts: the command, its address and the values it
+needs, with your security password. Use test values only. Then choose **Browser** for the agent on the goal's card, under **More**. Score starts the app from the goal's own copy, in
+a closed place without a network; your own running app is never touched, and every other site is refused. A database in a file works; an app that needs a database
+server, such as Postgres, can't run there yet. What the agent finds stands in the round and on the card at the end, with a picture before and after. It says
+**Repaired** only when an agent has looked again. You can watch on the agent's screen page and take over. If the app doesn't start twice in a row, the goal pauses and says why.
 
 **Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
 **Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.

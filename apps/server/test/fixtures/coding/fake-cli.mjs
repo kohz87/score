@@ -125,7 +125,7 @@ if (log)
 
 if (isGoal(prompt) && !prompt.includes('[fixture:')) {
   process.on('SIGINT', () => process.exit(130))
-  await playGoal(runtime, prompt)
+  await playGoal(runtime, prompt, args)
   process.exit()
 }
 const taskWord = [...prompt.matchAll(/\[task:([^\]"\\]+)\]/g)].at(-1)?.[1]

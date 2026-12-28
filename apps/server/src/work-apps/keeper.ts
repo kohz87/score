@@ -18,7 +18,7 @@ import { forgetAppPlace, forgetAppPlaces, makeAppPlace, type AppPlace } from './
 import type { createAppRuns } from './store.ts'
 import { AppError, AppFailed, type AppStart, type RunningApp, type WorkApps } from './types.ts'
 
-// The apps that run for agents (decision 249). Each belongs to one turn, which ends it. A started box has a row until its
+// The apps that run for agents (decision 250). Each belongs to one turn, which ends it. A started box has a row until its
 // processes are known to be gone, so that a server that starts anew ends what an earlier one left.
 
 export const APP_START_MS = 120_000

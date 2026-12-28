@@ -18,7 +18,7 @@ import type { AppDesks } from '../start-server-desks.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
 import { AppError, AppFailed, type RunningApp, type WorkApps } from './types.ts'
 
-// Which turns of coding agents have a screen, and what it shows (decisions 248 and 249): only a turn that works on a goal, of an agent
+// Which turns of coding agents have a screen, and what it shows (decisions 249 and 250): only a turn that works on a goal, of an agent
 // whose switch is on and for whom the goal's card says "Browser". What it shows is the app in that goal's own copy.
 
 const UNKNOWN =

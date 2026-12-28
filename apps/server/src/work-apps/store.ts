@@ -6,7 +6,7 @@ import { registerKnownSecret } from '../redact.ts'
 import type { LocalProcess } from '../runtimes/score/sandbox/local-ending.ts'
 import type { AppSetting } from './types.ts'
 
-// `work_apps` and `work_app_runs`: the only SQL on them (decision 249).
+// `work_apps` and `work_app_runs`: the only SQL on them (decision 250).
 
 const SettingSchema = z.object({
   ...{ folder: z.string(), command: z.string(), address: z.string() },

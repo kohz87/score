@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { BROWSER_KEYS } from '../../score/tools/types.ts'
 import type { ScreenTool } from './types.ts'
 
-// The tools as the models read them (decision 248). Short: they stand in every turn that has a screen.
+// The tools as the models read them (decision 249). Short: they stand in every turn that has a screen.
 
 export const PICTURES_A_TURN = 60
 export const LARGEST = { width: 1920, height: 1200 } as const

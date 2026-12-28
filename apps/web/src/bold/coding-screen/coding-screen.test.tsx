@@ -1,0 +1,120 @@
+import type { AgentDetail, WorkApps } from '@score/contract'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import fc from 'fast-check'
+import { afterEach, expect, test, vi } from 'vitest'
+import { coder } from '../bold-team-fixtures.ts'
+import { button, field, refusal, serve } from '../providers/providers-test-utils.tsx'
+import { agents, disposeRoomTest, renderInRoom } from '../room/room-test-utils.tsx'
+import { appWords, putOf } from './app-model.ts'
+import { CodingScreenCard } from './CodingScreenCard.tsx'
+
+// Decisions 249 and 250: the Screen card of a coding agent, and how the app starts that it looks at.
+
+afterEach(() => {
+  disposeRoomTest()
+  vi.unstubAllGlobals()
+})
+const agent = agents[1]! as AgentDetail
+const APP = 'coding-agents/builder/work-app'
+const folder = '/srv/example/shop'
+const none: WorkApps = { unready: null, folders: [{ folder, app: null }] }
+const app = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATA_FILE'] }
+const some: WorkApps = { unready: null, folders: [{ folder, app }] }
+
+function open(browser: boolean, answers: Parameters<typeof serve>[0] = {}, apps = none) {
+  let now = { ...coder, id: 'builder', browser }
+  const server = serve({
+    'GET coding-agents': () => Response.json({ items: [now] }),
+    'PATCH coding-agents/builder': (body) => Response.json((now = { ...now, ...(body as object) })),
+    [`GET ${APP}`]: () => Response.json(apps),
+    [`PUT ${APP}`]: () => Response.json(some),
+    [`DELETE ${APP}`]: () => Response.json(none),
+    ...answers,
+  })
+  renderInRoom(<CodingScreenCard agent={agent} />)
+  return server
+}
+const toggle = async () => {
+  const found = screen.getByRole<HTMLInputElement>('switch', { name: 'Browser' })
+  await waitFor(() => expect(found.disabled).toBe(false))
+  return found
+}
+const type = (into: HTMLElement, value: string) => fireEvent.change(into, { target: { value } })
+
+test('off says little and asks for nothing; one press turns it on', async () => {
+  const server = open(false)
+  const browser = await toggle()
+  expect(browser.checked).toBe(false)
+  expect(screen.queryByText('The app')).toBeNull()
+  expect(server.sent.map(({ path }) => path)).not.toContain(APP)
+  fireEvent.click(browser)
+  await waitFor(() => expect(browser.checked).toBe(true))
+  expect(server.by('PATCH')[0]?.body).toEqual({ browser: true })
+  expect(await screen.findByText('The browser is on')).toBeTruthy()
+  expect(await screen.findByText('Say how it starts')).toBeTruthy()
+})
+
+test('turning it off asks first', async () => {
+  const server = open(true)
+  fireEvent.click(await toggle())
+  fireEvent.click(button('Keep it on'))
+  expect(server.by('PATCH')).toEqual([])
+  fireEvent.click(await toggle())
+  fireEvent.click(button('Turn off'))
+  await waitFor(() => expect(server.by('PATCH')).toHaveLength(1))
+  await waitFor(async () => expect((await toggle()).checked).toBe(false))
+  expect(screen.queryByRole('dialog')).toBeNull()
+})
+
+test('how the app starts is sent with the password; a value that is kept is never shown or sent', async () => {
+  const server = open(true, {}, some)
+  fireEvent.click(await screen.findByRole('button', { name: /The app npm run dev/ }))
+  expect(field('Command').value).toBe('npm run dev')
+  type(field('Command'), 'npm start')
+  fireEvent.click(button('Add a value'))
+  type(screen.getAllByLabelText('Name')[1]!, 'MODE')
+  expect(button('Save').disabled).toBe(true)
+  type(field('Value of MODE'), 'test')
+  type(field(/password/i), 'made up')
+  fireEvent.click(button('Save'))
+  await waitFor(() => expect(server.by('PUT')).toHaveLength(1))
+  expect(server.by('PUT')[0]?.body).toEqual({
+    ...{ folder, command: 'npm start', address: app.address, password: 'made up' },
+    values: [{ name: 'DATA_FILE' }, { name: 'MODE', value: 'test' }],
+  })
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+test('a refusal is said in the window, and the password is forgotten', async () => {
+  open(true, { [`PUT ${APP}`]: () => refusal('unsupported', 422, undefined, 'Not this command.') })
+  fireEvent.click(await screen.findByRole('button', { name: /Say how it starts/ }))
+  type(field('Command'), 'sh x')
+  type(field(/password/i), 'made up')
+  fireEvent.click(button('Save'))
+  expect((await screen.findByRole('alert')).textContent).toContain('Not this command.')
+  expect(field(/password/i).value).toBe('')
+})
+
+test('on a phone it only says how it is', async () => {
+  vi.stubGlobal('navigator', { ...navigator, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 19_0) Mobile' }) // prettier-ignore
+  open(true)
+  expect(await screen.findByText('On')).toBeTruthy()
+  expect(screen.queryByRole('switch')).toBeNull()
+  expect(screen.getByText(/You can change this on a computer/)).toBeTruthy()
+})
+
+test('nothing half filled in is ever sent, and nothing that was typed is left out', () => {
+  const value = fc.record({
+    ...{ key: fc.nat(), name: fc.constantFrom('', ' ', 'A', 'B_2') },
+    value: fc.constantFrom(null, '', 'x'),
+  })
+  fc.assert(
+    fc.property(fc.constantFrom('', ' ', 'npm start'), fc.array(value), (command, values) => {
+      const put = putOf({ command, address: 'http://localhost:3000', values }, folder, 'p')
+      const half = values.some(({ name, value }) => (name.trim() === '') !== !value && (name.trim() === '' || value === '')) // prettier-ignore
+      expect(put === null).toBe(command.trim() === '' || half)
+      if (put) expect(put.values).toHaveLength(values.filter(({ name }) => name.trim()).length)
+    }),
+  )
+  expect(appWords({ unready: null, folders: [...some.folders, ...none.folders] }).short).toBe('1 of 2 folders') // prettier-ignore
+})

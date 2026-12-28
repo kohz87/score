@@ -11,7 +11,7 @@ import type { Clock } from '../../score/types.ts'
 import { PICTURES_A_TURN, SCREEN_TOOLS, type ScreenCall, type ScreenInputs } from './page-tools.ts'
 import type { ScreenAnswer, ScreenTurn } from './types.ts'
 
-// The screen of one turn of a coding agent (decision 248). Who acts, on which desk and for which app comes from the turn and never
+// The screen of one turn of a coding agent (decision 249). Who acts, on which desk and for which app comes from the turn and never
 // from a call. What a page says is content: it is read out to the agent and changes nothing it may do.
 
 /** Its message is a sentence for the agent and the person. */

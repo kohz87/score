@@ -9,7 +9,7 @@ import { listenForApp } from '../../src/work-apps/lines.ts'
 import { shortFolder } from './made-up.ts'
 import { connectTo, get, proxyWith, statusOf, until } from './proxy/proxy-helpers.ts'
 
-// LW-s3: the desk of a coding agent reaches the one app it was lent and nothing else, whoever drives it (decision 248).
+// LW-s3: the desk of a coding agent reaches the one app it was lent and nothing else, whoever drives it (decision 249).
 
 const SITE = 'http://localhost:3000'
 function world() {

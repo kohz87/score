@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { short } from './words.ts'
 
-// The app of a goal that doesn't start (decision 250): the second time in a row the goal waits for the person, instead of trying for
+// The app of a goal that doesn't start (decision 251): the second time in a row the goal waits for the person, instead of trying for
 // ever. The runner reads it; a start that works, and "Go on", begin anew.
 
 export const APP_FAILURES = 2

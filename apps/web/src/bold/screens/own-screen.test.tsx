@@ -50,6 +50,20 @@ const open = (agent: AgentSummary, live: LiveScreen) =>
     </ScreenRoot>,
   ).container
 
+test('a coding agent’s screen is Score’s own only while its browser is on (decision 249)', () => {
+  const codex: AgentSummary = { ...builder, engine: 'codex' }
+  const gone = open(codex, desktop({ status: { state: 'unavailable', reason: 'None.' } }))
+  expect(gone.textContent).not.toContain('Other sites are closed')
+  cleanup()
+  expect(open(codex, desktop({ status: { state: 'off' } })).textContent).toContain(
+    'Nobody works here now. The app comes when builder looks at it in long work.',
+  )
+  cleanup()
+  expect(open(codex, desktop({ status: { state: 'running', ...size } })).textContent).toContain(
+    'This is the work’s own copy of the app. Other sites are closed.',
+  )
+})
+
 type Case = [
   name: string,
   live: Partial<LiveScreen>,

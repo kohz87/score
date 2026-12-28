@@ -9,7 +9,7 @@ import { appCommandProblem } from '../../src/work-apps/settings.ts'
 import { appOfFolder, appSeals } from '../../src/work-apps/store.ts'
 import { addAgent, app, coding, db, dir, home, request, setupCodingRuntime } from '../runtimes/coding-runtime-helpers.ts' // prettier-ignore
 
-// What a person says of a project's app (decision 249): who may say it, and what is taken.
+// What a person says of a project's app (decision 250): who may say it, and what is taken.
 
 setupCodingRuntime()
 const PASSWORD = 'made-up-password-0007'

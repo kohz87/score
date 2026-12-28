@@ -38,7 +38,7 @@ export const GoalUseSchema = z.object({
 })
 export type GoalUse = z.infer<typeof GoalUseSchema>
 
-/** What an agent saw to be wrong in the goal's app (decision 250), with a picture that Score took. */
+/** What an agent saw to be wrong in the goal's app (decision 251), with a picture that Score took. */
 export const GoalFindingSchema = z.object({
   n: z.int().positive(),
   round: z.int().positive(),

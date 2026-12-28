@@ -1,10 +1,12 @@
+import fc from 'fast-check'
 import { afterEach, expect, test } from 'vitest'
+import { appStuck, appWorks, noteAppFailure } from '../../src/domain/goals/work/app-failures.ts'
 import { findingsOf } from '../../src/domain/goals/work/findings.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { ask, said, seen } from '../goals/work-helpers.ts'
 import { refOf, screens, use } from './world.ts'
 
-// The screen of a coding agent in a goal (decisions 248 to 250), on fake mode's desk and app.
+// The screen of a coding agent in a goal (decisions 249 to 251), on fake mode's desk and app.
 
 let s: Awaited<ReturnType<typeof screens>>
 afterEach(async () => {
@@ -45,6 +47,19 @@ test('it opens the app, sees it small, notes what is wrong with a picture, and n
     ...['Opens /orders/new', 'Shows it 390 px wide', 'Takes a picture of the page'],
     ...['Writes into field “Amount”', 'Notes: Send is cut off'],
   ])
+})
+
+test('a turn takes 60 pictures and no more; looking without one goes on', async () => {
+  s = await screens()
+  const turn = s.begin()!
+  await use(turn, 'open', { path: '/' })
+  for (let n = 0; n < 60; n += 1)
+    expect((await use(turn, 'look', { picture: true })).png?.length).toBeGreaterThan(0)
+  const more = await use(turn, 'look', { picture: true })
+  expect(more.png).toBeUndefined()
+  expect(more.text).toContain('has taken its 60 pictures')
+  expect(more.text).toContain('Two orders wait.')
+  await turn.end()
 })
 
 test('“fixed” takes a second look with a picture, and the pictures go with the goal', async () => {
@@ -141,6 +156,23 @@ test('LW-screen brake: the app doesn’t start twice in a row, and the goal wait
   await s.w.look()
   expect(goalRow(s.sqlite, s.w.id).state).toBe('running')
   await more.end()
+})
+
+test('LW-s6: the goal waits exactly when the last two starts in a row failed', async () => {
+  s = await screens()
+  const { id } = s.w
+  fc.assert(
+    fc.property(fc.array(fc.boolean(), { maxLength: 12 }), (starts) => {
+      appWorks(s.sqlite, id)
+      const [last, before] = starts.toReversed()
+      // Each stop is followed by "Go on" in life; here the count goes on, so more than two in a row stay stuck.
+      for (const works of starts) {
+        if (works) appWorks(s.sqlite, id)
+        else noteAppFailure(s.sqlite, id, 'It ended.')
+      }
+      expect(appStuck(s.sqlite, id) !== null).toBe(last === false && before === false)
+    }),
+  )
 })
 
 test('turning the switch off ends its screen at once', async () => {

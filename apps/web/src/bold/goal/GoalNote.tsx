@@ -3,6 +3,8 @@ import { useId, useState } from 'react'
 import { useGoal } from './goal-queries.ts'
 import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
 import { GoalClean } from './GoalClean.tsx'
+import { GoalFindings } from './GoalFindings.tsx'
+import { foundWords } from './goal-findings-model.ts'
 import { GoalHome } from './GoalHome.tsx'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalUse } from './GoalUse.tsx'
@@ -20,7 +22,7 @@ export const GoalNote = ({ goalId, round }: { goalId: string; round: number | nu
 function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const { rounds, round: done, failed } = useGoalRound(goalId, round)
+  const { rounds, round: done, failed, findings } = useGoalRound(goalId, round)
   if (!done)
     return (
       <p className="goal-quiet">
@@ -57,6 +59,7 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
                   .filter(Boolean)
                   .join(' · ')}
               </p>
+              <GoalFindings findings={findings.filter((finding) => finding.round === one.round)} />
             </div>
           ))}
         </div>
@@ -77,6 +80,7 @@ function GoalEnd({ goalId }: { goalId: string }) {
       copy={work?.copy ?? null}
       behind={work?.leftBehind ?? []}
       use={work?.use ?? null}
+      findings={work?.findings ?? []}
     />
   )
 }
@@ -95,6 +99,7 @@ export function GoalEnded({
   copy,
   behind = [],
   use = null,
+  findings = [],
 }: {
   goal: GoalView
   files: readonly GoalFile[]
@@ -102,6 +107,7 @@ export function GoalEnded({
   copy: GoalWork['copy']
   behind?: readonly string[]
   use?: GoalWork['use']
+  findings?: GoalWork['findings']
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -125,6 +131,12 @@ export function GoalEnded({
           <h3>Done when</h3>
           {ran && <p className="goal-quiet">Score ran the commands after the last change.</p>}
           <GoalLines lines={lines} />
+        </div>
+      )}
+      {findings.length > 0 && (
+        <div>
+          <h3>{foundWords(findings)}</h3>
+          <GoalFindings findings={findings} over />
         </div>
       )}
       {count > 0 && (

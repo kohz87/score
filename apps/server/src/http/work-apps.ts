@@ -13,7 +13,7 @@ import { confirmer } from './long-work-settings.ts'
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 const NOT_HERE = 'Score can’t run apps for its agents here.'
 
-/** How the app of a project is started (contract §8, decision 249): the only routes that change it, each a person's own act. */
+/** How the app of a project is started (contract §8, decision 250): the only routes that change it, each a person's own act. */
 export function registerWorkAppRoutes(
   app: FastifyInstance,
   deps: {

@@ -28,7 +28,7 @@ import { noteDeskBase, workspaceBase } from './workspace/base.ts'
 import { forbiddenForms } from './workspace/policy.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 
-// The only place that makes the screens of coding agents and what runs the apps they look at (decisions 248 and 249). Making them
+// The only place that makes the screens of coding agents and what runs the apps they look at (decisions 249 and 250). Making them
 // starts nothing: an app starts when an agent that may look opens a page of it.
 
 export interface WorkScreenDeps {

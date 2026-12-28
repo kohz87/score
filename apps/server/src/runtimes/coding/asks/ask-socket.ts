@@ -6,7 +6,7 @@ import { AskSession, HelloSchema, MAX_FRAME_BYTES, parsedFrame, type Asker } fro
 
 // The private line on which a launched program asks (RT.CC-11). A token is good for one connection of one launch, and all
 // that connection can do is ask and take a question back: there is no word in it that answers, lists or changes one. A
-// screen of the agent goes over the same line with a token of its own (decision 248), and neither can do what the other does.
+// screen of the agent goes over the same line with a token of its own (decision 249), and neither can do what the other does.
 
 const HELLO_MS = 5_000
 const MAX_HELLO_BYTES = 1024

@@ -17,7 +17,12 @@ export const noSideScroll = (page: Page) =>
     .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
     .toBe(true)
 
-export async function withAgents(page: Page, tag: string, work: (ids: string[]) => Promise<void>) {
+export async function withAgents(
+  page: Page,
+  tag: string,
+  work: (ids: string[]) => Promise<void>,
+  second: 'claude-code' | 'codex' = 'claude-code',
+) {
   const ids = ['atlas', 'birch'].map((name) => `${name}-${tag}-${Date.now().toString(36)}`)
   await pair(page, 'score-agent')
   await setScorePassword(page)
@@ -29,7 +34,7 @@ export async function withAgents(page: Page, tag: string, work: (ids: string[]) 
           ...{
             id,
             name: n ? 'Birch' : 'Atlas',
-            runtime: 'claude-code',
+            runtime: n ? second : 'claude-code',
             permission: 'workspace-write',
           },
           acknowledgeReads: true,

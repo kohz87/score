@@ -2,7 +2,7 @@ import { chmodSync } from 'node:fs'
 import { createServer, type Server, type Socket } from 'node:net'
 import type { Duplex } from 'node:stream'
 
-// The way to an app in its box (decision 249), from Score's side: the box calls, Score answers. Lines wait here until the browser
+// The way to an app in its box (decision 250), from Score's side: the box calls, Score answers. Lines wait here until the browser
 // of the agent needs one. What the box says on a line that nobody took is no answer to anything, so that line is cut.
 
 const KEPT = 32

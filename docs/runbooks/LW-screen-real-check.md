@@ -1,0 +1,31 @@
+# A browser for coding agents: what to try with the real programs
+
+Not done yet. The tests use made-up programs (`fake-screen.mjs`) over the real bridge, line and arguments, and the real box of the app
+(`real-app.test.ts`). What the real Claude Code, the real Codex and the real desk make of it is open until the table below is filled in.
+
+Use a made-up project with a web server in plain Node (`node server.mjs`, port 3000) and a page with one fault at 390 px. Use an installation of Score for tests, with a
+data folder and a port of its own. It costs model turns on both plans.
+
+## Steps
+
+1. Add a Claude Code agent and a Codex agent that both work in that project. Turn on **Browser** for both, and say how the app starts.
+2. Write a goal: the Claude Code agent repairs, the Codex agent looks after each round. Choose **Browser** for both under **More**. Start it.
+3. Watch the agent's screen page during a round, take over once, and give it back.
+4. Press **Stop** while the app runs. Then `systemctl --user list-units 'score-*'` has neither the app nor the desk.
+5. Kill Score while the app runs and start it again. The same list is empty after the start.
+
+## Points
+
+| Point | What has to be seen | Result |
+|---|---|---|
+| Claude Code finds the server | `mcp__score_screen` tools in its first record, beside `--strict-mcp-config`; no question about them at "read-only" and "workspace-write" | |
+| Codex finds the server | The `-c mcp_servers.score_screen.*` settings are taken, also by `exec resume`; `default_tools_approval_mode="approve"` works together with `approval_policy="never"` | |
+| Pictures reach the model | Ask for something that only the picture shows, such as a colour. In both programs | |
+| Length of an answer | A page with much text comes whole, or the program says that it cut it. Note its limit | |
+| A long wait | Hold the screen as a person for 3 minutes: the call waits and goes on in both programs | |
+| Width | "size" 390 × 844 and 1920 × 1080: `window.innerWidth` of the page is that, and the picture too | |
+| Cut-off button | The Codex agent notes it with a picture, the other one repairs it, and it is seen again as repaired | |
+| Other sites | A link to another site is refused, and the page says so | |
+| Live reload | A development server that opens a WebSocket to itself works | |
+| The box | `npm run dev` of a common tool starts without a network. Note what it misses | |
+| Time and memory | From "open" to the first page; memory of the app and of the desk together | |

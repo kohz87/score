@@ -9,7 +9,7 @@ import { listRefusal } from '../runtimes/coding/long-work/list-rule.ts'
 import { siteOfApp } from './address.ts'
 import { appOfFolder, dropApp, putApp, type AppSeals } from './store.ts'
 
-// What a person can say of a project's app (decision 249). Who may say it is `http/work-apps.ts`.
+// What a person can say of a project's app (decision 250). Who may say it is `http/work-apps.ts`.
 
 const no = (message: string) => new HttpError(422, 'unsupported', message)
 

@@ -11,6 +11,7 @@
       .bold-screen-switch,
       .bold-lw-card,
       .bold-lw-always,
+      .bold-cs,
       .kn-mem-asks,
       .kn-mem-decide,
       .kn-mem-says
@@ -59,7 +60,13 @@
   }
   html[data-look='custom']
     [data-ui='bold']
-    :is(.bold-sb-dialog, .bold-screen-switch, .bold-lw-card, .bold-lw-always)[data-protected]
+    :is(
+      .bold-sb-dialog,
+      .bold-screen-switch,
+      .bold-lw-card,
+      .bold-lw-always,
+      .bold-cs
+    )[data-protected]
     .btn {
     background-color: #ffffff !important;
     color: #12131a !important;

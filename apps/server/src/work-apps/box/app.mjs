@@ -1,4 +1,4 @@
-// The first program inside the box of an app that agents work on (decision 249), run by Node with one argument: the plan that
+// The first program inside the box of an app that agents work on (decision 250), run by Node with one argument: the plan that
 // `box.ts` wrote. It reads the person's values from its input, starts the app, and keeps lines open to Score's socket: at the
 // first word on one it joins it to the app's own port. So the app is reached without an address on any network, and nothing in
 // the box can choose where a line of Score's leads. It is no wall: the walls are bwrap's.

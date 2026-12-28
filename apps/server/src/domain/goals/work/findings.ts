@@ -5,7 +5,7 @@ import { readAgent } from '../../agents.ts'
 import type { GoalRow } from '../store.ts'
 import { short } from './words.ts'
 
-// What agents saw to be wrong in the app of a goal (decision 250). Their words are data: nothing of a finding decides anything. It is
+// What agents saw to be wrong in the app of a goal (decision 251). Their words are data: nothing of a finding decides anything. It is
 // fixed only when an agent has looked at that page again and Score took a picture of it.
 
 export const FINDINGS_MAX = 200

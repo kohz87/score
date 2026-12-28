@@ -1,4 +1,4 @@
--- Decision 249: how the app of a project is started. A person says it, with the password; once for each project.
+-- Decision 250: how the app of a project is started. A person says it, with the password; once for each project.
 CREATE TABLE work_apps (
   folder TEXT PRIMARY KEY CHECK (length(folder) > 0), -- the project's real folder
   command TEXT NOT NULL CHECK (length(command) > 0), -- one line, run without a shell

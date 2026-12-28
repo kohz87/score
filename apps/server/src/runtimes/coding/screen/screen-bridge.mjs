@@ -1,4 +1,4 @@
-// What a coding program starts to use the screen Score lends it (decision 248): it passes whole messages between the program and
+// What a coding program starts to use the screen Score lends it (decision 249): it passes whole messages between the program and
 // Score's private socket, and decides nothing. Without the line every request gets an error, so no call waits for ever.
 // Usage: node screen-bridge.mjs <the launch's ticket file>. Node built-ins only: it runs beside the program, not in Score.
 import { readFileSync } from 'node:fs'

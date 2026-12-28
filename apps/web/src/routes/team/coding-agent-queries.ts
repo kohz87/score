@@ -35,7 +35,11 @@ export function useCodingAgentState(agentId: string): {
   return { agent, status: query.isPending ? 'loading' : 'ready' }
 }
 
-export function useCodingPatch(coding: CodingAgent, onChanged: () => void, done: () => void) {
+export function useCodingPatch(
+  coding: Pick<CodingAgent, 'id'>,
+  onChanged: () => void,
+  done: () => void,
+) {
   const client = useQueryClient()
   return useMutation({
     mutationFn: async (patch: Record<string, unknown>) =>

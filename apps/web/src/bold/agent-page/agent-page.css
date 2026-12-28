@@ -175,11 +175,11 @@
   align-items: stretch;
 }
 
-[data-ui='bold'] .bold-agent-tools > .bold-mc {
+[data-ui='bold'] :is(.bold-agent-tools, .bold-agent-stack) > .bold-mc {
   gap: var(--s3);
 }
 
-[data-ui='bold'] .bold-agent-tools > .bold-mc > p {
+[data-ui='bold'] :is(.bold-agent-tools, .bold-agent-stack) > .bold-mc > p {
   margin: 0;
 }
 

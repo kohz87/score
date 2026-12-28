@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { answers, listenForApp, type AppLines } from '../../src/work-apps/lines.ts'
 import { shortFolder } from '../desks/made-up.ts'
 
-// Score's end of the way to an app in its box (decision 249), on a real socket of a temporary folder.
+// Score's end of the way to an app in its box (decision 250), on a real socket of a temporary folder.
 
 let folder: string
 let lines: AppLines

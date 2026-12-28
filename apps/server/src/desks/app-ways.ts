@@ -2,7 +2,7 @@ import type { Duplex } from 'node:stream'
 import type { DeskId } from './types.ts'
 
 // A desk for one app that is worked on, instead of the web: its browser reaches that app and nothing else, whoever drives
-// it. The app has no address on any network; Score alone has the line to it (decision 248).
+// it. The app has no address on any network; Score alone has the line to it (decision 249).
 
 export interface AppWay {
   /** `hostKeyOf` of the address under which the app believes to be. */
