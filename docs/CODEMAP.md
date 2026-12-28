@@ -473,6 +473,7 @@ likely to be the entry point for a change.
 - `e2e/v2-needs-you.spec.ts` — Needs you at 1440/1000/390px, dark and light: all waiting items, the room's card, keyboard answers.
 - `e2e/removed-agent-chat.spec.ts` — the chat of an agent that left: read-only from a link and from Search.
 - `e2e/v2-reports.spec.ts` — the old Reports and Usage addresses, query and #hash kept.
+- `e2e/locks.ts`, `e2e/lock-queue.ts` — which spec may change the team and other shared state now; whose turn it is between the workers.
 - `e2e/v2-shell.spec.ts` — the v2 shell at 1440/1000/390px, dark and light: rail and bar geometry, frame, keyboard, reduced motion, dead-rail paths, short window, 601–860px.
 - `e2e/v2-protected-clear.spec.ts` — nothing floating lies over a protected card's buttons (chip, undo toasts, safe-look banner) at four widths, on the room and on the pages that scroll.
 - `e2e/v2-chats.spec.ts` — the chat screen at 1440/1000/390px, dark and light: list width, the shared column edges, the picker by keyboard and under a hostile theme, the one-line context bar, menus on a phone screen, focus rings.
@@ -2723,7 +2724,7 @@ likely to be the entry point for a change.
 - `scripts/codex-task.sh` — task worktree launcher.
 - `scripts/load-test.ts` — local load test orchestration entry.
 - `scripts/long-work-check.ts` — whether long work goes with the Claude Code on this computer (LW-2); a person starts it.
-- `scripts/screen-check.ts` — whether the browser for coding agents and the box of their app work with the programs of this computer; a person starts it. `scripts/screen-check/points.ts`, `made-up-app.ts`, `stage.ts` (Score's own parts put together, with data of their own), `suites.ts` (the opt-in tests of the desk and of systemd).
+- `scripts/screen-check.ts` — whether the browser for coding agents and the box of their app work with the programs of this computer; a person starts it. `scripts/screen-check/points.ts`, `made-up-app.ts`, `stage.ts` (Score's own parts put together, with data of their own), `suites.ts` (the opt-in tests of the desk and of systemd, and why one failed).
 - `scripts/long-work-check/stop-one.ts` — Stop for one task in it, found as Score finds it.
 - `scripts/long-work-check/points.ts`, `turn.ts`, `project.ts` — its points, one turn as Score plays it with the count of the model's turns, the made-up project; `programs.ts` — the programs it started; `records.ts` — reads what the program wrote.
 - `scripts/load-test/config.ts` — load-test environment knobs, paths and performance budgets.

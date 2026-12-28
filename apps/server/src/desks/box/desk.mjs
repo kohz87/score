@@ -13,6 +13,8 @@ const PASSAGE = 13
 
 const SCREEN_MS = 10_000
 const KEPT = 2000
+/** So long a new client of the control line waits for the end of the one before. */
+const TURN_MS = 1000
 
 const children = []
 let ready = false
@@ -77,6 +79,8 @@ const toProxy = (socket) =>
 /** The browser's control line for one client at a time. Messages end with a NUL, and none is cut by a change of client. */
 function controlLine(toBrowser, fromBrowser) {
   let client = null
+  /** Score closes its line and opens the next at once: that one can be here before the end of the first is heard. */
+  let next = null
   let halfSaid = false
   let halfHeard = false
   let skip = false
@@ -95,9 +99,7 @@ function controlLine(toBrowser, fromBrowser) {
   })
   toBrowser.on('drain', () => client?.resume())
 
-  return createServer((socket) => {
-    socket.on('error', () => undefined)
-    if (client !== null) return socket.destroy()
+  function take(socket) {
     client = socket
     skip = halfHeard
     if (toBrowser.writableNeedDrain) socket.pause()
@@ -111,6 +113,22 @@ function controlLine(toBrowser, fromBrowser) {
       if (halfSaid) toBrowser.write('\0')
       halfSaid = false
       fromBrowser.resume()
+      if (next === null) return
+      const { socket: one, late } = next
+      next = null
+      clearTimeout(late)
+      take(one)
+    })
+  }
+  return createServer((socket) => {
+    socket.on('error', () => undefined)
+    if (client === null) return take(socket)
+    if (next !== null) return socket.destroy()
+    const late = setTimeout(() => socket.destroy(), TURN_MS)
+    next = { socket, late }
+    socket.on('close', () => {
+      clearTimeout(late)
+      if (next?.socket === socket) next = null
     })
   })
 }

@@ -1,8 +1,10 @@
 import { APP_ROOT, AppMessagesSchema, type BotScreenStatus } from '@score/contract'
 import fc from 'fast-check'
 import { randomBytes } from 'node:crypto'
-import { request as httpRequest } from 'node:http'
+import { subscribe, unsubscribe } from 'node:diagnostics_channel'
+import { request as httpRequest, type IncomingMessage, type ServerResponse } from 'node:http'
 import { setTimeout as wait } from 'node:timers/promises'
+import type { TLSSocket } from 'node:tls'
 import { afterEach, expect, test } from 'vitest'
 import { framesFor } from '../../src/runtimes/coding/translate-frames.ts'
 import type { RunTranslation } from '../../src/runtimes/coding/translate-types.ts'
@@ -12,7 +14,7 @@ import type { CheckedCall } from '../../src/runtimes/score/tools/types.ts'
 import { FORM, handBack, screened, SHOP, take, type Taken } from '../score/r6-helpers.ts'
 import { PASSWORD, until, type Joined } from '../score/join-helpers.ts'
 import { atWork, screen, screens, screenWorld } from './screen-helpers.ts'
-import { endStreams, listen } from './stream-helpers.ts'
+import { atEnd, endStreams, listen } from './stream-helpers.ts'
 
 // What the review of the screens found (docs/bugs/v2.md, NEW A8): who has control in the moment of the answer, and what a step says.
 
@@ -220,9 +222,21 @@ test('a page that is fetched without a screen is nothing to watch, and isn’t i
 test('a phone that doesn’t read its pictures holds two of them at most, and nobody else waits for it', async () => {
   const { score, phone } = await screenWorld()
   const port = score.server.port.desks!
-  const [bytes, sent] = [randomBytes(4_000_000), { count: 0 }]
+  const bytes = randomBytes(4_000_000)
+  const held = { now: 0, most: 0 }
   port.botScreenStatus = async () => ({ state: 'running', width: 800, height: 600, frameSeq: 7 })
-  port.botScreenFrame = async () => ({ seq: 7, png: (sent.count++, bytes) })
+  port.botScreenFrame = async () => {
+    held.now += 1
+    held.most = Math.max(held.most, held.now)
+    return { seq: 7, png: bytes }
+  }
+  // On a busy computer the system takes a whole picture at times before the phone has stopped reading. Score holds nothing of it then.
+  const sent = (message: unknown) => {
+    const { request, response } = message as { request: IncomingMessage; response: ServerResponse }
+    if (request.url?.includes('/picture') && response.statusCode === 200) held.now -= 1
+  }
+  subscribe('http.server.response.finish', sent)
+  atEnd(() => unsubscribe('http.server.response.finish', sent))
   const row = await screens(phone)
   expect(row.rest.some(({ agentId }) => agentId === 'writer')).toBe(true)
   score.server.db.tx((sqlite) => {
@@ -231,16 +245,32 @@ test('a phone that doesn’t read its pictures holds two of them at most, and no
   })
   const { door } = phone
   const path = `${APP_ROOT}/screens/writer/picture?size=small`
-  const sockets = []
-  for (let n = 0; n < 5; n++) {
+  const sockets: TLSSocket[] = []
+  /** It asks, and never reads a byte of the answer. */
+  const asks = async () => {
     const socket = await phone.connect(door!.port, door!.key)
     socket.on('error', () => undefined)
-    sockets.push(socket)
-    // It asks, and never reads a byte of the answer.
-    httpRequest({ ...{ createConnection: () => socket, path }, headers: { 'x-score-app': '1' } }, (answer) => answer.pause()).on('error', () => undefined).end() // prettier-ignore
+    const status = await new Promise<number>((resolve, reject) => {
+      httpRequest({ ...{ createConnection: () => socket, path }, headers: { 'x-score-app': '1' } }, (answer) => {
+        answer.pause()
+        resolve(answer.statusCode!)
+      }).on('error', reject).end() // prettier-ignore
+    })
+    if (status === 200) sockets.push(socket)
+    else socket.destroy()
+    return status
+  }
+  for (let refused = 0; refused < 3;) {
+    const before = held.now
+    const status = await asks()
+    if (status !== 200) {
+      expect([status, before]).toEqual([429, 2])
+      refused += 1
+    }
+    // Slower than three in a second, which is refused too.
     await wait(450)
   }
-  expect(sent.count).toBe(2)
+  expect(held.most).toBe(2)
   // The rest of the API still answers it at once.
   expect((await phone.ask('GET', '/screens')).status).toBe(200)
   expect((await phone.ask('GET', `/screens/writer/picture?size=small`)).status).toBe(429)

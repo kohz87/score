@@ -154,6 +154,29 @@ test('the screen first, then the browser on it; the control line is for its owne
   await expect.poll(() => lives('screen')).toBe(false)
 })
 
+test('NEW LW-s-22: a line that is opened right after the last one was closed is taken, and a third is not', async () => {
+  const { plan, ready, child } = await desk()
+  await ready()
+  let last = line(plan.control)
+  last.say('first')
+  await expect.poll(() => last.got).toEqual(['echo first'])
+  for (const word of ['one', 'two', 'three']) {
+    // Held for a moment, the program finds the end of one and the start of the next together, as on a busy computer.
+    child.kill('SIGSTOP')
+    last.socket.destroy()
+    last = line(plan.control)
+    last.say(word)
+    await once(last.socket, 'connect')
+    child.kill('SIGCONT')
+    await expect.poll(() => last.got).toEqual([`echo ${word}`])
+  }
+  const [waits, third] = [line(plan.control), line(plan.control)]
+  waits.say('waits')
+  await closed(third.socket)
+  last.socket.destroy()
+  await expect.poll(() => waits.got).toEqual(['echo waits'])
+})
+
 test.each([
   ['the screen', 11, 'screen'],
   ['the browser', 12, 'browser'],

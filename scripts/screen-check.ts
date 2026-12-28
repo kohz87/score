@@ -1,5 +1,6 @@
 // `pnpm screen-check`: whether the browser for coding agents and the box of their app work with the real programs of this computer
-// (docs/runbooks/LW-screen-real-check.md). No model is asked. It prints what passed, and nothing that a page or a program said.
+// (docs/runbooks/LW-screen-real-check.md). No model is asked. It prints what passed, and of a test that failed
+// the first line of why.
 //
 // The real programs start only when a person says `--real`. Never from a test or CI.
 import { existsSync, mkdirSync, rmSync } from 'node:fs'
@@ -162,7 +163,8 @@ export async function runCheck(options: CheckOptions): Promise<number> {
       await unlessLeaving()
       if (!(await suite.end())) isClean = false
       suite = null
-      for (const { title, passed } of results) tell(passed, `${one.id}: ${title}`)
+      for (const { title, passed, why } of results)
+        tell(passed, `${one.id}: ${title}${why ? `. ${why}` : ''}`)
       for (let n = results.length; n < one.tests; n += 1)
         tell(false, `${one.id}: a test of ${one.file} didn’t run`)
     }

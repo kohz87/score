@@ -16,8 +16,13 @@ interface Said {
   sessionId?: string
 }
 
-/** The browser behind `desk.mjs`: it outlives each line, and one line at a time is connected. */
-function madeUpBrowser() {
+interface Target {
+  targetId: string
+  type: string
+  url: string
+}
+/** The browser behind `desk.mjs`: it outlives each line, and one line at a time is connected. `beside`: what each line is told of too. */
+function madeUpBrowser(beside: (line: number) => { before: Target[]; after: Target[] }) {
   const heard: Said[] = []
   let line: Duplex | null = null
   let scores: Duplex | null = null
@@ -29,14 +34,17 @@ function madeUpBrowser() {
     frameTree: { frame: { id: 'T', loaderId: 'L', url, securityOrigin: '' } },
   })
   function handle({ id, method, params, sessionId }: Said) {
-    if (method === 'Target.setAutoAttach' && params['autoAttach'] === true)
+    const attached = (targetInfo: Target, session: string) =>
       say({
         method: 'Target.attachedToTarget',
-        params: {
-          ...{ sessionId: `S${lines}`, waitingForDebugger: false },
-          targetInfo: { targetId: 'T', type: 'page', url },
-        },
+        params: { sessionId: session, waitingForDebugger: false, targetInfo },
       })
+    if (method === 'Target.setAutoAttach' && params['autoAttach'] === true && !sessionId) {
+      const { before, after } = beside(lines)
+      for (const one of before) attached(one, `S${lines}-${one.targetId}`)
+      attached({ targetId: 'T', type: 'page', url }, `S${lines}`)
+      for (const one of after) attached(one, `S${lines}-${one.targetId}`)
+    }
     const history = { currentIndex: 0, entries: [{ id: 1, url, title: 'Shop' }] }
     const results: Record<string, object> = {
       'Page.getFrameTree': TREE(),
@@ -69,15 +77,17 @@ function madeUpBrowser() {
           handle(message)
         }
       })
-      ours.on('close', () => void (line = null))
+      // The end of an earlier line is heard after the next one has begun.
+      ours.on('close', () => void (line === theirs && (line = null)))
       return ours
     },
   }
 }
 
-function world() {
+const ALONE = () => ({ before: [], after: [] })
+function world(beside: Parameters<typeof madeUpBrowser>[0] = ALONE) {
   const clock = new MadeUpClock()
-  const chrome = madeUpBrowser()
+  const chrome = madeUpBrowser(beside)
   const asked: string[] = []
   const lines = createBrowserLines({
     clock,
@@ -141,4 +151,32 @@ test('a browser that doesn’t answer keeps nobody out, and the line is closed a
   expect(await clock.until(lease.take('builder', 'desk:a'))).toMatchObject({ ok: true })
   expect(chrome.connected()).toBe(false)
   lines.close()
+})
+
+test('NEW LW-s-19: Chrome’s own part is never the page, and the page isn’t closed for it, whichever it names first', async () => {
+  // Chrome 158 names the list below its address bar so: a part of its own on the first line, a page on the next ones.
+  const part = (line: number) => ({
+    ...{ targetId: 'O', url: 'chrome://omnibox-popup.top-chrome/' },
+    type: line === 1 ? 'browser_ui' : 'page',
+  })
+  const places = ['nowhere', 'before', 'after'] as const
+  // Where it stands on the first line, and on the one after the hand-over.
+  const ways = places.flatMap((first) => places.map((then) => [first, then] as const))
+  const play = async (way: (typeof ways)[number]) => {
+    const { chrome, lease, lines, read } = world((line) => ({
+      before: way[line - 1] === 'before' ? [part(line)] : [],
+      after: way[line - 1] === 'after' ? [part(line)] : [],
+    }))
+    const sites = [(await read()).state.site]
+    await lease.take('builder', 'desk:a')
+    await lease.handBack('builder', 'desk:a', null)
+    sites.push((await read()).state.site)
+    lines.close()
+    const closed = chrome.heard.filter(({ method }) => method === 'Target.closeTarget').length
+    return { way, sites, closed, lines: chrome.count() }
+  }
+  const site = 'https://shop.example:443'
+  expect(await Promise.all(ways.map(play))).toEqual(
+    ways.map((way) => ({ way, sites: [site, site], closed: 0, lines: 2 })),
+  )
 })

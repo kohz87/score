@@ -1,3 +1,4 @@
+import fc from 'fast-check'
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs' // prettier-ignore
 import { createServer, type AddressInfo } from 'node:net'
@@ -10,7 +11,12 @@ import { plan, runCheck, type CheckOptions } from '../../../../scripts/screen-ch
 import { APP, DONE, FILE, LIVE } from '../../../../scripts/screen-check/made-up-app.ts'
 import { POINTS, type Point, type Stage } from '../../../../scripts/screen-check/points.ts'
 import { openStage } from '../../../../scripts/screen-check/stage.ts'
-import { clearUnits, SUITES, type Suite } from '../../../../scripts/screen-check/suites.ts'
+import {
+  clearUnits,
+  firstLine,
+  SUITES,
+  type Suite,
+} from '../../../../scripts/screen-check/suites.ts'
 import { alive } from '../helpers/coding-harness.ts'
 import { loopbackFetch } from '../helpers/loopback-fetch.ts'
 
@@ -152,24 +158,49 @@ test('what still runs afterwards, or a screen that doesn’t open, isn’t passe
 })
 
 /** As vitest writes it. */
-const report = (...tests: [string, string][]) =>
+const report = (...tests: [string, string, string?][]) =>
   JSON.stringify({
-    testResults: [{ assertionResults: tests.map(([title, status]) => ({ title, status })) }],
+    testResults: [
+      {
+        assertionResults: tests.map(([title, status, why]) => ({
+          ...{ title, status, failureMessages: why === undefined ? [] : [why] },
+        })),
+      },
+    ],
   })
 const made = (file: string, tests: number): Suite => ({ id: 'desk', file, tests })
 
 test('of the tests it says which passed; one that was skipped or never came hasn’t', async () => {
-  const said = report(['one', 'passed'], ['two', 'failed'], ['three', 'skipped'])
+  const said = report(
+    ['one', 'passed'],
+    ['two', 'failed', 'Error: The page was closed.\n    at SECRET'],
+    ['three', 'skipped'],
+  )
   const failed = await run({
     suites: [made('a.test.ts', 4)],
     runner: (_file, path) => ['-e', `require('fs').writeFileSync(${JSON.stringify(path)}, ${JSON.stringify(said)}); console.log('SECRET')`], // prettier-ignore
   })
   expect(failed).toBe(3)
   expect(lines).toEqual([
-    ...['passed  desk: one', 'FAILED  desk: two', 'FAILED  desk: three'],
+    ...[
+      'passed  desk: one',
+      'FAILED  desk: two. Error: The page was closed.',
+      'FAILED  desk: three',
+    ],
     'FAILED  desk: a test of a.test.ts didn’t run',
     ...['passed  end: Nothing of it runs any more', '2 of 5 passed.'],
   ])
+})
+
+test('of a failure one plain line is told, whatever stands in it', () => {
+  fc.assert(
+    fc.property(fc.string({ unit: 'binary', maxLength: 400 }), (text) => {
+      const line = firstLine(text)
+      expect(line).not.toMatch(/\p{Cc}/u)
+      expect([...line].length).toBeLessThanOrEqual(201)
+    }),
+  )
+  expect(firstLine('\x1b[31mError: no\x1b[39m\n- Expected')).toBe('Error: no')
 })
 
 const SLEEPS = 'setInterval(() => {}, 1000)'

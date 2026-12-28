@@ -14,6 +14,8 @@ const NOTES = 10
 const BLANK = 'about:blank'
 const CLOSED = 'The browser has closed.'
 const ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true }
+/** Chrome's own parts, as the list below its address bar. After a hand-over it calls them pages too, and names them first at times. */
+const CHROMES_OWN = /^chrome:\/\/[a-z0-9-]+\.top-chrome\//
 const NOTHING_KEPT = { maxTotalBufferSize: 0, maxResourceBufferSize: 0 } as const
 
 /** An element of the last reading: enough to see that it is still the same one. */
@@ -260,13 +262,14 @@ export class Tab {
         if (targetInfo.type !== 'page') this.watchPart(sessionId)
         return
       }
-      if (targetInfo.type === 'page' && this.session === undefined) {
+      const isPage = targetInfo.type === 'page' && !CHROMES_OWN.test(targetInfo.url)
+      if (isPage && this.session === undefined) {
         this.session = sessionId
         this.mainFrame = targetInfo.targetId
         this.adopted = this.adopt(sessionId, waitingForDebugger)
         this.adopted.catch(() => {})
         this.changed()
-      } else if (targetInfo.type === 'page') {
+      } else if (isPage) {
         // It was held at its start, so it has sent nothing yet. `Page.windowOpen` says where it wanted to go.
         this.quietly('Target.closeTarget', { targetId: targetInfo.targetId })
       } else {

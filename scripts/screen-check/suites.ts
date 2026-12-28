@@ -4,6 +4,7 @@ import { mkdirSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { stripVTControlCharacters } from 'node:util'
 import { listInstallationUnits } from '../../apps/server/src/runtimes/coding/unit-systemctl.ts'
 import {
   realRunTool,
@@ -12,7 +13,8 @@ import {
 } from '../../apps/server/src/runtimes/coding/unit-systemd-types.ts'
 import type { Programs } from '../long-work-check/programs.ts'
 
-// The opt-in tests that need this computer's real desk and systemd, each file by itself. Of what they say only passed or failed is told.
+// The opt-in tests that need this computer's real desk and systemd, each file by itself. Told is what passed, and the first line of why
+// one failed.
 
 const SERVER = fileURLToPath(new URL('../../apps/server/', import.meta.url))
 
@@ -39,8 +41,14 @@ const vitest: Runner = (file, report) => [
   ...['run', file, '--reporter=json', `--outputFile=${report}`],
 ]
 
+export interface TestResult {
+  title: string
+  passed: boolean
+  /** The first line of why it failed. */
+  why?: string
+}
 export interface SuiteRun {
-  done: Promise<{ title: string; passed: boolean }[]>
+  done: Promise<TestResult[]>
   /** Ends it and what it left behind, by its own mark. False: something is still there. Any number of times. */
   end(): Promise<boolean>
 }
@@ -87,14 +95,29 @@ export function runSuite(
   }
 }
 
+const LINE_MAX = 200
+/** One line without colours or signs that steer the terminal: a page may have a part in it. */
+export function firstLine(text: string): string {
+  const [line = ''] = stripVTControlCharacters(text)
+    .trimStart()
+    .split(/[\r\n]/)
+  const plain = [...line.replace(/\p{C}/gu, '')]
+  return plain.length > LINE_MAX ? `${plain.slice(0, LINE_MAX).join('')}…` : plain.join('')
+}
+
 /** The titles are those in our own files. */
-function resultsOf(report: string): { title: string; passed: boolean }[] {
+function resultsOf(report: string): TestResult[] {
   try {
     const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as {
-      testResults: { assertionResults: { title: string; status: string }[] }[]
+      testResults: {
+        assertionResults: { title: string; status: string; failureMessages?: string[] }[]
+      }[]
     }
     return testResults.flatMap(({ assertionResults }) =>
-      assertionResults.map(({ title, status }) => ({ title, passed: status === 'passed' })),
+      assertionResults.map(({ title, status, failureMessages }) => {
+        const why = firstLine(failureMessages?.[0] ?? '')
+        return { title, passed: status === 'passed', ...(why && { why }) }
+      }),
     )
   } catch {
     // It was ended before it wrote one.

@@ -1,6 +1,6 @@
-import { mkdirSync, rmSync, statSync, utimesSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from '@playwright/test'
+import { takeTurn } from './lock-queue.ts'
 
 // Specs run in parallel workers on ONE server, so some of its state is shared. A spec that changes such state, or reads
 // something that depends on it, takes the matching lock around the part that matters (T3, 2026-10-18):
@@ -15,43 +15,32 @@ import { test } from '@playwright/test'
 //    folder (bold-workspaces.spec.ts).
 //  - 'score-password': the one security password of the server of Score's own agents. Two tests that set it for the first
 //    time at once are refused, as two people would be (score-worker.ts).
-// A directory is the lock (mkdir is atomic across processes); one left by a crashed worker is taken over after a
-// minute. Always take 'roster' before 'model-lists'.
-const STALE_MS = 60_000
+// Who waits longest is next (lock-queue.ts). Always take 'roster' before 'model-lists'.
+const STUCK_MS = 120_000
 export type LockName =
   'model-lists' | 'roster' | 'builder-questions' | 'keeper-chat' | 'keeper-place' | 'score-password'
 
-/** Waits for the lock and returns the function that releases it. */
+/**
+ * Waits for the lock and returns the function that releases it. Waiting is not the test's own time: without this, a test ran out
+ * before it began, with no word of where, and a wait cut short that way could still take the lock and never give it back. The wait
+ * ends by itself when one holder keeps the lock for two minutes.
+ */
 export async function acquireLock(name: LockName): Promise<() => void> {
-  const dir = join(process.env.SCORE_E2E_HOME!, `${name}.lock`)
-  const until = Date.now() + 120_000
-  for (;;) {
-    try {
-      mkdirSync(dir)
-      // A holder that is alive keeps the lock fresh, however long its test runs on a busy machine.
-      const beat = setInterval(() => {
-        try {
-          utimesSync(dir, new Date(), new Date())
-        } catch {
-          // Released meanwhile.
-        }
-      }, STALE_MS / 6)
-      beat.unref()
-      return () => {
-        clearInterval(beat)
-        rmSync(dir, { recursive: true, force: true })
-      }
-    } catch {
-      let age: number
-      try {
-        age = Date.now() - statSync(dir).mtimeMs
-      } catch {
-        continue // released between the two calls
-      }
-      if (age > STALE_MS) rmSync(dir, { recursive: true, force: true })
-      else if (Date.now() > until) throw new Error(`Timed out waiting for the ${name} lock.`)
-      else await new Promise((resolve) => setTimeout(resolve, 100))
-    }
+  const info = test.info()
+  const own = info.timeout
+  const from = Date.now()
+  const waited = (more = 0) => {
+    if (own > 0) info.setTimeout(own + Date.now() - from + more)
+  }
+  try {
+    return await takeTurn(join(process.env.SCORE_E2E_HOME!, `${name}.lock`), {
+      stuckMs: STUCK_MS,
+      onMove: () => waited(STUCK_MS + 10_000),
+    })
+  } catch (error) {
+    throw new Error(`Timed out waiting for the ${name} lock.`, { cause: error })
+  } finally {
+    waited()
   }
 }
 
@@ -70,17 +59,10 @@ export async function withLock<T>(name: LockName, work: () => Promise<T>): Promi
  */
 export function holdLockPerTest(name: LockName, tag?: string): void {
   let release: (() => void) | undefined
-  // Waiting for the lock is not the test's own time: without this, one test that hung with the lock held made the next
-  // ones run out before they began, and a wait cut short that way could still take the lock and never give it back.
-  // `acquireLock` ends its own wait after two minutes.
   // eslint-disable-next-line no-empty-pattern
   test.beforeEach(async ({}, info) => {
     if (tag && !info.tags.includes(tag)) return
-    const own = info.timeout
-    const from = Date.now()
-    info.setTimeout(own + 130_000)
     release = await acquireLock(name)
-    info.setTimeout(own + Date.now() - from)
   })
   test.afterEach(() => {
     release?.()
