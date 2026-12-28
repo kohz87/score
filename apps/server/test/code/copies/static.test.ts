@@ -1,0 +1,28 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import { expect, test } from 'vitest'
+
+// What only holds because nobody writes something else (decision 239).
+
+const src = path.join(import.meta.dirname, '../../../src')
+const texts = fs
+  .readdirSync(path.join(src, 'code/copies'))
+  .map((name) => ({ name, text: fs.readFileSync(path.join(src, 'code/copies', name), 'utf8') }))
+const naming = (pattern: RegExp) =>
+  texts.flatMap(({ name, text }) => (pattern.test(text) ? [name] : [])).sort()
+
+test('one file makes and removes copies, Git runs in the box only, and nothing pushes', () => {
+  // The other one only has the file that is on its way, in Score's own folder.
+  expect(naming(/\b(?:rm|rmdir|unlink|mkdir|rename|writeFile)\(/)).toEqual([
+    'copy-git.ts',
+    'copy-place.ts',
+  ])
+  expect(naming(/\brm\(/)).toEqual(['copy-git.ts'])
+  const git = texts.find(({ name }) => name === 'copy-git.ts')!.text
+  for (const [, what] of git.matchAll(/\b(?:rm|mkdir)\((\w+)/g))
+    expect(['onTheWay', 'file']).toContain(what)
+  expect(naming(/child_process|remote-git|workspace\/git/)).toEqual([])
+  expect(naming(/makeCopyFolder\(|removeCopy\(/)).toEqual(['copy-place.ts', 'work-copies.ts'])
+  // The program for a person's checks is handed in by the server.
+  expect(naming(/makeCheckSpawner/)).toEqual([])
+})

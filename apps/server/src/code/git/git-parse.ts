@@ -100,6 +100,20 @@ export function remoteIn(
     ? null
     : { name: found, address: settings.get(`remote.${found}.url`) ?? '' }
 }
+/** Every remote, by its name; the address without a password, and one that no setting could hold is left out. */
+export function remotesOf(settings: ReadonlyMap<string, string>): GitRemote[] {
+  return [...settings].flatMap(([key, value]) => {
+    const name = nameOf(/^remote\.(.*)\.url$/s.exec(key)?.[1] ?? '')
+    // The name alone says who signs in with SSH, and is no secret.
+    const address = redactKeys(
+      wordsOf(value, 2000).replace(/^([a-z][a-z0-9+.-]*:\/\/)([^/@]*)@/i, (all, way, who) =>
+        /ssh/i.test(String(way)) && !String(who).includes(':') ? String(all) : String(way),
+      ),
+    )
+    const holds = name !== null && isBranch(name) && address !== '' && !address.startsWith('-')
+    return holds ? [{ name, address }] : []
+  })
+}
 function remoteOf(settings: ReadonlyMap<string, string>, branch: string | null): GitRemote | null {
   const found = remoteIn(settings, branch)
   if (found === null) return null

@@ -2,6 +2,7 @@ import { realpathSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { driverFor } from './drivers.ts'
 import { isPersonalRuntime } from '@score/contract'
+import { copyHold } from '../../domain/copy-holds.ts'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { helpMismatch } from './help-check.ts'
 import { CodingRuntimeBase } from './service-base.ts'
@@ -75,7 +76,12 @@ export class CodingRuntimeCli extends CodingRuntimeBase {
     const agent = getCodingAgent(this.deps.db.sqlite, agentId)
     if (!agent) return { cause: 'agent_changed', message: 'This coding agent was removed' }
     const origin = this.originRefusal(agent, entry.turnId)
-    return origin === null ? null : { cause: 'origin', message: origin }
+    if (origin !== null) return { cause: 'origin', message: origin }
+    const hold = copyHold(this.deps.db.sqlite, entry.turnId)
+    if (hold === null) return null
+    const message =
+      'refused' in hold ? hold.refused : 'Something is being done to this chat’s copy.'
+    return { cause: 'workspace_unavailable', message }
   }
 
   /**

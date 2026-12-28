@@ -1,9 +1,12 @@
 import { homedir } from 'node:os'
+import path from 'node:path'
 import type { FastifyInstance } from 'fastify'
 import { createAsks, type CodeAsks } from './code/asks.ts'
 import { createCodeChanged, type CodeChanged } from './code/changed.ts'
 import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
+import { createCopyGit } from './code/copies/copy-git.ts'
+import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
 import { createCodeFolders, gitOf } from './code/folders.ts'
 import { createCodeGit, type CodeGit } from './code/git/code-git.ts'
 import { createGitRows, stoppableRows } from './code/git/git-rows.ts'
@@ -32,10 +35,13 @@ import { registerCodeGitRoutes } from './http/code-git.ts'
 import { registerCodeRemoteRoutes } from './http/code-remote.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { MediaStore } from './media/store.ts'
+import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
+import { realDisk } from './runtimes/score/sandbox/disk-guard.ts'
 import type { Clock } from './runtimes/score/types.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import type { PersonBox } from './start-server-score-tools.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
+import { workspaceBase } from './workspace/base.ts'
 import { rootPolicyFor } from './workspace/root-policy.ts'
 
 // Code in the running server (RT.U4-9): its parts are made once, with the routes, and end in one place. Folders, comments and
@@ -70,6 +76,8 @@ export const codeOf = (
 export interface ServerCode {
   /** What goes along with a message that was written in Code. */
   screen: CodeScreen
+  /** A full copy of a project for the long work of a chat (decision 239). No route leads to it yet. */
+  copies: WorkCopies
   /** What an earlier server left is closed. A part where that fails says so in the log and starts nothing. */
   ready: Promise<void>
   /** At the start and every hour. */
@@ -144,6 +152,17 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       (await gitOf(folder.root)).state === 'ok' ? git.executable(folder, paths) : new Set(),
   })
 
+  const workCopies = createWorkCopies({
+    ...{ db, home, policy, folders, clock: now, onError, kick, disk: realDisk },
+    base: () => workspaceBase(config, db).base,
+    claude: process.env['CLAUDE_CONFIG_DIR'] ?? path.join(homedir(), '.claude'),
+    git: createCopyGit({ ...inBox, home }),
+    spawn:
+      config.mode === 'fake'
+        ? () => Promise.resolve({ refused: 'Nothing is installed in fake mode.' })
+        : makeCheckSpawner(policy),
+  })
+
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
   registerCodeCommandRoutes(app, { db, commands, asks, clock: now })
   registerCodeGitRoutes(app, { db, folders, git, clock: now })
@@ -173,7 +192,9 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   let closing: Promise<void> | undefined
   const end = async () => {
     // All of them say no from here on. One that fails keeps none of the others from ending.
-    const parts = [commands, remote, rows, comments, reviews].map((part) => part.close())
+    const parts = [commands, remote, rows, workCopies, comments, reviews].map((part) =>
+      part.close(),
+    )
     for (const one of await Promise.allSettled(parts))
       if (one.status === 'rejected') onError(one.reason)
     quiet()
@@ -183,7 +204,10 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   }
   return {
     screen,
-    ready: Promise.allSettled([asks.ready, commands.ready, remote.ready]).then(() => undefined),
+    copies: workCopies,
+    ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(
+      () => undefined,
+    ),
     async tidy() {
       if (closing) return
       tidyCode(db, { now: now() })

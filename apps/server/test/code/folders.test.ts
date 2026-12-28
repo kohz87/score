@@ -326,10 +326,15 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     [...text.matchAll(/import (.*) from 'node:fs(?:\/promises)?'/g)].map(([, what]) => `${name}: ${what}`), // prettier-ignore
   )
   expect(reach.sort()).toEqual([
+    // A project's copies (decision 239): held to Score's place by copies/static.test.ts and copies.property.test.ts.
+    'code/copies/copy-git.ts: { mkdir, rm }',
+    'code/copies/copy-place.ts: { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink }',
+    'code/copies/copy-place.ts: { constants as C }',
+    'code/copies/left-out.ts: { lstat, readdir }',
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
     'code/git/transfer-file.ts: { constants as C }',
-    'code/git/transfer-file.ts: { mkdir, open, unlink, type FileHandle }',
+    'code/git/transfer-file.ts: { mkdir, open, readdir, rmdir, unlink, type FileHandle }',
     'code/git/undo-store.ts: { readdir, readFile, writeFile }',
     'code/kept-copies.ts: { mkdir, open, readdir, readFile, rm }',
     'code/remote/bundle-file.ts: { open }',

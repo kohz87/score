@@ -1,0 +1,29 @@
+# Threats: copies of a project for long work
+
+Decision 239. An agent works for hours in a full copy of a project. This note lists what could go wrong with the project, with other folders and with
+the work, what stands against it, and which test shows it. Tests are in `apps/server/test/code/copies/`.
+
+**What has to hold:** making, using again and removing a copy changes nothing outside Score's place for copies; a file that Git
+ignores and that was never committed never gets into a copy; no work is lost without the person's yes.
+
+| Attack or accident | What stands against it | Test |
+|---|---|---|
+| Secrets, uploads or databases of the project get into the copy | Nothing is copied file by file. The commits of the main branch come as one bundle that Git makes | `copies.property.test.ts` "no ignored file is ever in a copy" |
+| The project's checks, filters or settings start a program while the copy is made | Git runs in the box with checks off, and the copy's settings are written anew | `copies.test.ts` "checks and settings of the project’s Git don’t come along" |
+| The agent puts a link in the place of the copy, of its `.git` or of a folder in it, so that Score writes or deletes elsewhere | Each folder is opened from the one before it and no link is followed; of a link only the link goes | `copies.property.test.ts` "only Score’s place changes" |
+| Score's place itself is a link | It is refused before anything is made | `places.test.ts` "a place that is a link" |
+| Cleaning up the project breaks the copy, or the other way round | No shared files, no other object store, no linked worktree | `copies.test.ts` "needs the project no more" |
+| Work is lost with a copy | Files that aren't committed, and every branch, tag and stash, are compared with the project's main branch of now. A worktree beside the copy counts as work, and so does whatever nobody can tell | `copies.test.ts` "a copy goes only when its work is merged", `copy-git.test.ts` "a worktree beside the copy" |
+| A copy is taken away or switched under an agent, or a turn begins in half a copy | Refused while a turn of that chat and agent works or waits, or a program isn't known to have ended. Turns that come meanwhile wait in the queue; admission and launch look again | `copy-turns.test.ts`, `apps/server/test/runtimes/coding-copies.test.ts` |
+| Git is stopped in the middle of a switch, and half the files are changed | A note in the copy's `.git` says which files are new, so it is taken back to the last file, or finished. Until then no turn begins there | `copy-git.test.ts` "a switch that is stopped in the middle" |
+| A secret that was committed once and is ignored now | It is in the history, as in every clone. The person is told how many such files there are, with names, before they decide | `copy-git.test.ts` "a look tells what is in the history" |
+| The place is away for a while, and a copy with work vanishes from the list | Its row stays unless the person says so | `places.test.ts` "while the place is away" |
+| Score stops in the middle | The row comes before the folder and goes after it; the next start finishes or removes what was half done, and clears what lay on its way in the project's `.git` | `copies-restart.property.test.ts` |
+| The disk fills up | 5 GB stay free, and room for four times the project's history before a copy is made | `copies.test.ts` "too little space" |
+| A slip pushes from the copy | The remotes' address for a push is `/dev/null` | `copies.test.ts` "a push from the copy goes nowhere" |
+
+**What is left.** The copy is a folder and not a wall: the agent has the rights its access gives it, and with full access it can read the project
+beside it, or push to an address it writes out. The project's install command runs with all the person's rights, as a job's check does, and runs what
+the project's own files say. While a copy is made its bundle lies for a moment
+in the project's `.git/score-transfer`, as with a push. Files that Git ignores in the copy go with it without a question. Commits that no name leads to any more aren't
+looked for. 

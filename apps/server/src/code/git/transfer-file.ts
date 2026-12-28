@@ -1,5 +1,5 @@
 import { constants as C } from 'node:fs'
-import { mkdir, open, unlink, type FileHandle } from 'node:fs/promises'
+import { mkdir, open, readdir, rmdir, unlink, type FileHandle } from 'node:fs/promises'
 import { HttpError } from '../../errors.ts'
 import { TRANSFER_FOLDER } from './box-transfer.ts'
 
@@ -109,6 +109,39 @@ export async function putIn(root: string, name: string, source: string): Promise
     })
   } catch (error) {
     throw refused(error)
+  }
+}
+
+const missing = (error: unknown): void => {
+  if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw refused(error)
+}
+async function inGit<T>(root: string, work: (git: FileHandle) => Promise<T>): Promise<T> {
+  const top = await open(root, FOLDER)
+  try {
+    const git = await open(at(top, '.git'), FOLDER)
+    return await work(git).finally(() => git.close())
+  } finally {
+    await top.close()
+  }
+}
+/** Nothing of Score's lies in `.git` any more. */
+export async function dropTransferFolder(root: string): Promise<void> {
+  await inTransferFolder(root, false, async (folder) => {
+    for (const name of await readdir(at(folder, '.'))) await unlink(at(folder, name))
+  }).catch(missing)
+  await inGit(root, (git) => rmdir(at(git, TRANSFER_FOLDER))).catch(missing)
+}
+/** For a folder that must be afterwards what it was: with the empty folder of an earlier push, or without one. */
+export async function keepTransferFolder<T>(root: string, work: () => Promise<T>): Promise<T> {
+  const was = await inTransferFolder(root, false, async () => true).catch((error: unknown) => {
+    missing(error)
+    return false
+  })
+  try {
+    return await work()
+  } finally {
+    if (was) await inTransferFolder(root, true, async () => undefined)
+    else await dropTransferFolder(root)
   }
 }
 

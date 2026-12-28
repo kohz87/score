@@ -30,6 +30,10 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
   both_changed: 'Both sides changed. Ask an agent to bring them together, then push.',
   pull_in_the_way:
     'The new commits would overwrite files that aren’t committed here, so nothing was changed. Commit or discard them first, then pull again.',
+  unsaved:
+    'There is work in this copy that isn’t committed, so the next job wasn’t begun. Commit or discard it first.',
+  own_commits:
+    'The main branch of this copy has commits that the project’s main branch doesn’t have, so the next job wasn’t begun. Ask an agent to put them on a branch of their own first.',
   too_large: 'This is too large for Git in Code, so nothing was done. Use your own terminal.',
   no_box: 'The Docker sandbox didn’t start, so nothing was done. Try again.',
 }
@@ -44,6 +48,9 @@ const READS: readonly GitAsk['act'][] = [
   'texts',
   'executable',
   'programs',
+  'work',
+  'unmerged',
+  'about',
 ]
 
 /** `git_unclear`: a part may have been done. `said`: Git's own words, or an agent's. */

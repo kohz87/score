@@ -65,7 +65,9 @@ test('every command has the arguments that always stand in front, before Git’s
       ...['core.fsmonitor=false', 'core.pager=cat', 'safe.directory=*', 'submodule.recurse=false'],
       ...['protocol.allow=never', 'commit.gpgSign=false'],
     ])
-      expect(front, name).toContain(wanted)
+      // `check-ignore` refuses this one, and gets names that begin with `./` instead (copies/copy-git.test.ts).
+      if (name !== 'ignored' || wanted !== '--literal-pathspecs')
+        expect(front, name).toContain(wanted)
     // A path stands after `--` and nowhere else; the program in the box writes no option of its own.
     if (args.includes('{paths}')) expect(args.at(-2), name).toBe('--')
     expect(BOX_SCRIPT, name).toMatch(new RegExp(`['"]${name}['"]`))
