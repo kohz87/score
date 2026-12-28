@@ -43,6 +43,12 @@ export const filesWords = (count: number) =>
   count === 0 ? 'No file changed' : `${count} ${count === 1 ? 'file' : 'files'} changed`
 
 /** What Score itself does, or the agent and what its program tells of the turn. */
+/** An agent's words without what it only tells Score about the goal; the round's line says that. */
+export const withoutGoalBlocks = (text: string): string =>
+  text.includes('```score-goal')
+    ? text.replace(/```score-goal[^\n]*(?:\n[\s\S]*?(?:\n```|$)|$)/g, '').trimEnd()
+    : text
+
 export function lineNow(
   parts: readonly GoalPart[],
   work: GoalWork | null,

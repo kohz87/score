@@ -9,6 +9,8 @@ import {
   runtimes,
 } from './coding-agent-test-helpers.ts'
 
+// Reads the live stream, which these cards have no part in; CodingDanger.test.tsx has it.
+vi.mock('../../bold/goal/GoalEndsToo.tsx', () => ({ GoalEndsToo: () => null }))
 installCodingAgentTestSetup()
 
 test('the quota floor field: "stop using this agent in runs below N%", saved with the agent (PLAN 8.6)', async () => {

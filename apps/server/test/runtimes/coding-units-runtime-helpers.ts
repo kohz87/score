@@ -143,13 +143,8 @@ export async function boot(options: BootOptions = {}) {
   const outbox = new ApprovalOutbox({ db, ingest, port: enginePort({ port, db, coding }) })
   app = awaitTurns(
     buildApp({
-      outbox,
+      ...{ outbox, db, ingest, port, coding, logger: false },
       config: loadConfig({ SCORE_MODE: 'fake', SCORE_HOME: home }),
-      logger: false,
-      db,
-      ingest,
-      port,
-      coding,
       security: new SecurityPassword(home),
       goalPlace: options.goalPlace,
     }),

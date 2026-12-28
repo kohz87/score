@@ -729,8 +729,12 @@ minutes (waiting for your approval doesn't count), and **Stop** works as for oth
 
 **Long work: writing the goal.** In a one-to-one with Codex or Claude Code, type `/goal` and what you want, or press **+ › Start long work**.
 A card comes up in the chat and no turn starts: write the goal, name with @ who else works on it, and choose when it ends. Under **More** you
-can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. This version can't start
-the work yet, and the card says so.
+can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. **Start**
+sends the agents to work in rounds, in a copy of the project of their own; your folder stays as it is. The card says first what the copy won't
+have, such as files that aren't committed, and you can tick single files to bring along. Over the message box you see the round and who works;
+**Change** holds from the next round, **Stop** stops everything, and **Go on** goes on from there. What you write in the chat is read when the
+step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch and
+never pushed. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
 
 **Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
 **Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet

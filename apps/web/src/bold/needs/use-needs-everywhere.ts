@@ -27,7 +27,7 @@ export type NeedsEverywhere = {
   signIns: EndedSignIn[]
   /** Programs on this computer that wait for a person's yes. */
   programs: WaitingProgram[]
-  /** Goals that stand still. */
+  /** Goals that Score paused, or that wait for an answer. */
   goals: StartedGoal[]
   /** Cards, plus the fence: what the badge says and what the page shows. */
   total: number
@@ -74,7 +74,8 @@ export function useNeedsEverywhere(): NeedsEverywhere {
   const code = useAsks()
   const connectors = useWaitingConnectors()
   const started = useStartedGoals()
-  const goals = (started.data ?? []).filter(({ paused }) => paused !== null)
+  // One that the person stopped waits for nothing: they know, and go on when they like.
+  const goals = (started.data ?? []).filter(({ paused }) => paused && paused.reason !== 'you')
   const unread = useUnreadApprovals()
 
   // From the list of team rooms, which is empty (not an error) until Score has a team room.

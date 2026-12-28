@@ -2,6 +2,7 @@ import type { AgentSummary, Message, MessagePart } from '@score/contract'
 import { useMemo } from 'react'
 import { GoalCard } from '../../bold/goal/GoalCard.tsx'
 import { GoalNote } from '../../bold/goal/GoalNote.tsx'
+import { withoutGoalBlocks } from '../../bold/goal/goal-words.ts'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { CodeAbout } from './CodeAbout.tsx'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
@@ -97,7 +98,7 @@ export function Part({
           <TypedPlaceContext value={typed}>
             <CodeFoldContext value={codeAt}>
               <Markdown
-                text={part.text}
+                text={message.author.kind === 'agent' ? withoutGoalBlocks(part.text) : part.text}
                 streaming={message.streaming}
                 workspace={{
                   agentId: message.author.kind === 'agent' ? message.author.agentId : null,

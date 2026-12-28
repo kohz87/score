@@ -89,6 +89,7 @@ test('a new kind of change is found, however it is written', () => {
 const MADE_ABOVE = [
   'http/questions.ts',
   'http/rooms/post-message.ts',
+  'http/rooms/post-goal.ts',
   // The comment's or the review's own id: its row says that it was sent, and the message can't be stored twice.
   'code/comments.ts',
   'code/reviews.ts',

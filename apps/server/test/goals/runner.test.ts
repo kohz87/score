@@ -203,3 +203,57 @@ test('a change of the card holds from the next round, also for who may work', as
   await w.end({ reply: ask('cedar') })
   expect(w.now()?.agent).toBe('cedar')
 })
+
+test('a change saved before the time was over still gets one round, which the time doesn’t cut; then it ends', async () => {
+  const at = new Date(Date.parse(AT) + 60_000).toISOString()
+  for (const met of [true, false]) {
+    w = await world({ end: { kind: 'time', at }, doneWhen: [{ id: 'c', kind: 'command', words: 'make test' }] }) // prettier-ignore
+    w.change({ text: 'Tidy it twice.' })
+    w.clock.at += 61_000
+    await w.end({ changes: true })
+    // The first round was cut, and all its lines are met: by the old words.
+    expect(seen(w).view).toMatchObject({ state: 'running', round: 2 })
+    expect(w.now()?.input).toContain('Tidy it twice.')
+    expect(w.now()?.input).toContain('the last one: the time is over')
+    expect(() => w.change({ text: 'And a third time.' })).toThrow('still to come')
+    // Stopped and gone on with, it is the same round still.
+    await w.stop()
+    await w.goOn()
+    expect(seen(w).view).toMatchObject({ state: 'running', round: 2 })
+    if (!met) w.fails.add('make test')
+    await w.end({ changes: true })
+    expect(seen(w).view).toMatchObject({
+      ...{ state: 'ended', round: 2 },
+      ended: met
+        ? { outcome: 'met' }
+        : {
+            outcome: 'not_met',
+            note: 'The time you set is over. Your change still had one round.',
+          },
+    })
+    expect(w.now()).toBeNull()
+    if (met) await w.close()
+  }
+})
+
+test('a change saved in a pause gets its round too when the time passes before “Go on”', async () => {
+  const at = new Date(Date.parse(AT) + 60_000).toISOString()
+  w = await world({ end: { kind: 'time', at } })
+  await w.end({ changes: true })
+  await w.stop()
+  w.change({ text: 'Tidy it twice.' })
+  w.clock.at += 61_000
+  await w.goOn()
+  expect(w.now()?.input).toContain('Tidy it twice.')
+  await w.end({ changes: true })
+  expect(seen(w).view.ended).toMatchObject({ outcome: 'not_met' })
+})
+
+test('a change of who works alone doesn’t make a met goal unmet when the time is over', async () => {
+  const at = new Date(Date.parse(AT) + 60_000).toISOString()
+  w = await world({ end: { kind: 'time', at }, stopEarly: false, doneWhen: [{ id: 'c', kind: 'command', words: 'make test' }] }) // prettier-ignore
+  w.change({ added: ['birch', 'cedar'] })
+  w.clock.at += 61_000
+  await w.end({ changes: true })
+  expect(seen(w).view).toMatchObject({ round: 1, ended: { outcome: 'met' } })
+})

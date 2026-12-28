@@ -307,3 +307,7 @@ export function codingRights(sqlite: DatabaseSync, id: string) {
   const { runtime, permission, workspace, maySchedule } = agent
   return { fullAccess: permission === 'full', facts: [runtime, permission, workspace, maySchedule] }
 }
+
+/** Whether the switch for long work is on for this agent. */
+export const worksLong = (sqlite: DatabaseSync, id: string): boolean =>
+  sqlite.prepare('SELECT 1 FROM coding_agents WHERE id = ? AND long_work = 1').get(id) !== undefined

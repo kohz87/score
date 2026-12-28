@@ -1,49 +1,10 @@
-import { join } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
-import { api, removeCodingAgent } from './coding-helpers.ts'
-import { withLock } from './locks.ts'
-import { pair } from './pair.ts'
-import { setScorePassword } from './score-worker.ts'
+import { noSideScroll, shot, withAgents } from './goal-helpers.ts'
 
-// A goal on its card (decision 240). Fake mode has nothing that works on one, so the card says so; how it looks at work,
-// paused and ended is shown with made-up answers of the server.
+// A goal on its card (decision 240). How it looks at work and paused is shown with made-up answers of the
+// server; made-up programs work on a real one in score-goal-work.spec.ts.
 test.describe.configure({ mode: 'serial' })
 test.use({ reducedMotion: 'reduce' })
-
-/** The pictures for the design check, when asked for (SCORE_GOAL_SHOTS=<folder>). */
-async function shot(page: Page, name: string) {
-  const folder = process.env['SCORE_GOAL_SHOTS']
-  if (folder) await page.screenshot({ path: join(folder, `${name}.png`) })
-}
-const noSideScroll = (page: Page) =>
-  expect
-    .poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth))
-    .toBe(true)
-
-async function withAgents(page: Page, tag: string, work: (ids: string[]) => Promise<void>) {
-  const ids = ['atlas', 'birch'].map((name) => `${name}-${tag}-${Date.now().toString(36)}`)
-  await pair(page, 'score-agent')
-  await setScorePassword(page)
-  await withLock('roster', async () => {
-    try {
-      await page.goto('/b/agents')
-      for (const [n, id] of ids.entries())
-        await api(page, 'coding-agents', {
-          ...{
-            id,
-            name: n ? 'Birch' : 'Atlas',
-            runtime: 'claude-code',
-            permission: 'workspace-write',
-          },
-          acknowledgeReads: true,
-          style: { color: n ? '#FFB61E' : '#19C39A', shape: 'triangle' },
-        })
-      await work(ids)
-    } finally {
-      for (const [n, id] of ids.entries()) await removeCodingAgent(page, id, n ? 'Birch' : 'Atlas')
-    }
-  })
-}
 
 const AT = '2026-10-24T09:00:00.000Z'
 /** The goal of the chat as it would be while something works on it. */
@@ -103,8 +64,10 @@ for (const colorScheme of ['dark', 'light'] as const)
         const card = page.getByRole('region', { name: 'Goal', exact: true })
         await expect(card).toBeVisible({ timeout: 20_000 })
         await expect(box).toHaveValue('Half a sentence')
-        await expect(card.getByText('This Score can’t start long work yet.')).toBeVisible()
-        await expect(card.getByRole('button', { name: 'Start', exact: true })).toHaveCount(0)
+        await expect(
+          card.getByText(/^Long work is off, so each step stops after 30 minutes/),
+        ).toBeVisible()
+        await expect(card.getByRole('button', { name: 'Start', exact: true })).toBeVisible()
         // Discarded, the chat takes another one, with words this time.
         await card.getByRole('button', { name: 'Discard' }).click()
         await expect(page.getByText('You discarded this goal.')).toBeVisible()
@@ -214,10 +177,8 @@ for (const colorScheme of ['dark', 'light'] as const)
           ...{ state: 'ended', round: 5, lines: [{ kind: 'command', words: 'npm run check', state: 'met', by: null, round: null, note: '418 tests passed', id: '1' }] }, // prettier-ignore
           ended: { outcome: 'met', note: 'The forms, emails and tables fit on a phone.', at: '2026-10-24T16:27:00.000Z' }, // prettier-ignore
         })
-        const met = page.getByRole('region', { name: 'Goal met' })
-        await expect(met).toContainText('5 rounds · 7 h 27 min', { timeout: 20_000 })
-        await noSideScroll(page)
-        await shot(page, name('done'))
+        await expect(card.getByText('Ended', { exact: true })).toBeVisible({ timeout: 20_000 })
+        await expect(strip).toHaveCount(0)
         await page.unroute(/\/api\/goals/)
       })
       await page.close()

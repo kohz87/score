@@ -25,6 +25,7 @@ export const INTERNAL_OBSERVATION_SOURCES = [
   'kanban-denial-sweep',
   'task-actions',
   'rooms',
+  'goals',
   'task-holds',
   'agent-pause',
   'briefs',

@@ -4,6 +4,7 @@ import fc from 'fast-check'
 import { expect, test } from 'vitest'
 import { tidyCode } from '../../src/code/tidy.ts'
 import { diffOf } from '../../src/fake/samples/code/repo.ts'
+import { insertRow } from '../db-helpers.ts'
 import { changesPlace } from './changes-helpers.ts'
 import { AGENT } from './helpers.ts'
 
@@ -177,4 +178,28 @@ test('U4-9a: a file that changes while the others are being undone: these are pu
   }
   expect([p.read('a.ts'), p.read('b.ts')]).toEqual(['A\n', 'mine\n'])
   expect((await p.of(turn.messageId)).state).toBe('changed')
+})
+
+// Decision 241: the agents of a goal work in a copy of the project; what is kept to undo a turn is of the project itself.
+test('a turn in a copy of the project isn’t undone here, and the sentence says what to do', async () => {
+  const p = changesPlace()
+  p.write('a.ts', 'a\n')
+  const turn = await p.turn()
+  await p.step(turn.runId, 'a.ts', 'A\n')
+  await p.h.finish(turn, 'Done.')
+  p.at.db.sqlite.exec('PRAGMA foreign_keys = OFF')
+  insertRow(p.at.db.sqlite, 'coding_agents', {
+    ...{ id: 'builder', name: 'Builder', runtime: 'codex', workspace: p.at.own },
+    ...{ permission: 'workspace-write', color: '#000000', shape: 'ball', created_at: '2026-01-01' },
+  })
+  p.at.db.sqlite
+    .prepare('UPDATE message_runs SET work_copy = ? WHERE run_id = ?')
+    .run(path.join(p.at.home, 'copy'), turn.runId)
+  expect(await p.of(turn.messageId)).toMatchObject({
+    state: 'unknown',
+    reason:
+      'Can’t be undone here: the work is in a copy of the project. Write in the chat what should go back.',
+  })
+  await p.go(turn.messageId, 'undone')
+  expect(p.read('a.ts')).toBe('A\n')
 })

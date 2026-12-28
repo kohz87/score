@@ -47,6 +47,7 @@ export function GoalRoom({
           jobs={jobs}
           agents={agents}
           showDeleted={false}
+          readOnly
           seek={seek}
           focusTopic={null}
           systemLines={[]}

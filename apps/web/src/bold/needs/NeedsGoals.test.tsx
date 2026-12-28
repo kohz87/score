@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { open } from '../BoldShell-helpers.tsx'
 import { shellFetch } from '../BoldShell-fetch.ts'
 
-// Decision 240: a goal that stands still is one card under the bell.
+// Decision 240: a goal that Score paused is one card under the bell.
 
 afterEach(() => {
   cleanup()
@@ -38,6 +38,17 @@ test('a paused goal is a card that says why and leads to its chat; one at work i
     '/b?with=builder&chat=chat-one',
   )
   expect(screen.queryByText(/Tidy list two/)).toBeNull()
+})
+
+test('a goal that the person stopped asks for nothing; one that waits for an answer does', async () => {
+  const at = '2026-12-24T08:00:00.000Z'
+  const you = goal('one', { reason: 'you', note: null, at })
+  serve(() => Response.json({ asOfSeq: 1, goals: [you, goal('two', { ...you.paused!, reason: 'asks' })] })) // prettier-ignore
+  open('/b/connectors')
+  const bells = await screen.findAllByRole('button', { name: 'Needs you, 1 waiting' })
+  bells[0]!.click()
+  expect(await screen.findByText(/Tidy list two/)).toBeTruthy()
+  expect(screen.queryByText(/Tidy list one/)).toBeNull()
 })
 
 test('an older server has no goals, and that is no failed read', async () => {
