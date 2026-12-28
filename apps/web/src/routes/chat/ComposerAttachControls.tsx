@@ -18,6 +18,7 @@ export function ComposerAttachControls({
   textarea,
   topicCommands,
   setNotice,
+  say,
 }: {
   roomMode: boolean
   orchestrate?: (goal: string) => void
@@ -33,6 +34,8 @@ export function ComposerAttachControls({
   textarea: RefObject<HTMLTextAreaElement | null>
   topicCommands?: TopicCommands
   setNotice: Dispatch<SetStateAction<Notice | null>>
+  /** Sends these words; what is being written stays. */
+  say: (words: string) => void
 }) {
   const [attachMenu, setAttachMenu] = useState(false)
   return (
@@ -164,6 +167,19 @@ export function ComposerAttachControls({
                   }}
                 >
                   Start a run…
+                </button>
+              </li>
+            )}
+            {topicCommands?.asMessage?.some(({ name }) => name === 'goal') && (
+              <li>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachMenu(false)
+                    say('/goal')
+                  }}
+                >
+                  Start long work
                 </button>
               </li>
             )}

@@ -337,10 +337,7 @@ const consentForms: Record<string, { decisions: number; markers: string[]; parts
       'start-voters',
     ],
   },
-  'routes/orchestrations/StepStop.tsx': {
-    decisions: 0,
-    markers: ['orch-stuck'],
-  },
+  'routes/orchestrations/StepStop.tsx': { decisions: 0, markers: ['orch-stuck'] },
   'routes/orchestrations/CheckCard.tsx': {
     decisions: 0,
     markers: ['orch-check-waive', 'orch-check-waived'],
@@ -353,6 +350,8 @@ const consentForms: Record<string, { decisions: number; markers: string[]; parts
     decisions: 0,
     markers: ['bold-security-lock', 'bold-security-first'],
   },
+  'bold/goal/GoalForm.tsx': { decisions: 1, markers: ['bold-goal-form'] },
+  'bold/goal/GoalPaused.tsx': { decisions: 1, markers: ['goal-paused'] },
   'routes/pair/PairPage.tsx': { decisions: 1, markers: ['pair-card'] },
   'bold/BoldAddAgentForm.tsx': { decisions: 1, markers: ['coding-acknowledge'] },
   // Not a consent, but the Customizer's way back to Look (X7).

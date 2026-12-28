@@ -89,6 +89,8 @@ export function MessageItem({
     !message.streaming &&
     !message.id.startsWith('pending-') &&
     !message.parts.some((part) => part.kind === 'summary')
+  // Its words stand on the card, where they are written on.
+  const goal = message.parts.some((part) => part.kind === 'goal')
   const nameOf = nameIn(agents)
   const work = useMemo(() => workOf(message), [message])
   const stepColor = shownGlyph?.style.color
@@ -118,7 +120,7 @@ export function MessageItem({
   return (
     <article
       id={`message-${message.id}`}
-      className={`chat-message${you ? ' chat-message--you' : ''}${message.editedBy ? ' chat-message--edited' : ''}${readOnly ? ' chat-message--previous' : ''}${bold && sharedAgent ? ' bold-shared' : ''}${editor ? ' chat-message--editing' : ''}`}
+      className={`chat-message${you ? ' chat-message--you' : ''}${goal ? ' chat-message--goal' : ''}${message.editedBy ? ' chat-message--edited' : ''}${readOnly ? ' chat-message--previous' : ''}${bold && sharedAgent ? ' bold-shared' : ''}${editor ? ' chat-message--editing' : ''}`}
       aria-label={`Message from ${shownName}`}
       tabIndex={-1}
       data-protected={bold && sharedAgent ? 'block' : undefined}
@@ -192,7 +194,8 @@ export function MessageItem({
                       {run.run.members.map(drawPart)}
                     </StepRunView>
                   )
-                return part.kind === 'tool' || part.kind === 'thinking' ? null : drawPart(index)
+                const drawn = part.kind === 'tool' || part.kind === 'thinking'
+                return drawn || (goal && part.kind === 'text') ? null : drawPart(index)
               })}
             </MessagePlaceContext>
           </div>

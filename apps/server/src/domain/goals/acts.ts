@@ -1,0 +1,125 @@
+import type { GoalOrders } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import { HttpError } from '../../errors.ts'
+import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { goalAgents, problemOf, tidied } from './orders.ts'
+import { NO_RUNNER, type GoalServices } from './seam.ts'
+import { closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
+
+// What a person does with a goal (decision 240). Only routes for a paired browser and the person's own message lead here:
+// no agent, trigger or text from outside does. What the runner does is in `door.ts`.
+
+const refuse = (message: string) => new HttpError(409, 'conflict', message)
+const OVER = 'This goal has ended.'
+interface With {
+  services: GoalServices
+  now: string
+}
+
+/** The card as it is before anybody filled it in. */
+export const emptyOrders = (text: string, agentId: string): GoalOrders => ({
+  ...{ text, starts: agentId, added: [], screens: {}, end: { kind: 'rounds', rounds: 10 } },
+  ...{ stopEarly: true, goOnAfterReset: false, doneWhen: [] },
+  askFirst: { look: true, packages: true },
+})
+
+/** In the write that stores the person's message. */
+export function makeGoal(
+  sqlite: DatabaseSync,
+  goal: { id: string; roomId: string; jobId: string; messageId: string; agentId: string; text: string }, // prettier-ignore
+  now: string,
+): DomainEventDraft[] {
+  if (openGoal(sqlite, goal.jobId))
+    throw refuse('This chat has a goal already. End it first, or use its card.')
+  // A card that was deleted with its message before it was started.
+  sqlite
+    .prepare(
+      "UPDATE goals SET state = 'ended', outcome = 'discarded', ended_at = ?1, updated_at = ?1 WHERE job_id = ?2 AND state = 'filling'",
+    ) // prettier-ignore
+    .run(now, goal.jobId)
+  sqlite
+    .prepare(
+      `INSERT INTO goals (id, room_id, job_id, message_id, state, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 'filling', ?, ?)`,
+    )
+    .run(goal.id, goal.roomId, goal.jobId, goal.messageId, now, now)
+  writeOrders(sqlite, goal.id, emptyOrders(goal.text, goal.agentId), now)
+  return [goalEvent(goalRow(sqlite, goal.id))]
+}
+
+function asRead(sqlite: DatabaseSync, id: string, version: number): GoalRow {
+  const goal = goalRow(sqlite, id)
+  if (goal.state === 'ended') throw refuse(OVER)
+  if (goal.version !== version)
+    throw refuse('The goal was changed somewhere else. Read it again before you go on.')
+  return goal
+}
+
+/** A card that is being filled in is kept as it is; a change of a goal that was started has to be whole. */
+export function saveOrders(
+  sqlite: DatabaseSync,
+  id: string,
+  { version, orders }: { version: number; orders: GoalOrders },
+  { services, now }: With,
+): DomainEventDraft[] {
+  const goal = asRead(sqlite, id, version)
+  const filling = goal.state === 'filling'
+  const next = filling ? orders : tidied(orders, goalAgents(sqlite))
+  const problem = filling ? null : problemOf(sqlite, next, { services, round: goal.round, now })
+  if (problem) throw new HttpError(422, 'not_ready', problem)
+  writeOrders(sqlite, id, next, now)
+  updateGoal(sqlite, id, { version: goal.version + 1 }, now)
+  return [goalEvent(goal)]
+}
+
+export function startGoal(
+  sqlite: DatabaseSync,
+  id: string,
+  version: number,
+  { services, now }: With,
+): DomainEventDraft[] {
+  const goal = asRead(sqlite, id, version)
+  if (goal.state !== 'filling') throw refuse('This goal was started already.')
+  if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
+  const orders = tidied(newestOrders(sqlite, id).orders, goalAgents(sqlite))
+  const problem = problemOf(sqlite, orders, { services, round: 0, now })
+  if (problem) throw new HttpError(422, 'not_ready', problem)
+  writeOrders(sqlite, id, orders, now)
+  updateGoal(sqlite, id, { state: 'waiting', started_at: now, version: goal.version + 1 }, now)
+  return [goalEvent(goal)]
+}
+
+/** Stop: nothing is lost, it can go on. */
+export function stopGoal(sqlite: DatabaseSync, id: string, now: string): DomainEventDraft[] {
+  const goal = goalRow(sqlite, id)
+  if (goal.state === 'paused') return []
+  if (goal.state !== 'waiting' && goal.state !== 'running')
+    throw refuse(goal.state === 'ended' ? OVER : 'This goal was not started yet.')
+  updateGoal(sqlite, id, { state: 'paused', paused_at: now, pause_reason: 'you' }, now)
+  return [goalEvent(goal)]
+}
+
+const NOT_PAUSED = { paused_at: null, pause_reason: null, pause_note: null }
+
+export function goOn(sqlite: DatabaseSync, id: string, { services, now }: With) {
+  const goal = goalRow(sqlite, id)
+  if (goal.state !== 'paused')
+    throw refuse(goal.state === 'ended' ? OVER : 'This goal isn’t paused.')
+  if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
+  // The person says that it is worth going on, so the brake begins to count anew.
+  updateGoal(sqlite, id, { state: 'waiting', ...NOT_PAUSED, news: goal.news + 1 }, now)
+  return [goalEvent(goal)]
+}
+
+/** "Discard" of a card that was never started, "End the goal" of any other. */
+export function endGoal(sqlite: DatabaseSync, id: string, now: string): DomainEventDraft[] {
+  const goal = goalRow(sqlite, id)
+  if (goal.state === 'ended') return []
+  closeWork(sqlite, id, now)
+  const how =
+    goal.state === 'filling'
+      ? { outcome: 'discarded' as const }
+      : { outcome: 'not_met' as const, end_note: 'You ended it.' }
+  updateGoal(sqlite, id, { state: 'ended', ended_at: now, ...how, ...NOT_PAUSED }, now)
+  return [goalEvent(goal)]
+}

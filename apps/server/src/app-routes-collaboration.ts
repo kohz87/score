@@ -19,6 +19,7 @@ import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
 import { registerConversationRoutes } from './http/conversations.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
+import { registerGoalRoutes } from './http/goals.ts'
 import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
 import { registerOutsideSessionRoutes } from './http/outside-sessions.ts'
@@ -46,6 +47,7 @@ export interface CollaborationRouteDeps {
   boards: Boards | undefined
   apps: BuildAppOptions['apps']
   code: BuildAppOptions['code']
+  goals: BuildAppOptions['goals']
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
@@ -78,6 +80,7 @@ export function registerCollaborationRoutes({
   boards,
   apps,
   code,
+  goals,
   ownsHome,
   orchestrator,
   bridge,
@@ -125,6 +128,7 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
+  registerGoalRoutes(app, { db, ingest, services: goals ?? {} })
   registerHomeRoutes(app, { db, ingest, security: getSecurityPassword })
   if (boards)
     registerBoardRoutes(app, {

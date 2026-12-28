@@ -86,6 +86,7 @@ export const parts = [
   { kind: 'thinking', text: 'The tests come first.' },
   { kind: 'file', path: 'src/types.ts', added: 20, removed: 1 },
   { kind: 'approval', approvalId: 'approval-1' },
+  { kind: 'goal', goalId: 'goal-1' },
   { kind: 'review', verdict: 'approved', taskId: 'task-1' },
 ] satisfies Contract.MessagePart[]
 

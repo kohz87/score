@@ -1,0 +1,448 @@
+/* Long work (decision 240): the goal in the chat, the strip above the message box and what opens from it. */
+[data-ui='bold'] .goal-card {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap-card);
+  width: 100%;
+  min-width: 0;
+  padding: var(--s5);
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] :where(.goal-card, .goal-paused, .goal-strip) :where(p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .goal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s1) var(--s3);
+}
+
+[data-ui='bold'] .goal-card h2 {
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] :is(.goal-card, .goal-over) h3 {
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+
+[data-ui='bold'] :is(.goal-card, .goal-paused) h2:focus {
+  outline: none;
+}
+
+[data-ui='bold'] :is(.goal-card, .goal-paused, .goal-strip) .goal-words {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-ui='bold'] .goal-quiet {
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  font-weight: 400;
+}
+
+[data-ui='bold'] .goal-label {
+  display: block;
+  margin-bottom: var(--s2);
+  color: var(--muted);
+  font-size: var(--text-quiet);
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-mono {
+  font-family: var(--font-m);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-chevron {
+  flex: none;
+  color: var(--muted);
+}
+
+[data-ui='bold'] [aria-expanded='true'] > .goal-chevron {
+  transform: rotate(90deg);
+}
+
+[data-ui='bold'] .goal-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+[data-ui='bold'] .goal-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  min-height: var(--btn-h);
+  max-width: 100%;
+  padding: 0 14px 0 var(--s3);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+[data-ui='bold'] button.goal-chip:is(:hover, [aria-expanded='true']) {
+  background: var(--field);
+}
+
+[data-ui='bold'] :is(.goal-chip, .goal-part) .agent-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+[data-ui='bold'] .goal-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s3);
+}
+
+[data-ui='bold'] .goal-acts .btn {
+  font-size: 14px;
+}
+
+[data-ui='bold'] .goal-error {
+  margin-top: var(--s2);
+  color: var(--bad);
+}
+
+[data-ui='bold'] .goal-spin {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line);
+  border-top-color: var(--ok);
+  border-radius: 50%;
+  animation: goal-turn 1s linear infinite;
+}
+
+@keyframes goal-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-ui='bold'] .goal-spin {
+    animation: none;
+  }
+}
+
+/* The lines of "Done when". */
+[data-ui='bold'] .goal-found li {
+  display: flex;
+  align-items: center;
+  gap: var(--s2) var(--s3);
+  min-height: 44px;
+  padding: var(--s2) 0;
+  border-top: 1px solid var(--line);
+}
+
+[data-ui='bold'] .goal-found li:first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .goal-found-words {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-found li > .goal-quiet {
+  flex: 0 1 auto;
+  max-width: 40%;
+  text-align: right;
+}
+
+[data-ui='bold'] .goal-mark {
+  flex: none;
+  width: 16px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+[data-ui='bold'] :is(.goal-mark.is-met, .goal-met) {
+  color: var(--ok);
+}
+
+[data-ui='bold'] .goal-mark.is-not_met {
+  color: var(--bad);
+}
+
+/* Who does what: every part under the one it came from. */
+[data-ui='bold'] .goal-tree .goal-tree {
+  margin-left: 8px;
+}
+
+[data-ui='bold'] .goal-tree .goal-tree > li {
+  position: relative;
+  padding-left: 20px;
+}
+
+[data-ui='bold'] .goal-tree .goal-tree > li::before {
+  content: '';
+  position: absolute;
+  top: -10px;
+  left: 0;
+  width: 12px;
+  height: 30px;
+  border: solid var(--faint);
+  border-width: 0 0 1px 1px;
+  border-bottom-left-radius: 7px;
+}
+
+[data-ui='bold'] .goal-tree .goal-tree > li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-left: 1px solid var(--faint);
+}
+
+[data-ui='bold'] .goal-part {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  border-radius: 8px;
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  text-decoration: none;
+}
+
+[data-ui='bold'] a.goal-part:hover b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[data-ui='bold'] .goal-part--own {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-part-words {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ink2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .goal-part-state {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-part-state.is-working {
+  color: var(--ink);
+}
+
+/* The strip. */
+[data-ui='bold'] .goal-strip {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+  margin-bottom: var(--s3);
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .goal-strip-top {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 32px;
+}
+
+[data-ui='bold'] .goal-strip-top .btn {
+  min-height: 32px;
+  padding: 0 14px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-sum {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px var(--s3);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+[data-ui='bold'] .goal-sum > span,
+[data-ui='bold'] .goal-ink2 {
+  color: var(--ink2);
+}
+
+[data-ui='bold'] .goal-strip-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .goal-strip-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--s5);
+}
+
+[data-ui='bold'] .goal-count {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .goal-marks {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Over the chat, from the strip's upper edge. Only one that is taller than the window scrolls. */
+[data-ui='bold'] .goal-over {
+  position: absolute;
+  z-index: 30;
+  right: -1px;
+  bottom: calc(100% + var(--s2));
+  left: -1px;
+  max-height: calc(100dvh - 380px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--s4) 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  box-shadow: var(--menu-shadow);
+}
+
+/* It stands still and waits for the person. */
+[data-ui='bold'] .goal-paused {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  padding: var(--s4);
+  border: 1px solid var(--need-line);
+  border-radius: 12px;
+  background: var(--need-bg);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .goal-paused h2 {
+  color: var(--need-title);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-paused-sub {
+  color: var(--need-sub);
+  font-size: var(--text-quiet);
+}
+
+[data-ui='bold'] .goal-paused .btn.goal-go {
+  background: var(--need-btn);
+  box-shadow: inset 0 0 0 1px var(--need-btn-line);
+  color: var(--need-btn-ink);
+}
+
+[data-ui='bold'] .goal-paused .btn.ghost {
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--need-quiet-line);
+}
+
+/* The person's message with the card: as wide as the chat, not a bubble. */
+[data-ui='bold'] .bold-message .chat-message--goal .chat-message-body {
+  flex: 1 1 0;
+  max-width: none;
+  align-items: stretch;
+}
+
+[data-ui='bold'] .bold-message .chat-message--goal .chat-message-parts {
+  align-items: stretch;
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .goal-card {
+    padding: var(--s4);
+  }
+
+  [data-ui='bold'] .goal-strip {
+    margin-bottom: var(--s2);
+    padding: 12px 14px;
+  }
+
+  [data-ui='bold'] .goal-wide {
+    display: none;
+  }
+
+  [data-ui='bold'] .goal-sum {
+    gap: 0 10px;
+  }
+
+  [data-ui='bold']
+    :is(.goal-sum, .goal-count, .goal-strip-top .btn, .goal-part:not(.goal-part--own)) {
+    min-height: 44px;
+  }
+
+  [data-ui='bold'] .goal-over {
+    padding: var(--s3) 14px;
+  }
+}
+
+@media (pointer: coarse) {
+  [data-ui='bold']
+    :is(.goal-sum, .goal-count, .goal-strip-top .btn, .goal-part:not(.goal-part--own)) {
+    min-height: 44px;
+  }
+}

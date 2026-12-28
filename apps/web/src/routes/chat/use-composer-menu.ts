@@ -97,6 +97,7 @@ export function useComposerMenu({
       ...(topicCommands?.items ?? []).filter(
         (extra) => !commands.data?.some((item) => item.name === extra.name),
       ),
+      ...(topicCommands?.asMessage ?? []),
       // The rows that say "set a model" give way to the real ones once they are here.
       ...(topicCommands?.menuFor?.(addressee) ?? []).filter(
         (item) => !(modelOpen && item.key === 'model-stub'),

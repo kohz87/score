@@ -1,5 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query'
 import type { AgentSummary, Job, Room } from '@score/contract'
+import type { SlashCommand } from '../../routes/chat/composer-model.ts'
+import { isCodingRuntime } from '../../routes/team/quota-view.ts'
 import { agentDisplayName } from '../bold-agents.ts'
 import { changeCachedJob } from '../room/room-queries.ts'
 import { DIRECT_NEW_COMMAND, useTopicCommands } from '../room/topic-commands.ts'
@@ -7,6 +9,15 @@ import { createDirectChat } from './direct-queries.ts'
 
 /** Only these topic commands make sense in a one-to-one: no owner, members or room workspace to change (/run is listed to say runs start in a group chat). */
 const DIRECT_COMMANDS = new Set(['new', 'rename', 'done', 'reopen', 'run'])
+
+const GOAL_COMMAND: SlashCommand = {
+  name: 'goal',
+  usage: '/goal [what you want]',
+  description: 'Start long work: Score puts a card for it in the chat',
+}
+/** Codex and Claude Code can work on a goal (decision 240). */
+export const goalCommands = (agent: AgentSummary): SlashCommand[] =>
+  isCodingRuntime(agent.runtime) ? [GOAL_COMMAND] : []
 
 /** The composer's `/` palette in a one-to-one, including its own way to start a chat. */
 export function useDirectTopicCommands({

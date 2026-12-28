@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { endGrants } from '../../runtimes/score/grants.ts'
+import { assertNoGoalAtWork } from '../goals/at-work.ts'
 import { markStaleSummaries } from '../summary-stale.ts'
 import { readRoom, roomChanged, roomRow } from '../rooms.ts'
 import { assertNoActiveJob, jobEvent, jobRow, OPEN_EXCHANGE, type JobRow } from './store.ts'
@@ -47,6 +48,7 @@ function busy(sqlite: DatabaseSync, jobId: string): boolean {
 }
 
 function refuseWhileBusy(sqlite: DatabaseSync, jobId: string, what: string): void {
+  assertNoGoalAtWork(sqlite, jobId)
   if (busy(sqlite, jobId))
     throw new HttpError(
       409,

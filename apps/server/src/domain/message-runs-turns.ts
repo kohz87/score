@@ -1,3 +1,4 @@
+import { goalCommand } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { HttpError } from '../errors.ts'
@@ -139,6 +140,9 @@ export function retryReply(
     parsed.orchestration_attempt_id
   )
     throw new HttpError(409, 'conflict', 'Only a reply to your own message can be retried.')
+  // A message from before Score knew the word (decision 240).
+  if (goalCommand(parsed.input) !== null)
+    throw new HttpError(409, 'conflict', 'Send /goal again to make a goal of it.')
   // Taken out of the room since (decision 233): the turn would only fail.
   if (!roomMembers(sqlite, roomId).includes(parsed.agent_id))
     throw new HttpError(409, 'not_in_room', `${parsed.agent_id} isn’t in this room.`)

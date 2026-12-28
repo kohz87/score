@@ -342,6 +342,7 @@ export function Composer({
             textarea={textarea}
             topicCommands={topicCommands}
             setNotice={setNotice}
+            say={(words) => void send(false, words)}
           />
           <ComposerSendControls
             roomMode={roomMode}

@@ -15,6 +15,7 @@ import type { DomainEventDraft } from '../hub/ingest.ts'
 import { IMPORTED_ID_PREFIX } from './outside-sessions.ts'
 import { defaultJobId, sessionFor } from './job-sessions.ts'
 import { jobEvent } from './exchanges/store.ts'
+import { GOAL_AT_WORK, goalAtWork } from './goals/at-work.ts'
 import { markStaleSummaries } from './summary-stale.ts'
 import { ANSWERS, takeBack } from './turn-messages.ts'
 import {
@@ -187,7 +188,8 @@ export function rewindScope(sqlite: DatabaseSync, roomId: string, anchor: Messag
       )
       .get(roomId),
   )
-  let blocked: string | null = null
+  // The rounds stand behind their card: hiding either would leave work that nobody sees.
+  let blocked: string | null = goalAtWork(sqlite, jobId) ? GOAL_AT_WORK : null
   if (open.held > 0)
     blocked = 'This room’s work is paused with queued messages. Resume it or stop them first.'
   else if (hidden.streaming > 0 || open.count > 0)

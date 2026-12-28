@@ -121,10 +121,10 @@ test('a message during a step is read after it, answered by this turn, and by no
   await begin()
   await say('@coder [long:message]')
   await until(() => expect(runs()[0]?.status).toBe('running'))
-  await say('@coder /goal use tabs')
+  await say('@coder /review use tabs')
   await finished()
   expect(runs().map((run) => run.status)).toEqual(['completed'])
-  expect(text()).toContain('/goal use tabs')
+  expect(text()).toContain('/review use tabs')
   // It never begins with a word that the program could take for its own command.
   expect(text()).toContain('read: The person writes, while you work:')
   expect(pending()).toBe(0)

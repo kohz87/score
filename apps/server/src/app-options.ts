@@ -13,6 +13,7 @@ import type { ScoreWork } from './start-server-work.ts'
 import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
+import type { GoalServices } from './domain/goals/seam.ts'
 import type { LookingRunner } from './domain/looking/runner.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import type { TelegramService } from './telegram/service.ts'
@@ -82,6 +83,8 @@ export interface BuildAppOptions {
   boards?: Boards
   /** Apps and what they may ask (RT.U3); without it their routes are not served. */
   apps?: Pick<ServerApps, 'store' | 'asker'>
+  /** Long work (decision 240): what runs goals and drafts them. Without it the card is there and can't be started. */
+  goals?: GoalServices | undefined
   /** Code (RT.U4): where a person's commands and Git run; without it its routes are not served. */
   code?: CodeOptions
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */

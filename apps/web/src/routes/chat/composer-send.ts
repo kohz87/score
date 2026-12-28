@@ -1,3 +1,4 @@
+import { goalCommand } from '@score/contract'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { useEffect, useRef, type Dispatch, type SetStateAction } from 'react'
 import { apiFetch } from '../../data/api.ts'
@@ -189,7 +190,9 @@ export function useComposerSend({
       const known =
         commands?.some((item) => item.name === word) ||
         localCommandMenu(codingAgent).some((item) => item.name === word) ||
-        (orchestrate && word === 'orchestrate')
+        (orchestrate && word === 'orchestrate') ||
+        // The server says where a goal can't be, whatever chat this is.
+        goalCommand(body) !== null
       // Only once the server's list is here: before that an unknown word may just be one it has not told us about.
       if (!known && commands && !topicCommands.effortOnly) {
         setNotice({

@@ -81,6 +81,9 @@ const REFERENCES: Record<string, Record<string, What>> = {
     lead_extended: 'no agent',
     decider_turn_id: 'no agent',
   },
+  // Who works on a goal, whatever runs it; its turns are asked about as any.
+  goal_parts: { agent_id: 'moves along', from_agent: 'moves along' },
+  goal_ticks: { agent_id: 'moves along' },
   hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
   hermes_left: { agent_id: 'hermes only' },
   home_sent: { agent_id: 'moves along' }, // whom the person wrote to from Home
@@ -251,7 +254,7 @@ const NONE =
   coding_work coding_work_output
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
-  fake_profiles gaps ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
+  fake_profiles gaps goal_orders goal_rounds goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_rights_before phone_begun knowledge_tags
     mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility

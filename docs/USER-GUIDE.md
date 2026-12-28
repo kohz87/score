@@ -727,6 +727,11 @@ agent is created. Start a job asks you to accept what the coding agents in it ca
 remembers the job. A step of a recipe or a "lead decides" run starts fresh each time. Each agent does one turn at a time (others queue), a turn stops after 30
 minutes (waiting for your approval doesn't count), and **Stop** works as for other agents.
 
+**Long work: writing the goal.** In a one-to-one with Codex or Claude Code, type `/goal` and what you want, or press **+ › Start long work**.
+A card comes up in the chat and no turn starts: write the goal, name with @ who else works on it, and choose when it ends. Under **More** you
+can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. This version can't start
+the work yet, and the card says so.
+
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:
 **Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code, 0 turns it off). Runs

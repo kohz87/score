@@ -170,6 +170,7 @@ const eventData = {
   'memory.saved': f.memory,
   'look.changed': f.lookChanged,
   'home.changed': { main: 'lead' },
+  'goal.changed': { id: 'goal-1', roomId: 'room-1', jobId: 'job-1' },
   'board.changed': boardChanged,
   'board.upserted': boardUpserted,
   'app.upserted': appUpserted,

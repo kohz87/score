@@ -209,6 +209,7 @@ export function BoldMessage({
   const author = from ?? authorName(message, agents)
   const text = messageText(message)
   const finished = !message.streaming && !message.id.startsWith('pending-')
+  const goal = message.parts.some((part) => part.kind === 'goal')
   const canSave = saveCandidates(message, author).length > 0
   async function copy() {
     if (!(await copyText(text))) return
@@ -301,7 +302,7 @@ export function BoldMessage({
       )}
       {finished && !editing && !edit.question && (
         <div className="bold-acts" role="group" aria-label={`Actions for message from ${author}`}>
-          {mine && !imported && !readOnly && !message.editedBy && edit.button}
+          {mine && !goal && !imported && !readOnly && !message.editedBy && edit.button}
           {text && (
             <button
               type="button"
