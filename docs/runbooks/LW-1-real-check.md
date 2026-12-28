@@ -7,11 +7,11 @@ Tried on 28 December 2026 with Claude Code 2.1.358, model `claude-haiku-5-5`, in
 a hook's "ask" from an ordinary question only over the host protocol, not with today's `--permission-prompt-tool mcp__score__ask`.
 And the program's own rule for one exact command is too wide for the list of commands without asking.
 **Point 3 passed.** A clean end can be recognised, but not by "last result and no open task" alone.
-**Half of point 2 is open:** which instruction files load could not be tried.
+**Point 2 passed, with two traps:** `@AGENTS.md` in a `CLAUDE.md` *above* the start folder is silently left out, and an `AGENTS.md` alone is not read as soon as a folder above has a `CLAUDE.md`.
 
-**Sub-agents side by side passed, with one trap:** in a worktree of their own they begin at the remote's main branch, not at the branch of the job.
+**Sub-agents side by side passed, with one trap:** in a worktree of their own they begin at the remote's main branch, not at the branch of the job. `worktree.baseRef: "head"` mends it (tried).
 
-Used: 36 turns with the model (34 ended, 2 were cut off by a kill); `/context` 12 times, without the model. About 2.2 million tokens of input, 1.9 million of them from the cache, and 25 thousand of output (0.08 dollars at list prices), without the first killed turn’s last request and the second killed turn.
+Used: 39 turns with the model (37 ended, 2 were cut off by a kill); `/context` 31 times, without the model. About 2.6 million tokens of input, 2.2 million of them from the cache, and 28 thousand of output (0.1 dollars at list prices), without the first killed turn’s last request and the second killed turn.
 
 ## Results
 
@@ -24,7 +24,8 @@ Used: 36 turns with the model (34 ended, 2 were cut off by a kill); `/context` 1
 | 1. Exact allow rule | Asked for: more words, `&&` with another command, a new line, `FOO=1`, `NODE_OPTIONS=…`, two spaces, quotes; `$(…)` was refused where nobody could be asked. **Ran without asking:** `NODE_ENV=test …`, `cd sub && …` (it ran the other folder's script), `timeout 5 …`, `… > out.txt`, `… \| cat`, `… # words` | **No** | 5: give Claude Code no allow rule. Score compares text and folder itself and answers only questions of the kind `other` |
 | 2. Hook crashes, is late, is missing | Without `onFailure` the command ran, all three. With `"onFailure": "block"` it was refused, all three. Only the late one is told of (`informational`, tag `hook_no_verdict`); the other two pass in silence | As documented | 5: "Try them" must also look for `onFailure`. Read `hook_no_verdict` and show it |
 | 2. Which start folder loads which hooks | Folder above: its own two files, not the project's. Project: its own two, **not those of the folder above**. Linked worktree: its shared file and the main copy's local file. Full clone: the shared file only | As documented | 5 and 7: a copy made for the builder has neither the hooks above it nor the local ones. Score must say so, or not start |
-| 2. Instruction files | **Not tried.** The program loads no `CLAUDE.md`, `AGENTS.md` or rules in a scratch folder like the trial's (its debug log says so), and the trial was allowed nowhere else | Open | 5: try it in an ordinary folder. `/context` costs nothing and lists what was loaded; the hook `InstructionsLoaded` names each file |
+| 2. Which start folder loads which instruction files | See the table below. Tried in an ordinary folder: in a system scratch folder the program loads none (its debug log says so) | Yes, two traps | 5 and 7: `/context` costs nothing and lists the files; the hook `InstructionsLoaded` names each with its reason. Score can show the list before a job |
+| 2. Memory | On with Score's arguments. One place for a repository: the project, a folder below and linked worktrees share it; a full clone and the folder above have their own. Score's agent reads and writes the same memory as the person's own sessions there | Yes | 5 and 7: a full clone starts without the memory. `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` turns it off, by the documentation |
 | 3. Command outlives the first result | `task_started` (`task_type: local_bash`, `is_backgrounded: true`), `result`, "idle"; later `task_updated`, `task_notification`, an empty `background_tasks_changed`, "running", a new `init` and a second `result` with `origin.kind: task-notification`. The same with a text prompt and closed input: the program waited and ended by itself | Yes | 2 |
 | 3. A clean end | See below | Yes | 2 |
 | 4. Message during a step | Read after the running tool calls, before the next request, in the same turn and result. With `priority: "later"` it began a turn of its own. `--replay-user-messages` shows when each was read; `command_lifecycle` says queued, started, completed | Yes | 2 and 4: "It reads this after the step it is on" is true. Several calls sent together count as one step |
@@ -44,10 +45,31 @@ Used: 36 turns with the model (34 ended, 2 were cut off by a kill); `/context` 1
 | 11. Hooks and questions in them | Also in a worktree, front and background: "deny" never ran, "ask" and ordinary questions reached the host with `agent_id`. In a worktree the **main folder's** hooks ran, as they stood there uncommitted, local file too; the hook's `cwd` is the worktree. Each question was answered at once, so two open together were not tried | Yes | 5: the question doesn't name the folder. Find it by `agent_id` |
 | 11. Name, state, end | Name: `task_started` (`description`, `subagent_type`, `task_id`, `tool_use_id`). State: `task_progress` (`description` such as "Writing par-a.txt", `last_tool_name`, tokens). End: `task_updated` (`patch.status`), then `task_notification` (`status`, `summary` is its answer). Its messages carry `parent_tool_use_id`; its commands are tasks with `parent_task_id` | Yes | 4: one line for each `local_agent` |
 | 11. `isolation: "worktree"`: where | `.claude/worktrees/agent-<task_id>` in the project, branch `worktree-agent-<task_id>`. Shows as untracked in the main folder unless ignored. In front the answer has `worktreePath` and `worktreeBranch` (`tool_use_result`); in the background only the model is told | Yes | 4: build the path from `task_id` |
-| 11. Which commit it begins at | **The remote's main branch** (`origin/HEAD`), although the project stood on a job branch with a commit more. Without a remote: the current commit. Uncommitted changes never come along. `worktree.baseRef: "head"` changes this, by the documentation (not tried) | **Trap** | 7: set `worktree.baseRef` to `head`, try it, and commit before sub-agents start |
+| 11. Which commit it begins at | **The remote's main branch** (`origin/HEAD`), although the project stood on a job branch with a commit more. Without a remote: the current commit. Uncommitted changes never come along. With `worktree.baseRef: "head"` it began at the job's last commit, given through `--settings` and in the project's `.claude/settings.json` | **Trap**, mended | 7: Score puts `worktree.baseRef: "head"` in the file of its `--settings`, and the job commits before sub-agents start |
 | 11. Cleaned up | Without changes: removed at once, branch too. With changes or a commit: folder and branch **stay** after the end of the program. By the documentation a later sweep takes only old ones without work | Partly | 7: Score lists and removes what is left |
 | 11. How changes come back | **Not by themselves.** The files stay uncommitted in the worktree, or as a commit on its branch; the main folder is untouched. The main agent, told of path and branch, must fetch them | By design | 7: the brief must say "commit, then merge the branches", and the check runs after that |
-| 11. A commit | Sends `vcs_state_changed` (`kind: commit`, `branch`, `cwd`). Seen with the state switched on; not tried whether it also comes without | The parser counts it as lost | 2: accept it. Useful for 7 |
+| 11. A commit | Sends `vcs_state_changed` (`kind: commit`, `branch`, `cwd`). It also comes with Score's arguments and environment of today, from the main agent and from a sub-agent | The parser counts it as lost, **today already** | Mend it before part 2: accept the record. Useful for 7 |
+
+## Which instruction files load (point 2)
+
+Started with what `claude-driver.ts` builds for a chat that may change files (no `--setting-sources`, `--strict-mcp-config`,
+`--append-system-prompt-file`), checked with `/context` and `InstructionsLoaded`. Each `CLAUDE.md` took in the `AGENTS.md` beside it with `@AGENTS.md`.
+
+| Start folder | Folder above: `CLAUDE.md`, rules | Its `@AGENTS.md` | Project: `CLAUDE.md`, rules | Its `@AGENTS.md` | `CLAUDE.local.md` |
+|---|---|---|---|---|---|
+| The project | yes | **no** | yes | yes | yes |
+| A folder below it (its own `CLAUDE.md` and rules too) | yes | **no** | yes | **no** | yes |
+| The folder above | yes | yes | no | no | no |
+| Linked worktree or full clone, below the folder above | yes | **no** | yes | yes | no (Git ignores it) |
+| Linked worktree or full clone, elsewhere | no | no | yes | yes | no (Git ignores it) |
+
+- An `@` to a file outside the start folder needs a yes that only a terminal asks for. Without it the file is left out and nothing says so. `--add-dir` didn't help.
+- A project with only an `AGENTS.md`: read when no folder above has a `CLAUDE.md`, else **not**.
+- Both are mended by `"pluginConfigs": {"cc-plugin-agents-md@builtin": {"options": {"instructionFiles": "claude-md-and-agents-md"}}}` in the file of `--settings`: then each `AGENTS.md` from the project upwards loaded, once. Other files taken in with `@` from above stay out. In the project's own settings it has no effect, by the documentation.
+- In a folder below the start folder, `CLAUDE.md` and rules load when the agent reads a file there; a rule with `paths` when it reads a file that fits.
+- `--setting-sources project,local` changed nothing here; `user` alone loaded none of these files.
+- A sub-agent in a worktree of its own named the same words from these files as the main folder gives, also from `CLAUDE.local.md`, but **not Score's own text** from `--append-system-prompt-file`: what must hold for sub-agents belongs in their task or in the project's files.
+- The person's own `~/.claude/CLAUDE.md` was not tried.
 
 ## How to recognise the end (part 2)
 
@@ -64,7 +86,7 @@ Ask for the state with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`.
 It takes the first result for the whole run and calls the rest a contradiction. A command that takes more than about 3 seconds in front, and every
 background command, shows as a sub-agent; `task_type` tells them apart. The state records count as loss. Three faults exist already today (`docs/bugs/v2.md`,
 LW1-1 to LW1-3): `/code-review`, a late hook, and a command of more than 30 seconds in front make the answer count as incomplete.
-A commit does it too (LW1-4), if its record also comes without the state switched on. `apps/server/test/runtimes/coding-long-work-recordings.test.ts` holds all of this over the recordings in
+A commit does it too (LW1-4), also as Score starts the program today: tried with Score's own arguments and parser. `apps/server/test/runtimes/coding-long-work-recordings.test.ts` holds all of this over the recordings in
 `apps/server/test/fixtures/coding/long-work/`.
 
 ## To repeat it for a new version
