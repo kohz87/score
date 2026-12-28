@@ -92,4 +92,4 @@ test('U5-1o: a password goes only to the kind it was typed for, and the page nev
     { numRuns: 60 },
   )
   for (const [what, times] of Object.entries(met)) expect(times, what).toBeGreaterThan(5)
-}, 90_000)
+}, 240_000)

@@ -46,8 +46,8 @@ jobs:
       - name: Structure (code map, file sizes)
         run: pnpm structure:check
 
-      - name: Tests (all packages)
-        run: pnpm test
+      - name: Contract tests
+        run: pnpm --filter @score/contract test
 
       - name: Structure check tests
         run: pnpm test:structure
@@ -58,3 +58,39 @@ jobs:
 
       - name: Licences
         run: pnpm license:check
+
+  # A job for each part: together on one small runner they take each other's time, and tests reach their limits.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { package: web, shard: 1/2 }
+          - { package: web, shard: 2/2 }
+          - { package: server, shard: 1/4 }
+          - { package: server, shard: 2/4 }
+          - { package: server, shard: 3/4 }
+          - { package: server, shard: 4/4 }
+    name: tests (${{ matrix.package }} ${{ matrix.shard }})
+    env:
+      TZ: UTC
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: '3.12'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Tests
+        run: pnpm --filter @score/${{ matrix.package }} test --shard=${{ matrix.shard }}

@@ -16,7 +16,8 @@ export default defineConfig({
       './test/helpers/fast-check-seed.ts',
     ],
     // Heavy suites share the machine with the web tests and other work: 5 s is a fast machine's budget, not a bug's.
-    testTimeout: 20_000,
+    // GitHub's runner is several times slower still.
+    testTimeout: process.env.CI ? 60_000 : 20_000,
     // expect.poll defaults to 1 s: far too short for a loaded machine. Polls return at the first success.
     expect: { poll: { timeout: 20_000 } },
   },

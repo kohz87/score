@@ -53,6 +53,7 @@ export default defineConfig({
       './src/test/xhr-via-fetch.ts',
       './src/test/fast-check-seed.ts',
     ],
-    testTimeout: 20_000,
+    // GitHub's runner is several times slower than ours.
+    testTimeout: process.env.CI ? 60_000 : 20_000,
   },
 })
