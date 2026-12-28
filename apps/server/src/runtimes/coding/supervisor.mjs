@@ -5,6 +5,7 @@
 //   supervisor -> Score  hello{v,launch,generation,token,specHash}  ready{pid,start,cgroup}
 //                        out{stream,seq,data(base64)}  eof{stream,lastSeq}  exit{code,signal}  end{}  error{code}
 //   Score -> supervisor  welcome  reject{reason}  go  cancel  stop{cause}  ack-end
+//                        in{data(base64)}  in-end   (long work only: the program's input stays open)
 // Terminal order: eof (both streams) + exit, payload cgroup empty, `ended` receipt, `end`, Score's `ack-end`, exit 0.
 // Any socket close other than after `ack-end` is socket loss: stop the CLI tree, wait for the payload to empty, exit 2.
 import { unlinkSync } from 'node:fs'
@@ -24,6 +25,7 @@ export {
 export { parseReceipt, replaceReceipt, syncReceipt, writeReceipt } from './supervisor-receipts.mjs'
 export { systemdCgroup } from './supervisor-cgroup.mjs'
 export { runSupervisor } from './supervisor-run.mjs'
+export { isPast, loadSpec, NO_DEADLINE } from './supervisor-spec.mjs'
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let spec

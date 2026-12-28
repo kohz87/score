@@ -208,16 +208,18 @@ export function noteProgramHeard(
   const row = sqlite
     .prepare(
       `SELECT m.id, m.room_id, m.quiet_since,
-         EXISTS (SELECT 1 FROM runs WHERE id = r.run_id AND status = 'waiting_for_approval') AS asks
+         EXISTS (SELECT 1 FROM runs WHERE id = r.run_id AND status = 'waiting_for_approval') AS asks,
+         EXISTS (SELECT 1 FROM coding_work WHERE run_id = r.run_id AND beside = 1) AS beside
        FROM message_runs r JOIN messages m ON m.id = r.message_id
        WHERE r.run_id = ? AND m.streaming = 1`,
     )
     .get(runId) as
-    { id: string; room_id: string; quiet_since: string | null; asks: number } | undefined
+    | { id: string; room_id: string; quiet_since: string | null; asks: number; beside: number }
+    | undefined
   if (!row) return []
   const before = row.quiet_since
-  // While it waits for the person it isn't silent either (RT.CC-11).
-  const open = stepOpen || row.asks === 1
+  // While it waits for the person it isn't silent either (RT.CC-11), nor for a command of its own in the background (LW-2).
+  const open = stepOpen || row.asks === 1 || row.beside === 1
   if (open ? before === null : before !== null && isRecent(before, at)) return []
   const quietSince = open ? null : at
   sqlite.prepare('UPDATE messages SET quiet_since = ? WHERE id = ?').run(quietSince, row.id)

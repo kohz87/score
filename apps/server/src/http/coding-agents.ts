@@ -9,6 +9,8 @@ import {
   CodingBackendSchema,
   CodingModelsResponseSchema,
   isPersonalRuntime,
+  LongWorkOutputSchema,
+  LongWorkResponseSchema,
   PastAgentsSchema,
   RequestedCodingRuntimeSchema,
   CodingRuntimesResponseSchema,
@@ -123,6 +125,19 @@ export function registerCodingAgentRoutes(
     const agent = getCodingAgent(db.sqlite, id)
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
     return CodingQuotaResponseSchema.parse({ quota: await coding.quotaOf(agent) })
+  })
+
+  // What a long turn does (LW-2).
+  app.get('/api/coding-agents/runs/:runId/work', async (request) => {
+    const { runId } = z.object({ runId: z.string().min(1).max(200) }).parse(request.params)
+    return LongWorkResponseSchema.parse({ work: coding.workOf(runId) })
+  })
+  app.get('/api/coding-agents/runs/:runId/commands/:commandId/output', async (request) => {
+    const id = z.string().min(1).max(200)
+    const { runId, commandId } = z.object({ runId: id, commandId: id }).parse(request.params)
+    const output = coding.outputOf(runId, commandId)
+    if (!output) throw new HttpError(404, 'not_found', 'There is no output of that command.')
+    return LongWorkOutputSchema.parse(output)
   })
 
   app.post('/api/coding-agents', guard, async (request, reply) => {

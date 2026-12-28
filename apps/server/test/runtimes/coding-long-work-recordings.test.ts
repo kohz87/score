@@ -4,7 +4,7 @@ import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
 import { FIXTURES } from './coding-fixtures.ts'
 
 // LW-1: what the real Claude Code 2.1.358 sent with its input kept open and background commands on, and what today's
-// parser makes of it. Part 2 of the long work changes the parser: the first table then changes with it, the facts stay.
+// parser makes of it. Streaming input (part 2 of the long work) changes the first table again; the facts stay.
 
 type Record_ = Record<string, unknown>
 const FOLDER = `${FIXTURES}long-work/`
@@ -40,22 +40,22 @@ test.each([
     `${LATE} (system/thinking_tokens, after the result)`,
     /background agent is still running/,
   ],
-  // An empty result comes before the real one when a session goes on that was killed with a command open.
-  ['resumed', 'Claude Code reported activity after its result', null],
-  // Its reviewer is a task that no tool call began.
-  ['review', `${LATE} (system/task_started)`, /^sum\.js:2/],
-  // Every 30 seconds of a command in front it says that it is still there.
-  ['long-front', 'Claude Code sent a record Score could not validate', 'finished front12'],
-  // A check of the project that gave no answer in time.
-  ['broken-hooks', `${LATE} (system/informational)`, 'done'],
-  ['exact-rule', `${LATE} (system/informational)`, 'done.'],
+  // LW2-1: an empty result comes before the real one when a session goes on that was killed with a command open.
+  ['resumed', null, /walnut/i],
+  // LW1-1: its reviewer is a task that no tool call began.
+  ['review', null, /^sum\.js:2/],
+  // LW1-3: every 30 seconds of a command in front it says that it is still there.
+  ['long-front', null, 'finished front12'],
+  // LW1-2: a check of the project that gave no answer in time.
+  ['broken-hooks', null, 'done'],
+  ['exact-rule', null, 'done.'],
   // One result each: nothing is lost.
   ['asks', null, 'done.'],
   ['steps', null, 'Branch: job-two; word to remember: maple.'],
   ['side-by-side', null, 'all done.'],
   ['worktrees', null, 'all done.'],
-  // A commit has a record of its own.
-  ['worktree-base', `${LATE} (system/vcs_state_changed)`, 'all done.'],
+  // LW1-4: a commit has a record of its own.
+  ['worktree-base', null, 'all done.'],
   ['worktrees-background', 'Claude Code reported activity after its result', 'all done.'],
 ])('today: the parser on "%s"', (name, loss, reply) => {
   const { results, ...rest } = parsed(received(name).filter((one) => !OPTED_IN.test(kindOf(one))))
@@ -83,7 +83,7 @@ test('today: each command at the start of a message as a run of its own', () => 
     ['/nonesuch', 1, true, null],
     ['/trial-skill', 1, true, null],
     ['/goal', 1, true, null],
-    ['/code-review', 1, true, `${LATE} (system/task_started)`],
+    ['/code-review', 1, true, null],
     // Its result has no words.
     ['/compact', 1, false, null],
   ])
@@ -94,17 +94,15 @@ test('today: the state of the session, once asked for, is loss in every run', ()
     expect(parsed(received(name)).loss, name).toContain('system/session_state_changed')
 })
 
-test('today: a command shows as a sub-agent, in the background and after some seconds in front', () => {
-  for (const [name, calls] of [
-    ['background', ['toolu_1']],
-    ['message', ['toolu_1', 'toolu_1']],
-  ] as const) {
+test('LW2-2: a command is no sub-agent, in the background and after some seconds in front', () => {
+  for (const name of ['background', 'message', 'long-front', 'resumed']) {
     const { events } = parsed(received(name))
-    const subs = events.filter((event) => event.kind === 'subagent')
-    expect(subs.map((event) => event.callId)).toEqual(calls)
-    expect(events).toContainEqual(expect.objectContaining({ tool: 'Bash', callId: 'toolu_1' }))
+    expect(events.filter((event) => event.kind === 'subagent')).toEqual([])
+    if (name !== 'resumed')
+      expect(events).toContainEqual(expect.objectContaining({ tool: 'Bash', callId: 'toolu_1' }))
   }
-  // What tells them apart is there and not read.
+  expect(parsed(received('subagents')).events.some(({ kind }) => kind === 'subagent')).toBe(true)
+  // What tells them apart.
   const types = (name: string) =>
     new Set(
       received(name).flatMap((one) => (one.subtype === 'task_started' ? [one.task_type] : [])),

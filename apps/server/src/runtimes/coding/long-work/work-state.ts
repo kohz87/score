@@ -1,0 +1,275 @@
+import {
+  LONG_WORK_MOST,
+  type LongWork,
+  type LongWorkAgent,
+  type LongWorkCommand,
+  type LongWorkEnd,
+  type LongWorkStep,
+} from '@score/contract'
+import { z } from 'zod'
+import { redactBounded } from '../../../redact.ts'
+import { preview } from '../claude-helpers.ts'
+import { HostRecord } from './records.ts'
+
+// What a long turn does now (LW-2), read from Claude Code's own records. It only looks: a record it can't read changes nothing
+// here, and whether one is loss is for the parser to say.
+
+const TEXT_BYTES = 480
+const line = (text: string) => redactBounded(text.replace(/\s+/g, ' ').trim(), TEXT_BYTES)
+
+const Id = z.string().min(1).max(200)
+const Count = z.number().finite().nonnegative().transform(Math.round)
+const Task = z.object({ type: z.literal('system'), task_id: Id })
+const Started = Task.extend({
+  subtype: z.literal('task_started'),
+  task_type: z.enum(['local_bash', 'local_agent']),
+  is_backgrounded: z.boolean().optional(),
+  tool_use_id: Id.optional(),
+  description: z.string(),
+  subagent_type: z.string().optional(),
+})
+const Progress = Task.extend({
+  subtype: z.literal('task_progress'),
+  description: z.string(),
+  usage: z.object({ total_tokens: Count, tool_uses: Count }),
+})
+const Updated = Task.extend({
+  subtype: z.literal('task_updated'),
+  patch: z.object({ status: z.string() }),
+})
+const Notified = Task.extend({
+  subtype: z.literal('task_notification'),
+  status: z.string(),
+  summary: z.string().optional(),
+  output_file: z.string().optional(),
+})
+const Assistant = z.object({
+  type: z.literal('assistant'),
+  parent_tool_use_id: z.string().nullish(),
+  message: z.object({ content: z.array(z.object({ type: z.string() }).loose()) }),
+})
+const Use = z.object({ type: z.literal('tool_use'), id: Id, name: z.string(), input: z.unknown() })
+const Background = z.object({ command: z.string(), run_in_background: z.literal(true) })
+const Answer = z.object({ type: z.literal('user'), tool_use_result: z.unknown() })
+const StepMade = z.object({ task: z.object({ id: Id, subject: z.string() }) })
+const StepMoved = z.object({
+  success: z.literal(true),
+  taskId: Id,
+  statusChange: z.object({ to: z.string() }),
+})
+const WentBehind = z.object({ backgroundTaskId: Id, backgroundOutputPath: z.string() })
+
+const endOf = (status: string): LongWorkEnd | null =>
+  (({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' }) as const)[
+    status as 'completed'
+  ] ?? (/^(?:running|pending)$/.test(status) ? null : 'failed')
+const STEP: Record<string, LongWorkStep['state']> = {
+  ...{ pending: 'to_do', in_progress: 'doing', completed: 'done' },
+}
+
+/** The newest so many, and how many were left out. Of what is over the oldest goes first. */
+function newest<T>(all: T[], most: number): [T[], number] {
+  return [all.slice(-most), Math.max(0, all.length - most)]
+}
+/** Remembered beyond what is shown, so that a late record still finds its line. */
+const KEPT = 500
+function put<T>(map: Map<string, T>, id: string, value: T): void {
+  map.set(id, value)
+  if (map.size > KEPT) map.delete(map.keys().next().value as string)
+}
+
+export class WorkState {
+  private readonly steps = new Map<string, LongWorkStep>()
+  private readonly commands = new Map<string, LongWorkCommand>()
+  private readonly agents = new Map<string, LongWorkAgent>()
+  /** The whole words of a command, by its call: a task only has a description. */
+  private readonly words = new Map<string, string>()
+  private readonly files = new Map<string, string>()
+  private listed: string[] = []
+  private session: 'running' | 'requires_action' | 'idle' = 'running'
+  private now: string | null = null
+  private over = false
+
+  constructor(
+    private readonly runId: string,
+    /** A command is over: what it wrote can be kept now. */
+    private readonly onOutput: (commandId: string, file: string) => void = () => undefined,
+  ) {}
+
+  /** Where the program says a command of this turn writes to. */
+  fileOf(commandId: string): string | null {
+    return this.files.get(commandId) ?? null
+  }
+
+  /** Whether something changed. */
+  record(value: unknown, at: string): boolean {
+    if (this.over) return false
+    const host = HostRecord.safeParse(value).data
+    if (host?.type === 'system') {
+      if (host.subtype === 'session_state_changed') {
+        const before = this.session
+        this.session = host.state
+        return before !== host.state
+      }
+      return this.list(host.tasks, at)
+    }
+    if (host) return false
+    const said = Assistant.safeParse(value).data
+    if (said) return this.said(said)
+    const answer = Answer.safeParse(value).data
+    if (answer) return this.answered(answer.tool_use_result)
+    return this.task(value, at)
+  }
+
+  /** The turn is over: what was open was stopped with it. */
+  end(at: string): void {
+    this.over = true
+    for (const id of [...this.commands.keys()]) this.finish(id, 'stopped', at, null)
+    for (const id of [...this.agents.keys()]) this.finish(id, 'stopped', at, null)
+  }
+
+  value(at: string): LongWork {
+    const [steps, stepsLeft] = newest([...this.steps.values()], LONG_WORK_MOST.steps)
+    const [commands, commandsLeft] = newest(shown(this.commands), LONG_WORK_MOST.commands)
+    const [agents, agentsLeft] = newest(shown(this.agents), LONG_WORK_MOST.agents)
+    const state = this.over
+      ? 'ended'
+      : ({ running: 'working', requires_action: 'asking', idle: 'waiting' } as const)[this.session]
+    return {
+      ...{ runId: this.runId, state, now: state === 'working' ? this.now : null },
+      ...{ steps, stepsLeft, commands, commandsLeft, agents, agentsLeft, updatedAt: at },
+    }
+  }
+
+  private said({ message, parent_tool_use_id: parent }: z.infer<typeof Assistant>): boolean {
+    let changed = false
+    for (const block of message.content) {
+      const use = Use.safeParse(block).data
+      if (!use) continue
+      const background = Background.safeParse(use.input).data
+      if (background) put(this.words, use.id, background.command)
+      // What its own agents do stands with them.
+      if (parent) continue
+      const about = preview(use.name, use.input)
+      this.now = line(about === '' ? use.name : `${use.name}: ${about}`)
+      changed = true
+    }
+    return changed
+  }
+
+  private answered(result: unknown): boolean {
+    const made = StepMade.safeParse(result).data
+    if (made) {
+      const { id, subject } = made.task
+      put(this.steps, id, { id, text: line(subject), state: 'to_do' })
+      return true
+    }
+    const moved = StepMoved.safeParse(result).data
+    const step = moved && this.steps.get(moved.taskId)
+    if (moved && step) {
+      const state = STEP[moved.statusChange.to]
+      if (state) this.steps.set(step.id, { ...step, state })
+      // Taken off the list by the program.
+      else if (moved.statusChange.to === 'deleted') this.steps.delete(step.id)
+      return true
+    }
+    const behind = WentBehind.safeParse(result).data
+    if (behind) put(this.files, behind.backgroundTaskId, behind.backgroundOutputPath)
+    return false
+  }
+
+  private list(tasks: { task_id: string; [key: string]: unknown }[], at: string): boolean {
+    const ids = tasks.map((task) => task.task_id)
+    for (const task of tasks) {
+      const { task_id: id, description } = task
+      const text = typeof description === 'string' ? description : ''
+      if (task['task_type'] === 'local_bash' && !this.commands.has(id)) this.command(id, text, at)
+    }
+    // Gone from the list without a word of how it ended.
+    for (const id of this.listed) if (!ids.includes(id)) this.finish(id, 'stopped', at, null)
+    this.listed = ids
+    return true
+  }
+
+  private command(id: string, text: string, startedAt: string): void {
+    put(this.commands, id, {
+      ...{ id, text: line(text), state: 'running', exitCode: null, startedAt, endedAt: null },
+    })
+  }
+
+  private task(value: unknown, at: string): boolean {
+    const started = Started.safeParse(value).data
+    if (started) {
+      const { task_id: id, tool_use_id: call, description } = started
+      if (started.task_type === 'local_bash') {
+        // One that runs in front is a step of the agent like every other.
+        if (started.is_backgrounded !== true) return false
+        const known = this.commands.get(id)
+        const text = (call && this.words.get(call)) ?? description
+        if (known) this.commands.set(id, { ...known, text: line(text) })
+        else this.command(id, text, at)
+      } else if (!this.agents.has(id))
+        put(this.agents, id, {
+          ...{ id, name: line(description), kind: null, state: 'running' },
+          ...(started.subagent_type ? { kind: line(started.subagent_type) } : {}),
+          ...{ doing: null, tokens: null, calls: null, startedAt: at, endedAt: null },
+        })
+      return true
+    }
+    const progress = Progress.safeParse(value).data
+    const agent = progress && this.agents.get(progress.task_id)
+    if (progress && agent) {
+      const { total_tokens: tokens, tool_uses: calls } = progress.usage
+      const doing = agent.state === 'running' ? line(progress.description) : agent.doing
+      this.agents.set(agent.id, { ...agent, doing, tokens, calls })
+      return true
+    }
+    const updated = Updated.safeParse(value).data
+    if (updated) return this.finish(updated.task_id, endOf(updated.patch.status), at, null)
+    const told = Notified.safeParse(value).data
+    if (!told) return false
+    if (told.output_file) put(this.files, told.task_id, told.output_file)
+    const code = /\bexit code (-?\d{1,9})\b/.exec(told.summary ?? '')?.[1]
+    return this.finish(
+      told.task_id,
+      endOf(told.status),
+      at,
+      code === undefined ? null : +code,
+      true,
+    )
+  }
+
+  /** `sure`: the program's own word on how it ended, which goes over a guess. */
+  private finish(
+    id: string,
+    end: LongWorkEnd | null,
+    at: string,
+    exitCode: number | null,
+    sure = false,
+  ): boolean {
+    if (end === null) return false
+    const command = this.commands.get(id)
+    if (command && (command.state === 'running' || sure)) {
+      const endedAt = command.endedAt ?? at
+      this.commands.set(id, {
+        ...{ ...command, state: end, endedAt, exitCode: exitCode ?? command.exitCode },
+      })
+      const file = this.files.get(id)
+      if (file) this.onOutput(id, file)
+      return true
+    }
+    const agent = this.agents.get(id)
+    if (!agent || (agent.state !== 'running' && !sure)) return false
+    this.agents.set(id, { ...agent, state: end, doing: null, endedAt: agent.endedAt ?? at })
+    return true
+  }
+}
+
+/** What still runs comes last, so that it is never what is left out. */
+function shown<T extends { state: LongWorkEnd }>(map: Map<string, T>): T[] {
+  const all = [...map.values()]
+  return [
+    ...all.filter((one) => one.state !== 'running'),
+    ...all.filter((one) => one.state === 'running'),
+  ]
+}

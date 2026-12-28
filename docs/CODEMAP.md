@@ -2181,6 +2181,18 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/unit-backend-lifecycle.ts` — settling runs and launches, holds, reaping and ending records.
 - `apps/server/src/runtimes/coding/unit-backend-recovery.ts` — recovery after a restart and its report.
 - `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
+- `apps/server/src/runtimes/coding/service-long.ts` — a long turn (LW-2), behind `coding_agents.long_work`, off for all: input, messages, questions, its end.
+- `apps/server/src/runtimes/coding/long-work/` — long work with Claude Code (LW-2): how it is started, its host, parser and data.
+- `apps/server/src/runtimes/coding/long-work/claude-long.ts` — how Claude Code is started for long work, and the versions it was tried with.
+- `apps/server/src/runtimes/coding/long-work/host.ts` — the host's side of Claude Code's protocol: when the input is closed, questions, Stop; `records.ts` — its records.
+- `apps/server/src/runtimes/coding/long-work/long-parser.ts` — one answer from several results.
+- `apps/server/src/runtimes/coding/long-work/slots.ts`, `slots-hook.mjs` — three commands in the background at once.
+- `apps/server/src/runtimes/coding/long-work/work-state.ts`, `work-store.ts` — what a long turn does, as data (`packages/contract/src/long-work.ts`).
+- `apps/server/src/runtimes/coding/claude-rules.ts` — Claude Code's deny and write rules; `run-files.ts` — the settings file of one turn.
+- `apps/server/src/runtimes/coding/asks/reason.ts` — why the program asks: a check, a rule or an ordinary question.
+- `apps/server/src/domain/live-messages.ts` — what the person writes while a turn is at work, read by that turn.
+- `packages/contract/src/long-work.ts` — steps, commands and own agents of a long turn.
+- `apps/server/migrations/0166_long_work.sql` — the switch, the work of a turn, cards answered later, "always" for one turn.
 - `apps/server/src/runtimes/confine/args.ts` — `confinedCommand` (the only place that writes a bwrap line) and `confinementProblem`, why a folder, program or variable is refused.
 - `apps/server/src/runtimes/confine/find-bwrap.ts` — the system's own bwrap, never from `PATH`.
 - `apps/server/src/runtimes/confine/probe.ts` — `probeConfinement`: two canaries, a port, a socket without a file and test folders, one start for a writable and one for a read-only workspace. Removes what killed probes left.
@@ -2363,7 +2375,10 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-asks-waits.test.ts` — places and notes while cards wait, scripts that change, the end of "always".
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
-- `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody.
+- `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
+- `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, started directly and as a unit (LW-2).
+- `apps/server/test/runtimes/coding-long-hours.test.ts` — fourteen hours of long work on a made-up clock; `coding-long-limits.test.ts` — what no longer ends a long turn, three commands at once, a command's output.
+- `apps/server/test/runtimes/coding-long-records.property.test.ts`, `coding-long-messages.property.test.ts` — the recordings whole, cut and in any order; messages written meanwhile.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
 - `apps/server/test/runtimes/coding-quiet.property.test.ts` — any order of records, steps, silence, Stop and restart: since when a program is silent (RT.CC-10).

@@ -5,9 +5,11 @@ export function createOutputPump(ctx) {
     stream.on('data', (chunk) => {
       if (ctx.capExceeded) return
       ctx.bytes[name] += chunk.length
+      // Long work writes for many hours: only counted. One record and what waits in memory stay limited on Score's side.
       if (
-        ctx.bytes[name] > ctx.limits.maxStreamBytes ||
-        ctx.bytes.stdout + ctx.bytes.stderr > ctx.limits.maxRunBytes
+        !ctx.long &&
+        (ctx.bytes[name] > ctx.limits.maxStreamBytes ||
+          ctx.bytes.stdout + ctx.bytes.stderr > ctx.limits.maxRunBytes)
       ) {
         ctx.capExceeded = true
         ctx.send({ t: 'error', code: 'output-cap' })

@@ -25,11 +25,18 @@ export interface AskedQuestion {
   tool: string
   toolUseId: string
   input: unknown
+  /** Why the program asks, when it says so (only over its host protocol). */
+  why?: AskReason
+}
+/** `other`: an ordinary question. `hook`: a check of the project says "ask"; `rule`: one of its rules does. */
+export interface AskReason {
+  kind: string
+  words: string | null
 }
 /** Called once for each question. `signal` ends with the connection, or when the program no longer waits. */
 export type Asker = (question: AskedQuestion, signal: AbortSignal) => Promise<AskAnswer>
 
-const TOO_MANY = 'Too many questions, so this wasn’t allowed. Ask for one thing at a time.'
+export const TOO_MANY = 'Too many questions, so this wasn’t allowed. Ask for one thing at a time.'
 export const UNCHECKED = "Score couldn't check this call, so it didn't run it."
 
 export function parsedFrame(text: string): unknown {

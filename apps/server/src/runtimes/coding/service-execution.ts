@@ -3,14 +3,14 @@ import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
 import { infoOf } from './outcome-info.ts'
-import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
 import { driverFor } from './drivers.ts'
-import { blockHash, frameOf, promptWithInstructions, withMemory } from './instructions.ts'
+import { blockHash, frameOf } from './instructions.ts'
 import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
-import { CodingRuntimeAsks } from './service-asks.ts'
+import { deliver, writeSettings } from './run-files.ts'
+import { CodingRuntimeLong } from './service-long.ts'
+import { isPast, type Deadline } from './supervisor.mjs'
 import {
   folderNote,
   refusesResume,
@@ -40,7 +40,7 @@ import { heard } from './heard.ts'
 import type { CodingEvent } from './types.ts'
 import type { StopReason } from './process.ts'
 
-export class CodingRuntimeExecution extends CodingRuntimeAsks {
+export class CodingRuntimeExecution extends CodingRuntimeLong {
   protected async executeRun(
     temporary: string[],
     entry: ActiveRun,
@@ -146,15 +146,15 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         runWorksIn(sqlite, entry.turnId, checked.real)
         programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
       })
-    let settingsPath: string | null = null
-    const settings = driver.settingsFile?.(this.denyPaths(), this.denyFiles())
-    if (settings) {
-      const dir = join(this.deps.home, 'coding', agent.id)
-      mkdirSync(dir, { recursive: true, mode: 0o700 })
-      settingsPath = join(dir, settings.name)
-      writeFileSync(settingsPath, settings.content, { mode: 0o600 })
-      chmodSync(settingsPath, 0o600)
-    }
+    const long = await this.longOf(entry, agent, driver, checked.real, temporary)
+    if (long) entry.long = long
+    const settingsPath =
+      long?.settingsPath ??
+      writeSettings(
+        this.deps.home,
+        agent.id,
+        driver.settingsFile?.(this.denyPaths(), this.denyFiles()),
+      )
     // The policy-built invocation of an owned worker is prepared right after Score wrote its settings file: every identity
     // is read again and the id computed from what will really run; a difference ends the run before anything is armed.
     let preparedPolicyId: string | undefined
@@ -168,10 +168,11 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
     // An owned run's expiry never exceeds the orchestration's absolute deadline (7.7b §9); the executor's authorise
     // refuses the release if that deadline has moved earlier or passed by then.
     // A turn that may ask has a clock of its own, which stands still while a question waits (RT.CC-11).
-    const asks = await this.asksOf(entry, agent, driver, checked.real, turnMs)
+    const asks = long ? null : await this.asksOf(entry, agent, driver, checked.real, turnMs)
     if (asks) entry.endAsks = asks.end
-    const deadline =
-      asks?.hardDeadline ?? Math.min(Date.now() + turnMs, owner?.deadlineAt ?? Infinity)
+    const deadline: Deadline = long
+      ? 'none'
+      : (asks?.hardDeadline ?? Math.min(Date.now() + turnMs, owner?.deadlineAt ?? Infinity))
     for (let attempt = 0; attempt < 2; attempt++) {
       let result: Extract<CodingEvent, { kind: 'result' }> | undefined
       // One terminal per attempt (re-review 6 #1): the first result stands, a second one is loss, never a replacement.
@@ -185,7 +186,7 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
           stopCause(entry.stopBeforeStart),
           stopped(entry.stopBeforeStart),
         ))
-      const parser = heard(driver.createParser({ cwd: checked.real }), () => {
+      const parser = heard((long ?? driver).createParser({ cwd: checked.real }), () => {
         ingest
           .submit(heardObservation(translation, unshown++))
           .catch((error: unknown) => this.deps.onError?.(error))
@@ -247,36 +248,14 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
           error: late.message,
           costKind,
         }))
-      // The owner's role and instructions (PLAN 8.8): a 0600 file for a CLI with a flag for it, else in front of the
-      // message. A new session (also the retry after a dead resume) is sent the block again; a resumed one only
-      // when it changed since the session last received it.
       const frame = frameOf(agent)
-      const memory = this.deps.memory?.(agent.id) ?? ''
-      const sentHash = resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : ''
-      const delivery: { prompt: string; file: string | null; refresh: boolean } = {
-        prompt: input,
-        file: null,
-        refresh: false,
-      }
-      if (driver.instructions === 'file') {
-        if (frame !== '' || memory !== '') {
-          const dir = join(this.deps.home, 'coding', agent.id)
-          mkdirSync(dir, { recursive: true, mode: 0o700 })
-          delivery.file = join(dir, `instructions-${entry.runId}-${attempt}.md`)
-          temporary.push(delivery.file)
-          writeFileSync(delivery.file, withMemory(frame, memory), { mode: 0o600, flag: 'w' })
-          chmodSync(delivery.file, 0o600)
-        }
-        delivery.refresh = resume !== null && (frame !== '' || sentHash !== '')
-      } else {
-        delivery.prompt = promptWithInstructions({
-          frame,
-          memory,
-          sent: sentHash,
-          resumed: resume !== null,
-          message: input,
-        })
-      }
+      const delivery = deliver({
+        ...{ home: this.deps.home, agentId: agent.id, launch: `${entry.runId}-${attempt}` },
+        ...{ byFile: driver.instructions === 'file', frame, note: long?.note },
+        memory: this.deps.memory?.(agent.id) ?? '',
+        sent: resume && job ? cliSessionInstructions(db.sqlite, job, agent.id) : '',
+        ...{ resumed: resume !== null, message: input, temporary },
+      })
       // 3.14.1 (owner): the agent's own advisor (Claude Code's --advisor), on every turn, in chats and job steps alike.
       const advisorModel = driver.runtime === 'claude-code' ? agent.advisorModel : null
       const effort = entry.effort ?? agent.effort
@@ -297,6 +276,7 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
         ...(advisorModel ? { advisorModel } : {}),
         ...(askConfig ? { askConfig } : {}),
+        ...(long ? { long: { asks: long.asks } } : {}),
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
       // fallback keeps the run going but cannot call it complete either.
@@ -327,10 +307,11 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         command: {
           file: command.file,
           args: [...command.args, ...args],
-          env: { ...locator.childEnv(), ...driver.runEnv },
+          env: { ...locator.childEnv(), ...(long?.env ?? driver.runEnv) },
           cwd: checked.real,
-          stdin: delivery.prompt,
+          stdin: long ? long.first(delivery.prompt) : delivery.prompt,
         },
+        long: long?.attach,
         parser,
         retainedBytes: () => translationBytes(translation) + text.size,
         deadline,
@@ -340,6 +321,13 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         onEvent: handleEvent,
       })
 
+      // Several results, one answer: known only now.
+      for (const event of parser.finish?.() ?? [])
+        await handleEvent(event).catch((error: unknown) => {
+          outcome.complete = false
+          outcome.reasons.push('ingest-failure')
+          this.deps.onError?.(error)
+        })
       if (!outcome.groupGone) entry.unproven = true
       const stderr = oneLine(outcome.stderr, 400)
       // Loss anywhere in the stream (also after the result record) takes the authority away, decided once the whole
@@ -364,7 +352,7 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
         !outcome.stopped &&
         !outcome.spawnError &&
         outcome.complete &&
-        deadline - Date.now() > 0 &&
+        !isPast(deadline, Date.now()) &&
         (outcome.exitCode !== 0 || result?.ok === false) &&
         refusesResume(driver, result?.error ?? stderr)
       ) {
@@ -398,8 +386,10 @@ export class CodingRuntimeExecution extends CodingRuntimeAsks {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
-      const cantAsk = info.status === 'completed' ? await this.cantAskNote(entry, driver) : null
-      if (cantAsk) info.notice = cantAsk
+      const cant = info.status === 'completed' ? await this.cantNotes(entry, driver) : ''
+      if (cant !== '') info.notice = cant
+      // What stood open went with the program.
+      long?.end()
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.
       info.group = outcome.groupGone ? 'released' : 'unconfirmed'

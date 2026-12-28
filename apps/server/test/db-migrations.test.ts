@@ -82,6 +82,8 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'coding_session_totals',
     'coding_sessions',
     'coding_tokens',
+    'coding_work',
+    'coding_work_output',
     'command_files',
     'command_intents',
     'command_looks',

@@ -97,6 +97,11 @@ export interface LineParser {
    * was dropped or invalid, also after the result). Asked once the stream is complete; null = no loss seen.
    */
   lossReason?(): string | null
+  /**
+   * What only the whole stream can say (long work): several results, one answer. Asked once, after the program ended and before
+   * `lossReason`.
+   */
+  finish?(): CodingEvent[]
   /** The latest quota windows the CLI reported in this stream (PLAN 8.1), if any. Never affects a verdict. */
   quota?(): CodingQuotaWindow[] | null
   /** Bytes the parser (and the candidate result it produced) currently hold; the installation budget charges this. */
@@ -138,6 +143,8 @@ export interface DriverRunOptions {
   refreshSystemPrompt?: boolean
   /** The program's questions go to Score's bridge, which this MCP file names (RT.CC-11). Only at `workspace-write`. */
   askConfig?: string | null
+  /** Long work (LW-2): its input stays open; `asks`: its questions come over the same line. */
+  long?: { asks: boolean } | null
   /** 3.14.1 (decision 151): the advisor model on call (Claude Code's `--advisor`); null/absent = none. */
   advisorModel?: string | null
 }
@@ -184,6 +191,27 @@ export interface AskDeclaration {
   readonly help: WorkerDeclaration['help']
 }
 
+/** Who else reads the records of long work: the host and what the turn does now. */
+export interface LongListener {
+  /** Before the events of the record are saved. */
+  record(value: unknown): void
+  /** A turn of the program ended with a result. */
+  result(): void
+}
+
+/** How a program works long (LW-2): with its input open, for as long as it takes. */
+export interface LongDeclaration {
+  /** Tried with the real program: its records and its questions. No other version is started this way. */
+  readonly versions: readonly string[]
+  /** Instead of `runEnv`. */
+  readonly env: Readonly<Record<string, string>>
+  /** The settings of one turn. `hook` looks at each command before it runs. */
+  settings(denyPaths: readonly string[], denyFiles: readonly string[], hook: object): string
+  /** What it has to know, under the owner's instructions. */
+  readonly note: string
+  createParser(options: { cwd: string }, listener: LongListener): LineParser
+}
+
 export interface CodingDriver {
   readonly runtime: CodingRuntime
   readonly label: string
@@ -221,6 +249,8 @@ export interface CodingDriver {
   readonly worker?: WorkerDeclaration
   /** Present when it can ask the person through Score; absent: what it may not do alone is refused. */
   readonly asks?: AskDeclaration
+  /** Present when it can work long. */
+  readonly long?: LongDeclaration
   /**
    * How the owner's role and instructions reach the CLI (PLAN 8.8). `file`: the driver has a flag that takes a file.
    * Absent: no such flag, so Score puts the block in front of the first message of a session.

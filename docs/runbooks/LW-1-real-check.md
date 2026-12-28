@@ -83,11 +83,56 @@ Ask for the state with `CLAUDE_CODE_EMIT_SESSION_STATE_EVENTS=1`.
 
 ## Today's parser
 
-It takes the first result for the whole run and calls the rest a contradiction. A command that takes more than about 3 seconds in front, and every
-background command, shows as a sub-agent; `task_type` tells them apart. The state records count as loss. Three faults exist already today (`docs/bugs/v2.md`,
-LW1-1 to LW1-3): `/code-review`, a late hook, and a command of more than 30 seconds in front make the answer count as incomplete.
-A commit does it too (LW1-4), also as Score starts the program today: tried with Score's own arguments and parser. `apps/server/test/runtimes/coding-long-work-recordings.test.ts` holds all of this over the recordings in
-`apps/server/test/fixtures/coding/long-work/`.
+Ordinary turns are still started with a closed input and without commands in the background, and have one result. Six faults of them are repaired
+(`docs/bugs/v2.md`, LW1-1 to LW1-4, LW2-1, LW2-2); the one of a commit (LW1-4) was also seen with the real program, started as Score starts it. Long turns have a parser and a host of their own (`apps/server/src/runtimes/coding/long-work/`),
+built from these recordings. `coding-long-work-recordings.test.ts` and `coding-long-records.property.test.ts` in `apps/server/test/runtimes/` hold all of this.
+
+## Real check before switching on
+
+Long work (LW-2) is off for every agent. It was built on the recordings and a made-up program; nothing of it has run with the real one yet.
+Do this on a test copy of Score with its own data and ports, a made-up Git project, a small model, never Full access. Write the result beside each step.
+
+**Prepare**
+
+1. `claude --version` must say 2.1.358. Another version keeps the ordinary way and says so once in the chat; add it to `versions` in `claude-long.ts` only after this list.
+2. Make a Claude Code agent with "workspace write" in the project. Commit once, make a job branch, commit once more.
+3. Stop the test copy. In its database: `UPDATE coding_agents SET long_work = 1 WHERE id = '<agent>';`. Start it.
+   To switch off: the same with `0`. Turns at work go on as they began.
+
+**One turn**
+
+4. Ask for one file. One answer, the turn ends within about two seconds after it, no program left (`ps` for `claude`, `systemctl --user list-units 'score-*'`).
+5. Ask for `sleep 60` in the background, then an answer. `GET /api/coding-agents/runs/<run>/work` shows the command, first `running`, then `done` with exit code 0. The answer is the one after the command.
+6. Ask for four commands of two minutes in the background at once. The fourth must be refused with "3 commands run in the background already". This shows that the hook of `--settings` runs beside the project's own hooks.
+   Then make the hook's folder (`coding/<agent>/places-<run>` in the data folder) unreadable: the next one must be refused too (`onFailure`).
+7. Ask for a step list. The steps must show in `work`.
+8. During a `sleep 60` in front write "also make b.txt", then "/goal x". Both are read after that step, once, in the same turn; no goal is set. Write one more in the last second: it is read or answered by the next turn, never lost.
+
+**Questions**
+
+9. Ask for a command that isn't known. The card says "until this long work ends" and has no end time. "Always", then the same command again: no card. After the turn the same command asks again.
+10. Give the project a hook that says "ask". Its card shows the hook's words and has no "always".
+11. Leave a card unanswered for longer than an ordinary card waits. The agent goes on with other work; answer then: it is told, and a yes lets exactly that command run once.
+12. Leave the computer alone with a card open for some hours: the turn still waits.
+
+**Own agents and instruction files**
+
+13. Ask for two agents of its own, one with `isolation: "worktree"`. Its copy must begin at the job branch's last commit (`worktree.baseRef`), and `work` shows both by name with their end.
+14. Put an `AGENTS.md` in the project and a `CLAUDE.md` in the folder above. Ask what both say: it must know both (`instructionFiles`).
+15. Ask an own agent what Score's rules for it are. It doesn't get Score's text; see whether the main agent wrote what matters into its task.
+
+**Stop and leftovers, once as a unit and once without**
+
+16. Stop during a command in front and one in the background. Both end at once, the turn says stopped, `ps` shows nothing of it.
+17. Kill the program (SIGKILL) with a command in the background: nothing of it is left, and the turn says that it ended without an answer.
+18. Kill Score itself and start it again: nothing is left, the turn says interrupted. Write again: the same session, and the answer isn't empty.
+
+**Long**
+
+19. One command of 45 minutes in the background (Claude Code's own limit would be 30), and one of 15 minutes in front.
+20. One turn of at least 9 hours with work in it, over the renewal of the sign-in. Watch the memory of Score and of the program, and the size of the database before and after.
+
+Any "no" here stays off for all until it is repaired and has a test.
 
 ## To repeat it for a new version
 

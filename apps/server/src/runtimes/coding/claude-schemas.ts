@@ -127,19 +127,81 @@ const TaskNotification = z.object({
   usage: SubUsage.optional(),
   is_error: z.boolean().optional(),
 })
+// A task that no tool call began, such as the reviewer of `/code-review` (2.1.358, recorded 2026-12-28): the same records
+// without `tool_use_id`. It has no row in the chat.
+const NoError = { is_error: z.literal(false).optional() }
+const OwnTaskStarted = TaskStarted.extend({ ...NoError, tool_use_id: z.undefined().optional() })
+// A command is such a task too, in the background and after some seconds in front. Its row is that of its tool call, which
+// already says how it ended: it is no sub-agent.
+const CommandTaskStarted = TaskStarted.extend({ ...NoError, task_type: z.literal('local_bash') })
+const AnyCall = { ...NoError, tool_use_id: z.string().min(1).optional() }
+const RowlessTaskNews = z.union([
+  TaskProgress.extend(AnyCall),
+  TaskUpdated.extend(AnyCall),
+  TaskNotification.extend(AnyCall),
+])
+/** What a session that was killed says first when it goes on: of each command that was open then, that it is gone. */
+const LeftOpen = TaskNotification.extend({
+  ...AnyCall,
+  status: z.literal('stopped'),
+  reason: z.literal('unfinished_at_resume'),
+})
+/**
+ * The result of the turn in which Claude Code only took note of that: no turn of the model, no words. The answer to the
+ * message comes after it, with a result of its own (2.1.358, recorded 2026-12-28).
+ */
+const NotedResult = z.object({
+  type: z.literal('result'),
+  subtype: z.literal('success'),
+  is_error: z.literal(false),
+  num_turns: z.literal(0),
+  result: z.string().regex(/^\s*$/),
+  origin: z.object({ kind: z.literal('task-notification') }).loose(),
+})
+/**
+ * Records of ordinary work that hold neither the answer nor a failure (2.1.358, recorded 2026-12-28): a check of the project
+ * that was late, a sign of life every 30 seconds of a command in front, a commit. Read by their whole shape, not by name only.
+ */
+const WorkNotice = z.union([
+  z.object({
+    type: z.literal('system'),
+    subtype: z.literal('informational'),
+    tag: z.literal('hook_no_verdict'),
+    hook_no_verdict: z.object({ hook_event: z.string().min(1) }).loose(),
+    is_error: z.literal(false).optional(),
+  }),
+  z.object({
+    type: z.literal('system'),
+    subtype: z.literal('vcs_state_changed'),
+    kind: z.string().min(1),
+    is_error: z.literal(false).optional(),
+  }),
+  z.object({
+    type: z.literal('tool_progress'),
+    tool_use_id: z.string().min(1),
+    tool_name: z.string().min(1),
+    elapsed_time_seconds: Count,
+    is_error: z.literal(false).optional(),
+  }),
+])
 const IGNORABLE_BLOCKS = new Set(['image', 'redacted_thinking', 'document'])
 
 export {
   AdvisorResultBlock,
   AdvisorUseBlock,
+  CommandTaskStarted,
   ContentBlock,
   Envelope,
   IGNORABLE_BLOCKS,
   IGNORABLE_RECORDS,
   IGNORABLE_SYSTEM,
   InitEvent,
+  LeftOpen,
   MessageEvent,
+  NotedResult,
+  OwnTaskStarted,
   ResultEvent,
+  RowlessTaskNews,
   SystemNotice,
   TaskNotification,
   TaskProgress,
@@ -149,4 +211,5 @@ export {
   ThinkingBlock,
   ToolResultBlock,
   ToolUseBlock,
+  WorkNotice,
 }

@@ -94,6 +94,7 @@ export interface ScoreApproval {
   place: { sandbox: ApprovalPlaceKind; network: boolean; folder: string }
   patternKeys: readonly string[]
   createdAt: string
+  /** `WITH_THE_RUN`: as long as the run lasts (long work). */
   expiresAt: string
 }
 

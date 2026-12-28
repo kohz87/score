@@ -18,6 +18,10 @@ const eventData = {
   'agent.updated': f.agent,
   'room.upserted': f.room,
   'room.pins.changed': { roomId: 'room-1' },
+  'long-work.changed': {
+    ...{ runId: 'run_1', state: 'working', now: 'Bash: pnpm test' },
+    updatedAt: '2026-12-28T10:00:00.000Z',
+  },
   'effort.changed': { roomId: 'room_1', agentId: 'builder', effort: 'high', reason: 'person' },
   'model.changed': {
     roomId: 'room_1',
