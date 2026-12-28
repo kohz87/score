@@ -35,6 +35,11 @@ function OfGoal({ id }: { id: string }) {
           <p className="goal-quiet">
             On its own branch, <span className="goal-mono">{work.copy.branch}</span>
           </p>
+          {work.copy.ready.map((note) => (
+            <p key={note} className="goal-quiet">
+              {note}
+            </p>
+          ))}
         </section>
       )}
     </>

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { settingProblem } from '../setting-problem.ts'
 import { AddCommand } from './AddCommand.tsx'
-import { AddGoalCommand, GoalCommandList } from './GoalCommands.tsx'
+import { AddGoalCommand, GoalCommandList, type GoalCommandKind } from './GoalCommands.tsx'
 import { GONE, usedWords } from './long-work-model.ts'
 import { addLongCommand } from './long-work-queries.ts'
 import { ReadWindow, type LongWindowProps } from './ReadWindow.tsx'
@@ -9,9 +9,8 @@ import { ReadWindow, type LongWindowProps } from './ReadWindow.tsx'
 /** The commands an agent may run without asking: each exactly as written, in one folder. */
 export function CommandsWindow(props: LongWindowProps) {
   const { agentId, name, now, acts, phone, onClose } = props
-  const [adding, setAdding] = useState<'agent' | 'goals' | null>(null)
+  const [adding, setAdding] = useState<'agent' | GoalCommandKind | null>(null)
   const back = { onClose, onBack: () => setAdding(null) }
-  if (adding === 'goals') return <AddGoalCommand agentId={agentId} {...back} />
   if (adding === 'agent')
     return (
       <AddCommand
@@ -20,6 +19,7 @@ export function CommandsWindow(props: LongWindowProps) {
         {...back}
       />
     )
+  if (adding !== null) return <AddGoalCommand agentId={agentId} runs={adding} {...back} />
   return (
     <ReadWindow title="Commands without asking" wide onClose={onClose}>
       <p>{name} may run exactly these, each in one folder.</p>
@@ -63,7 +63,7 @@ export function CommandsWindow(props: LongWindowProps) {
           </button>
         </div>
       )}
-      <GoalCommandList agentId={agentId} onAdd={phone ? null : () => setAdding('goals')} />
+      <GoalCommandList agentId={agentId} onAdd={phone ? null : setAdding} />
     </ReadWindow>
   )
 }

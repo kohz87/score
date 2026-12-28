@@ -20,7 +20,7 @@ async function endCard(
 ) {
   const work = workOf({
     files: [{ path: 'a.ts', added: 1, removed: 0 }],
-    copy: { branch: 'goal-tidy', note: null, mergedInto, startClean: null },
+    copy: { branch: 'goal-tidy', note: null, mergedInto, startClean: null, ready: [] },
   })
   const { sent } = openChat(atWork({ state: 'ended', ended }), answer, {
     ...{ work, merge, asks: [makeAsk('push')], more: <GoalNote goalId="goal-1" round={null} /> },
@@ -60,7 +60,13 @@ test('Push shows the card of Code and pushes nothing itself; what is merged is s
 })
 
 test('Start clean is offered when a commit holds what may not go on, and says what it does', async () => {
-  const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'offered' } as const
+  const copy = {
+    branch: 'goal-tidy',
+    note: null,
+    mergedInto: null,
+    startClean: 'offered',
+    ready: [] as string[],
+  } as const
   const paused = { reason: 'asks', note: 'local.json is in its commits.', at: ended.at } as const
   const work = workOf({ copy })
   const answer = vi
@@ -92,7 +98,13 @@ test('Start clean is offered when a commit holds what may not go on, and says wh
 test('Remove names what is lost with the old copy, and sends exactly that', async () => {
   const lost = 'This copy still has 2 files that aren’t committed. It would be lost for good.'
   const more = lost.replace('2', '3')
-  const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: 'done' } as const
+  const copy = {
+    branch: 'goal-tidy',
+    note: null,
+    mergedInto: null,
+    startClean: 'done',
+    ready: [] as string[],
+  } as const
   const answer = vi.fn<() => Response>()
   answer
     .mockReturnValueOnce(jsonResponse({ error: { code: 'unmerged_work', message: more } }, 409))

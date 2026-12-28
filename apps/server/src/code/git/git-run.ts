@@ -66,7 +66,7 @@ export type ReviewAsk =
   | { act: 'branchTip'; branch: string }
   | { act: 'compare'; base: string; id: string }
   | { act: 'texts'; id: string; paths: readonly string[] }
-/** `copies/copy-git.ts`: the first four in a copy, the last two in the project it was made from. */
+/** `copies/copy-git.ts`: the first four in a copy, the last three in the project it was made from. */
 export type CopyAsk =
   | { act: 'begin'; format: string; main: string; settings: readonly (readonly [string, string])[] }
   | {
@@ -94,6 +94,8 @@ export type CopyAsk =
       body: Buffer
     } & Never)
   | { act: 'unmerged'; main: string; ids: readonly string[] }
+  /** Names of folders. */
+  | { act: 'ignored'; names: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
 /** `copies/bring-home.ts`, in the person's folder. `into` null: only the branch comes in. `body`: the text of a commit that joins both. */
 export type HomeAsk = {

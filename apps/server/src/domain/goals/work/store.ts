@@ -1,4 +1,9 @@
-import { ExchangeActionSchema, GoalNamedFileSchema } from '@score/contract'
+import {
+  ExchangeActionSchema,
+  GoalDoingSchema,
+  GoalNamedFileSchema,
+  type GoalDoing,
+} from '@score/contract'
 import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
@@ -25,6 +30,8 @@ const WorkSchema = z.object({
   ...{ merged_into: z.string().nullable(), wait_until: z.string().nullable() },
   ...{ wait_is_short: z.int(), holds_brought: z.int() },
   files: json(z.array(FileSchema)),
+  ...{ packages: z.string().nullable(), prepared: z.string(), prepare_note: z.string().nullable() },
+  doing: json(GoalDoingSchema).nullable(),
   ...{ word: z.string(), trouble_told: z.int(), left_behind: json(z.array(z.string())) },
   ...{ not_saved: NamedSchema, held: NamedSchema },
   brought: json(
@@ -116,6 +123,26 @@ export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace)
     .prepare('UPDATE goal_work SET made = 1, base = ?, note = ?, brought = ? WHERE goal_id = ?')
     .run(made.base, made.note, JSON.stringify(made.brought ?? []), goalId)
 }
+/** What Score itself does for it now. */
+export const noteDoing = (sqlite: DatabaseSync, goalId: string, doing: GoalDoing | null) =>
+  sqlite
+    .prepare('UPDATE goal_work SET doing = ? WHERE goal_id = ?')
+    .run(doing && JSON.stringify(doing), goalId)
+/** Once for each goal. `said`: what became of them. */
+export const notePackages = (sqlite: DatabaseSync, goalId: string, said: string) =>
+  sqlite.prepare('UPDATE goal_work SET packages = ? WHERE goal_id = ?').run(said, goalId)
+/** `state`: what the commands ran for; '' when `failed` says what went wrong, so that they run again. */
+export const notePrepared = (
+  sqlite: DatabaseSync,
+  goalId: string,
+  { state, failed }: { state: string; failed: string | null },
+) =>
+  sqlite
+    .prepare('UPDATE goal_work SET prepared = ?, prepare_note = ? WHERE goal_id = ?')
+    .run(state, failed, goalId)
+/** What the person and the agents should know of how ready the copy is. */
+export const readyNotes = (work: Pick<WorkRow, 'packages' | 'prepare_note'>): string[] =>
+  [work.packages, work.prepare_note].flatMap((note) => note || [])
 /** The person merged it into this branch of their folder; null: there is something new to merge. */
 export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string | null): void {
   sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)

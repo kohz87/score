@@ -46,15 +46,17 @@ CREATE TRIGGER coding_list_allows_stay BEFORE UPDATE ON coding_list_allows BEGIN
   SELECT RAISE(ABORT, 'an allow that went out cannot change');
 END;
 
--- What Score itself may run for "Done when" of a goal: a list of the project's folder. The one of 0167 was never filled.
+-- What Score itself may run for a goal: one list of the project's folder. `check`: for "Done when". `start`: it prepares a goal's
+-- copy, at the start and after a change of its lock files (decision 253). The one of 0167 was never filled.
 DROP TABLE goal_commands;
 CREATE TABLE goal_commands (
   id TEXT PRIMARY KEY, folder TEXT NOT NULL CHECK (folder LIKE '/%'), -- the real one
   command TEXT NOT NULL CHECK (length(command) BETWEEN 1 AND 300),
+  runs TEXT NOT NULL CHECK (runs IN ('check', 'start')),
   added_at TEXT NOT NULL, removed_at TEXT
 ) STRICT;
-CREATE UNIQUE INDEX goal_commands_live ON goal_commands(folder, command) WHERE removed_at IS NULL;
-CREATE TRIGGER goal_commands_stay BEFORE UPDATE OF id, folder, command, added_at ON goal_commands BEGIN
+CREATE UNIQUE INDEX goal_commands_live ON goal_commands(folder, command, runs) WHERE removed_at IS NULL;
+CREATE TRIGGER goal_commands_stay BEFORE UPDATE OF id, folder, command, runs, added_at ON goal_commands BEGIN
   SELECT RAISE(ABORT, 'what was allowed cannot change');
 END;
 CREATE TRIGGER goal_commands_stay_removed BEFORE UPDATE OF removed_at ON goal_commands WHEN OLD.removed_at IS NOT NULL BEGIN

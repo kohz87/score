@@ -26,6 +26,8 @@ export interface GoalServices {
   drafter?: GoalDrafter | undefined
   /** The commands that Score itself may run for a line: the list of the project that this agent works on in this chat. */
   commands?(sqlite: DatabaseSync, agentId: string, jobId: string): string[]
+  /** Those that prepare a copy of it, in their order (decision 253). */
+  prepare?(sqlite: DatabaseSync, agentId: string, jobId: string): string[]
   /** That project's folder; null: there is no list. */
   commandsIn?(sqlite: DatabaseSync, agentId: string, jobId: string): string | null
   screens?(sqlite: DatabaseSync, agentId: string): GoalScreen[]

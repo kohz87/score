@@ -22,6 +22,7 @@ import { folded } from './brought.ts'
 import type { CopyGit, Named } from './copy-git.ts'
 import type { CopyStore } from './copy-store.ts'
 import { mayHoldKeys } from './keys-in.ts'
+import { lockState, packagesBefore, sizeWords } from './packages.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
 
 // The place of a goal is the copy of its chat (decisions 239 and 241): one job of it, on a branch of its own.
@@ -82,7 +83,7 @@ async function offerOf(look: ProjectLook) {
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 
 export function createGoalPlace(deps: {
-  copies: Pick<WorkCopies, 'look' | 'startJob' | 'setAside' | 'lost' | 'remove'>
+  copies: Pick<WorkCopies, 'look' | 'startJob' | 'bringPackages' | 'setAside' | 'lost' | 'remove'>
   store: Pick<CopyStore, 'at' | 'remember' | 'neverIn' | 'free'>
   git: Pick<CopyGit, 'save'>
   spawn: CheckSpawner
@@ -129,7 +130,8 @@ export function createGoalPlace(deps: {
     async look(chat) {
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
-      const notes = [...look.notes, ...(up.note === null ? [] : [up.note])]
+      const packages = await packagesBefore(look.source, look.copy?.root ?? null)
+      const notes = [...look.notes, ...[up.note, packages].filter((note) => note !== null)]
       return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed }
     },
     async make(chat, bring, { withKeys = [], before = [] } = {}) {
@@ -185,6 +187,14 @@ export function createGoalPlace(deps: {
       }
       return { saved: await save(chat, at, message), before: look.commit }
     },
+    async packages(at, way) {
+      if (at.root === null) return null
+      const end = await copies.bringPackages(at.root, way)
+      if ('why' in end) return end.why && `No installed packages: ${end.why}`
+      const without = end.links === 0 ? '' : ` Without ${end.links} ${end.links === 1 ? 'link' : 'links'} to other folders of yours.` // prettier-ignore
+      return `Installed packages: ${sizeWords(end.copied)}, copied once.${without}`
+    },
+    locks: async ({ root }) => (root === null ? '' : lockState(root)),
     startClean: (root) => copies.setAside(root),
     oldCopy: {
       lost: async (root) => copies.lost(idAt(root)),

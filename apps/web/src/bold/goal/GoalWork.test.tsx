@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const AT = '2026-10-24T09:00:00.000Z'
-const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: null }
+const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: null, ready: [] }
 const files = [
   { path: 'src/list.ts', added: 12, removed: 3 },
   { path: 'logo.png', added: null, removed: null },
@@ -151,6 +151,10 @@ test('the strip says when Score checks, and what a program tells of its turn', a
     ),
   )
   expect(lineNow([], workOf({ now: { kind: 'checks' } }), null)).toBe('Score runs the checks')
+  const copying = (total: number) => lineNow([], workOf({ now: { kind: 'packages', done: total / 4, total } }), null) // prettier-ignore
+  expect(copying(0)).toBe('Copying the installed packages')
+  expect(copying(1.2 * 1024 ** 3)).toBe('Copying the installed packages: 0.3 of 1.2 GB')
+  expect(lineNow([], workOf({ now: { kind: 'prepare', command: 'make client' } }), null)).toBe('Score runs make client') // prettier-ignore
   expect(lineNow([], workOf({ now }), { ...run, state: 'asking' })).toBe('builder waits for your answer') // prettier-ignore
   const waitsUntil = new Date(Date.now() + 1000).toISOString()
   expect(lineNow([], workOf({ now, waitsUntil }), null)).toMatch(
@@ -197,18 +201,30 @@ test('a goal at work can’t take more files along', async () => {
 
 test('the panel shows what is met and what the goal changed, and nothing before it starts', async () => {
   const more = <GoalPanel roomId="direct-builder" jobId={null} />
-  const { set } = openChat(madeUpGoal(), undefined, { more, work: workOf({ copy, files }) })
+  const ready = ['Installed packages: 1.2 GB, copied once.']
+  const { set } = openChat(madeUpGoal(), undefined, { more, work: workOf({ copy: { ...copy, ready }, files }) }) // prettier-ignore
   await screen.findByRole('textbox', { name: 'Goal' })
   expect(screen.queryByRole('region', { name: 'Files the goal changed' })).toBeNull()
   set(atWork())
   const changed = await screen.findByRole('region', { name: 'Files the goal changed' })
   expect(changed.textContent).toContain('src/list.ts+12 −3')
+  expect(changed.textContent).toContain(ready[0])
   expect(screen.getByRole('region', { name: 'Done when' }).textContent).toContain('npm test')
   // Both stay when it is over.
   set(atWork({ state: 'ended', ended: { outcome: 'met', note: null, at: AT } }))
   await waitFor(() => expect(screen.queryByRole('region', { name: 'Goal at work' })).toBeNull())
   expect(screen.getByRole('region', { name: 'Files the goal changed' }).textContent).toContain('src/list.ts') // prettier-ignore
   expect(screen.getByRole('region', { name: 'Done when' }).textContent).toContain('npm test')
+})
+
+test('while packages are copied the strip reads again by itself how far it is', async () => {
+  const copying = (done: number) => ({ kind: 'packages', done: done * 1024 ** 3, total: 2 * 1024 ** 3 }) as const // prettier-ignore
+  const work = workOf({ now: copying(0.5) })
+  openChat(atWork({ parts: [] }), undefined, { work })
+  const strip = await screen.findByRole('region', { name: 'Goal at work' })
+  await waitFor(() => expect(strip.textContent).toContain('0.5 of 2.0 GB'))
+  work.now = copying(1.5)
+  await waitFor(() => expect(strip.textContent).toContain('1.5 of 2.0 GB'), { timeout: 5000 })
 })
 
 test('what an agent only tells Score isn’t shown, whole or while it is written', () => {

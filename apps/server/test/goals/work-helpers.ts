@@ -38,6 +38,17 @@ const withWord = (sqlite: DatabaseSync, id: string, reply: string): string =>
 export const wordOf = (sqlite: DatabaseSync, id: string): string =>
   String(sqlite.prepare('SELECT word FROM goal_work WHERE goal_id = ?').get(id)?.['word'])
 
+/** How the copy gets ready (decision 253). */
+export interface Ready {
+  /** What prepares it. */
+  prepare: string[]
+  locks: string
+  said: string
+  /** The person presses Stop while the packages are copied, once. */
+  stops: boolean
+  /** What the strip showed meanwhile; one for each try. */
+  shown: unknown[]
+}
 export interface World {
   sqlite: DatabaseSync
   id: string
@@ -58,6 +69,7 @@ export interface World {
   earlier: string[][][]
   /** The project's list of commands that Score may run. */
   listed: Set<string>
+  ready: Ready
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -88,7 +100,9 @@ export async function world(
   orders: Partial<GoalOrders> = {},
   start = true,
   above: string[] = [],
+  given: Partial<Ready> = {},
 ): Promise<World> {
+  const ready: Ready = { prepare: [], locks: 'one', said: '', stops: false, shown: [], ...given }
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
@@ -119,6 +133,17 @@ export async function world(
       const brought = [...above, ...bring].map((name) => ({ name, place: name, ids: [] }))
       return Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null, brought })
     },
+    packages(_at, { signal, progress }) {
+      progress(1, 2)
+      ready.shown.push(goalWork(sqlite, id).now)
+      if (ready.stops) {
+        ready.stops = false
+        stopGoal(sqlite, id, now())
+        running.halt(id)
+      }
+      return signal.aborted ? Promise.reject(new Error('Ended.')) : Promise.resolve(ready.said)
+    },
+    locks: () => Promise.resolve(ready.locks),
     save(_chat, _at, message) {
       if (message && copy.trouble === null) commits.push(message)
       const commit = copy.trouble === null ? 'c' : null
@@ -131,7 +156,7 @@ export async function world(
     },
   }
   const listed = new Set(['make test', 'make build'])
-  const services: GoalServices = { commands: () => [...listed] }
+  const services: GoalServices = { commands: () => [...listed], prepare: () => [...ready.prepare] }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -213,6 +238,7 @@ export async function world(
       copy,
       earlier,
       listed,
+      ready,
       settle,
     },
     now() {

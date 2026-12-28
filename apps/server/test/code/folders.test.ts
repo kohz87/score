@@ -337,6 +337,9 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
     'code/copies/copy-place.ts: { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink }',
     'code/copies/copy-place.ts: { constants as C }',
     'code/copies/left-out.ts: { lstat, readdir }',
+    // The installed packages, read without following a link and written into the copy (decision 253; packages.test.ts).
+    'code/copies/packages.ts: { chmod, copyFile, lstat, mkdir, open, readdir, readlink, rename, symlink, writeFile }',
+    'code/copies/packages.ts: { constants as C }',
     'code/folders.ts: { access, lstat, readdir }',
     'code/folders.ts: { constants }',
     'code/git/transfer-file.ts: { constants as C }',

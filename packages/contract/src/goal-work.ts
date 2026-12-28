@@ -51,6 +51,18 @@ export const GoalUseSchema = z.object({
 })
 export type GoalUse = z.infer<typeof GoalUseSchema>
 
+const DOING = [
+  z.object({
+    kind: z.literal('packages'),
+    done: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+  }),
+  z.object({ kind: z.literal('prepare'), command: z.string() }),
+] as const
+/** What Score itself does to get the copy ready. */
+export const GoalDoingSchema = z.discriminatedUnion('kind', DOING)
+export type GoalDoing = z.infer<typeof GoalDoingSchema>
+
 export const GoalWorkSchema = z.object({
   id: z.string(),
   /** Whether the agent who starts has turns without an end; without, each stops after the time of any turn. */
@@ -66,16 +78,22 @@ export const GoalWorkSchema = z.object({
       mergedInto: z.string().nullable(),
       /** A commit on its branch has a file that was only brought along. `done`: the chat's next goal gets a new copy. */
       startClean: z.enum(['offered', 'done']).nullable().default(null),
+      /** Sentences: what became of the installed packages, and which command to prepare it failed. */
+      ready: z.array(z.string()).default([]),
     })
     .nullable(),
   files: z.array(GoalFileSchema),
   /** Files that aren't listed. */
   filesLeft: z.int().nonnegative(),
   rounds: z.array(GoalRoundSchema),
-  /** What happens at this moment. `checks`: Score itself runs the commands. Null: nothing. */
+  /**
+   * What happens at this moment. `checks`: Score itself runs the commands of "Done when"; `prepare`: this one, which prepares the copy.
+   * `packages`: it copies the installed ones, in bytes. Null: nothing.
+   */
   now: z
     .discriminatedUnion('kind', [
       z.object({ kind: z.literal('checks') }),
+      ...DOING,
       z.object({
         kind: z.literal('agent'),
         agentId: AgentIdSchema,

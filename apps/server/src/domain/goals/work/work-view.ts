@@ -7,7 +7,15 @@ import { findGoal, ordersInForce } from '../store.ts'
 import type { ApiPriceOf } from '../../prices/api-price.ts'
 import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
-import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft, type WorkRow } from './store.ts'
+import {
+  openStep,
+  readyNotes,
+  roundEnds,
+  runOfStep,
+  workOfGoal,
+  wordsLeft,
+  type WorkRow,
+} from './store.ts'
 
 const TURN_MINUTES = 30
 
@@ -32,6 +40,7 @@ export function goalWork(
   const { starts } = ordersInForce(sqlite, goal).orders
   const at = work && sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id) // prettier-ignore
   const now = (): GoalWork['now'] => {
+    if (work?.doing && (goal.state === 'running' || goal.state === 'waiting')) return work.doing
     if (goal.state !== 'running') return null
     if (step)
       return {
@@ -46,7 +55,7 @@ export function goalWork(
     copy: work?.branch
       ? {
           ...{ branch: work.branch, note: work.note, mergedInto: work.merged_into },
-          startClean: cleanOf(sqlite, work),
+          ...{ startClean: cleanOf(sqlite, work), ready: readyNotes(work) },
         }
       : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },

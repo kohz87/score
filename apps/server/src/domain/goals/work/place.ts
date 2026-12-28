@@ -100,6 +100,16 @@ export interface GoalPlace {
       before?: readonly { root: string; brought: readonly Brought[] }[]
     },
   ): Promise<MadePlace>
+  /**
+   * The person's installed packages go into the copy where it has none, once. Comes back with a sentence for the person and the agents; null:
+   * there is nothing to say. Rejects when `signal` ends it, and then nothing of it stays. Absent: there are no copies.
+   */
+  packages?(
+    at: MadePlace,
+    way: { signal: AbortSignal; progress(this: void, done: number, total: number): void },
+  ): Promise<string | null>
+  /** One text for the lock files in the copy: another text means other packages. */
+  locks?(at: MadePlace): Promise<string>
   /** `message` null: only looked at. */
   save(chat: WorkChat, at: MadePlace, message: string | null): Promise<SavedPlace>
   /**

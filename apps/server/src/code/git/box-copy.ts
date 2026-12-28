@@ -165,5 +165,11 @@ function about() {
   const tracked = [...here].filter((name) => ask.from.includes(name.split('/')[0]))
   return { about: { unsure, tracked: tracked.length > TRACKED_MAX ? null : tracked, behind, lfs, once: once.length, names: once.slice(0, 5) } }
 }
-const COPIES = { begin, job, putBack, work, unmerged, about }
+/** Which of these folders Git ignores, by the rules alone. */
+function ignoredOnes() {
+  const found = git('ignored', { input: list(ask.names.map((name) => './' + name + '/')) })
+  if (found.code !== 0 && found.code !== 1) failed(found)
+  return { names: found.out.split('\0').filter(Boolean).map((name) => name.slice(2, -1)) }
+}
+const COPIES = { ignored: ignoredOnes, begin, job, putBack, work, unmerged, about }
 `

@@ -8,7 +8,7 @@ import type { GoalServices } from '../seam.ts'
 import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, timeIsOver, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import type { SavedPlace } from './place.ts'
 import { membersAre } from './room.ts'
-import { addStep, goalRoom, lastStepOf, newWord, putRoundEnd, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
+import { addStep, goalRoom, lastStepOf, newWord, putRoundEnd, readyNotes, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
 import { readSaid, roundInput, short, withoutBlocks } from './words.ts'
 
 // How rounds begin and end, and when the goal is over (decision 241).
@@ -50,7 +50,7 @@ export function nextRound(
   const word = newWord(sqlite, goalId)
   const input = roundInput({
     ...{ round: fresh.round, orders: inForce.orders, copy: work.root !== null, word },
-    leftBehind: work.left_behind,
+    ...{ leftBehind: work.left_behind, ready: readyNotes(work) },
     lines: lineViews(sqlite, fresh, inForce, known),
     others: agents.filter(({ starts }) => !starts),
     words: takeWords(sqlite, goalId, now),

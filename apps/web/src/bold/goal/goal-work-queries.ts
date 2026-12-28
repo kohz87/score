@@ -32,6 +32,7 @@ const workQuery = (id: string | null) =>
     reduce: (work) => work,
   })
 
+const COPY_LOOK_MS = 2000
 /** Read again whenever the goal changes. Null: nothing is asked. */
 export function useGoalWork(id: string | null): GoalWork | null {
   const definition = useMemo(() => workQuery(id), [id])
@@ -44,7 +45,15 @@ export function useGoalWork(id: string | null): GoalWork | null {
       }),
     [again, id, stream],
   )
-  return useStreamQuery(definition).data ?? null
+  const work = useStreamQuery(definition).data ?? null
+  const isCopying = work?.now?.kind === 'packages'
+  // How far a copy is doesn't change the goal, so nothing tells of it.
+  useEffect(() => {
+    if (!isCopying) return
+    const timer = setInterval(() => void again(), COPY_LOOK_MS)
+    return () => clearInterval(timer)
+  }, [again, isCopying])
+  return work
 }
 
 /** One round that is over. It never changes, so many of them in a chat read the goal once. */

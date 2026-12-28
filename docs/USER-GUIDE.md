@@ -738,6 +738,7 @@ step ends. Each round leaves a line in the chat, and a card at the end says what
 **Merge…** on that card brings it into the branch your folder is on, when nothing there is uncommitted; if it doesn't fit, nothing is changed. **Push…** asks as every push in Code does. Neither happens by itself.
 When the limit of a plan is used up, the goal waits until it resets if you ticked **Go on once it resets** under **More**; otherwise it pauses and asks. You can also write to a goal at work from your phone.
 What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. Files that you tick for a goal go into its copy only and are never merged or pushed. If an agent commits one, the goal pauses and names it, also when it comes from an earlier goal's branch. **Start clean** then ends the goal and gives the next one in that chat a new copy; the old copy is kept until you press **Remove** on that goal's end card, which first names what would be lost with it. A new file with the name of one that was brought along once isn't saved either: the round's line and the end card say so, and **It's another file, save it** lets that name into the project's commits from then on. Files that may hold a key or password are listed apart: look into one before you tick it.
+If packages (`node_modules`) are installed in your folder, Score copies them into the goal's copy once, up to 4 GB, when the lock file there is the same; the card and the panel say how much, or why not. Your own files stay apart from the copy's. Score never installs packages: the agent asks you for that command.
 An agent that has to ask you something first pauses the goal: write your answer in the chat, then press **Go on**. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
 
 **Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
@@ -749,7 +750,8 @@ The strip above the message box counts them too.
 while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
 never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
 add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
-In the same window, **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
+In the same window, **For “Done when” of goals** lists what Score itself may run after each round, for each project; you can add one from the goal's card too, also for Codex.
+**Before a goal starts** lists what Score runs first in a goal's copy, such as `npm run db:generate`, and again after a round that changed the lock file.
 An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
 **Tools › Own sub-agents** says whether the agent may split up its work.
 

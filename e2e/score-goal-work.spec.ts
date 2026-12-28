@@ -116,6 +116,19 @@ test('Stop stops it, it goes on where it stood, and what is ended stays so', asy
     await strip.getByRole('button', { name: /working/ }).click()
     await shot(page, 'run-work')
     await page.keyboard.press('Escape')
+
+    // Fake mode has no copy, so this is as the server would say it.
+    const work = /\/api\/goals\/[^/]+\/work$/
+    await page.route(work, async (route) => {
+      const json = (await (await route.fetch()).json()) as { work: object }
+      const now = { kind: 'packages', done: 430_000_000, total: 1_290_000_000 }
+      await route.fulfill({ json: { ...json, work: { ...json.work, now } } })
+    })
+    await page.reload()
+    await expect(strip).toContainText('Copying the installed packages: 0.4 of 1.2 GB')
+    await shot(page, 'run-packages')
+    await page.unroute(work)
+
     await strip.getByRole('button', { name: 'Stop' }).click()
     const paused = page.getByRole('region', { name: 'You stopped it' })
     await expect(paused).toBeVisible()

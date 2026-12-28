@@ -82,6 +82,8 @@ export const SAVED_SHOWN = 200
 export interface CopyGit {
   project(folder: GitFolder): Promise<ProjectNow>
   about(folder: GitFolder, now: ProjectNow): Promise<About>
+  /** Which of these folders of the project Git ignores. */
+  ignored(folder: GitFolder, names: readonly string[]): Promise<ReadonlySet<string>>
   begin(copy: GitFolder, from: ProjectNow): Promise<void>
   /**
    * A new branch in the copy at exactly `head` of the project. `known`: a commit that the copy has. `aside`: what is open there is
@@ -198,6 +200,12 @@ export function createCopyGit(deps: {
         const known = (some: string[]) => some.flatMap((name) => nameOf(name) ?? [])
         const tracked = about.tracked && new Set(known(about.tracked))
         return { ...about, names: known(about.names), tracked }
+      }),
+    ignored: (folder, asked) =>
+      inTurn(folder, async () => {
+        const { names } = await ask(folder, { act: 'ignored', names: asked })
+        if (!names) throw refusalOf('failed', '', 'about')
+        return new Set(names.flatMap((name) => nameOf(name) ?? []))
       }),
     begin: (copy, { main, head, remotes }) =>
       inTurn(copy, async () => {

@@ -6,6 +6,7 @@ import type { CodeFolders } from '../folders.ts'
 import type { CopyGit, ProjectNow } from './copy-git.ts'
 import type { Chat, CopyRow, InstallEnd } from './copy-store.ts'
 import type { LeftOut } from './left-out.ts'
+import type { PackagesEnd, PackagesWay } from './packages.ts'
 
 // What `work-copies.ts` does and needs.
 
@@ -66,6 +67,8 @@ export interface WorkCopies {
   remove(id: string, options?: { evenWork?: boolean | string }): Promise<void>
   /** The chat's next job gets a new copy, and this one stays as it is. */
   setAside(root: string): Promise<void>
+  /** The project's installed packages go into the copy at `root`, where it has none. Rejects when `signal` ends it (decision 253). */
+  bringPackages(root: string, way: PackagesWay): Promise<PackagesEnd>
   /** For every copy of the project this chat works in. Null: none any more. */
   setInstall(chat: Chat, command: string | null): Promise<void>
   install(id: string): Promise<InstallEnd>

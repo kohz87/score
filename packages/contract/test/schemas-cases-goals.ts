@@ -45,6 +45,7 @@ export const goalCases = [
   ['GoalSaveFileSchema', { path: 'notes.md' }, { path: '' }],
   ['GoalOldCopySchema', { lost: null }, {}],
   ['GoalRoundSchema', round, { ...round, round: 0 }],
+  ['GoalDoingSchema', { kind: 'packages', done: 1, total: 2 }, { kind: 'packages', done: 1 }],
   ['GoalWorkSchema', work, { ...work, now: { kind: 'agent' } }],
   ['GoalWorkResponseSchema', { asOfSeq: 1, work }, { asOfSeq: 1, work: null }],
   ['GoalUseSchema', use, { ...use, tokens: -1 }],

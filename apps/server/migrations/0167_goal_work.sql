@@ -48,7 +48,16 @@ CREATE TABLE goal_work (
   brought TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(brought)),
   -- 1: as of the last look a commit on its branch has a file that was only brought along.
   holds_brought INTEGER NOT NULL DEFAULT 0 CHECK (holds_brought IN (0, 1)),
-  CHECK (made = 1 OR base IS NULL)
+  -- Decision 253: what became of the installed packages, in a sentence ('': nothing to say). NULL: nobody has looked yet.
+  packages TEXT,
+  -- The commands that prepare a copy ran for this: the lock files and the list, as one digest. '': for none, or one failed.
+  prepared TEXT NOT NULL DEFAULT '',
+  -- Which of them failed, and how.
+  prepare_note TEXT,
+  -- What Score itself does for it right now, beside its commands for "Done when".
+  doing TEXT CHECK (doing IS NULL OR json_valid(doing)),
+  CHECK (made = 1 OR base IS NULL),
+  CHECK (made = 1 OR packages IS NULL)
 ) STRICT;
 
 -- One turn after another. The one that is open is the only turn that may run in the goal's room.

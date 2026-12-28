@@ -148,6 +148,7 @@ export function openChat(
       id: command,
       command,
       folder: '/srv/list',
+      runs: 'check',
     })),
   }
   const reply = () => jsonResponse({ asOfSeq: 1, goal })
@@ -166,9 +167,9 @@ export function openChat(
       if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
       if (url.endsWith('/coding-agents/builder/goal-commands')) {
         if (init.method === 'POST') {
-          const { command, folder, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
+          const { command, folder, runs, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
           if (password !== 'made up') return jsonResponse({ error: { code: 'wrong_password', message: 'No.' } }, 403) // prettier-ignore
-          listed.commands.push({ id: command!, command: command!, folder: folder! })
+          listed.commands.push({ id: command!, command: command!, folder: folder!, runs: runs! })
         }
         return jsonResponse(listed)
       }

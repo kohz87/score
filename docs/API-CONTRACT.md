@@ -1650,8 +1650,8 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
     or `changed` (a file is another than when it was tried). Names of files and the check's own words only, with keys taken out; never what is in a file.
   - `POST …/long-work/commands` `{ command; folder; password }`, `DELETE …/long-work/commands/:commandId`: the commands that a long turn may run without asking. `422` with the reason for one that is
     never taken (push, merge, tag, release, deleting folders, a secret, wrappers and joined commands).
-  - `GET|POST /api/coding-agents/:agentId/goal-commands` (`{ command; folder; password }`), `DELETE …/goal-commands/:commandId` → `GoalCommands` `{ commands: { id; command; folder }[]; folders }`: what
-    Score itself may run for "Done when" of a goal (§34). Codex agents have it too. The list belongs to the folder, whichever agent works there; what is never taken and how it is compared is the same.
+  - `GET|POST /api/coding-agents/:agentId/goal-commands` (`{ command; folder; password; runs }`), `DELETE …/goal-commands/:commandId` → `GoalCommands` `{ commands: { id; command; folder; runs }[]; folders }`: what
+    Score itself may run for a goal (§34): `runs: 'check'` for "Done when", `'start'` to prepare its copy, in the order they were added (decision 253). Codex agents have it too. The list belongs to the folder, whichever agent works there; what is never taken and how it is compared is the same.
   - From a phone (`403`) nothing that gives more: it can switch off, remove, try and read. No other route, agent, trigger, app or tool server writes any of this.
   - On a card: an approval with `forAgent: { command; folder }` can be answered `{ choice: 'once'; forAgent: true; password }`: yes, and exactly this goes on the list.
 - Turns: a mention routes through the normal room queue. One turn per coding agent at a time (others show as `queued`); at most 30 minutes per
@@ -4572,7 +4572,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `POST /api/goals/:id/stop`, `/go-on` | paired browser | | `GoalResponse`: paused, and waiting for its next round |
 | `POST /api/goals/:id/end` | paired browser | | `GoalResponse`: `discarded` before the start, else `not_met` |
 | `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
-| `GET /api/goals/:id/work` | | | `GoalWorkResponse` `{ asOfSeq, work: GoalWork }` (`goal-work.ts`): the copy, the files, the rounds, what happens `now`, the agents' `chat`, messages not read yet |
+| `GET /api/goals/:id/work` | | | `GoalWorkResponse` `{ asOfSeq, work: GoalWork }` (`goal-work.ts`): the copy, the files, the rounds, what happens `now` (also `packages` with `done` and `total` in bytes, which changes without an event, and `prepare` with its command), the agents' `chat`, messages not read yet. `copy.ready`: sentences on the installed packages and on what failed to prepare it (decision 253) |
 | `GET /api/goals/:id/place` | paired browser | | `GoalPlaceResponse`: `notes` for the person and `leftOut`, files that can be brought along: names in the project, and whole paths of instruction files above it (decision 242). `mayHoldKeys`: such files in which Score can't rule out a key |
 | `GET /api/goals/:id/merge` | paired browser | | `GoalMergeSeen` `{ into, head, tip }`: what a merge would do now (decision 243); `409 conflict` with the reason, also while the goal is at work |
 | `POST /api/goals/:id/merge` | paired browser | `GoalMergeSeen` as it was shown | `GoalWorkResponse` with `copy.mergedInto`; `409 conflict` when something moved on or doesn't fit, and nothing is changed. The same press again only answers |

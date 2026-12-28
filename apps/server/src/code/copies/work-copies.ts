@@ -29,6 +29,7 @@ import { createCopyStore, type Chat, type CopyRow } from './copy-store.ts'
 import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, uncommittedNote } from './copy-words.ts' // prettier-ignore
 import type { WorkCopies, WorkCopiesDeps, WorkCopy } from './copy-types.ts'
 import { leftOut, missingFrom, missingIn } from './left-out.ts'
+import { bringPackages } from './packages.ts'
 
 // A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
 // what else lies in the project is neither taken nor touched. The chat's next job goes on in the same folder, on a new branch.
@@ -44,6 +45,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   const store = createCopyStore(db, deps.clock)
   const installs = createCopyInstall({ store, spawn: deps.spawn })
   const underWay = new Set<Promise<unknown>>()
+  const ending = new AbortController()
   let closing = false
 
   const ready = recover().catch(onError)
@@ -361,6 +363,22 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
           throw conflict('A goal still works in this copy. Wait for its end or end it first.')
       })
     },
+    async bringPackages(root, { signal, progress }) {
+      const found = store.at(root)
+      if (!found) throw noCopy()
+      return alone(chatOf(found), async () => {
+        const row = store.at(root)
+        if (row?.state !== 'ready') throw noCopy()
+        await assertCopy(row)
+        const folder = await projectOf({ ref: row.source_ref })
+        if (folder.root !== row.source) throw conflict(MOVED)
+        return bringPackages(
+          { source: row.source, copy: root },
+          { disk, ignored: (names) => git.ignored(folder, names) },
+          { signal: AbortSignal.any([signal, ending.signal]), progress },
+        )
+      })
+    },
     async setInstall(chat, command) {
       const folder = await folders.openFiles(refOf(chat).ref)
       if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
@@ -380,6 +398,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     },
     async close() {
       closing = true
+      ending.abort()
       installs.close()
       await ready
       while (underWay.size > 0) await Promise.all(underWay)

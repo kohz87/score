@@ -4,7 +4,7 @@ Decision 239. An agent works for hours in a full copy of a project. This note li
 the work, what stands against it, and which test shows it. Tests are in `apps/server/test/code/copies/`.
 
 **What has to hold:** making, using again and removing a copy changes nothing outside Score's place for copies; a file that Git
-ignores and that was never committed never gets into a copy; no work is lost without the person's yes.
+ignores and that was never committed never gets into a copy, but for installed packages and what the person ticked; no work is lost without the person's yes.
 
 | Attack or accident | What stands against it | Test |
 |---|---|---|
@@ -29,11 +29,15 @@ ignores and that was never committed never gets into a copy; no work is lost wit
 | Two programs write in one copy through another way in, such as a retry | The one check before a program starts knows the goal of the chat and of the agents' room | `runner-faults.test.ts`, `runner.property.test.ts` |
 | A text in a file ends a goal by looking like an agent's report | Only the last block of a reply counts, with a random word of the round | `runner-faults.test.ts` |
 | Merging a goal's work spoils the person's folder | Only with nothing uncommitted there, only what was shown, and the join is worked out before a file is touched | `bring-home.test.ts` |
-| The disk fills up | 5 GB stay free, and room for four times the project's history before a copy is made | `copies.test.ts` "too little space" |
+| The disk fills up | 5 GB stay free, and room for four times the project's history before a copy is made. Packages: at most 4 GB, and 10 GB stay free | `copies.test.ts` "too little space", `packages.test.ts` "packages that can’t come" |
+| An agent changes the person's installed packages through its own | Every file is copied; no link leads out of the copy, and a starter with the project's path in it gets the copy's | `packages.test.ts` "every file is one of its own", "a link in the copy leads where" |
+| While packages are copied, a link is put in the way in either folder | Files and folders are opened without following a link; they are gathered in the copy's `.git` and then moved | `packages.test.ts` "nothing is written through a link" |
+| Stop or a dead server leaves half the packages | They are moved to their place only when all are there; what is left in `.git/score-packages` goes | `packages.test.ts` "ended in the middle" |
+| Packages get into a commit | Only folders that Git ignores in the project come, and the copy's own list of ignored names has them | `packages.test.ts` "Git sees nothing of it" |
 | A slip pushes from the copy | The remotes' address for a push is `/dev/null` | `copies.test.ts` "a push from the copy goes nowhere" |
 
 **What is left.** A brought file that an agent changes and saves under another name isn't known as the same any more. A new file with the name of one that was ever brought along isn't committed either, unless the project has it by then or the person let the name go; it is told with the round and at the end. The copy is a folder and not a wall: the agent has the rights its access gives it, and with full access it can read the project
-beside it, or push to an address it writes out. The project's install command runs with all the person's rights, as a job's check does, and runs what
-the project's own files say. While a copy is made its bundle lies for a moment
+beside it, or push to an address it writes out. The project's install command and the commands that prepare a copy run with all the person's rights, as a job's check does, and run what
+the project's own files say, also what an agent changed there. Packages come as they are installed: whatever somebody put into `node_modules`, the agent can read. While a copy is made its bundle lies for a moment
 in the project's `.git/score-transfer`, as with a push. Files that Git ignores in the copy go with it without a question. Commits that no name leads to any more aren't
 looked for. 

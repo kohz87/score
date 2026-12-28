@@ -18,6 +18,8 @@ test('one file makes and removes copies, Git runs in the box only, and nothing p
     'bring-along.ts',
     'copy-git.ts',
     'copy-place.ts',
+    // Into the copy's own .git first (decision 253; packages.test.ts).
+    'packages.ts',
   ])
   expect(naming(/\brm\(/)).toEqual(['copy-git.ts'])
   const git = texts.find(({ name }) => name === 'copy-git.ts')!.text

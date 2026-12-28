@@ -48,6 +48,7 @@ export const withoutGoalBlocks = (text: string): string =>
     ? text.replace(/```score-goal[^\n]*(?:\n[\s\S]*?(?:\n```|$)|$)/g, '').trimEnd()
     : text
 
+const gigabytes = (bytes: number) => (bytes / 1024 ** 3).toFixed(1)
 /** What it waits for, what Score itself does, or the agent and what its program tells of the turn. */
 export function lineNow(
   parts: readonly GoalPart[],
@@ -56,6 +57,11 @@ export function lineNow(
 ): string {
   if (work?.waitsUntil) return `Waits for the plan’s limit, until ${clock(work.waitsUntil)}`
   if (work?.waitsShort) return 'Waits a minute: many programs started'
+  if (work?.now?.kind === 'packages') {
+    const { done, total } = work.now
+    return `Copying the installed packages${total > 0 ? `: ${gigabytes(done)} of ${gigabytes(total)} GB` : ''}`
+  }
+  if (work?.now?.kind === 'prepare') return `Score runs ${work.now.command}`
   if (work?.now?.kind === 'checks') return 'Score runs the checks'
   const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
   const unread = work?.unread ?? 0

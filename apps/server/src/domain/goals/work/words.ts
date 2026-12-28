@@ -75,7 +75,7 @@ export function resultOf(reply: string, action: ExchangeAction | undefined): str
 
 const RULES = (copy: boolean) =>
   copy
-    ? 'You work in the goal’s own copy of the project, on its own branch. Score commits everything after each round. Don’t push, don’t change the branch, and start nothing that goes on after your turn.'
+    ? 'You work in the goal’s own copy of the project, on its own branch. Score commits everything after each round. Don’t push, don’t change the branch, and start nothing that goes on after your turn. Score never installs packages: when they are missing, or you change the lock file, run the project’s install command yourself. The person is asked about it like about any other command.'
     : 'You work in your own folder. Start nothing that goes on after your turn.'
 const SAY_LINES = (lines: readonly GoalLineView[]) => {
   const seen = lines.filter(({ kind }) => kind === 'see')
@@ -124,13 +124,15 @@ export interface RoundAsk {
   word: string
   /** Worktrees whose work isn't on the goal's branch. */
   leftBehind?: readonly string[]
+  /** How ready the copy is: its packages, and what prepares it. */
+  ready?: readonly string[]
   /** The time is over; this one is for a change that came before. */
   last?: boolean
 }
 
 /** For the agent who starts, at the beginning of a round. */
 export function roundInput(ask: RoundAsk): string {
-  const { round, orders, lines, others, words, copy, word, leftBehind = [] } = ask
+  const { round, orders, lines, others, words, copy, word, leftBehind = [], ready = [] } = ask
   const { end } = orders
   const until =
     end.kind === 'rounds' ? ` of at most ${end.rounds}` : ask.last ? ', the last one: the time is over' : end.kind === 'time' ? `; it ends at ${end.at}` : '; it ends when the person stops it' // prettier-ignore
@@ -148,6 +150,7 @@ export function roundInput(ask: RoundAsk): string {
     ...(found.length ? ['', 'As it stands now:', ...found] : []),
     '',
     RULES(copy),
+    ...ready,
     others.length
       ? `You may use sub-agents of your own. You may also give parts to ${others.map(({ agentId, name }) => `${name} (“${agentId}”)`).join(', ')} and nobody else, with a score-action block; what they find comes back to you. They work one after the other, never at the same time as you.`
       : 'You may use sub-agents of your own.',

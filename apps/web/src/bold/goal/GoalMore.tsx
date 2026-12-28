@@ -97,7 +97,9 @@ function DoneWhen({ form, goal }: { form: GoalForm; goal: GoalView }) {
   const listed = useGoalCommands(orders.starts, false).read.data
   const commands =
     listed && commandsIn !== null
-      ? listed.commands.filter(({ folder }) => folder === commandsIn).map(({ command }) => command)
+      ? listed.commands
+          .filter(({ folder, runs }) => folder === commandsIn && runs === 'check')
+          .map(({ command }) => command)
       : goal.offers.commands
   const [choosing, setChoosing] = useState(false)
   const root = useRef<HTMLDivElement>(null)
