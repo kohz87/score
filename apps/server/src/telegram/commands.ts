@@ -4,7 +4,7 @@ import type { TextToSend } from './api.ts'
 import { makeButton, type Place } from './outbox.ts'
 import type { Bot } from './store.ts'
 import { chatName } from '../domain/plain-names.ts'
-import { lineOf, waitingRows } from '../domain/what-waits.ts'
+import { isOver, lineOf, waitingRows } from '../domain/what-waits.ts'
 import { chatsOf, goesTo, lastUsed } from './where.ts'
 
 // What a message that begins with "/" does (RT.U5-2, 3). None of them reaches an agent, nor Score's own "/" commands.
@@ -81,7 +81,7 @@ function statusOf(sqlite: DatabaseSync, bot: Bot): string {
   const to = goesTo(sqlite, bot)
   const runs = runningIn(sqlite, null)
   const rooms = [...new Set(runs.map(({ room_id: roomId }) => roomId))]
-  const waits = waitingRows(sqlite, '').filter(({ what }) => what !== 'done')
+  const waits = waitingRows(sqlite, '').filter(({ what }) => !isOver(what))
   const list = (lines: string[]) => [
     ...lines.slice(0, LINES),
     ...(lines.length > LINES ? [`And ${lines.length - LINES} more.`] : []),

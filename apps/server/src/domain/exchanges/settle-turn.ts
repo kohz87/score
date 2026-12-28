@@ -16,6 +16,8 @@ import { leadDecision } from './lead-decision.ts'
 import { giveUnreadStepIn } from './step-ins.ts'
 import { exchangeRow, updateJob } from './store.ts'
 import { hold } from './budget.ts'
+import { settleGoalTurn } from '../goals/work/gate.ts'
+import { stepOfTurn } from '../goals/work/store.ts'
 import { closeIfAnswered } from '../triggers/close-when-answered.ts'
 
 const ActionRowSchema = z.object({
@@ -81,6 +83,19 @@ export function settleExchangeTurn(
   sqlite.prepare('UPDATE message_runs SET xtc_hash = NULL WHERE turn_id = ?').run(mapping.turn_id)
   if (!turn || !jobId) return { drafts, notices }
   const me = mapping.agent_id
+  // A step of a goal: the goal's runner decides what follows (decision 241).
+  const step = stepOfTurn(sqlite, mapping.turn_id)
+  if (step) {
+    const asked = () => staged(sqlite, mapping.turn_id).map(({ args }) => args)
+    const done = settleGoalTurn(sqlite, step, { status, reply, coding, staged: asked }, now)
+    sqlite
+      .prepare("UPDATE exchange_actions SET state = 'applied' WHERE turn_id = ? AND state = 'staged'")
+      .run(mapping.turn_id) // prettier-ignore
+    redactSettledActions(sqlite, mapping.turn_id)
+    if (done.ignored) notices.push({ kind: 'notice', code: 'action_ignored', text: done.ignored })
+    const state = jobState(sqlite, jobId, mapping.turn_id)
+    return { drafts: [...done.events, ...updateJob(sqlite, jobId, { state }, now)], notices }
+  }
   const exchange = mapping.exchange_id ? exchangeRow(sqlite, mapping.exchange_id) : null
 
   if (coding && status === 'completed') {

@@ -40,6 +40,8 @@ function begunBy(
   switch (event.type) {
     case 'exchange.upserted':
       return { from: 'pause', of: event.data.id }
+    case 'goal.changed':
+      return { from: 'goal', of: event.data.id }
     case 'code.ask.updated':
       return { from: 'code', of: event.data.id }
     case 'orchestration.upserted':

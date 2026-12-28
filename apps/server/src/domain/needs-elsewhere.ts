@@ -26,8 +26,8 @@ import { workflowSummaryOf } from './workflows/views-summary.ts'
 export interface NeedElsewhere {
   /** The same for the same wait, however often it is read. */
   id: string
-  from: 'pause' | 'code' | 'run' | 'report' | 'connector' | 'fence'
-  /** What it belongs to: an exchange, an ask, a run, a job or a connector. */
+  from: 'pause' | 'code' | 'goal' | 'run' | 'report' | 'connector' | 'fence'
+  /** What it belongs to: an exchange, an ask, a goal, a run, a job or a connector. */
   of: string
   roomId: string | null
   /** What is so, in one sentence without its stop. */
@@ -48,7 +48,7 @@ const said = (sqlite: DatabaseSync, title: string, roomId: string | null) =>
 const pausesAndCode = (sqlite: DatabaseSync): NeedElsewhere[] => {
   const closed = sqlite.prepare("SELECT 1 FROM jobs WHERE id = ? AND state = 'closed'")
   return waitingRows(sqlite, '').flatMap((row) => {
-    if (row.what !== 'pause' && row.what !== 'code') return []
+    if (row.what !== 'pause' && row.what !== 'code' && row.what !== 'goal') return []
     // A closed job asks for nothing.
     if (row.job_id !== null && closed.get(row.job_id)) return []
     const title = saidOf(row.what, nameOf(sqlite, row.agent_id))
@@ -175,7 +175,7 @@ export function needsElsewhere(
     !only || from.some((one) => only.includes(one))
   return [
     ...(wants('fence') ? fence(sqlite) : []),
-    ...(wants('pause', 'code') ? pausesAndCode(sqlite) : []),
+    ...(wants('pause', 'code', 'goal') ? pausesAndCode(sqlite) : []),
     ...(wants('run') ? runs(sqlite) : []),
     ...(wants('report') ? reports(sqlite) : []),
     ...(wants('connector') ? connectors(sqlite, programOf) : []),

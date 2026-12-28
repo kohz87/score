@@ -45,6 +45,16 @@ export interface About {
   /** What the main branch has of the files a coding program reads by itself. Null: too many. */
   tracked: ReadonlySet<string> | null
 }
+export interface Saved {
+  /** The same id: the same files. */
+  tree: string
+  commit: string
+  /** Changed since `base`; names that aren't UTF-8 are only counted. */
+  files: { path: string; added: number | null; removed: number | null }[]
+  filesLeft: number
+}
+/** So many changed files are named. */
+export const SAVED_SHOWN = 200
 export interface CopyGit {
   project(folder: GitFolder): Promise<ProjectNow>
   about(folder: GitFolder, now: ProjectNow): Promise<About>
@@ -59,6 +69,11 @@ export interface CopyGit {
   putBack(copy: GitFolder): Promise<boolean>
   uncommitted(copy: GitFolder): Promise<number>
   workLeft(folder: GitFolder, copy: GitFolder, main: string): Promise<WorkLeft>
+  /** What the copy's files are now; with a `message` they are committed on `branch` (decision 241). */
+  save(
+    copy: GitFolder,
+    job: { branch: string; base: string; message: string | null },
+  ): Promise<Saved>
   /** Files an earlier server left on their way are gone. */
   tidy(): Promise<void>
 }
@@ -152,6 +167,22 @@ export function createCopyGit(deps: {
         const { files } = await ask(copy, { act: 'work' })
         if (files === undefined) throw refusalOf('failed', '', 'work')
         return files
+      }),
+    save: (copy, { branch, base, message }) =>
+      inTurn(copy, async () => {
+        const body = Buffer.from(message ?? '')
+        const done = await ask(copy, { act: 'save', branch, base, show: SAVED_SHOWN, body })
+        if (done.moved)
+          throw conflict(
+            `The goal’s copy isn’t on its branch ${branch} any more, so Score commits nothing there. Switch it back, then go on.`,
+          )
+        const { tree, id, counts, files } = done
+        if (!tree || !id || !counts || files === undefined) throw refusalOf('failed', '', 'save')
+        const named = counts.flatMap(({ path: raw, ...count }) => {
+          const name = nameOf(raw)
+          return name === null ? [] : [{ path: name, ...count }]
+        })
+        return { tree, commit: id, files: named, filesLeft: files - named.length }
       }),
     async workLeft(folder, copy, main) {
       const {

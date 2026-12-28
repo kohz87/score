@@ -2,6 +2,8 @@ import { GOAL_TEXT_MAX, type AgentSummary, type GoalEnd, type GoalView } from '@
 import { useEffect, useId, useRef, useState } from 'react'
 import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
 import { namesAt, nextAt } from './goal-form-model.ts'
+import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
+import { useGoalPlaceLook, useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
 import { GoalMore } from './GoalMore.tsx'
 import { Choice, GoalGlyph, Tick } from './goal-parts.tsx'
@@ -38,6 +40,8 @@ export function GoalForm({
   }, [problem])
   const starter = goal.agents.find(({ starts }) => starts)?.name ?? 'The agent'
   const { noStart } = goal.offers
+  const work = useGoalWork(change ? null : goal.id)
+  const place = useGoalPlaceLook(goal.id, !change && noStart === null)
   const wrong = (at: 'text' | 'end') =>
     problem?.at === at && (
       <p className="goal-error" role="alert" id={`${id}-${at}`}>
@@ -78,6 +82,7 @@ export function GoalForm({
       )}
       <GoalEnds {...{ id, form }}>{wrong('end')}</GoalEnds>
       <GoalMore {...{ form, goal, only }} />
+      <GoalBefore {...{ place, form }} />
       <div>
         {!change && noStart && <p className="goal-no-start">{noStart}</p>}
         <div className="goal-acts">
@@ -138,9 +143,7 @@ export function GoalForm({
             )}
           </p>
         )}
-        {!change && (
-          <p className="goal-quiet goal-note">No agent gets more access than it has on its page.</p>
-        )}
+        {!change && <GoalFoot work={work} />}
       </div>
     </section>
   )

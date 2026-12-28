@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url'
 import { fakeCodexLogin } from './fake-codex-login.mjs'
 import { fakeFeatures, fakeSearch, isSearch } from './fake-codex-search.mjs'
 import { openAsks } from './fake-asks.mjs'
+import { isGoal, playGoal } from './fake-goal.mjs'
 import { playLong } from './fake-long.mjs'
 
 const [runtime, ...args] = process.argv.slice(2)
@@ -122,6 +123,11 @@ if (log)
     })}\n`,
   )
 
+if (isGoal(prompt) && !prompt.includes('[fixture:')) {
+  process.on('SIGINT', () => process.exit(130))
+  await playGoal(runtime, prompt)
+  process.exit()
+}
 const taskWord = [...prompt.matchAll(/\[task:([^\]"\\]+)\]/g)].at(-1)?.[1]
 const name = /\[fixture:([a-z-]+)\]/.exec(prompt)?.[1] ?? 'basic'
 // A resumed turn may have its own fixture (`<name>-resumed`): lets tests make a resume fail.

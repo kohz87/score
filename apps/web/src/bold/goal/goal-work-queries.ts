@@ -1,0 +1,116 @@
+import {
+  GoalPlaceResponseSchema,
+  GoalWorkResponseSchema,
+  LongWorkResponseSchema,
+  type GoalPlaceResponse,
+  type GoalWork,
+  type LongWork,
+} from '@score/contract'
+import { useEffect, useMemo } from 'react'
+import { apiFetch } from '../../data/api.ts'
+import { useStream, useStreamQuery, useStreamQueryRefetch } from '../../data/query-client.ts'
+import { defineStreamQuery } from '../../data/resync.ts'
+
+// What works on a goal, and where it would (decision 241; contract section 34).
+
+const workQuery = (id: string | null) =>
+  defineStreamQuery<GoalWork | null>({
+    key: ['goal', id, 'work'],
+    fetch: async (signal) => {
+      if (id === null) return { asOfSeq: 0, data: null }
+      const { asOfSeq, work } = GoalWorkResponseSchema.parse(
+        await apiFetch(`goals/${encodeURIComponent(id)}/work`, signal ? { signal } : undefined),
+      )
+      return { asOfSeq, data: work }
+    },
+    types: [],
+    reduce: (work) => work,
+  })
+
+/** Read again whenever the goal changes. Null: nothing is asked. */
+export function useGoalWork(id: string | null): GoalWork | null {
+  const definition = useMemo(() => workQuery(id), [id])
+  const again = useStreamQueryRefetch(definition)
+  const stream = useStream()
+  useEffect(
+    () =>
+      stream.subscribe((event) => {
+        if (event.type === 'goal.changed' && event.data.id === id) void again()
+      }),
+    [again, id, stream],
+  )
+  return useStreamQuery(definition).data ?? null
+}
+
+/** One round that is over. It never changes, so many of them in a chat read the goal once. */
+export function useGoalRound(id: string, round: number) {
+  const definition = useMemo(() => workQuery(id), [id])
+  const again = useStreamQueryRefetch(definition)
+  const { data, status } = useStreamQuery(definition)
+  const found = data?.rounds.find((one) => one.round === round)
+  const behind = data !== undefined && !found
+  useEffect(() => {
+    if (behind) void again()
+  }, [again, behind])
+  return { round: found, failed: status === 'error' }
+}
+
+/** Where it would work: asked once, when the card is opened, because Git has to look. */
+export function useGoalPlaceLook(id: string, on: boolean): GoalPlaceResponse | null {
+  const definition = useMemo(
+    () =>
+      defineStreamQuery<GoalPlaceResponse | null>({
+        key: ['goal', id, 'place', on],
+        fetch: async (signal) => ({
+          asOfSeq: 0,
+          data: on
+            ? GoalPlaceResponseSchema.parse(
+                await apiFetch(
+                  `goals/${encodeURIComponent(id)}/place`,
+                  signal ? { signal } : undefined,
+                ),
+              )
+            : null,
+        }),
+        types: [],
+        reduce: (place) => place,
+      }),
+    [id, on],
+  )
+  return useStreamQuery(definition).data ?? null
+}
+
+/** What a turn tells of itself: its steps and the commands beside it. Null: it tells nothing. */
+export function useRunWork(runId: string | null): LongWork | null {
+  const definition = useMemo(
+    () =>
+      defineStreamQuery<LongWork | null>({
+        key: ['coding-run-work', runId],
+        fetch: async (signal) => ({
+          asOfSeq: 0,
+          data:
+            runId === null
+              ? null
+              : LongWorkResponseSchema.parse(
+                  await apiFetch(
+                    `coding-agents/runs/${encodeURIComponent(runId)}/work`,
+                    signal ? { signal } : undefined,
+                  ),
+                ).work,
+        }),
+        types: [],
+        reduce: (work) => work,
+      }),
+    [runId],
+  )
+  const again = useStreamQueryRefetch(definition)
+  const stream = useStream()
+  useEffect(
+    () =>
+      stream.subscribe((event) => {
+        if (event.type === 'long-work.changed' && event.data.runId === runId) void again()
+      }),
+    [again, runId, stream],
+  )
+  return useStreamQuery(definition).data ?? null
+}

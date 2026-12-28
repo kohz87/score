@@ -1,6 +1,6 @@
 import type { AgentSummary, GoalPart } from '@score/contract'
 import { Link } from 'react-router'
-import { boldChatLink, boldOneToOneLink } from '../bold-links.ts'
+import { boldRoomLink } from '../bold-links.ts'
 import { GoalGlyph } from './goal-parts.tsx'
 import { PART_WORDS, partTree, type PartNode } from './goal-words.ts'
 
@@ -36,14 +36,7 @@ function Branch({
               <PartState part={part} paused={rest.paused} />
             </div>
           ) : part.chat ? (
-            <Link
-              className="goal-part"
-              to={
-                part.chat.jobId
-                  ? boldChatLink(part.agentId, part.chat.jobId)
-                  : boldOneToOneLink(part.agentId)
-              }
-            >
+            <Link className="goal-part" to={boldRoomLink(part.chat.roomId)}>
               <AgentPart part={part} {...rest} />
             </Link>
           ) : (

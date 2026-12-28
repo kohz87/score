@@ -19,6 +19,7 @@ import { createBriefControl, type BriefControl } from './http/brief-control.ts'
 import { createTaskHolds, type TaskHolds } from './http/task-holds.ts'
 import { registerConversationRoutes } from './http/conversations.ts'
 import type { SecurityPassword } from './auth/security-password.ts'
+import { registerGoalWorkRoutes } from './http/goal-work.ts'
 import { registerGoalRoutes } from './http/goals.ts'
 import { registerHomeRoutes } from './http/home.ts'
 import { registerOneJobRoutes } from './http/one-job.ts'
@@ -31,7 +32,9 @@ import { setRoomCompatibility } from './domain/rooms.ts'
 import { teamPausedAt } from './domain/team-pause.ts'
 import type { HoldOwner } from './domain/holds.ts'
 import type { Orchestrator } from './domain/orchestration/executor.ts'
+import type { CodingRuntime } from './runtimes/coding/service.ts'
 import { buildServerCode } from './start-server-code.ts'
+import { buildServerGoals } from './start-server-goals.ts'
 import type { ScoreWork } from './start-server-work.ts'
 
 export interface CollaborationRouteDeps {
@@ -48,6 +51,8 @@ export interface CollaborationRouteDeps {
   apps: BuildAppOptions['apps']
   code: BuildAppOptions['code']
   goals: BuildAppOptions['goals']
+  goalPlace: BuildAppOptions['goalPlace']
+  coding: CodingRuntime | undefined
   ownsHome: boolean
   orchestrator: Orchestrator | undefined
   bridge: BridgeDeps | undefined
@@ -81,6 +86,8 @@ export function registerCollaborationRoutes({
   apps,
   code,
   goals,
+  goalPlace,
+  coding,
   ownsHome,
   orchestrator,
   bridge,
@@ -128,7 +135,6 @@ export function registerCollaborationRoutes({
       ...(clock ? { clock } : {}),
     })
   }
-  registerGoalRoutes(app, { db, ingest, services: goals ?? {} })
   registerHomeRoutes(app, { db, ingest, security: getSecurityPassword })
   if (boards)
     registerBoardRoutes(app, {
@@ -143,6 +149,16 @@ export function registerCollaborationRoutes({
   if (code && mediaStore && ownsHome) {
     const parts = { app, config, db, ingest, port, workspaces, media: mediaStore }
     app.decorate('code', buildServerCode({ ...parts, kick: dispatch, code }))
+  }
+  const place = goalPlace?.(db) ?? (config.mode === 'fake' ? undefined : app.code?.goals)
+  const services = { ...goals }
+  registerGoalRoutes(app, { db, ingest, services })
+  registerGoalWorkRoutes(app, { db, place })
+  if (place && coding) {
+    const onError = (error: unknown) => app.log.error({ err: error }, 'A goal failed')
+    const parts = { db, ingest, port, coding, place, services, onError }
+    const running = buildServerGoals({ ...parts, clock: clock ?? Date.now, kick: dispatch })
+    app.addHook('onClose', () => running.close())
   }
   registerConversationRoutes(app, { db, ingest, port, ...(clock ? { clock } : {}) })
   registerOutsideSessionRoutes(app, { db, ingest, port })

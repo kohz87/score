@@ -1,0 +1,259 @@
+import { ExchangeActionSchema } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import { z } from 'zod'
+import { updateGoal, type GoalRow } from '../store.ts'
+import type { MadePlace, SavedPlace } from './place.ts'
+import { isGoalRoomId } from './room-id.ts'
+
+// The rows of what works on a goal (decision 241). A goal has at most one open step, and a step is one turn: so one agent after
+// another works, and after a restart the open step says where everything stood.
+
+const FileSchema = z.object({
+  path: z.string(),
+  added: z.int().nullable(),
+  removed: z.int().nullable(),
+})
+const json = <T extends z.ZodType>(schema: T) =>
+  z.string().transform((text) => schema.parse(JSON.parse(text)))
+
+const WorkSchema = z.object({
+  ...{ goal_id: z.string(), job_id: z.string(), message_id: z.string(), made: z.int() },
+  ...{ root: z.string().nullable(), branch: z.string().nullable(), base: z.string().nullable() },
+  ...{ note: z.string().nullable(), files_left: z.int(), closed: z.int(), brake_after: z.int() },
+  files: json(z.array(FileSchema)),
+})
+export type WorkRow = z.infer<typeof WorkSchema>
+
+const StepSchema = z.object({
+  ...{ n: z.int(), goal_id: z.string(), part_id: z.string().nullable(), agent_id: z.string() },
+  ...{ input: z.string(), state: z.enum(['next', 'going', 'ended', 'read']) },
+  ...{ turn_id: z.string().nullable(), tree: z.string().nullable(), status: z.string().nullable() },
+  reply: z.string().nullable(),
+  actions: json(z.array(ExchangeActionSchema)).nullable(),
+  halted: z.int(),
+  given: json(z.array(z.string())),
+})
+export type StepRow = z.infer<typeof StepSchema>
+
+const RoomSchema = z.object({ chat_job_id: z.string(), room_id: z.string(), job_id: z.string() })
+export type GoalRoom = z.infer<typeof RoomSchema>
+
+const one = <T>(schema: z.ZodType<T>, row: unknown): T | null =>
+  row === undefined ? null : schema.parse(row)
+
+export const workOfGoal = (sqlite: DatabaseSync, goalId: string): WorkRow | null =>
+  one(WorkSchema, sqlite.prepare('SELECT * FROM goal_work WHERE goal_id = ?').get(goalId))
+export const roomOfChat = (sqlite: DatabaseSync, chatJobId: string): GoalRoom | null =>
+  one(RoomSchema, sqlite.prepare('SELECT * FROM goal_rooms WHERE chat_job_id = ?').get(chatJobId))
+export const goalRoom = (sqlite: DatabaseSync, roomId: string): GoalRoom | null =>
+  one(RoomSchema, sqlite.prepare('SELECT * FROM goal_rooms WHERE room_id = ?').get(roomId))
+
+/** Not only while a turn runs there: between two of them the next one still comes. */
+export const isGoalRoomAtWork = (sqlite: DatabaseSync, roomId: string): boolean =>
+  sqlite
+    .prepare(
+      `SELECT 1 FROM goal_rooms r JOIN goals g ON g.job_id = r.chat_job_id
+       WHERE r.room_id = ? AND g.state IN ('waiting', 'running', 'paused')`,
+    )
+    .get(roomId) !== undefined
+
+/** By the message that all turns of the goal answer. */
+export const goalFolder = (sqlite: DatabaseSync, messageId: string): string | null => {
+  const row = sqlite.prepare('SELECT root FROM goal_work WHERE message_id = ?').get(messageId)
+  return row?.['root'] == null ? null : String(row['root'])
+}
+/** The chat whose goals are worked on in this room; null for every other room. */
+export function goalChatOf(
+  sqlite: DatabaseSync,
+  roomId: string,
+): { roomId: string; jobId: string } | null {
+  if (!isGoalRoomId(roomId)) return null
+  const row = sqlite
+    .prepare(
+      'SELECT j.id, j.room_id FROM goal_rooms r JOIN jobs j ON j.id = r.chat_job_id WHERE r.room_id = ?',
+    )
+    .get(roomId)
+  return row === undefined ? null : { roomId: String(row['room_id']), jobId: String(row['id']) }
+}
+export const placeOfWork = ({ root, branch, base, note }: WorkRow): MadePlace => ({
+  ...{ root, branch, base, note },
+})
+export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace): void {
+  sqlite
+    .prepare(
+      'UPDATE goal_work SET made = 1, root = ?, branch = ?, base = ?, note = ? WHERE goal_id = ?',
+    )
+    .run(made.root, made.branch, made.base, made.note, goalId)
+}
+export function noteFiles(
+  sqlite: DatabaseSync,
+  goalId: string,
+  { files, filesLeft }: Pick<SavedPlace, 'files' | 'filesLeft'>,
+): void {
+  sqlite
+    .prepare('UPDATE goal_work SET files = ?, files_left = ? WHERE goal_id = ?')
+    .run(JSON.stringify(files), filesLeft, goalId)
+}
+
+export const openStep = (sqlite: DatabaseSync, goalId: string): StepRow | null =>
+  one(
+    StepSchema,
+    sqlite.prepare("SELECT * FROM goal_steps WHERE goal_id = ? AND state != 'read'").get(goalId),
+  )
+export const stepOfTurn = (sqlite: DatabaseSync, turnId: string): StepRow | null =>
+  one(StepSchema, sqlite.prepare('SELECT * FROM goal_steps WHERE turn_id = ?').get(turnId))
+export const lastStepOf = (sqlite: DatabaseSync, partId: string): StepRow | null =>
+  one(
+    StepSchema,
+    sqlite
+      .prepare('SELECT * FROM goal_steps WHERE part_id = ? ORDER BY n DESC LIMIT 1')
+      .get(partId),
+  )
+/** The database refuses a second open one. */
+export function addStep(
+  sqlite: DatabaseSync,
+  step: { goalId: string; partId: string | null; agentId: string; input: string },
+  now: string,
+): void {
+  sqlite
+    .prepare(
+      "INSERT INTO goal_steps (goal_id, part_id, agent_id, input, state, created_at) VALUES (?, ?, ?, ?, 'next', ?)",
+    )
+    .run(step.goalId, step.partId, step.agentId, step.input, now)
+}
+export function stepGoes(sqlite: DatabaseSync, n: number, turnId: string, tree: string | null) {
+  sqlite
+    .prepare("UPDATE goal_steps SET state = 'going', turn_id = ?, tree = ? WHERE n = ? AND state = 'next'")
+    .run(turnId, tree, n) // prettier-ignore
+}
+export const stepRead = (sqlite: DatabaseSync, n: number, given: readonly string[] = []) =>
+  sqlite
+    .prepare("UPDATE goal_steps SET state = 'read', given = ? WHERE n = ?")
+    .run(JSON.stringify(given), n)
+/** Score itself ends its turn. */
+export const stepHalted = (sqlite: DatabaseSync, n: number) =>
+  sqlite.prepare("UPDATE goal_steps SET halted = 1 WHERE n = ? AND state != 'read'").run(n)
+/** Its turn never began: it is given again. */
+export const stepAgain = (sqlite: DatabaseSync, n: number) =>
+  sqlite
+    .prepare("UPDATE goal_steps SET state = 'next', turn_id = NULL, halted = 0 WHERE n = ? AND state = 'going'")
+    .run(n) // prettier-ignore
+/** What the open step's turn is doing in the queue. */
+export function runOfStep(
+  sqlite: DatabaseSync,
+  turnId: string,
+): { state: string; runId: string | null; why: string | null } | null {
+  const row = sqlite
+    .prepare(
+      `SELECT m.state, m.run_id, r.error, (SELECT group_concat(json_extract(p.value, '$.text'), ' ') FROM messages s, json_each(s.parts) p
+         WHERE s.id = m.message_id AND json_extract(p.value, '$.kind') = 'text') AS said
+       FROM message_runs m LEFT JOIN runs r ON r.id = m.run_id WHERE m.turn_id = ?`,
+    )
+    .get(turnId)
+  if (!row) return null
+  const { state, runId, error, said } = z
+    .object({
+      state: z.string(),
+      run_id: z.string().nullable(),
+      error: z.string().nullable(),
+      said: z.string().nullable(),
+    }) // prettier-ignore
+    .transform(({ run_id: runId, ...rest }) => ({ ...rest, runId }))
+    .parse(row)
+  // One that never began says why in its message alone.
+  return { state, runId, why: error ?? (runId === null ? said : null) }
+}
+export const stepsOfRound = (sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): number =>
+  Number(
+    sqlite
+      .prepare(
+        'SELECT count(*) AS n FROM goal_steps s JOIN goal_parts p ON p.id = s.part_id WHERE p.goal_id = ? AND p.round = ?',
+      )
+      .get(goal.id, goal.round)!['n'],
+  )
+/** Its files are others than before: so whoever worked has changed them, and no tick from before holds. */
+export function noteChange(
+  sqlite: DatabaseSync,
+  goal: GoalRow,
+  partId: string,
+  tree: string,
+  now: string,
+): void {
+  sqlite.prepare('UPDATE goal_parts SET changed = 1, commit_id = ? WHERE id = ?').run(tree, partId)
+  updateGoal(sqlite, goal.id, { commit_id: tree, news: goal.news + 1 }, now)
+}
+
+// ---------------------------------------------------------------- what the person writes meanwhile
+
+/** The goal that a chat's messages go to: one that was started. */
+export const goalAt = (sqlite: DatabaseSync, chatJobId: string): string | null => {
+  const row = sqlite
+    .prepare("SELECT id FROM goals WHERE job_id = ? AND state IN ('waiting', 'running', 'paused')")
+    .get(chatJobId)
+  return row === undefined ? null : String(row['id'])
+}
+/** It is told with the next step. */
+export function keepWords(
+  sqlite: DatabaseSync,
+  { goalId, messageId, text }: { goalId: string; messageId: string; text: string },
+): void {
+  sqlite
+    .prepare('INSERT OR IGNORE INTO goal_words (message_id, goal_id, text) VALUES (?, ?, ?)')
+    .run(messageId, goalId, text)
+}
+const WordsSchema = z.array(z.object({ message_id: z.string(), text: z.string() }))
+/** Not those whose message was deleted meanwhile. */
+export const wordsLeft = (sqlite: DatabaseSync, goalId: string) =>
+  WordsSchema.parse(
+    sqlite
+      .prepare(
+        `SELECT w.message_id, w.text FROM goal_words w JOIN messages m ON m.id = w.message_id AND m.deleted_at IS NULL
+         WHERE w.goal_id = ? AND w.told_at IS NULL ORDER BY w.rowid`,
+      )
+      .all(goalId),
+  )
+export function takeWords(sqlite: DatabaseSync, goalId: string, now: string): string[] {
+  const words = wordsLeft(sqlite, goalId)
+  const told = sqlite.prepare('UPDATE goal_words SET told_at = ? WHERE message_id = ?')
+  for (const { message_id } of words) told.run(now, message_id)
+  return words.map(({ text }) => text)
+}
+
+// ---------------------------------------------------------------- how rounds ended
+
+const RoundEndSchema = z.object({
+  ...{ round: z.int(), commit_id: z.string().nullable(), words: z.string(), files: z.int() },
+  ...{ nothing_left: z.int(), started_at: z.string(), ended_at: z.string().nullable() },
+})
+export type RoundEnd = z.infer<typeof RoundEndSchema>
+export const roundEnds = (sqlite: DatabaseSync, goalId: string): RoundEnd[] =>
+  z.array(RoundEndSchema).parse(
+    sqlite
+      .prepare(
+        `SELECT e.*, r.started_at, r.ended_at FROM goal_round_ends e
+         JOIN goal_rounds r ON r.goal_id = e.goal_id AND r.round = e.round WHERE e.goal_id = ? ORDER BY e.round`,
+      )
+      .all(goalId),
+  )
+export function putRoundEnd(
+  sqlite: DatabaseSync,
+  goal: Pick<GoalRow, 'id' | 'round'>,
+  end: { commit: string | null; words: string; files: number; nothingLeft: boolean },
+): void {
+  sqlite
+    .prepare(
+      'INSERT OR REPLACE INTO goal_round_ends (goal_id, round, commit_id, words, files, nothing_left) VALUES (?, ?, ?, ?, ?, ?)',
+    )
+    .run(goal.id, goal.round, end.commit, end.words, end.files, end.nothingLeft ? 1 : 0)
+}
+
+/** Commands of the agent's folder that Score may run: the seam for the list on the agent's page. */
+export const goalCommands = (sqlite: DatabaseSync, agentId: string): string[] =>
+  z
+    .array(z.object({ command: z.string() }))
+    .parse(
+      sqlite
+        .prepare('SELECT command FROM goal_commands WHERE agent_id = ? ORDER BY command')
+        .all(agentId),
+    )
+    .map(({ command }) => command)

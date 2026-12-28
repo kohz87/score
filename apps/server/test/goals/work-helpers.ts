@@ -1,0 +1,209 @@
+import type { GoalOrders } from '@score/contract'
+import type { DatabaseSync } from 'node:sqlite'
+import type { ScoreDb } from '../../src/db/index.ts'
+import { settleExchangeTurn } from '../../src/domain/exchanges/settle-turn.ts'
+import { goOn, endGoal, startGoal, stopGoal } from '../../src/domain/goals/acts.ts'
+import type { GoalServices } from '../../src/domain/goals/seam.ts'
+import { goalRow } from '../../src/domain/goals/store.ts'
+import { goalRefusal } from '../../src/domain/goals/work/gate.ts'
+import type { GoalPlace } from '../../src/domain/goals/work/place.ts'
+import { createGoalRunner, type RunningGoals } from '../../src/domain/goals/work/runner.ts'
+import { keepWords } from '../../src/domain/goals/work/store.ts'
+import { goalWork } from '../../src/domain/goals/work/work-view.ts'
+import { MessageRunSchema } from '../../src/domain/message-runs.ts'
+import { createIngest, type Ingest } from '../../src/hub/ingest.ts'
+import { connections } from '../db-helpers.ts'
+import { AT, change, newGoal, ROOM, team, view } from './helpers.ts'
+
+// The runner of goals with made-up programs: a turn is a row, and the test says how it ends. The files are one number.
+
+export interface Turn {
+  turnId: string
+  agent: string
+  input: string
+  state: string
+}
+export interface End {
+  status?: string
+  reply?: string
+  error?: string
+  /** It changed files. */
+  changes?: boolean
+}
+export interface World {
+  sqlite: DatabaseSync
+  id: string
+  /** Who works, newest last; each at the moment its program started. */
+  begun: { agent: string; goal: string; input: string }[]
+  /** What Score ran, with the files it ran on. */
+  commands: { command: string; tree: string }[]
+  commits: string[]
+  errors: unknown[]
+  clock: { at: number }
+  /** How the next runs of a command end; empty: well. */
+  fails: Set<string>
+  now(): Turn | null
+  end(end?: End): Promise<void>
+  stop(): Promise<void>
+  goOn(): Promise<void>
+  endGoal(): Promise<void>
+  say(text: string): Promise<void>
+  change(orders: Partial<GoalOrders>): void
+  restart(): Promise<void>
+  settle(): Promise<void>
+  notes(): (number | null)[]
+  close(): Promise<void>
+}
+
+export const block = (kind: 'action' | 'goal', value: unknown) =>
+  `\n\n\`\`\`score-${kind}\n${JSON.stringify(value)}\n\`\`\``
+export const said = (words: string, more: object = {}) =>
+  `Done.${block('goal', { words, ...more })}`
+export const ask = (to: string, question = 'Look at it.') =>
+  `Here it is.${block('action', { action: 'ask', to, question })}`
+
+export async function world(orders: Partial<GoalOrders> = {}, start = true): Promise<World> {
+  const sqlite = team()
+  const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
+  sqlite.exec('DELETE FROM goal_rooms')
+  const id = newGoal(sqlite)
+  change(sqlite, id, { added: ['birch'], ...orders })
+  const errors: unknown[] = []
+  const clock = { at: Date.parse(AT) }
+  const ingest: Ingest = createIngest(db, { clock: () => clock.at })
+  const begun: World['begun'] = []
+  const commands: World['commands'] = []
+  const commits: string[] = []
+  const fails = new Set<string>()
+  let files = 0
+  let dead = false
+  const place: GoalPlace = {
+    look: () => Promise.resolve({ notes: [], leftOut: [], leftOutMore: false }),
+    make: () => Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null }),
+    save(_chat, _at, message) {
+      if (message) commits.push(message)
+      return Promise.resolve({ tree: `tree-${files}`, commit: 'c', files: [], filesLeft: 0 })
+    },
+    run(_chat, _at, command) {
+      commands.push({ command, tree: `tree-${files}` })
+      return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
+    },
+  }
+  const services: GoalServices = { commands: () => ['make test', 'make build'] }
+
+  /** What the dispatcher does: a turn starts only when nothing refuses it. */
+  const kick = () => {
+    if (dead) return
+    const waiting = sqlite.prepare("SELECT turn_id, agent_id, input FROM message_runs WHERE state = 'pending'").all() // prettier-ignore
+    for (const turn of waiting) {
+      if (goalRefusal(sqlite, String(turn['turn_id'])) !== null) continue
+      runs += 1
+      sqlite
+        .prepare(
+          "INSERT INTO runs (id, profile, origin, score_turn_id, status, started_at, updated_at, runtime) VALUES (?, ?, 'score', ?, 'running', ?, ?, 'codex')",
+        ) // prettier-ignore
+        .run(`run-${id}-${runs}`, turn['agent_id']!, turn['turn_id']!, AT, AT)
+      sqlite
+        .prepare("UPDATE message_runs SET state = 'active', run_id = ? WHERE turn_id = ?")
+        .run(`run-${id}-${runs}`, turn['turn_id']!)
+      begun.push({ agent: String(turn['agent_id']), goal: goalRow(sqlite, id).state, input: String(turn['input']) }) // prettier-ignore
+    }
+  }
+  let runs = 0
+  const active = () => sqlite.prepare("SELECT * FROM message_runs WHERE state IN ('pending', 'active')").all() // prettier-ignore
+  const finish = async ({
+    status = 'completed',
+    reply = said('It is done.'),
+    error,
+    changes,
+  }: End = {}) => {
+    const row = active()[0]
+    if (!row) return
+    if (changes) files += 1
+    const mapping = MessageRunSchema.parse(row)
+    await ingest.submit({
+      ...{ source: 'test', identity: `end:${mapping.turn_id}` },
+      apply({ sqlite, now }) {
+        sqlite.prepare("UPDATE message_runs SET state = ? WHERE turn_id = ?").run(status === 'completed' ? 'completed' : 'failed', mapping.turn_id) // prettier-ignore
+        sqlite.prepare('UPDATE runs SET status = ?, error = ? WHERE id = ?').run(status === 'timeout' ? 'failed' : status, error ?? null, mapping.run_id ?? '') // prettier-ignore
+        return settleExchangeTurn(sqlite, mapping, mapping.message_id, { status, reply, coding: true }, now).drafts // prettier-ignore
+      },
+    })
+  }
+  const runner = (): RunningGoals =>
+    createGoalRunner({
+      ...{ db, ingest, place, kick, workOf: () => null, clock: () => clock.at },
+      services: () => services,
+      stop: () => finish({ status: 'cancelled', reply: 'Half a' }),
+      onError: (error) => void errors.push(error),
+    })
+  let running = runner()
+  services.runner = { wake: () => undefined, halt: () => undefined }
+  const settle = async () => {
+    // Its events are told after the write; twice, as each may cause another.
+    for (let n = 0; n < 3; n += 1) {
+      await ingest.drain()
+      await ingest.flushListeners()
+      await running.idle()
+    }
+  }
+  const act = async (apply: () => unknown, then: 'wake' | 'halt') => {
+    apply()
+    running[then](id)
+    await settle()
+  }
+  const now = () => new Date(clock.at).toISOString()
+  let count = 0
+  await settle()
+  if (start) await act(() => startGoal(sqlite, id, goalRow(sqlite, id).version, { services, now: now() }), 'wake') // prettier-ignore
+  return {
+    ...{ sqlite, id, begun, commands, commits, errors, clock, fails, settle },
+    now() {
+      const row = active()[0]
+      return row === undefined
+        ? null
+        : { turnId: String(row['turn_id']), agent: String(row['agent_id']), input: String(row['input']), state: String(row['state']) } // prettier-ignore
+    },
+    async end(end) {
+      await finish(end)
+      await settle()
+    },
+    stop: () => act(() => stopGoal(sqlite, id, now()), 'halt'),
+    goOn: () => act(() => goOn(sqlite, id, { services, now: now() }), 'wake'),
+    endGoal: () => act(() => endGoal(sqlite, id, now()), 'halt'),
+    async say(text) {
+      const messageId = `words-${id}-${++count}`
+      sqlite
+        .prepare(
+          "INSERT INTO messages (id, room_id, author_kind, \"to\", parts, refs, streaming, created_at, updated_at) VALUES (?, ?, 'you', '[]', '[]', '[]', 0, ?, ?)",
+        ) // prettier-ignore
+        .run(messageId, ROOM, AT, AT)
+      keepWords(sqlite, { goalId: id, messageId, text })
+      await settle()
+    },
+    change: (next) => void change(sqlite, id, next, now()),
+    async restart() {
+      dead = true
+      await running.close()
+      dead = false
+      running = runner()
+      await settle()
+      // The programs were cut off with the server, and that is found out after its start.
+      await finish({ status: 'interrupted', reply: '' })
+      await settle()
+    },
+    notes: () =>
+      sqlite
+        .prepare(
+          "SELECT json_extract(p.value, '$.round') AS round FROM messages m, json_each(m.parts) p WHERE m.room_id = ? AND json_extract(p.value, '$.kind') = 'goal_note' AND json_extract(p.value, '$.goalId') = ? ORDER BY m.rowid",
+        ) // prettier-ignore
+        .all(ROOM, id)
+        .map(({ round }) => round as number | null),
+    async close() {
+      await running.close()
+      await ingest.close()
+      sqlite.exec('DELETE FROM goals; DELETE FROM exchange_actions; DELETE FROM message_runs; DELETE FROM messages') // prettier-ignore
+    },
+  }
+}
+export const seen = (w: World) => ({ view: view(w.sqlite, w.id), work: goalWork(w.sqlite, w.id) })

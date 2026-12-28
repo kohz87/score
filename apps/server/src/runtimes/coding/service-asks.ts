@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { ApprovalChoice } from '@score/contract'
+import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { originOfTurn } from '../../domain/work/origin.ts'
 import { AskSocket } from './asks/ask-socket.ts'
 import { CodingAsks, type LongAsks } from './asks/asks.ts'
@@ -99,7 +100,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     const turn = sqlite
       .prepare('SELECT job_id, purpose FROM message_runs WHERE turn_id = ?')
       .get(entry.turnId) as { job_id: string | null; purpose: string | null } | undefined
-    if (!turn?.job_id || turn.purpose !== null) return null
+    if (!turn?.job_id || turn.purpose !== null || onlyLooks(sqlite, entry.turnId)) return null
     return originOfTurn(sqlite, entry.turnId) === 'person' ? turn.job_id : null
   }
 

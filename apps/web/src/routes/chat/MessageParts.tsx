@@ -1,6 +1,7 @@
 import type { AgentSummary, Message, MessagePart } from '@score/contract'
 import { useMemo } from 'react'
 import { GoalCard } from '../../bold/goal/GoalCard.tsx'
+import { GoalNote } from '../../bold/goal/GoalNote.tsx'
 import { ApprovalCard } from './ApprovalCard.tsx'
 import { CodeAbout } from './CodeAbout.tsx'
 import { DocumentChip, WorkspaceChip } from './DocumentChips.tsx'
@@ -205,6 +206,8 @@ export function Part({
       )
     case 'goal':
       return <GoalCard goalId={part.goalId} agents={agents} readOnly={readOnly} />
+    case 'goal_note':
+      return <GoalNote goalId={part.goalId} round={part.round} />
     case 'plan':
       return <PlanCard part={part} agents={agents} roomId={message.roomId} messageId={message.id} />
   }

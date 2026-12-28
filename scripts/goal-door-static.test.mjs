@@ -19,8 +19,25 @@ const read = new Map(
 )
 const having = (pattern) => files.filter((path) => pattern.test(read.get(path))).sort()
 
-test('nothing reaches the door of the runner: there is no runner yet', () => {
-  expect(having(/goals\/door\.ts|['"]\.\/door\.ts['"]/).filter((path) => !path.includes('/phone'))).toEqual([]) // prettier-ignore
+const WORK = `${ROOT}/domain/goals/work`
+test('only the runner reaches its door', () => {
+  const uses = having(/goals\/door\.ts|['"]\.\.?\/door\.ts['"]/)
+  expect(uses.filter((path) => !path.includes('/phone'))).toEqual(
+    ['own-parts', 'read-step', 'round-end', 'runner', 'turns'].map((name) => `${WORK}/${name}.ts`),
+  )
+})
+test('only the runner gives a turn for a goal and says something in its chat', () => {
+  expect(having(/kind: 'goal_note'/)).toEqual([`${WORK}/turns.ts`])
+  expect(having(/\b(?:giveTurn|giveDraftTurn)\(/)).toEqual(
+    ['drafter', 'runner', 'turns'].map((name) => `${WORK}/${name}.ts`),
+  )
+})
+test('only the runner’s own files write what works on a goal, and a chat that is deleted', () => {
+  const tables =
+    /(?:INSERT (?:OR IGNORE )?INTO|UPDATE|DELETE FROM) goal_(?:work|steps|rooms|words|round_ends|commands)\b/
+  expect(having(tables).filter((path) => !path.startsWith(`${WORK}/`))).toEqual([
+    `${ROOT}/domain/room-delete.ts`,
+  ])
 })
 test('only the door ticks a line, begins a round and gives a part', () => {
   expect(having(/INSERT INTO goal_(?:ticks|rounds|parts)/)).toEqual([

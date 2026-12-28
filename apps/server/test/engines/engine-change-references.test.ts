@@ -83,6 +83,8 @@ const REFERENCES: Record<string, Record<string, What>> = {
   },
   // Who works on a goal, whatever runs it; its turns are asked about as any.
   goal_parts: { agent_id: 'moves along', from_agent: 'moves along' },
+  goal_commands: { agent_id: 'moves along' },
+  goal_steps: { agent_id: 'moves along' },
   goal_ticks: { agent_id: 'moves along' },
   hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
   hermes_left: { agent_id: 'hermes only' },

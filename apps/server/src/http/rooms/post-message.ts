@@ -12,6 +12,7 @@ import { freezeRef } from '../../domain/exchanges/sharing.ts'
 import { jobEvent, updateJob } from '../../domain/exchanges/store.ts'
 import { whoWorks } from '../../domain/exchanges/who-works.ts'
 import { defaultJobId } from '../../domain/job-sessions.ts'
+import { goalAt, keepWords } from '../../domain/goals/work/store.ts'
 import { homeChanged, mainAgent } from '../../domain/main-agent/main.ts'
 import { noteSent } from '../../domain/main-agent/sent.ts'
 import { modelFor } from '../../domain/model-aliases.ts'
@@ -32,6 +33,7 @@ import { resolveAttachments } from '../message-attachments.ts'
 import type { RoomRouteDeps } from './context.ts'
 import { postGoal } from './post-goal.ts'
 import type { MessageBody } from './route-schemas.ts'
+import { assertGoalReads, assertNotGoalRoom } from './to-goal.ts'
 
 /** It comes from somewhere else than the box of a chat: a message in Telegram (RT.U5-2), a suggestion on Home (RT.U5-1), a phone. */
 export interface WrittenElsewhere {
@@ -122,6 +124,7 @@ export async function postMessage(
   const attached = await resolveAttachments(body.attachments ?? [], media, workspaces, known)
   const mediaIds = attached.mediaIds
   const room = db.read((sqlite) => readRoom(sqlite, roomId, roomRow(sqlite, roomId).updated_at))
+  assertNotGoalRoom(db, roomId)
   // Score answers /goal itself (decision 240): it never reaches an agent or its program.
   const words = goalCommand(body.text)
   if (words !== null) return postGoal(deps, { room, body, words }, from)
@@ -134,6 +137,8 @@ export async function postMessage(
     throw new HttpError(400, 'bad_request', 'Home writes only to one agent’s own chat.')
   const workIn = db.read((sqlite) => jobId ?? defaultJobId(sqlite, roomId))
   const atWork = db.read((sqlite) => (workIn ? whoWorks(sqlite, workIn) : null))
+  const goalId = db.read((sqlite) => (workIn ? goalAt(sqlite, workIn) : null))
+  if (goalId !== null) assertGoalReads(body, from)
   const others = from?.strangers ?? (original && strangersIn(original))
   const text = original ? ownWords(body.text, others) : body.text
   const typed = db.read((sqlite) => typedIn(sqlite, body, original, from))
@@ -144,6 +149,9 @@ export async function postMessage(
   const own = room.leadAgentId
   if (own && route.routedTo.length && (body.home || (main !== null && main.jobId === workIn)))
     Object.assign(route, { routedTo: [own], outside: [] })
+  // What the person writes meanwhile is read when the step that the goal is on ends (decision 241).
+  const toGoal = goalId !== null && route.parsed.command === null && !route.model
+  if (toGoal) Object.assign(route, { routedTo: [], outside: [] })
   const assign = route.parsed.command?.kind === 'assign' ? route.parsed.command : null
   // A task for somebody who isn't in the room would only wait there for ever. In a one-to-one it is for their own chat.
   const elsewhere = assign !== null && !here.includes(assign.agentId)
@@ -292,6 +300,7 @@ export async function postMessage(
       const drafts = storeMessage(sqlite, message, now)
       message = messageFromRow(sqlite.prepare('SELECT * FROM messages WHERE id = ?').get(id))
       from?.also(sqlite, message, now)
+      if (toGoal) keepWords(sqlite, { goalId, messageId: id, text })
       if (typed) noteTyped(sqlite, { kind: 'message', id }, text, typed, now)
       if (others && message.jobId) markStrangers(sqlite, { kind: 'job', id: message.jobId })
       // In an exchanges room the agent the person addresses has the work (PLAN 11.1b). Without a name whoever has it keeps it.

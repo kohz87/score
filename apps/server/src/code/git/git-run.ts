@@ -79,6 +79,8 @@ export type CopyAsk =
     }
   | { act: 'putBack' }
   | { act: 'work' }
+  /** `body` empty: only looked at. `show`: so many names come back. */
+  | { act: 'save'; branch: string; base: string; show: number; body: Buffer }
   | { act: 'unmerged'; main: string; ids: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
 interface Tracked {
@@ -145,6 +147,16 @@ const DoneSchema = z.object({
   executable: z.array(z.string()).optional(),
   tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
   moved: z.boolean().optional(),
+  tree: z.string().refine(isId).optional(),
+  counts: z
+    .array(
+      z.object({
+        path: bytes,
+        added: z.int().nonnegative().nullable(),
+        removed: z.int().nonnegative().nullable(),
+      }),
+    )
+    .optional(),
   files: z.int().nonnegative().optional(),
   more: z.boolean().optional(),
   worktrees: z.int().nonnegative().optional(),
@@ -196,7 +208,7 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
-    const long = ['pack', 'pull', 'job', 'putBack', 'about'].includes(ask.act)
+    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save'].includes(ask.act)
     const mark = randomBytes(16).toString('hex')
     const head = {
       ...{ ...ask, mark, git: gitCommands(author), length: body.length },

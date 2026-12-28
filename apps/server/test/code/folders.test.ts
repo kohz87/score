@@ -327,6 +327,9 @@ test('U4-2c: one place in all of Code opens a folder, with one policy, and nothi
   )
   expect(reach.sort()).toEqual([
     // A project's copies (decision 239): held to Score's place by copies/static.test.ts and copies.property.test.ts.
+    // The person's ticked files, into a goal's copy: no link, no place above, nothing written over (goal-place.test.ts).
+    'code/copies/bring-along.ts: { constants as C }',
+    'code/copies/bring-along.ts: { open, type FileHandle }',
     'code/copies/copy-git.ts: { mkdir, rm }',
     'code/copies/copy-place.ts: { chmod, lstat, mkdir, open, readdir, realpath, rmdir, unlink }',
     'code/copies/copy-place.ts: { constants as C }',

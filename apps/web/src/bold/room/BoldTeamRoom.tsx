@@ -8,6 +8,7 @@ import { roomsQuery } from '../../routes/chat/queries.ts'
 import '../../routes/chat/chat.css'
 import { dropFile } from '../chats/files-model.ts'
 import { NO_HEAD, type HeadSlots } from '../chats/room-head-slots.ts'
+import { GoalRoom } from '../goal/GoalRoom.tsx'
 import { LoadedTeamRoom } from './LoadedTeamRoom.tsx'
 import { RoomUnavailable, RoomWaiting } from './RoomEntryStates.tsx'
 import { RoomTitle } from './RoomMenus.tsx'
@@ -135,6 +136,8 @@ export function BoldTeamRoom({
         <RoomWaiting />
       ) : !room ? (
         <RoomUnavailable error={status === 'error'} />
+      ) : room.goalOf ? (
+        <GoalRoom key={room.id} room={room} goalOf={room.goalOf} jobs={allJobs} agents={agents} />
       ) : (
         <LoadedTeamRoom
           key={room.id}

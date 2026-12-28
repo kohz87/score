@@ -14,6 +14,7 @@ import type { KnowledgeVault } from './knowledge/vault.ts'
 import type { MediaStore } from './media/store.ts'
 import type { PinnedDeps } from './net/pinned-client.ts'
 import type { GoalServices } from './domain/goals/seam.ts'
+import type { GoalPlace } from './domain/goals/work/place.ts'
 import type { LookingRunner } from './domain/looking/runner.ts'
 import type { TellPhone } from './domain/telling/phone.ts'
 import type { TelegramService } from './telegram/service.ts'
@@ -85,6 +86,8 @@ export interface BuildAppOptions {
   apps?: Pick<ServerApps, 'store' | 'asker'>
   /** Long work (decision 240): what runs goals and drafts them. Without it the card is there and can't be started. */
   goals?: GoalServices | undefined
+  /** Where goals are worked on (decision 241). Absent: in the copies of Code; fake mode has none, and then no goal can start. */
+  goalPlace?: ((db: ScoreDb) => GoalPlace) | undefined
   /** Code (RT.U4): where a person's commands and Git run; without it its routes are not served. */
   code?: CodeOptions
   /** TLS options for the browser listener; `SNICallback` serves named certificates (tls-names.ts). */

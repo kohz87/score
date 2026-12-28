@@ -1,6 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { ApprovalReadOptions } from '../domain/approval-store.ts'
-import { lineOf, waitingRows, waitingSql, type WaitingRow as Row } from '../domain/what-waits.ts'
+import {
+  isOver,
+  lineOf,
+  waitingRows,
+  waitingSql,
+  type WaitingRow as Row,
+} from '../domain/what-waits.ts'
 import { closeCards, openCards, putCard, readApproval, takeCardBack } from './cards.ts'
 import { FROM_TELEGRAM } from './chains.ts'
 import { putOutbox, type Place } from './outbox.ts'
@@ -21,14 +27,14 @@ const wanted = (
   { send, approvals }: Pick<Bot, 'send' | 'approvals'>,
   { what, mine }: Pick<Row, 'what' | 'mine'>,
 ) => {
-  if (what === 'done') return send === 'done'
+  if (isOver(what)) return send === 'done'
   return mine === 1 || send !== 'answers' || (approvals && what === 'approval')
 }
 
 /** What stands in Telegram for something that can't be answered there. */
 export const plainLine = (sqlite: DatabaseSync, row: Row): string =>
   // Doing the next thing after a task is a matter of Score's pages.
-  lineOf(sqlite, row) + (row.what === 'done' ? '' : ' Open Score to answer.')
+  lineOf(sqlite, row) + (isOver(row.what) ? '' : ' Open Score to answer.')
 
 /** Puts what waits or is done, and wasn't told, into the outbox; and how a question that stands there ended. */
 export function lookForWaiting(

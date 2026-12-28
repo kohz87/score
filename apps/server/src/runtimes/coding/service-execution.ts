@@ -1,5 +1,6 @@
 import { goalCommand } from '@score/contract'
 import { runWorksIn } from '../../domain/copy-holds.ts'
+import { onlyLooks } from '../../domain/goals/work/gate.ts'
 import { programWorksIn } from '../../domain/connector-sign-in/outside-files.ts'
 import { subagentDriverOptions } from '../../domain/subagents.ts'
 import { programEfforts } from '../../engines/program.ts'
@@ -81,6 +82,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           ...{ status: 'failed', error: LEFT_FOLDER, costKind },
         }))
       agent.workspace = folder
+      if (onlyLooks(db.sqlite, entry.turnId)) agent.permission = 'read-only'
     }
     // Ends the run without a launch having been requested. An owned run leaves the reason class for its executor.
     const endUnlaunched = async (cause: string, info: TerminalInfo): Promise<void> => {

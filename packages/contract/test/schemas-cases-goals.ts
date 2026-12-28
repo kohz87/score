@@ -20,13 +20,28 @@ const goal = {
     ...{ screens: { atlas: ['browser'] }, limit: false, draft: false, noStart: null },
   },
 }
+const at = '2026-12-28T08:00:00.000Z'
+const file = { path: 'list.md', added: 3, removed: null }
+const round = { round: 1, words: 'Made it shorter.', files: 1, startedAt: at, endedAt: null }
+const work = {
+  ...{ id: 'g', long: false, turnMinutes: 30, copy: { branch: 'goal-1', note: null } },
+  ...{ files: [file], filesLeft: 0, rounds: [round], unread: 1 },
+  now: { kind: 'agent', agentId: 'atlas', name: 'Atlas', runId: null },
+  chat: { roomId: 'r', jobId: 'j' },
+}
+const place = { notes: ['2 files aren’t saved in Git.'], leftOut: ['data.csv'], leftOutMore: false }
 
 export const goalCases = [
+  ['GoalFileSchema', file, { ...file, added: 0.5 }],
+  ['GoalRoundSchema', round, { ...round, round: 0 }],
+  ['GoalWorkSchema', work, { ...work, now: { kind: 'agent' } }],
+  ['GoalWorkResponseSchema', { asOfSeq: 1, work }, { asOfSeq: 1, work: null }],
+  ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],
   ['GoalLineSchema', orders.doneWhen[0], { ...orders.doneWhen[0], state: 'met' }],
   // Whoever saves can't say more than the card has: a state or a tick is no field of it.
-  ['GoalOrdersSchema', orders, { ...orders, state: 'running' }],
+  ['GoalOrdersSchema', { ...orders, bring: ['data.csv'] }, { ...orders, state: 'running' }],
   ['GoalStateSchema', 'filling', 'stopped'],
   ['GoalPauseReasonSchema', 'brake', 'met'],
   ['GoalOutcomeSchema', 'not_met', 'done'],

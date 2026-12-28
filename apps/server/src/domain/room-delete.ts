@@ -4,6 +4,7 @@ import { HttpError } from '../errors.ts'
 import type { DomainEventDraft } from '../hub/ingest.ts'
 import { deleteToolRowsOfRoom, roomIsStopping, stillStopping } from '../runtimes/score/tool-rows.ts'
 import { deleteScoreRowsOfRoom } from '../runtimes/score/transcript.ts'
+import { isGoalRoomAtWork } from './goals/work/store.ts'
 import { releaseMessageMedia, releaseShareMedia } from './media-refs.ts'
 import { isHeld, ownerOfRoom } from './orchestration/ownership.ts'
 import { project } from './score-tasks/rows.ts'
@@ -21,6 +22,7 @@ const count = (sqlite: DatabaseSync, sql: string, ...args: string[]): number =>
 function isWorking(sqlite: DatabaseSync, roomId: string): boolean {
   return (
     rewindingRooms.has(roomId) ||
+    isGoalRoomAtWork(sqlite, roomId) ||
     [...compactingSessions].some((key) => key.startsWith(`${roomId}\0`)) ||
     count(
       sqlite,
@@ -147,6 +149,7 @@ export function deleteRoom(
       'team_paused_briefs',
     ])
       sqlite.prepare(`DELETE FROM ${table} WHERE brief_id = ?`).run(id)
+  sqlite.prepare('DELETE FROM goal_rooms WHERE room_id = ?').run(roomId)
   sqlite.prepare('DELETE FROM plan_start_runs WHERE room_id = ?').run(roomId)
   // 3.28.0: calls waiting for this room's job go with the room.
   const dropped = dropQueue(sqlite, roomId, CHAT_DELETED, nowIso, options)

@@ -26,6 +26,10 @@ function otherwise(part: MessagePart): string | null {
       return 'A plan. Open Score to see it.'
     case 'goal':
       return 'Long work. Open Score to see it.'
+    case 'goal_note':
+      return part.round === null
+        ? 'The goal has ended.'
+        : `Round ${part.round} of the goal is over.`
     case 'code':
       return 'Something from Code. Open Score to see it.'
     case 'ref':

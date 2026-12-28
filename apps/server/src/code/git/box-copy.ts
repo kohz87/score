@@ -158,5 +158,31 @@ function about() {
   const tracked = [...here].filter((name) => ask.from.includes(name.split('/')[0]))
   return { about: { unsure, tracked: tracked.length > TRACKED_MAX ? null : tracked, behind, lfs, once: once.length, names: once.slice(0, 5) } }
 }
-const COPIES = { begin, job, putBack, work, unmerged, about }
+/** Every change in the copy as the id of one tree; with a text it is committed too, on the goal's own branch (decision 241). */
+function save() {
+  if (body.length > 0) nothingUnfinished()
+  const own = ownIndex()
+  try {
+    must('addAll', { env: own.env })
+    const tree = must('tree', { env: own.env }).out.trim()
+    const now = git('branch')
+    if (body.length > 0 && (now.code !== 0 || now.out.trim() !== nameOf(HEADS + ask.branch))) return { moved: true }
+    let id = must('head').out.trim()
+    if (body.length > 0 && must('headTree').out.trim() !== tree) {
+      const made = must('commit', { fill: { '{tree}': tree, '{head}': id }, input: body }).out.trim()
+      must('move', { fill: { '{ref}': nameOf(HEADS + ask.branch), '{id}': made, '{old}': id } })
+      id = made
+      must('addAll')
+    }
+    const lines = must('counted', { fill: { '{old}': ask.base, '{id}': tree } }).out.split('\0').filter(Boolean)
+    const counts = lines.slice(0, ask.show).map((line) => {
+      const [added, removed, ...path] = line.split('\t')
+      return { path: path.join('\t'), added: added === '-' ? null : Number(added), removed: removed === '-' ? null : Number(removed) }
+    })
+    return { tree, id, counts, files: lines.length }
+  } finally {
+    own.remove()
+  }
+}
+const COPIES = { begin, job, putBack, work, unmerged, about, save }
 `

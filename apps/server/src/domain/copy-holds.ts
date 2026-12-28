@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import { goalRefusal } from './goals/work/gate.ts'
 
 // While the copy that a chat's long work goes on in (decision 239) is made, switched, removed or gets its packages, no turn of
 // that chat and agent may begin: it would work in the project instead, or in half a copy.
@@ -22,6 +23,8 @@ export function copyHold(
   sqlite: DatabaseSync,
   turnId: string,
 ): { wait: true } | { refused: string } | null {
+  const ofGoal = goalRefusal(sqlite, turnId)
+  if (ofGoal !== null) return { refused: ofGoal }
   const turn = sqlite
     .prepare(
       `SELECT m.job_id, m.agent_id, c.going_branch FROM message_runs m

@@ -6,6 +6,7 @@ import { createCodeChanged, type CodeChanged } from './code/changed.ts'
 import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
 import { createCopyGit } from './code/copies/copy-git.ts'
+import { createGoalPlace } from './code/copies/goal-place.ts'
 import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
 import { createCodeFolders, gitOf } from './code/folders.ts'
 import { createCodeGit, type CodeGit } from './code/git/code-git.ts'
@@ -25,6 +26,7 @@ import { createRunTexts } from './code/run-texts.ts'
 import { tidyCode } from './code/tidy.ts'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
+import type { GoalPlace } from './domain/goals/work/place.ts'
 import type { EnginePort } from './engines/registry.ts'
 import { fakeCode } from './fake/samples/code/seed.ts'
 import { registerCodeChangesRoutes } from './http/code-changes.ts'
@@ -80,6 +82,8 @@ export interface ServerCode {
   copies: WorkCopies
   /** What an earlier server left is closed. A part where that fails says so in the log and starts nothing. */
   ready: Promise<void>
+  /** Where goals are worked on (decision 241). */
+  goals: GoalPlace
   /** At the start and every hour. */
   tidy(): Promise<void>
   /** While the sandboxes and the ingest are still open. Afterwards Code stores nothing. */
@@ -152,15 +156,16 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
       (await gitOf(folder.root)).state === 'ok' ? git.executable(folder, paths) : new Set(),
   })
 
+  const copyGit = createCopyGit({ ...inBox, home })
+  const spawn =
+    config.mode === 'fake'
+      ? () => Promise.resolve({ refused: 'Nothing is installed in fake mode.' })
+      : makeCheckSpawner(policy)
   const workCopies = createWorkCopies({
     ...{ db, home, policy, folders, clock: now, onError, kick, disk: realDisk },
     base: () => workspaceBase(config, db).base,
     claude: process.env['CLAUDE_CONFIG_DIR'] ?? path.join(homedir(), '.claude'),
-    git: createCopyGit({ ...inBox, home }),
-    spawn:
-      config.mode === 'fake'
-        ? () => Promise.resolve({ refused: 'Nothing is installed in fake mode.' })
-        : makeCheckSpawner(policy),
+    ...{ git: copyGit, spawn },
   })
 
   registerCodeFileRoutes(app, { db, folders, changed, clock: now })
@@ -205,6 +210,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   return {
     screen,
     copies: workCopies,
+    goals: createGoalPlace({ copies: workCopies, git: copyGit, spawn }),
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(
       () => undefined,
     ),

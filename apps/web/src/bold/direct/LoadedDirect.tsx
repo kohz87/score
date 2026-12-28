@@ -277,7 +277,11 @@ export function LoadedDirect({
           jobId={composerJobId}
           roomMode
           toLabel={`To: ${agentDisplayName(agent)}`}
-          placeholder={`Message ${agentDisplayName(agent)} privately`}
+          placeholder={
+            goal.strip
+              ? 'Write to the goal. It reads this when its step ends.'
+              : `Message ${agentDisplayName(agent)} privately`
+          }
           messagesKey={baseMessagesDefinition.key}
           draftScope={draftScope}
           initialText={command ? `/${command} ` : undefined}

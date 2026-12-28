@@ -12,8 +12,10 @@ const naming = (pattern: RegExp) =>
   texts.flatMap(({ name, text }) => (pattern.test(text) ? [name] : [])).sort()
 
 test('one file makes and removes copies, Git runs in the box only, and nothing pushes', () => {
+  // `bring-along.ts` only puts new files into a copy (decision 241; goal-place.test.ts).
   // The other one only has the file that is on its way, in Score's own folder.
   expect(naming(/\b(?:rm|rmdir|unlink|mkdir|rename|writeFile)\(/)).toEqual([
+    'bring-along.ts',
     'copy-git.ts',
     'copy-place.ts',
   ])

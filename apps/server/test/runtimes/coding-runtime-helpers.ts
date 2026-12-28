@@ -118,6 +118,8 @@ export async function boot(
     program?: CodingRuntimeDeps['spawn']
     /** What the server has for goals (decision 240). Absent: nothing. */
     goals?: GoalServices
+    /** Where goals are worked on (decision 241). Absent: nowhere, so none starts. */
+    goalPlace?: Parameters<typeof buildApp>[0]['goalPlace']
   } = {},
 ) {
   setEnv('SCORE_CODING_FAKE_LOG', log)
@@ -165,6 +167,7 @@ export async function boot(
       port: withOwnWork(enginePort({ port, db, coding }), { db, ingest }),
       coding,
       goals: options.goals,
+      goalPlace: options.goalPlace,
       security: new SecurityPassword(home),
     }),
     ingest,

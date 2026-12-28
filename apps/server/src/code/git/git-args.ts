@@ -182,6 +182,10 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   ),
   /** Only after a switch that was stopped in the middle, in a copy where nothing was open before it. */
   reset: write(...signed(author), 'reset', '--hard', '--quiet', 'HEAD', '--'),
+  /** All that Git doesn't ignore: on a copy of the index, or right after the commit of the same. */
+  addAll: write('add', '--all', '--', '.'),
+  headTree: read('rev-parse', '--quiet', '--verify', 'HEAD^{tree}'),
+  counted: read('diff-tree', '-r', '-z', '--no-renames', '--numstat', '{old}', '{id}', '--'),
   ever: read(
     ...['log', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=A'],
     ...['--no-show-signature', '--no-color', '{id}', '--'],

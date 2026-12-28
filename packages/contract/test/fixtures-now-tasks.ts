@@ -87,6 +87,8 @@ export const parts = [
   { kind: 'file', path: 'src/types.ts', added: 20, removed: 1 },
   { kind: 'approval', approvalId: 'approval-1' },
   { kind: 'goal', goalId: 'goal-1' },
+  { kind: 'goal_note', goalId: 'goal-1', round: 2 },
+  { kind: 'goal_note', goalId: 'goal-1', round: null },
   { kind: 'review', verdict: 'approved', taskId: 'task-1' },
 ] satisfies Contract.MessagePart[]
 

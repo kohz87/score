@@ -1,6 +1,6 @@
-import type { GoalPart, GoalView } from '@score/contract'
+import type { GoalPart, GoalPlaceResponse, GoalView, GoalWork, LongWork } from '@score/contract'
 import { screen } from '@testing-library/react'
-import { act } from 'react'
+import { act, type ReactNode } from 'react'
 import { vi } from 'vitest'
 import { agents, jsonResponse, mockFetch, renderInRoom } from '../room/room-test-utils.tsx'
 import { GoalCard } from './GoalCard.tsx'
@@ -48,7 +48,7 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
     parts: [
       part('one', {
         ...{ parentId: null, words: 'Puts the parts together' },
-        chat: { roomId: 'direct-builder', jobId: 'chat-new' },
+        chat: { roomId: 'goal-room', jobId: 'its-chat' },
       }),
       part('two', {
         ...{ agentId: 'reviewer', name: 'reviewer', words: 'Goes through the app' },
@@ -75,6 +75,13 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
     ...over,
   })
 
+/** What works on it: Score's checks, when nothing else is said. */
+export const workOf = (over: Partial<GoalWork> = {}): GoalWork => ({
+  ...{ id: 'goal-1', long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0 },
+  ...{ rounds: [], now: null, chat: null, unread: 0 },
+  ...over,
+})
+
 function Chat({ goalId }: { goalId: string }) {
   const place = useGoalPlace({ roomId: 'direct-builder', jobId: null, on: true, agents })
   return (
@@ -94,6 +101,18 @@ export function openChat(
   first: GoalView,
   /** What the server answers a press with; undefined: it does what it says. */
   answer: (sent: Sent, goal: GoalView) => GoalView | Response | undefined = () => undefined,
+  /** What else the server knows, and what stands in the chat besides. */
+  {
+    work = workOf(),
+    place = { notes: [], leftOut: [], leftOutMore: false },
+    run = null,
+    more = null,
+  }: {
+    work?: GoalWork
+    place?: GoalPlaceResponse
+    run?: LongWork | null
+    more?: ReactNode
+  } = {},
 ) {
   let goal = first
   const sent: Sent[] = []
@@ -103,6 +122,9 @@ export function openChat(
     mockFetch((url, init) => {
       if (url.startsWith('/api/goals?'))
         return jsonResponse({ asOfSeq: 1, goal: goal.state === 'ended' ? null : goal })
+      if (url.endsWith('/goals/goal-1/work')) return jsonResponse({ asOfSeq: 1, work })
+      if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
+      if (url.includes('/coding-agents/runs/')) return jsonResponse({ work: run })
       if (!init.method || init.method === 'GET') return reply()
       const act = { path: url.replace('/api/goals/goal-1', ''), body: JSON.parse(String(init.body)) as Sent['body'] } // prettier-ignore
       sent.push(act)
@@ -112,7 +134,13 @@ export function openChat(
       return reply()
     }),
   )
-  const view = renderInRoom(<Chat goalId={first.id} />, ['/b?with=builder'])
+  const view = renderInRoom(
+    <>
+      <Chat goalId={first.id} />
+      {more}
+    </>,
+    ['/b?with=builder'],
+  )
   function set(next: GoalView) {
     goal = next
     queueMicrotask(

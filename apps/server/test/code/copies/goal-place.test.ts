@@ -1,0 +1,151 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import fc from 'fast-check'
+import { expect, test, vi } from 'vitest'
+import { bringable, bringAlong } from '../../../src/code/copies/bring-along.ts'
+import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
+import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
+import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
+import { NO_ROWS } from '../git/helpers.ts'
+import { CHAT, copies, everything, inCopy } from './helpers.ts'
+
+// Decision 241: a goal's work in its copy, with real Git: what counts as a change, what is committed, and what comes along.
+
+vi.setConfig({ testTimeout: 60_000 })
+
+function placed() {
+  const all = copies()
+  const { at, policy } = all
+  const git = createCopyGit({
+    sandbox: at.box,
+    rows: NO_ROWS,
+    sleep: async () => {},
+    home: at.home,
+  })
+  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy) })
+  return { ...all, place, own: at.at.own }
+}
+
+test('the state of the copy is one id for the same files; a round’s commit is on its branch and nowhere else', async () => {
+  const { place, own, at } = placed()
+  const before = at.run('rev-parse', 'HEAD')
+  const made = await place.make(CHAT, [])
+  const root = made.root!
+  const first = await place.save(CHAT, made, null)
+  expect(await place.save(CHAT, made, null)).toEqual(first)
+  expect(first.files).toEqual([])
+
+  fs.writeFileSync(path.join(root, 'new.txt'), 'one\ntwo\n')
+  const looked = await place.save(CHAT, made, null)
+  expect(looked.tree).not.toBe(first.tree)
+  expect(looked.files).toEqual([{ path: 'new.txt', added: 2, removed: 0 }])
+  // Only looked at: nothing is staged or committed.
+  expect(inCopy(root, 'status', '--porcelain').trim()).toBe('?? new.txt')
+
+  const saved = await place.save(CHAT, made, 'Round 1 of a goal in Score')
+  expect(saved.tree).toBe(looked.tree)
+  expect(inCopy(root, 'status', '--porcelain')).toBe('')
+  expect(inCopy(root, 'log', '-1', '--format=%s %D').trim()).toBe(`Round 1 of a goal in Score HEAD -> ${made.branch}`) // prettier-ignore
+  // Nothing new, so no empty commit.
+  expect((await place.save(CHAT, made, 'Round 2')).commit).toBe(saved.commit)
+  expect(at.run('rev-parse', 'HEAD')).toBe(before)
+  expect(fs.existsSync(path.join(own, 'new.txt'))).toBe(false)
+  // Undone by hand, it is the same as at first.
+  fs.rmSync(path.join(root, 'new.txt'))
+  expect((await place.save(CHAT, made, null)).tree).toBe(first.tree)
+})
+
+test('what an agent committed itself counts, and a copy on another branch gets no commit', async () => {
+  const { place } = placed()
+  const made = await place.make(CHAT, [])
+  const root = made.root!
+  fs.writeFileSync(path.join(root, 'mine.txt'), 'x\n')
+  inCopy(root, 'add', 'mine.txt')
+  inCopy(root, 'commit', '-qm', 'By the agent')
+  expect((await place.save(CHAT, made, 'Round 1')).files.map((file) => file.path)).toEqual(['mine.txt']) // prettier-ignore
+  inCopy(root, 'switch', '-qc', 'elsewhere')
+  fs.writeFileSync(path.join(root, 'more.txt'), 'x\n')
+  await expect(place.save(CHAT, made, 'Round 2')).rejects.toThrow(/isn’t on its branch/)
+  expect(inCopy(root, 'log', '-1', '--format=%s').trim()).toBe('By the agent')
+})
+
+test('the next goal of the chat goes on in the same folder on a new branch', async () => {
+  const { place } = placed()
+  const one = await place.make(CHAT, [])
+  fs.writeFileSync(path.join(one.root!, 'of-round-one.txt'), 'x')
+  await place.save(CHAT, one, 'Round 1')
+  const two = await place.make(CHAT, [])
+  expect(two.root).toBe(one.root)
+  expect(two.branch).not.toBe(one.branch)
+  expect(fs.existsSync(path.join(two.root!, 'of-round-one.txt'))).toBe(false)
+})
+
+test('a ticked file comes along and is never committed; keys and links never do', async () => {
+  const { place, own, at } = placed()
+  at.put('CLAUDE.local.md', 'Mine')
+  at.put('.claude/commands/go now.md', 'Go')
+  at.put('.claude/hooks/.env', 'KEY=1')
+  fs.symlinkSync('/etc/hostname', path.join(own, '.claude/hooks/link'))
+  const before = everything(own)
+  const { leftOut } = await place.look(CHAT)
+  expect(leftOut).toContain('CLAUDE.local.md')
+  expect(leftOut).toContain('.claude/commands/go now.md')
+  expect(leftOut.join()).not.toMatch(/\.env|\.git\//)
+
+  const wanted = ['CLAUDE.local.md', '.claude/commands/go now.md', '.claude/hooks/link', '.claude/hooks/.env', 'settings.env'] // prettier-ignore
+  const made = await place.make(CHAT, wanted)
+  const root = made.root!
+  expect(fs.readFileSync(path.join(root, 'CLAUDE.local.md'), 'utf8')).toBe('Mine')
+  expect(fs.readFileSync(path.join(root, '.claude/commands/go now.md'), 'utf8')).toBe('Go')
+  for (const name of wanted.slice(2)) {
+    expect(fs.existsSync(path.join(root, name))).toBe(false)
+    expect(made.note).toContain(name)
+  }
+  const saved = await place.save(CHAT, made, 'Round 1')
+  expect([saved.files, inCopy(root, 'status', '--porcelain')]).toEqual([[], ''])
+  // The project is as it was.
+  expect(everything(own)).toEqual(before)
+})
+
+test('any name that comes along is ignored by Git, and no other one is', async () => {
+  const { place } = placed()
+  const { root } = await place.make(CHAT, [])
+  const source = path.join(path.dirname(root!), 'source')
+  const name = fc.stringMatching(/^[a-z *?[\]!#()+@~-]{1,12}$/).filter((one) => one.trim() === one && !/^[.]/.test(one)) // prettier-ignore
+  let n = 0
+  await fc.assert(
+    fc.asyncProperty(name, async (one) => {
+      const folder = `d${++n}`
+      fs.mkdirSync(path.join(source, folder), { recursive: true })
+      fs.writeFileSync(path.join(source, folder, one), 'x')
+      expect(await bringAlong(source, root!, [`${folder}/${one}`])).toEqual([])
+      fs.writeFileSync(path.join(root!, folder, `${one}x`), 'other')
+      const rest = inCopy(root!, 'status', '--porcelain', '-z', '-uall', '--', folder)
+      expect(rest).toBe(`?? ${folder}/${one}x\0`)
+    }),
+    { numRuns: 40 },
+  )
+})
+
+test('only what lies in the project itself is offered', () => {
+  const at = (where: 'above' | 'project' | 'person', name: string) => ({ kind: 'settings' as const, where, path: name }) // prettier-ignore
+  const leftOut = [at('above', '/p/CLAUDE.md'), at('project', '/p/a/.mcp.json'), at('person', '/h/m'), at('project', '/p/a/.git/hooks'), at('project', '/p/a/.gitmodules')] // prettier-ignore
+  expect(bringable({ source: '/p/a', leftOut })).toEqual(['.mcp.json'])
+})
+
+test('Score runs a command there and says in a line how it ended; Stop ends it', async () => {
+  const { place } = placed()
+  const made = await place.make(CHAT, [])
+  const never = new AbortController().signal
+  const run = (command: string, signal = never) => place.run(CHAT, made, command, signal)
+  expect(await run('git status')).toEqual({ met: true, note: '' })
+  expect(await run('sh -c "echo first; echo broken; exit 3"')).toEqual({ met: false, note: 'It ended with 3: broken' }) // prettier-ignore
+  expect(await run('no-such-program-here')).toMatchObject({ met: false })
+  expect(await run("echo 'open")).toMatchObject({ met: false })
+  const stop = new AbortController()
+  const began = Date.now()
+  const long = run('sleep 30', stop.signal)
+  setTimeout(() => stop.abort(), 200)
+  expect(await long).toMatchObject({ met: false })
+  expect(Date.now() - began).toBeLessThan(10_000)
+})

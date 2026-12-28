@@ -1,0 +1,87 @@
+/* What works on a goal: round lines, files, and the room of its agents. */
+[data-ui='bold'] .goal-round {
+  width: 100%;
+  min-width: 0;
+}
+
+[data-ui='bold'] .goal-round p {
+  margin: 0 0 var(--s2);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-ui='bold'] .goal-round-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  width: 100%;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  text-align: left;
+}
+
+[data-ui='bold'] .goal-round-head b {
+  flex: none;
+  font-weight: 600;
+}
+
+[data-ui='bold'] .goal-round-line {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .goal-files,
+[data-ui='bold'] .goal-before {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .goal-files li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s3);
+  padding: var(--s2) 0;
+}
+
+[data-ui='bold'] .goal-files .goal-mono {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-files li > .goal-quiet {
+  flex: none;
+}
+
+[data-ui='bold'] .goal-before li + li {
+  margin-top: var(--s2);
+}
+
+[data-ui='bold'] .goal-room-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s1) var(--s3);
+  margin: 0;
+  padding: var(--s3) var(--s5);
+}
+
+[data-ui='bold'] .goal-room-line a {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink);
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] :is(.goal-round-head, .goal-room-line a) {
+    min-height: 44px;
+  }
+}

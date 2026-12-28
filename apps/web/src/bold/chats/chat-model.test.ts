@@ -48,6 +48,7 @@ test('only chats people talk in are groups: no hidden run room, imported session
   expect(isChatGroup(room('t', { role: 'team', everyone: true }))).toBe(true)
   expect(isChatGroup(room('run', { routing: 'mentions' }))).toBe(false)
   expect(isChatGroup(room('old', { archived: true }))).toBe(false)
+  expect(isChatGroup(room('goal', { goalOf: { roomId: 'd', jobId: 'j' } }))).toBe(false)
   expect(
     isChatGroup(
       room('imp', {

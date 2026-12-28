@@ -161,13 +161,11 @@ test('a card nobody writes on follows the other window', async () => {
   await waitFor(() => expect(field.value).toBe('Theirs'))
 })
 
-test('an ended goal says whether it was met, how long it took and who saw it', async () => {
+test('an ended goal says so where it was given; how it ended stands at the end of the chat', async () => {
   const ended = { outcome: 'met', note: 'It fits on a phone.', at: '2026-10-24T16:27:00.000Z' } as const // prettier-ignore
   openChat(atWork({ state: 'ended', ended, round: 5 }))
-  const card = within(await screen.findByRole('region', { name: 'Goal met' }))
-  expect(card.getByText('5 rounds · 7 h 27 min')).toBeTruthy()
-  expect(card.getByText('reviewer saw it in round 3')).toBeTruthy()
-  expect(card.getByText('418 tests passed')).toBeTruthy()
-  expect(card.getByText('Not checked yet')).toBeTruthy()
+  const card = within(await screen.findByRole('region', { name: 'Goal' }))
+  expect(card.getByText('Ended')).toBeTruthy()
+  expect(screen.queryByText('It fits on a phone.')).toBeNull()
   expect(screen.queryByRole('region', { name: 'Goal at work' })).toBeNull()
 })

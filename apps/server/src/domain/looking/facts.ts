@@ -5,7 +5,7 @@ import { redact } from '../../redact.ts'
 import { nameOf } from '../plain-names.ts'
 import { needOf } from '../score-tasks/needs.ts'
 import { needTask } from '../score-tasks/rows.ts'
-import { lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
+import { isOver, lineOf, waitingRows, type WaitingRow } from '../what-waits.ts'
 import { nextTime } from '../repeating/due.ts'
 import { recipeSchedules } from '../recipe-schedules.ts'
 import { failures } from './failures.ts'
@@ -63,7 +63,7 @@ function together(lines: readonly BriefLine[]): BriefLine[] {
 /** Each ask alone. */
 export function waits(sqlite: DatabaseSync): BriefLine[] {
   return waitingRows(sqlite, '')
-    .filter(({ what }) => what !== 'done')
+    .filter(({ what }) => !isOver(what))
     .map((row) => ({
       ...{ id: `${row.what}:${row.id}`, agentId: row.agent_id, over: false, count: 1 },
       text: textOf(sqlite, row),

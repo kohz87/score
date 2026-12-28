@@ -1,4 +1,5 @@
 import type { AgentSummary } from '@score/contract'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { AgentGlyph } from '../../components/AgentGlyph.tsx'
 import { agentDisplayName, agentMood, agentStateLabel } from '../bold-agents.ts'
@@ -8,6 +9,7 @@ import { FilesAndResults } from './FilesResults.tsx'
 
 /** The panel's Results tab: what the chat made, then its agents and their screens. */
 export function PanelResults({
+  goal,
   jobId,
   chat,
   agentIds,
@@ -17,6 +19,8 @@ export function PanelResults({
   onNavigate,
   onFiles,
 }: {
+  /** The goal of this chat. */
+  goal?: ReactNode
   jobId: string | null
   chat: ChatResultsRead
   /** The job's own agents, whose screens' frames refresh the files. */
@@ -30,6 +34,7 @@ export function PanelResults({
 }) {
   return (
     <div className="sidebody">
+      {goal}
       <FilesAndResults
         jobId={jobId}
         chat={chat}

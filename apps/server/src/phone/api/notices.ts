@@ -7,11 +7,12 @@ import {
 } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { readApprovalRow } from '../../domain/approval-store.ts'
+import { findGoal } from '../../domain/goals/store.ts'
 import { chatName, nameOf } from '../../domain/plain-names.ts'
 import { readQuestionRow } from '../../domain/questions.ts'
 import { messageFromRow } from '../../domain/rooms.ts'
 import { readProjectedTask } from '../../domain/tasks.ts'
-import { isOldReview, saidOf } from '../../domain/what-waits.ts'
+import { isOldReview, lineOf, saidOf, waitingRows } from '../../domain/what-waits.ts'
 import type { DeepReadonly } from '../../hub/ingest.ts'
 import { isQuiet } from './quiet.ts'
 import { needIdOf, whatOf } from './task-view.ts'
@@ -87,6 +88,16 @@ function found(sqlite: DatabaseSync, event: DeepReadonly<StreamEvent>): Found | 
       return {
         ...{ id: needIdOf(sqlite, task), kind: 'waits', about, text: task.title },
         title: saidOf(whatOf(task), who),
+      }
+    }
+    case 'goal.changed': {
+      // One that waits is told with what else only Score's pages can answer (`standing.ts`).
+      const { id, roomId } = event.data
+      const row = waitingRows(sqlite, '').find((one) => one.what === 'goal_over' && one.id === id)
+      if (!row || !isNews(event, findGoal(sqlite, id)?.ended_at)) return null
+      return {
+        ...{ id: `goal:${id}`, kind: 'done', about: { what: 'chat', id: roomId } },
+        ...{ title: saidOf('goal_over', nameOf(sqlite, row.agent_id)), text: lineOf(sqlite, row) },
       }
     }
     case 'message.created':

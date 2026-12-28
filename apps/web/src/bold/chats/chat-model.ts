@@ -34,7 +34,8 @@ export type ChatEntry = {
  * imported session lives under Elsewhere, so neither is a chat here. Archived rooms stay out of the list.
  */
 export function isChatGroup(room: Room): boolean {
-  if (room.archived) return false
+  // Where agents work on a goal is reached from the goal (decision 241).
+  if (room.archived || room.goalOf) return false
   if (room.role === 'team') return true
   return room.kind === 'room' && !room.importedFrom && room.routing !== 'mentions'
 }

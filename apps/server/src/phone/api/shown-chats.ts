@@ -1,14 +1,15 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { boardOfRoom } from '../../domain/boards/board-room-id.ts'
+import { isGoalRoomId } from '../../domain/goals/work/room-id.ts'
 import { isRemovedAgent } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
 
 /**
  * Whether a phone sees this chat: one answer for the list, reading, writing, Stop, files and the stream (decision 232). The chat of a
- * board belongs to its drawing, and that of an agent who left the team is only read in Score.
+ * board belongs to its drawing, that of a goal's agents to the goal, and that of an agent who left the team is only read in Score.
  */
 export function isChatShown(sqlite: DatabaseSync, chatId: string): boolean {
-  if (boardOfRoom(chatId) !== null) return false
+  if (boardOfRoom(chatId) !== null || isGoalRoomId(chatId)) return false
   const room = sqlite.prepare('SELECT kind, lead_agent_id AS agent FROM rooms WHERE id = ?').get(chatId) // prettier-ignore
   if (!room) return false
   if (room['kind'] !== 'direct') return true

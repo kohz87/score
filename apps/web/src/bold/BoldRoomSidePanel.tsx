@@ -16,6 +16,8 @@ import { TopicGraph } from './chats/TopicGraph.tsx'
 import { DirectInfo } from './direct/DirectInfo.tsx'
 import { currentChat } from './direct/direct-model.ts'
 import { directChatsQuery } from './direct/direct-queries.ts'
+import { GoalPanel } from './goal/GoalPanel.tsx'
+import { goalCommands } from './direct/use-direct-topic-commands.ts'
 import { FilesPanel } from './files/FilesPanel.tsx'
 import { useFilesPlace } from './files/files-state.ts'
 import { PanelFile } from './PanelFile.tsx'
@@ -192,6 +194,11 @@ function PanelFrame({
   if (shownMode === 'results')
     body = (
       <PanelResults
+        goal={
+          directAgent && visible && chat.roomId && goalCommands(directAgent).length > 0 ? (
+            <GoalPanel roomId={chat.roomId} jobId={chat.jobId} />
+          ) : null
+        }
         jobId={chat.jobId}
         chat={results}
         agentIds={chat.agentIds}

@@ -3,7 +3,8 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { GoalLines, LineMark } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
 import { Chevron } from './goal-parts.tsx'
-import { countWords, firstLine, nowWords, roundWords } from './goal-words.ts'
+import { useGoalWork, useRunWork } from './goal-work-queries.ts'
+import { countWords, firstLine, lineNow, roundWords } from './goal-words.ts'
 
 /**
  * The goal at work, above the message box. It keeps its size: who does what and the lines of "Done when" open over the
@@ -29,6 +30,8 @@ export function GoalStrip({
   const [error, setError] = useState<string | null>(null)
   const root = useRef<HTMLElement>(null)
   const { parts, lines } = goal
+  const work = useGoalWork(goal.id)
+  const run = useRunWork(work?.now?.kind === 'agent' ? work.now.runId : null)
   useEffect(() => {
     if (open === null) return
     const outside = (event: PointerEvent) => {
@@ -102,7 +105,7 @@ export function GoalStrip({
       </div>
       <p className="goal-strip-line goal-wide">{firstLine(goal.orders.text)}</p>
       <p className="goal-strip-line goal-ink2" role={error ? 'alert' : undefined}>
-        {error ?? nowWords(parts)}
+        {error ?? lineNow(parts, work, run)}
       </p>
       {(lines.length > 0 || goal.changed) && (
         <div className="goal-strip-foot">

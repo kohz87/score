@@ -1,4 +1,4 @@
-import type { GoalAgent, GoalEnd, GoalLineView, GoalPart, GoalPauseReason, GoalView } from '@score/contract' // prettier-ignore
+import type { GoalAgent, GoalEnd, GoalLineView, GoalPart, GoalPauseReason, GoalView, GoalWork, LongWork } from '@score/contract' // prettier-ignore
 
 // What the strip, the tree and the cards say, from what the server tells of a goal.
 
@@ -33,6 +33,30 @@ export function countWords(parts: readonly GoalPart[]): string {
 
 const list = (names: string[]) =>
   names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+
+/** "1 file changed" */
+export const filesWords = (count: number) =>
+  count === 0 ? 'No file changed' : `${count} ${count === 1 ? 'file' : 'files'} changed`
+
+/** What Score itself does, or the agent and what its program tells of the turn. */
+export function lineNow(
+  parts: readonly GoalPart[],
+  work: GoalWork | null,
+  run: LongWork | null,
+): string {
+  if (work?.now?.kind === 'checks') return 'Score runs the checks'
+  const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
+  const unread = work?.unread ?? 0
+  const step = run?.steps.find(({ state }) => state === 'doing')?.text
+  return [
+    nowWords(parts),
+    step ?? '',
+    commands ? `${commands} ${commands === 1 ? 'command runs' : 'commands run'} beside it` : '',
+    unread ? `${unread} ${unread === 1 ? 'message' : 'messages'} for the next step` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ')
+}
 
 /** One line about what happens now. */
 export function nowWords(parts: readonly GoalPart[]): string {

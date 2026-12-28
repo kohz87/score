@@ -50,6 +50,8 @@ export const GoalOrdersSchema = z.strictObject({
   goOnAfterReset: z.boolean(),
   doneWhen: z.array(GoalLineSchema).max(GOAL_LINES_MAX),
   askFirst: z.strictObject({ look: z.boolean(), packages: z.boolean() }),
+  /** Files that Git doesn't know and that go along into the goal's copy. Absent: none. */
+  bring: z.array(z.string().min(1).max(1024)).max(50).optional(),
 })
 export type GoalOrders = z.infer<typeof GoalOrdersSchema>
 

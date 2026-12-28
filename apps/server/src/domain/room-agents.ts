@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { capabilitiesOf } from '../engines/engine-of.ts'
+import { goalRefusal } from './goals/work/gate.ts'
 
 /**
  * Whether the agent's engine lets it be in a room with others, and so act there (its turns get an exchange capability). The
@@ -26,8 +27,10 @@ export const NO_HANDOFFS = (agentId: string): string => `${agentId} can’t be h
  */
 export function turnRefusal(
   sqlite: DatabaseSync,
-  turn: { agent_id: string; room_id: string; hop: number },
+  turn: { agent_id: string; room_id: string; hop: number; turn_id?: string },
 ): string | null {
+  const ofGoal = turn.turn_id === undefined ? null : goalRefusal(sqlite, turn.turn_id)
+  if (ofGoal !== null) return ofGoal
   if (joinsRooms(sqlite, turn.agent_id)) return null
   const own = sqlite
     .prepare("SELECT 1 FROM rooms WHERE id = ? AND kind = 'direct' AND lead_agent_id = ?")

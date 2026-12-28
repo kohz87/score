@@ -67,7 +67,10 @@ const LINE_MAX = 400
 const CHANGED = 'Changed since. Look in Code.'
 const NO_COPY = 'Score couldn’t keep a copy, so nothing was undone. The disk may be full.'
 
-const Run = z.object({ run_id: z.string(), agent_id: z.string(), state: z.string() })
+const Run = z.object({
+  ...{ run_id: z.string(), agent_id: z.string(), state: z.string() },
+  work_copy: z.string().nullable(),
+})
 const short = (line: string) => (line.length > LINE_MAX ? `${line.slice(0, LINE_MAX)}…` : line)
 /** The answer to a request that changes something is stored for a day, and no kept text may lie in a table (U4-12e). */
 const withoutLines = (answer: CodeRunChanges): CodeRunChanges => ({
@@ -139,13 +142,14 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
   async function read(messageId: string) {
     const run = db.read((sqlite) => {
       const row = sqlite
-        .prepare('SELECT run_id, agent_id, state FROM message_runs WHERE message_id = ?')
+        .prepare('SELECT run_id, agent_id, state, work_copy FROM message_runs WHERE message_id = ?')
         .get(messageId)
       return Run.safeParse(row).data
     })
     if (!run) return null
     await looking
     const { run_id: runId, agent_id: agentId } = run
+    const inCopy = run.work_copy !== null
     const frames = db.read((sqlite) => editorFramesOf(sqlite, runId, STEPS_MAX))
     const kept = new Map(texts.of(runId).map((row) => [row.path, row]))
     // Steps are told for 7 days, and so are files whose step was never stored because Score was killed.
@@ -223,7 +227,12 @@ export function createRunChanges(deps: RunChangesDeps): RunChanges {
     })
     if (run.state !== 'completed' && run.state !== 'failed')
       return unknown('the agent hasn’t finished.')
-    if (!folder) return unknown('Score can’t open the folder.')
+    if (!folder)
+      return unknown(
+        inCopy
+          ? 'the work is in a copy of the project. Write in the chat what should go back.'
+          : 'Score can’t open the folder.',
+      )
     if (!frames || files.length > FILES_MAX) return unknown('there are too many changes.')
 
     for (const { path } of files) {

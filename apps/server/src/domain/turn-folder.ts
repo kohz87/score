@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import { codingFolderOf } from '../engines/engine-of.ts'
+import { goalFolder } from './goals/work/store.ts'
 import { projectFolder, roomWorkspacePathFor } from './workspaces.ts'
 
 // In which folder an agent's turn works (RT.U4-13). A message written in Code says so itself, for the person had that folder
@@ -59,6 +60,9 @@ export function turnFolder(
   const said = saidFolder(sqlite, messageId)
   if (said === null) {
     const path = roomWorkspacePathFor(sqlite, roomId, agentId)
+    // The goal's one copy, for every agent that works on it (decision 241).
+    const ofGoal = inCopy ? goalFolder(sqlite, messageId) : null
+    if (ofGoal !== null) return { path: ofGoal }
     return { path: (inCopy ? copyFolder(sqlite, place, path) : null) ?? path }
   }
   if (!said.startsWith(PROJECT)) return { path: null }

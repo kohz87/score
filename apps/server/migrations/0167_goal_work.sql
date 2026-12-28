@@ -1,0 +1,91 @@
+-- Decision 241: what works on a goal. The card, the rounds and who has which part are in 0165.
+
+-- One room for all goals of a chat, so that each agent goes on in its session with the next one.
+CREATE TABLE goal_rooms (
+  chat_job_id TEXT PRIMARY KEY CHECK (length(chat_job_id) > 0),
+  room_id TEXT NOT NULL UNIQUE,
+  job_id TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL
+) STRICT;
+
+CREATE TABLE goal_work (
+  goal_id TEXT PRIMARY KEY REFERENCES goals(id) ON DELETE CASCADE,
+  -- Of the goal's room.
+  job_id TEXT NOT NULL,
+  -- The message there that all its turns go back to: the person's goal.
+  message_id TEXT NOT NULL,
+  -- 1: the place it works in is ready.
+  made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0, 1)),
+  -- NULL: no copy, so each agent works in its own folder (fake mode).
+  root TEXT,
+  branch TEXT,
+  base TEXT,
+  note TEXT,
+  -- The changed files as of the last look.
+  files TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(files)),
+  files_left INTEGER NOT NULL DEFAULT 0 CHECK (files_left >= 0),
+  -- Failures of a command count for the brake from this tick on: "Go on" lets it try again.
+  brake_after INTEGER NOT NULL DEFAULT 0,
+  -- 1: it is over and all is put away: the last commit is made and the end is told.
+  closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
+  CHECK (made = 1 OR root IS NULL),
+  CHECK ((root IS NULL) = (branch IS NULL))
+) STRICT;
+
+-- One turn after another. The one that is open is the only turn that may run in the goal's room.
+CREATE TABLE goal_steps (
+  n INTEGER PRIMARY KEY,
+  goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  -- NULL: a draft of the card, before the goal is started.
+  part_id TEXT REFERENCES goal_parts(id) ON DELETE CASCADE,
+  agent_id TEXT NOT NULL,
+  input TEXT NOT NULL,
+  -- next: to be given. going: its turn waits or works. ended: over, and not read yet. read: what it said is done.
+  state TEXT NOT NULL CHECK (state IN ('next', 'going', 'ended', 'read')),
+  turn_id TEXT UNIQUE,
+  -- The files before it.
+  tree TEXT,
+  status TEXT,
+  reply TEXT,
+  actions TEXT CHECK (actions IS NULL OR json_valid(actions)),
+  -- 1: Score ended its turn for a Stop, a restart or the end of the time: nobody is asked about it, and "Go on" goes on with it.
+  halted INTEGER NOT NULL DEFAULT 0 CHECK (halted IN (0, 1)),
+  -- The parts it gave to others.
+  given TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(given)),
+  created_at TEXT NOT NULL,
+  ended_at TEXT,
+  CHECK ((state = 'next') = (turn_id IS NULL) OR state = 'read'),
+  CHECK (state != 'ended' OR status IS NOT NULL)
+) STRICT;
+CREATE UNIQUE INDEX goal_steps_open ON goal_steps(goal_id) WHERE state != 'read';
+CREATE INDEX goal_steps_part ON goal_steps(part_id, n);
+
+-- What the person writes in the chat while the goal is at work: told with the next step.
+CREATE TABLE goal_words (
+  message_id TEXT PRIMARY KEY,
+  goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,
+  text TEXT NOT NULL,
+  told_at TEXT
+) STRICT;
+CREATE INDEX goal_words_open ON goal_words(goal_id) WHERE told_at IS NULL;
+
+-- How a round ended, for its line in the chat.
+CREATE TABLE goal_round_ends (
+  goal_id TEXT NOT NULL,
+  round INTEGER NOT NULL,
+  -- NULL: there was nothing to commit in it, or no copy.
+  commit_id TEXT,
+  words TEXT NOT NULL,
+  files INTEGER NOT NULL CHECK (files >= 0),
+  -- The starting agent said that nothing is left to do.
+  nothing_left INTEGER NOT NULL CHECK (nothing_left IN (0, 1)),
+  PRIMARY KEY (goal_id, round),
+  FOREIGN KEY (goal_id, round) REFERENCES goal_rounds(goal_id, round) ON DELETE CASCADE
+) STRICT;
+
+-- Commands of an agent's folder that Score may run for "Done when". Nothing fills it yet: the list on the agent's page is a later part.
+CREATE TABLE goal_commands (
+  agent_id TEXT NOT NULL,
+  command TEXT NOT NULL CHECK (length(command) > 0),
+  PRIMARY KEY (agent_id, command)
+) STRICT;

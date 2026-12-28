@@ -19,11 +19,18 @@ const RowSchema = z.object({
   quiet: z.number(),
   what: z.enum([
     ...(['approval', 'question', 'pause', 'code', 'gate', 'stopped', 'stuck'] as const),
-    ...(['start', 'blocked', 'review', 'done'] as const),
+    ...(['start', 'blocked', 'review', 'done', 'goal', 'goal_over'] as const),
   ]),
   title: z.string().nullable(),
 })
 export type WaitingRow = z.infer<typeof RowSchema>
+
+/** It is done and waits for nobody. */
+export const isOver = (what: WaitingRow['what']): boolean => what === 'done' || what === 'goal_over'
+
+/** Of a goal `g`: it ended by itself. */
+const GOAL_ENDED =
+  "g.state = 'ended' AND g.outcome != 'discarded' AND g.end_note IS NOT 'You ended it.'"
 
 /** What a run is called. */
 const RUN =
@@ -75,6 +82,16 @@ export const waitingSql = (mine: { turn: string; pause: string }): string => `
   SELECT o.id, 'stuck:' || o.id || ':' || h.at, NULL, 'stuck', ${RUN}, o.room_id, NULL, 0, 0
   FROM orchestrations o JOIN orc_history h ON h.id = ${STUCK_WORD} WHERE ${CAN_BE_STUCK} AND h.kind = 'stuck' AND o.updated_at >= ?1
   UNION ALL
+  -- Decision 241. One that the person stopped or ended themselves is no news to them.
+  SELECT g.id, 'goal:' || g.id || ':' || g.paused_at, r.lead_agent_id, 'goal', NULL, g.room_id, g.job_id, 0, 0
+  FROM goals g JOIN rooms r ON r.id = g.room_id
+  WHERE g.state = 'paused' AND g.pause_reason != 'you' AND g.paused_at >= ?1
+  UNION ALL
+  SELECT g.id, 'goal_over:' || g.id, r.lead_agent_id, 'goal_over',
+    iif(g.outcome = 'met', 'all of it is done', 'not all of it is done'), g.room_id, g.job_id, 0, 0
+  FROM goals g JOIN rooms r ON r.id = g.room_id
+  WHERE ${GOAL_ENDED} AND g.ended_at >= ?1
+  UNION ALL
   SELECT id, 'done:' || id || ':' || coalesce(completed_at, revision), assignee, 'done', title, room_id, NULL, 0, 0
   FROM score_tasks WHERE updated_at >= ?1 AND status = 'done'
   UNION ALL
@@ -100,6 +117,8 @@ const SAID: Record<WaitingRow['what'], (who: string) => string> = {
   review: (who) => `${who} has a result for you to look at`,
   blocked: (who) => `A task of ${who} waits for you`,
   done: (who) => `${who} is done with a task`,
+  goal: (who) => `${who}’s goal is paused and waits for you`,
+  goal_over: (who) => `${who}’s goal has ended`,
 }
 
 /** Finished before 0159, when each result waited to be looked at: it waits, and an update must not ring for all of them. */
@@ -117,9 +136,13 @@ export const lineOf = (
   /** Something these rows don't have, in words of its own. */
   said = saidOf(row.what, nameOf(sqlite, row.agent_id)),
 ): string => {
-  const chat = row.room_id === null ? '' : ` in ${chatName(sqlite, row.room_id)}`
+  // The chat of a goal is its agent's own.
+  const chat =
+    row.room_id === null || row.what === 'goal' || row.what === 'goal_over'
+      ? ''
+      : ` in ${chatName(sqlite, row.room_id)}`
   // Only of one that is done, which the person asked to hear of.
-  const title = row.what === 'done' && row.title !== null ? `: ${row.title}` : ''
+  const title = isOver(row.what) && row.title !== null ? `: ${row.title}` : ''
   return redact(`${said}${chat}${title}.`).slice(0, 1000)
 }
 

@@ -45,7 +45,7 @@ test('who does what opens over the chat, and a press on a name opens that agentâ
     'The tablesworks',
     'reviewerGoes through the appwaits for builder',
   ])
-  expect(within(over).getByRole('link').getAttribute('href')).toBe('/b?with=builder&chat=chat-new')
+  expect(within(over).getByRole('link').getAttribute('href')).toBe('/b?room=goal-room')
   fireEvent.click(within(root).getByRole('button', { name: /2 of 3 met/ }))
   expect(screen.queryByRole('region', { name: 'Who does what' })).toBeNull()
   const lines = screen.getByRole('region', { name: 'Done when' })
@@ -110,7 +110,7 @@ test('Stop pauses; it can go on, be changed and be ended', async () => {
   fireEvent.click(paused.getByRole('button', { name: 'Go on' }))
   fireEvent.click(within(await strip()).getByRole('button', { name: 'Change' }))
   fireEvent.click(button('End the goal'))
-  expect(await screen.findByRole('region', { name: 'Goal not met' })).toBeTruthy()
+  expect(await screen.findByText('Ended')).toBeTruthy()
   expect(sent.map(({ path }) => path)).toEqual(['/stop', '/go-on', '/end'])
 })
 
