@@ -9,6 +9,7 @@ import type { HermesPort } from '../hermes/index.ts'
 import type { Ingest } from '../hub/ingest.ts'
 import { HttpError } from '../errors.ts'
 import { joinsRooms, turnRefusal } from './room-agents.ts'
+import { copyKey, heldCopies } from './copy-holds.ts'
 import { compactingKey, compactingSessions, rewindingRooms } from './room-rewinding.ts'
 import { continuationFor } from './outside-sessions.ts'
 import { failMessageRun, MessageRunSchema, type MessageRun } from './message-runs.ts'
@@ -112,6 +113,7 @@ export class RoutingDispatcher {
             Date.now() - (tried.get(row.turn_id) ?? -Infinity) >= RETRY_MS &&
             !rewindingRooms.has(row.room_id) &&
             !compactingSessions.has(compactingKey(row.room_id, row.agent_id)) &&
+            !heldCopies.has(copyKey(row.job_id ?? '', row.agent_id)) &&
             // Its engine is full: the turn stays queued, untried, and the next pass asks again. Those behind it go on.
             // A turn that will be refused needs no place: it is refused now.
             this.canGoOn(row),

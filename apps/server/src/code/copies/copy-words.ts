@@ -1,0 +1,58 @@
+import type { About, WorkLeft } from './copy-git.ts'
+
+// What the person is told of a copy (decision 239).
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+/** Null: everything in the project is committed. */
+export const uncommittedNote = (n: number): string | null =>
+  n === 0
+    ? null
+    : `${count(n, 'file in the project isn’t', 'files in the project aren’t')} committed, so the copy doesn’t have ${n === 1 ? 'that change' : 'those changes'}. In the project they stay as they are.`
+
+const HISTORY = 'The copy has the whole history of the main branch.'
+
+/** `about` null: Git couldn't tell in time, and then only what is always true is said. */
+export function notesOf(uncommitted: number, main: string, about: About | null): string[] {
+  const open = uncommittedNote(uncommitted)
+  const notes = open === null ? [] : [open]
+  if (about === null)
+    return [
+      ...notes,
+      `${HISTORY} A file that was committed once is in it, even when Git ignores it now. Score couldn’t check whether there are any, whether there are newer commits at the remote, or whether large files are kept with Git LFS.`,
+    ]
+  const { behind, lfs, once, names, unsure } = about
+  if (behind > 0)
+    notes.push(
+      `The project’s ${main} branch is ${count(behind, 'commit', 'commits')} behind the remote, as of the last fetch. The copy begins without ${behind === 1 ? 'it' : 'them'}. Pull in the project first if you want ${behind === 1 ? 'it' : 'them'}.`,
+    )
+  if (lfs)
+    notes.push(
+      'This project keeps large files with Git LFS. In the copy they are short texts that only name the real files.',
+    )
+  if (once > 0) {
+    const first =
+      names.length === 0 ? '' : `: ${names.join(', ')}${once > names.length ? ' and more' : ''}`
+    notes.push(
+      `${HISTORY} ${once === 1 ? 'One file' : `${once} files`} that Git ignores now ${once === 1 ? 'was committed once and is' : 'were committed once and are'} in it${first}. If a secret was in ${once === 1 ? 'it' : 'them'}, the agent can read it there.`,
+    )
+  }
+  if (unsure > 0)
+    notes.push(
+      `${HISTORY} Score couldn’t tell whether Git ignores ${count(unsure, 'file', 'files')} in it now. If a secret was ever committed, the agent can read it there.`,
+    )
+  return notes
+}
+
+/** Null: nothing would be lost. */
+export function lostWords({ files, unmerged, worktrees }: WorkLeft): string | null {
+  const what = [
+    [files, 'file that isn’t committed', 'files that aren’t committed'],
+    [unmerged, 'branch or stash that isn’t merged', 'branches or stashes that aren’t merged'],
+    [worktrees, 'worktree that Score can’t look into', 'worktrees that Score can’t look into'],
+  ] as const
+  const said = what.flatMap(([n, one, many]) => (n > 0 ? [count(n, one, many)] : []))
+  if (said.length === 0) return null
+  const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]!
+  return `This copy still has ${list}. It would be lost for good.`
+}

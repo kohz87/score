@@ -164,6 +164,41 @@ export const gitCommands = (author: CodeAuthor = NOBODY) => ({
   base: read('merge-base', '{ref}', '{id}'),
   changedNames: between('--raw', '-z', '--no-abbrev'),
   changedTexts: between('--patch'),
+
+  // For a project's copy (decision 239). Without a template no hook and no setting of this computer comes along.
+  init: write(
+    ...['init', '--quiet', '--template=', '--object-format', '{format}'],
+    ...['--initial-branch', '{branch}'],
+  ),
+  start: write(
+    ...signed(author),
+    ...['switch', '--no-track', '--no-progress', '--no-overwrite-ignore'],
+    ...['--create', '{branch}', '{id}'],
+  ),
+  /** Names that only the second has. */
+  added: read(
+    ...['diff-tree', '-r', '-z', '--no-renames', '--name-only', '--diff-filter=A', '{old}', '{id}'],
+    '--',
+  ),
+  /** Only after a switch that was stopped in the middle, in a copy where nothing was open before it. */
+  reset: write(...signed(author), 'reset', '--hard', '--quiet', 'HEAD', '--'),
+  ever: read(
+    ...['log', '--format=', '--name-only', '-z', '--no-renames', '--diff-filter=A'],
+    ...['--no-show-signature', '--no-color', '{id}', '--'],
+  ),
+  /**
+   * Also of names that Git knows: by the rules alone. The one command that refuses `--literal-pathspecs`; the program puts `./` before
+   * each name, and so none is read as a pattern.
+   */
+  ignored: read('check-ignore', '--no-index', '-z', '--stdin').filter(
+    (arg) => arg !== '--literal-pathspecs',
+  ),
+  files: read('ls-tree', '-r', '-z', '{id}', '--'),
+  /** Of a tag with a text of its own: the commit it names. */
+  named: read(
+    'for-each-ref',
+    '--format=%(if)%(*objectname)%(then)%(*objectname)%(else)%(objectname)%(end)',
+  ),
 })
 export type GitCommands = ReturnType<typeof gitCommands>
 

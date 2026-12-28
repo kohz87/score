@@ -1,4 +1,5 @@
 import { IMAGE_NODE } from '../../runtimes/score/tools/file-script.ts'
+import { COPY_SCRIPT } from './box-copy.ts'
 import { REVIEW_SCRIPT } from './box-review.ts'
 import { STATE_SCRIPT } from './box-state.ts'
 import { TRANSFER_SCRIPT } from './box-transfer.ts'
@@ -391,8 +392,9 @@ function undo() {
 ${STATE_SCRIPT}
 ${TRANSFER_SCRIPT}
 ${REVIEW_SCRIPT}
+${COPY_SCRIPT}
 /** Answered without the state. */
-const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS }
+const READS = { state: () => ({ state: state() }), diff: () => ({ diff: diff() }), copy, executable, ...TRANSFERS, programs: () => ({ programs: programSettings() }), ...REVIEWS, ...COPIES }
 const ACTS = { stage, unstage, commit, switch: change, discard, undo }
 function answer() {
   try {

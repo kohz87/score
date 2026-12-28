@@ -1,6 +1,7 @@
 import { CODING_RUNTIMES_SQL } from '../../engines/engine-of.ts'
 import { randomUUID } from 'node:crypto'
 import { assertAgentAdmits } from '../../domain/agent-lifecycle.ts'
+import { copyHold } from '../../domain/copy-holds.ts'
 import { attachRunMessage, isCancelledTurn } from '../../domain/message-runs.ts'
 import { turnWitnessed } from '../../domain/orchestration/coding-checkpoint.ts'
 import type { OrchestrationOwner } from '../../domain/orchestration/owner.ts'
@@ -137,6 +138,16 @@ export class CodingRuntimeAdmission extends CodingRuntimeExecution {
         'Coding agents can take orchestration steps only where Score runs them as supervised system services.',
         { notice: 'This host cannot supervise coding runs right now.', cause: 'needs_units' },
       )
+
+    // In one step with the intent. From here on the turn itself keeps its chat's copy as it is (decision 239).
+    const hold = req.owner ? null : copyHold(db.sqlite, req.turnId)
+    if (hold && 'wait' in hold)
+      throw new HttpError(409, 'copy_busy', 'Something is being done to this chat’s copy.')
+    if (hold)
+      throw new HttpError(422, 'workspace_unavailable', hold.refused, {
+        notice: hold.refused,
+        cause: 'workspace_unavailable',
+      })
 
     // 1. Durable intent (idempotent per turn).
     const payload = IntentPayload.parse({

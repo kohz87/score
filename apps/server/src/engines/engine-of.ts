@@ -202,3 +202,9 @@ export function removedAgentName(sqlite: DatabaseSync, agentId: string): string 
     .get(agentId) as { name: string }
   return name
 }
+
+/** The folder a coding agent works in by itself, as its settings write it; null: it is none. */
+export function codingFolderOf(sqlite: DatabaseSync, agentId: string): string | null {
+  const row = sqlite.prepare('SELECT workspace FROM coding_agents WHERE id = ?').get(agentId)
+  return row === undefined ? null : String(row['workspace'])
+}
