@@ -28,14 +28,22 @@ export function registerGoalWorkRoutes(
     db,
     ingest,
     place,
-  }: { db: ScoreDb; ingest: Pick<Ingest, 'submit'>; place: GoalPlace | undefined },
+    appRuns,
+  }: {
+    db: ScoreDb
+    ingest: Pick<Ingest, 'submit'>
+    place: GoalPlace | undefined
+    appRuns(this: void, goalId: string): boolean
+  },
 ): void {
-  const guard = { preHandler: [humanGuard(app.pairing)] }
-  app.get('/api/goals/:id/work', (request) => {
-    const { id } = ParamsSchema.parse(request.params)
-    const { asOfSeq, data } = snapshot(db, (sqlite) => goalWork(sqlite, id, createApiPriceOf(db)))
+  const workNow = (id: string) => {
+    const { asOfSeq, data } = snapshot(db, (sqlite) =>
+      goalWork(sqlite, id, createApiPriceOf(db), appRuns),
+    )
     return GoalWorkResponseSchema.parse({ asOfSeq, work: data })
-  })
+  }
+  const guard = { preHandler: [humanGuard(app.pairing)] }
+  app.get('/api/goals/:id/work', (request) => workNow(ParamsSchema.parse(request.params).id))
   // It asks Git in the project's folder, so not everybody who reads may start it.
   app.get('/api/goals/:id/place', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
@@ -69,10 +77,6 @@ export function registerGoalWorkRoutes(
       merged: work.merged_into,
     }
   }
-  const answer = (id: string) => {
-    const { asOfSeq, data } = snapshot(db, (sqlite) => goalWork(sqlite, id, createApiPriceOf(db)))
-    return GoalWorkResponseSchema.parse({ asOfSeq, work: data })
-  }
   app.get('/api/goals/:id/merge', guard, async (request) => {
     const { id } = ParamsSchema.parse(request.params)
     const { home, at } = workOver(id)
@@ -84,7 +88,7 @@ export function registerGoalWorkRoutes(
     return withKeyedLock(`goal-home:${id}`, async () => {
       const { home, at, merged } = workOver(id)
       // The same press again, when its answer got lost. The person may have undone the merge since.
-      if (merged === seen.into && (await home.has(at, seen.into, seen.tip))) return answer(id)
+      if (merged === seen.into && (await home.has(at, seen.into, seen.tip))) return workNow(id)
       await home.merge(at, seen)
       await ingest.submit({
         ...{ source: 'goals', identity: randomUUID() },
@@ -93,7 +97,7 @@ export function registerGoalWorkRoutes(
           return [goalEvent(goalRow(sqlite, id))]
         },
       })
-      return answer(id)
+      return workNow(id)
     })
   })
   app.post('/api/goals/:id/push', guard, async (request, reply) => {

@@ -9,6 +9,7 @@ import { countRestart, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
 import { goalAgents } from '../orders.ts'
 import { findGoal, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
+import { appStuck, appWorks } from './app-failures.ts'
 import { ownParts } from './own-parts.ts'
 import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
 import { readStep, withoutAgent } from './read-step.ts'
@@ -103,6 +104,14 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     if (goal.state === 'paused') {
       await halt(goalId)
       return false
+    }
+    const stuck = db.read((sqlite) => appStuck(sqlite, goalId))
+    if (stuck !== null) {
+      await write(goalId, ['waiting', 'running'], (sqlite, now) => {
+        appWorks(sqlite, goalId)
+        return pauseGoal(sqlite, goalId, { reason: 'brake', note: stuck }, now)
+      })
+      return true
     }
     if (!work) {
       await write(goalId, ['waiting'], (sqlite, now, fresh) => {

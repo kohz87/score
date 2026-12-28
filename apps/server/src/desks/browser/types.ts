@@ -31,6 +31,14 @@ export interface Element {
 
 export type ClickOrTypeOrKey = Extract<BrowserAction, { do: 'click' | 'type' | 'key' }>
 
+/** How wide and high the page is shown, in pixels. */
+export interface PageSize {
+  width: number
+  height: number
+}
+/** A picture larger than this is taken again at half its size. */
+export const PICTURE_BYTES = 1_000_000
+
 /** What the permission was given for. `target` is `targetOf` the element; it isn't looked at for a key. */
 export interface Expected {
   site: string
@@ -53,11 +61,20 @@ export interface Browser {
   /** Drops the last reading and everything that wasn't told yet: somebody else used the page. */
   forget(): void
   /** Refuses while a password stands on the page, in a field of its site or of a part in its process. */
-  look(signal: AbortSignal): Promise<{ state: PageState; png: Buffer }>
+  look(signal: AbortSignal): Promise<{ state: PageState; png: Buffer; half?: true }>
   act(action: ClickOrTypeOrKey, expected: Expected, signal: AbortSignal): Promise<PageState>
   back(signal: AbortSignal): Promise<PageState>
   /** In pixels, down when positive. */
   scroll(by: number, signal: AbortSignal): Promise<PageState>
+  /** Only with `BrowserDeps.app`. It stays for every page until the desk goes off. */
+  size(size: PageSize, signal: AbortSignal): Promise<PageState>
+  /** For `ms`, or until `text` stands on the page; looking for it is a new reading. `found` is null without a text. */
+  wait(
+    asked: { ms: number; text: string | null },
+    signal: AbortSignal,
+  ): Promise<{ state: PageState; found: boolean | null }>
+  /** What went wrong on the pages since the last time it was asked, oldest first. Only with `BrowserDeps.app`. */
+  errors(): string[]
 }
 
 export const BROWSER_WAITS = {
@@ -79,4 +96,9 @@ export interface BrowserDeps {
   /** The control line has ended: the desk isn't usable any more. */
   onClosed(): void
   waits?: BrowserWaits
+  /**
+   * The page is an app that is being worked on, and nothing else is reached: its errors are kept, its size outlives this
+   * line, and its made-up passwords may be typed and be seen in a picture.
+   */
+  app?: { size: PageSize | null }
 }

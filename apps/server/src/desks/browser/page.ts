@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises'
 import { hostKeyOf } from '../../runtimes/score/tools/host-key.ts'
 import { Hands } from './act.ts'
 import { siteName } from './page-text.ts'
@@ -17,7 +18,7 @@ import {
 import type { AxNode, PageFrame } from './read-page.ts'
 import { Tab } from './tab.ts'
 import type { Found } from './tab.ts'
-import { BrowserError } from './types.ts'
+import { BrowserError, PICTURE_BYTES } from './types.ts'
 import type { Browser, BrowserDeps, PageReading, PageState } from './types.ts'
 import { WireError } from './wire.ts'
 import type { Wire } from './wire.ts'
@@ -25,6 +26,8 @@ import type { Wire } from './wire.ts'
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 const TOLD_FRAMES = 5
 const SCROLL_MAX = 10_000
+/** Between two looks for a text. */
+const LOOK_AGAIN_MS = 250
 const PICTURE_FIELDS = 100
 const HAS_PASSWORD = 'There is a password on this page, so no picture of it is taken.'
 const TOO_FULL = 'This page has too many filled fields to be sure that none is a password.'
@@ -142,6 +145,7 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
 
   /** A page can show the text of a password, so no picture is taken of one that holds something. */
   async function noPassword(signal: AbortSignal): Promise<void> {
+    if (tab.app) return
     const { frameTree } = await tab.ask('Page.getFrameTree', {}, signal)
     const filled: number[] = []
     for (const { id } of framesOf(frameTree)) {
@@ -184,6 +188,17 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
     return [...names]
   }
 
+  async function picture(scale: number, signal: AbortSignal): Promise<Buffer> {
+    const { cssLayoutViewport: view } = await tab.ask('Page.getLayoutMetrics', {}, signal)
+    const { pageX: x, pageY: y, clientWidth: width, clientHeight: height } = view
+    const clip = scale === 1 ? {} : { clip: { x, y, width, height, scale } }
+    const { data } = await tab.ask('Page.captureScreenshot', { format: 'png', ...clip }, signal)
+    const png = Buffer.from(data, 'base64')
+    if (!png.subarray(0, PNG.length).equals(PNG))
+      throw new BrowserError('The browser gave no picture.')
+    return png
+  }
+
   /** Twice, because a page may just be arriving. */
   async function steady<T>(work: () => Promise<T | null>): Promise<T> {
     const result = (await work()) ?? (await work())
@@ -215,14 +230,13 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
           const { pages } = tab
           if (tab.site === null) throw new BrowserError('There is no page to look at.')
           await noPassword(signal)
-          const { data } = await tab.ask('Page.captureScreenshot', { format: 'png' }, signal)
-          const png = Buffer.from(data, 'base64')
-          if (!png.subarray(0, PNG.length).equals(PNG))
-            throw new BrowserError('The browser gave no picture.')
+          let png = await picture(1, signal)
+          const half = deps.app !== undefined && png.length > PICTURE_BYTES
+          if (half) png = await picture(0.5, signal)
           // One that was filled in just before the picture is in it.
           await noPassword(signal)
           const state = await tab.report(signal)
-          return pages === tab.pages ? { state, png } : null
+          return pages === tab.pages ? { state, png, ...(half && { half }) } : null
         }),
       ),
 
@@ -252,6 +266,33 @@ export function createBrowser(wire: Wire, deps: BrowserDeps): Browser {
         const wheel = { type: 'mouseWheel', ...at, deltaX: 0, deltaY } as const
         return finish(signal, tab.ask('Input.dispatchMouseEvent', wheel, signal))
       }),
+
+    size: (size, signal) =>
+      run(signal, async () => {
+        if (!deps.app) throw new BrowserError('This screen has one size.')
+        deps.app.size = size
+        await tab.sized()
+        return finish(signal)
+      }),
+
+    wait: ({ ms, text }, signal) =>
+      run(signal, async () => {
+        const until = performance.now() + ms
+        for (;;) {
+          const seen = text === null ? null : await read(signal)
+          const found =
+            seen !== null &&
+            (seen.text.includes(text!) || seen.elements.some(({ name }) => name.includes(text!)))
+          const left = until - performance.now()
+          if (found || left <= 0) {
+            const state = seen?.state ?? (await tab.report(signal))
+            return { state, found: text === null ? null : found }
+          }
+          await sleep(text === null ? left : Math.min(left, LOOK_AGAIN_MS), undefined, { signal })
+        }
+      }),
+
+    errors: () => tab.errors?.take() ?? [],
   }
 }
 

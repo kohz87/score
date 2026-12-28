@@ -142,7 +142,11 @@ test('R6-5d: no method that runs a script in a page is known, and nobody writes 
   const names = [...Object.keys(METHODS), ...Object.keys(EVENTS)]
   expect(
     names.filter((name) => /^(Runtime|Debugger|Worker|ServiceWorker|WebMCP)\./.test(name)),
-  ).toEqual(['Runtime.runIfWaitingForDebugger'])
+    // The last three only bring the errors of an app's page (decision 248).
+  ).toEqual([
+    'Runtime.runIfWaitingForDebugger',
+    ...['Runtime.enable', 'Runtime.consoleAPICalled', 'Runtime.exceptionThrown'],
+  ])
   expect(
     names.filter((name) =>
       /(?<!java)script|evaluate|callFunction|setDocumentContent|OuterHTML|setAttribute|fulfill|addBinding/i.test(

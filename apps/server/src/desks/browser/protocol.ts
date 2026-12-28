@@ -66,7 +66,20 @@ export const METHODS = {
       cssLayoutViewport: view.extend({ clientWidth: z.number(), clientHeight: z.number() }),
     }),
   ),
-  'Page.captureScreenshot': method<{ format: 'png' }>()(z.object({ data: z.string() })),
+  /** The clip is counted from the start of the page. */
+  'Page.captureScreenshot': method<{
+    format: 'png'
+    clip?: { x: number; y: number; width: number; height: number; scale: number }
+  }>()(z.object({ data: z.string() })),
+  'Emulation.setDeviceMetricsOverride': method<{
+    width: number
+    height: number
+    deviceScaleFactor: 1
+    mobile: false
+  }>()(nothing),
+  /** These two only tell what goes wrong on a page, and only on the desk of an app that is worked on. */
+  'Runtime.enable': method<object>()(nothing),
+  'Log.enable': method<object>()(nothing),
   'Page.handleJavaScriptDialog': method<{ accept: boolean }>()(nothing),
   /** Tells of every request a page makes. No content is kept for later. */
   'Network.enable': method<{ maxTotalBufferSize: 0; maxResourceBufferSize: 0 }>()(nothing),
@@ -113,6 +126,11 @@ export const METHODS = {
 } as const
 
 const frameOnly = z.object({ frameId: z.string() })
+const words = z.string().catch('')
+/** A value a page logged. An object is only named: nothing of it is asked for. */
+const Logged = z
+  .object({ value: z.unknown().optional(), description: z.string().optional() })
+  .catch({})
 
 export const EVENTS = {
   'Target.attachedToTarget': z.object({
@@ -141,6 +159,14 @@ export const EVENTS = {
   /** Also for each step of a redirect. Its headers and what it sends are dropped here. */
   'Network.requestWillBeSent': z.object({ request: z.object({ url: z.string() }) }),
   'Network.webSocketCreated': z.object({ url: z.string() }),
+  'Runtime.consoleAPICalled': z.object({ type: z.string(), args: z.array(Logged).catch([]) }),
+  'Runtime.exceptionThrown': z.object({
+    exceptionDetails: z.object({ text: words, exception: Logged.optional() }),
+  }),
+  /** Also each answer of a server that says no, and each request that got none. */
+  'Log.entryAdded': z.object({
+    entry: z.object({ source: words, level: words, text: words, url: words }),
+  }),
   'Fetch.requestPaused': z.object({
     requestId: z.string(),
     frameId: z.string(),

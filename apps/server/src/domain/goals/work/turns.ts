@@ -8,7 +8,8 @@ import { reserveMessageRun } from '../../message-runs.ts'
 import { roomMembers } from '../../exchanges/actions.ts'
 import { storeMessage } from '../../rooms.ts'
 import { setPart } from '../door.ts'
-import { chatAgent, goalRow, updateGoal, type GoalRow } from '../store.ts'
+import { chatAgent, goalRow, newestOrders, updateGoal, type GoalRow } from '../store.ts'
+import { withApp } from './findings.ts'
 import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, stepHears, takeWords, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
 import { readFirst, withWords } from './words.ts'
 
@@ -47,7 +48,8 @@ export function giveTurn(
     return []
   // Such as the answer to its question, written while the goal was paused.
   const words = takeWords(sqlite, goalId, now)
-  const heard = withWords(step.input, words, work.word)
+  const looks = newestOrders(sqlite, goalId).orders.screens[step.agent_id] === 'browser'
+  const heard = withApp(sqlite, goal, withWords(step.input, words, work.word), looks)
   const engine = engineOf(sqlite, step.agent_id)
   const above = work.brought.map(({ place }) => place).filter(isAbsolute)
   const first = readFirst(above)

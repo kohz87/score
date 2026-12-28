@@ -9,6 +9,7 @@ import type { Duplex } from 'node:stream'
 import { parseAddress, type OwnAddress } from '../../net/address.ts'
 import { canonicalHost, checkedConnect, type ConnectDeps } from '../../net/checked-connect.ts'
 import { PinnedError } from '../../net/pinned-error.ts'
+import type { AppWays } from '../app-ways.ts'
 import type { DeskId } from '../types.ts'
 import { Link } from './link.ts'
 import { refuse, type Refusal } from './refusals.ts'
@@ -43,6 +44,8 @@ export interface DeskProxyDeps {
    * (SPIKE-desk.md); that is refused before any lookup, and told to nobody. It may wait a moment for the page's word.
    */
   asked: (desk: DeskId, siteKey: string) => boolean | Promise<boolean>
+  /** Desks for one app: they reach that app and nothing else, and none of the rules for the web is asked for them. */
+  apps?: Pick<AppWays, 'isFor' | 'connect'> | undefined
   now?: () => number
   serve?: Serve
 }
@@ -100,8 +103,17 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
     return movedToday(desk.id).bytes >= LIMITS.dayBytes ? 'day' : null
   }
 
+  /** Told to nobody: it is no host that was reached. */
+  async function reachApp(desk: Desk, link: Link, asked: Asked) {
+    const far = await deps.apps!.connect(desk.id, asked).catch(() => null)
+    if (!far) return void (link.signal.aborted || refuse(link.client, 'network', asked.host))
+    link.hold(far)
+    return link.signal.aborted ? undefined : far
+  }
+
   /** The connection to the web, or null when the browser got its answer already. */
   async function reach(desk: Desk, link: Link, asked: Asked, tunnel: boolean) {
+    if (deps.apps?.isFor(desk.id)) return reachApp(desk, link, asked)
     const why = await refusal(desk, asked, tunnel)
     if (link.signal.aborted) return
     if (why) return void refuse(link.client, why, asked.host)
@@ -190,7 +202,9 @@ export function createDeskProxy(deps: DeskProxyDeps): DeskProxy {
     const full = desk.links.size >= LIMITS.connections
     const link: Link = new Link(socket, {
       silenceMs: LIMITS.silenceMs,
-      mayMove: (bytes) => (movedToday(desk.id).bytes += bytes) <= LIMITS.dayBytes,
+      mayMove: (bytes) =>
+        deps.apps?.isFor(desk.id) === true ||
+        (movedToday(desk.id).bytes += bytes) <= LIMITS.dayBytes,
       gone: () => {
         desk.links.delete(socket)
         if (link.host !== null)

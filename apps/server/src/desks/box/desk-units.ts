@@ -12,7 +12,7 @@ import type { LocalUnits } from '../../runtimes/score/sandbox/local-unit.ts'
 
 export interface UnitKind {
   /** In its name. */
-  mark: 'd' | 'c'
+  mark: 'd' | 'c' | 'a'
   says: string
   memoryGb: number
   tasks: number
@@ -21,6 +21,8 @@ const DESK: UnitKind = { mark: 'd', says: 'The screen of a Score agent', memoryG
 export const CONNECTOR: UnitKind = {
   ...{ mark: 'c', says: 'A connector of Score', memoryGb: 1, tasks: 256 },
 }
+/** An app that agents work on (decision 249): its tools for building take more than a connector. */
+export const APP: UnitKind = { mark: 'a', says: 'An app that agents of Score work on', memoryGb: 4, tasks: 1024 } // prettier-ignore
 const limitsOf = ({ memoryGb, tasks }: UnitKind) => [
   ...[`MemoryMax=${memoryGb}G`, 'MemorySwapMax=0', `TasksMax=${tasks}`, 'CPUQuota=200%'],
 ]

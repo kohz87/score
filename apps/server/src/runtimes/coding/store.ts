@@ -31,6 +31,7 @@ const RowSchema = z.object({
   quota_floor_percent: z.int().min(0).max(50),
   may_schedule: z.union([z.literal(0), z.literal(1)]),
   long_work: z.union([z.literal(0), z.literal(1)]),
+  browser: z.union([z.literal(0), z.literal(1)]),
   created_at: z.iso.datetime(),
   removed_at: z.string().nullable(),
 })
@@ -54,6 +55,8 @@ export interface StoredCodingAgent {
   maySchedule: boolean
   /** Long work (LW-2): no end by the clock, messages while it works, commands in the background. Internal: nothing sets it yet. */
   longWork: boolean
+  /** A browser of its own in long work, for the app it works on (decision 248). */
+  browser: boolean
   createdAt: string
   removedAt: string | null
 }
@@ -75,6 +78,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
     quotaFloorPercent: row.quota_floor_percent,
     maySchedule: row.may_schedule === 1,
     longWork: row.long_work === 1,
+    browser: row.browser === 1,
     createdAt: row.created_at,
     removedAt: row.removed_at,
   }
@@ -113,6 +117,7 @@ export function insertCodingAgent(
     | 'removedAt'
     | 'maySchedule'
     | 'longWork'
+    | 'browser'
     | 'quotaFloorPercent'
     | 'instructions'
     | 'effort'
@@ -161,6 +166,7 @@ export function updateCodingAgent(
       | 'workspace'
       | 'quotaFloorPercent'
       | 'maySchedule'
+      | 'browser'
     >
   >,
 ): void {
@@ -175,6 +181,7 @@ export function updateCodingAgent(
     workspace: 'workspace',
     quotaFloorPercent: 'quota_floor_percent',
     maySchedule: 'may_schedule',
+    browser: 'browser',
   }
   for (const [key, value] of Object.entries(patch)) {
     if (value === undefined) continue

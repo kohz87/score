@@ -5,6 +5,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { isIP } from 'node:net'
 import type { Config } from './config.ts'
 import type { ScoreDb } from './db/index.ts'
+import { createAppWays, type AppWay, type AppWays, type OpenAppWays } from './desks/app-ways.ts'
+import { fakeApp } from './desks/browser/fake-app.ts'
 import { createDeskUnits } from './desks/box/desk-units.ts'
 import { DESK_PROGRAMS } from './desks/box/start.ts'
 import { joinDesks, type DeskJoinDeps, type JoinedDesks } from './desks/desk-join.ts'
@@ -21,7 +23,9 @@ import { isInstallationId } from './installation-identity.ts'
 import { canonicalHost } from './net/checked-connect.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
 import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
+import { isCodingAgent, listCodingAgents } from './runtimes/coding/store.ts'
 import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
+import type { DeskPart } from './runtimes/score/browser-desks.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
 import { localPrograms } from './runtimes/confine/open-bound.ts'
 import { inTime } from './runtimes/score/sandbox/docker-client.ts'
@@ -43,6 +47,8 @@ export interface ServerDesks {
   make: MakeDeskPart
   /** For the port alone. */
   screens: DeskScreens
+  /** For the coding agents' screens alone (decision 248): what such a desk reaches is its one app. */
+  apps: AppDesks
   /** For the page: which are on, and what each reached since Score started. */
   running(this: void): DeskId[]
   reached(this: void, id: DeskId): SeenHost[]
@@ -55,6 +61,13 @@ export interface ServerDesks {
   /** An agent was removed: its screen goes off, and what its browser kept is deleted. */
   removed(this: void, agentId: string): void
   close(): Promise<void>
+}
+
+export interface AppDesks {
+  part: DeskPart
+  lend(this: void, desk: DeskId, app: AppWay): void
+  /** The turn is over: the desk goes off, and all it kept is deleted. */
+  end(this: void, desk: DeskId): Promise<void>
 }
 
 export interface ServerDeskDeps {
@@ -94,10 +107,11 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
 export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   const { config, db, installationId, onError, clock = realClock } = deps
   const sharedOn = () => sharedBrowserIsOn(db.sqlite)
+  const apps: OpenAppWays = createAppWays((id) => isCodingAgent(db.sqlite, id))
   const kind =
     deps.kind ??
     (config.mode === 'fake'
-      ? fakeKind(sharedOn)
+      ? fakeKind(sharedOn, apps)
       : deps.madeUp || !isInstallationId(installationId)
         ? noKind(deps.madeUp ? NOT_HERE : NOBODYS)
         : liveKind({ ...deps, clock, sharedOn, installationId }))
@@ -105,7 +119,7 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
     String(
       db.sqlite.prepare('SELECT name FROM agent_profiles WHERE id = ?').get(id)?.['name'] ?? id,
     )
-  const joined: JoinedDesks = joinDesks({ db, clock, nameOf, onError, ...kind })
+  const joined: JoinedDesks = joinDesks({ db, clock, apps, nameOf, onError, ...kind })
   const { keeper, screens } = joined
 
   /** Everything a desk ever kept, beside each folder that was ever the base. */
@@ -122,6 +136,15 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
 
   return {
     screens,
+    apps: {
+      part: joined.appPart(() => kind.unready()),
+      lend: (desk, app) => apps.lend(desk, app),
+      async end(desk) {
+        if (await stopped(desk)) forgetFolders(desk)
+        // Last: until then a person may be at its screen, and it must not reach the web instead.
+        apps.lend(desk, null)
+      },
+    },
     running: () => keeper.running(),
     reached: (id) => kind.hosts?.list(id) ?? [],
     tryAgain: (id) => keeper.tryAgain(id),
@@ -137,7 +160,10 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
           kind.begin(async () => {
             await keeper.cleanUp()
             // A removal that a crash cut off, or that couldn't see its desk end.
-            for (const id of removedAgents(db.sqlite)) if (await stopped(id)) forgetFolders(id)
+            // A coding agent's is for one turn, and every turn has ended.
+            const over = listCodingAgents(db.sqlite).map(({ id }) => id)
+            for (const id of new Set([...removedAgents(db.sqlite), ...over]))
+              if (await stopped(id)) forgetFolders(id)
           }),
       }
     },
@@ -174,8 +200,12 @@ const NO_PROXY = { listen: () => Promise.resolve(), close: () => Promise.resolve
 const nothing = () => Promise.resolve()
 
 /** Fake mode: no process, no connection and no lookup. */
-function fakeKind(sharedOn: () => boolean): DeskKind {
-  const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn })
+function fakeKind(sharedOn: () => boolean, apps: AppWays): DeskKind {
+  const webOf = (id: DeskId) => {
+    const site = apps.siteOf(id)
+    return site === null ? undefined : fakeApp(site)
+  }
+  const { keeper, connect, screen, hosts } = createFakeDesks({ sharedOn, webOf })
   return {
     ...{ keeper, connect, hosts, proxy: () => NO_PROXY, viewer: { connect: screen } },
     ...{ unready: () => null, begin: (cleanUp) => cleanUp(), look: nothing },

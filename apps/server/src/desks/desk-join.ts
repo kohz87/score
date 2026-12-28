@@ -8,6 +8,7 @@ import type {
 } from '../runtimes/score/browser-desks.ts'
 import { inTime } from '../runtimes/score/sandbox/docker-client.ts'
 import type { Clock } from '../runtimes/score/types.ts'
+import type { AppWays } from './app-ways.ts'
 import { createBrowserLines } from './browser-lines.ts'
 import type { BrowserWaits } from './browser/types.ts'
 import type { DeskKeeper, DesksDeps } from './desks.ts'
@@ -31,19 +32,23 @@ export interface DeskJoinDeps {
   /** The desks themselves. They start and close the way out. */
   keeper(this: void, parts: Pick<DesksDeps, 'inUse' | 'proxy'>): DeskKeeper
   /** The way out of them. */
-  proxy(this: void, parts: Pick<DeskProxyDeps, 'asked' | 'allowPort'>): DesksDeps['proxy']
+  proxy(this: void, parts: Pick<DeskProxyDeps, 'asked' | 'allowPort' | 'apps'>): DesksDeps['proxy']
   /** Fake mode and tests: the browser's control line, and the viewer's. */
   connect?(this: void, controlSocket: string): Duplex
   /** Tests: shorter ones. */
   waits?: BrowserWaits
   viewer?: Pick<BotScreenOptions, 'connect' | 'clock' | 'uid'>
   nameOf(this: void, agentId: string): string
+  /** The desks that are for an app instead of the web. */
+  apps?: AppWays
   onError(this: void, error: unknown): void
 }
 
 export interface JoinedDesks {
   /** For the tools. `unready`: why no desk can start here at all, or null. */
   part(this: void, questions: DeskQuestions, unready: DeskPart['unready']): DeskPart
+  /** For those that work on an app: nobody's rights for the web count at such a desk. */
+  appPart(this: void, unready: DeskPart['unready']): DeskPart
   screens: DeskScreens
   keeper: DeskKeeper
   /** The agent was removed: no turn of it gets the shared browser any more. */
@@ -53,7 +58,7 @@ export interface JoinedDesks {
 }
 
 export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
-  const { db, clock, onError } = deps
+  const { db, clock, apps, onError } = deps
   const closing = new AbortController()
   const askedHosts = createAskedHosts(() => clock.now())
   /** Without a gate nobody may go anywhere. */
@@ -64,7 +69,9 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
   const lines = createBrowserLines({
     ...{ clock, waits: deps.waits },
     ...(deps.connect ? { connect: deps.connect } : {}),
-    onLeave: (id, from, to) => questions.mayLeave(id, from, to),
+    isApp: (id) => apps?.isFor(id) ?? false,
+    onLeave: (id, from, to) =>
+      apps?.isFor(id) ? Promise.resolve(apps.siteOf(id) === to) : questions.mayLeave(id, from, to),
     onRequest: (id, site) => askedHosts.note(id, site),
   })
   const running = (id: DeskId): boolean => keeper.pathsOf(id) !== null
@@ -79,6 +86,7 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
     // What a person looks at is theirs to choose; Score has no line to the page meanwhile.
     asked: (id, site) => lease.driving(id) || askedHosts.asked(id, site),
     allowPort: (id, site) => questions.allowPort(id, site),
+    apps,
   })
   const keeper: DeskKeeper = deps.keeper({
     inUse: (id) => lease.inUse(id),
@@ -127,54 +135,55 @@ export function joinDesks(deps: DeskJoinDeps): JoinedDesks {
     return before !== undefined && before !== epoch
   }
 
-  const part = (asked: DeskQuestions, unready: DeskPart['unready']): DeskPart => {
-    questions = asked
-    return {
-      unready,
-      async open(id, user, signal) {
-        if (id === SHARED_DESK) await turns.take(user, signal)
-        return keeper.open(id, signal)
-      },
-      running: (id) => (running(id) ? lines.known(id) : null),
-      async act<T>(
-        id: DeskId,
-        user: DeskUser,
-        signal: AbortSignal,
-        work: (step: DeskStep) => Promise<T>,
-      ) {
-        if (lease.driving(id)) return null
-        return lease.act(id, signal, async (turn) => {
-          const taken = () => turn.signal.aborted && !signal.aborted
-          const browser = lineOf(id)
-          const step = { browser, signal: turn.signal, personWas: personWas(id, user, turn.epoch) }
-          try {
-            const answer = await work(step)
-            return taken() ? { whole: false as const } : { whole: true as const, answer }
-          } catch (error) {
-            if (taken()) return { whole: false as const }
-            throw error
-          }
-        })
-      },
-      waitForAgent: (id, signal) => lease.waitForAgent(id, signal),
-      personDrives: (id) => lease.driving(id),
-      async done(id, signal) {
-        if (lease.driving(id) || !running(id)) return
-        await lease.act(id, signal, () => keeper.stop(id))
-      },
-      async stop(id) {
-        await keeper.stop(id)
-        // Turned on again it starts afresh, whatever it did before.
-        keeper.tryAgain(id)
-      },
-      state: (id) => keeper.state(id),
-      cleanUp: () => keeper.cleanUp(),
-      runEnded: (runId) => turns.end(runId),
-    }
-  }
+  const partOf = (unready: DeskPart['unready']): DeskPart => ({
+    unready,
+    async open(id, user, signal) {
+      if (id === SHARED_DESK) await turns.take(user, signal)
+      return keeper.open(id, signal)
+    },
+    running: (id) => (running(id) ? lines.known(id) : null),
+    async act<T>(
+      id: DeskId,
+      user: DeskUser,
+      signal: AbortSignal,
+      work: (step: DeskStep) => Promise<T>,
+    ) {
+      if (lease.driving(id)) return null
+      return lease.act(id, signal, async (turn) => {
+        const taken = () => turn.signal.aborted && !signal.aborted
+        const browser = lineOf(id)
+        const step = { browser, signal: turn.signal, personWas: personWas(id, user, turn.epoch) }
+        try {
+          const answer = await work(step)
+          return taken() ? { whole: false as const } : { whole: true as const, answer }
+        } catch (error) {
+          if (taken()) return { whole: false as const }
+          throw error
+        }
+      })
+    },
+    waitForAgent: (id, signal) => lease.waitForAgent(id, signal),
+    personDrives: (id) => lease.driving(id),
+    async done(id, signal) {
+      if (lease.driving(id) || !running(id)) return
+      await lease.act(id, signal, () => keeper.stop(id))
+    },
+    async stop(id) {
+      await keeper.stop(id)
+      // Turned on again it starts afresh, whatever it did before.
+      keeper.tryAgain(id)
+    },
+    state: (id) => keeper.state(id),
+    cleanUp: () => keeper.cleanUp(),
+    runEnded: (runId) => turns.end(runId),
+  })
 
   return {
-    ...{ part, screens, keeper },
+    ...{ screens, keeper, appPart: partOf },
+    part(asked, unready) {
+      questions = asked
+      return partOf(unready)
+    },
     agentGone: (agentId) => turns.agentGone(agentId),
     async close() {
       closing.abort()

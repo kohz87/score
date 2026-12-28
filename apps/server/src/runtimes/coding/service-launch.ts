@@ -83,6 +83,7 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
     } finally {
       entry.endAsks?.()
       entry.long?.end()
+      await entry.endScreen?.()
       for (const file of temporary) rmSync(file, { force: true })
     }
   }

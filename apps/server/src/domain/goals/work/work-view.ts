@@ -5,6 +5,7 @@ import { worksLong } from '../../../runtimes/coding/store.ts'
 import { readAgent } from '../../agents.ts'
 import { findGoal, ordersInForce } from '../store.ts'
 import type { ApiPriceOf } from '../../prices/api-price.ts'
+import { findingsOf } from './findings.ts'
 import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
 import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft } from './store.ts'
@@ -16,12 +17,13 @@ export function goalWork(
   sqlite: DatabaseSync,
   id: string,
   priceOf: ApiPriceOf = () => ({ usd: null, atMost: false }),
+  appRuns: (goalId: string) => boolean = () => false,
 ): GoalWork {
   const goal = findGoal(sqlite, id)
   if (!goal) throw new HttpError(404, 'not_found', 'Couldn’t find that goal.')
   const work = workOfGoal(sqlite, id)
   const step = openStep(sqlite, id)
-  const { starts } = ordersInForce(sqlite, goal).orders
+  const { starts, screens } = ordersInForce(sqlite, goal).orders
   const at = work && sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id) // prettier-ignore
   const now = (): GoalWork['now'] => {
     if (goal.state !== 'running') return null
@@ -50,5 +52,7 @@ export function goalWork(
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
     leftBehind: work?.left_behind ?? [],
     use: work ? goalUse(sqlite, id, priceOf) : null,
+    findings: findingsOf(sqlite, goal),
+    app: Object.keys(screens).length === 0 ? null : appRuns(id) ? 'running' : 'stopped',
   }
 }

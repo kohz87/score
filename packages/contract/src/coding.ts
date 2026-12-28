@@ -140,6 +140,8 @@ export const CodingAgentSchema = z.object({
   quotaFloorPercent: QuotaFloorSchema,
   /** "May work on schedules" (RT.CC-1): only for a personal program; the others have no such setting. */
   maySchedule: z.boolean().default(false),
+  /** "Browser" (decision 248): in long work it may look at the app it works on. */
+  browser: z.boolean().default(false),
   cli: z.object({
     state: CliStateSchema,
     version: z.string().nullable(),
@@ -234,6 +236,8 @@ export const CodingAgentPatchSchema = z
     quotaFloorPercent: QuotaFloorSchema.optional(),
     /** Only for a personal program (`isPersonalRuntime`); else `400`. */
     maySchedule: z.boolean().optional(),
+    /** Only at a computer; else `403`. */
+    browser: z.boolean().optional(),
     password: z.string().max(1024).optional(),
   })
   .strict()

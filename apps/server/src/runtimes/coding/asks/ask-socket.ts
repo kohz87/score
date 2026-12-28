@@ -5,18 +5,27 @@ import { join } from 'node:path'
 import { AskSession, HelloSchema, MAX_FRAME_BYTES, parsedFrame, type Asker } from './ask-session.ts'
 
 // The private line on which a launched program asks (RT.CC-11). A token is good for one connection of one launch, and all
-// that connection can do is ask and take a question back: there is no word in it that answers, lists or changes one.
+// that connection can do is ask and take a question back: there is no word in it that answers, lists or changes one. A
+// screen of the agent goes over the same line with a token of its own (decision 248), and neither can do what the other does.
 
 const HELLO_MS = 5_000
 const MAX_HELLO_BYTES = 1024
 /** Connections that haven't said who they are. */
 const MAX_STRANGERS = 16
 
+/** What is said on one connection, once it is known whose it is. */
+export interface LineSession {
+  /** False: this isn't what was expected there, so the line is cut. */
+  heard(frame: unknown): boolean
+  end(): void
+}
+type Expected = (send: (frame: object) => void) => LineSession
+
 export class AskSocket {
   private server: net.Server | null = null
   private dir: string | null = null
   private starting: Promise<string> | null = null
-  private readonly tokens = new Map<string, Asker>()
+  private readonly tokens = new Map<string, Expected>()
   private readonly sockets = new Set<net.Socket>()
   private strangers = 0
   private closed = false
@@ -67,8 +76,12 @@ export class AskSocket {
 
   /** A token for one launch. */
   expect(ask: Asker): string {
+    return this.expectSession((send) => new AskSession(send, ask, this.options.onError))
+  }
+  /** The same for something else than questions. */
+  expectSession(make: Expected): string {
     const token = randomBytes(32).toString('base64url')
-    this.tokens.set(token, ask)
+    this.tokens.set(token, make)
     return token
   }
 
@@ -103,7 +116,7 @@ export class AskSocket {
       stranger = false
       clearTimeout(hello)
     }
-    let session: AskSession | null = null
+    let session: LineSession | null = null
     socket.on('error', () => socket.destroy())
     socket.on('close', () => {
       known()
@@ -114,15 +127,13 @@ export class AskSocket {
       const frame = parsedFrame(text)
       if (session) return session.heard(frame)
       const { data } = HelloSchema.safeParse(frame)
-      const ask = data && this.tokens.get(data.token)
-      if (!ask) return false
+      const make = data && this.tokens.get(data.token)
+      if (!make) return false
       // Used: whoever comes with it next is a stranger.
       this.tokens.delete(data.token)
       known()
-      session = new AskSession(
+      session = make(
         (value) => void (socket.writable && socket.write(`${JSON.stringify(value)}\n`)),
-        ask,
-        this.options.onError,
       )
       socket.write('{"t":"ok"}\n')
       return true

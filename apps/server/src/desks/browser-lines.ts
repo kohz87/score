@@ -3,7 +3,7 @@ import type { Duplex } from 'node:stream'
 import { inTime } from '../runtimes/score/sandbox/docker-client.ts'
 import type { Clock } from '../runtimes/score/types.ts'
 import { createBrowser } from './browser/page.ts'
-import type { Browser, BrowserWaits } from './browser/types.ts'
+import type { Browser, BrowserWaits, PageSize } from './browser/types.ts'
 import { createWire, type Wire } from './browser/wire.ts'
 import type { DeskId } from './types.ts'
 
@@ -33,8 +33,17 @@ export function createBrowserLines(deps: {
   connect?: (path: string) => Duplex
   /** Tests: shorter ones. */
   waits?: BrowserWaits | undefined
+  /** Whether this desk is for one app that is worked on (`BrowserDeps.app`). */
+  isApp?(id: DeskId): boolean
   clock: Clock
 }): BrowserLines {
+  /** Of the desks of apps, as long as they are on. */
+  const sizes = new Map<DeskId, { size: PageSize | null }>()
+  const appOf = (id: DeskId) => {
+    if (!deps.isApp?.(id)) return {}
+    if (!sizes.has(id)) sizes.set(id, { size: null })
+    return { app: sizes.get(id)! }
+  }
   const lines = new Map<DeskId, { wire: Wire; browser: Browser }>()
   return {
     of(id, controlSocket) {
@@ -44,6 +53,7 @@ export function createBrowserLines(deps: {
       const browser = createBrowser(wire, {
         onLeave: (from, to) => deps.onLeave(id, from, to),
         ...(deps.waits ? { waits: deps.waits } : {}),
+        ...appOf(id),
         onRequest: (site) => deps.onRequest?.(id, site),
         onClosed() {
           if (lines.get(id)?.wire === wire) lines.delete(id)
@@ -70,6 +80,7 @@ export function createBrowserLines(deps: {
     drop(id) {
       const line = lines.get(id)
       lines.delete(id)
+      sizes.delete(id)
       line?.wire.close()
     },
     close() {

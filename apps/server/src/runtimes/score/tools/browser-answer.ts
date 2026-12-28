@@ -5,7 +5,7 @@ import type { ToolResult } from './types.ts'
 
 // A page in words for the model. It always begins with whose words these are.
 
-const elementLine = (element: Element): string => {
+export const elementLine = (element: Element): string => {
   const { ref, kind, role, name, value, filled } = element
   const what = kind === 'choice' ? role : kind === 'password' ? 'password field' : kind
   const holds = value ? ` = ${quotePage(value)}` : ''
@@ -13,7 +13,7 @@ const elementLine = (element: Element): string => {
 }
 
 /** What is different now, in one line. */
-function changed(before: PageState, now: PageState, opened: boolean): string {
+export function changed(before: PageState, now: PageState, opened: boolean): string {
   if (now.site === null) return 'No page is open.'
   const loading = now.loading ? ' It is still loading.' : ''
   if (opened) return `The page is open.${loading}`

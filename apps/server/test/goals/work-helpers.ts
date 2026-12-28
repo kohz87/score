@@ -40,6 +40,7 @@ export const wordOf = (sqlite: DatabaseSync, id: string): string =>
 
 export interface World {
   sqlite: DatabaseSync
+  ingest: Ingest
   id: string
   /** Who works, newest last; each at the moment its program started. */
   begun: { agent: string; goal: string; input: string }[]
@@ -122,7 +123,9 @@ export async function world(
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
-  const services: GoalServices = { commands: () => ['make test', 'make build'] }
+  const services: GoalServices = {
+    ...{ commands: () => ['make test', 'make build'], screens: () => ['browser'] },
+  }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -193,6 +196,7 @@ export async function world(
   return {
     ...{
       sqlite,
+      ingest,
       id,
       begun,
       commands,

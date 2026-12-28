@@ -32,6 +32,7 @@ export async function proxyWith(
     asked,
     allowPort,
     ...(parts.now ? { now: parts.now } : {}),
+    apps: parts.apps,
     serve: async (path, onConnection) => {
       doors.set(path, onConnection)
       return { close: async () => {} }

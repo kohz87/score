@@ -1,5 +1,6 @@
 import { coversSite, hostKeyOf } from '../../runtimes/score/tools/host-key.ts'
 import { createLeaveGate } from './leave.ts'
+import { PageErrors } from './page-errors.ts'
 import { plainAddress, pageLine, quotePage, siteName } from './page-text.ts'
 import type { EventParams, Method, Params, Reply } from './protocol.ts'
 import type { PageFrame } from './read-page.ts'
@@ -29,6 +30,9 @@ export class Tab {
   readonly found = new Map<string, Found>()
   /** Password fields seen on this page: they stay it when the page shows their text. */
   readonly secrets = new Set<number>()
+  readonly errors: PageErrors | null
+  /** It shows an app that is worked on: its sign-ins are made up, so a password there is a word like any other. */
+  readonly app: boolean
 
   private session: string | undefined
   private mainFrame = ''
@@ -56,6 +60,8 @@ export class Tab {
   ) {
     this.waits = deps.waits ?? BROWSER_WAITS
     this.gate = createLeaveGate(deps.onLeave, this.waits.leaveMs)
+    this.app = deps.app !== undefined
+    this.errors = deps.app ? new PageErrors(wire, this.mine) : null
     this.listen()
     this.start = wire.send('Target.setAutoAttach', ATTACH).then(() => {})
     this.start.catch(() => {})
@@ -99,6 +105,7 @@ export class Tab {
   drop(): void {
     this.notes.clear()
     this.found.clear()
+    this.errors?.drop()
   }
 
   note(sentence: string): void {
@@ -222,6 +229,8 @@ export class Tab {
   }
 
   private noteLeads(to: string): void {
+    if (this.app)
+      return this.note(`This leads to ${siteName(to)}. Only the app itself can be opened here.`)
     this.note(`This leads to ${siteName(to)}. Call browser_open with it if you need it.`)
   }
 
@@ -346,6 +355,8 @@ export class Tab {
         { patterns: [{ urlPattern: '*', resourceType: 'Document', requestStage: 'Request' }] },
         session,
       ),
+      this.errors?.begin(session),
+      this.sized(session),
     ])
     const { frameTree } = await wire.send('Page.getFrameTree', {}, session)
     if (session !== this.session) return
@@ -354,6 +365,13 @@ export class Tab {
       this.url = frameTree.frame.url
     }
     if (waiting) await wire.send('Runtime.runIfWaitingForDebugger', {}, session)
+  }
+
+  /** As the app is to be seen, on every line and in every tab. */
+  async sized(session = this.session): Promise<void> {
+    const size = this.deps.app?.size
+    const whole = { ...size!, deviceScaleFactor: 1, mobile: false } as const
+    if (size) await this.wire.send('Emulation.setDeviceMetricsOverride', whole, session)
   }
 
   private gone(reason: string): void {

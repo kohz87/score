@@ -44,6 +44,7 @@ import { INSECURE_FLAG_REMOVED, type StartServerOptions } from './start-server-o
 import { createServerPort, fakeJobs, fakeModeOf, joinFakeHermes } from './start-server-fake.ts'
 import { buildScoreParts, realClock } from './start-server-score.ts'
 import { startTeam } from './start-server-team.ts'
+import { buildWorkScreens } from './start-server-work-screens.ts'
 import { buildScoreWork } from './start-server-work.ts'
 import { initializeScoreState, realHome } from './start-server-state.ts'
 import { namedCertificates } from './tls-names.ts'
@@ -238,13 +239,14 @@ export async function startServer(
     await coding.recover()
     // Score's own runtime. Its open turns end here too, so nothing is admitted before every recovery is done (R2-12a).
     const common = {
-      ...{ config, db: database, clock: madeUp?.clock },
+      ...{ config, db: database, clock: madeUp?.clock, madeUp: madeUp?.programs !== undefined },
       onError: (error: unknown) => app?.log.error({ err: error }, 'Score agent run failed'),
       onNote: (text: string) => app?.log.warn(text),
       installationId: installationBlock === null ? (resolved?.id ?? null) : null,
     }
-    const desks = buildDesks({ ...common, madeUp: madeUp?.programs !== undefined })
+    const desks = buildDesks(common)
     lifecycle.desks = desks
+    lifecycle.workApps = await buildWorkScreens({ ...common, ingest, media, desks, coding })
     const fake = fakeModeOf(config, madeUp?.clock ?? realClock)
     lifecycle.fakeMode = fake
     const score = buildScoreParts({
@@ -280,14 +282,13 @@ export async function startServer(
       onError: (error) => app?.log.error({ err: error }, 'Removing past agents failed'),
     })
     const composite = enginePort({ port: guarded, own: work.own })
-    const codingRuntime = coding
     const executor = new Orchestrator({
       db: database,
       ingest,
       port: composite,
       access: new McpAccessStore(database),
       fence: fenceStore,
-      codingFacts: codingRuntime.workerFacts(),
+      codingFacts: coding.workerFacts(),
       // 3.13: the oracle runs only in folders the Workspace tab would allow (never Score's or Hermes's homes).
       checks: makeCheckSpawner(rootPolicyFor(config, database)),
       mcpAvailable: Boolean(config.remote),
@@ -319,7 +320,6 @@ export async function startServer(
     })
     const notes = knowledge ? { knowledge: new KnowledgeAgentApi(knowledge, database) } : {}
     const bridge = liveBridge && { ...liveBridge, ...notes }
-    // One object for everybody: what an agent has read on a board is remembered beside it.
     const boards = createBoards({ db: database, ingest })
     const apps = buildServerApps({
       ...{ config, db: database, ingest, media, port: composite, asks: score.asks },

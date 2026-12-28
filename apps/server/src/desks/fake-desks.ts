@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { Duplex } from 'node:stream'
 import { createFakeBrowser, type FakeBrowser } from './browser/fake-browser.ts'
+import type { FakeWeb } from './browser/fake-pages.ts'
 import { SHARED_OFF, type DeskKeeper, type DesksDeps } from './desks.ts'
 import { connectFakeScreen } from './fake-screen.ts'
 import { createSeenHosts, type SeenHosts } from './proxy/seen-hosts.ts'
@@ -22,7 +23,14 @@ export interface FakeDesks {
   hosts: Pick<SeenHosts, 'list' | 'forget'>
 }
 
-export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): FakeDesks {
+export function createFakeDesks({
+  sharedOn,
+  webOf,
+}: {
+  sharedOn: () => boolean
+  /** What a desk reaches instead of the made-up web. */
+  webOf?: (id: DeskId) => FakeWeb | undefined
+}): FakeDesks {
   const on = new Map<DeskId, { paths: DeskPaths; browser: FakeBrowser; server: Server }>()
   let folder: string | null = null
   let closed = false
@@ -72,7 +80,7 @@ export function createFakeDesks({ sharedOn }: { sharedOn: () => boolean }): Fake
           server.once('error', reject)
           server.listen(paths.rfb, resolve)
         })
-        on.set(id, { paths, server, browser: createFakeBrowser() })
+        on.set(id, { paths, server, browser: createFakeBrowser(webOf?.(id)) })
         return paths
       }
       async function stop(id: DeskId) {

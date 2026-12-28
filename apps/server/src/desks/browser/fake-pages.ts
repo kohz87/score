@@ -28,6 +28,8 @@ export interface FakePage {
   endless?: true
   /** Addresses of its parts, asked for as soon as it is shown. */
   loads?: string[]
+  /** What goes wrong on it, as soon as it is shown. */
+  errors?: string[]
   /** As soon as it is shown. */
   onShow?: FakeEffect
 }

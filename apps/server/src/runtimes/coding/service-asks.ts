@@ -13,11 +13,14 @@ import { TurnClock, type AskClock } from './asks/turn-clock.ts'
 import type { driverFor } from './drivers.ts'
 import { helpMismatch } from './help-check.ts'
 import type { StopReason } from './process.ts'
+import { McpSession } from './screen/mcp-session.ts'
+import { SCREEN_SERVER, type CodingScreens, type ScreenLaunch } from './screen/types.ts'
 import { CodingRuntimeLaunch } from './service-launch.ts'
 import type { ActiveRun, CodingRuntimeDeps } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
 
 const BRIDGE_FILE = fileURLToPath(new URL('./asks/ask-bridge.mjs', import.meta.url))
+const SCREEN_FILE = fileURLToPath(new URL('./screen/screen-bridge.mjs', import.meta.url))
 /** Claude Code ends a call of a tool that is silent this long; its own limit is 30 minutes, shorter than a card waits. */
 const TOOL_WAIT_MS = 4_000_000
 
@@ -35,6 +38,8 @@ export interface TurnAsks {
 /** The program's questions to the person: which turns may ask, over what, and what ends it. */
 export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
   private readonly line: AskSocket
+  /** Set once, before the first turn. */
+  screens: CodingScreens | null = null
   /** Made for the first turn that may ask. */
   private asks: CodingAsks | null = null
   private noMore = false
@@ -81,7 +86,58 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
   protected override requestStop(entry: ActiveRun, reason: StopReason): void {
     // First of all: an answer that comes while the program is being stopped allows nothing.
     this.asks?.stop(entry.runId)
+    void entry.endScreen?.()
     super.requestStop(entry, reason)
+  }
+
+  /** The files of one launch are its own, and nobody else can read them. */
+  private fileFor(entry: ActiveRun, attempt: number, temporary: string[]) {
+    const dir = join(this.deps.home, 'coding', entry.agentId)
+    mkdirSync(dir, { recursive: true, mode: 0o700 })
+    return (kind: string, value: unknown): string => {
+      const path = join(dir, `${kind}-${entry.runId}-${attempt}.json`)
+      temporary.push(path)
+      // Never into a file that is there already: it could be open to others.
+      writeFileSync(path, JSON.stringify(value), { mode: 0o600, flag: 'wx' })
+      return path
+    }
+  }
+
+  /** The turn's screen, for one launch of its program. Null: it has none (decision 248). */
+  protected async screenOf(
+    entry: ActiveRun,
+    attempt: number,
+    temporary: string[],
+  ): Promise<ScreenLaunch | null> {
+    const { agentId, runId, turnId } = entry
+    // Of a launch before this one.
+    await entry.endScreen?.()
+    // Nobody sits at a step of a job's run, and its rights were approved without a screen.
+    const turn = entry.owner ? null : (this.screens?.begin({ agentId, runId, turnId }) ?? null)
+    if (!turn) return null
+    let token: string | undefined
+    entry.endScreen = async () => {
+      if (token !== undefined) this.line.forget(token)
+      await turn.end().catch((error: unknown) => this.deps.onError?.(error))
+    }
+    try {
+      const socket = await this.line.listen()
+      token = this.line.expectSession((send) => new McpSession(send, turn, this.deps.onError))
+      const file = this.fileFor(entry, attempt, temporary)
+      const start = {
+        command: process.execPath,
+        args: [SCREEN_FILE, file('screen', { socket, token })],
+      }
+      return {
+        ...{ ...start, waitMs: TOOL_WAIT_MS },
+        file: file('mcp-screen', {
+          mcpServers: { [SCREEN_SERVER]: { type: 'stdio', ...start, timeout: TOOL_WAIT_MS } },
+        }),
+      }
+    } catch (error) {
+      this.deps.onError?.(error)
+      return null
+    }
   }
 
   protected closeAsks(): void {
@@ -170,15 +226,7 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
           const socket = await this.line.listen()
           const token = this.line.expect(asker)
           tokens.push(token)
-          const dir = join(this.deps.home, 'coding', agent.id)
-          mkdirSync(dir, { recursive: true, mode: 0o700 })
-          const file = (kind: string, value: unknown): string => {
-            const path = join(dir, `${kind}-${runId}-${attempt}.json`)
-            temporary.push(path)
-            // Never into a file that is there already: it could be open to others.
-            writeFileSync(path, JSON.stringify(value), { mode: 0o600, flag: 'wx' })
-            return path
-          }
+          const file = this.fileFor(entry, attempt, temporary)
           const ticket = file('ask', { socket, token })
           return file('mcp', {
             mcpServers: {

@@ -3,6 +3,8 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ScreenPort } from '../desks/screen-port.ts'
 import { SHARED_DESK, type DeskWhy } from '../desks/types.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
+import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { isCodingRuntime } from './engine-of.ts'
 import type { HermesPort } from '../hermes/index.ts'
 
 // Whose screen it is (RT.R6-7): an agent of Score's has a desk, one of Hermes' its desktop. The page asks the same way for both.
@@ -12,8 +14,11 @@ const NOT_ITS_OWN = 'An agent with this name has no screen: the shared browser i
 /** Whose runs have steps to watch. The coding programs' own have none. */
 export const WATCHED: readonly Engine[] = ['hermes', 'score']
 
+/** On one of Score's own desks: its agents, and the coding ones for the app they work on (decision 248). */
+const onDesk = (engine: Engine | null): boolean => engine === 'score' || isCodingRuntime(engine)
+
 /** Score's own desk can show what the agent is signed in to, so only a paired browser sees it (R6-8h). */
-export const onlyPaired = (engine: Engine | null): boolean => engine === 'score'
+export const onlyPaired = onDesk
 
 /** Why an agent has no screen to look at, or null. `why`: a person can turn it on. */
 export function whyNoScreen(
@@ -21,6 +26,8 @@ export function whyNoScreen(
   agentId: string,
   engine: Engine | null,
 ): { reason: string; why?: DeskWhy } | null {
+  // Beside the table of the engines, for only its own switch gives it one.
+  if (isCodingRuntime(engine) && getCodingAgent(sqlite, agentId)?.browser) return null
   if (engine === null || !ENGINE_CAPABILITIES[engine].screen)
     return { reason: 'This agent has no desktop to show.' }
   return engine !== 'score' || getScoreAgent(sqlite, agentId)?.screen
@@ -35,11 +42,9 @@ export function screensByEngine(
   engineOf: (agentId: string) => Engine | null,
 ): ScreenPort {
   /** Nobody gets the shared browser, with the person's sign-ins, by the way of an agent (R6-3f). */
-  const mixedUp = (id: string) => id === SHARED_DESK && engineOf(id) === 'score'
-  const of = (id: string): Partial<ScreenPort> => {
-    const engine = engineOf(id)
-    return engine === 'score' && ENGINE_CAPABILITIES.score.screen && !mixedUp(id) ? desks : others
-  }
+  const mixedUp = (id: string) => id === SHARED_DESK && onDesk(engineOf(id))
+  const of = (id: string): Partial<ScreenPort> =>
+    onDesk(engineOf(id)) && !mixedUp(id) ? desks : others
   const none = { state: 'unavailable', reason: NOT_ITS_OWN } as const
   const refused = { ok: false, code: 'unavailable', message: 'Taking over isn’t available here.' } as const // prettier-ignore
   return {

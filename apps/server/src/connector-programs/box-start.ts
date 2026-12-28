@@ -131,7 +131,12 @@ export function boxConfinement(plan: BoxPlan, node: string): Confinement {
 const NOT_BEGUN = 'The box for this program couldn’t be started.'
 
 /** Throws `ProgramError` when nothing was started; then there is no row either. Nothing is awaited before the start. */
-export function startProgram(plan: BoxPlan, deps: BoxDeps): ProgramBox {
+export function startProgram(
+  plan: BoxPlan,
+  deps: BoxDeps,
+  /** For what isn't a connector. The same rules look at it (`confinementProblem`). */
+  confinement: Confinement = boxConfinement(plan, deps.node),
+): ProgramBox {
   const bwrap = deps.bwrap()
   const python = deps.python()
   if (!bwrap.ok) throw new ProgramError(bwrap.reason)
@@ -139,7 +144,7 @@ export function startProgram(plan: BoxPlan, deps: BoxDeps): ProgramBox {
   if (!deps.units.ready())
     throw new ProgramError('This computer can’t limit how much memory a program takes.')
   const id = randomUUID()
-  const child = hold(id, bwrap.path, python, boxConfinement(plan, deps.node), deps)
+  const child = hold(id, bwrap.path, python, confinement, deps)
   if (child.identity === null) {
     child.kill()
     throw new ProgramError(NOT_BEGUN)

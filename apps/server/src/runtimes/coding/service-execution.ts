@@ -235,6 +235,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
           }))
       }
       const askConfig = (await asks?.configFor(attempt, temporary)) ?? null
+      const screen = await this.screenOf(entry, attempt, temporary)
       // Not a visible queued -> running step for a turn that has been stopped already.
       if (entry.stopBeforeStart)
         return void (await endUnlaunched(
@@ -296,6 +297,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         ...(delivery.refresh ? { refreshSystemPrompt: true } : {}),
         ...(advisorModel ? { advisorModel } : {}),
         ...(askConfig ? { askConfig } : {}),
+        ...(screen ? { screen } : {}),
         ...(long ? { long: { asks: long.asks } } : {}),
       })
       // Saving an event can fail. The supervised backend stops the run and the result is not used (design §4); the
@@ -410,6 +412,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       if (cant !== '') info.notice = cant
       // What stood open went with the program.
       long?.end()
+      await entry.endScreen?.()
       // The record goes in the same transaction as the result, and only with proof the group ended. Without it the run
       // still ends (the reply is shown) but is marked unconfirmed, the record stays, and Score keeps stopping it.
       info.group = outcome.groupGone ? 'released' : 'unconfirmed'

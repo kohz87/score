@@ -11,8 +11,7 @@ import type { Method } from './protocol.ts'
 // A made-up browser at the other end of the control line, for the tests of the desk and for fake mode. It behaves as the
 // real one is documented to; where a page may be hostile, so may this one: a test can change it before any message.
 
-const WIDTH = 800
-const HEIGHT = 600
+const SIZE = { width: 800, height: 600 }
 const SESSION = 'S1'
 
 interface Visit {
@@ -73,6 +72,7 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   let pressed: MadeUpNode | null = null
   let marked: MadeUpNode | null = null
   let scrollY = 0
+  let { width, height } = SIZE
   let alive = true
   let gated = false
   let attached = false
@@ -107,6 +107,8 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     event('Page.frameNavigated', { frame: { id: TARGET, loaderId: `L${loader}`, url } })
     if (!next.page.endless) event('Page.frameStoppedLoading', { frameId: TARGET })
     next.page.loads?.forEach(asks)
+    for (const text of next.page.errors ?? [])
+      event('Log.entryAdded', { entry: { source: 'javascript', level: 'error', text } })
     if (next.page.onShow) run(next.page.onShow)
   }
 
@@ -235,9 +237,16 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     }),
     'Page.getFrameTree': () => ({ frameTree: frameTree() }),
     'Page.getLayoutMetrics': () => ({
-      cssLayoutViewport: { pageX: 0, pageY: scrollY, clientWidth: WIDTH, clientHeight: HEIGHT },
+      cssLayoutViewport: { pageX: 0, pageY: scrollY, clientWidth: width, clientHeight: height },
     }),
-    'Page.captureScreenshot': () => ({ data: picture() }),
+    'Page.captureScreenshot': ({ clip }) => ({ data: picture(clip !== undefined) }),
+    'Emulation.setDeviceMetricsOverride': (size) => {
+      width = Number(size['width'])
+      height = Number(size['height'])
+      return {}
+    },
+    'Runtime.enable': () => ({}),
+    'Log.enable': () => ({}),
     'Page.handleJavaScriptDialog': ({ accept }) => {
       if (dialog === null) return gone
       fake.answered.push({ message: dialog, accept: accept === true })
@@ -273,8 +282,8 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
     'DOM.scrollIntoViewIfNeeded': ({ backendNodeId }) => {
       const box = byId(backendNodeId)?.node.box
       if (!box) return gone
-      if (box[1] < scrollY || box[1] + box[3] > scrollY + HEIGHT)
-        scrollY = Math.max(0, box[1] - HEIGHT / 2)
+      if (box[1] < scrollY || box[1] + box[3] > scrollY + height)
+        scrollY = Math.max(0, box[1] - height / 2)
       return {}
     },
     'DOM.getContentQuads': ({ backendNodeId }) => {
@@ -332,15 +341,24 @@ export function createFakeBrowser(web: FakeWeb = FAKE_WEB): FakeBrowser {
   function letGo() {
     attached = false
     gated = false
+    ;({ width, height } = SIZE)
     for (const requestId of [...held.keys()]) decide(requestId, true)
   }
   const drawn = () => ({
-    size: [WIDTH, HEIGHT] as [number, number],
+    size: [width, height] as [number, number],
     ...{ scrollY, placed: placed(), focus },
   })
-  const picture = () => {
+  const picture = (half: boolean) => {
     const pixels = drawPage(drawn())
-    return encodePng(WIDTH, HEIGHT, pixels).toString('base64')
+    if (!half) return encodePng(width, height, pixels).toString('base64')
+    const [w, h] = [width >> 1, height >> 1]
+    const small = new Uint8Array(w * h * 4)
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        const at = (y * width + x) * 8
+        small.set(pixels.subarray(at, at + 4), (y * w + x) * 4)
+      }
+    return encodePng(w, h, small).toString('base64')
   }
 
   async function handle({ id, method, params, sessionId }: Sent) {

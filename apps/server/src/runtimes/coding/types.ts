@@ -6,6 +6,7 @@ import type {
   CodingSignedIn,
 } from '@score/contract'
 import type { TokenCount } from '../../domain/coding-count.ts'
+import type { ScreenLaunch } from './screen/types.ts'
 
 /**
  * What a driver makes of one CLI stream line. Drivers are the only code that knows a CLI's flags and event shapes
@@ -143,6 +144,8 @@ export interface DriverRunOptions {
   refreshSystemPrompt?: boolean
   /** The program's questions go to Score's bridge, which this MCP file names (RT.CC-11). Only at `workspace-write`. */
   askConfig?: string | null
+  /** The screen that Score lends the agent for this turn (decision 248). Never of a worker. */
+  screen?: ScreenLaunch | null
   /** Long work (LW-2): its input stays open; `asks`: its questions come over the same line. */
   long?: { asks: boolean } | null
   /** 3.14.1 (decision 151): the advisor model on call (Claude Code's `--advisor`); null/absent = none. */

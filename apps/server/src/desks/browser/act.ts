@@ -69,8 +69,9 @@ export class Hands {
     if (action.target !== expected.target || targetOf(found.element) !== expected.target)
       throw new BrowserError(CHANGED)
     if (action.do === 'click') return this.click(found, expected)
-    if (found.element.kind === 'password') throw new BrowserError(PASSWORD)
-    if (found.element.kind !== 'field') throw new BrowserError('Nothing can be typed into this.')
+    if (found.element.kind === 'password' && !this.tab.app) throw new BrowserError(PASSWORD)
+    if (!['field', 'password'].includes(found.element.kind))
+      throw new BrowserError('Nothing can be typed into this.')
     return this.type(found, expected, action.text, action.enter)
   }
 
@@ -89,8 +90,8 @@ export class Hands {
     ])
     const before = 'The field was clicked, but nothing was typed'
     const node = await this.focused(found, expected, before)
-    // The card said that nothing would be replaced.
-    if (!found.element.value && valueOf(node) !== '')
+    // The card said that nothing would be replaced. In an app that is worked on there is no card.
+    if (!this.tab.app && !found.element.value && valueOf(node) !== '')
       throw new BrowserError(`${before}: it isn’t empty any more. Read the page again.`)
     const typed = this.ask('Input.insertText', { text })
     typed.catch(() => {})
@@ -100,7 +101,7 @@ export class Hands {
     const after = 'The text was typed, but Enter wasn’t pressed'
     const now = await this.focused(found, expected, after)
     // A page can keep what was there, or change the text. A person allowed only this one to be sent.
-    if (bare(valueOf(now)) !== bare(text))
+    if (found.element.kind === 'field' && bare(valueOf(now)) !== bare(text))
       throw new BrowserError(`${after}: the field holds something else now. Read the page again.`)
     return { taken: this.press('Enter') }
   }
@@ -228,7 +229,7 @@ export class Hands {
           if (!node || !isFocused(node) || isFrame(node)) continue
           if (isPageRoot(node)) known ||= frame === own[0]
           else known = true
-          if (!WRITES.has(key) || node.backendDOMNodeId === undefined) continue
+          if (this.tab.app || !WRITES.has(key) || node.backendDOMNodeId === undefined) continue
           if (kindOf(node) === 'field' && (await this.isSecret(node.backendDOMNodeId)))
             throw new BrowserError(PASSWORD)
         }

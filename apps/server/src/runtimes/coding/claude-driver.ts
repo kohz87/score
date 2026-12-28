@@ -6,6 +6,7 @@ import { inRoots } from './worker-sources.ts'
 import { createClaudeParser } from './claude-parser.ts'
 import { claudeDenyRules, claudeWriteRules } from './claude-rules.ts'
 import { claudeLong } from './long-work/claude-long.ts'
+import { SCREEN_SERVER } from './screen/types.ts'
 import type { CodingDriver, DriverRunOptions } from './types.ts'
 
 const CLAUDE_EFFORTS = CODING_EFFORTS['claude-code']!
@@ -67,6 +68,9 @@ export const claudeDriver: CodingDriver = {
   buildArgs(options: DriverRunOptions) {
     const args = ['-p', '--output-format', 'stream-json', '--verbose']
     const { long } = options
+    const screen = options.worker ? null : options.screen
+    // Its tools change nothing but a screen of their own, so nobody is asked about them.
+    const screenTools = screen ? [`mcp__${SCREEN_SERVER}`] : []
     if (long) args.push('--input-format', 'stream-json')
     const asks =
       options.permission === 'workspace-write' &&
@@ -77,22 +81,22 @@ export const claudeDriver: CodingDriver = {
     if (asks === true)
       args.push('--permission-prompts', 'host', '--permission-prompt-tool', 'stdio')
     else if (asks)
-      args.push(
-        ...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'],
-        ...['--mcp-config', asks],
-      )
+      args.push(...['--permission-prompts', 'host', '--permission-prompt-tool', 'mcp__score__ask'])
     else args.push('--permission-prompts', 'none')
+    const servers = [asks, screen?.file].filter((file) => typeof file === 'string')
+    if (servers.length > 0) args.push('--mcp-config', ...servers)
     switch (options.permission) {
       case 'read-only':
         // Only the reading tools exist at all; dontAsk refuses anything else.
         args.push('--permission-mode', 'dontAsk', '--tools', 'Read,Grep,Glob')
+        if (screen) args.push('--allowed-tools', ...screenTools)
         break
       case 'workspace-write':
         args.push(
           '--permission-mode',
           'acceptEdits',
           '--allowed-tools',
-          (asks ? ALLOWED_ASKING : ALLOWED_UNASKED).join(','),
+          [...(asks ? ALLOWED_ASKING : ALLOWED_UNASKED), ...screenTools].join(','),
         )
         break
       case 'full':

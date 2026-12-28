@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { inRoots } from './worker-sources.ts'
 import { checkedEffort } from './types.ts'
 import { createCodexParser } from './codex-parser.ts'
+import { SCREEN_SERVER, type ScreenLaunch } from './screen/types.ts'
 import type { CodingDriver, DriverRunOptions } from './types.ts'
 
 const CODEX_EFFORTS = CODING_EFFORTS.codex!
@@ -13,6 +14,23 @@ const SANDBOX = {
   'workspace-write': 'workspace-write',
   full: 'danger-full-access',
 } as const
+
+/** The screen's tool server as settings of this one start. A JSON string is a TOML string too. */
+function screenArgs(screen: ScreenLaunch | null | undefined): string[] {
+  if (!screen) return []
+  const set = {
+    command: screen.command,
+    args: screen.args,
+    startup_timeout_sec: 20,
+    tool_timeout_sec: Math.ceil(screen.waitMs / 1000),
+    // Its tools change nothing but a screen of their own, and with "never" nobody could be asked.
+    default_tools_approval_mode: 'approve',
+  }
+  return Object.entries(set).flatMap(([key, value]) => [
+    '-c',
+    `mcp_servers.${SCREEN_SERVER}.${key}=${JSON.stringify(value)}`,
+  ])
+}
 
 export const codexDriver: CodingDriver = {
   runtime: 'codex',
@@ -51,6 +69,7 @@ export const codexDriver: CodingDriver = {
       if (options.model) args.push('-m', options.model)
       const effort = checkedEffort(options.effort, CODEX_EFFORTS)
       if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
+      args.push(...screenArgs(options.screen))
       args.push('-')
       return args
     }
@@ -70,6 +89,7 @@ export const codexDriver: CodingDriver = {
     if (options.model) args.push('-m', options.model)
     const effort = checkedEffort(options.effort, CODEX_EFFORTS)
     if (effort) args.push('-c', `model_reasoning_effort="${effort}"`)
+    if (!options.worker) args.push(...screenArgs(options.screen))
     args.push('-')
     return args
   },

@@ -6,6 +6,7 @@ import type { ScoreDb } from '../db/index.ts'
 import { DESKS_MAX } from '../desks/desks.ts'
 import { SHARED_DESK } from '../desks/types.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
+import { getCodingAgent } from '../runtimes/coding/store.ts'
 import { readSharedSteps } from '../domain/watch-frames.ts'
 import type { EnginePort } from '../engines/registry.ts'
 import { HttpError } from '../errors.ts'
@@ -56,7 +57,9 @@ export function registerScreenRoutes(
   app.post('/api/agents/:agentId/bot-screen/try-again', paired, async (request, reply) => {
     const { agentId } = ParamsSchema.parse(request.params)
     // The shared browser starts by being taken over, never by the way of an agent (R6-3f).
-    if (agentId === SHARED_DESK || !getScoreAgent(db.sqlite, agentId)?.screen)
+    const has =
+      getScoreAgent(db.sqlite, agentId)?.screen || getCodingAgent(db.sqlite, agentId)?.browser
+    if (agentId === SHARED_DESK || !has)
       throw new HttpError(404, 'not_found', 'This agent has no screen.')
     desks.tryAgain(agentId)
     return reply.code(204).send()

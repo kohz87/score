@@ -38,6 +38,29 @@ export const GoalUseSchema = z.object({
 })
 export type GoalUse = z.infer<typeof GoalUseSchema>
 
+/** What an agent saw to be wrong in the goal's app (decision 250), with a picture that Score took. */
+export const GoalFindingSchema = z.object({
+  n: z.int().positive(),
+  round: z.int().positive(),
+  /** Name of the agent who saw it. */
+  by: z.string(),
+  title: z.string(),
+  severity: z.enum(['high', 'medium', 'low']),
+  steps: z.string(),
+  shouldBe: z.string(),
+  /** Its path in the app. */
+  page: z.string(),
+  width: z.int(),
+  height: z.int(),
+  picture: z.string(),
+  /** `changed`: files were changed since, and nobody has looked again. `fixed`: only after a second look. */
+  state: z.enum(['open', 'changed', 'fixed']),
+  /** The last look after the first. */
+  seen: z.object({ picture: z.string(), round: z.int().positive(), by: z.string() }).nullable(),
+  createdAt: z.iso.datetime(),
+})
+export type GoalFinding = z.infer<typeof GoalFindingSchema>
+
 export const GoalWorkSchema = z.object({
   id: z.string(),
   /** Whether the agent who starts has turns without an end; without, each stops after the time of any turn. */
@@ -80,6 +103,9 @@ export const GoalWorkSchema = z.object({
   leftBehind: z.array(z.string()).default([]),
   /** What its steps have used so far. Null: no program has said yet. */
   use: GoalUseSchema.nullable().default(null),
+  findings: z.array(GoalFindingSchema).default([]),
+  /** The copy's app, that Score runs while an agent looks at it. Null: no agent of the goal has a screen. */
+  app: z.enum(['running', 'stopped']).nullable().default(null),
 })
 export type GoalWork = z.infer<typeof GoalWorkSchema>
 export const GoalWorkResponseSchema = z.object({ asOfSeq: z.int().nonnegative(), work: GoalWorkSchema }) // prettier-ignore

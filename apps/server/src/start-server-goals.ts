@@ -8,6 +8,7 @@ import { goalCommands } from './domain/goals/work/store.ts'
 import type { EnginePort } from './engines/registry.ts'
 import type { Ingest } from './hub/ingest.ts'
 import type { CodingRuntime } from './runtimes/coding/service.ts'
+import { getCodingAgent } from './runtimes/coding/store.ts'
 
 export interface ServerGoalsDeps {
   db: ScoreDb
@@ -36,6 +37,7 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
   services.runner = runner
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })
   services.commands ??= goalCommands
+  services.screens ??= (sqlite, id) => (getCodingAgent(sqlite, id)?.browser ? ['browser'] : [])
   services.reportsLimit ??= reportsLimit
   return runner
 }

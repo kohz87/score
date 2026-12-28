@@ -84,6 +84,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   // Who has a part of a goal, whatever runs it; a turn at work on it is asked about as every turn.
   goal_parts: { agent_id: 'moves along', from_agent: 'moves along' },
   goal_commands: { agent_id: 'moves along' },
+  goal_findings: { agent_id: 'moves along', seen_by: 'moves along' }, // who saw it, whatever runs that agent now
   goal_steps: { agent_id: 'moves along' },
   goal_ticks: { agent_id: 'moves along' },
   hermes_copies: { agent_id: 'moves along' }, // the way back stays open through a change between Score and Codex
@@ -256,7 +257,7 @@ const NONE =
   coding_work coding_work_output
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks
-  fake_profiles gaps goal_orders goal_rooms goal_round_ends goal_rounds goal_words goal_work goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
+  fake_profiles gaps goal_app_failures goal_orders goal_rooms goal_round_ends goal_rounds goal_words goal_work goals ingest_checkpoints ingest_floors ingest_keys job_reads kanban_associations
   kanban_attempt_observations kanban_pages kanban_seen_events kanban_sources kanban_upgrade_links kanban_upgrade_state
   knowledge_rights knowledge_rights_before phone_begun knowledge_tags
     mcp_server_tools mcp_servers media memory_forgets meta model_calls model_prices model_providers model_visibility
@@ -268,7 +269,7 @@ const NONE =
     mcp_server_ways server_confirms phone_door phone_files phone_sends phones
   team_rules team_state telegram_asked telegram_buttons telegram_inbox telegram_outbox telegram_taken
   theme_swaps themes tool_results trigger_calls trigger_waits turn_messages typed_words wf_consumed wf_nodes wf_results wf_steps
-  work_installs workflow_definitions workspaces`.split(/\s+/)
+  work_app_runs work_apps work_installs workflow_definitions workspaces`.split(/\s+/)
 
 /** These two name their agent in `id`, as the projection does. */
 const BY_ID = ['agent_profiles', 'agents_proj', 'coding_agents']

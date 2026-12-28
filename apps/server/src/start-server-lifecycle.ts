@@ -16,6 +16,7 @@ import type { ScoreEngine } from './engines/registry.ts'
 import type { ServerApps } from './start-server-apps.ts'
 import type { ServerDesks } from './start-server-desks.ts'
 import type { ScoreWork } from './start-server-work.ts'
+import type { WorkApps } from './work-apps/types.ts'
 
 interface DualServer {
   server: Server
@@ -51,6 +52,7 @@ export class ServerLifecycle {
   score: ScoreEngine | undefined
   spendSnapshots: NodeJS.Timeout | undefined
   work: ScoreWork | undefined
+  workApps: Pick<WorkApps, 'close'> | undefined
   stopping = false
   private closing: Promise<void> | undefined
   // Background jobs that touch the database or the adapter after an await (samplers, sweeps). Shutdown stops new ones,
@@ -107,6 +109,8 @@ export class ServerLifecycle {
         await this.desks?.close()
         await this.programs?.close()
         await this.coding?.close()
+        // After its turns, each of which ends its own.
+        await this.workApps?.close()
         this.fakeMode?.removeFolders()
         await this.outbox?.stop()
       } finally {

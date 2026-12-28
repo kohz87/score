@@ -9,6 +9,7 @@ import {
   CodingBackendSchema,
   CodingModelsResponseSchema,
   isPersonalRuntime,
+  isPhone,
   LongWorkOutputSchema,
   LongWorkResponseSchema,
   PastAgentsSchema,
@@ -195,6 +196,8 @@ export function registerCodingAgentRoutes(
     if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
     if (body.maySchedule !== undefined && !isPersonalRuntime(agent.runtime))
       throw new HttpError(400, 'bad_request', 'This runtime has no setting for schedules.')
+    if (body.browser !== undefined && isPhone(request.headers['user-agent']))
+      throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
     if (body.effort) {
       const allowed = CODING_EFFORTS[agent.runtime]
       if (!allowed) throw new HttpError(400, 'bad_request', 'This runtime has no effort setting.')
@@ -262,12 +265,15 @@ export function registerCodingAgentRoutes(
           ? { quotaFloorPercent: body.quotaFloorPercent }
           : {}),
         ...(body.maySchedule !== undefined ? { maySchedule: body.maySchedule } : {}),
+        ...(body.browser !== undefined ? { browser: body.browser } : {}),
       })
       const { permission = current.permission } = body
       return (
         permission !== current.permission || (workspace ?? current.workspace) !== current.workspace
       )
     })
+    // Off is off: it doesn't wait for the turn that has it.
+    if (body.browser === false) await coding.screens?.stop(agentId)
     // What it asks was asked for the old level or folder (RT.CC-11). An answer in between counts for nothing: it is held
     // against the settings of now.
     if (moved)
