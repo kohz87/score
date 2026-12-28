@@ -42,6 +42,7 @@ import type { MediaStore } from './media/store.ts'
 import { makeCheckSpawner } from './runtimes/check/spawn-check.ts'
 import { realDisk } from './runtimes/score/sandbox/disk-guard.ts'
 import type { Clock } from './runtimes/score/types.ts'
+import { scriptRefusal } from './runtimes/coding/long-work/list-scripts.ts'
 import type { ScoreParts } from './start-server-score.ts'
 import type { PersonBox } from './start-server-score-tools.ts'
 import type { AgentWorkspaces } from './workspace/agent-workspace.ts'
@@ -217,6 +218,7 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
     copies: workCopies,
     goals: createGoalPlace({
       ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
+      refused: scriptRefusal,
       home: goalHome,
     }),
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(

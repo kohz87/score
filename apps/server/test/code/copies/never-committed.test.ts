@@ -32,6 +32,7 @@ function placed() {
     store: all.store,
     git,
     spawn: makeCheckSpawner(policy),
+    refused: () => null,
     home,
   })
   const begin = async (ignore: string): Promise<MadePlace & { root: string; branch: string }> => {
@@ -297,6 +298,7 @@ test('a file that couldn’t be written all the way counts as well', async () =>
   const seen: string[][] = []
   const watched = createGoalPlace({
     ...{ copies: all, git: {} as never, spawn: () => Promise.reject(new Error()) },
+    refused: () => null,
     store: {
       ...store,
       remember: (...of) => {

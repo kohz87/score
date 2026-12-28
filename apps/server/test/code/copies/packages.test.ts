@@ -19,7 +19,7 @@ function placed(free = 2 ** 50) {
   const all = copies({ disk: { ...realDisk, free: async () => free } })
   const { at, policy, store } = all
   const git = createCopyGit({ sandbox: at.box, rows: NO_ROWS, sleep: async () => {}, home: at.home }) // prettier-ignore
-  const place = createGoalPlace({ ...{ copies: all.copies, store, git }, spawn: makeCheckSpawner(policy) }) // prettier-ignore
+  const place = createGoalPlace({ ...{ copies: all.copies, store, git }, spawn: makeCheckSpawner(policy), refused: () => null }) // prettier-ignore
   const own = at.at.own
   const commit = (files: Record<string, string>) => {
     for (const [name, text] of Object.entries(files)) at.put(name, text)

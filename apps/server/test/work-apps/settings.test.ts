@@ -27,6 +27,9 @@ const SCRIPTS = JSON.stringify({
     build: 'x',
     'db:push': 'x',
     out: 'npm publish',
+    setup: 'npm run db:deploy',
+    'db:deploy': 'prisma migrate deploy',
+    far: 'npm run setup && npm run out',
   },
 })
 
@@ -204,11 +207,11 @@ const project = mkdtempSync(join(tmpdir(), 'project-'))
 writeFileSync(join(project, 'package.json'), SCRIPTS)
 afterAll(() => rmSync(project, { recursive: true }))
 
-test.each(['npm run dev', 'npm start', 'pnpm run dev', 'node server.mjs --port=3000', './start', 'npx prisma generate', 'npx prisma migrate deploy', 'npx prisma db push', 'npx prisma migrate reset --force', 'prisma db push', 'npm run db:push', 'npm run build'])(
+test.each(['npm run dev', 'npm start', 'pnpm run dev', 'node server.mjs --port=3000', './start', 'npx prisma generate', 'npx prisma migrate deploy', 'npx prisma db push', 'npx prisma migrate reset --force', 'prisma db push', 'npm run db:push', 'npm run build', 'npm run setup'])(
   '“%s” may run in the box of an app',
   (command) => expect(appCommandProblem(command, project)).toBeNull(),
 ) // prettier-ignore
-test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"', 'git push', 'git reset --hard', 'npm publish', 'rm -rf data', 'npm run a && npm run b', 'npm run other', 'npm run out', 'npx cowsay', 'npx prisma x --require=y', 'npm --prefix ../x start', 'curl x'])(
+test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"', 'git push', 'git reset --hard', 'npm publish', 'rm -rf data', 'npm run a && npm run b', 'npm run other', 'npm run out', 'npm run far', 'npx cowsay', 'npx prisma x --require=y', 'npm --prefix ../x start', 'curl x'])(
   '“%s” may not',
   (command) => expect(appCommandProblem(command, project)).toMatch(/\.$/),
 ) // prettier-ignore
