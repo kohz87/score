@@ -2,7 +2,7 @@
 // `[long:NAME]` in the first message says what it does. It never talks to a model.
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
@@ -15,6 +15,11 @@ export async function playLong(args, begun) {
     process.stdout.write(
       `${JSON.stringify({ ...record, session_id: SESSION, uuid: randomUUID() })}\n`,
     )
+  /** For the test: what it was told to do, and what it started. */
+  const note = (what) => {
+    const file = process.env.SCORE_CODING_FAKE_LOG
+    if (file) appendFileSync(`${file}.notes`, `${JSON.stringify({ pid: process.pid, ...what })}\n`)
+  }
   const system = (subtype, rest = {}) => say({ type: 'system', subtype, ...rest })
   const state = (now) => system('session_state_changed', { state: now })
   const life = (id, now) => say({ type: 'command_lifecycle', command_uuid: id, state: now })
@@ -69,6 +74,7 @@ export async function playLong(args, begun) {
     const line = JSON.parse(text)
     if (line.type === 'control_request' && !deaf) {
       const { subtype, task_id: id } = line.request
+      note({ told: subtype })
       if (subtype === 'stop_task') {
         tasks.get(id)?.child.kill('SIGTERM')
         taskOver(id, 'killed')
@@ -90,9 +96,14 @@ export async function playLong(args, begun) {
     const file = join(tmpdir(), `${id}.output`)
     writeFileSync(file, `output of ${id}\n`)
     use(call, text, { run_in_background: true })
-    const child = spawn(process.execPath, ['-e', `setTimeout(() => {}, ${ms})`], {
-      stdio: 'ignore',
+    // In a group of its own, as Claude Code starts them. It only stays once the test knows of it.
+    const script = `process.stdin.once('data', () => { process.stdin.destroy(); setTimeout(() => {}, ${ms}) })`
+    const child = spawn(process.execPath, ['-e', script], {
+      ...{ stdio: ['pipe', 'ignore', 'ignore'], detached: true },
     })
+    child.stdin.on('error', () => {})
+    note({ child: child.pid })
+    child.stdin.end('stay')
     tasks.set(id, { child, call, file, text })
     listed()
     system('task_started', {
@@ -101,6 +112,29 @@ export async function playLong(args, begun) {
     })
     answer(call, 'running', { backgroundTaskId: id, backgroundOutputPath: file })
     return new Promise((resolve) => child.on('exit', resolve))
+  }
+
+  /** Asks the host as the program does, and says what came back. */
+  const askHost = async (call, about = {}) => {
+    const input = { command: 'du -sh build' }
+    const id = randomUUID()
+    say({
+      ...{ type: 'control_request', request_id: id },
+      request: {
+        ...{ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: call },
+        ...{ decision_reason_type: 'other', ...about },
+      },
+    })
+    const { response } = await next((line) => line.response?.request_id === id)
+    return response.response
+  }
+  /** What the host writes later is read as a turn of its own. */
+  const readNext = async () => {
+    const line = await next(user)
+    state('running')
+    life(line.uuid, 'started')
+    blocks('assistant', [{ type: 'text', text: line.message.content }])
+    return line
   }
 
   const first = await next(user)
@@ -163,24 +197,82 @@ export async function playLong(args, begun) {
       void background('bg1', 600_000)
       await new Promise(() => {})
       break
+    case 'server':
+      // Started and forgotten: it goes on until somebody ends it.
+      background('bg1', 600_000, 'pnpm dev')
+      turn('started.')
+      life(first.uuid, 'completed')
+      state('idle')
+      await next((line) => line.request?.subtype === 'stop_task')
+      state('running')
+      init()
+      turn('it was stopped.', { origin: { kind: 'task-notification' } })
+      break
+    case 'two-asks': {
+      // Both at once, and the same.
+      use('toolu_ask1', 'du -sh build')
+      use('toolu_ask2', 'du -sh build')
+      state('requires_action')
+      const both = await Promise.all([askHost('toolu_ask1'), askHost('toolu_ask2')])
+      answer('toolu_ask1', both[0].message)
+      answer('toolu_ask2', both[1].message)
+      turn(both.map((one) => one.message).join(' | '))
+      life(first.uuid, 'completed')
+      for (let n = 0; n < 2; n += 1) {
+        state('idle')
+        const line = await readNext()
+        if (/now allowed/.test(line.message.content)) {
+          use('toolu_ask3', 'du -sh build')
+          turn(`again: ${(await askHost('toolu_ask3')).behavior}`)
+        } else turn('Then not.')
+        life(line.uuid, 'completed')
+      }
+      break
+    }
+    case 'own-agents': {
+      // One in a copy of the project asks, then the turn itself for the same, then one that nobody knows.
+      const input = { description: 'Build the \n list', prompt: 'x', isolation: 'worktree' }
+      blocks('assistant', [{ type: 'tool_use', id: 'toolu_own', name: 'Agent', input }])
+      mkdirSync(join(process.cwd(), '.claude', 'worktrees', 'agent-own1'), { recursive: true })
+      system('task_started', {
+        ...{ task_id: 'own1', tool_use_id: 'toolu_own', task_type: 'local_agent' },
+        ...{ description: input.description, spawn_depth: 1 },
+      })
+      const said = []
+      const from = { own1: 'toolu_a', '': 'toolu_b', nobody: 'toolu_c' }
+      for (const [agent, call] of Object.entries(from))
+        said.push(await askHost(call, agent ? { agent_id: agent } : {}))
+      turn(said.map((one) => `${one.behavior}: ${one.message ?? ''}`).join(' | '))
+      life(first.uuid, 'completed')
+      if (!/^Nobody has answered/.test(said[0].message ?? '')) break
+      state('idle')
+      const line = await readNext()
+      turn('passed on.')
+      life(line.uuid, 'completed')
+      break
+    }
+    case 'taken-back': {
+      use('toolu_front', 'pnpm test')
+      await next(user)
+      const line = await next(user)
+      answer('toolu_front', 'passed')
+      life(line.uuid, 'started')
+      turn(`read: ${line.message.content}`)
+      life(line.uuid, 'completed')
+      life(first.uuid, 'completed')
+      process.exit(0)
+      break
+    }
     case 'ask':
     case 'ask-hook': {
       const ask = async (call) => {
-        const input = { command: 'du -sh build' }
-        use(call, input.command)
+        use(call, 'du -sh build')
         state('requires_action')
-        const id = randomUUID()
-        say({
-          ...{ type: 'control_request', request_id: id },
-          request: {
-            ...{ subtype: 'can_use_tool', tool_name: 'Bash', input, tool_use_id: call },
-            decision_reason_type: name === 'ask' ? 'other' : 'hook',
-            decision_reason: 'The project wants a person to look.',
-          },
+        const { behavior, message } = await askHost(call, {
+          decision_reason_type: name === 'ask' ? 'other' : 'hook',
+          decision_reason: 'The project wants a person to look.',
         })
-        const { response } = await next((line) => line.type === 'control_response')
         state('running')
-        const { behavior, message } = response.response
         answer(call, behavior)
         turn(`${call} ${behavior}${message ? `: ${message}` : ''}`)
         return message ?? ''
@@ -189,10 +281,7 @@ export async function playLong(args, begun) {
       life(first.uuid, 'completed')
       state('idle')
       // The answer comes later, as something to read; then it does the same again.
-      const line = await next(user)
-      state('running')
-      life(line.uuid, 'started')
-      blocks('assistant', [{ type: 'text', text: line.message.content }])
+      const line = await readNext()
       if (/now allowed/.test(line.message.content)) await ask('toolu_ask2')
       else turn('Then not.')
       life(line.uuid, 'completed')

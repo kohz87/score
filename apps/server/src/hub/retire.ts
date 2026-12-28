@@ -202,7 +202,7 @@ export function retireIngestKeys(
 
 /**
  * Retention contract for `coding:<agent>` ingest keys. A run's detailed event keys (`coding:<run>:running` and
- * `coding:<run>:<index>`) are only needed while the run can still change. They go once the run is terminal (or
+ * `coding:<run>:<index>`, that it was heard, and what its long work does, `long:<run>:…`) are only needed while the run can still change. They go once the run is terminal (or
  * already pruned), its result is delivered (no `coding_pending_terminals` row) and its launch is settled (or it never
  * had one). The `admitted:*` and `coding:<run>:terminal` keys stay as the bounded per-run replay guard, and a replayed
  * event or running observation against a terminal run applies nothing anyway. Pending and unsettled runs keep
@@ -216,16 +216,20 @@ export function reclaimCodingEventKeys(db: ScoreDb, batchSize: number): number {
       Number(
         sqlite
           .prepare(
-            `WITH detail AS (
-               SELECT rowid AS rid,
-                      substr(identity, 8, instr(substr(identity, 8), ':') - 1) AS run_id,
-                      substr(identity, 8 + instr(substr(identity, 8), ':')) AS tail
+            `WITH named AS (
+               SELECT rowid AS rid, identity LIKE 'long:%' AS long,
+                      substr(identity, instr(identity, ':') + 1) AS rest
                FROM ingest_keys
-               WHERE source LIKE 'coding:%' AND identity LIKE 'coding:%' AND instr(substr(identity, 8), ':') > 0
+               WHERE source LIKE 'coding:%' AND (identity LIKE 'coding:%' OR identity LIKE 'long:%')
+             ), detail AS (
+               SELECT rid, long, substr(rest, 1, instr(rest, ':') - 1) AS run_id,
+                      substr(rest, instr(rest, ':') + 1) AS tail
+               FROM named WHERE instr(rest, ':') > 0
              )
              DELETE FROM ingest_keys WHERE rowid IN (
                SELECT d.rid FROM detail d
-               WHERE (d.tail = 'running' OR (d.tail <> '' AND d.tail NOT GLOB '*[^0-9]*'))
+               WHERE (d.long OR d.tail = 'running' OR d.tail GLOB 'heard:[0-9]*'
+                      OR (d.tail <> '' AND d.tail NOT GLOB '*[^0-9]*'))
                  AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id = d.run_id
                                  AND r.status NOT IN ('completed', 'failed', 'cancelled', 'interrupted'))
                  AND NOT EXISTS (SELECT 1 FROM coding_pending_terminals t WHERE t.run_id = d.run_id)

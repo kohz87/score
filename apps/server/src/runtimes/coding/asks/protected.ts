@@ -14,6 +14,8 @@ export interface Kept {
   /** Folders and files that may be read but not written: the program's own settings. */
   settings: readonly string[]
   home: string
+  /** The copy of the project that one of the program's own agents works in: below `.claude`, and yet no setting. */
+  copy?: string
   /** Where a path leads through links; the path itself when that can't be told. */
   real(this: void, path: string): string
 }
@@ -27,6 +29,20 @@ const PROJECT_SETTINGS = ['.claude', '.mcp.json', '.codex'] as const
 export const PROJECT_SETTINGS_BELOW = PROJECT_SETTINGS.flatMap((one) =>
   one.endsWith('.json') ? [`/**/${one}`] : [`/**/${one}`, `/**/${one}/**`],
 )
+
+const COPIES = 'worktrees'
+/**
+ * The same with one gap, for long work: the copies in which the program's own agents work are in `.claude/worktrees`. A copy's
+ * own settings are closed as everywhere. A "deny" has no exceptions, so this names every other name, letter by letter.
+ */
+export const PROJECT_SETTINGS_BUT_COPIES = [
+  ...PROJECT_SETTINGS_BELOW.filter((one) => !one.includes('/.claude')),
+  ...[
+    ...[...COPIES].map((letter, i) => `${COPIES.slice(0, i)}[!${letter}]*`),
+    ...[...COPIES].slice(1).map((_, i) => COPIES.slice(0, i + 1)),
+    `${COPIES}?*`,
+  ].flatMap((one) => [`/**/.claude/${one}`, `/**/.claude/${one}/**`]),
+]
 
 const WILD = /[*?[]/
 /** A set of letters in brackets counts as any one letter: these rules only ever refuse, so the wider reading counts. */
@@ -53,9 +69,15 @@ export type Use = 'read' | 'write' | 'command'
 
 function keptAbsolute(path: string, kept: Kept, use: Use): boolean {
   const names = path.split('/')
+  const { copy } = kept
+  const inCopy = copy !== undefined && path.startsWith(`${copy}/`)
   const holds = (one: string) => under(names, one)
   if (names.some(isEnvName) || kept.folders.some(holds) || kept.files.some(holds)) return true
-  return use !== 'read' && (kept.settings.some(holds) || isProjectSetting(names))
+  return (
+    use !== 'read' &&
+    (kept.settings.some(holds) ||
+      isProjectSetting(inCopy ? path.slice(copy.length).split('/') : names))
+  )
 }
 
 /** `~` is the person's home, for what is judged and for what the card shows. */

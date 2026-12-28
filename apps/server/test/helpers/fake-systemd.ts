@@ -55,6 +55,8 @@ export interface FakeHooks {
   /** What `systemctl show` reports as ExecMainStatus / ExecMainPID instead of the supervisor's own. */
   execMainStatus?: number
   execMainPid?: number
+  /** The programs that these processes started, wherever they went: the unit holds them too. */
+  members?: (pids: number[]) => number[]
   /** Runs when the supervisor exited, before the unit is collected (a test erases receipts the way a crash would). */
   onExit?: (info: { receiptDir: string; code: number }) => void
 }
@@ -151,7 +153,10 @@ export class FakeSystemd {
     const dir = mkdtempSync(join(tmpdir(), 'score-fakesd-'))
     this.dirs.push(dir)
     mkdirSync(join(dir, 'cg'))
-    const cgroup = { ...fakeCgroup(join(dir, 'cg')), path: `/fake/${name}` }
+    const cgroup = {
+      ...fakeCgroup(join(dir, 'cg'), (pids) => this.hooks.members?.(pids) ?? []),
+      path: `/fake/${name}`,
+    }
     const pid = this.nextPid++
     const unit: FakeUnit = {
       name,

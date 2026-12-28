@@ -87,7 +87,8 @@ export interface RunHandlers {
 
 /** What stays open to a program that works long: more input, until it is told that nothing more comes. */
 export interface ProgramInput {
-  write(text: string): void
+  /** False: nobody took it, so it is never read. */
+  write(text: string): boolean
   end(): void
 }
 

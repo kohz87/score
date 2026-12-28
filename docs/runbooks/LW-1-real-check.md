@@ -90,11 +90,23 @@ built from these recordings. `coding-long-work-recordings.test.ts` and `coding-l
 ## Real check before switching on
 
 Long work (LW-2) is off for every agent. It was built on the recordings and a made-up program; nothing of it has run with the real one yet.
+First the script, for every new version of Claude Code (some minutes, on your plan, small model):
+
+```
+pnpm long-work-check --real
+```
+
+It makes `~/score-long-work-check` with a Git project, plays the points of `scripts/long-work-check/points.ts`, prints which passed and takes
+the folder away again. `--only answer,stop` plays some of them. When all passed, add the version in
+`apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
+Score's cards, database and units. By hand, once before switching on: the rest, and all of **Long**.
+
 Do this on a test copy of Score with its own data and ports, a made-up Git project, a small model, never Full access. Write the result beside each step.
 
 **Prepare**
 
-1. `claude --version` must say 2.1.358. Another version keeps the ordinary way and says so once in the chat; add it to `versions` in `claude-long.ts` only after this list.
+1. `claude --version` must be on the list in `versions.ts`. With another version the turn waits, and a card in the chat says why. The computer must have
+   units (the agent's page says so): without them long work doesn't start.
 2. Make a Claude Code agent with "workspace write" in the project. Commit once, make a job branch, commit once more.
 3. Stop the test copy. In its database: `UPDATE coding_agents SET long_work = 1 WHERE id = '<agent>';`. Start it.
    To switch off: the same with `0`. Turns at work go on as they began.
@@ -121,7 +133,7 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 14. Put an `AGENTS.md` in the project and a `CLAUDE.md` in the folder above. Ask what both say: it must know both (`instructionFiles`).
 15. Ask an own agent what Score's rules for it are. It doesn't get Score's text; see whether the main agent wrote what matters into its task.
 
-**Stop and leftovers, once as a unit and once without**
+**Stop and leftovers**
 
 16. Stop during a command in front and one in the background. Both end at once, the turn says stopped, `ps` shows nothing of it.
 17. Kill the program (SIGKILL) with a command in the background: nothing of it is left, and the turn says that it ended without an answer.

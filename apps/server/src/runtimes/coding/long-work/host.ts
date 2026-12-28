@@ -5,6 +5,7 @@ import {
   UNCHECKED,
   type Asker,
   type AskAnswer,
+  type Sender,
 } from '../asks/ask-session.ts'
 import type { ProgramInput } from '../coding-socket-types.ts'
 import { rememberId } from '../note.ts'
@@ -18,20 +19,32 @@ import { HostRecord, ToolQuestion } from './records.ts'
  * has to look so for this long.
  */
 export const SETTLE_MS = 1_000
+/**
+ * The program says at once that it has a message, also in the middle of a step. One it says nothing of for this long is held by
+ * nobody: the turn doesn't wait for it, and the person's next turn answers it.
+ */
+export const HELD_MS = 30_000
 
 interface Said {
   /** Told once the program has read it. Never for one that it has not. */
   read?: () => void
   state: 'sent' | 'read' | 'done'
+  /** The program said that it has it. */
+  held: boolean
+  lost?: NodeJS.Timeout | 'lost'
 }
 
 export interface HostOptions {
   asker: Asker | null
+  /** Which of the program's own agents asks, and where it works; null: that can't be told. */
+  sender?: ((agentId: string) => Sender | null) | undefined
   onError?: ((error: unknown) => void) | undefined
   /** The input is closed: what comes now is for the next turn. */
   onClosed?: (() => void) | undefined
 }
 
+const UNKNOWN_SENDER =
+  'Score can’t tell in which folder this would run, so it wasn’t allowed. Leave it to the agent that started you.'
 const line = (value: unknown) => `${JSON.stringify(value)}\n`
 const userLine = (id: string, text: string) =>
   line({
@@ -58,7 +71,7 @@ export class ClaudeHost {
   /** The first line: what the turn is about. It goes in as the program starts. */
   first(text: string): string {
     const id = randomUUID()
-    this.messages.set(id, { state: 'sent' })
+    this.messages.set(id, { state: 'sent', held: false })
     return userLine(id, text)
   }
 
@@ -75,8 +88,18 @@ export class ClaudeHost {
   say(text: string, read?: () => void): boolean {
     if (!this.open) return false
     const id = randomUUID()
-    this.messages.set(id, { state: 'sent', ...(read ? { read } : {}) })
-    this.input?.write(userLine(id, text))
+    const message: Said = { state: 'sent', held: false, ...(read ? { read } : {}) }
+    this.messages.set(id, message)
+    if (!this.input?.write(userLine(id, text))) {
+      this.messages.delete(id)
+      return false
+    }
+    // Its word may have come already.
+    if (!message.held)
+      message.lost = setTimeout(() => {
+        message.lost = 'lost'
+        this.look()
+      }, HELD_MS)
     this.look()
     return true
   }
@@ -85,6 +108,11 @@ export class ClaudeHost {
   cardsOpen(open: boolean): void {
     this.cards = open
     this.look()
+  }
+
+  /** Ends what runs in the background, and nothing else: the program goes on and hears of it. */
+  stopTasks(tasks: readonly string[] = this.tasks): void {
+    for (const task of tasks) this.control({ subtype: 'stop_task', task_id: task })
   }
 
   /** Asks the program to stop everything it has open. Who asks this ends it a moment later in any case. */
@@ -99,6 +127,7 @@ export class ClaudeHost {
   end(): void {
     this.closed = true
     clearTimeout(this.settle)
+    for (const { lost } of this.messages.values()) if (lost !== 'lost') clearTimeout(lost)
     for (const asked of this.questions.values()) asked.abort()
     this.questions.clear()
   }
@@ -124,7 +153,7 @@ export class ClaudeHost {
 
   private endOpen(): void {
     // Each task by its own name: an interrupt only ends what runs in front.
-    for (const task of this.tasks) this.control({ subtype: 'stop_task', task_id: task })
+    this.stopTasks()
     this.control({ subtype: 'interrupt' })
   }
 
@@ -135,7 +164,11 @@ export class ClaudeHost {
 
   private lifecycle(id: string, state: 'queued' | 'started' | 'completed' | 'cancelled'): void {
     const message = this.messages.get(id)
-    if (!message || message.state === 'done' || state === 'queued') return
+    if (!message || message.state === 'done') return
+    message.held = true
+    if (message.lost !== 'lost') clearTimeout(message.lost)
+    delete message.lost
+    if (state === 'queued') return
     // Cancelled before it was read: it stays with the person's next turn.
     if (message.state === 'sent' && state !== 'cancelled') message.read?.()
     message.state = state === 'started' ? 'read' : 'done'
@@ -152,6 +185,8 @@ export class ClaudeHost {
     const deny = (message: string) => this.answer(id, { behavior: 'deny', message }, {})
     if (!data || !asker || this.stopping) return deny(UNCHECKED)
     if (this.questions.size >= MAX_OPEN_QUESTIONS) return deny(TOO_MANY)
+    const from = data.agent_id == null ? undefined : (this.options.sender?.(data.agent_id) ?? null)
+    if (from === null) return deny(UNKNOWN_SENDER)
     const ended = new AbortController()
     this.questions.set(id, ended)
     const { tool_name: tool, tool_use_id: toolUseId, input } = data
@@ -159,7 +194,7 @@ export class ClaudeHost {
       kind: data.decision_reason_type ?? 'unknown',
       words: data.decision_reason ?? null,
     }
-    void asker({ tool, toolUseId, input, why }, ended.signal)
+    void asker({ tool, toolUseId, input, why, ...(from ? { from } : {}) }, ended.signal)
       .catch((error: unknown): AskAnswer => {
         this.options.onError?.(error)
         return { behavior: 'deny', message: UNCHECKED }
@@ -190,7 +225,9 @@ export class ClaudeHost {
     return (
       this.state === 'idle' &&
       this.tasks.length === 0 &&
-      [...this.messages.values()].every((message) => message.state === 'done')
+      [...this.messages.values()].every(
+        (message) => message.state === 'done' || message.lost === 'lost',
+      )
     )
   }
 

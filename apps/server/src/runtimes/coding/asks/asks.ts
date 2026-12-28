@@ -7,7 +7,13 @@ import { readApprovalRow, WITH_THE_RUN } from '../../../domain/approval-store.ts
 import { readBaseline, readOverrides } from '../../../domain/team-rules.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { APPROVAL_WAIT_MS } from '../../score/tools/limits.ts'
-import { UNCHECKED, type AskAnswer, type AskedQuestion, type Asker } from './ask-session.ts'
+import {
+  UNCHECKED,
+  type AskAnswer,
+  type AskedQuestion,
+  type Asker,
+  type Sender,
+} from './ask-session.ts'
 import type { Kept } from './protected.ts'
 import { judgeQuestion } from './question.ts'
 import type { Asking, Judged } from './question-types.ts'
@@ -27,7 +33,7 @@ import {
   type Seen,
 } from './store.ts'
 import type { AskClock } from './turn-clock.ts'
-import { withReason } from './reason.ts'
+import { nameOf, withReason, withSender } from './reason.ts'
 
 // From a question of a coding program to its answer (RT.CC-11): judge it, put the card there, wait, read the answer again from
 // the database, write the "allow" down, and only then let it go out. Every other way through here ends in a "deny".
@@ -67,7 +73,7 @@ interface OpenTurn extends AskTurn {
   /** Stopping or over: nothing is allowed any more. */
   over: boolean
   used: Set<string>
-  /** Cards that stayed after their time, by what they ask (`Question.digest`). */
+  /** Cards that stayed after their time, by their id: two may ask for the same. */
   kept: Map<string, Card>
 }
 interface Card {
@@ -75,6 +81,7 @@ interface Card {
   asked: Asked
   /** The rules as they were when it was put there. */
   rules: string
+  from: Sender | undefined
 }
 interface Waiting {
   turn: OpenTurn
@@ -98,12 +105,21 @@ const NO_TIME =
   'This turn has waited for the person as long as it may, so nobody was asked. Say in your reply what is left to do.'
 const NOT_NOW =
   'Nobody has answered yet, so not now. Go on with other work that doesn’t need this. The question stays open, and you are told of the answer. Don’t look for another way to do it.'
+/** The same for one of the program's own agents: Score can't write to it. */
+const NOT_NOW_OWN =
+  'Nobody has answered yet, so not now. Go on with other work that doesn’t need this. The question stays open, and the agent that started you is told of the answer. Say in your answer what is left. Don’t look for another way to do it.'
 const GONE = 'What you asked before can’t be allowed any more. Ask again if you still need it:'
 const ANSWERED: Record<Exclude<Seen, 'pending'>, string> = {
   yes: 'The person has now allowed what you asked before. If you still need it, do exactly the same again, and it runs:',
   no: 'The person said no to what you asked before. Don’t do it, and don’t look for another way:',
   ...{ expired: GONE, changed: GONE, stopped: GONE },
 }
+/** Whose question it was: the turn itself hears the answer, and only it can reach its own agents. */
+const toldTo = (from: Sender | undefined, seen: Exclude<Seen, 'pending'>): string =>
+  from
+    ? `This is about a question of your own agent ${nameOf(from)} (${from.id}), not about one of yours. It works in ${from.folder}, and the answer is only for that folder. Pass it on to that agent. ${ANSWERED[seen]}`
+    : ANSWERED[seen]
+const folderOf = (turn: AskTurn, { from }: AskedQuestion) => from?.folder ?? turn.folder
 /** So much of a question as the program needs to know which one is meant. */
 const NAMED_CHARS = 500
 /** The program's stream names the step a moment before or after the question comes. */
@@ -147,7 +163,7 @@ export class CodingAsks {
       if (one.turn === turn) {
         one.wake()
         // Nobody waits at a card that stayed; it closes with the run.
-        if (turn.kept.get(one.asked.question.digest)?.approvalId === id) this.waiting.delete(id)
+        if (turn.kept.has(id)) this.waiting.delete(id)
       }
   }
 
@@ -177,8 +193,12 @@ export class CodingAsks {
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
-    const judged = judgeQuestion(question, { folder: turn.folder, kept: kept(), never, contentOf })
-    return judged.ok ? withReason(judged, question.why) : judged
+    const folder = folderOf(turn, question)
+    const own = question.from?.own ? { copy: folder } : {}
+    const judged = judgeQuestion(question, {
+      ...{ folder, kept: { ...kept(), ...own }, never, contentOf },
+    })
+    return judged.ok ? withSender(withReason(judged, question.why), question.from) : judged
   }
 
   private async submit(
@@ -211,14 +231,26 @@ export class CodingAsks {
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
     if (db.durableTx((sqlite) => allowByGrant(sqlite, asked, new Date().toISOString())))
       return { behavior: 'allow' }
-    const kept = turn.kept.get(judged.digest)
+    const kept = this.keptFor(turn, judged.digest)
     if (kept) return this.waitAt(turn, question, kept, over, signal)
     if (turn.clock.mayWait === 0) return deny(NO_TIME)
     for (let left = STEP_TRIES; left > 0 && !stepOf(db.sqlite, asked) && !over(); left -= 1)
       await pause(STEP_EVERY_MS)
     if (over()) return deny(STOPPED)
     const rules = db.read((sqlite) => this.rules(sqlite, turn))
-    return this.waitAt(turn, question, { approvalId: randomUUID(), asked, rules }, over, signal)
+    return this.waitAt(
+      turn,
+      question,
+      { approvalId: randomUUID(), asked, rules, from: question.from },
+      over,
+      signal,
+    )
+  }
+
+  /** A card that stayed and asks for exactly this: one with a yes first, so that each yes is used once. */
+  private keptFor(turn: OpenTurn, digest: string): Card | undefined {
+    const same = [...turn.kept.values()].filter((card) => card.asked.question.digest === digest)
+    return same.find((card) => !this.waiting.has(card.approvalId)) ?? same[0]
   }
 
   /** Waits at a card for its answer. One that isn't there yet is put there first. */
@@ -239,7 +271,7 @@ export class CodingAsks {
       woken = true
       wake()
     }
-    let there = turn.kept.delete(asked.question.digest)
+    let there = turn.kept.delete(approvalId)
     if (there) this.tellOpen(turn)
     this.waiting.set(approvalId, { turn, asked, wake: onWake })
     signal.addEventListener('abort', onWake)
@@ -248,7 +280,9 @@ export class CodingAsks {
     let seen: Seen = 'stopped'
     let notNow = false
     try {
-      const until = Date.now() + Math.min(this.deps.waitMs ?? APPROVAL_WAIT_MS, turn.clock.mayWait)
+      const waitMs = Math.min(this.deps.waitMs ?? APPROVAL_WAIT_MS, turn.clock.mayWait)
+      // Not by the computer's clock: set back, it would make this longer.
+      const since = performance.now()
       if (there)
         await this.submit(turn, (sqlite, now) =>
           over() ? [] : setAsking(sqlite, turn.runId, approvalId, now),
@@ -258,10 +292,10 @@ export class CodingAsks {
           if (over()) return []
           const drafts = putCard(
             sqlite,
-            { ...asked, approvalId, label: turn.label, folder: turn.folder, long },
+            { ...asked, approvalId, label: turn.label, folder: folderOf(turn, question), long },
             {
               ...{ now, at: new Date().toISOString() },
-              expiresAt: long ? WITH_THE_RUN : new Date(until).toISOString(),
+              expiresAt: long ? WITH_THE_RUN : new Date(Date.now() + waitMs).toISOString(),
             },
           )
           there = drafts.length > 0
@@ -272,7 +306,7 @@ export class CodingAsks {
         if (over()) break
         seen = db.read((sqlite) => look(sqlite, approvalId, asked, turn.settings))
         if (seen !== 'pending') break
-        const left = until - Date.now()
+        const left = waitMs - (performance.now() - since)
         if (left <= 0 && long) {
           notNow = true
           break
@@ -305,7 +339,7 @@ export class CodingAsks {
     }
     if (notNow) {
       await this.submit(turn, (sqlite, now) => this.worksOn(sqlite, turn, now))
-      return deny(NOT_NOW)
+      return deny(question.from ? NOT_NOW_OWN : NOT_NOW)
     }
     if (!there) return deny(seen === 'pending' ? UNCHECKED : STOPPED)
     if (over()) {
@@ -332,9 +366,8 @@ export class CodingAsks {
       if (again.digest !== asked.question.digest) return CHANGED
       const mayGrant = this.rules(sqlite, turn) === rules
       const now = new Date().toISOString()
-      const usedBy = question.toolUseId === asked.toolUseId ? null : question.toolUseId
       const { settings } = turn
-      const said = allowByCard(sqlite, asked, { approvalId, settings, mayGrant, long, usedBy }, now)
+      const said = allowByCard(sqlite, asked, { approvalId, settings, mayGrant, long }, now)
       return said === 'yes' ? null : SAID[said]
     })
     return last === null ? { behavior: 'allow' } : deny(last)
@@ -348,18 +381,18 @@ export class CodingAsks {
   /** The card stays, and whoever answers it finds the turn: the program hears of the answer, once. */
   private keep(turn: OpenTurn, card: Card): void {
     const { approvalId, asked } = card
-    const { digest, title, text } = asked.question
-    turn.kept.set(digest, card)
+    const { title, text } = asked.question
+    turn.kept.set(approvalId, card)
     const wake = () => {
-      if (this.closed || turn.over || turn.kept.get(digest) !== card) return
+      if (this.closed || turn.over || turn.kept.get(approvalId) !== card) return
       const seen = this.deps.db.read((sqlite) => look(sqlite, approvalId, asked, turn.settings))
       if (seen === 'pending') return
       this.waiting.delete(approvalId)
       // A yes stays for the call that comes for it.
-      if (seen !== 'yes') turn.kept.delete(digest)
+      if (seen !== 'yes') turn.kept.delete(approvalId)
       this.tellOpen(turn)
       const named = text.length > NAMED_CHARS ? `${text.slice(0, NAMED_CHARS)} …` : text
-      turn.long?.tell(`${ANSWERED[seen]}\n${title}: ${named}`)
+      turn.long?.tell(`${toldTo(card.from, seen)}\n${title}: ${named}`)
     }
     this.waiting.set(approvalId, { turn, asked, wake })
     this.tellOpen(turn)

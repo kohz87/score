@@ -55,7 +55,7 @@ export function saveOutput(
 }
 
 /** The turn itself rests, and something that it started is at work. */
-const isBeside = ({ state, commands, agents }: LongWork): boolean =>
+export const isBeside = ({ state, commands, agents }: LongWork): boolean =>
   state === 'waiting' && [...commands, ...agents].some((one) => one.state === 'running')
 
 export function saveWork(sqlite: DatabaseSync, work: LongWork): DomainEventDraft[] {
@@ -138,14 +138,16 @@ export class WorkKeeper {
     this.save()
   }
 
-  record(value: unknown): void {
+  /** Whether something changed. */
+  record(value: unknown): boolean {
     const at = new Date().toISOString()
-    if (!this.state.record(value, at)) return
+    if (!this.state.record(value, at)) return false
     const beside = isBeside(this.state.value(at))
     // At once: whether the next record counts as the start of a silence depends on it.
     if (beside !== this.beside) this.save()
     else this.timer ??= setTimeout(() => this.save(), SAVE_EVERY_MS)
     this.beside = beside
+    return true
   }
 
   /** What a command of this turn wrote so far. */

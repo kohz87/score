@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, vi } from 'vitest'
+import type { BuildAppOptions } from '../../src/app-options.ts'
 import { buildApp } from '../../src/app.ts'
 import { everybodyIn } from '../helpers/everybody-in.ts'
 import { awaitTurns } from '../helpers/await-turns.ts'
@@ -65,12 +66,15 @@ export interface BootOptions {
   locator?: CliLocator
   maxTurnMs?: number
   graceMs?: number
+  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs'>
   stopObserveMs?: number
   reapRetryMs?: number
   unit?: Partial<UnitBackendDeps>
   blocked?: () => string | null
   ingestWrap?: (ingest: Ingest) => Pick<Ingest, 'submit'>
   noUnit?: boolean
+  /** Where goals are worked on; without it nothing works on one. */
+  goalPlace?: BuildAppOptions['goalPlace']
   onOrphans?: (names: string[]) => void
   /** Decision 71: why Score holds all agent work (the sentence), wired to both the backend and the runtime. */
   frozen?: () => string | null
@@ -122,7 +126,7 @@ export async function boot(options: BootOptions = {}) {
     policy: defaultRootPolicy([home]),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
     graceMs: options.graceMs ?? 300,
-    terminalRetryMs: 10,
+    ...{ terminalRetryMs: 10, ...options.long },
     ...(options.stopObserveMs ? { stopObserveMs: options.stopObserveMs } : {}),
     ...(options.reapRetryMs ? { reapRetryMs: options.reapRetryMs } : {}),
     ...(options.noUnit ? {} : { unit: backend }),
@@ -147,6 +151,7 @@ export async function boot(options: BootOptions = {}) {
       port,
       coding,
       security: new SecurityPassword(home),
+      goalPlace: options.goalPlace,
     }),
     ingest,
   )

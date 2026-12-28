@@ -374,8 +374,9 @@ export class UnitBackendDrive extends UnitBackendProof {
     released = true
     ctl.attach(session)
     const running = session
-    request.long?.({ write: (text) => running.input(text), end: () => running.input(null) })
     session.go()
+    // Only now: before "go" there is no program that could take what the person has written meanwhile.
+    request.long?.({ write: (text) => running.input(text), end: () => void running.input(null) })
     request.onReleased?.(launchId)
     if (ctl.stopReason) this.sendStop(launchId, session, ctl.stopReason)
 

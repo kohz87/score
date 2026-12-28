@@ -179,32 +179,24 @@ const recordAllow = (
   by: 'approval' | 'grant',
   approvalId: string,
   at: string,
-  usedBy: string | null = null,
 ) =>
   sqlite
     .prepare(
-      `INSERT INTO coding_allows (run_id, tool_use_id, digest, grant_key, allowed_by, approval_id, at, used_call)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO coding_allows (run_id, tool_use_id, digest, grant_key, allowed_by, approval_id, at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
     )
-    .run(runId, toolUseId, question.digest, question.grantKey, by, approvalId, at, usedBy)
+    .run(runId, toolUseId, question.digest, question.grantKey, by, approvalId, at)
 
 /** For the caller's `durableTx`: the answer is read again, and the "allow" is on disk before the program hears it. */
 export function allowByCard(
   sqlite: DatabaseSync,
   asked: Asked,
-  /** `usedBy`: the later call that does exactly what the card asked about (long work). */
-  card: {
-    approvalId: string
-    settings: string
-    mayGrant: boolean
-    long: boolean
-    usedBy: string | null
-  },
+  card: { approvalId: string; settings: string; mayGrant: boolean; long: boolean },
   at: string,
 ): Exclude<Seen, 'pending'> {
   const seen = look(sqlite, card.approvalId, asked, card.settings)
   if (seen !== 'yes') return seen === 'pending' ? 'no' : seen
-  recordAllow(sqlite, asked, 'approval', card.approvalId, at, card.usedBy)
+  recordAllow(sqlite, asked, 'approval', card.approvalId, at)
   const { decision_choice: choice } = readApprovalRow(sqlite, card.approvalId)!
   const { agentId, jobId, question } = asked
   if (

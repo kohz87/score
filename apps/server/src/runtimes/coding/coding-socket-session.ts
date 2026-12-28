@@ -88,15 +88,14 @@ export class RunSession {
     this.send({ t: 'go' })
   }
 
-  /** Long work: more input for the program; null: nothing more comes. */
-  input(text: string | null): void {
+  /** Long work: more input for the program; null: nothing more comes. False: the line is gone. */
+  input(text: string | null): boolean {
     for (const frame of inputFrames(text)) this.send(frame)
+    return this.connected
   }
 
   /** The launch will not run: only valid before `go`. */
-  cancel(): void {
-    this.send({ t: 'cancel' })
-  }
+  cancel = (): void => this.send({ t: 'cancel' })
 
   /** Starts the supervisor's INT -> TERM -> KILL escalation; the first cause wins on its side. */
   stop(cause: string): void {

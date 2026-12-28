@@ -9,11 +9,15 @@ import {
 import type { Observation } from '../../hub/ingest.ts'
 import { NoClock } from './asks/turn-clock.ts'
 import type { ProgramInput } from './coding-socket.ts'
+import { Forgotten } from './long-work/forgotten.ts'
 import { ClaudeHost } from './long-work/host.ts'
+import { OwnAgents } from './long-work/own-agents.ts'
+import { PersonQuestions } from './long-work/person-questions.ts'
 import { BackgroundPlaces } from './long-work/slots.ts'
 import { readOutput, readWork, WorkKeeper, type WorkSink } from './long-work/work-store.ts'
 import { writeSettings } from './run-files.ts'
 import { CodingRuntimeAsks, type Driver } from './service-asks.ts'
+import type { StopReason } from './process.ts'
 import type { ActiveRun } from './service-types.ts'
 import type { StoredCodingAgent } from './store.ts'
 import type { LineParser } from './types.ts'
@@ -24,6 +28,14 @@ const TAKEN_BACK =
   'The person has taken back a message they sent you while you worked. Leave it out of what you do:\n\n'
 /** After these it may be that a message waits, or that one doesn't any more. */
 const LOOK_AFTER = /^(?:message\.|brief\.|agent\.updated$|job\.upserted$|system\.status$)/
+
+export const NEEDS_UNIT =
+  'Long work needs a computer on which Score can start programs as units of systemd, so that a Stop leaves nothing running. This one can’t do that now, so nothing was started. The page of this agent says what is missing. Switch long work off for the agent to go on with ordinary turns.'
+const AGAIN = 'Check the version again'
+const ORDINARY = 'Do this as an ordinary turn'
+
+/** What a turn becomes. `refused`: it isn't started, and why. */
+export type Way = 'long' | 'ordinary' | { refused: string }
 
 /** One long turn (LW-2), whichever launch it takes. */
 export interface LongTurn {
@@ -44,6 +56,18 @@ export interface LongTurn {
 /** Long work of an agent: only behind its own switch, which is off for all (`coding_agents.long_work`). */
 export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
   private readonly keepers = new Map<string, WorkKeeper>()
+  /** What Score itself asks about long work. */
+  private readonly questions = new PersonQuestions(this.deps)
+
+  /** The engine's `answerQuestion`. */
+  answerQuestion(req: { runId: string; promptId: string; answer: string }) {
+    return this.questions.answered(req)
+  }
+
+  protected override requestStop(entry: ActiveRun, reason: StopReason): void {
+    this.questions.stop(entry.runId)
+    super.requestStop(entry, reason)
+  }
 
   /** What a long turn does; null: it isn't one. */
   workOf(runId: string): LongWork | null {
@@ -56,24 +80,54 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
     )
   }
 
-  /** Null: an ordinary turn. Only what a person asks for in a chat may work long: somebody has to be there to stop it. */
-  protected async longOf(
+  /**
+   * Only what a person asks for in a chat may work long: somebody has to be there to stop it. A version Score doesn't know for it
+   * waits for the person, for as long as they take: as an ordinary turn it would be ended by the clock, and they'd not know why.
+   */
+  protected async wayOf(entry: ActiveRun, agent: StoredCodingAgent, driver: Driver): Promise<Way> {
+    const { long } = driver
+    if (!agent.longWork || !long || entry.owner || !this.deps.ingest.onCommitted) return 'ordinary'
+    if (this.watchedJob(entry) === null) return 'ordinary'
+    // Without one, a command that was started in a group of its own outlives a Stop, and nothing says so.
+    if (!this.deps.unit?.usable()) return { refused: NEEDS_UNIT }
+    let version = (await this.deps.locator.detect(driver)).version
+    let asked = false
+    try {
+      while (!entry.stopBeforeStart && (version === null || !long.versions.includes(version))) {
+        if (!asked) this.waitsForPerson(entry, agent, true)
+        const still = asked ? 'That is still so. ' : ''
+        asked = true
+        const { answer } = this.questions.ask({
+          ...{ agentId: agent.id, runId: entry.runId, options: [AGAIN, ORDINARY] },
+          question: `${still}Long work waits: Score hasn’t been tried for it with ${driver.label} ${version ?? 'of an unknown version'}, only with ${long.versions.join(', ')}. The program may have updated itself. Update Score or install a version it knows, then check again. An ordinary turn has a time limit.`,
+        })
+        const said = await answer
+        if (said === ORDINARY) return 'ordinary'
+        // Without a card nobody can say anything, and nobody would know that it waits.
+        if (said === null && !entry.stopBeforeStart)
+          return { refused: 'Score couldn’t ask you how to go on, so nothing was started.' }
+        if (!entry.stopBeforeStart)
+          version = (await this.deps.locator.detect(driver, { fresh: true })).version
+      }
+      // Stopped meanwhile: the caller looks at that itself.
+      return 'long'
+    } finally {
+      if (asked) this.waitsForPerson(entry, agent, false)
+    }
+  }
+
+  /** Null: nobody watches this turn any more. */
+  protected longOf(
     entry: ActiveRun,
     agent: StoredCodingAgent,
     driver: Driver,
     folder: string,
     temporary: string[],
-  ): Promise<LongTurn | null> {
+  ): LongTurn | null {
     const { long } = driver
     const { db, home, ingest, onError } = this.deps
-    if (!agent.longWork || !long || entry.owner || !ingest.onCommitted) return null
     const jobId = this.watchedJob(entry)
-    if (jobId === null) return null
-    const { version } = await this.deps.locator.detect(driver)
-    if (version === null || !long.versions.includes(version)) {
-      entry.cantLong = true
-      return null
-    }
+    if (!long || !ingest.onCommitted || jobId === null) return null
     const { runId, turnId } = entry
     // First what may fail, as nothing has to be cleared away yet.
     const places = new BackgroundPlaces(join(home, 'coding', agent.id, `places-${runId}`))
@@ -106,6 +160,14 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         : null
     const keeper = new WorkKeeper(runId, { submit, onError })
     this.keepers.set(runId, keeper)
+    const own = new OwnAgents(folder)
+    const forgotten = new Forgotten({
+      work: () => keeper.state.value(new Date().toISOString()),
+      ask: (question, options) =>
+        this.questions.ask({ agentId: agent.id, runId, question, options }),
+      stop: (tasks) => host?.stopTasks(tasks),
+      afterMs: this.deps.forgottenMs,
+    })
 
     /** Told to this program and not read yet. */
     let told: LiveMessage[] = []
@@ -140,7 +202,9 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         long.createParser(options, {
           record: (value) => {
             places.record(value)
-            keeper.record(value)
+            // Before the host: a question may name an agent of this record.
+            own.record(value)
+            if (keeper.record(value)) forgotten.look()
             host?.record(value)
           },
           result: () => host?.result(),
@@ -148,7 +212,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
       first: (prompt) => {
         host?.end()
         told = []
-        host = new ClaudeHost({ asker, onError })
+        host = new ClaudeHost({ asker, onError, sender: (id) => own.of(id) })
         return host.first(prompt)
       },
       attach: (input) => {
@@ -160,6 +224,7 @@ export abstract class CodingRuntimeLong extends CodingRuntimeAsks {
         if (over) return
         over = true
         unlisten()
+        forgotten.end()
         host?.end()
         clock.stop()
         this.endAsker(runId)

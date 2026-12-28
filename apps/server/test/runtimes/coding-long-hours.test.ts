@@ -1,22 +1,22 @@
 import fc from 'fast-check'
-import { beforeEach, expect, test, vi } from 'vitest'
-import type { CliRun, SpawnOptions } from '../../src/runtimes/coding/process-types.ts'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type {
+  UnitLaunchRequest,
+  UnitOutcome,
+  UnitRun,
+} from '../../src/runtimes/coding/unit-backend-types.ts'
 import {
-  addAgent,
+  afterEachHarness,
+  backend,
+  beforeEachHarness,
   coding,
-  db,
-  makeRoom,
-  rebootWith,
   replies,
   runs,
   say,
-  setupCodingRuntime,
-} from './coding-runtime-helpers.ts'
-import { answer, cards } from './coding-asks-helpers.ts'
+} from './coding-units-runtime-helpers.ts'
+import { answer, begin, cards, count } from './coding-long-helpers.ts'
 
 // LW-2: fourteen hours of a made-up Claude Code, on a clock that is made up too.
-
-setupCodingRuntime()
 
 const HOUR = 3_600_000
 interface Shape {
@@ -29,15 +29,15 @@ interface Shape {
 /** Steps at even times, each asked for; a command in the background each hour, with a turn of its own at its end. */
 const programOf =
   (shape: () => Shape) =>
-  (options: SpawnOptions): CliRun => {
+  (options: UnitLaunchRequest): UnitRun => {
     const { hours, stepsAnHour, silentMs } = shape()
     let n = 0
     let first = ''
     let open = true
     let stopped: string | null = null
     const answers = new Map<string, (allowed: boolean) => void>()
-    let ended: (value: Awaited<CliRun['done']>) => void = () => undefined
-    const done = new Promise<Awaited<CliRun['done']>>((resolve) => {
+    let ended: (value: UnitOutcome) => void = () => undefined
+    const done = new Promise<UnitOutcome>((resolve) => {
       ended = resolve
     })
     const send = async (record: object) => {
@@ -85,31 +85,38 @@ const programOf =
       }
       await send({ type: 'command_lifecycle', command_uuid: first, state: 'completed' })
     }
-    options.onSpawn?.(2 ** 30)
     options.long?.({
       write: (text) => {
         const { type, response } = JSON.parse(text)
-        if (type !== 'control_response') return
-        answers.get(response.request_id)?.(response.response.behavior === 'allow')
+        if (type === 'control_response')
+          answers.get(response.request_id)?.(response.response.behavior === 'allow')
+        return true
       },
       end: () => {
         open = false
         ended({
-          ...{ exitCode: 0, signal: null, stopped: null, stderr: '', spawnError: null },
-          ...{ leftovers: false, groupGone: true, streamComplete: true, streamLoss: [] },
-        } as unknown as Awaited<CliRun['done']>)
+          ...{ exitCode: 0, signal: null, stopped: null, stderr: '', refusal: null, launchId: '' },
+          ...{ refusalCause: null, unit: '', released: true, leftovers: false, complete: true },
+          ...{
+            proven: true,
+            proof: null,
+            reasons: [],
+            sawEvents: true,
+            stats: options.parser.stats,
+          },
+        })
       },
     })
-    first = JSON.parse(options.stdin).uuid
-    expect(options.maxMs).toBe('none')
+    first = JSON.parse(options.command.stdin).uuid
+    expect(options.deadline).toBe('none')
     void play()
     return {
       stop: (reason?: string) => {
         stopped = reason ?? 'user'
         throw new Error(`stopped: ${stopped}, ${open}, ${n}`)
       },
-      done,
-    } as unknown as CliRun
+      ...{ done, launchId: '' },
+    }
   }
 
 let shape: Shape
@@ -139,14 +146,14 @@ async function play(
     vi.useRealTimers()
   }
 }
-const count = (sql: string) => db.sqlite.prepare(`SELECT count(*) AS n FROM ${sql}`).get()!['n']
 
 beforeEach(async () => {
-  await rebootWith({ version: '2.1.358', program: programOf(() => shape) })
-  await addAgent({ permission: 'workspace-write' })
-  db.sqlite.prepare('UPDATE coding_agents SET long_work = 1').run()
-  await makeRoom()
+  await beforeEachHarness()
+  await begin()
+  // The unit itself needs a real clock.
+  vi.spyOn(backend, 'launch').mockImplementation(programOf(() => shape))
 })
+afterEach(afterEachHarness)
 
 test('fourteen hours: 280 questions, 14 results and long silences end in one answer', async () => {
   const hours = 14

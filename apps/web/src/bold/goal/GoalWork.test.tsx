@@ -86,6 +86,7 @@ test('the strip says when Score checks, and what a program tells of its turn', a
     ),
   )
   expect(lineNow([], workOf({ now: { kind: 'checks' } }), null)).toBe('Score runs the checks')
+  expect(lineNow([], workOf({ now }), { ...run, state: 'asking' })).toBe('builder waits for your answer') // prettier-ignore
   expect(lineNow([], workOf({ unread: 2 }), null)).toContain('2 messages for the next step')
 })
 

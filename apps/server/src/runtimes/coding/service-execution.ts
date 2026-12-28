@@ -11,7 +11,7 @@ import { CappedText } from './note.ts'
 import { checkRoot } from '../../workspace/policy.ts'
 import { redact } from '../../redact.ts'
 import { deliver, writeSettings } from './run-files.ts'
-import { CodingRuntimeLong } from './service-long.ts'
+import { CodingRuntimeLong, NEEDS_UNIT } from './service-long.ts'
 import { isPast, type Deadline } from './supervisor.mjs'
 import {
   folderNote,
@@ -132,6 +132,12 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         error: refusal.notice,
         costKind,
       }))
+    // With the version that was just read. It may wait for the person, so everything below is looked at after it.
+    const way = await this.wayOf(entry, agent, driver)
+    if (typeof way === 'object')
+      return void (await endUnlaunched('needs_units', {
+        ...{ status: 'failed', error: way.refused, costKind },
+      }))
     // An earlier turn's tools may still be running (its group was never proven gone): no new turn until they have ended.
     if (this.hasUnresolvedGroup(agent.id))
       return void (await endUnlaunched('hold', {
@@ -158,7 +164,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
         runWorksIn(sqlite, entry.turnId, checked.real)
         programWorksIn(sqlite, { jobId: job, folder: checked.real, agentId: agent.id })
       })
-    const long = await this.longOf(entry, agent, driver, checked.real, temporary)
+    const long = way === 'long' ? this.longOf(entry, agent, driver, checked.real, temporary) : null
     if (long) entry.long = long
     const settingsPath =
       long?.settingsPath ??
@@ -305,11 +311,11 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       }
 
       const unit = this.deps.unit?.usable() ? this.deps.unit : undefined
-      // Owned runs never take the process-group engine (checked above and at admission).
-      if (owner && !unit)
+      // Owned runs and long work never take the process-group engine (checked above and at admission).
+      if ((owner || long) && !unit)
         return void (await endUnlaunched('needs_units', {
           status: 'failed',
-          error: 'Score can’t supervise coding runs right now.',
+          error: long ? NEEDS_UNIT : 'Score can’t supervise coding runs right now.',
           costKind,
         }))
       const outcome = await this.launchAttempt(unit, {
@@ -398,7 +404,7 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       if (outcome.leftovers && info.status === 'completed')
         info.output =
           `${info.output ?? ''}\n\nSome programs the agent started were still running when it finished, so Score stopped them.`.trim()
-      const cant = info.status === 'completed' ? await this.cantNotes(entry, driver) : ''
+      const cant = info.status === 'completed' ? await this.cantAskNote(entry, driver) : ''
       if (cant !== '') info.notice = cant
       // What stood open went with the program.
       long?.end()

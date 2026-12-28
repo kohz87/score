@@ -44,10 +44,12 @@ export const alive = (pid: number): boolean => {
 /** A cgroup stand-in without systemd: "populated" while the wrapped CLI or any listed survivor still lives. */
 export function fakeCgroup(
   dir: string,
+  /** What else belongs to it, given what is known: a cgroup also holds what left the group of the CLI. */
+  more: (pids: number[]) => number[] = () => [],
 ): SupervisorCgroup & { payloadDir: string; survivorsFile: string } {
   const payloadDir = join(dir, 'payload')
   const survivorsFile = join(dir, 'survivors')
-  const pids = (): number[] => {
+  const listed = (): number[] => {
     const out: number[] = []
     for (const f of [join(payloadDir, 'cgroup.procs'), survivorsFile]) {
       try {
@@ -68,17 +70,20 @@ export function fakeCgroup(
       writeFileSync(join(payloadDir, 'cgroup.procs'), '')
       return payloadDir
     },
-    payloadState: () => (pids().some(alive) ? 'populated' : 'empty'),
+    // What a CLI started is looked up after it: one that is gone starts nothing more.
+    payloadState: () =>
+      listed().some(alive) || more(listed()).some(alive) ? 'populated' : 'empty',
     unitAlone: () => true,
     killPayload() {
       // Only pids this test's own CLIs recorded in its survivors file.
-      for (const pid of pids())
-        if (alive(pid))
-          try {
-            process.kill(pid, 'SIGKILL')
-          } catch {
-            // gone
-          }
+      for (const find of [listed, () => more(listed())])
+        for (const pid of find())
+          if (alive(pid))
+            try {
+              process.kill(pid, 'SIGKILL')
+            } catch {
+              // gone
+            }
       return true
     },
   }

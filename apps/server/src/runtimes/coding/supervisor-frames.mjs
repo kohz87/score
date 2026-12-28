@@ -2,6 +2,10 @@ import { procStart } from './supervisor-protocol.mjs'
 import { isPast } from './supervisor-spec.mjs'
 
 export function createFrameHandler(ctx) {
+  /** Input that came before the program ran. It is kept, as Score counts on each message being read or handed back. */
+  let early = []
+  const feed = (f) =>
+    f.t === 'in-end' ? ctx.input.end() : ctx.input.write(Buffer.from(f.data, 'base64'))
   return function handleFrame(line) {
     let f
     try {
@@ -41,14 +45,15 @@ export function createFrameHandler(ctx) {
         // commit, a stalled socket) must not start the CLI, whatever the control loop's tick has noticed so far.
         if (isPast(ctx.spec.deadline, ctx.now())) return ctx.expireBeforeSpawn()
         ctx.startCli()
+        if (ctx.phase === 'running') early.forEach(feed)
+        early = []
         return
       // Long work: what Score still says to the program while it works, and that nothing more comes.
       case 'in':
-        if (ctx.spec.long && ctx.phase === 'running' && typeof f.data === 'string')
-          ctx.input.write(Buffer.from(f.data, 'base64'))
-        return
       case 'in-end':
-        if (ctx.spec.long && ctx.phase === 'running') ctx.input.end()
+        if (!ctx.spec.long || (f.t === 'in' && typeof f.data !== 'string')) return
+        if (ctx.phase === 'running') feed(f)
+        else if (ctx.phase !== 'ended') early.push(f)
         return
       case 'cancel':
         if (ctx.phase === 'waiting-go' || ctx.phase === 'connecting') {

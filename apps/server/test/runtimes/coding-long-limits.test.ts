@@ -11,13 +11,11 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import fc from 'fast-check'
-import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import { NoClock } from '../../src/runtimes/coding/asks/turn-clock.ts'
 import { inputFrames } from '../../src/runtimes/coding/coding-socket-types.ts'
 import { BackgroundPlaces, MOST_AT_ONCE } from '../../src/runtimes/coding/long-work/slots.ts'
 import { outputOf } from '../../src/runtimes/coding/long-work/work-store.ts'
-import { spawnCli } from '../../src/runtimes/coding/process.ts'
-import { createClaudeParser } from '../../src/runtimes/coding/claude.ts'
 import { isPast, loadSpec, NO_DEADLINE } from '../../src/runtimes/coding/supervisor.mjs'
 import { unitProperties } from '../../src/runtimes/coding/unit-launch.ts'
 
@@ -89,52 +87,6 @@ test('input for the supervisor comes in frames it takes, and whole', () => {
   expect(inputFrames(null)).toEqual([{ t: 'in-end' }])
 })
 
-const run = (script: string, over: Partial<Parameters<typeof spawnCli>[0]>) =>
-  spawnCli({
-    ...{ file: process.execPath, args: ['-e', script], cwd: dir, env: {}, stdin: '' },
-    parser: createClaudeParser(),
-    onEvent: () => Promise.resolve(),
-    ...over,
-  })
-
-test('without a unit: more output than an ordinary turn may write, a second and more, input to the end', async () => {
-  // 40 MB, then it waits for a word of the host.
-  const script = `
-    const line = JSON.stringify({ type: 'keep_alive', pad: 'x'.repeat(1e6) }) + '\\n'
-    let n = 0
-    const more = () => { while (n < 40) { n += 1; if (!process.stdout.write(line)) return process.stdout.once('drain', more) } }
-    more()
-    let got = ''
-    process.stdin.on('data', (piece) => (got += piece)).on('end', () => {
-      const wait = () => (n < 40 || process.stdout.writableLength ? setTimeout(wait, 10) : process.exit(got === 'first later' ? 0 : 9))
-      wait()
-    })`
-  const long = await run(script, {
-    ...{ maxMs: 'none', stdin: 'first ' },
-    long: (input) =>
-      void setTimeout(() => {
-        input.write('later')
-        input.end()
-      }, 1_500),
-  }).done
-  expect(long).toMatchObject({ exitCode: 0, stopped: null, streamComplete: true })
-  const ordinary = await run(script, { stdin: 'first later', maxMs: 20_000 }).done
-  expect(ordinary.stopped).toBe('output_limit')
-}, 40_000)
-
-test('a Stop is recorded at once, and signals only after the program had its moment', async () => {
-  const causes: string[] = []
-  const going = run('setTimeout(() => process.exit(0), 500)', {
-    maxMs: 'none',
-    onStop: (cause) => causes.push(cause),
-  })
-  await vi.waitFor(() => expect(going).toBeTruthy())
-  going.stop('user', 5_000)
-  expect(causes).toEqual(['user'])
-  // It ended by itself: no signal was needed.
-  expect(await going.done).toMatchObject({ exitCode: 0, signal: null, stopped: 'user' })
-})
-
 // ---- three commands at once
 
 const ask = (places: BackgroundPlaces, id: string, background = true) => {
@@ -170,6 +122,15 @@ test('a fourth command in the background is refused with a reason, until one has
   const refused = [{ type: 'tool_result', tool_use_id: 'call2', content: 'no' }]
   places.record({ type: 'user', message: { content: refused }, tool_use_result: 'Error: no' })
   expect(ask(places, 'call5')).toBe('may')
+  // Of a call of its own agents it isn't told whether that runs on, only when it was refused.
+  const of = (id: string, more = {}) => ({
+    type: 'user',
+    message: { content: [{ type: 'tool_result', tool_use_id: id, content: 'x', ...more }] },
+  })
+  places.record(of('call3'))
+  expect(ask(places, 'call6')).not.toBe('may')
+  places.record(of('call3', { is_error: true }))
+  expect(ask(places, 'call5b')).toBe('may')
   expect(ask(places, 'call6')).not.toBe('may')
   places.close()
   expect(readdirSync(dir)).toEqual([])

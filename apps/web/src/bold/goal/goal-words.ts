@@ -51,6 +51,8 @@ export function lineNow(
   if (work?.now?.kind === 'checks') return 'Score runs the checks'
   const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
   const unread = work?.unread ?? 0
+  if (run?.state === 'asking' && work?.now?.kind === 'agent')
+    return `${work.now.name} waits for your answer`
   const step = run?.steps.find(({ state }) => state === 'doing')?.text
   return [
     nowWords(parts),
