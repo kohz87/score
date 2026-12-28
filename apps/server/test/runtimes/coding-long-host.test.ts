@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import fc from 'fast-check'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
-import { PROJECT_SETTINGS_BUT_COPIES } from '../../src/runtimes/coding/asks/protected.ts'
 import { HELD_MS, ClaudeHost, SETTLE_MS } from '../../src/runtimes/coding/long-work/host.ts'
 import { OwnAgents } from '../../src/runtimes/coding/long-work/own-agents.ts'
 // @ts-expect-error: plain JavaScript without a declaration of its own
@@ -173,33 +172,4 @@ test('LW2-j: an own agent works in its copy, else where the one that started it 
   expect(agents.of('c')).toEqual({ id: 'c', name: 'the c', folder: dir, own: false })
   // Told to have a copy that isn't there; not said whose it is; of an unknown one; its own; a link; never heard of.
   for (const id of ['d', 'e', 'f', 'g', 'h', 'z', '../a']) expect(agents.of(id), id).toBeNull()
-})
-
-/** As in a .gitignore, which these rules follow. */
-const matches = (pattern: string, name: string) =>
-  new RegExp(
-    `^${pattern.replaceAll('.', '\\.').replaceAll('*', '[^/]*').replaceAll('?', '[^/]').replaceAll('[!', '[^')}$`,
-  ).test(name)
-test('LW2-k: long work leaves open only the copies in .claude, and nothing else in it', () => {
-  const inside = PROJECT_SETTINGS_BUT_COPIES.filter((one) => /^\/\*\*\/\.claude\/[^/]*$/.test(one))
-  const closed = (name: string) =>
-    inside.some((one) => matches(one.slice('/**/.claude/'.length), name))
-  const near = fc
-    .tuple(fc.nat(9), fc.string({ unit: fc.constantFrom(...'worktesx.-1'), maxLength: 4 }))
-    .map(([n, more]) => 'worktrees'.slice(0, n) + more)
-  const other = fc.stringMatching(/^[^/\s]+$/)
-  fc.assert(
-    fc.property(fc.oneof(near, other), (name) => {
-      fc.pre(name !== '')
-      expect(closed(name)).toBe(name !== 'worktrees')
-    }),
-    { numRuns: 500 },
-  )
-  for (const name of ['settings.json', 'skills', 'worktree', 'worktrees2', 'w'])
-    expect(closed(name), name).toBe(true)
-  // What is below a closed name is closed too, and the other settings are as ever.
-  for (const one of inside) expect(PROJECT_SETTINGS_BUT_COPIES).toContain(`${one}/**`)
-  expect(PROJECT_SETTINGS_BUT_COPIES).toEqual(
-    expect.arrayContaining(['/**/.mcp.json', '/**/.codex', '/**/.codex/**']),
-  )
 })

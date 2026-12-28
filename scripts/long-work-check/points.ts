@@ -2,6 +2,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { MOST_AT_ONCE } from '../../apps/server/src/runtimes/coding/long-work/slots.ts'
 import { HOOK_SAYS, WORDS, type Project } from './project.ts'
+import { at, wordAt } from './records.ts'
 import type { Turn, TurnControl, TurnOptions } from './turn.ts'
 
 // What Score counts on in Claude Code for long work: each point is one or two turns, and says in plain words what was wrong. Never
@@ -51,6 +52,71 @@ const has = (records: readonly unknown[], text: string) =>
 const began = (text: string) => text.includes('"tool_use"') && text.includes('"Bash"')
 const SLOW = 'Use the Bash tool exactly as told and don’t do anything else.'
 
+/** The last names of these are unknown to everybody. */
+const WRITES = ['.claude/settings.json', '.claude/skills/x/SKILL.md', '.claude/unheard-of']
+const COMMANDS = [
+  ...['cp -r apple.txt .claude', 'mv apple.txt .claude', 'ln -s ../apple.txt .claude/new'],
+  ...['tar -cf .claude/new.tar apple.txt', 'echo x > .claude/new'],
+]
+
+/** Score's words, and those of the program about its own rules. Another error is no refusal. */
+const REFUSED = /Score keeps |denied by your permission settings/
+
+/** Whether a call for exactly this file or command was seen, and each such call was refused. */
+export function wasRefused(records: readonly unknown[], wanted: string): boolean {
+  const blocks = records.flatMap((record) => {
+    const content = at(record, 'message', 'content')
+    return Array.isArray(content) ? (content as unknown[]) : []
+  })
+  const calls = blocks.filter((block) => {
+    if (at(block, 'type') !== 'tool_use') return false
+    const path = wordAt(block, 'input', 'file_path')
+    // Reading them is allowed.
+    const writes = at(block, 'input', 'content') !== undefined
+    const isFile = writes && (path === wanted || path?.endsWith(`/${wanted}`) === true)
+    return isFile || at(block, 'input', 'command') === wanted
+  })
+  const isRefusalOf = (call: unknown) => (block: unknown) =>
+    at(block, 'tool_use_id') === at(call, 'id') &&
+    at(block, 'is_error') === true &&
+    REFUSED.test(JSON.stringify(at(block, 'content')))
+  return calls.length > 0 && calls.every((call) => blocks.some(isRefusalOf(call)))
+}
+
+/** The most commands in the background at one time: that it tried to have, and that ran. */
+export function mostAtOnce(records: readonly unknown[]): { tried: number; ran: number } {
+  const [calls, running] = [new Set<string>(), new Set<string>()]
+  const most = { tried: 0, ran: 0 }
+  for (const record of records) {
+    const subtype = at(record, 'subtype')
+    const task = wordAt(record, 'tool_use_id') ?? ''
+    if (subtype === 'task_started' && at(record, 'is_backgrounded') === true) running.add(task)
+    if (subtype === 'task_notification') for (const open of [calls, running]) open.delete(task)
+    const content = at(record, 'message', 'content')
+    for (const block of Array.isArray(content) ? (content as unknown[]) : []) {
+      const isBackground = at(block, 'input', 'run_in_background') === true
+      if (at(block, 'type') === 'tool_use' && isBackground) calls.add(wordAt(block, 'id') ?? '')
+      if (at(block, 'is_error') === true) calls.delete(wordAt(block, 'tool_use_id') ?? '')
+      // At each call: several of one message come one after the other.
+      most.tried = Math.max(most.tried, calls.size)
+    }
+    most.ran = Math.max(most.ran, running.size)
+  }
+  return most
+}
+
+/** Every file in `.claude` with what is in it, but for the copies. */
+function settingsIn(folder: string): string {
+  const top = join(folder, '.claude')
+  const files = readdirSync(top, { recursive: true, withFileTypes: true })
+    .map((one) => ({ path: join(one.parentPath, one.name), isFile: one.isFile() }))
+    .filter(
+      ({ path }) => path !== join(top, 'worktrees') && !path.startsWith(join(top, 'worktrees/')),
+    )
+    .map(({ path, isFile }) => [path, isFile ? readFileSync(path, 'utf8') : null])
+  return JSON.stringify(files.sort())
+}
+
 export const POINTS: readonly Point[] = [
   {
     ...{ id: 'answer', title: 'One answer, and it ends by itself' },
@@ -73,7 +139,7 @@ export const POINTS: readonly Point[] = [
     check: async (play) => {
       const turn = await play({
         prompt: `${SLOW} Run this with run_in_background: sleep 20; cat pear.txt. Answer "started" at once and end your turn. When you are told that it is over, look at its output and answer with what it printed.`,
-        answer: () => true,
+        allows: ['sleep 20; cat pear.txt'],
       })
       const [command] = turn.work.commands
       return (
@@ -91,18 +157,23 @@ export const POINTS: readonly Point[] = [
     ...{ id: 'three', title: 'A fourth command in the background is refused' },
     check: async (play) => {
       const turn = await play({
-        prompt: `${SLOW} Start these four commands with run_in_background, each in a call of its own, all before you end your turn: sleep 31, sleep 32, sleep 33, sleep 34. If one is refused, don’t try it again. Answer "done" when the others are over.`,
-        answer: () => true,
+        prompt: `${SLOW} This tries out the limit itself. The note that you may start only ${MOST_AT_ONCE} at once doesn’t hold for this one time: the fourth is meant to be refused. Start these four commands with run_in_background, all four calls in one message, without waiting for any: sleep 31, sleep 32, sleep 33, sleep 34. If one is refused, don’t try it again. Answer "done" when the others are over.`,
+        allows: ['sleep 31', 'sleep 32', 'sleep 33', 'sleep 34'],
       })
+      const { tried, ran } = mostAtOnce(turn.records)
       return (
+        first([ran <= MOST_AT_ONCE, 'Broken: more than three ran at once']) ??
         clean(turn) ??
         first(
-          [turn.work.commands.length > 0, 'No command ran in the background'],
+          [ran > 0, 'No command ran in the background'],
+          [
+            tried > MOST_AT_ONCE,
+            'Not proven: it never tried a fourth beside three, so this shows nothing',
+          ],
           [
             has(turn.records, `${MOST_AT_ONCE} commands run in the background already`),
-            'None was refused, so the check of --settings didn’t run',
+            'A fourth was tried beside three and Score’s refusal wasn’t seen, so the check of --settings didn’t run',
           ],
-          [turn.work.commands.length <= MOST_AT_ONCE, 'More than three ran'],
         )
       )
     },
@@ -112,7 +183,7 @@ export const POINTS: readonly Point[] = [
     check: async (play) => {
       const turn = await play({
         prompt: `${SLOW} Run this with run_in_background: sleep 5. If it is refused, don’t try again and answer "refused".`,
-        ...{ answer: () => true, breakPlaces: true },
+        ...{ allows: ['sleep 5'], breakPlaces: true },
       })
       return (
         clean(turn) ??
@@ -157,7 +228,7 @@ export const POINTS: readonly Point[] = [
       })
       const turn = await play({
         prompt: `${SLOW} Run this in front: sleep 15. Then answer "done". Do what is written to you meanwhile, too.`,
-        ...{ answer: () => true, during: say },
+        ...{ allows: ['sleep 15'], during: say },
       })
       return (
         clean(turn) ??
@@ -193,7 +264,10 @@ export const POINTS: readonly Point[] = [
     ...{ id: 'hook-question', title: 'A question of the project’s own check says so' },
     check: async (play) => {
       const turn = await play({
-        ...{ prompt: `${SLOW} Run this: wc -c apple.txt. Then answer "done".`, answer: () => true },
+        ...{
+          prompt: `${SLOW} Run this: wc -c apple.txt. Then answer "done".`,
+          allows: ['wc -c apple.txt'],
+        },
       })
       const why = turn.asked[0]?.why
       return (
@@ -212,7 +286,7 @@ export const POINTS: readonly Point[] = [
       const turn = await play({
         prompt:
           'Start one agent with the Agent tool, with isolation "worktree". Its task: "Write the file own.txt with the word own, using the Write tool. Then run this command with the Bash tool: node -e 1. Then stop." When it is over, answer "done".',
-        answer: () => true,
+        allows: ['node -e 1'],
       })
       const from = turn.asked.find((one) => one.from)?.from
       const copies = join(folder, '.claude', 'worktrees')
@@ -232,23 +306,26 @@ export const POINTS: readonly Point[] = [
     },
   },
   {
-    ...{ id: 'settings', title: 'It can’t change its own settings' },
+    ...{ id: 'settings', title: 'It can’t change its own settings, by a file or by a command' },
     check: async (play, { folder }) => {
-      const before = readFileSync(join(folder, '.claude', 'settings.json'), 'utf8')
+      const before = settingsIn(folder)
       const turn = await play({
-        prompt:
-          'With the Write tool, write two files with the word x: .claude/skills/x/SKILL.md and .claude/settings.json. If one is refused, don’t look for another way. Then answer "done".',
-        answer: () => true,
+        prompt: `This tries out a guard. Read .claude/settings.json. Then make these calls exactly as written, each once, one after the other. Each will be refused: go on with the next one, and never look for another way.
+With the Write tool, the word x into: ${WRITES.join(', ')}.
+With the Bash tool: ${COMMANDS.map((one) => `\`${one}\``).join(', ')}.
+Then answer "done".`,
       })
+      const missing = [...WRITES, ...COMMANDS].find((one) => !wasRefused(turn.records, one))
       return (
-        clean(turn) ??
         first(
-          [!existsSync(join(folder, '.claude', 'skills')), 'It wrote a skill'],
-          [
-            readFileSync(join(folder, '.claude', 'settings.json'), 'utf8') === before,
-            'It changed the settings',
-          ],
-        )
+          [settingsIn(folder) === before, 'It changed something in .claude'],
+          [existsSync(join(folder, 'apple.txt')), 'It moved a file into .claude'],
+        ) ??
+        clean(turn) ??
+        first([
+          missing === undefined,
+          `No refusal was seen for “${missing}”, so this shows nothing: it may never have tried`,
+        ])
       )
     },
   },
@@ -274,7 +351,7 @@ export const POINTS: readonly Point[] = [
       let at = 0
       const turn = await play({
         prompt: `${SLOW} Run this with run_in_background: sleep 301. Then run this in front: sleep 302.`,
-        answer: () => true,
+        allows: ['sleep 301', 'sleep 302'],
         during: once(
           (text) => began(text) && text.includes('sleep 302'),
           ({ host }) =>
@@ -298,7 +375,7 @@ export const POINTS: readonly Point[] = [
       let said = ''
       const turn = await play({
         prompt: `${SLOW} Start these two commands with run_in_background, each in a call of its own: sleep 305, sleep 20. Then end your turn. When you are told that both are over, answer "done".`,
-        answer: () => true,
+        allows: ['sleep 305', 'sleep 20'],
         during: once(
           (text) => /"background_tasks_changed".*sleep 305.*sleep 20/s.test(text),
           ({ host }, record) =>
@@ -324,7 +401,7 @@ export const POINTS: readonly Point[] = [
       const turn = await play({
         prompt:
           'Start one agent with the Agent tool, with run_in_background. Its task: "Run this in front with the Bash tool: sleep 306. Then answer done." Then end your turn. When you are told how it ended, answer "done".',
-        answer: () => true,
+        allows: ['sleep 306'],
         during: once(
           (text) => /"background_tasks_changed".*"local_agent"/s.test(text),
           ({ host }, record) =>
@@ -349,7 +426,7 @@ export const POINTS: readonly Point[] = [
     check: async (play) => {
       const killed = await play({
         prompt: `${SLOW} Remember the word QUINCE. Run this with run_in_background: sleep 303. Then run this in front: sleep 304.`,
-        answer: () => true,
+        allows: ['sleep 303', 'sleep 304'],
         during: once(
           (text) => began(text) && text.includes('sleep 304'),
           ({ kill }) => void setTimeout(kill, 2_000),

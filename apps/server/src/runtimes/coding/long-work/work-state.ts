@@ -61,13 +61,30 @@ const StepMoved = z.object({
 })
 const WentBehind = z.object({ backgroundTaskId: Id, backgroundOutputPath: z.string() })
 
-const endOf = (status: string): LongWorkEnd | null =>
-  (({ completed: 'done', failed: 'failed', killed: 'stopped', stopped: 'stopped' }) as const)[
-    status as 'completed'
-  ] ?? (/^(?:running|pending)$/.test(status) ? null : 'failed')
-const STEP: Record<string, LongWorkStep['state']> = {
-  ...{ pending: 'to_do', in_progress: 'doing', completed: 'done' },
+// Maps, as the words are the program's: `constructor` is none of these.
+const ENDS = new Map<string, LongWorkEnd | null>([
+  ...([
+    ['completed', 'done'],
+    ['failed', 'failed'],
+    ['killed', 'stopped'],
+  ] as const),
+  ...([
+    ['stopped', 'stopped'],
+    ['running', null],
+    ['pending', null],
+  ] as const),
+])
+const endOf = (status: string): LongWorkEnd | null => {
+  const end = ENDS.get(status)
+  return end === undefined ? 'failed' : end
 }
+const STEP = new Map<string, LongWorkStep['state']>([
+  ...([
+    ['pending', 'to_do'],
+    ['in_progress', 'doing'],
+    ['completed', 'done'],
+  ] as const),
+])
 
 /** The newest so many, and how many were left out. Of what is over the oldest goes first. */
 function newest<T>(all: T[], most: number): [T[], number] {
@@ -190,7 +207,7 @@ export class WorkState {
     const moved = StepMoved.safeParse(result).data
     const step = moved && this.steps.get(moved.taskId)
     if (moved && step) {
-      const state = STEP[moved.statusChange.to]
+      const state = STEP.get(moved.statusChange.to)
       if (state) this.steps.set(step.id, { ...step, state })
       // Taken off the list by the program.
       else if (moved.statusChange.to === 'deleted') this.steps.delete(step.id)

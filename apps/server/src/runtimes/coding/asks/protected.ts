@@ -16,6 +16,10 @@ export interface Kept {
   home: string
   /** The copy of the project that one of the program's own agents works in: below `.claude`, and yet no setting. */
   copy?: string
+  /** Long work: `.claude/worktrees/<name>` holds a copy of the project, which is a folder like any other. */
+  copies?: boolean
+  /** Only the settings of projects are looked for. */
+  only?: 'settings'
   /** Where a path leads through links; the path itself when that can't be told. */
   real(this: void, path: string): string
 }
@@ -32,15 +36,15 @@ export const PROJECT_SETTINGS_BELOW = PROJECT_SETTINGS.flatMap((one) =>
 
 const COPIES = 'worktrees'
 /**
- * The same with one gap, for long work: the copies in which the program's own agents work are in `.claude/worktrees`. A copy's
- * own settings are closed as everywhere. A "deny" has no exceptions, so this names every other name, letter by letter.
+ * The same for long work, where the program's own agents have copies in `.claude/worktrees`. A "deny" has no exceptions, and versions
+ * of the library behind these rules read `[!w]*` differently (LW2-13), so this names what Claude Code goes by, and every file with a
+ * dot. A name that isn't here is refused by `settings-hook.mjs` and by Score's answer, which both know the one exception.
  */
 export const PROJECT_SETTINGS_BUT_COPIES = [
   ...PROJECT_SETTINGS_BELOW.filter((one) => !one.includes('/.claude')),
   ...[
-    ...[...COPIES].map((letter, i) => `${COPIES.slice(0, i)}[!${letter}]*`),
-    ...[...COPIES].slice(1).map((_, i) => COPIES.slice(0, i + 1)),
-    `${COPIES}?*`,
+    ...['settings*', 'hooks', 'rules', 'skills', 'agents', 'commands', 'plugins', 'workflows'],
+    ...['output-styles', 'agent-memory*', 'CLAUDE*', 'AGENTS*', '*.*', '.*'],
   ].flatMap((one) => [`/**/.claude/${one}`, `/**/.claude/${one}/**`]),
 ]
 
@@ -62,8 +66,20 @@ function under(names: readonly string[], kept: string): boolean {
 const isEnvName = (name: string): boolean =>
   /^\.env/i.test(name) || (/^[.?[]/.test(name) && WILD.test(name) && fits(name, '.env'))
 
-const isProjectSetting = (names: readonly string[]): boolean =>
-  names.some((name) => name.startsWith('.') && PROJECT_SETTINGS.some((one) => fits(name, one)))
+/** `worktrees/<name>` and what is in it. A name that isn't written out could be `..`. */
+const inCopies = ([below, copy = '', ...rest]: readonly string[]): boolean =>
+  below === COPIES &&
+  copy !== '' &&
+  !WILD.test(copy) &&
+  ![copy, ...rest].some((name) => name.includes('$') || (name.startsWith('.') && WILD.test(name)))
+
+const isProjectSetting = (names: readonly string[], copies = false): boolean =>
+  names.some(
+    (name, at) =>
+      name.startsWith('.') &&
+      PROJECT_SETTINGS.some((one) => fits(name, one)) &&
+      !(copies && name === '.claude' && inCopies(names.slice(at + 1))),
+  )
 
 export type Use = 'read' | 'write' | 'command'
 
@@ -72,11 +88,12 @@ function keptAbsolute(path: string, kept: Kept, use: Use): boolean {
   const { copy } = kept
   const inCopy = copy !== undefined && path.startsWith(`${copy}/`)
   const holds = (one: string) => under(names, one)
-  if (names.some(isEnvName) || kept.folders.some(holds) || kept.files.some(holds)) return true
+  if (kept.only !== 'settings' && names.some(isEnvName)) return true
+  if (kept.folders.some(holds) || kept.files.some(holds)) return true
   return (
     use !== 'read' &&
     (kept.settings.some(holds) ||
-      isProjectSetting(inCopy ? path.slice(copy.length).split('/') : names))
+      isProjectSetting(inCopy ? path.slice(copy.length).split('/') : names, kept.copies))
   )
 }
 
@@ -126,8 +143,14 @@ export function keptInCommand(command: string, folder: string, kept: Kept): stri
   const braces = plain.replace(/\{[^{}\s]*\}/g, '*').replace(/\{[^{}\s]*\}/g, '*')
   const words = new Set([...wordsOf(plain), ...(braces === plain ? [] : wordsOf(braces))])
   // `-f/some/path` is an option and a path in one word.
-  for (const word of [...words])
+  for (const word of [...words]) {
     if (/^-[^/]*\//.test(word)) words.add(word.slice(word.indexOf('/')))
+    // The same with a relative one: `-C.claude`.
+    const relative = /^-[A-Za-z]+(\..*)$/.exec(word)?.[1]
+    if (relative !== undefined) words.add(relative)
+    // Or with one that begins with a letter, which may be a link.
+    if (/^-[A-Za-z][^-]/.test(word)) words.add(word.slice(2))
+  }
   const named = [
     ...[...plain.matchAll(GOES)].map((one) => one[1]!),
     ...[...words].filter((word) => /^~|\//.test(word) || word === '..'),
@@ -137,19 +160,27 @@ export function keptInCommand(command: string, folder: string, kept: Kept): stri
     ...new Set(named.slice(0, MAX_PLACES).map((word) => wholePath(word, folder, kept.home))),
   ]
   const found = (path: string) => keptAbsolute(path, kept, 'command')
-  let followed = 0
+  const follow = () => {
+    let left = MAX_FOLLOWED
+    return (path: string) => left > 0 && (left -= 1) >= 0 && found(kept.real(path))
+  }
+  const [leads, plainLeads, placeLeads] = [follow(), follow(), follow()]
   for (const word of words) {
-    if (!/[/.~*?[]/.test(word)) continue
     const whole = wholePath(word, folder, kept.home)
+    const below = () => places.map((place) => wholePath(word, place, kept.home))
+    if (!/[/.~*?[]/.test(word)) {
+      // A plain name can be a link: `cp -r x settings-link`.
+      if (!word.startsWith('-') && (plainLeads(whole) || below().some(placeLeads))) return word
+      continue
+    }
     if (found(whole) || fromBelow(word, folder).some(found)) return word
     // `*` at the beginning is what every build script writes, and never means a name that begins with a dot.
     if (!/^[*?]/.test(word)) {
-      if (places.some((place) => found(wholePath(word, place, kept.home)))) return word
+      if (below().some((path) => found(path) || placeLeads(path))) return word
       // Home counts also when nothing says so, but not for its settings: a project has a `.codex` too.
       if (keptAbsolute(wholePath(word, kept.home, kept.home), kept, 'read')) return word
     }
-    followed += 1
-    if (followed <= MAX_FOLLOWED && found(kept.real(whole))) return word
+    if (leads(whole)) return word
   }
   return null
 }

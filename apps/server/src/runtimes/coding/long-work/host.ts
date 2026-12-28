@@ -8,6 +8,7 @@ import {
   type Sender,
 } from '../asks/ask-session.ts'
 import type { ProgramInput } from '../coding-socket-types.ts'
+import { each } from './each.ts'
 import { rememberId } from '../note.ts'
 import { HostRecord, ToolQuestion } from './records.ts'
 
@@ -97,7 +98,7 @@ export class ClaudeHost {
     const id = randomUUID()
     const message: Said = { state: 'sent', held: false, ...(read ? { read } : {}) }
     this.messages.set(id, message)
-    if (!this.input?.write(userLine(id, text))) {
+    if (!this.write(userLine(id, text))) {
       this.messages.delete(id)
       return false
     }
@@ -179,6 +180,13 @@ export class ClaudeHost {
     this.look()
   }
 
+  /** False: it didn't go in. */
+  private write(text: string): boolean {
+    let went = false
+    each(this.options.onError, () => (went = this.input?.write(text) ?? false))
+    return went
+  }
+
   private endOpen(): void {
     // Each task by its own name: an interrupt only ends what runs in front.
     this.stopTasks()
@@ -186,7 +194,7 @@ export class ClaudeHost {
   }
 
   private control(request: object, id: string = randomUUID()): void {
-    if (!this.closed) this.input?.write(line({ type: 'control_request', request_id: id, request }))
+    if (!this.closed) this.write(line({ type: 'control_request', request_id: id, request }))
   }
 
   private lifecycle(id: string, state: 'queued' | 'started' | 'completed' | 'cancelled'): void {
@@ -197,7 +205,8 @@ export class ClaudeHost {
     delete message.lost
     if (state === 'queued') return
     // Cancelled before it was read: it stays with the person's next turn.
-    if (message.state === 'sent' && state !== 'cancelled') message.read?.()
+    if (message.state === 'sent' && state !== 'cancelled')
+      each(this.options.onError, () => message.read?.())
     message.state = state === 'started' ? 'read' : 'done'
     if (message.state === 'done') delete message.read
   }
@@ -212,7 +221,12 @@ export class ClaudeHost {
     const deny = (message: string) => this.answer(id, { behavior: 'deny', message }, {})
     if (!data || !asker || this.stopping) return deny(UNCHECKED)
     if (this.questions.size >= MAX_OPEN_QUESTIONS) return deny(TOO_MANY)
-    const from = data.agent_id == null ? undefined : (this.options.sender?.(data.agent_id) ?? null)
+    let from: Sender | null | undefined
+    const { agent_id: agent } = data
+    if (agent != null) {
+      from = null
+      each(this.options.onError, () => (from = this.options.sender?.(agent) ?? null))
+    }
     if (from === null) return deny(UNKNOWN_SENDER)
     const ended = new AbortController()
     this.questions.set(id, ended)
@@ -221,7 +235,8 @@ export class ClaudeHost {
       kind: data.decision_reason_type ?? 'unknown',
       words: data.decision_reason ?? null,
     }
-    void asker({ tool, toolUseId, input, why, ...(from ? { from } : {}) }, ended.signal)
+    const question = { tool, toolUseId, input, why, ...(from ? { from } : {}) }
+    void (async () => asker(question, ended.signal))()
       .catch((error: unknown): AskAnswer => {
         this.options.onError?.(error)
         return { behavior: 'deny', message: UNCHECKED }
@@ -240,7 +255,7 @@ export class ClaudeHost {
   }
 
   private reply(response: object): void {
-    if (!this.closed) this.input?.write(line({ type: 'control_response', response }))
+    if (!this.closed) this.write(line({ type: 'control_response', response }))
   }
 
   private get over(): boolean {
@@ -268,8 +283,11 @@ export class ClaudeHost {
       () => {
         if (this.closed || !this.over) return
         this.closed = true
-        this.input?.end()
-        this.options.onClosed?.()
+        each(
+          this.options.onError,
+          () => this.input?.end(),
+          () => this.options.onClosed?.(),
+        )
       },
       this.stopping ? 0 : SETTLE_MS,
     )

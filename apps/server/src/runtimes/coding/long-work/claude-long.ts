@@ -1,11 +1,19 @@
+import { fileURLToPath } from 'node:url'
 import { claudeDenyRules } from '../claude-rules.ts'
 import type { LongDeclaration } from '../types.ts'
 import { createLongClaudeParser } from './long-parser.ts'
-import { MOST_AT_ONCE } from './slots.ts'
+import { hookBefore, MOST_AT_ONCE } from './slots.ts'
 import { LONG_WORK_VERSIONS } from './versions.ts'
 
 /** A command may take a day. Without these Claude Code ends one in the background after 30 minutes. */
 const COMMAND_MS = String(24 * 3_600_000)
+
+/** What Claude Code changes in its folder without a question: files, and with `cp`, `mv` and the like also in a command. */
+const settingsHook = () =>
+  hookBefore(
+    'Bash|Edit|MultiEdit|Write|NotebookEdit',
+    fileURLToPath(new URL('./settings-hook.mjs', import.meta.url)),
+  )
 
 /** Long work with Claude Code (LW-2). What isn't seen with the real program yet stands in docs/runbooks/LW-1-real-check.md. */
 export const claudeLong: LongDeclaration = {
@@ -29,7 +37,7 @@ export const claudeLong: LongDeclaration = {
             options: { instructionFiles: 'claude-md-and-agents-md' },
           },
         },
-        hooks: { PreToolUse: [hook] },
+        hooks: { PreToolUse: [hook, settingsHook()] },
       },
       null,
       2,
