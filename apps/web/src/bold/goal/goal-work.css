@@ -69,6 +69,7 @@
 [data-ui='bold'] .goal-room-line {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--s1) var(--s3);
   margin: 0;
   padding: var(--s3) var(--s5);

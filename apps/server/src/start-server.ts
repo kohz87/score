@@ -297,8 +297,7 @@ export async function startServer(
     lifecycle.orchestrator = executor
     joinFakeHermes(port, executor)
     const outbox = new ApprovalOutbox({
-      db: database,
-      ingest,
+      ...{ db: database, ingest },
       port: composite,
       onError: (error) => app?.log.error({ err: error }, 'Approval delivery failed'),
     })
@@ -338,16 +337,8 @@ export async function startServer(
       config,
       port: composite,
       coding,
-      ...{
-        score,
-        desks,
-        work,
-        boards,
-        apps,
-        goals: fake?.goals,
-        goalPlace: fake?.goalPlace,
-        madeUpTelegram: fake?.telegram,
-      },
+      ...{ score, desks, work, boards, apps },
+      ...{ goals: fake?.goals, goalPlace: fake?.goalPlace, madeUpTelegram: fake?.telegram },
       code: fake?.code ?? codeOf(config, score),
       hermesCopy: copySource,
       ...(knowledge ? { knowledge } : {}),

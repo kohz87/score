@@ -99,6 +99,8 @@ export interface RoundAsk {
   /** The person's words that nobody has read yet. */
   words: readonly string[]
   copy: boolean
+  /** The time is over; this one is for a change that came before. */
+  last?: boolean
 }
 
 /** For the agent who starts, at the beginning of a round. */
@@ -106,7 +108,7 @@ export function roundInput(ask: RoundAsk): string {
   const { round, orders, lines, others, words, copy } = ask
   const { end } = orders
   const until =
-    end.kind === 'rounds' ? ` of at most ${end.rounds}` : end.kind === 'time' ? `; it ends at ${end.at}` : '; it ends when the person stops it' // prettier-ignore
+    end.kind === 'rounds' ? ` of at most ${end.rounds}` : ask.last ? ', the last one: the time is over' : end.kind === 'time' ? `; it ends at ${end.at}` : '; it ends when the person stops it' // prettier-ignore
   const state = lines.filter((line) => line.state !== 'unchecked')
   const found = state.map(
     ({ words: line, state: is, note }) =>

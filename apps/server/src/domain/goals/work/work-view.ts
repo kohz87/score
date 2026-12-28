@@ -1,6 +1,7 @@
 import type { GoalWork } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../../../errors.ts'
+import { worksLong } from '../../../runtimes/coding/store.ts'
 import { readAgent } from '../../agents.ts'
 import { findGoal, ordersInForce } from '../store.ts'
 import { roundIsOpen } from './round-end.ts'
@@ -15,7 +16,6 @@ export function goalWork(sqlite: DatabaseSync, id: string): GoalWork {
   const work = workOfGoal(sqlite, id)
   const step = openStep(sqlite, id)
   const { starts } = ordersInForce(sqlite, goal).orders
-  const long = sqlite.prepare('SELECT long_work FROM coding_agents WHERE id = ?').get(starts)
   const at = work && sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id) // prettier-ignore
   const now = (): GoalWork['now'] => {
     if (goal.state !== 'running') return null
@@ -28,7 +28,7 @@ export function goalWork(sqlite: DatabaseSync, id: string): GoalWork {
     return roundIsOpen(sqlite, goal) ? { kind: 'checks' } : null
   }
   return {
-    ...{ id, long: long?.['long_work'] === 1, turnMinutes: TURN_MINUTES },
+    ...{ id, long: worksLong(sqlite, starts), turnMinutes: TURN_MINUTES },
     copy: work?.branch ? { branch: work.branch, note: work.note } : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },
     rounds: roundEnds(sqlite, id).map((end) => ({

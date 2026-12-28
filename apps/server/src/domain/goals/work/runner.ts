@@ -12,7 +12,7 @@ import { ownParts } from './own-parts.ts'
 import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
 import { readStep } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
-import { cutRound, nextRound, roundIsOpen, roundOver, timeIsOver } from './round-end.ts'
+import { cutRound, nextRound, roundIsLate, roundIsOpen, roundOver } from './round-end.ts'
 import { noteChange, noteFiles, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
@@ -133,7 +133,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       return true
     }
     if (!open) return endRound(goal, work)
-    const late = db.read((sqlite) => timeIsOver(sqlite, goalId, now()))
+    const late = db.read((sqlite) => roundIsLate(sqlite, goal, now()))
     if (open.state === 'going') {
       if (late) await halt(goalId)
       return late && db.read((sqlite) => openStep(sqlite, goalId)?.state) === 'next'

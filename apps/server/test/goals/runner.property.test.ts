@@ -30,6 +30,7 @@ const PERSON: Record<string, (w: World) => unknown> = {
   words: (w) => w.say('And this'),
   'with cedar': (w) => w.change({ added: ['birch', 'cedar'] }),
   'without cedar': (w) => w.change({ added: ['birch'] }),
+  'other words': (w) => w.change({ text: `Tidy it ${w.begun.length} times.` }),
   restart: (w) => w.restart(),
   later: (w) => ((w.clock.at += 20_000), w.settle()),
   'test breaks': (w) => w.fails.add('make test'),
@@ -83,6 +84,11 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
             expect(lines).toEqual(work.rounds.map(({ round }) => round))
             expect(new Set(lines).size).toBe(lines.length)
             expect(w.notes().filter((round) => round === null)).toHaveLength(view.state === 'ended' ? 1 : 0) // prettier-ignore
+            // The time ends it only when a round has worked by the newest words.
+            if (before.round > 0 && view.ended?.note?.startsWith('The time')) {
+              const worked = w.sqlite.prepare("SELECT json_extract(o.orders, '$.text') AS text FROM goal_rounds r JOIN goal_orders o ON o.goal_id = r.goal_id AND o.n = r.orders_n WHERE r.goal_id = ? ORDER BY r.round DESC LIMIT 1").get(w.id)! // prettier-ignore
+              expect(worked['text']).toBe(view.orders.text)
+            }
             if (view.ended?.outcome === 'met') expect(view.lines.every(({ state }) => state === 'met' || state === 'says')).toBe(true) // prettier-ignore
           }
           await w.endGoal()

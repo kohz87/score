@@ -237,6 +237,7 @@ type MessagePart =
   | { kind: 'workspace'; agentId: AgentId; path: string } // a reference to a workspace file, not a copy (5.30)
   | { kind: 'approval'; approvalId: string }
   | { kind: 'goal'; goalId: string } // section 34; only in a message of the person
+  | { kind: 'goal_note'; goalId: string; round: number | null } // section 34; only from Score: a round that is over, null: the end
   | { kind: 'review'; verdict: 'approved' | 'changes_requested'; taskId: string | null }
   | { kind: 'summary'; coversUntil: MessageId; text: string; stale?: boolean; edited?: boolean } // room summary (7.4a)
 type Message = {
@@ -4558,13 +4559,18 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `POST /api/goals/:id/stop`, `/go-on` | paired browser | | `GoalResponse`: paused, and waiting for its next round |
 | `POST /api/goals/:id/end` | paired browser | | `GoalResponse`: `discarded` before the start, else `not_met` |
 | `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
+| `GET /api/goals/:id/work` | | | `GoalWorkResponse` `{ asOfSeq, work: GoalWork }` (`goal-work.ts`): the copy, the files, the rounds, what happens `now`, the agents' `chat`, messages not read yet |
+| `GET /api/goals/:id/place` | paired browser | | `GoalPlaceResponse`: `notes` for the person and `leftOut`, files that can be brought along |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
-  `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`).
+  `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.
+- `bring`: files from `leftOut` that Score copies into the goal's copy when it is made, once.
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.
 - `parts`: who does what in this round, `parentId` from whom; `own` is a sub-agent of the agent itself; `chat` is where its work can be read.
-- Event `goal.changed` `{ id, roomId, jobId }`: whoever shows the goal reads it again.
+- Event `goal.changed` `{ id, roomId, jobId }`: whoever shows the goal reads it again. What a long turn tells of itself comes with `long-work.changed`.
+- A room with `goalOf` `{ roomId, jobId }` is where agents work on the goals of that chat: a message there is `409 conflict`, and lists of chats leave it out.
+- A message in a chat whose goal is at work starts no turn: `routedTo` is empty and the next step reads it. With files, or from a phone or Telegram, it is `409 conflict`.
 - A message with an open goal that was started, its chat, and versions before it can't be deleted or taken back until the goal has ended. A chat that closes by
   itself (a task's, a schedule's, a trigger's) waits for the goal too, and closes with its end.
 - Removing the agent of the chat ends its goals in the same write: `not_met` with the reason in `ended.note`, `discarded` when it was never started.

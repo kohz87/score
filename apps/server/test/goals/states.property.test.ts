@@ -107,6 +107,24 @@ test('it isn’t met while other words or another line wait to be worked by', ()
   expect(view(sqlite, id).ended?.outcome).toBe('met')
 })
 
+test('in the last round other words or lines need one more round, or a time still to come', () => {
+  const sqlite = team()
+  const id = started(sqlite, { doneWhen: [see('a')], end: { kind: 'rounds', rounds: 1 } })
+  door.beginRound(sqlite, id, { commit: 'c', services, now: AT })
+  const before = view(sqlite, id)
+  const said = 'This is the last round. Give the goal one more round for this change.'
+  expect(() => change(sqlite, id, { text: 'Other words' })).toThrow(said)
+  expect(() => change(sqlite, id, { doneWhen: [see('a'), see('b')] })).toThrow(said)
+  const late = { text: 'Other words', end: { kind: 'time' as const, at: AT } }
+  expect(() => change(sqlite, id, late)).toThrow('still to come')
+  expect(view(sqlite, id)).toEqual(before)
+  // What asks for no other work may change.
+  change(sqlite, id, { added: [] })
+  change(sqlite, id, { text: 'Other words', end: { kind: 'rounds', rounds: 2 } })
+  // Nor can the round be taken away again while the change waits for it.
+  expect(() => change(sqlite, id, { end: { kind: 'rounds', rounds: 1 } })).toThrow(said)
+})
+
 test('no round after the end that the person chose', () => {
   const sqlite = team()
   const finishRound = (id: string, now: string) => {

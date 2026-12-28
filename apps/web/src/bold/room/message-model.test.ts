@@ -1,7 +1,7 @@
 import type { Message } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { isCardPointer } from './message-model.ts'
+import { isCardPointer, retryableIds } from './message-model.ts'
 
 // RT.U1-8: a reply that only points at approval cards draws no words. It may do so only when every one of its parts
 // has its card drawn, so nothing a reply says is ever hidden.
@@ -27,4 +27,15 @@ test('a reply is hidden exactly when it is finished, not empty, and each part ha
       },
     ),
   )
+})
+
+test('Score’s own line about a goal is never asked for again', () => {
+  const said = (id: string, kind: 'you' | 'agent', parts: object[]) =>
+    ({ id, author: kind === 'you' ? { kind } : { kind, agentId: 'atlas' }, parts }) as unknown as Message // prettier-ignore
+  const ids = retryableIds([
+    said('1', 'you', [{ kind: 'text', text: '/goal Tidy.' }]),
+    said('2', 'agent', [{ kind: 'goal_note', goalId: 'g', round: null }]),
+    said('3', 'agent', [{ kind: 'text', text: 'Done.' }]),
+  ])
+  expect([...ids]).toEqual(['3'])
 })
