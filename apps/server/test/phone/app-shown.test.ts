@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto'
 import { request } from 'node:http'
 import { expect, test } from 'vitest'
 import { addAgent, REPLY, rowsOf, until, type Joined } from '../score/join-helpers.ts'
+import { newGoalRoomId } from '../../src/domain/goals/work/room-id.ts'
+import { insertRow } from '../db-helpers.ts'
 import { linkPhone, withDoor } from './door-helpers.ts'
 import type { MadeUpPhone } from './made-up-phone.ts'
 
@@ -81,5 +83,17 @@ test('the chat of an agent who left goes with them', async () => {
   await nothingRuns(score, id)
   await score.api('DELETE', '/api/score-agents/helper')
   await expectHidden(phone, id, sent.id)
+  phone.leave()
+})
+
+test('the room where agents work on a goal is no chat of the phone (decision 241)', async () => {
+  const { score } = await withDoor()
+  const phone = await linkPhone(score)
+  await addAgent(score)
+  const id = newGoalRoomId()
+  const at = new Date().toISOString()
+  insertRow(score.server.db.sqlite, 'rooms', { id, name: 'Goals of helper', kind: 'room', members: '["helper"]', created_at: at, updated_at: at }) // prettier-ignore
+  insertRow(score.server.db.sqlite, 'messages', { id: 'in-goal', room_id: id, author_kind: 'agent', author_agent_id: 'helper', to: '[]', parts: '[]', refs: '[]', streaming: 0, created_at: at, updated_at: at }) // prettier-ignore
+  await expectHidden(phone, id, 'in-goal')
   phone.leave()
 })

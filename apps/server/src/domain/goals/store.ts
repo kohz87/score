@@ -119,6 +119,15 @@ export function changeWaits(
   return asked(newest) !== asked(ordersInForce(sqlite, goal).orders)
 }
 
+/** The time that the person chose is over. */
+export function timeIsOver(sqlite: DatabaseSync, goalId: string, now: string): boolean {
+  const { end } = newestOrders(sqlite, goalId).orders
+  return end.kind === 'time' && now >= end.at
+}
+/** A change that was saved in time still gets one round, although the time has passed since. A later one needs another time. */
+export const changeIsOwed = (sqlite: DatabaseSync, goal: GoalRow, now: string): boolean =>
+  goal.round > 0 && timeIsOver(sqlite, goal.id, now) && changeWaits(sqlite, goal)
+
 /** A version that a round has worked by stays as it is; the change is the next one. */
 export function writeOrders(
   sqlite: DatabaseSync,

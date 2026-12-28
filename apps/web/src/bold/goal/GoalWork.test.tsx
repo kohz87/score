@@ -4,7 +4,7 @@ import { afterEach, expect, test, vi } from 'vitest'
 import { disposeRoomTest } from '../room/room-test-utils.tsx'
 import { GoalNote } from './GoalNote.tsx'
 import { GoalPanel } from './GoalPanel.tsx'
-import { lineNow } from './goal-words.ts'
+import { lineNow, withoutGoalBlocks } from './goal-words.ts'
 import { atWork, button, madeUpGoal, openChat, workOf } from './goal-test-helpers.tsx'
 
 afterEach(() => {
@@ -122,4 +122,13 @@ test('the panel shows what is met and what the goal changed, and nothing before 
   const changed = await screen.findByRole('region', { name: 'Files the goal changed' })
   expect(changed.textContent).toContain('src/list.ts+12 −3')
   expect(screen.getByRole('region', { name: 'Done when' }).textContent).toContain('npm test')
+})
+
+test('what an agent only tells Score isn’t shown, whole or while it is written', () => {
+  const block = '```score-goal\n{"nothing_left":true}\n```'
+  expect(withoutGoalBlocks(`Put together.\n\n${block}`)).toBe('Put together.')
+  for (let end = 0; end <= block.length; end++)
+    expect(withoutGoalBlocks(`Ready.\n${block.slice(0, end)}`)).not.toMatch(/score-goal|nothing/)
+  const other = 'Look:\n```ts\nconst a = 1\n```\n'
+  expect(withoutGoalBlocks(other)).toBe(other)
 })

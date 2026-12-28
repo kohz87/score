@@ -5,6 +5,7 @@ import { TASK_BADGES, TASK_NEED_FIELDS, TaskOpeningSchema } from './task-needs.t
 import { ShapeSchema } from './agent-shapes.ts'
 import { AgentStatusSchema } from './agent-status.ts'
 import { CodeAboutPartSchema } from './code-about.ts'
+import { GOAL_PARTS } from './goal-message.ts'
 import { RoutineSummarySchema, WorkKeeperSchema } from './routines.ts'
 import { NoticeCodeSchema, NotInRoomSchema } from './not-in-room.ts'
 import { WatchBrowserSchema } from './watch-browser.ts'
@@ -253,8 +254,7 @@ export const RoomSchema = z.object({
   everyone: z.boolean().optional(),
   /** The board whose chat with its one agent this is (section 28); absent for every other room. */
   boardId: z.string().min(1).optional(),
-  /** Agents work here on the goals of this chat, and only for them (decision 241); absent for every other room. */
-  goalOf: z.object({ roomId: z.string().min(1), jobId: z.string().min(1) }).optional(),
+  goalOf: z.object({ roomId: z.string().min(1), jobId: z.string().min(1) }).optional(), // agents work here on the goals of that chat (decision 241)
 })
 export type Room = z.infer<typeof RoomSchema>
 
@@ -378,14 +378,7 @@ export const MessagePartSchema = z.discriminatedUnion('kind', [
   }),
   CodeAboutPartSchema,
   z.object({ kind: z.literal('approval'), approvalId: z.string().min(1) }),
-  // Long work (decision 240): only its id, so that no text of an agent can pass for a card. The goal itself says the rest.
-  z.object({ kind: z.literal('goal'), goalId: z.string().min(1) }),
-  // A round of it that is over, or, without a round, its end (decision 241). Only Score writes it.
-  z.object({
-    kind: z.literal('goal_note'),
-    goalId: z.string().min(1),
-    round: z.int().positive().nullable(),
-  }),
+  ...GOAL_PARTS,
   // PLAN 11.2: a reference to another job, frozen when sent; the agent gets `summary`, never the transcript.
   z.object({
     kind: z.literal('ref'),

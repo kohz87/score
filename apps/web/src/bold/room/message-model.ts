@@ -43,6 +43,8 @@ export function retryableIds(messages: Message[]): Set<string> {
   for (const message of messages) {
     const job = message.jobId ?? ''
     if (message.author.kind === 'agent') {
+      // Score's own line about a goal: no agent said it, so none can say it again.
+      if (message.parts.some(({ kind }) => kind === 'goal_note')) continue
       // The server says (3.5.0); older messages fall back to the walk.
       if (message.retryable ?? lastOther.get(job) === 'you') ids.add(message.id)
     } else lastOther.set(job, message.author.kind)

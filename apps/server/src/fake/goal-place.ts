@@ -52,7 +52,7 @@ export function fakeGoalPlace(db: ScoreDb): GoalPlace {
       const changed = [...files].flatMap(([name, sum]) => (was?.get(name) === sum ? [] : [name]))
       return Promise.resolve({
         ...{ tree, commit: null, filesLeft: 0 },
-        files: changed.map((name) => ({ path: name, added: null, removed: null })),
+        files: changed.map((name) => ({ path: name, added: 1, removed: 0 })),
       })
     },
     run: () => Promise.resolve({ met: false, note: 'Nothing is run in fake mode.' }),

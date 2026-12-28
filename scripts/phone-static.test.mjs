@@ -114,6 +114,9 @@ test('of Score’s own routes and domain, the app API reaches only what is writt
     'domain/boards/board-room-id.ts',
     // Marks what a person passed on from another app.
     'domain/connector-sign-in/strangers.ts',
+    // When a goal ended, and which rooms are only its agents' (decision 241). Named in the test on agents below.
+    'domain/goals/store.ts',
+    'domain/goals/work/room-id.ts',
     'domain/looking/failures.ts',
     'domain/main-agent/main.ts',
     'domain/needs-elsewhere.ts',
@@ -194,7 +197,7 @@ test('of the screens the app API takes only what reads, and these files write no
 
 /** Agents are paused, resumed and given a model through `context.ts` alone; here is only how they are, and what they cost. */
 test('of the agents and their figures the app API takes only what reads, by its name', () => {
-  const homes = ['agent-lifecycle.ts', 'agents.ts', 'team-pause.ts', 'score-agents/store.ts', 'run-spend.ts', 'run-tokens.ts', 'reports-time.ts', 'looking/failures.ts'].map((name) => `${ROOT}/domain/${name}`) // prettier-ignore
+  const homes = ['agent-lifecycle.ts', 'agents.ts', 'team-pause.ts', 'score-agents/store.ts', 'run-spend.ts', 'run-tokens.ts', 'reports-time.ts', 'looking/failures.ts', 'goals/store.ts', 'goals/work/room-id.ts'].map((name) => `${ROOT}/domain/${name}`) // prettier-ignore
   const taken = inside.flatMap(
     (path) =>
     read
@@ -205,6 +208,8 @@ test('of the agents and their figures the app API takes only what reads, by its 
   expect([...new Set(taken)].sort()).toEqual([
     'agent-lifecycle.ts agentPausedAt',
     'agents.ts readAgent',
+    'goals/store.ts findGoal',
+    'goals/work/room-id.ts isGoalRoomId',
     'looking/failures.ts failures',
     'reports-time.ts startOfDay',
     'reports-time.ts todayKey',

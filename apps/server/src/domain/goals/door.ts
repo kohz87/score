@@ -6,7 +6,7 @@ import { lineViews, newestTick } from './lines.ts'
 import { goalAgents, onTheList, problemOf } from './orders.ts'
 import type { GoalServices } from './seam.ts'
 import { closeChatAfter } from './chat-after.ts'
-import { changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow, type PartRow } from './store.ts' // prettier-ignore
+import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow, type PartRow, timeIsOver } from './store.ts' // prettier-ignore
 
 // The door of the runner (decision 240): the only place that begins rounds, gives parts and ticks lines. No route, tool or
 // message leads here (scripts/goal-door-static.test.mjs). Each function works inside the caller's write. What an agent asked
@@ -106,11 +106,13 @@ export function beginRound(
   if (roundOpen(sqlite, goal)) throw mistake('a round is still open')
   const { n, orders } = newestOrders(sqlite, goalId)
   const { end } = orders
-  if (end.kind === 'rounds' ? goal.round >= end.rounds : end.kind === 'time' && now >= end.at)
+  const owed = changeIsOwed(sqlite, goal, now)
+  if (end.kind === 'rounds' ? goal.round >= end.rounds : timeIsOver(sqlite, goalId, now) && !owed)
     return no('over')
   const pause = (reason: 'asks' | 'brake', note: string) =>
     pauseGoal(sqlite, goalId, { reason, note }, now)
-  const problem = problemOf(sqlite, orders, { services, round: goal.round, now })
+  const still = owed ? { ...orders, end: { kind: 'me' as const } } : orders
+  const problem = problemOf(sqlite, still, { services, round: goal.round, now })
   if (problem) return no('not_ready', pause('asks', problem))
   if (inVain(sqlite, goal, null, orders.starts) >= CIRCLE)
     return no('brake', pause('brake', `${CIRCLE} rounds with nothing new.`))

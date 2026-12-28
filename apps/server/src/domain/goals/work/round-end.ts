@@ -5,7 +5,7 @@ import { beginRound, CIRCLE, endPart, endRound, finishGoal, goOnWithRound, pause
 import { lineViews, ownWork } from '../lines.ts'
 import { goalAgents, onTheList } from '../orders.ts'
 import type { GoalServices } from '../seam.ts'
-import { closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
+import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, timeIsOver, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import type { SavedPlace } from './place.ts'
 import { membersAre } from './room.ts'
 import { addStep, goalRoom, lastStepOf, putRoundEnd, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
@@ -18,11 +18,17 @@ export const roundIsOpen = (sqlite: DatabaseSync, { id, round }: GoalRow): boole
     .prepare('SELECT 1 FROM goal_rounds WHERE goal_id = ? AND round = ? AND ended_at IS NULL')
     .get(id, round) !== undefined
 
-const timeIsOver = (sqlite: DatabaseSync, goalId: string, now: string): boolean => {
-  const { end } = newestOrders(sqlite, goalId).orders
-  return end.kind === 'time' && now >= end.at
+/** It began after the time was over, for a change that was saved before (`changeIsOwed`). */
+const isExtra = (sqlite: DatabaseSync, { id, round }: GoalRow): boolean => {
+  const { end } = newestOrders(sqlite, id).orders
+  const row = sqlite
+    .prepare('SELECT started_at FROM goal_rounds WHERE goal_id = ? AND round = ?')
+    .get(id, round)
+  return end.kind === 'time' && row !== undefined && String(row['started_at']) >= end.at
 }
-export { timeIsOver }
+/** The time cuts the round in which it ends, and not the one that still came after it. */
+export const roundIsLate = (sqlite: DatabaseSync, goal: GoalRow, now: string): boolean =>
+  timeIsOver(sqlite, goal.id, now) && !isExtra(sqlite, goal)
 
 /** After Start, "Go on" or a round: the goal waits or runs, and no round is open. */
 export function nextRound(
@@ -46,6 +52,7 @@ export function nextRound(
     lines: lineViews(sqlite, fresh, inForce, known),
     others: agents.filter(({ starts }) => !starts),
     words: takeWords(sqlite, goalId, now),
+    last: isExtra(sqlite, fresh),
   })
   addStep(sqlite, { goalId, partId: begun.partId, agentId: inForce.orders.starts, input }, now)
   const room = sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id)
@@ -74,7 +81,8 @@ export function cutRound(sqlite: DatabaseSync, goalId: string, now: string): Dom
 
 const overNote = (sqlite: DatabaseSync, goal: GoalRow, now: string): string => {
   const { end } = newestOrders(sqlite, goal.id).orders
-  if (timeIsOver(sqlite, goal.id, now)) return 'The time you set is over.'
+  if (timeIsOver(sqlite, goal.id, now))
+    return `The time you set is over.${isExtra(sqlite, goal) ? ' Your change still had one round.' : ''}`
   return end.kind === 'rounds' ? `The ${end.rounds === 1 ? 'one round is' : `${end.rounds} rounds are`} used up.` : 'It is over.' // prettier-ignore
 }
 
@@ -129,11 +137,14 @@ export function roundOver(
     ? lines.every(({ state }) => state === 'met' || (state === 'says' && alone))
     : nothingLeft
   // A change of the card or words of the person that nobody has worked by yet: what was met isn't what they want now.
-  const open = newest.n !== inForce.n || wordsLeft(sqlite, goalId).length > 0
+  const unread = wordsLeft(sqlite, goalId).length > 0
   const { end, stopEarly } = newest.orders
+  if (changeIsOwed(sqlite, goal, now)) return events
   const over =
     (end.kind === 'rounds' && goal.round >= end.rounds) || timeIsOver(sqlite, goalId, now)
-  if (met && !open && (stopEarly || over))
+  // At the end a change of who works or how long can't make it unmet; one of the words or lines does.
+  const open = over ? changeWaits(sqlite, goal) : newest.n !== inForce.n
+  if (met && !open && !unread && (stopEarly || over))
     return add(finishGoal(sqlite, goalId, { met: true, note: words }, now))
   if (over) return add(finishGoal(sqlite, goalId, { met: false, note: overNote(sqlite, goal, now) }, now)) // prettier-ignore
   const command = failsAgain(sqlite, goal, workOfGoal(sqlite, goalId)?.brake_after ?? 0)

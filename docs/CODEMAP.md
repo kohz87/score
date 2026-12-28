@@ -9,7 +9,7 @@ likely to be the entry point for a change.
 - The bold frame, navigation or screen shell → `apps/web/src/bold/BoldShell.tsx`
 - A bold screen → `apps/web/src/bold/`
 - The team room, messages or needs-you cards → `apps/web/src/bold/room/`
-- `/goal`, its card and the strip of long work → `apps/web/src/bold/goal/`, `apps/server/src/domain/goals/`, `packages/contract/src/goals.ts`
+- `/goal`, its card and the strip of long work → `apps/web/src/bold/goal/`, `apps/server/src/domain/goals/` (what works on it: `work/runner.ts`), `packages/contract/src/goals.ts`
 - Starting a job → `apps/web/src/bold/BoldStartJob.tsx`, `apps/web/src/bold/bold-start-job.ts`, `apps/web/src/bold/use-start-job-view.ts`
 - Chat messages or the composer → `apps/web/src/routes/chat/`
 - The live browser stream → `apps/web/src/data/stream.ts`
@@ -282,6 +282,9 @@ likely to be the entry point for a change.
 - `apps/web/src/bold/goal/GoalStrip.tsx` — round, count, Change and Stop; `GoalTree.tsx` and `GoalLines.tsx` open from it over the chat. `GoalPaused.tsx` — why it stands still.
 - `apps/web/src/bold/goal/GoalEndsToo.tsx` — said before an agent is removed: its goals end with it.
 - `apps/web/src/bold/goal/goal-words.ts` — what strip, tree and cards say; `goal-queries.ts` — reads and presses; `goal-parts.tsx` — small pieces; `goal.css`.
+- `apps/web/src/bold/goal/GoalNote.tsx` — the line of a round and the card at the end, both messages of the chat; `goal-work-queries.ts` — what works on a goal, read again when it changes; `goal-work.css`.
+- `apps/web/src/bold/goal/GoalBefore.tsx` — before Start: what the copy won’t have, the files to bring along, and that steps stop after 30 minutes when long work is off.
+- `apps/web/src/bold/goal/GoalPanel.tsx` — “Done when” and “Changed files” in the right panel; `GoalRoom.tsx` — the agents’ own room of a goal, only to read; `GoalWork.test.tsx` — all of these.
 - `apps/web/src/main.tsx` — browser bootstrap: routers, providers, stream, theme and service worker.
 - `apps/web/src/App.tsx` — route table and classic/bold shell choice.
 - `apps/web/src/bold/BoldLibrary.tsx` — the Knowledge page: state, queries, width, and the layout of list, note and dialogs.
@@ -1278,7 +1281,8 @@ likely to be the entry point for a change.
 
 ### Folders
 
-- `apps/server/src/domain/goals/` — goals for long work (decision 240): what a person does, and the runner’s own door. There is no runner yet.
+- `apps/server/src/domain/goals/` — goals for long work (decision 240): what a person does, and the runner’s own door.
+- `apps/server/src/domain/goals/work/` — what works on a goal (decision 241): one step after another, each a turn in the goal’s room; nothing is kept in memory only.
 - `apps/server/src/` — Fastify bootstrap, configuration and app composition.
 - `apps/server/src/apps/` — apps (RT.U3): an agent's page whose scripts run and reach nothing, and how it is stored. Its routes are `http/apps.ts` and `http/app-ask.ts`; `start-server-apps.ts` starts it.
 - `apps/server/src/auth/` — pairing, sessions, passkeys, CSRF, passwords and remote security.
@@ -1588,7 +1592,14 @@ likely to be the entry point for a change.
 - `apps/server/src/domain/goals/orders.ts` — who is on the list and what is missing; `lines.ts` — which line is met, and who may say so; `draft.ts` — reads a draft strictly.
 - `apps/server/src/domain/goals/store.ts` — the rows; `view.ts` — `GoalView`; `at-work.ts` — keeps the message, the chat and its versions of a goal that was started, and ends an agent’s goals when it leaves; `chat-after.ts` — closes a chat that stayed open for its goal.
 - `apps/server/src/http/goals.ts` — the routes of section 34; `http/rooms/post-goal.ts` — `/goal` in a chat.
-- `apps/server/src/fake/goals.ts` — fake mode’s drafter; it has no runner.
+- `apps/server/src/domain/goals/work/runner.ts` — reads where a goal stands, does the one next thing, writes it only when it still stands so; `store.ts` — its rows.
+- `apps/server/src/domain/goals/work/read-step.ts` — what follows from a turn that ended: files, ticks, who is next; `round-end.ts` — how rounds begin and end, and when the goal is over.
+- `apps/server/src/domain/goals/work/turns.ts` — a step as a turn, its end by Score, the lines in the chat; `gate.ts` — which turn may start in a goal’s room, and what an ended one leaves.
+- `apps/server/src/domain/goals/work/room.ts`, `room-id.ts` — the one room for all goals of a chat; `words.ts` — what agents are told, and what of their answer counts; `own-parts.ts` — sub-agents in the tree.
+- `apps/server/src/domain/goals/work/drafter.ts` — “Draft it for me”: one short turn that may only read; `place.ts` — what a place to work in has to do; `work-view.ts` — `GoalWork`.
+- `apps/server/src/http/goal-work.ts` — `/work` and `/place`; `http/rooms/to-goal.ts` — what may be written to a goal at work.
+- `apps/server/src/start-server-goals.ts` — `buildServerGoals`: joins runner, drafter and commands to the running server.
+- `apps/server/src/fake/goals.ts` — fake mode’s drafter; `fake/goal-place.ts` — its place: the agents’ own folders, without Git and commands.
 - `apps/server/src/index.ts` — process entry and signal handling.
 - `apps/server/src/redact.ts` — redaction for chat, cards and logs; holds the registered secrets, and finds one that a text stops in the middle of. The plugin's `redact.py` has the same shapes.
 - `apps/server/src/redact-keys.ts` — `redactKeys`: keys only, all other text byte for byte, for what Score's agents read and keep; the same for plain data before it becomes JSON.
@@ -1971,7 +1982,7 @@ likely to be the entry point for a change.
 - `apps/server/src/http/code-git.ts` — the Git routes of Code, whose name stands on commits (`meta`, `code.author`), and the answer to a repeated `POST`.
 - `apps/server/src/code/git/` — Git in the box (RT.U4-4): `code-git.ts` (all a person can ask, one after another in a folder), `git-args.ts` (every argument and variable Git gets), `box-program.ts` (the fixed program inside the box: compares what was seen, acts, reads the state), `git-run.ts` (one start and its checked answer), `git-rows.ts` (its rows in `code_commands`, and how Git ends when Score stops), `box-review.ts` and `review-git.ts` (what a review asks of Git: the box's part and its host side), `box-copy.ts` (the box's part for a project's copy), `git-parse.ts` (Git's output as the contract has it, pure), `refs.ts` (names of branches), `refusals.ts` (why not, in sentences), `undo-store.ts` (discarded changes and their list, 7 days, in Score's folder), `box-state.ts` (the box's part that counts against the remote's branch and names programs and file modes), `own-programs.ts` (the warning beside each sentence that sends a person to their own terminal), and for push and pull `box-transfer.ts` (the box's part: commits out and in as one file), `transfer.ts` (its host side) and `transfer-file.ts` (that file, opened without following a link).
 - `apps/server/src/code/remote/` — push and pull (RT.U4-5): `push-pull.ts` (the press makes a question, "Allow" does it from the stored card, restart and stop), `clean-copy.ts` (Score's own bare repository for each folder, `$SCORE_HOME/code/<key>.git`), `bundle-file.ts` (whether what it takes over is a bundle at all), `remote-git.ts` (the only file of Code that starts Git on this computer: one kind of call for files, one with the network and the person's sign-in), `new-commits.ts` (what the card says of the commits), `find-keys.ts` (keys in them, by line), `address.ts` (which addresses pass), `how-it-ended.ts` (Git's end in a sentence), the last three pure; `known-addresses.ts` (which address had a yes, to a push or a pull); `old-copies.ts` (whose copy it is, and that it goes with them).
-- `apps/server/src/code/copies/` — a full copy of a project for the long work of one chat and agent (decision 239, `docs/threats/work-copies.md`): `work-copies.ts` (look, next job, list, remove, install; what a restart finishes), `copy-git.ts` (the host side of Git for it: the main branch goes over as one bundle), `copy-place.ts` (`<workspaces>/_copies/<id>`: the only file that makes or removes a copy), `copy-store.ts` (its rows), `copy-chat.ts` (its chat and agent: whether something works or waits there, and which folder), `copy-words.ts` (what the person is told), `copy-room.ts` (whether the disk has room), `copy-install.ts` (the person's install command, run as a check), `left-out.ts` (instructions, rules, settings, checks and memory that aren't in the copy: paths and kinds, never contents). No route leads to it yet; `ServerCode.copies` has it.
+- `apps/server/src/code/copies/` — a full copy of a project for the long work of one chat and agent (decision 239, `docs/threats/work-copies.md`): `work-copies.ts` (look, next job, list, remove, install; what a restart finishes), `copy-git.ts` (the host side of Git for it: the main branch goes over as one bundle), `copy-place.ts` (`<workspaces>/_copies/<id>`: the only file that makes or removes a copy), `copy-store.ts` (its rows), `copy-chat.ts` (its chat and agent: whether something works or waits there, and which folder), `copy-words.ts` (what the person is told), `copy-room.ts` (whether the disk has room), `copy-install.ts` (the person's install command, run as a check), `left-out.ts` (instructions, rules, settings, checks and memory that aren't in the copy: paths and kinds, never contents), `goal-place.ts` (the copy as the place of a goal: a branch, a commit for each round, Score's commands), `bring-along.ts` (files the person ticked, into the copy; never one with keys). Goals lead to it; `ServerCode.copies` has it.
 - `apps/server/src/http/code-remote.ts` — `POST …/git/push` and `…/pull`: each makes the ask.
 - `apps/server/src/code/command.ts` — the terminal of Code: a person's line in the Docker sandbox, its output piece by piece, Stop, and what a restart does to it.
 - `apps/server/src/code/command-store.ts` — the rows of `code_commands`; one command at a time in a folder.
@@ -2271,7 +2282,8 @@ likely to be the entry point for a change.
 
 ### Folders
 
-- `apps/server/test/goals/` — goals: the command in a whole app, and the properties of states, list, ticks and draft.
+- `apps/server/test/goals/` — goals: the command in a whole app, and the properties of states, list, ticks and draft; `runner.test.ts`, `runner.property.test.ts` — the runner with made-up turns (`work-helpers.ts`): rounds, Stop, restarts, the time; `to-goal.test.ts`.
+- `apps/server/test/runtimes/goal-runner.test.ts` — goals with the whole server and the made-up programs (`fixtures/coding/fake-goal.mjs`); `goal-long.test.ts` — with long turns. `apps/server/test/code/copies/goal-place.test.ts` — the copy, its commits and what comes along; `apps/server/test/phone/goal-notices.test.ts` — ended, stuck, waits for you.
 - `apps/server/test/telling/` — agents write to the person: `who`, `limits` and `once` (properties, over `helpers.ts`), `tell` (the tool), `helper-agents` (what a helper and a made-up field get), `telling-join` (the whole server), `words` (yes and no, properties), `typed-join` (every way a message, task or job is stored: whose words).
 - `apps/server/test/telegram/` — Telegram: `any-order.property.test.ts` (any order of messages, repeats, crashes and faults, over `world.ts`), `telegram-join`, `telegram-approvals`, `telegram-routes` (the whole server, `telegram-helpers.ts`), `api` (the token stays out), `updates`, `pick-list` (the 40 chats of `/to`), `pieces`, `approval-text`, `plain-command`, `plain-forms` and `plain-places` (what gets buttons, `plain-never.ts`), `lanes` (what waits stands in nobody's way), `queries` (no look reads every turn), `second-pass` (what leaves and what doesn't), `sending`, `tables` (what the database refuses); `scripts/telegram-static.test.mjs` — who can reach it.
 - `apps/server/test/phone/` — the door for the app: `made-up-phone.ts` (a phone in Node, the example for the app), `door-helpers.ts`, `listener-helpers.ts`, `stream-helpers.ts` and `mail-helpers.ts` (a made-up Gmail), `app-lists` (cards with calls), `app-add`, `app-told`, `app-when`, `app-acts` with `task-moves` (what a phone does to a task), `app-start` with `start-signed` and `start-helpers.ts` (a signed Start), `phone-and-web` (a task is the same on both), `task-notices`, `door`, `door-routes` (every route of Score is asked for), `linking`, `listener`, `certificate` (read by openssl), `gate` and `proofs` (properties), `flood` with `flood-program.ts` and `hostile-chains.ts` (the event loop under bad handshakes and slow certificates), `narrow` and `narrow-pieces` (bytes before the handshake is done, and joined or cut anywhere), `door-put-back` (backups and copies), `linking-guards`, `app-shared` (what is passed on from another app), `app-update` (the newer app), `app-agents` with `agents-any-order.property` (pause, resume and model, from the phone and elsewhere in any order), `app-reports.property` (the figures are the web's) and `app-wrong` (what went wrong), `app-screens`, `app-screens-review`, `screens-speed` and `app-screen-stop` with `screen-helpers.ts` (the agents' screens, and Stop), `app-notes`, `app-notes-review` and `app-notes-said` (what two reviews found), `app-notes.property`, `outside-memory`, `note-text.property` and `app-memory` with `note-helpers.ts` (Knowledge), `app-*` (the API; `app-walk` removes the phone at every moment of every changing route), `phone-tables`.
@@ -2447,7 +2459,7 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `packages/contract/src/goals.ts` — goals: the card, its states, the tree, and `goalCommand`, the one reading of `/goal` (contract section 34).
+- `packages/contract/src/goals.ts` — goals: the card, its states, the tree, and `goalCommand`, the one reading of `/goal` (contract section 34); `goal-work.ts` — what works on it; `goal-message.ts` — what a message holds of it.
 - `packages/contract/src/mentions.ts` — `mentionsIn`: whom a text names with @, for the page and the server.
 - `packages/contract/src/task-start.ts` — when a task starts (decision 229): what it waits for, what a person chooses, the limits.
 - `packages/contract/src/efforts.ts` — effort per chat: requests, answers and the event (section 20).
@@ -2685,7 +2697,8 @@ likely to be the entry point for a change.
 
 ### Key files
 
-- `e2e/score-goal.spec.ts` — `/goal` in fake mode: the card is filled in, kept and discarded; at work, paused and ended with made-up answers; 1440, 1920 and 390 px.
+- `e2e/score-goal.spec.ts` — `/goal` in fake mode: the card is filled in, kept and discarded; at work and paused with made-up answers; 1440, 1920 and 390 px.
+- `e2e/score-goal-work.spec.ts` — made-up programs work on a goal: three rounds with two agents, their room, Stop, “Go on” and End; `e2e/goal-helpers.ts` — the two agents, and pictures (`SCORE_GOAL_SHOTS`).
 - `playwright.config.ts` — main end-to-end configuration; `attempts.spec.ts`, the `score-*` specs (with `v2-boards*` and `v2-apps-use`) and `v2-providers.spec.ts` each have a server and home of their own.
 - `e2e/v2-providers.spec.ts` — endpoint, price, key by keyboard, a Score agent, its cost, two tabs of one text, three widths.
 - `e2e/customizer-helpers.ts` — shared customizer session, cleanup, preview and package helpers.

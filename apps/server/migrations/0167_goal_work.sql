@@ -1,5 +1,8 @@
 -- Decision 241: what works on a goal. The card, the rounds and who has which part are in 0165.
 
+-- What is at work, waits for the person or has just ended is asked for often; goals that are over stay for ever.
+CREATE INDEX goals_state ON goals(state, ended_at);
+
 -- One room for all goals of a chat, so that each agent goes on in its session with the next one.
 CREATE TABLE goal_rooms (
   chat_job_id TEXT PRIMARY KEY CHECK (length(chat_job_id) > 0),
