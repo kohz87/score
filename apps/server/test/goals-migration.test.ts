@@ -89,7 +89,6 @@ test.each<[string, Row]>([
   ['a second first part', { parent_id: null, depth: 0, from_agent: null }],
   ['above the first one', { depth: -1 }],
   ['fewer than no restarts', { restarts: -1 }],
-  ['fewer than no clashes', { clashes: -1 }],
   ['given by nobody', { from_agent: null }],
   ['done without an end', { state: 'done' }],
   ['at work and ended', { ended_at: AT }],

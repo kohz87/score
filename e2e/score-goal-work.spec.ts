@@ -43,9 +43,14 @@ for (const { colorScheme, width } of looks)
       await expect(met).toBeVisible({ timeout: 120_000 })
       await expect(met).toContainText('3 rounds')
       await expect(met).toContainText('Birch saw it in round 3')
-      const line = (round: number) => page.getByRole('button', { name: new RegExp(`^Round ${round} `) }) // prettier-ignore
-      for (const round of [1, 2, 3]) await expect(line(round)).toHaveCount(1)
-      await line(2).click()
+      // One line for all of them, where the newest one ended.
+      const line = page.getByRole('button', { name: /^Rounds 1 to 3 / })
+      await expect(line).toHaveCount(1)
+      await expect(page.getByRole('button', { name: /^Round \d / })).toHaveCount(0)
+      await line.click()
+      await expect(page.getByText('Wrote file 2')).toBeVisible()
+      await expect(met).toContainText(/Used\d+ tokens/)
+      if (width === 1440) await expect(page.getByRole('region', { name: 'Done when' }).last()).toContainText('The list is short.') // prettier-ignore
       await met.getByRole('button', { name: /files changed/ }).click()
       await expect(met).toContainText('round-3.txt')
       await expect(page.getByRole('region', { name: 'Goal at work' })).toHaveCount(0)

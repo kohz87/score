@@ -53,6 +53,7 @@ export type GitAsk =
   | TransferAsk
   | ReviewAsk
   | CopyAsk
+  | HomeAsk
 /** `transfer.ts`. `name`: of the file; `known`: commits that needn't be in it; `tracking`: the ref that says what the remote has. */
 export type TransferAsk =
   | { act: 'pack'; head: string; branch: string; name: string; known: readonly string[] }
@@ -76,6 +77,8 @@ export type CopyAsk =
       known: string | null
       name: string
       packed: boolean
+      /** What is open or unfinished goes on this new branch first; absent: then nothing is begun. */
+      aside?: string
     }
   | { act: 'putBack' }
   | { act: 'work' }
@@ -83,6 +86,18 @@ export type CopyAsk =
   | { act: 'save'; branch: string; base: string; show: number; body: Buffer }
   | { act: 'unmerged'; main: string; ids: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
+/** `copies/bring-home.ts`, in the person's folder. `into` null: only the branch comes in. `body`: the text of a commit that joins both. */
+export type HomeAsk = {
+  act: 'home'
+  branch: string
+  id: string
+  name: string
+  packed: boolean
+  into: string | null
+  head: string | null
+  author: CodeAuthor | undefined
+  body: Buffer
+}
 interface Tracked {
   id: string
   tracking: string
@@ -102,7 +117,7 @@ const NoSchema = z.enum([
   ] as const),
   ...(['author', 'no_branch', 'branch_exists', 'in_the_way', 'elsewhere', 'none'] as const),
   ...(['shallow', 'both_changed', 'pull_in_the_way'] as const),
-  ...(['unsaved', 'own_commits'] as const),
+  ...(['unsaved', 'own_commits', 'not_clean', 'merge_conflict', 'merge_in_the_way'] as const),
   ...(['too_large', 'late', 'failed'] as const),
 ])
 export type GitNo = z.infer<typeof NoSchema> | 'no_box'
@@ -147,6 +162,11 @@ const DoneSchema = z.object({
   executable: z.array(z.string()).optional(),
   tips: z.array(z.string().refine(isId)).max(TIPS_MAX).optional(),
   moved: z.boolean().optional(),
+  kept: z.array(z.string()).optional(),
+  trouble: z
+    .object({ kind: z.enum(['unfinished', 'moved', 'inside']), names: z.array(bytes) })
+    .optional(),
+  left: z.array(bytes).optional(),
   tree: z.string().refine(isId).optional(),
   counts: z
     .array(
@@ -208,7 +228,7 @@ export function createGitRun(deps: { sandbox: Pick<Sandbox, 'run'>; rows: GitRow
       author,
       ...ask
     } = { body: undefined, author: undefined, ...asked }
-    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save'].includes(ask.act)
+    const long = ['pack', 'pull', 'job', 'putBack', 'about', 'save', 'home'].includes(ask.act)
     const mark = randomBytes(16).toString('hex')
     const head = {
       ...{ ...ask, mark, git: gitCommands(author), length: body.length },

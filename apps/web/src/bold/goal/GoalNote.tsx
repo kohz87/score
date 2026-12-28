@@ -1,8 +1,10 @@
-import type { GoalFile, GoalView } from '@score/contract'
+import type { GoalFile, GoalView, GoalWork } from '@score/contract'
 import { useId, useState } from 'react'
 import { useGoal } from './goal-queries.ts'
 import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
+import { GoalHome } from './GoalHome.tsx'
 import { GoalLines } from './GoalLines.tsx'
+import { GoalUse } from './GoalUse.tsx'
 import { Chevron } from './goal-parts.tsx'
 import { filesWords, lasted } from './goal-words.ts'
 import './goal.css'
@@ -13,10 +15,11 @@ import './goal-work.css'
 export const GoalNote = ({ goalId, round }: { goalId: string; round: number | null }) =>
   round === null ? <GoalEnd goalId={goalId} /> : <GoalRoundLine goalId={goalId} round={round} />
 
+/** One line for all rounds that are over, where the newest one ended: the older ones fold into it. */
 function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
   const id = useId()
   const [open, setOpen] = useState(false)
-  const { round: done, failed } = useGoalRound(goalId, round)
+  const { rounds, round: done, failed } = useGoalRound(goalId, round)
   if (!done)
     return (
       <p className="goal-quiet">
@@ -24,7 +27,8 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
         {failed && ': couldn’t load what was done.'}
       </p>
     )
-  const took = done.endedAt === null ? null : lasted(done.startedAt, done.endedAt)
+  if (rounds.some((one) => one.round > round)) return <span className="goal-earlier" hidden />
+  const first = rounds[0]!.round
   return (
     <div className="goal-round">
       <button
@@ -34,14 +38,26 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
         aria-controls={open ? id : undefined}
         onClick={() => setOpen(!open)}
       >
-        <b>Round {round}</b>{' '}
+        <b>{first === round ? `Round ${round}` : `Rounds ${first} to ${round}`}</b>{' '}
         <span className="goal-round-line">{open ? '' : done.words.trim().split('\n')[0]}</span>
         <Chevron />
       </button>
       {open && (
         <div id={id}>
-          <p className="goal-words">{done.words || 'It said nothing about this round.'}</p>
-          <p className="goal-quiet">{[took, filesWords(done.files)].filter(Boolean).join(' · ')}</p>
+          {rounds.map((one) => (
+            <div key={one.round} className="goal-round-one">
+              {first !== round && <h3>Round {one.round}</h3>}
+              <p className="goal-words">{one.words || 'It said nothing about this round.'}</p>
+              <p className="goal-quiet">
+                {[
+                  one.endedAt === null ? '' : lasted(one.startedAt, one.endedAt),
+                  filesWords(one.files),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -57,7 +73,9 @@ function GoalEnd({ goalId }: { goalId: string }) {
       goal={goal}
       files={work?.files ?? []}
       left={work?.filesLeft ?? 0}
-      branch={work?.copy?.branch ?? null}
+      copy={work?.copy ?? null}
+      behind={work?.leftBehind ?? []}
+      use={work?.use ?? null}
     />
   )
 }
@@ -73,12 +91,16 @@ export function GoalEnded({
   goal,
   files,
   left,
-  branch,
+  copy,
+  behind = [],
+  use = null,
 }: {
   goal: GoalView
   files: readonly GoalFile[]
   left: number
-  branch: string | null
+  copy: GoalWork['copy']
+  behind?: readonly string[]
+  use?: GoalWork['use']
 }) {
   const id = useId()
   const [open, setOpen] = useState(false)
@@ -123,11 +145,9 @@ export function GoalEnded({
           )}
         </div>
       )}
-      {branch && count > 0 && (
-        <p className="goal-quiet">
-          The work is kept on its own branch, <span className="goal-mono">{branch}</span>.
-        </p>
-      )}
+      <LeftBehind names={behind} />
+      <GoalUse use={use} over />
+      {copy && count > 0 && <GoalHome goalId={goal.id} copy={copy} />}
     </section>
   )
 }
@@ -153,3 +173,12 @@ export function GoalFiles({ files, left }: { files: readonly GoalFile[]; left: n
     </ul>
   )
 }
+
+/** Score never commits a sub-agent's own folder, so what was left there has to be said. */
+export const LeftBehind = ({ names }: { names: readonly string[] }) =>
+  names.length === 0 ? null : (
+    <p className="goal-words">
+      A sub-agent’s work was left in <span className="goal-mono">{names.join(', ')}</span> in the
+      goal’s copy. It isn’t among the changed files.
+    </p>
+  )

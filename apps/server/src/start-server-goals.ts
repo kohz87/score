@@ -1,6 +1,7 @@
 import type { ScoreDb } from './db/index.ts'
 import type { GoalServices } from './domain/goals/seam.ts'
 import { createGoalDrafter } from './domain/goals/work/drafter.ts'
+import { reportsLimit } from './domain/goals/work/limit.ts'
 import type { GoalPlace } from './domain/goals/work/place.ts'
 import { createGoalRunner, type RunningGoals } from './domain/goals/work/runner.ts'
 import { goalCommands } from './domain/goals/work/store.ts'
@@ -35,5 +36,6 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
   services.runner = runner
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })
   services.commands ??= goalCommands
+  services.reportsLimit ??= reportsLimit
   return runner
 }

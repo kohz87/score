@@ -5,15 +5,17 @@ import type { ScoreDb } from '../../../db/index.ts'
 import { HttpError } from '../../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
-import { countAgain, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
+import { countRestart, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
-import { findGoal, newestOrders, ordersInForce, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
+import { goalAgents } from '../orders.ts'
+import { findGoal, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { ownParts } from './own-parts.ts'
 import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
-import { readStep } from './read-step.ts'
+import { readStep, withoutAgent } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
 import { cutRound, nextRound, roundIsLate, roundIsOpen, roundOver } from './round-end.ts'
-import { noteChange, noteFiles, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
+import { isReset } from './limit.ts'
+import { noteChange, noteFiles, noteLimit, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
 
@@ -138,20 +140,38 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       if (late) await halt(goalId)
       return late && db.read((sqlite) => openStep(sqlite, goalId)?.state) === 'next'
     }
+    // The same step is given again, so no round is counted for it.
+    if (open.state === 'next' && !late && work.wait_until !== null) {
+      const wants = db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
+      if (wants && !isReset(work.wait_until, now())) return false
+      if (!wants) {
+        await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
+        return true
+      }
+    }
     const saved = await save(goal, work, null)
     db.tx((sqlite) => noteFiles(sqlite, goalId, saved))
     await write(goalId, ['running'], (sqlite, now, fresh) => {
       const still = openStep(sqlite, goalId)
       if (still?.n !== open.n || still.state !== open.state) return []
-      const { tree } = saved
+      const { tree, trouble = null } = saved
       if (late) {
         if (open.state === 'ended' && open.tree !== tree && open.part_id !== null)
           noteChange(sqlite, fresh, open.part_id, tree, now)
         return cutRound(sqlite, goalId, now)
       }
-      if (open.state === 'next') return giveTurn(sqlite, goalId, tree, now)
+      if (open.state === 'next') {
+        noteLimit(sqlite, goalId, null)
+        const known = goalAgents(sqlite)
+        const part = partsOfRound(sqlite, goalId, fresh.round).find(
+          ({ id }) => id === still.part_id,
+        )
+        if (part && isOpenPart(part) && !known.some(({ agentId }) => agentId === still.agent_id))
+          return withoutAgent(sqlite, fresh, still, part, known, now)
+        return giveTurn(sqlite, goalId, tree, now)
+      }
       const why = open.turn_id === null ? null : (runOfStep(sqlite, open.turn_id)?.why ?? null)
-      return readStep(sqlite, goalId, { step: still, tree, why }, now)
+      return readStep(sqlite, goalId, { step: still, tree, trouble, why }, now)
     })
     if (open.state === 'next') kick()
     return true
@@ -188,8 +208,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         const found = await place.run(chatOf(work, goal), placeOfWork(work), words, ending.signal)
         // Stopped halfway, it says nothing of the files.
         if (ending.signal.aborted) return false
-        const note = short(found.note) || null
-        await write(goal.id, ['running'], (sqlite, now) => tickLine(sqlite, goal.id, { lineId, by: null, met: found.met, commit: saved.tree, note }, now).events) // prettier-ignore
+        // A command that changes files was not run on what was committed.
+        const same = !found.met || (await save(goal, work, null)).tree === saved.tree
+        const met = found.met && same
+        const note = same ? short(found.note) || null : 'The files were changed while it ran, so it doesn’t count.' // prettier-ignore
+        await write(goal.id, ['running'], (sqlite, now) => tickLine(sqlite, goal.id, { lineId, by: null, met, commit: saved.tree, note }, now).events) // prettier-ignore
       }
       return true
     } finally {
@@ -256,9 +279,12 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
           .all()
         return open.flatMap(({ id }) => {
           const open = openStep(sqlite, String(id))
+          // Nothing of it was cut off: it waits for a plan's limit.
+          if (open?.state === 'next' && workOfGoal(sqlite, String(id))?.wait_until != null)
+            return []
           if (open?.state === 'going' || open?.state === 'ended') {
             stepHalted(sqlite, open.n)
-            if (open.part_id !== null) countAgain(sqlite, open.part_id, 'restarts')
+            if (open.part_id !== null) countRestart(sqlite, open.part_id)
           }
           return pauseGoal(sqlite, String(id), { reason: 'restart', note: null }, now)
         })
@@ -268,7 +294,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       const left = db.read(
         (sqlite) =>
         sqlite
-          .prepare("SELECT g.id FROM goals g JOIN goal_work w ON w.goal_id = g.id WHERE g.state = 'ended' AND w.closed = 0")
+          .prepare("SELECT g.id FROM goals g JOIN goal_work w ON w.goal_id = g.id WHERE (g.state = 'ended' AND w.closed = 0) OR w.wait_until IS NOT NULL AND g.state = 'running'")
           .all(), // prettier-ignore
       )
       for (const { id } of left) look(String(id))

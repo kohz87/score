@@ -5,12 +5,14 @@ import { randomUUID } from 'node:crypto'
 // list look at it, who finds it good from the third round on. "[slow]" in the goal: the first turn of a round never ends.
 
 const block = (kind, value) => `\n\n\`\`\`score-${kind}\n${JSON.stringify(value)}\n\`\`\``
-const last = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.[1]
+const last = (text, pattern) => [...text.matchAll(pattern)].at(-1)?.slice(1).find(Boolean)
 
 export const isGoal = (prompt) => prompt.includes('score-goal') || prompt.includes('{"goal": "…"')
 
 /** The answer, or null: it never comes. */
 function answer(prompt) {
+  const word = last(prompt, /"word": "(\w+)"|the word “(\w+)”/g)
+  const said = (value) => block('goal', { word, ...value })
   if (prompt.includes('{"goal": "…"'))
     return JSON.stringify({ goal: 'A clear goal.', doneWhen: ['It is there.'] })
   if (prompt.includes('Your answer goes back to')) {
@@ -18,7 +20,7 @@ function answer(prompt) {
     const seen = [...prompt.matchAll(/^- \[([\w-]+)\] /gm)].map(([, line]) => ({
       ...{ line, met: round >= 3, note: round >= 3 ? 'I looked at it' : 'Something is missing' },
     }))
-    return `I looked at round ${round}.${block('goal', { words: 'Looked at it', seen })}`
+    return `I looked at round ${round}.${said({ words: 'Looked at it', seen })}`
   }
   const round = last(prompt, /This is round (\d+)/g)
   if (round !== undefined) {
@@ -29,7 +31,7 @@ function answer(prompt) {
       return `Round ${round} is ready.${block('action', { action: 'ask', to: other, question: `Look at round ${round}, please.` })}`
   }
   const rounds = readdirSync('.').filter((name) => /^round-\d+\.txt$/.test(name)).length
-  return `Put together.${block('goal', { nothing_left: rounds >= 3, words: `Wrote file ${rounds}` })}`
+  return `Put together.${said({ nothing_left: rounds >= 3, words: `Wrote file ${rounds}` })}`
 }
 
 export async function playGoal(runtime, prompt) {

@@ -55,21 +55,20 @@ export async function openForGit(
   return { ref, root: folder.root, key: folder.key }
 }
 
+/** Whose name stands on the person's commits; null: they didn't say yet. */
+export function codeAuthor(db: ScoreDb): CodeAuthor | null {
+  const row = db.read((sqlite) =>
+    sqlite.prepare('SELECT value FROM meta WHERE key = ?').get(AUTHOR),
+  )
+  return row === undefined ? null : CodeAuthorSchema.parse(JSON.parse(z.string().parse(row.value)))
+}
+
 /** Git in Code, and whose name stands on commits (contract §30). */
 export function registerCodeGitRoutes(
   app: FastifyInstance,
   deps: { db: ScoreDb; folders: CodeFolders; git: CodeGit; clock?: () => number },
 ): void {
   const { db, folders, git, clock } = deps
-
-  const authorNow = (): CodeAuthor | null => {
-    const row = db.read((sqlite) =>
-      sqlite.prepare('SELECT value FROM meta WHERE key = ?').get(AUTHOR),
-    )
-    return row === undefined
-      ? null
-      : CodeAuthorSchema.parse(JSON.parse(z.string().parse(row.value)))
-  }
 
   const open = (request: FastifyRequest) => openForGit(folders, request)
 
@@ -90,7 +89,9 @@ export function registerCodeGitRoutes(
   }
 
   codeRoutes(app, (scope) => {
-    scope.get('/api/code/author', async () => CodeAuthorAnswerSchema.parse({ author: authorNow() }))
+    scope.get('/api/code/author', async () =>
+      CodeAuthorAnswerSchema.parse({ author: codeAuthor(db) }),
+    )
     scope.put('/api/code/author', async (request) => {
       const author = CodeAuthorSchema.parse(request.body)
       db.tx((sqlite) =>
@@ -154,7 +155,7 @@ export function registerCodeGitRoutes(
       'commit',
       async (body, folder) => {
         const wanted = GitCommitRequestSchema.parse(body)
-        const author = authorNow()
+        const author = codeAuthor(db)
         if (author === null)
           throw new HttpError(409, 'conflict', 'Say first whose name stands on your commits.')
         const { git: state, id } = await git.commit(folder, wanted, author)

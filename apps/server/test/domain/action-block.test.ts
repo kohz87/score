@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import type { ExchangeAction } from '@score/contract'
-import { parseScoreAction } from '../../src/domain/exchanges/action-block.ts'
+import { parseScoreAction } from '@score/contract'
 
 const block = (value: unknown) =>
   `\`\`\`score-action\n${typeof value === 'string' ? value : JSON.stringify(value)}\n\`\`\``

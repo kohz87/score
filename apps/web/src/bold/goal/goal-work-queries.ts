@@ -52,7 +52,7 @@ export function useGoalRound(id: string, round: number) {
   useEffect(() => {
     if (behind) void again()
   }, [again, behind])
-  return { round: found, failed: status === 'error' }
+  return { rounds: data?.rounds ?? [], round: found, failed: status === 'error' }
 }
 
 /** Where it would work: asked once, when the card is opened, because Git has to look. */

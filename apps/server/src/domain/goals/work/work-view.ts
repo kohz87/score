@@ -4,13 +4,19 @@ import { HttpError } from '../../../errors.ts'
 import { worksLong } from '../../../runtimes/coding/store.ts'
 import { readAgent } from '../../agents.ts'
 import { findGoal, ordersInForce } from '../store.ts'
+import type { ApiPriceOf } from '../../prices/api-price.ts'
+import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
 import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft } from './store.ts'
 
 const TURN_MINUTES = 30
 
 /** What the strip, the lines in the chat and the panel show beside the card. */
-export function goalWork(sqlite: DatabaseSync, id: string): GoalWork {
+export function goalWork(
+  sqlite: DatabaseSync,
+  id: string,
+  priceOf: ApiPriceOf = () => ({ usd: null, atMost: false }),
+): GoalWork {
   const goal = findGoal(sqlite, id)
   if (!goal) throw new HttpError(404, 'not_found', 'Couldn’t find that goal.')
   const work = workOfGoal(sqlite, id)
@@ -29,14 +35,20 @@ export function goalWork(sqlite: DatabaseSync, id: string): GoalWork {
   }
   return {
     ...{ id, long: worksLong(sqlite, starts), turnMinutes: TURN_MINUTES },
-    copy: work?.branch ? { branch: work.branch, note: work.note } : null,
+    copy: work?.branch
+      ? { branch: work.branch, note: work.note, mergedInto: work.merged_into }
+      : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },
     rounds: roundEnds(sqlite, id).map((end) => ({
       ...{ round: end.round, words: end.words, files: end.files },
       ...{ startedAt: end.started_at, endedAt: end.ended_at },
     })),
     now: now(),
+    waitsUntil:
+      goal.state === 'running' || goal.pause_reason === 'limit' ? (work?.wait_until ?? null) : null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
+    leftBehind: work?.left_behind ?? [],
+    use: work ? goalUse(sqlite, id, priceOf) : null,
   }
 }

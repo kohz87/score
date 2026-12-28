@@ -4546,7 +4546,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 
 | Route | Needs | Body | Response |
 |---|---|---|---|
-| `GET /api/goals?roomId&jobId?` | | | `{ asOfSeq, goal: GoalView \| null }`: the open goal of that chat |
+| `GET /api/goals?roomId&jobId?` | | | `{ asOfSeq, goal: GoalView \| null, last }`: the open goal of that chat, and the id of the newest one that was started there, over or not |
 | `GET /api/goals/started` | | | `StartedGoalsResponse` `{ asOfSeq, goals: StartedGoal[] }`: every goal that was started and hasn't ended, for the bell and before an agent is removed |
 | `GET /api/goals/:id` | | | `GoalResponse` `{ asOfSeq, goal }` |
 | `PUT /api/goals/:id` | paired browser | `{ version, orders }` | `GoalResponse`. A card that is being filled in is kept as it is; of a goal that was started, `422 not_ready` says what is missing. `409 conflict` when `version` isn't the newest |
@@ -4555,17 +4555,24 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `POST /api/goals/:id/end` | paired browser | | `GoalResponse`: `discarded` before the start, else `not_met` |
 | `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
 | `GET /api/goals/:id/work` | | | `GoalWorkResponse` `{ asOfSeq, work: GoalWork }` (`goal-work.ts`): the copy, the files, the rounds, what happens `now`, the agents' `chat`, messages not read yet |
-| `GET /api/goals/:id/place` | paired browser | | `GoalPlaceResponse`: `notes` for the person and `leftOut`, files that can be brought along |
+| `GET /api/goals/:id/place` | paired browser | | `GoalPlaceResponse`: `notes` for the person and `leftOut`, files that can be brought along: names in the project, and whole paths of instruction files above it (decision 242) |
+| `GET /api/goals/:id/merge` | paired browser | | `GoalMergeSeen` `{ into, head, tip }`: what a merge would do now (decision 243); `409 conflict` with the reason, also while the goal is at work |
+| `POST /api/goals/:id/merge` | paired browser | `GoalMergeSeen` as it was shown | `GoalWorkResponse` with `copy.mergedInto`; `409 conflict` when something moved on or doesn't fit, and nothing is changed. The same press again only answers |
+| `POST /api/goals/:id/push` | paired browser | | `201` `CodeAsk`: the card of section 30; nothing is pushed before its answer |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
   `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.
 - `bring`: files from `leftOut` that Score copies into the goal's copy when it is made, once.
+- `work.waitsUntil`: a plan's limit resets then (decision 244). While the goal is `running` its next step waits for it; with `paused.reason` `limit` it is only told.
+- `work.use`: tokens of the coding agents with their price at API prices (`atMost` as in Reports), `spentUsd` of Score's own agents, and `limits`, the newest reading of each plan; `null` before any program said. A gauge: nothing stops a goal for it.
+- `work.leftBehind`: folders of sub-agents in the copy with work that isn't on the goal's branch.
+- As long as a goal of a chat is `waiting`, `running` or `paused`, every other turn of that chat ends at its start with a sentence, a retry too.
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.
 - `parts`: who does what in this round, `parentId` from whom; `own` is a sub-agent of the agent itself; `chat` is where its work can be read.
 - Event `goal.changed` `{ id, roomId, jobId }`: whoever shows the goal reads it again. What a long turn tells of itself comes with `long-work.changed`.
 - A room with `goalOf` `{ roomId, jobId }` is where agents work on the goals of that chat: a message there is `409 conflict`, and lists of chats leave it out.
-- A message in a chat whose goal is at work starts no turn: `routedTo` is empty and the next step reads it. With files, or from a phone or Telegram, it is `409 conflict`.
+- A message in a chat whose goal is at work starts no turn: `routedTo` is empty and the next step reads it. The app's messages are read like the page's. With files, with words that were shared from another app, or from Telegram, it is `409 conflict`.
 - A message with an open goal that was started, its chat, and versions before it can't be deleted or taken back until the goal has ended. A chat that closes by
   itself (a task's, a schedule's, a trigger's) waits for the goal too, and closes with its end.
 - Removing the agent of the chat ends its goals in the same write: `not_met` with the reason in `ended.note`, `discarded` when it was never started.

@@ -1,0 +1,101 @@
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
+import { GoalResponseSchema, GoalWorkResponseSchema } from '@score/contract'
+import { beforeEach, expect, test, vi } from 'vitest'
+import type { GoalHome } from '../../src/domain/goals/work/place.ts'
+import { HttpError } from '../../src/errors.ts'
+import { fakeGoalPlace } from '../../src/fake/goal-place.ts'
+import { addAgent, app, db, dir, rebootWith, request, setupCodingRuntime } from './coding-runtime-helpers.ts' // prettier-ignore
+
+// Decision 243 over HTTP: the way of a goal's work to the person, with a made-up copy. With real Git: code/copies/bring-home.test.ts.
+
+setupCodingRuntime()
+const seen = { into: 'main', head: 'a'.repeat(40), tip: 'b'.repeat(40) }
+const ask = {
+  ...{ id: 'ask-1', kind: 'push', folder: 'project:atlas', digest: 'a'.repeat(64), state: 'open' },
+  ...{ at: '2026-10-24T07:59:00.000Z', expiresAt: '2026-10-24T08:09:00.000Z', result: null },
+  card: {
+    ...{ address: 'https://git.example/team/atlas.git', addressIsNew: false, branch: 'goal-tidy' },
+    ...{
+      commits: [{ id: 'b'.repeat(40), subject: 'Tidy' }],
+      files: 1,
+      keys: [],
+      searchedAll: true,
+      largeFiles: false,
+    },
+  },
+} as const
+const home = {
+  look: vi.fn(() => Promise.resolve(seen)),
+  merge: vi.fn<GoalHome['merge']>(() => Promise.resolve()),
+  push: vi.fn<GoalHome['push']>(() => Promise.resolve(ask as never)),
+}
+let chat: string
+beforeEach(async () => {
+  for (const one of Object.values(home)) one.mockClear()
+  await rebootWith({
+    goalPlace: (db) => {
+      const place = fakeGoalPlace(db)
+      const root = join(dir, 'atlas')
+      return {
+        ...{ ...place, home },
+        make: async (...of) => ({ ...(await place.make(...of)), root, branch: 'goal-tidy' }),
+      }
+    },
+  })
+  mkdirSync(join(dir, 'atlas'))
+  await addAgent({ id: 'atlas', name: 'Atlas', runtime: 'codex', workspace: join(dir, 'atlas') })
+  chat = (await request('GET', '/api/rooms')).json<{ directs: { id: string }[] }>().directs[0]!.id
+})
+const post = (url: string, body: object = {}) => request('POST', url, body)
+const get = async (id: string) =>
+  GoalResponseSchema.parse((await request('GET', `/api/goals/${id}`)).json()).goal
+const copyOf = async (id: string) =>
+  GoalWorkResponseSchema.parse((await request('GET', `/api/goals/${id}/work`)).json()).work.copy
+async function started(text: string): Promise<string> {
+  expect((await post(`/api/rooms/${chat}/messages`, { text: `/goal ${text}` })).statusCode).toBe(
+    200,
+  )
+  const id = String(db.sqlite.prepare('SELECT id FROM goals').get()!['id'])
+  const { orders, version } = await get(id)
+  await request('PUT', `/api/goals/${id}`, { version, orders: { ...orders, end: { kind: 'rounds', rounds: 1 } } }) // prettier-ignore
+  expect((await post(`/api/goals/${id}/start`, { version: version + 1 })).statusCode).toBe(200)
+  await vi.waitFor(async () => expect(await copyOf(id)).not.toBeNull(), { timeout: 10_000 })
+  return id
+}
+/** Also its last commit is made. */
+const over = (id: string) =>
+  vi.waitFor(async () => {
+    expect((await get(id)).state).toBe('ended')
+    expect((await request('GET', `/api/goals/${id}/merge`)).statusCode).toBe(200)
+  }, 25_000)
+
+test('merged and pushed only when pressed, only after its end, and the goal remembers it', async () => {
+  const id = await started('Never ends. [slow]')
+  for (const [method, what] of [['GET', 'merge'], ['POST', 'merge'], ['POST', 'push']] as const) // prettier-ignore
+    expect((await request(method, `/api/goals/${id}/${what}`, method === 'POST' ? seen : undefined)).json()).toMatchObject({ error: { message: 'This goal is still at work. Wait for its end first.' } }) // prettier-ignore
+  await post(`/api/goals/${id}/end`)
+  await over(id)
+  expect(home.merge).not.toHaveBeenCalled()
+  expect(home.push).not.toHaveBeenCalled()
+
+  // A refusal leaves it unmerged.
+  home.merge.mockRejectedValueOnce(new HttpError(409, 'conflict', 'They clash.'))
+  expect((await post(`/api/goals/${id}/merge`, seen)).statusCode).toBe(409)
+  expect((await copyOf(id))?.mergedInto).toBeNull()
+
+  const merged = await post(`/api/goals/${id}/merge`, seen)
+  expect(merged.json()).toMatchObject({ work: { copy: { branch: 'goal-tidy', mergedInto: 'main' } } }) // prettier-ignore
+  expect(home.merge).toHaveBeenLastCalledWith({ root: join(dir, 'atlas'), branch: 'goal-tidy' }, seen) // prettier-ignore
+  // The same press again, when its answer got lost.
+  expect((await post(`/api/goals/${id}/merge`, seen)).statusCode).toBe(200)
+  expect(home.merge).toHaveBeenCalledTimes(2)
+  expect((await post(`/api/goals/${id}/push`)).statusCode).toBe(201)
+  expect(home.push).toHaveBeenCalledWith(expect.anything(), 'main')
+})
+
+test('nobody but the person may press them', async () => {
+  for (const [method, what] of [['GET', 'merge'], ['POST', 'merge'], ['POST', 'push']] as const) // prettier-ignore
+    expect((await app.inject({ method, url: `/api/goals/x/${what}`, headers: { 'x-score-client': '1' }, ...(method === 'POST' ? { payload: seen } : {}) })).statusCode).toBeGreaterThanOrEqual(401) // prettier-ignore
+  expect(home.look).not.toHaveBeenCalled()
+})

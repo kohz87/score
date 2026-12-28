@@ -29,6 +29,16 @@ CREATE TABLE goal_work (
   brake_after INTEGER NOT NULL DEFAULT 0,
   -- 1: it is over and all is put away: the last commit is made and the end is told.
   closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
+  -- Decision 243: the branch of the person's folder that they merged it into.
+  merged_into TEXT,
+  -- Decision 244: a plan's limit ended its last turn, and resets then. While the goal runs, its next turn waits for it.
+  wait_until TEXT,
+  -- Stands in what an agent tells Score at the end of a turn; new for each round. A block quoted from a file doesn't have it.
+  word TEXT NOT NULL DEFAULT '',
+  -- 1: the agent was told that its copy can't be committed as it is (an open merge, another branch). The next time the person is asked.
+  trouble_told INTEGER NOT NULL DEFAULT 0 CHECK (trouble_told IN (0, 1)),
+  -- Worktrees of sub-agents whose work isn't on the goal's branch, by name.
+  left_behind TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_behind)),
   CHECK (made = 1 OR base IS NULL)
 ) STRICT;
 

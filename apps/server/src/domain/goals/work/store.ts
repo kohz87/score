@@ -1,4 +1,5 @@
 import { ExchangeActionSchema } from '@score/contract'
+import { randomBytes } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { updateGoal, type GoalRow } from '../store.ts'
@@ -20,7 +21,9 @@ const WorkSchema = z.object({
   ...{ goal_id: z.string(), job_id: z.string(), message_id: z.string(), made: z.int() },
   ...{ root: z.string().nullable(), branch: z.string().nullable(), base: z.string().nullable() },
   ...{ note: z.string().nullable(), files_left: z.int(), closed: z.int(), brake_after: z.int() },
+  ...{ merged_into: z.string().nullable(), wait_until: z.string().nullable() },
   files: json(z.array(FileSchema)),
+  ...{ word: z.string(), trouble_told: z.int(), left_behind: json(z.array(z.string())) },
 })
 export type WorkRow = z.infer<typeof WorkSchema>
 
@@ -95,14 +98,34 @@ export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace)
     .prepare('UPDATE goal_work SET made = 1, base = ?, note = ? WHERE goal_id = ?')
     .run(made.base, made.note, goalId)
 }
+/** The person merged it into this branch of their folder. */
+export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string): void {
+  sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)
+}
+/** When the plan's limit resets that ended its last turn; null: it waits for none. */
+export function noteLimit(sqlite: DatabaseSync, goalId: string, until: string | null): void {
+  sqlite.prepare('UPDATE goal_work SET wait_until = ? WHERE goal_id = ?').run(until, goalId)
+}
 export function noteFiles(
   sqlite: DatabaseSync,
   goalId: string,
-  { files, filesLeft }: Pick<SavedPlace, 'files' | 'filesLeft'>,
+  { files, filesLeft, leftBehind = [] }: Pick<SavedPlace, 'files' | 'filesLeft' | 'leftBehind'>,
 ): void {
   sqlite
-    .prepare('UPDATE goal_work SET files = ?, files_left = ? WHERE goal_id = ?')
-    .run(JSON.stringify(files), filesLeft, goalId)
+    .prepare('UPDATE goal_work SET files = ?, files_left = ?, left_behind = ? WHERE goal_id = ?')
+    .run(JSON.stringify(files), filesLeft, JSON.stringify(leftBehind), goalId)
+}
+/** Whether the agent was told that nothing can be committed as the copy is. */
+export function noteTrouble(sqlite: DatabaseSync, goalId: string, told: boolean): void {
+  sqlite
+    .prepare('UPDATE goal_work SET trouble_told = ? WHERE goal_id = ?')
+    .run(told ? 1 : 0, goalId)
+}
+/** A new one for each round. */
+export function newWord(sqlite: DatabaseSync, goalId: string): string {
+  const word = randomBytes(4).toString('hex')
+  sqlite.prepare('UPDATE goal_work SET word = ? WHERE goal_id = ?').run(word, goalId)
+  return word
 }
 
 export const openStep = (sqlite: DatabaseSync, goalId: string): StepRow | null =>
@@ -140,6 +163,11 @@ export const stepRead = (sqlite: DatabaseSync, n: number, given: readonly string
   sqlite
     .prepare("UPDATE goal_steps SET state = 'read', given = ? WHERE n = ?")
     .run(JSON.stringify(given), n)
+/** What the person wrote since it was made stands under it. */
+export function stepHears(sqlite: DatabaseSync, step: StepRow, input: string): StepRow {
+  sqlite.prepare('UPDATE goal_steps SET input = ? WHERE n = ?').run(input, step.n)
+  return { ...step, input }
+}
 /** Score itself ends its turn. */
 export const stepHalted = (sqlite: DatabaseSync, n: number) =>
   sqlite.prepare("UPDATE goal_steps SET halted = 1 WHERE n = ? AND state != 'read'").run(n)

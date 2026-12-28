@@ -24,6 +24,7 @@ test('one file makes and removes copies, Git runs in the box only, and nothing p
   for (const [, what] of git.matchAll(/\b(?:rm|mkdir)\((\w+)/g))
     expect(['onTheWay', 'file']).toContain(what)
   expect(naming(/child_process|remote-git|workspace\/git/)).toEqual([])
+  expect(naming(/emptyAbove\(/)).toEqual(['above.ts', 'copy-place.ts'])
   expect(naming(/makeCopyFolder\(|removeCopy\(/)).toEqual(['copy-place.ts', 'work-copies.ts'])
   // The program for a person's checks is handed in by the server.
   expect(naming(/makeCheckSpawner/)).toEqual([])

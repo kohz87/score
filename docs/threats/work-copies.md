@@ -19,6 +19,12 @@ ignores and that was never committed never gets into a copy; no work is lost wit
 | A secret that was committed once and is ignored now | It is in the history, as in every clone. The person is told how many such files there are, with names, before they decide | `copy-git.test.ts` "a look tells what is in the history" |
 | The place is away for a while, and a copy with work vanishes from the list | Its row stays unless the person says so | `places.test.ts` "while the place is away" |
 | Score stops in the middle | The row comes before the folder and goes after it; the next start finishes or removes what was half done, and clears what lay on its way in the project's `.git` | `copies-restart.property.test.ts` |
+| Private instructions from the folders above the project get into a commit | They come only by the person's tick, by path, and lie outside the copy's Git. Only regular files of five kinds of names; no link, no settings, hook or env file | `above.test.ts` |
+| A key goes along with a goal in `.mcp.json` or a settings file | Read before it is offered and again before it is copied; a value written out for a server, a key by its shape or a JSON file that can't be read keeps the file out, and it is named | `goal-trouble.test.ts` |
+| An agent leaves the copy so that nothing can be committed, or commits a link to another repository | Said, never committed; before the next goal all of it goes on a branch of its own, and nothing is thrown away | `goal-trouble.test.ts` |
+| Two programs write in one copy through another way in, such as a retry | The one check before a program starts knows the goal of the chat and of the agents' room | `runner-faults.test.ts`, `runner.property.test.ts` |
+| A text in a file ends a goal by looking like an agent's report | Only the last block of a reply counts, with a random word of the round | `runner-faults.test.ts` |
+| Merging a goal's work spoils the person's folder | Only with nothing uncommitted there, only what was shown, and the join is worked out before a file is touched | `bring-home.test.ts` |
 | The disk fills up | 5 GB stay free, and room for four times the project's history before a copy is made | `copies.test.ts` "too little space" |
 | A slip pushes from the copy | The remotes' address for a push is `/dev/null` | `copies.test.ts` "a push from the copy goes nowhere" |
 

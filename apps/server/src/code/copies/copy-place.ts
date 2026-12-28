@@ -8,7 +8,8 @@ import type { RootPolicy } from '../../workspace/policy.ts'
 import { WorkspaceAccess, type DirHandle } from '../../workspace/workspace-access.ts'
 
 // Score's own place for copies of projects (decision 239): `<folder of the agents' workspaces>/_copies/<id>`. No agent's id begins
-// with `_`. Agents write in these folders, so what is made or removed here is reached from a folder that is held open, and no
+// with `_`. One that brings instructions from above its project has folders of its own above it (decision 242):
+// `_copies/<id>.above/up/…/<id>`. Agents write in these folders, so what is made or removed here is reached from a folder that is held open, and no
 // link is followed.
 
 export const COPIES = '_copies'
@@ -32,10 +33,44 @@ export async function copiesPlace(base: string, policy: RootPolicy): Promise<str
   return place
 }
 
+const UP = 'up'
+const topOf = (id: string) => `${id}.above`
+/** `levels`: so many folders above it are only its own. */
+export const copyRoot = (place: string, id: string, levels: number): string =>
+  path.join(place, ...(levels > 0 ? [topOf(id), ...Array<string>(levels - 1).fill(UP)] : []), id)
+/** Score's place that a copy lies in, and the names from there to it. */
+function wayTo(root: string): { place: string; way: string[] } {
+  const id = path.basename(root)
+  const way = [id]
+  let folder = path.dirname(root)
+  for (; path.basename(folder) === UP; folder = path.dirname(folder)) way.unshift(UP)
+  if (path.basename(folder) !== topOf(id)) return { place: path.dirname(root), way: [id] }
+  return { place: path.dirname(folder), way: [topOf(id), ...way] }
+}
+export const levelsAbove = (root: string): number => wayTo(root).way.length - 1
+
 /** An empty folder that wasn't there. */
-export async function makeCopyFolder(place: string, id: string): Promise<void> {
-  const held = await heldOpen(place)
-  await mkdir(`${held.base}/${id}`, { mode: 0o700 }).finally(() => held.close())
+export async function makeCopyFolder(root: string): Promise<void> {
+  const { place, way } = wayTo(root)
+  for (const [n, name] of way.entries()) {
+    const held = await new WorkspaceAccess(place, []).strictParent(way.slice(0, n))
+    await mkdir(`${held.base}/${name}`, { mode: 0o700 }).finally(() => held.close())
+  }
+}
+
+/** Removes all that lies in the folders above a copy but the way to it. */
+export async function emptyAbove(root: string): Promise<void> {
+  const { place, way } = wayTo(root)
+  for (let n = 1; n < way.length; n += 1) {
+    const held = await new WorkspaceAccess(place, []).strictParent(way.slice(0, n))
+    try {
+      const { dev } = await lstat(`${held.base}/.`)
+      for (const name of await readdir(held.base, { encoding: 'buffer' }))
+        if (!name.equals(Buffer.from(way[n]!))) await removeTree(held.base, name, dev)
+    } finally {
+      await held.close()
+    }
+  }
 }
 
 /** Whether something lies there; a link counts. */
@@ -69,7 +104,7 @@ export async function branchIn(root: string): Promise<string | null> {
 }
 
 /** Whether Score's place itself is there: a disk or a folder above it can be away for a while. */
-export const placeIsThere = (root: string): Promise<boolean> => isThere(path.dirname(root))
+export const placeIsThere = (root: string): Promise<boolean> => isThere(wayTo(root).place)
 
 /** Whether a new branch was being taken when Git was stopped: the box's note says so (`box-copy.ts`). */
 export async function isHalfSwitched(root: string): Promise<boolean> {
@@ -78,16 +113,16 @@ export async function isHalfSwitched(root: string): Promise<boolean> {
   return isThere(`${git.base}/${SWITCHING}`).finally(() => git.close())
 }
 
-/** Removes a copy with all that is in it. Of a link only the link goes, and another disk is left alone. */
+/** Removes a copy with all that is in it and in its own folders above. Of a link only the link goes, and another disk is left alone. */
 export async function removeCopy(root: string, id: string): Promise<void> {
-  const place = path.dirname(root)
+  const { place, way } = wayTo(root)
   if (!ID.test(id) || path.basename(root) !== id || path.basename(place) !== COPIES)
     throw new Error('This isn’t a copy of Score’s.')
   // Away, and so perhaps the copy isn't gone.
   if (!(await isThere(place))) throw new Error('Score’s folder for copies isn’t there.')
   const held = await heldOpen(place)
   try {
-    await removeTree(held.base, Buffer.from(id), (await lstat(`${held.base}/.`)).dev)
+    await removeTree(held.base, Buffer.from(way[0]!), (await lstat(`${held.base}/.`)).dev)
   } finally {
     await held.close()
   }

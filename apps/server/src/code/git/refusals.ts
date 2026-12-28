@@ -32,6 +32,12 @@ const SENTENCES: Readonly<Record<Exclude<GitNo, 'late' | 'failed' | 'none'>, str
     'The new commits would overwrite files that aren’t committed here, so nothing was changed. Commit or discard them first, then pull again.',
   unsaved:
     'There is work in this copy that isn’t committed, so the next job wasn’t begun. Commit or discard it first.',
+  not_clean:
+    'The project has files that aren’t committed, so nothing was merged. Commit or discard them first.',
+  merge_conflict:
+    'The project and this work changed the same lines, so nothing was changed. Ask an agent to bring them together, or do it in your own terminal.',
+  merge_in_the_way:
+    'The work would overwrite files in the project that Git doesn’t know, so nothing was changed. Move them away first.',
   own_commits:
     'The main branch of this copy has commits that the project’s main branch doesn’t have, so the next job wasn’t begun. Ask an agent to put them on a branch of their own first.',
   too_large: 'This is too large for Git in Code, so nothing was done. Use your own terminal.',

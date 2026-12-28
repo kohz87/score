@@ -67,7 +67,7 @@ export const GoalOrdersSchema = z.strictObject({
   goOnAfterReset: z.boolean(),
   doneWhen: z.array(GoalLineSchema).max(GOAL_LINES_MAX),
   askFirst: z.strictObject({ look: z.boolean(), packages: z.boolean() }),
-  /** Files that Git doesn't know and that go along into the goal's copy. Absent: none. */
+  /** Files that go along: names of those in the project that Git doesn't know, into the copy; whole paths above it, beside it. */
   bring: z.array(z.string().min(1).max(1024)).max(50).optional(),
 })
 export type GoalOrders = z.infer<typeof GoalOrdersSchema>
@@ -182,6 +182,8 @@ export type GoalResponse = z.infer<typeof GoalResponseSchema>
 export const OpenGoalResponseSchema = z.object({
   asOfSeq: z.int().nonnegative(),
   goal: GoalViewSchema.nullable(),
+  /** The newest one that was started here, also when it is over: what it changed can still be read. */
+  last: z.string().nullable().default(null),
 })
 export type OpenGoalResponse = z.infer<typeof OpenGoalResponseSchema>
 

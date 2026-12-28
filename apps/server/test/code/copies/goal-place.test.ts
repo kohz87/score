@@ -65,7 +65,7 @@ test('what an agent committed itself counts, and a copy on another branch gets n
   expect((await place.save(CHAT, made, 'Round 1')).files.map((file) => file.path)).toEqual(['mine.txt']) // prettier-ignore
   inCopy(root, 'switch', '-qc', 'elsewhere')
   fs.writeFileSync(path.join(root, 'more.txt'), 'x\n')
-  await expect(place.save(CHAT, made, 'Round 2')).rejects.toThrow(/isn’t on its branch/)
+  expect(await place.save(CHAT, made, 'Round 2')).toMatchObject({ commit: null, trouble: expect.stringContaining(`isn’t on its branch ${made.branch}`) }) // prettier-ignore
   expect(inCopy(root, 'log', '-1', '--format=%s').trim()).toBe('By the agent')
 })
 

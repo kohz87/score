@@ -11,8 +11,8 @@ import { checkRoot, type RootPolicy } from '../../workspace/policy.ts'
 import { gitHooks, gitOf, isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
 import { inTurn, type GitFolder } from '../git/git-run.ts'
 import { refusalOf } from '../git/refusals.ts'
-import { isBranch } from '../git/refs.ts'
 import { dropTransferFolder } from '../git/transfer-file.ts'
+import { branchFor, ownNames } from './copy-branch.ts'
 import { assertIdle, folderOfChat, lifeOf, type ChatFolder } from './copy-chat.ts'
 import type { CopyGit, ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
@@ -21,6 +21,7 @@ import {
   branchIn,
   copiesPlace,
   COPIES,
+  copyRoot,
   isHalfSwitched,
   isThere,
   makeCopyFolder,
@@ -28,12 +29,11 @@ import {
   removeCopy,
 } from './copy-place.ts'
 import { createCopyStore, type Chat, type CopyRow, type InstallEnd } from './copy-store.ts'
-import { lostWords, notesOf, uncommittedNote } from './copy-words.ts'
+import { keptNote, lostWords, notesOf, uncommittedNote } from './copy-words.ts'
 import { leftOut, missingFrom, missingIn, type LeftOut } from './left-out.ts'
 
-// A full copy of a project for the long work of one chat and agent (decision 239). It is made from the main branch as it was
-// committed; what lies in the project beside that is neither taken nor touched. The next job of the same chat goes on in the same
-// folder, on a new branch, so the agent's session is kept.
+// A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
+// what else lies in the project is neither taken nor touched. The chat's next job goes on in the same folder, on a new branch.
 
 export interface ProjectLook extends Pick<ProjectNow, 'main' | 'head' | 'uncommitted'> {
   /** The project's real path. */
@@ -78,10 +78,12 @@ export interface WorkCopy extends Chat {
 }
 export interface WorkCopies {
   look(chat: Chat): Promise<ProjectLook>
-  /** The chat's copy on a new branch from `seen.head`, made when there is none. `branch` left out: Score names it. */
+  /** The chat's copy on a new branch from `seen.head`, made when there is none. `branch` left out: Score names it. `levels`: so
+   * many folders above a new copy are only its own (decision 242). */
   startJob(
     chat: Chat,
-    job: { seen: Seen; branch?: string },
+    /** `aside`: what is open in the copy is kept on a branch of its own, and the job begins all the same. */
+    job: { seen: Seen; branch?: string; levels?: number; aside?: boolean },
   ): Promise<{ copy: WorkCopy; note: string | null }>
   list(): Promise<WorkCopy[]>
   /** `evenWork`: the person was told what isn't merged and said yes. */
@@ -231,20 +233,21 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     chosen: string,
     folder: OpenFolder,
     now: ProjectNow,
+    levels: number,
     wanted?: string,
   ) {
     const place = await copiesPlace(deps.base(), policy)
     await assertRoom({ disk, home }, folder.root, place, true)
     const id = randomUUID()
     const job: Job = { main: now.main, head: now.head, branch: branchFor(id, 1, now.main, wanted) }
-    const root = path.join(place, id)
+    const root = copyRoot(place, id, levels)
     store.making({
       ...{ id, job_id: chat.jobId, agent_id: chat.agentId, root, main: now.main },
       ...{ source: folder.root, chosen, source_ref: folder.ref },
     })
     const row = store.get(id)!
     try {
-      await makeCopyFolder(place, id)
+      await makeCopyFolder(root)
       await git.begin(folderOf(row), now)
       await git.job(folder, folderOf(row), { ...job, known: null })
       store.began(id, job.branch, job.head)
@@ -260,19 +263,30 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
     chosen: string,
     folder: OpenFolder,
     now: ProjectNow,
-    wanted?: string,
+    /** `kept` takes the branches of what was open; null: nothing may be open. */
+    { wanted, kept }: { wanted: string | undefined; kept: string[] | null },
   ) {
     const { id, root } = row
     if (row.source !== folder.root || row.main !== now.main) throw conflict(MOVED)
     await assertCopy(row)
-    const branch = branchFor(id, row.jobs + 1, now.main, wanted)
+    const first = branchFor(id, row.jobs + 1, now.main, wanted)
+    const { other, aside } = ownNames(id, row.jobs, first)
+    // An agent may have made one of this name itself.
+    const isTaken = kept !== null && (await git.tip(folderOf(row), first)) !== null
+    const branch = isTaken ? other : first
     if ((await branchIn(root)) === branch) throw refusalOf('branch_exists', '', 'job')
-    if ((await git.uncommitted(folderOf(row))) > 0) throw refusalOf('unsaved', '', 'job')
+    if (kept === null && (await git.uncommitted(folderOf(row))) > 0)
+      throw refusalOf('unsaved', '', 'job')
     await assertRoom({ disk, home }, folder.root, root, false)
     store.going(id, branch, now.head, chosen)
     try {
       const job: Job = { main: now.main, head: now.head, branch }
-      await git.job(folder, folderOf(row), { ...job, known: row.base })
+      const made = await git.job(folder, folderOf(row), {
+        ...job,
+        known: row.base,
+        ...(kept && { aside }),
+      })
+      kept?.push(...made)
       store.began(id, branch, now.head)
     } catch (error) {
       // Where that fails the row says so, and no turn begins in the copy until it is in order.
@@ -280,13 +294,6 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
       if (store.get(id)?.branch !== branch) throw error
     }
     return id
-  }
-  function branchFor(id: string, n: number, main: string, wanted?: string): string {
-    const branch = wanted ?? `work-${id.slice(0, 8)}-${n}`
-    if (!isBranch(branch))
-      throw new HttpError(400, 'bad_request', 'Git doesn’t take this name for a branch.')
-    if (branch === main) throw refusalOf('branch_exists', '', 'job')
-    return branch
   }
   async function assertCopy({ root }: CopyRow): Promise<void> {
     const found = await checkRoot(root, policy)
@@ -359,7 +366,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         },
       }
     },
-    startJob: (chat, { seen, branch }) =>
+    startJob: (chat, { seen, branch, levels = 0, aside = false }) =>
       alone(chat, async () => {
         const { ref, chosen } = refOf(chat)
         const folder = await projectOf({ ref })
@@ -378,11 +385,13 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
         const row = store.ofChat(chat)
         // One whose removal had failed goes now.
         if (row && row.state !== 'ready') await discardOrSay(row)
+        const kept: string[] = []
         const id =
           row?.state === 'ready'
-            ? await goOn(row, chosen, folder, now, branch)
-            : await make(chat, chosen, folder, now, branch)
-        return { copy: await shown(store.get(id)!), note: uncommittedNote(now.uncommitted) }
+            ? await goOn(row, chosen, folder, now, { wanted: branch, kept: aside ? kept : null })
+            : await make(chat, chosen, folder, now, levels, branch)
+        const notes = [uncommittedNote(now.uncommitted), keptNote(kept)]
+        return { copy: await shown(store.get(id)!), note: notes.filter(Boolean).join(' ') || null }
       }),
     async list() {
       await ready

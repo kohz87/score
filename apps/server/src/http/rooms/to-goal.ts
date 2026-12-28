@@ -13,9 +13,15 @@ export function assertNotGoalRoom(db: ScoreDb, roomId: string): void {
   if (db.read((sqlite) => goalRoom(sqlite, roomId)) !== null)
     throw conflict('Agents work on a goal here. Write in the chat where you made the goal.')
 }
-/** It goes to agents that work on their own for long, so it has to be the person's, written where they are signed in. */
+/**
+ * It goes to agents that work on their own for long, so it has to be the person's own words, written where they are signed in or on
+ * their linked phone. A phone may tell the goal something; it starts and changes none (decision 232).
+ */
 export function assertGoalReads(body: MessageBody, from: WrittenElsewhere | undefined): void {
-  if (from) throw conflict('A goal is at work in this chat. Write to it in Score.')
+  if (from?.phone && from.strangers !== undefined)
+    throw conflict('A goal is at work in this chat. It reads only what you write yourself.')
+  if (from && (!from.phone || from.typed === null))
+    throw conflict('A goal is at work in this chat. Write to it in Score.')
   if (body.attachments?.length || body.refs?.length || body.code)
     throw conflict('A goal is at work here, and it takes no files. Name them in your message.')
 }

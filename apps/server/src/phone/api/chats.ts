@@ -140,7 +140,7 @@ export const chatRoutes: Part = (app, deps) => {
         },
         {
           // Typed on this phone, so it can ask an agent to write to them (decision 231).
-          ...{ id, still, typed: {} },
+          ...{ id, still, typed: {}, phone: true },
           // Files alone are words of others too, and stand below this.
           ...(shared ? { strangers: [STRANGERS_SAID, shared.text].filter((one) => one.trim()).join('\n\n') } : {}), // prettier-ignore
           also(sqlite, message, now) {

@@ -4,7 +4,8 @@ import { ApiError } from '../../data/api.ts'
 import { actOnGoal } from './goal-queries.ts'
 import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
-import { PAUSED } from './goal-words.ts'
+import { clock, PAUSED } from './goal-words.ts'
+import { useGoalWork } from './goal-work-queries.ts'
 
 /** A goal that stands still: why, and what the person can do about it. */
 export function GoalPaused({
@@ -20,6 +21,8 @@ export function GoalPaused({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const { reason, note } = goal.paused!
+  const [opened] = useState(() => Date.now())
+  const resets = useGoalWork(reason === 'limit' ? goal.id : null)?.waitsUntil
   const act = (what: 'go-on' | 'end') => {
     setBusy(true)
     setError(null)
@@ -40,10 +43,15 @@ export function GoalPaused({
       <h2 id={`${id}-title`} tabIndex={-1} data-goal-title>
         {PAUSED[reason]}
       </h2>
+      {resets && Date.parse(resets) > opened && <p>It resets at {clock(resets)}.</p>}
       {note && <p className="goal-words">{note}</p>}
       {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} paused />}
-      {reason === 'brake' && (
-        <p className="goal-paused-sub">You can write below what it should try.</p>
+      {(reason === 'brake' || reason === 'asks') && (
+        <p className="goal-paused-sub">
+          {reason === 'brake'
+            ? 'You can write below what it should try.'
+            : 'You can write below, then go on.'}
+        </p>
       )}
       {goal.offers.noStart && <p>{goal.offers.noStart}</p>}
       <div className="goal-acts">

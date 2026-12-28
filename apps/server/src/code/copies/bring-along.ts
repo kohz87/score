@@ -1,18 +1,19 @@
 import { constants as C } from 'node:fs'
-import { open, type FileHandle } from 'node:fs/promises'
+import { open, unlink, type FileHandle } from 'node:fs/promises'
 import path from 'node:path'
 import { assertAllowedSegments } from '../../workspace/policy.ts'
 import { WorkspaceAccess, type DirHandle } from '../../workspace/workspace-access.ts'
+import { hasKeys } from './keys-in.ts'
 import type { ProjectLook } from './work-copies.ts'
 
 // Files that Git doesn't know and that the person ticked: Score puts them into the goal's copy (decision 241). Only single files
 // that a coding program reads by itself, never one with keys, and never through a link.
 
 const MOST_BYTES = 1024 * 1024
-/** Offered at most. */
+/** Offered at most, with those from above. */
 export const BRING_MAX = 50
 
-const allowed = (name: string): boolean => {
+export const allowed = (name: string): boolean => {
   try {
     assertAllowedSegments(name.split('/'), 'read')
     return !/(?:^|\/)\.git(?:\/|$)|(?:^|\/)\.gitmodules$|[\n\r\\]/.test(name)
@@ -20,16 +21,15 @@ const allowed = (name: string): boolean => {
     return false
   }
 }
-/** Their names in the project. What lies above it, Git's own and what the program remembers can't come along. */
+/** Their names in the project. Git's own and what the program remembers can't come along; for what lies above see `above.ts`. */
 export function bringable({ source, leftOut }: Pick<ProjectLook, 'source' | 'leftOut'>): string[] {
   return leftOut
     .filter(({ where }) => where === 'project')
     .map((one) => path.relative(source, one.path))
     .filter(allowed)
-    .slice(0, BRING_MAX)
 }
 
-async function readFrom(source: WorkspaceAccess, name: string): Promise<Buffer> {
+export async function readFrom(source: WorkspaceAccess, name: string): Promise<Buffer> {
   const parts = name.split('/')
   const folder = await source.strictParent(parts.slice(0, -1))
   try {
@@ -69,6 +69,28 @@ async function writeTo(folder: DirHandle, name: string, text: Buffer | string, f
     await file?.close()
   }
 }
+/** Never over a file that is there. */
+export async function writeNew(to: WorkspaceAccess, name: string, text: Buffer): Promise<void> {
+  const parts = name.split('/')
+  const folder = await to.madeParent(parts.slice(0, -1), () => undefined)
+  try {
+    await writeTo(folder, parts.at(-1)!, text, C.O_EXCL)
+  } finally {
+    await folder.close()
+  }
+}
+async function drop(from: WorkspaceAccess, name: string): Promise<void> {
+  const parts = name.split('/')
+  const folder = await from.strictParent(parts.slice(0, -1)).catch(() => null)
+  if (!folder) return
+  try {
+    await unlink(`${folder.base}/${parts.at(-1)}`)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+  } finally {
+    await folder.close()
+  }
+}
 /** A name as Git's list of ignored files takes it: this one file and no other. */
 const pattern = (name: string) => `/${name.replace(/[*?[\]!# ]/g, (sign) => `\\${sign}`)}`
 
@@ -79,6 +101,11 @@ export async function bringAlong(
   names: readonly string[],
 ): Promise<string[]> {
   const wanted = names.filter(allowed)
+  // What Score brought before stands in Git's list already.
+  const before = await readFrom(new WorkspaceAccess(copy, []), '.git/info/exclude').then(
+    (text) => new Set(text.toString().split('\n')),
+    () => new Set<string>(),
+  )
   const missed = names.filter((name) => !allowed(name))
   if (wanted.length === 0) return missed
   const [from, to] = [new WorkspaceAccess(source, []), new WorkspaceAccess(copy, [])]
@@ -92,14 +119,10 @@ export async function bringAlong(
   for (const name of wanted)
     try {
       const text = await readFrom(from, name)
-      const parts = name.split('/')
-      const folder = await to.madeParent(parts.slice(0, -1), () => undefined)
-      try {
-        // One that the branch has, or that an earlier goal brought, stays as it is there.
-        await writeTo(folder, parts.at(-1)!, text, C.O_EXCL)
-      } finally {
-        await folder.close()
-      }
+      if (hasKeys(name, text.toString())) throw new Error('This file has keys in it.')
+      // As it is in the project now. One that the branch has stays as it is there.
+      if (before.has(pattern(name))) await drop(to, name)
+      await writeNew(to, name, text)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') missed.push(name)
     }

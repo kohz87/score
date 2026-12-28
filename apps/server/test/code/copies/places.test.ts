@@ -1,7 +1,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect, test } from 'vitest'
-import { removeCopy, removeTree } from '../../../src/code/copies/copy-place.ts'
+import {
+  copyRoot,
+  makeCopyFolder,
+  removeCopy,
+  removeTree,
+} from '../../../src/code/copies/copy-place.ts'
 import { refusal } from '../git/helpers.ts'
 import { CHAT, commitIn, copies, everything } from './helpers.ts'
 
@@ -50,6 +55,29 @@ test('only a folder with a copy’s name, right below the place, can be removed'
   await expect(removeCopy(path.join(h.place, ID), ID)).rejects.toThrow('isn’t there')
   fs.mkdirSync(h.place)
   await removeCopy(path.join(h.place, ID), ID)
+})
+
+test('a copy with folders of its own above it goes with them, and nothing beside it does', async () => {
+  const h = copies()
+  const other = ID.replace(/1$/, '2')
+  fs.mkdirSync(h.place)
+  for (const levels of [0, 1, 3]) {
+    const [root, beside] = [copyRoot(h.place, ID, levels), copyRoot(h.place, other, levels)]
+    for (const one of [root, beside]) {
+      await makeCopyFolder(one)
+      fs.writeFileSync(path.join(one, 'work.txt'), 'x')
+    }
+    expect(path.relative(h.place, root).split('/')).toHaveLength(levels + 1)
+    await removeCopy(root, ID)
+    expect(fs.readdirSync(h.place)).toEqual([levels ? `${other}.above` : other])
+    await removeCopy(beside, other)
+  }
+  for (const wrong of [
+    path.join(h.place, `${other}.above`, ID),
+    path.join(h.place, 'up', ID),
+    path.join(h.base, `${ID}.above`, ID),
+  ])
+    await expect(removeCopy(wrong, ID), wrong).rejects.toThrow('This isn’t a copy')
 })
 
 test('names that aren’t UTF-8 and folders without any rights are removed too', async () => {

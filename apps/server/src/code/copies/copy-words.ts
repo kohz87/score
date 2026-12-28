@@ -56,3 +56,21 @@ export function lostWords({ files, unmerged, worktrees }: WorkLeft): string | nu
   const list = said.length > 1 ? `${said.slice(0, -1).join(', ')} and ${said.at(-1)}` : said[0]!
   return `This copy still has ${list}. It would be lost for good.`
 }
+
+/** Why the work of a goal can't be committed as its copy is now. */
+export function troubleWords(
+  kind: 'unfinished' | 'moved' | 'inside',
+  branch: string,
+  names: readonly string[],
+): string {
+  if (kind === 'unfinished') return 'A merge or rebase isn’t finished in the goal’s copy.'
+  if (kind === 'moved') return `The goal’s copy isn’t on its branch ${branch} any more.`
+  const one = names.length === 1
+  return `${names.join(', ') || 'A folder'} ${one || names.length === 0 ? 'is a repository of its own' : 'are repositories of their own'} inside the goal’s copy, so ${one || names.length === 0 ? 'its files' : 'their files'} can’t be committed.`
+}
+
+/** What an earlier goal left open. */
+export const keptNote = (branches: readonly string[]): string | null =>
+  branches.length === 0
+    ? null
+    : `Something was still open in this copy from before. It is kept there on ${branches.length === 1 ? 'the branch' : 'the branches'} ${branches.join(' and ')}, and this goal begins without it.`

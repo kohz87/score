@@ -19,8 +19,12 @@ const ENDS: Record<string, End> = {
   'asks both': {
     reply: block('action', ['birch', 'cedar'].map((to) => ({ action: 'ask', to, question: '?' }))), // prettier-ignore
   },
+  'asks birch twice': { reply: block('action', ['?', '!'].map((question) => ({ action: 'ask', to: 'birch', question }))) }, // prettier-ignore
+  'asks the person': { reply: said('', { ask: 'May I?' }) },
+  'met and not met': { reply: said('Hm.', { seen: [{ line: 'a', met: false }, { line: 'a', met: true }] }) }, // prettier-ignore
   'asks nobody known': { reply: ask('zoe') },
   fails: { status: 'failed', error: 'Broken', reply: '' },
+  limit: { status: 'failed', error: 'You’ve hit your usage limit.', reply: '' },
   'cut off': { status: 'failed', error: 'Stopped after 30 minutes', reply: '' },
 }
 const PERSON: Record<string, (w: World) => unknown> = {
@@ -28,14 +32,23 @@ const PERSON: Record<string, (w: World) => unknown> = {
   'go on': (w) => w.goOn(),
   end: (w) => w.endGoal(),
   words: (w) => w.say('And this'),
+  async 'nothing new'(w) {
+    for (let n = 0; n < 3; n += 1) await w.end({ reply: said('Nothing.') })
+  },
   'with cedar': (w) => w.change({ added: ['birch', 'cedar'] }),
   'without cedar': (w) => w.change({ added: ['birch'] }),
   'other words': (w) => w.change({ text: `Tidy it ${w.begun.length} times.` }),
+  'birch is removed': (w) => w.remove('birch'),
+  'copy in trouble': (w) => void (w.copy.trouble = 'A merge isn’t finished.'),
+  'copy in order': (w) => void (w.copy.trouble = null),
+  'much later': (w) => ((w.clock.at += 60_000), w.look()),
   restart: (w) => w.restart(),
   later: (w) => ((w.clock.at += 20_000), w.settle()),
   'test breaks': (w) => w.fails.add('make test'),
   'test works': (w) => w.fails.clear(),
 }
+const changers = (w: World) =>
+  w.sqlite.prepare('SELECT id FROM goal_parts WHERE goal_id = ? AND changed = 1').all(w.id).map(({ id }) => String(id)) // prettier-ignore
 const step = fc.oneof(
   { weight: 3, arbitrary: fc.constantFrom(...Object.keys(ENDS)) },
   { weight: 1, arbitrary: fc.constantFrom(...Object.keys(PERSON)) },
@@ -58,6 +71,7 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
           ...{ end, stopEarly: early },
           doneWhen: [see('a'), { id: 'c', kind: 'command', words: 'make test' }],
         })
+        let changed: string[] = []
         try {
           for (const name of steps) {
             const { length } = w.begun
@@ -73,11 +87,20 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
             const open = w.sqlite.prepare("SELECT count(*) AS n FROM message_runs WHERE state IN ('pending', 'active')").get()! // prettier-ignore
             // One writer at a time in a copy; and while the goal runs somebody is at work, so it never hangs.
             expect(open['n']).toBe(view.state === 'running' ? 1 : 0)
+            // No other way in either: "Try again" is refused as long as the goal has the chat.
+            const isOpen = ['waiting', 'running', 'paused'].includes(view.state)
+            for (const agent of ['atlas', 'birch']) expect(w.retry(agent) !== null).toBe(isOpen)
+            // Who changed something is known for good.
+            const now = changers(w)
+            for (const one of changed) expect(now).toContain(one)
+            changed = now
             for (const { agent, goal } of w.begun.slice(length)) {
               expect(goal).toBe('running')
               expect(['atlas', 'birch', 'cedar']).toContain(agent)
             }
-            if (before.state === 'ended') expect(view).toEqual(before)
+            // Its card still says who isn't there any more.
+            if (before.state === 'ended' && name !== 'birch is removed')
+              expect(view).toEqual(before)
             if (end.kind === 'rounds') expect(view.round).toBeLessThanOrEqual(3)
             // Every round that is over has its line, once, in order.
             const lines = w.notes().filter((round) => round !== null)
@@ -106,7 +129,7 @@ test('one truthful end state, one turn at a time, nobody from outside the list, 
     { numRuns: 150 },
   )
   // The commands above do reach all of them.
-  expect([...reached].sort()).toEqual(['asks', 'brake', 'met', 'not_met', 'restart', 'running', 'you']) // prettier-ignore
+  expect([...reached].sort()).toEqual(['asks', 'brake', 'limit', 'met', 'not_met', 'restart', 'running', 'you']) // prettier-ignore
 })
 
 test('who is not on the list of the round never gets a turn', async () => {

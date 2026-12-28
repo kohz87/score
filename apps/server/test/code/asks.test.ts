@@ -253,8 +253,11 @@ test('U4-3c: only a person’s own routes lead to an ask, and one file writes th
   // It takes the size of an ask from there.
   expect(naming(/code-commands/)).toEqual(['http/code-remote.ts', 'start-server-code.ts'])
   expect(naming(/remote\/push-pull\.ts/)).toEqual([
+    // Push on a goal's end card (decision 243), which only a paired browser's route reaches (http/goal-work.ts).
+    'code/copies/bring-home.ts',
     ...['fake/samples/code/remote.ts', 'http/code-remote.ts', 'start-server-code.ts'],
   ])
+  expect(naming(/createGoalHome\(/)).toEqual(['code/copies/bring-home.ts', 'start-server-code.ts'])
   // And who makes it: neither a tool of an agent nor anything the engines hold.
   expect(naming(/createAsks\(/)).toEqual(['code/asks.ts', 'start-server-code.ts'])
   expect(naming(/buildServerCode\(/)).toEqual([

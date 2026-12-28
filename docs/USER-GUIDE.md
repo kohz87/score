@@ -731,10 +731,14 @@ minutes (waiting for your approval doesn't count), and **Stop** works as for oth
 A card comes up in the chat and no turn starts: write the goal, name with @ who else works on it, and choose when it ends. Under **More** you
 can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. **Start**
 sends the agents to work in rounds, in a copy of the project of their own; your folder stays as it is. The card says first what the copy won't
-have, such as files that aren't committed, and you can tick single files to bring along. Over the message box you see the round and who works;
+have, such as files that aren't committed, and you can tick single files to bring along, also instruction files (`CLAUDE.md`, `AGENTS.md`, rules) from
+folders above the project. Those lie beside the copy and never get into a commit. Codex doesn't read instructions above a project, here or there. Over the message box you see the round and who works;
 **Change** holds from the next round, **Stop** stops everything, and **Go on** goes on from there. What you write in the chat is read when the
-step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch and
-never pushed. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
+step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch.
+**Merge…** on that card brings it into the branch your folder is on, when nothing there is uncommitted; if it doesn't fit, nothing is changed. **Push…** asks as every push in Code does. Neither happens by itself.
+When the limit of a plan is used up, the goal waits until it resets if you ticked **Go on once it resets** under **More**; otherwise it pauses and asks. You can also write to a goal at work from your phone.
+What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. A file with a key or token in it never goes along.
+An agent that has to ask you something first pauses the goal: write your answer in the chat, then press **Go on**. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:

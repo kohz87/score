@@ -28,18 +28,18 @@ const goalQuery = (id: string) =>
 
 /** `jobId` null: the room's own thread. Without `on` nothing is asked: no goal can be in that chat. */
 const openGoalQuery = (roomId: string, jobId: string | null, on: boolean) =>
-  defineStreamQuery<GoalView | null>({
+  defineStreamQuery<{ goal: GoalView | null; last: string | null }>({
     key: ['goal', 'open', roomId, jobId, on],
     fetch: async (signal) => {
-      if (!on) return { asOfSeq: 0, data: null }
+      if (!on) return { asOfSeq: 0, data: { goal: null, last: null } }
       const query = new URLSearchParams({ roomId, ...(jobId ? { jobId } : {}) }).toString()
-      const { asOfSeq, goal } = OpenGoalResponseSchema.parse(
+      const { asOfSeq, goal, last } = OpenGoalResponseSchema.parse(
         await apiFetch(`goals?${query}`, signal ? { signal } : undefined),
       )
-      return { asOfSeq, data: goal }
+      return { asOfSeq, data: { goal, last } }
     },
     types: [],
-    reduce: (goal) => goal,
+    reduce: (found) => found,
   })
 
 function useReadAgain<T>(
@@ -66,12 +66,17 @@ export function useGoal(id: string) {
   return useStreamQuery(definition)
 }
 
-/** The goal that this chat works on, or whose card is still being filled in. */
-export function useOpenGoal(roomId: string, jobId: string | null, on: boolean) {
+function useChatGoals(roomId: string, jobId: string | null, on: boolean) {
   const definition = useMemo(() => openGoalQuery(roomId, jobId, on), [roomId, jobId, on])
   useReadAgain(definition, 'roomId', roomId)
-  return useStreamQuery(definition).data ?? null
+  return useStreamQuery(definition).data
 }
+/** The goal that this chat works on, or whose card is still being filled in. */
+export const useOpenGoal = (roomId: string, jobId: string | null, on: boolean) =>
+  useChatGoals(roomId, jobId, on)?.goal ?? null
+/** The newest goal that was started here, over or not. */
+export const useLastGoal = (roomId: string, jobId: string | null) =>
+  useChatGoals(roomId, jobId, true)?.last ?? null
 
 const startedQuery = defineStreamQuery<StartedGoal[]>({
   key: ['goal', 'started'],

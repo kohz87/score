@@ -5,7 +5,7 @@ import { dayWords } from './goal-form-model.ts'
 // What the strip, the tree and the cards say, from what the server tells of a goal.
 
 /** "18:00", with the day when it isn't today's. */
-const clock = (iso: string) => {
+export const clock = (iso: string) => {
   const time = new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const day = dayWords(iso, new Date())
   return day === 'today' ? time : `${time} ${day}`
@@ -42,18 +42,19 @@ const list = (names: string[]) =>
 export const filesWords = (count: number) =>
   count === 0 ? 'No file changed' : `${count} ${count === 1 ? 'file' : 'files'} changed`
 
-/** What Score itself does, or the agent and what its program tells of the turn. */
 /** An agent's words without what it only tells Score about the goal; the round's line says that. */
 export const withoutGoalBlocks = (text: string): string =>
   text.includes('```score-goal')
     ? text.replace(/```score-goal[^\n]*(?:\n[\s\S]*?(?:\n```|$)|$)/g, '').trimEnd()
     : text
 
+/** What it waits for, what Score itself does, or the agent and what its program tells of the turn. */
 export function lineNow(
   parts: readonly GoalPart[],
   work: GoalWork | null,
   run: LongWork | null,
 ): string {
+  if (work?.waitsUntil) return `Waits for the plan’s limit, until ${clock(work.waitsUntil)}`
   if (work?.now?.kind === 'checks') return 'Score runs the checks'
   const commands = run?.commands.filter(({ state }) => state === 'running').length ?? 0
   const unread = work?.unread ?? 0

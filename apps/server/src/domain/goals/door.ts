@@ -134,6 +134,22 @@ export function goOnWithRound(sqlite: DatabaseSync, goalId: string, now: string)
   return [goalEvent(goal)]
 }
 
+/** Pauses when these two go round in a circle. Asked for each of several parts before the first is given: all are given, or none. */
+export function pauseInCircle(
+  sqlite: DatabaseSync,
+  goalId: string,
+  { from, to }: { from: string; to: string },
+  now: string,
+): DomainEventDraft[] | null {
+  const goal = running(sqlite, goalId)
+  const giver = openPart(sqlite, goal, from).agent_id
+  if (inVain(sqlite, goal, giver, to) < CIRCLE) return null
+  const known = goalAgents(sqlite)
+  const name = (id: string) => known.find(({ agentId }) => agentId === id)?.name ?? id
+  const note = `${name(giver)} asked ${name(to)} ${CIRCLE} times with nothing new.`
+  return pauseGoal(sqlite, goalId, { reason: 'brake', note }, now)
+}
+
 /** One agent gives a part to another one of the list. It waits until the runner lets it work. */
 export function givePart(
   sqlite: DatabaseSync,
@@ -151,11 +167,8 @@ export function givePart(
   if (parent.depth >= MAX_DEPTH) return no('too_deep')
   if (partsOfRound(sqlite, goalId, goal.round).filter(isOpenPart).length >= MAX_OPEN_PARTS)
     return no('too_many')
-  if (inVain(sqlite, goal, parent.agent_id, to) >= CIRCLE) {
-    const giver = agents.find(({ agentId }) => agentId === parent.agent_id)?.name ?? parent.agent_id
-    const note = `${giver} asked ${receiver.name} ${CIRCLE} times with nothing new.`
-    return no('brake', pauseGoal(sqlite, goalId, { reason: 'brake', note }, now))
-  }
+  const circle = pauseInCircle(sqlite, goalId, { from, to }, now)
+  if (circle) return no('brake', circle)
   const partId = addPart(sqlite, goal, { parent, to, words, state: 'waits' }, now)
   return { events: [goalEvent(goal)], refused: null, partId }
 }
@@ -215,14 +228,10 @@ export function setGoalCopy(
   updateGoal(sqlite, goalId, { branch, work_copy: copy }, now)
 }
 
-/** Once more after a restart, or once more a clash with what was joined before. Tells how often now. */
-export function countAgain(
-  sqlite: DatabaseSync,
-  partId: string,
-  what: 'restarts' | 'clashes',
-): number {
+/** Once more after a restart. Tells how often now. */
+export function countRestart(sqlite: DatabaseSync, partId: string): number {
   const row = sqlite
-    .prepare(`UPDATE goal_parts SET ${what} = ${what} + 1 WHERE id = ? RETURNING ${what} AS n`)
+    .prepare('UPDATE goal_parts SET restarts = restarts + 1 WHERE id = ? RETURNING restarts AS n')
     .get(partId) as { n: number } | undefined
   if (!row) throw mistake('no such part')
   return row.n
@@ -248,8 +257,9 @@ export function endPart(
   openPart(sqlite, goal, partId)
   sqlite
     .prepare(
-      `UPDATE goal_parts SET state = ?, waits_for = NULL, result = ?, commit_id = ?, changed = ?, ended_at = ?
-       WHERE id = ?`,
+      // Who changed something stays who changed something, also when the time cuts the part.
+      `UPDATE goal_parts SET state = ?, waits_for = NULL, result = ?, commit_id = COALESCE(?, commit_id),
+         changed = max(changed, ?), ended_at = ? WHERE id = ?`,
     )
     .run(ended.state, ended.result, ended.commit, ended.commit === null ? 0 : 1, now, partId)
   if (ended.commit !== null)

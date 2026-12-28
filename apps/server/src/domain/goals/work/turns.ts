@@ -6,7 +6,8 @@ import { roomMembers } from '../../exchanges/actions.ts'
 import { storeMessage } from '../../rooms.ts'
 import { setPart } from '../door.ts'
 import { chatAgent, goalRow, updateGoal, type GoalRow } from '../store.ts'
-import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
+import { openStep, runOfStep, stepAgain, stepGoes, stepHalted, stepHears, takeWords, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
+import { withWords } from './words.ts'
 
 // A step as a turn in the goal's room, its end by Score, and the lines in the chat (decision 241).
 
@@ -37,16 +38,21 @@ export function giveTurn(
   now: string,
 ): DomainEventDraft[] {
   const goal = goalRow(sqlite, goalId)
-  const step = openStep(sqlite, goalId)
+  let step = openStep(sqlite, goalId)
   const work = workOfGoal(sqlite, goalId)
   if (goal.state !== 'running' || step?.state !== 'next' || step.part_id === null || !work)
     return []
+  // Such as the answer to its question, written while the goal was paused.
+  const words = takeWords(sqlite, goalId, now)
+  const said = withWords(step.input, words, work.word)
+  if (said !== step.input) step = stepHears(sqlite, step, said)
   // Somebody else changed files in between: what was ticked doesn't hold any more.
   if (goal.commit_id !== tree) updateGoal(sqlite, goalId, { commit_id: tree }, now)
+  const partId = step.part_id!
   const room = sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id)
   const roomId = String(room!['room_id'])
   reserve(sqlite, step, { roomId, messageId: work.message_id, tree }, now)
-  return setPart(sqlite, goalId, step.part_id, {
+  return setPart(sqlite, goalId, partId, {
     ...{ state: 'working', chat: { roomId, jobId: work.job_id } },
     ...(work.root === null ? {} : { copy: work.root }),
   })

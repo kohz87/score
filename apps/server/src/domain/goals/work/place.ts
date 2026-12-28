@@ -1,3 +1,5 @@
+import type { CodeAsk, GoalMergeSeen } from '@score/contract'
+
 // Where a goal's work happens (decision 241): Score's copy of the project, or, in fake mode, the agents' own folders.
 
 export interface WorkChat {
@@ -25,6 +27,10 @@ export interface SavedPlace {
   commit: string | null
   files: GoalFile[]
   filesLeft: number
+  /** Why nothing can be committed as the copy is now, in a sentence; its agent can put it right. */
+  trouble?: string | null
+  /** Worktrees of sub-agents with work that isn't on the goal's branch. They are never committed. */
+  leftBehind?: readonly string[]
 }
 export interface PlaceLook {
   /** For the person, before Start. */
@@ -34,8 +40,19 @@ export interface PlaceLook {
   /** There may be more. */
   leftOutMore: boolean
 }
+/** The way of the work to the person, each step only with their press (decision 243). Each refuses with a sentence for them. */
+export interface GoalHome {
+  /** What a merge would go into, and what of. Refuses when it couldn't work now. */
+  look(work: { root: string; branch: string }): Promise<GoalMergeSeen>
+  /** Into the branch of the person's folder, as they saw both. When it doesn't fit, nothing is changed. */
+  merge(work: { root: string; branch: string }, seen: GoalMergeSeen): Promise<void>
+  /** Only makes the question. `merged`: the branch it was merged into, which then is the one to push. */
+  push(work: { root: string; branch: string }, merged: string | null): Promise<CodeAsk>
+}
 /** Each may refuse with an `HttpError` whose text a person reads. */
 export interface GoalPlace {
+  /** Absent: there is no copy to take the work from. */
+  home?: GoalHome
   look(chat: WorkChat): Promise<PlaceLook>
   /** A new branch in the chat's copy. `bring`: names from `look`; what isn't on offer any more is left out and said. */
   make(chat: WorkChat, bring: readonly string[]): Promise<MadePlace>

@@ -1,5 +1,7 @@
-import { ExchangeActionSchema, type ExchangeAction } from '@score/contract'
 import type { z } from 'zod'
+import { ExchangeActionSchema, type ExchangeAction } from './exchanges.ts'
+
+// How a coding agent hands work on: one block at the end of its reply. The server routes by it, the page shows it as a line.
 
 export type ScoreActionBlock =
   | { kind: 'none' }
@@ -59,4 +61,26 @@ export function parseScoreAction(sanitizedReply: string): ScoreActionBlock {
     )
   }
   return { kind: 'action', action: parsed.data }
+}
+
+/** For the page: the reply without its block, and what the block asks for. A block that can't be read stays, as nothing was done with it. */
+export function shownActions(
+  reply: string,
+  streaming: boolean,
+): { before: string; actions: ExchangeAction[]; after: string } {
+  const at = reply.indexOf('```score-action')
+  if (at < 0) return { before: reply, actions: [], after: '' }
+  const block = parseScoreAction(reply)
+  if (block.kind === 'action' || block.kind === 'asks') {
+    const whole = [...reply.matchAll(BLOCK)][0]![0]
+    return {
+      before: reply.slice(0, at).trimEnd(),
+      actions: block.kind === 'action' ? [block.action] : block.asks,
+      after: reply.slice(at + whole.length).trim(),
+    }
+  }
+  // It is still being written.
+  return streaming
+    ? { before: reply.slice(0, at).trimEnd(), actions: [], after: '' }
+    : { before: reply, actions: [], after: '' }
 }

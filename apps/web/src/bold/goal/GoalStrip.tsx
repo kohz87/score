@@ -2,6 +2,7 @@ import type { AgentSummary, GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalTree } from './GoalTree.tsx'
+import { GoalUse } from './GoalUse.tsx'
 import { Chevron } from './goal-parts.tsx'
 import { useGoalWork, useRunWork } from './goal-work-queries.ts'
 import { countWords, lineNow, roundWords } from './goal-words.ts'
@@ -69,7 +70,10 @@ export function GoalStrip({
         >
           <h3>{open === 'tree' ? `Round ${goal.round}` : 'Done when'}</h3>
           {open === 'tree' ? (
-            <GoalTree parts={parts} agents={agents} paused={false} />
+            <>
+              <GoalTree parts={parts} agents={agents} paused={false} />
+              <GoalUse use={work?.use ?? null} />
+            </>
           ) : (
             <GoalLines lines={lines} />
           )}
