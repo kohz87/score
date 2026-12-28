@@ -1,5 +1,6 @@
 import type { CodingAgent } from '@score/contract'
 import { useMutation } from '@tanstack/react-query'
+import { GoalEndsToo } from '../../bold/goal/GoalEndsToo.tsx'
 import { apiFetch } from '../../data/api.ts'
 
 /** At the bottom, apart from the cards, like a Hermes agent's Danger zone. */
@@ -23,6 +24,7 @@ export function CodingDanger({
     >
       <h2 id="coding-danger">Danger zone</h2>
       <p>Removing {coding.name} takes it off the team. Past work stays in rooms.</p>
+      <GoalEndsToo agentId={coding.id} name={coding.name} />
       {remove.error && <p role="alert">{remove.error.message}</p>}
       <div className="team-file-actions">
         <button

@@ -8,18 +8,8 @@ import { ProfileOperation, useProfileOperation } from '../routes/team/ProfileOpe
 import { typedMatches, useAgentDelete } from '../routes/team/use-agent-delete.ts'
 import { useOperationDone } from './BoldAgentOperation.tsx'
 import { LeaveInstead } from './move-from-hermes/LeaveInHermes.tsx'
-import { useStartedGoals } from './goal/goal-queries.ts'
+import { GoalEndsToo } from './goal/GoalEndsToo.tsx'
 import { removeProblem } from './RemoveConfirm.tsx'
-
-/** Said before the press: the goal in its chat can't go on without it. */
-function ItsGoal({ agentId, name }: { agentId: string; name: string }) {
-  const goal = useStartedGoals().data?.find((one) => one.agentId === agentId)
-  return goal ? (
-    <p>
-      {name} has a goal that hasn’t ended: “{goal.text}”. It ends too, as not met.
-    </p>
-  ) : null
-}
 
 /**
  * "Remove agent…" on the agent page, in place. A Hermes agent shows what is still going and a private-copy note
@@ -178,7 +168,7 @@ export function BoldRemoveAgent({
         {coding ? (
           <>
             <p>Removes {name} from the team. Past work stays in rooms.</p>
-            <ItsGoal agentId={agentId} name={name} />
+            <GoalEndsToo agentId={agentId} name={name} />
           </>
         ) : (
           <>
