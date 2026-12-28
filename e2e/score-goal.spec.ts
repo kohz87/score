@@ -132,6 +132,8 @@ for (const colorScheme of ['dark', 'light'] as const)
               return [x, y, width, height].map(Math.round)
             }),
           )
+        // The strip can be there before the chat has its card.
+        await expect(page.locator('.goal-card').first()).toBeVisible()
         const before = await places()
         await strip.getByRole('button', { name: /4 working/ }).click()
         const over = page.getByRole('region', { name: 'Who does what' })
