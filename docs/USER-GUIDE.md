@@ -732,6 +732,14 @@ A card comes up in the chat and no turn starts: write the goal, name with @ who 
 can add what has to be true at the end. What you write is kept, one goal in each chat; **Discard** throws it away. This version can't start
 the work yet, and the card says so.
 
+**Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
+**Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. This version says that it isn't
+ready yet, until long work was checked with your Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
+never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
+add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
+An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
+**Tools › Own sub-agents** says whether the agent may split up its work.
+
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:
 **Stop using this agent in runs when a limit is below** a floor of 0 to 50 percent (10 by default, 20 for Claude Code, 0 turns it off). Runs

@@ -1633,8 +1633,19 @@ model: string|null; style; quota; quotaFloorPercent: number; maySchedule: boolea
 - `GET /api/coding-agents/runs/:runId/work` → `{ work: LongWork | null }` (LW-2; `packages/contract/src/long-work.ts`): what a long turn does or did: `state` ('working'|'waiting'|'asking'|'ended'), `now`,
   its steps, commands in the background and own agents, the newest of each with how many are left out. `null`: not a long turn, or no such run.
 - `GET /api/coding-agents/runs/:runId/commands/:commandId/output` → `{ text; cut }`: the end of what such a command wrote (8 KB, keys taken out); `404` when nothing is known of it.
-- Long work itself is behind `coding_agents.long_work`, off for all, and no route sets it. It needs supervised units (`GET` of the backend: `kind: 'unit'`); without them the turn fails with a sentence. A Claude Code that isn't on its list of versions waits (`queued`)
+- Long work itself is behind `coding_agents.long_work`, off at first; only the routes below set it (decision 245). It needs supervised units (`GET` of the backend: `kind: 'unit'`); without them the turn fails with a sentence. A Claude Code that isn't on its list of versions waits (`queued`)
   with an `AgentQuestion` of the run (§6a): check again, or an ordinary turn. Another one asks about what ran in the background for an hour without news. Both are answered like any question. In a long turn an approval's `expiresAt` is `null`: it stays until the turn ends.
+- **The settings of long work** (decision 245; `packages/contract/src/long-work-settings.ts`). All **H**; each answers with the whole `LongWorkSettings` as it is then:
+  `offered` (false: this program has no long work), `on`, `paused` (on, but the folder's rules have to be tried first), `background`, `mostAtOnce`, `missing` (what keeps it off, in
+  sentences), `rules`, `commands` (`{ id; command; folder; usedAt }`), `folders` (where a command can be allowed), `listNote` (why the list changes nothing now, or `null`).
+  - `GET /api/coding-agents/:agentId/long-work`; `PUT` the same and `PUT …/long-work/background`: `{ on: true; password }` or `{ on: false }`. On: `422 not_ready` with a sentence
+    while something is missing: a Claude Code whose real check passed (`LONG_WORK_CHECKED`, empty now), units, folder rules that hold.
+  - `POST …/long-work/try-rules` `{}`: each check (hook) before a command is asked about made-up commands, which never run. `rules.state`: `new`, `passed`, `failed`, `none` (there are no checks)
+    or `changed` (a file is another than when it was tried). Names of files and the check's own words only, with keys taken out; never what is in a file.
+  - `POST …/long-work/commands` `{ command; folder; password }`, `DELETE …/long-work/commands/:commandId`: the commands that a long turn may run without asking. `422` with the reason for one that is
+    never taken (push, merge, tag, release, deleting folders, a secret, wrappers and joined commands).
+  - From a phone (`403`) nothing that gives more: it can switch off, remove, try and read. No other route, agent, trigger, app or tool server writes any of this.
+  - On a card: an approval with `forAgent: { command; folder }` can be answered `{ choice: 'once'; forAgent: true; password }`: yes, and exactly this goes on the list.
 - Turns: a mention routes through the normal room queue. One turn per coding agent at a time (others show as `queued`); at most 30 minutes per
   turn; Stop = SIGINT, SIGTERM after 5 s, SIGKILL after 5 s more; Stop answers `stopped` only once the process group is proven gone within about a second, otherwise `unconfirmed` (the stop goes on in the background). An untested/missing CLI or an unavailable workspace fails the reply with a
   sentence in the room (`422`, never retried). The CLI's pid, process group and start time are stored right after the spawn; a restart first stops what is left of each recorded group (only when pid and start time still match; SIGTERM, then SIGKILL) and then marks running turns `interrupted` ("Score restarted while this ran"); the CLI session id

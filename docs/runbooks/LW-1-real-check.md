@@ -89,7 +89,7 @@ built from these recordings. `coding-long-work-recordings.test.ts` and `coding-l
 
 ## Real check before switching on
 
-Long work (LW-2) is off for every agent. It was built on the recordings and a made-up program; nothing of it has run with the real one yet.
+Long work (LW-2) is off for every agent, and the page refuses to switch it on while `LONG_WORK_CHECKED` is empty (decision 245). It was built on the recordings and a made-up program; nothing of it has run with the real one yet.
 First the script, for every new version of Claude Code (some minutes, on your plan, small model):
 
 ```
@@ -97,8 +97,8 @@ pnpm long-work-check --real
 ```
 
 It makes `~/score-long-work-check` with a Git project, plays the points of `scripts/long-work-check/points.ts`, prints which passed and takes
-the folder away again. `--only answer,stop` plays some of them. When all passed, add the version in
-`apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
+the folder away again. `--only answer,stop` plays some of them. When all passed, add the version to `LONG_WORK_VERSIONS` in
+`apps/server/src/runtimes/coding/long-work/versions.ts`; after the steps by hand below, to `LONG_WORK_CHECKED` there too: then an agent's page can switch it on. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
 Score's cards, database and units. By hand, once before switching on: the rest, and all of **Long**.
 
 Do this on a test copy of Score with its own data and ports, a made-up Git project, a small model, never Full access. Write the result beside each step.
@@ -110,6 +110,7 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 2. Make a Claude Code agent with "workspace write" in the project. Commit once, make a job branch, commit once more.
 3. Stop the test copy. In its database: `UPDATE coding_agents SET long_work = 1 WHERE id = '<agent>';`. Start it.
    To switch off: the same with `0`. Turns at work go on as they began.
+   On the agent's page, Folder rules › Try them: the made-up project's own checks have to pass, or there are none.
 
 **One turn**
 

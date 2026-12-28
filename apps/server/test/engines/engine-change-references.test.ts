@@ -154,6 +154,7 @@ const REFERENCES: Record<string, Record<string, What>> = {
   home_looking: { agent_id: 'moves along' },
   home_looks: { agent_id: 'history only' },
   home_suggestions: { agent_id: 'moves along' },
+  long_commands: { agent_id: 'history only' }, // only of Claude Code, whose engine can't be changed
   main_agent_rules: { agent_id: 'moves along' }, // counts again when the agent has an engine that can be the main agent
   passed_tasks: { agent_id: 'moves along' }, // who gave the work out; the result comes back into the same chat
   phone_acts: { agent_id: 'history only', agent_name: 'history only', detail: 'history only' }, // what a phone paused or changed
@@ -253,6 +254,7 @@ const NONE =
   `answered_questions app_calls approval_deliveries approval_delivery_leases boards brief_blocks brief_edges brief_paused_tasks brief_plan_starts
   brief_tasks checked_cli_versions code_remotes coding_journal_checkpoint coding_process_members coding_processes coding_run_results
   coding_session_totals coding_tokens
+  coding_ask_commands coding_list_allows folder_rule_tries
   coding_work coding_work_output
   connector_program_runs connector_sign_in_servers connector_sign_ins
   command_files command_looks

@@ -40,13 +40,17 @@ export class BackgroundPlaces {
   /** The call each open task came from. */
   private readonly calls = new Map<string, string>()
 
-  constructor(private readonly dir: string) {
+  constructor(
+    private readonly dir: string,
+    /** None: the person switched commands in the background off. */
+    private readonly most = MOST_AT_ONCE,
+  ) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
   }
 
   /** For the settings of the program. A hook that fails refuses the command (`onFailure`). */
   hook(): object {
-    const words = [process.execPath, HOOK, this.dir, String(MOST_AT_ONCE)]
+    const words = [process.execPath, HOOK, this.dir, String(this.most)]
     const run = { type: 'command', command: words.map(quoted).join(' ') }
     return { matcher: 'Bash', hooks: [{ ...run, timeout: 20, onFailure: 'block' }] }
   }

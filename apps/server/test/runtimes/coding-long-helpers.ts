@@ -31,14 +31,17 @@ type Options = Omit<NonNullable<Parameters<typeof boot>[0]>, 'long'> &
 export const { cards, untilAsked, answer, grants } = cardsIn({ db: () => db, request })
 
 export async function reboot(all: Options = {}): Promise<void> {
-  const { version = TRIED, askTimes, forgottenMs, ...options } = all
+  const { version = TRIED, askTimes, forgottenMs, longChecked, ...options } = all
   setEnv('SCORE_CODING_FAKE_VERSION', version)
   await coding.close()
   await app.close()
   // Its commands are in groups of their own, and the unit holds them all the same.
   fake.hooks.members = (pids) =>
     notes().flatMap(({ pid, child }) => (child && pids.includes(pid) ? [child] : []))
-  const long = { ...(askTimes ? { askTimes } : {}), ...(forgottenMs ? { forgottenMs } : {}) }
+  const long = {
+    ...{ ...(askTimes ? { askTimes } : {}), ...(forgottenMs ? { forgottenMs } : {}) },
+    ...(longChecked ? { longChecked } : {}),
+  }
   await boot({ ...options, long })
 }
 export async function begin(options: Options = {}, permission = 'workspace-write'): Promise<void> {

@@ -1,3 +1,4 @@
+import { ForAgentSchema } from './long-work-settings.ts'
 import { z } from 'zod'
 import { ApprovalListSchema } from './approval-lists.ts'
 
@@ -80,6 +81,8 @@ export const SCORE_AGENT_APPROVAL_FIELDS = {
   program: z
     .object({ name: z.string().min(1), words: z.string().nullable(), hides: z.boolean() })
     .optional(),
+  /** Only in long work: "always for this agent" would put exactly this on its list (decision 245), with the password. */
+  forAgent: ForAgentSchema.optional(),
   /** Only of a connector's tool (RT.R3-31): the calls it asks about, or the server's own question. */
   list: ApprovalListSchema.optional(),
 }

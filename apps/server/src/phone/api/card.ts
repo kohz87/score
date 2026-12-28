@@ -22,7 +22,8 @@ const KNOWN: Record<keyof Approval, true> = {
   ...{ agentId: true, subagentId: true, title: true, command: true, cwd: true, description: true },
   ...{ choices: true, sandbox: true, grant: true, closedReason: true, program: true, list: true },
   ...{ createdAt: true, expiresAt: true, decision: true, delivery: true, blocking: true },
-  refs: true,
+  // An offer for a computer: a yes on a phone counts once.
+  ...{ refs: true, forAgent: true },
 }
 /** The same of a list and of its calls. `next` is never offered here, and `serverAsksToo` only speaks of that. */
 const KNOWN_LIST: Record<keyof ApprovalList, true> = {

@@ -66,7 +66,7 @@ export interface BootOptions {
   locator?: CliLocator
   maxTurnMs?: number
   graceMs?: number
-  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs'>
+  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs' | 'longChecked'>
   stopObserveMs?: number
   reapRetryMs?: number
   unit?: Partial<UnitBackendDeps>
@@ -210,7 +210,7 @@ export async function afterEachHarness() {
 }
 
 export const request = (
-  method: 'POST' | 'PATCH' | 'DELETE' | 'GET',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE' | 'GET',
   url: string,
   payload?: object,
 ) => app.inject({ method, url, headers, ...(payload ? { payload } : {}) })

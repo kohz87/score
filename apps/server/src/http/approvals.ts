@@ -7,6 +7,7 @@ import type { SecurityPassword } from '../auth/security-password.ts'
 import { HttpError } from '../errors.ts'
 import { snapshot } from '../hub/snapshot.ts'
 import { decideApproval, type DecideApprovalDeps } from '../domain/approval-decision.ts'
+import { addFromCard } from '../runtimes/coding/long-work/list-store.ts'
 import { sessionKey } from './session.ts'
 import { ApprovalRowSchema, approvalView, readApprovalRow } from '../domain/approval-store.ts'
 
@@ -25,10 +26,15 @@ const DecisionSchema = z
     choice: ApprovalChoiceSchema,
     note: z.string().max(500).optional(),
     ...ListAnswerSchema.shape,
-    /** With `remember`, as for a tool that runs without asking. */
+    /** Yes, and from now on without asking: exactly this goes on the agent's list (decision 245). */
+    forAgent: z.literal(true).optional(),
+    /** With `remember` or `forAgent`, as for a tool that runs without asking. */
     password: z.string().min(1).max(1024).optional(),
   })
-  .refine(({ remember, password }) => !remember || password !== undefined, { path: ['password'] })
+  .refine(({ remember, forAgent, password }) => !(remember || forAgent) || password !== undefined, {
+    path: ['password'],
+  })
+  .refine(({ choice, forAgent }) => !forAgent || choice === 'once', { path: ['forAgent'] })
 const holdsPassword = (body: unknown) =>
   typeof body === 'object' && body !== null && Object.hasOwn(body, 'password')
 
@@ -108,15 +114,21 @@ export function registerApprovalRoutes(
       const body = DecisionSchema.safeParse(request.body)
       if (!body.success)
         throw new HttpError(400, 'validation_error', 'That isn’t a valid decision.')
-      const { choice, note, password, ...list } = body.data
-      if (list.remember) {
+      const { choice, note, password, forAgent, ...list } = body.data
+      if (list.remember || forAgent) {
         if (isPhone(request.headers['user-agent']))
           throw new HttpError(403, 'forbidden', 'What counts for good is answered at a computer.')
         const security = deps.security?.()
         if (!security) throw new HttpError(501, 'unsupported', 'This can’t be kept here.')
         await security.verify(password, sessionKey(request.headers.cookie))
       }
-      const result = await decideApproval(deps, { approvalId, choice, note, list })
+      const result = await decideApproval(
+        deps,
+        { approvalId, choice, note, list },
+        (sqlite, card, now) => {
+          if (forAgent) addFromCard(sqlite, card, now)
+        },
+      )
       return reply.code(202).send(result)
     },
   )

@@ -1,0 +1,211 @@
+import { join } from 'node:path'
+import { expect, test, type Page } from '@playwright/test'
+import type { LongWorkSettings } from '@score/contract'
+import { api, openRoom, removeCodingAgent, say } from './coding-helpers.ts'
+import { withLock } from './locks.ts'
+import { pair } from './pair.ts'
+import { SCORE_PASSWORD, setScorePassword } from './score-worker.ts'
+
+// Decision 245: Long work on an agent's page. In fake mode no version has passed the real check, so what "on" looks like is
+// told to the page here; adding a command and trying the folder's rules go to the server. No real program is started.
+test.describe.configure({ mode: 'serial' })
+test.use({ reducedMotion: 'reduce' })
+
+/** The pictures for the design check, when asked for (SCORE_CC_SHOTS=<folder>). */
+async function shot(page: Page, name: string) {
+  const folder = process.env['SCORE_CC_SHOTS']
+  if (folder) await page.screenshot({ path: join(folder, `${name}.png`), fullPage: false })
+}
+async function withAgent(page: Page, tag: string, work: (id: string) => Promise<void>) {
+  const id = `long-${tag}-${Date.now().toString(36)}`
+  await pair(page, 'score-agent')
+  await setScorePassword(page)
+  await withLock('roster', async () => {
+    await page.goto('/b/agents')
+    await api(page, 'coding-agents', {
+      ...{ id, name: id, runtime: 'claude-code', permission: 'workspace-write' },
+      ...{ acknowledgeReads: true, style: { color: '#19C39A', shape: 'hexagon' } },
+    })
+    try {
+      await work(id)
+    } finally {
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await removeCodingAgent(page, id)
+    }
+  })
+}
+const passed = {
+  ...{ state: 'passed' as const, triedAt: new Date().toISOString(), instructions: ['AGENTS.md'] },
+  ...{ before: ['tools/guard.py'], after: ['tools/format.sh'], changed: [], notes: [] },
+  tried: [
+    {
+      ...{ command: 'git push --dry-run', outcome: 'refused' as const, by: 'tools/guard.py' },
+      words: 'Pushing needs the owner.',
+    },
+  ],
+}
+/** The server's answer with some of it changed. */
+const told = (page: Page, id: string, change: (now: LongWorkSettings) => LongWorkSettings) =>
+  page.route(`**/api/coding-agents/${id}/long-work`, async (route) => {
+    const answer = await route.fetch()
+    await route.fulfill({ response: answer, json: change(await answer.json()) })
+  })
+/** Where everything on the page stands that isn't in the card, and the card itself. */
+const places = (page: Page) =>
+  page.evaluate(() => {
+    const at = (el: Element) => {
+      const { left, top, width, height } = el.getBoundingClientRect()
+      const root = document.querySelector('.bold-coding')!.getBoundingClientRect()
+      return [left - root.left, top - root.top, width, height].map((n) => Math.round(n)).join(' ')
+    }
+    const card = document.querySelector('.bold-lw-card')!
+    return [
+      card,
+      ...[...document.querySelectorAll('.bold-coding *')].filter((el) => !card.contains(el)),
+    ]
+      .filter((el) => el.closest('svg') === null || el.tagName === 'svg')
+      .map(at)
+  })
+
+for (const colorScheme of ['dark', 'light'] as const)
+  for (const width of [1440, 1920, 390])
+    test.describe(`${colorScheme} ${width}px`, () => {
+      test.use({ colorScheme, viewport: { width, height: width === 390 ? 844 : 900 } })
+      const name = (what: string) => `long-${what}-${width}-${colorScheme}`
+      const phone = width === 390
+      const card = (page: Page) => page.getByRole('region', { name: 'Long work' })
+      const show = async (page: Page, id: string) => {
+        await page.goto(`/b/agents/${id}#agent-safety`)
+        await expect(card(page)).toContainText(phone ? /On|Off|Paused/ : 'not tried', {
+          timeout: 20_000,
+        })
+        await card(page).scrollIntoViewIfNeeded()
+      }
+      const noSideScroll = (page: Page) =>
+        expect
+          .poll(() =>
+            page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+          )
+          .toBe(true)
+
+      test('the card, its windows, and nothing beside it moves', async ({ page }) => {
+        test.setTimeout(120_000)
+        await withAgent(page, `${colorScheme}${width}`, async (id) => {
+          await show(page, id)
+          await noSideScroll(page)
+          await shot(page, name('off'))
+          const before = await places(page)
+          const own = page.locator('#agent-own-subagents')
+          await expect(own.getByRole('switch', { name: 'May split up its work' })).toBeChecked()
+          if (!phone) {
+            await card(page).getByRole('switch', { name: 'No time limit' }).click()
+            const dialog = page.getByRole('dialog')
+            await expect(dialog).toContainText('so it can’t be switched on')
+            await shot(page, name('not-ready'))
+            expect(await places(page)).toEqual(before)
+            await page.keyboard.press('Escape')
+            await expect(dialog).toHaveCount(0)
+            await expect(card(page).getByRole('switch', { name: 'No time limit' })).toBeFocused()
+
+            await card(page)
+              .getByRole('button', { name: /^Folder rules/ })
+              .click()
+            await dialog.getByRole('button', { name: 'Try them' }).click()
+            await expect(dialog).toContainText('There are no checks before a command')
+            await shot(page, name('rules-none'))
+            await page.keyboard.press('Escape')
+
+            await card(page)
+              .getByRole('button', { name: /^Commands without asking/ })
+              .click()
+            await dialog.getByRole('button', { name: 'Add a command' }).click()
+            await dialog.getByLabel('Command').fill('git push')
+            await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
+            await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+            await expect(dialog.getByRole('alert')).toBeVisible()
+            await dialog.getByLabel('Command').fill('npm run check')
+            await dialog.getByLabel('Security password').fill(SCORE_PASSWORD)
+            await shot(page, name('add'))
+            await dialog.getByRole('button', { name: 'Add', exact: true }).click()
+            await expect(dialog).toContainText('Not used yet')
+            await shot(page, name('commands'))
+            await page.keyboard.press('Escape')
+            expect(await places(page)).toEqual(before)
+          }
+
+          await told(page, id, (now) => ({ ...now, on: true, rules: { ...now.rules, ...passed } }))
+          await page.reload()
+          await expect(card(page)).toContainText(phone ? 'No time limit. It may run' : 'passed')
+          await card(page).scrollIntoViewIfNeeded()
+          await shot(page, name('on'))
+          if (!phone) expect(await places(page)).toEqual(before)
+          await card(page)
+            .getByRole('button', { name: phone ? 'Commands' : /^Commands without/ })
+            .click()
+          await noSideScroll(page)
+          await shot(page, name('on-commands'))
+          await page.keyboard.press('Escape')
+          if (!phone) {
+            await card(page)
+              .getByRole('button', { name: /^Folder rules/ })
+              .click()
+            await shot(page, name('rules-passed'))
+            await page.keyboard.press('Escape')
+          }
+          await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+          await told(page, id, (now) => ({
+            ...{ ...now, on: true, paused: true },
+            rules: { ...now.rules, ...passed, state: 'changed', changed: ['tools/guard.py'] },
+          }))
+          await page.reload()
+          await expect(card(page)).toContainText('Paused')
+          await card(page).scrollIntoViewIfNeeded()
+          await shot(page, name('paused'))
+          if (!phone) expect(await places(page)).toEqual(before)
+          await page.unrouteAll({ behavior: 'ignoreErrors' })
+
+          if (phone) return
+          await told(page, id, (now) => ({
+            ...{ ...now, missing: [] },
+            rules: { ...now.rules, ...passed },
+          }))
+          await page.reload()
+          await card(page).getByRole('switch', { name: 'No time limit' }).click()
+          await expect(page.getByRole('dialog')).toContainText('Keep it off a computer with live')
+          await shot(page, name('switch-on'))
+        })
+      })
+
+      if (width !== 1920)
+        test('“Always for this agent” opens in the card', async ({ page }) => {
+          test.setTimeout(120_000)
+          await withAgent(page, `a${colorScheme}${width}`, async (id) => {
+            // Offered in long work only, which fake mode can't switch on: told to the page here.
+            await page.route(/\/api\/approvals(?:\?|$)/, async (route) => {
+              const answer = await route.fetch()
+              const list = (await answer.json()) as { items: { command: string }[] }
+              const items = list.items.map((item) => ({
+                ...item,
+                forAgent: { command: item.command, folder: '/srv/example/shop' },
+              }))
+              await route.fulfill({ response: answer, json: { ...list, items } })
+            })
+            const room = await openRoom(page, 'long', id)
+            await say(room, `@${id} [fixture:asks] build it`)
+            await expect(room.locator('.score-approval-answers')).toBeVisible({ timeout: 30_000 })
+            await page.reload()
+            await room.getByRole('button', { name: 'Always for this agent…' }).click()
+            const form = room.getByRole('form', { name: 'Always for this agent' })
+            await expect(form).toContainText('Exactly this, in /srv/example/shop.')
+            await noSideScroll(page)
+            await form.getByRole('button', { name: 'Add and approve' }).scrollIntoViewIfNeeded()
+            await shot(page, name('always'))
+            await form.getByRole('button', { name: 'Back' }).click()
+            await room.getByRole('button', { name: 'Don’t', exact: true }).click()
+            await expect(room.locator('.score-approval-answers')).toHaveCount(0, {
+              timeout: 30_000,
+            })
+          })
+        })
+    })

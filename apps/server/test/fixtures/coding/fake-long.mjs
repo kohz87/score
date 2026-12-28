@@ -251,6 +251,14 @@ export async function playLong(args, begun) {
       life(line.uuid, 'completed')
       break
     }
+    case 'sub': {
+      // What starts an agent of its own is kept from it twice: by the arguments, and when it asks all the same.
+      const denied = args[args.indexOf('--disallowed-tools') + 1].split(',').includes('Agent')
+      const input = { description: 'Look around', prompt: 'x' }
+      const said = await askHost('toolu_sub', { tool_name: 'Agent', input })
+      turn(`kept back: ${denied}; ${said.behavior}: ${said.message}`)
+      break
+    }
     case 'taken-back': {
       use('toolu_front', 'pnpm test')
       await next(user)

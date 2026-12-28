@@ -14,6 +14,8 @@ import {
   type Asker,
   type Sender,
 } from './ask-session.ts'
+import { effectiveLimits } from '../../../domain/subagents.ts'
+import { allowByList, entryOf, type OnList } from '../long-work/list-store.ts'
 import type { Kept } from './protected.ts'
 import { judgeQuestion } from './question.ts'
 import type { Asking, Judged } from './question-types.ts'
@@ -66,6 +68,8 @@ export interface LongAsks {
   tell(text: string): void
   /** Whether a card stays open that nobody waits at. */
   open(open: boolean): void
+  /** The checks of its folder are as they were tried: without that the list of commands allows nothing (decision 245). */
+  rulesHold(): boolean
 }
 
 interface OpenTurn extends AskTurn {
@@ -79,6 +83,8 @@ interface OpenTurn extends AskTurn {
 interface Card {
   approvalId: string
   asked: Asked
+  /** What "always for this agent" would add. */
+  entry: OnList | null
   /** The rules as they were when it was put there. */
   rules: string
   from: Sender | undefined
@@ -119,6 +125,8 @@ const toldTo = (from: Sender | undefined, seen: Exclude<Seen, 'pending'>): strin
   from
     ? `This is about a question of your own agent ${nameOf(from)} (${from.id}), not about one of yours. It works in ${from.folder}, and the answer is only for that folder. Pass it on to that agent. ${ANSWERED[seen]}`
     : ANSWERED[seen]
+const NO_OWN_AGENTS =
+  'The person has switched off agents of your own for you. Do this work yourself.'
 const folderOf = (turn: AskTurn, { from }: AskedQuestion) => from?.folder ?? turn.folder
 /** So much of a question as the program needs to know which one is meant. */
 const NAMED_CHARS = 500
@@ -191,6 +199,11 @@ export class CodingAsks {
   }
 
   private judge(sqlite: DatabaseSync, turn: OpenTurn, question: AskedQuestion): Judged {
+    if (
+      /^(?:Agent|Task)$/.test(question.tool) &&
+      !effectiveLimits(sqlite, turn.agentId, turn.jobId).enabled
+    )
+      return { ok: false, message: NO_OWN_AGENTS }
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
     const folder = folderOf(turn, question)
@@ -229,8 +242,13 @@ export class CodingAsks {
     if (!judged.ok) return deny(judged.message)
     const { runId, agentId, jobId } = turn
     const asked: Asked = { runId, agentId, jobId, toolUseId, question: judged }
-    if (db.durableTx((sqlite) => allowByGrant(sqlite, asked, new Date().toISOString())))
-      return { behavior: 'allow' }
+    const entry = turn.long ? entryOf(question, turn.folder) : null
+    const listed = entry !== null && turn.long?.rulesHold() === true
+    const allowed = db.durableTx((sqlite) => {
+      const now = new Date().toISOString()
+      return (listed && allowByList(sqlite, asked, entry, now)) || allowByGrant(sqlite, asked, now)
+    })
+    if (allowed) return { behavior: 'allow' }
     const kept = this.keptFor(turn, judged.digest)
     if (kept) return this.waitAt(turn, question, kept, over, signal)
     if (turn.clock.mayWait === 0) return deny(NO_TIME)
@@ -241,7 +259,7 @@ export class CodingAsks {
     return this.waitAt(
       turn,
       question,
-      { approvalId: randomUUID(), asked, rules, from: question.from },
+      { approvalId: randomUUID(), asked, entry, rules, from: question.from },
       over,
       signal,
     )
@@ -262,7 +280,7 @@ export class CodingAsks {
     signal: AbortSignal,
   ): Promise<AskAnswer> {
     const { db } = this.deps
-    const { approvalId, asked, rules } = card
+    const { approvalId, asked, entry, rules } = card
     const long = turn.long !== undefined
     // Waits from before the card is there, so no answer to it can come too early.
     let woken = false
@@ -292,7 +310,14 @@ export class CodingAsks {
           if (over()) return []
           const drafts = putCard(
             sqlite,
-            { ...asked, approvalId, label: turn.label, folder: folderOf(turn, question), long },
+            {
+              ...asked,
+              approvalId,
+              entry,
+              label: turn.label,
+              folder: folderOf(turn, question),
+              long,
+            },
             {
               ...{ now, at: new Date().toISOString() },
               expiresAt: long ? WITH_THE_RUN : new Date(Date.now() + waitMs).toISOString(),

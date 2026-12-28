@@ -1,0 +1,100 @@
+import type { DatabaseSync } from 'node:sqlite'
+import { HttpError } from '../../../errors.ts'
+import type { FolderRules, LongWorkSettings } from '@score/contract'
+import type { ScoreDb } from '../../../db/index.ts'
+import type { CliLocator } from '../cli.ts'
+import { driverFor } from '../drivers.ts'
+import { getCodingAgent, type StoredCodingAgent } from '../store.ts'
+import { commandsOf, foldersOf } from './list-store.ts'
+import { holds, type FolderRulesKeeper } from './rules.ts'
+import { MOST_AT_ONCE } from './slots.ts'
+
+const NO_UNITS =
+  'This computer can’t start programs as units of systemd now, so a Stop could leave something running.'
+const NOT_ASKED = {
+  full: 'This agent has full access and is never asked, so the list changes nothing now.',
+  'read-only': 'This agent may only read, so the list changes nothing now.',
+} as const
+
+/** The one place that writes the switches of long work. Who may call it: `http/long-work-settings.ts`, after the password. */
+export function turnLongWork(
+  sqlite: DatabaseSync,
+  agentId: string,
+  what: 'long_work' | 'long_background',
+  on: boolean,
+): void {
+  sqlite.prepare(`UPDATE coding_agents SET ${what} = ? WHERE id = ?`).run(on ? 1 : 0, agentId)
+}
+
+/** What the Long work card shows, and what keeps long work from being switched on (decision 245). */
+export class LongSettings {
+  constructor(
+    private readonly deps: {
+      db: ScoreDb
+      locator: CliLocator
+      units: () => boolean
+      rules: FolderRulesKeeper
+      /** Test seam: the versions whose real check has passed. */
+      checked?: readonly string[] | undefined
+    },
+  ) {}
+
+  private agent(agentId: string): StoredCodingAgent {
+    const agent = getCodingAgent(this.deps.db.sqlite, agentId)
+    if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
+    return agent
+  }
+
+  /** All but the folder's rules, in sentences. */
+  private async missing({ runtime }: StoredCodingAgent): Promise<string[]> {
+    const { locator, units, checked } = this.deps
+    const driver = driverFor(runtime)
+    if (!driver.long) return [`Long work isn’t there for ${driver.label} yet.`]
+    const { version, message } = await locator.detect(driver)
+    const ready = version !== null && (checked ?? driver.long.checked).includes(version)
+    return [
+      ...(version === null ? [message ?? `${driver.label} isn’t installed.`] : []),
+      ...(version !== null && !ready
+        ? [
+            `Not ready yet: long work wasn’t fully checked with ${driver.label} ${version}, so it can’t be switched on.`,
+          ]
+        : []),
+      ...(units() ? [] : [NO_UNITS]),
+    ]
+  }
+
+  async view(agentId: string): Promise<LongWorkSettings> {
+    const missing = await this.missing(this.agent(agentId))
+    // Read after the wait: a switch may have moved meanwhile.
+    const agent = this.agent(agentId)
+    const { db, rules } = this.deps
+    const own = rules.read(agent.workspace)
+    const { permission } = agent
+    return {
+      offered: driverFor(agent.runtime).long !== undefined,
+      on: agent.longWork,
+      paused: agent.longWork && !holds(own),
+      ...{ background: agent.longBackground, mostAtOnce: MOST_AT_ONCE, missing, rules: own },
+      ...{ commands: commandsOf(db.sqlite, agentId), folders: foldersOf(db.sqlite, agentId) },
+      listNote: permission === 'workspace-write' ? null : NOT_ASKED[permission],
+    }
+  }
+
+  async tryRules(agentId: string): Promise<FolderRules> {
+    const agent = this.agent(agentId)
+    if (!driverFor(agent.runtime).long)
+      throw new HttpError(422, 'unsupported', 'Long work isn’t there for this agent yet.')
+    return this.deps.rules.try(agent.workspace)
+  }
+
+  /** Throws with what is missing. Asked again in the write itself, for the folder's rules. */
+  async mayTurnOn(agentId: string): Promise<void> {
+    const [missing] = await this.missing(this.agent(agentId))
+    if (missing !== undefined) throw new HttpError(422, 'not_ready', missing)
+    this.rulesHold(agentId)
+  }
+  rulesHold(agentId: string): void {
+    if (!holds(this.deps.rules.read(this.agent(agentId).workspace)))
+      throw new HttpError(422, 'not_ready', 'Try the folder’s rules first. They have to hold.')
+  }
+}
