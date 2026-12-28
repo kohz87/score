@@ -2362,6 +2362,8 @@ likely to be the entry point for a change.
 - `apps/server/test/runtimes/coding-ask-hidden.property.test.ts`, `coding-ask-guards.property.test.ts` — no code behind something like a key; settings, unknown tools, folders below, scripts; setup in `coding-ask-question-helpers.ts`.
 - `apps/server/test/runtimes/coding-asks-waits.test.ts` — places and notes while cards wait, scripts that change, the end of "always".
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
+- `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
+- `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
 - `apps/server/test/runtimes/past-agents.property.test.ts`, `past-agents-home.test.ts` — agents of a past program go whole and once, whatever stops the removal; a whole old home started on this version (RT.CC-10).
 - `apps/server/test/runtimes/coding-quiet.property.test.ts` — any order of records, steps, silence, Stop and restart: since when a program is silent (RT.CC-10).
