@@ -84,7 +84,9 @@ test('a file in a commit that never may be there pauses the goal at once and nam
   Object.assign(w.copy, { trouble: 'local.json is in its commits.', isGrave: true })
   await w.end({ reply: said('Done.', { nothing_left: true }) })
   expect(seen(w).view.paused).toMatchObject({ reason: 'asks', note: expect.stringContaining('local.json') }) // prettier-ignore
-  expect(w.now()).toBeNull()
+  // So the card offers "Start clean", until it is out of them.
+  const holds = () => w.sqlite.prepare('SELECT holds_brought AS one FROM goal_work').get()!['one']
+  expect([w.now(), holds()]).toEqual([null, 1])
   await w.goOn()
   expect(w.now()?.input).toContain('local.json is in its commits.')
   await w.end({ reply: said('Done.', { nothing_left: true }) })
@@ -92,6 +94,7 @@ test('a file in a commit that never may be there pauses the goal at once and nam
   await w.goOn()
   Object.assign(w.copy, { trouble: null, isGrave: false })
   await w.end({ reply: said('Done.', { nothing_left: true }) })
+  expect(holds()).toBe(0)
   expect(seen(w).view.ended?.outcome).toBe('met')
 })
 

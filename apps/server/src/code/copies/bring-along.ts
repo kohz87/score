@@ -130,12 +130,13 @@ export interface Came {
 }
 /**
  * Before any file is there Git is told not to commit it; a rule of the project may say otherwise, and then `brought.ts` holds.
- * `evenKeys`: names that the person ticked although there may be a key in them.
+ * `remember` is told of each before it is written. `evenKeys`: names that the person ticked although there may be a key in them.
  */
 export async function bringAlong(
   source: string,
   copy: string,
   names: readonly string[],
+  remember: (one: Brought) => void,
   evenKeys: ReadonlySet<string> = new Set(),
 ): Promise<Came> {
   const wanted = names.filter(allowed)
@@ -161,8 +162,10 @@ export async function bringAlong(
       if (!evenKeys.has(name) && mayHoldKeys(name, text.toString())) throw new Error(KEYS)
       // As it is in the project now. One that the branch has stays as it is there.
       if (before.has(pattern(name))) await drop(to, name)
+      const one: Brought = { name, place: name, ids: idsOf(text) }
+      remember(one)
       await writeNew(to, name, text)
-      brought.push({ name, place: name, ids: idsOf(text) })
+      brought.push(one)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') missed.push(name)
     }

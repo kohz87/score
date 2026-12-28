@@ -3,6 +3,7 @@ import type { FolderRef } from '@score/contract'
 import { projectFolder } from '../../domain/workspaces.ts'
 import { codingFolderOf, isCodingId } from '../../engines/engine-of.ts'
 import { HttpError } from '../../errors.ts'
+import { isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
 import type { Chat } from './copy-store.ts'
 
 // What a chat's copy has to know of the chat and its agent (decision 239).
@@ -75,4 +76,16 @@ export function lifeOf(sqlite: DatabaseSync, { jobId, agentId }: Chat) {
     .get(jobId, agentId)?.['at']
   const job = sqlite.prepare('SELECT 1 FROM jobs WHERE id = ? AND deleted_at IS NULL').get(jobId)
   return { last: typeof last === 'string' ? last : '', chatIsThere: job !== undefined }
+}
+
+/** The project as Git in the box can take it; refuses with a sentence. */
+export async function openProject(
+  folders: Pick<CodeFolders, 'openFolder'>,
+  ref: FolderRef,
+): Promise<OpenFolder> {
+  const folder = await folders.openFolder(ref)
+  if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
+  const reason = folder.git.reason ?? folder.box.reason
+  if (reason !== null) throw conflict(reason)
+  return folder
 }

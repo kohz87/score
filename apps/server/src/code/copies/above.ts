@@ -86,6 +86,7 @@ export async function bringAbove(
   source: string,
   copy: string,
   files: readonly string[],
+  remember: (one: Brought) => void,
   evenKeys: ReadonlySet<string> = new Set(),
 ): Promise<Came> {
   const missed: string[] = []
@@ -103,9 +104,10 @@ export async function bringAbove(
       const text = await readFrom(new WorkspaceAccess(at.folder, []), at.name)
       if (!evenKeys.has(file) && mayHoldKeys(at.name, text.toString())) throw new Error(KEYS)
       const to = path.join(copy, path.relative(source, at.folder))
+      const one: Brought = { name: file, place: besideCopy(source, copy, at), ids: idsOf(text) }
+      remember(one)
       await writeNew(new WorkspaceAccess(to, []), at.name, text)
-      const place = besideCopy(source, copy, at)
-      brought.push({ name: file, place, ids: idsOf(text), levels: levelOf(source, at) })
+      brought.push({ ...one, levels: levelOf(source, at) })
     } catch {
       missed.push(file)
     }

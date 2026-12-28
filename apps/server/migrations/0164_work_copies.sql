@@ -22,12 +22,24 @@ CREATE TABLE work_copies (
   install_code INTEGER, install_output TEXT,
   made_at TEXT NOT NULL,
   used_at TEXT NOT NULL,
+  -- "Start clean" (decision 247): the chat's next job gets a new copy, and this one stays for the person.
+  set_aside_at TEXT,
   CHECK ((branch IS NULL) = (base IS NULL)),
   CHECK ((going_branch IS NULL) = (going_base IS NULL)),
   CHECK (state != 'ready' OR branch IS NOT NULL),
   CHECK (state = 'ready' OR going_branch IS NULL)
 ) STRICT;
-CREATE UNIQUE INDEX work_copies_chat ON work_copies(job_id, agent_id);
+CREATE UNIQUE INDEX work_copies_chat ON work_copies(job_id, agent_id) WHERE set_aside_at IS NULL;
+
+-- What the person ever brought along into any copy of a project (decision 241): its name in the copy ('' for a file above it) and what
+-- Git would call its text ('' when there is too little of it), never the text. It outlives goals and copies: an agent can take
+-- another goal's commit into its own.
+CREATE TABLE work_brought (
+  source TEXT NOT NULL CHECK (source GLOB '/*'),
+  name TEXT NOT NULL,
+  id TEXT NOT NULL,
+  PRIMARY KEY (source, name, id)
+) STRICT, WITHOUT ROWID;
 
 -- What the person said installs a project's packages in a copy. Never guessed.
 CREATE TABLE work_installs (

@@ -22,7 +22,12 @@ function placed() {
     sleep: async () => {},
     home: at.home,
   })
-  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy) })
+  const place = createGoalPlace({
+    copies: all.copies,
+    store: all.store,
+    git,
+    spawn: makeCheckSpawner(policy),
+  })
   return { ...all, place, own: at.at.own }
 }
 
@@ -119,7 +124,9 @@ test('any name that comes along is ignored by Git, and no other one is', async (
       const name1 = `${folder}/${one}`
       fs.mkdirSync(path.join(source, folder), { recursive: true })
       fs.writeFileSync(path.join(source, folder, one), 'x')
-      expect((await bringAlong(source, root!, [name1], new Set([name1]))).missed).toEqual([])
+      expect(
+        (await bringAlong(source, root!, [name1], () => undefined, new Set([name1]))).missed,
+      ).toEqual([])
       fs.writeFileSync(path.join(root!, folder, `${one}x`), 'other')
       const rest = inCopy(root!, 'status', '--porcelain', '-z', '-uall', '--', folder)
       expect(rest).toBe(`?? ${folder}/${one}x\0`)

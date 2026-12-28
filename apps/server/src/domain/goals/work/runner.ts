@@ -153,7 +153,9 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     // The same step is given again, so no round is counted for it.
     if (open.state === 'next' && !late && work.wait_until !== null) {
-      const wants = db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
+      const wants =
+        work.wait_is_short === 1 ||
+        db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
       if (wants && !isReset(work.wait_until, now())) return false
       if (!wants) {
         await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
@@ -199,7 +201,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       return []
     })
     if (saved.isGrave) {
-      const note = `${saved.trouble} Take it out of them or end the goal.`
+      const note = `${saved.trouble} Take it out of them, end the goal or start clean.`
       await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'asks', note }, now)) // prettier-ignore
       return true
     }
@@ -221,7 +223,12 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       for (const { id: lineId, words } of lines) {
         const runs = db.read((sqlite) => findGoal(sqlite, goal.id)?.state === 'running')
         if (!runs || closed || ending.signal.aborted) return false
-        const found = await place.run(chatOf(work, goal), placeOfWork(work), words, ending.signal)
+        const chat = chatOf(work, goal)
+        // Read again before each: the person may have taken it off the list while the goal worked.
+        const listed = db.read((sqlite) => services().commands?.(sqlite, chat.agentId, goal.job_id))
+        const found = listed?.includes(words)
+          ? await place.run(chat, placeOfWork(work), words, ending.signal)
+          : { met: false, note: 'It isn’t on the list of this project any more.' }
         // Stopped halfway, it says nothing of the files.
         if (ending.signal.aborted) return false
         // A command that changes files was not run on what was committed.

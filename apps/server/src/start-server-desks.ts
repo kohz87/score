@@ -19,11 +19,11 @@ import { createSeenHosts, type SeenHost, type SeenHosts } from './desks/proxy/se
 import type { DeskScreens } from './desks/screen-port.ts'
 import { DeskError, SHARED_DESK, type DeskId } from './desks/types.ts'
 import { removedAgents, sharedBrowserIsOn } from './domain/shared-browser.ts'
+import { isCodingId, ownAgentIds } from './engines/engine-of.ts'
 import { isInstallationId } from './installation-identity.ts'
 import { canonicalHost } from './net/checked-connect.ts'
 import { NODE_DEPS } from './net/pinned-deps.ts'
 import { pdeathsigSupport } from './runtimes/coding/pdeathsig-exec.ts'
-import { isCodingAgent, listCodingAgents } from './runtimes/coding/store.ts'
 import { realRunTool } from './runtimes/coding/unit-systemd-types.ts'
 import type { DeskPart } from './runtimes/score/browser-desks.ts'
 import { findBwrap } from './runtimes/confine/find-bwrap.ts'
@@ -107,7 +107,7 @@ export type DeskKind = Pick<DeskJoinDeps, 'keeper' | 'proxy' | 'connect' | 'view
 export function buildDesks(deps: ServerDeskDeps): ServerDesks {
   const { config, db, installationId, onError, clock = realClock } = deps
   const sharedOn = () => sharedBrowserIsOn(db.sqlite)
-  const apps: OpenAppWays = createAppWays((id) => isCodingAgent(db.sqlite, id))
+  const apps: OpenAppWays = createAppWays((id) => isCodingId(db.sqlite, id))
   const kind =
     deps.kind ??
     (config.mode === 'fake'
@@ -161,7 +161,7 @@ export function buildDesks(deps: ServerDeskDeps): ServerDesks {
             await keeper.cleanUp()
             // A removal that a crash cut off, or that couldn't see its desk end.
             // A coding agent's is for one turn, and every turn has ended.
-            const over = listCodingAgents(db.sqlite).map(({ id }) => id)
+            const over = ownAgentIds(db.sqlite).filter((id) => isCodingId(db.sqlite, id))
             for (const id of new Set([...removedAgents(db.sqlite), ...over]))
               if (await stopped(id)) forgetFolders(id)
           }),

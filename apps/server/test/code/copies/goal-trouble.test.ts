@@ -16,7 +16,7 @@ function placed() {
   const all = copies()
   const { at, policy } = all
   const git = createCopyGit({ sandbox: at.box, rows: NO_ROWS, sleep: async () => {}, home: at.home }) // prettier-ignore
-  return { ...all, place: createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy) }) } // prettier-ignore
+  return { ...all, place: createGoalPlace({ copies: all.copies, store: all.store, git, spawn: makeCheckSpawner(policy) }) } // prettier-ignore
 }
 const put = (root: string, name: string, text: string) => {
   fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true })

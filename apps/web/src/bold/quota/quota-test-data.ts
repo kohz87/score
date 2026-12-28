@@ -43,6 +43,7 @@ export function codingRecord(overrides: Partial<CodingAgent> = {}): CodingAgent 
     style: { color: '#6B4EFF', shape: 'hexagon' },
     quota: 'Claude Code · uses your Claude plan quota',
     maySchedule: false,
+    browser: false,
     quotaFloorPercent: 10,
     cli: { state: 'ready', version: '1.0.0', testedVersions: ['1.0.0'], problem: null },
     heldGroups: [],

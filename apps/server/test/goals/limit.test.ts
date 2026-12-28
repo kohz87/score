@@ -1,5 +1,6 @@
 import { afterEach, expect, test } from 'vitest'
 import { reportsLimit } from '../../src/domain/goals/work/limit.ts'
+import { TOO_FAST } from '../../src/runtimes/coding/launch-pace.ts'
 import { saveCodingQuota } from '../../src/runtimes/coding/store.ts'
 import { seen, world, type World } from './work-helpers.ts'
 
@@ -53,6 +54,29 @@ test('Stop works meanwhile, and "Go on" tries at once', async () => {
   expect([seen(w).view.state, w.now()]).toEqual(['paused', null])
   await w.goOn()
   expect(w.now()?.agent).toBe('atlas')
+})
+
+test('too many programs started in a minute: it waits that minute, asks nobody and calls it no limit', async () => {
+  // Also without the wish: that is about a plan.
+  w = await world({ ...goes, goOnAfterReset: false })
+  await w.end({ status: 'failed', reply: '', error: TOO_FAST })
+  expect(seen(w)).toMatchObject({
+    view: { state: 'running', round: 1 },
+    work: { waitsUntil: null },
+  })
+  w.clock.at += 59_000
+  await w.look()
+  expect([w.now(), w.begun.length]).toEqual([null, 1])
+  w.clock.at += 2_000
+  await w.look()
+  expect(w.now()?.agent).toBe('atlas')
+  // A plan's limit afterwards is one again.
+  told(100, isoIn(HOUR))
+  await w.end(LIMIT)
+  expect(seen(w)).toMatchObject({
+    view: { paused: { reason: 'limit' } },
+    work: { waitsUntil: isoIn(HOUR) },
+  })
 })
 
 test('without a time, or without the person’s wish, it pauses and asks', async () => {

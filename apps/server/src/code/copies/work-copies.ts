@@ -13,7 +13,7 @@ import { inTurn, type GitFolder } from '../git/git-run.ts'
 import { refusalOf } from '../git/refusals.ts'
 import { dropTransferFolder } from '../git/transfer-file.ts'
 import { branchFor, ownNames } from './copy-branch.ts'
-import { assertIdle, folderOfChat, lifeOf, type ChatFolder } from './copy-chat.ts'
+import { assertIdle, folderOfChat, lifeOf, openProject, type ChatFolder } from './copy-chat.ts'
 import type { CopyGit, ProjectNow } from './copy-git.ts'
 import { checkedCommand, createCopyInstall } from './copy-install.ts'
 import { assertRoom } from './copy-room.ts'
@@ -29,7 +29,7 @@ import {
   removeCopy,
 } from './copy-place.ts'
 import { createCopyStore, type Chat, type CopyRow, type InstallEnd } from './copy-store.ts'
-import { keptNote, lostWords, notesOf, uncommittedNote } from './copy-words.ts'
+import { AWAY, keptNote, lostWords, MOVED, NOT_THERE, notesOf, uncommittedNote } from './copy-words.ts' // prettier-ignore
 import { leftOut, missingFrom, missingIn, type LeftOut } from './left-out.ts'
 
 // A full copy of a project for the long work of one chat and agent (decision 239), made from the main branch as it was committed;
@@ -88,6 +88,8 @@ export interface WorkCopies {
   list(): Promise<WorkCopy[]>
   /** `evenWork`: the person was told what isn't merged and said yes. */
   remove(id: string, options?: { evenWork?: boolean }): Promise<void>
+  /** The chat's next job gets a new copy, and this one stays as it is. */
+  setAside(root: string): Promise<void>
   /** For every copy of the project this chat works in. Null: none any more. */
   setInstall(chat: Chat, command: string | null): Promise<void>
   install(id: string): Promise<InstallEnd>
@@ -116,12 +118,6 @@ export interface WorkCopiesDeps {
 
 const conflict = (message: string) => new HttpError(409, 'conflict', message)
 const noCopy = () => new HttpError(404, 'not_found', 'Couldn’t find that copy. It may be gone.')
-const MOVED =
-  'This copy was made from another folder than the one this chat works in now, so the next job wasn’t begun. Remove the copy, then start again.'
-const NOT_THERE =
-  'The folder of this copy isn’t there any more, or it is a link now. Remove the copy from the list, then start again.'
-const AWAY =
-  'Score’s folder for copies isn’t there right now, so nothing was done. Perhaps its disk isn’t connected.'
 
 export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   const { db, home, policy, folders, git, disk, onError, kick } = deps
@@ -171,13 +167,7 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
   })
 
   const refOf = (chat: Chat) => db.read((sqlite) => folderOfChat(sqlite, chat))
-  async function projectOf({ ref }: Pick<ChatFolder, 'ref'>): Promise<OpenFolder> {
-    const folder = await folders.openFolder(ref)
-    if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
-    const reason = folder.git.reason ?? folder.box.reason
-    if (reason !== null) throw conflict(reason)
-    return folder
-  }
+  const projectOf = ({ ref }: Pick<ChatFolder, 'ref'>) => openProject(folders, ref)
 
   /** The folder goes first and its row last, so it can always be found again. */
   async function discard({ id, root }: CopyRow): Promise<void> {
@@ -421,6 +411,14 @@ export function createWorkCopies(deps: WorkCopiesDeps): WorkCopies {
           store.removing(id)
         }
         await discardOrSay(row)
+      })
+    },
+    async setAside(root) {
+      const row = store.at(root)
+      if (!row) throw noCopy()
+      await alone(chatOf(row), async () => {
+        if (!store.setAside(row.id) && store.at(root)?.set_aside_at == null)
+          throw conflict('A goal still works in this copy. Wait for its end or end it first.')
       })
     },
     async setInstall(chat, command) {

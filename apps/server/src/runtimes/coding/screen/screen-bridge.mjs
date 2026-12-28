@@ -84,7 +84,7 @@ try {
   lost()
 }
 
-function heard({ jsonrpc: _, id, method, params }) {
+function heard({ id, method, params }) {
   const asks = id !== undefined && id !== null
   if (typeof method !== 'string') return
   const frame = `${JSON.stringify({ t: 'm', m: { ...(asks ? { id } : {}), method, params } })}\n`

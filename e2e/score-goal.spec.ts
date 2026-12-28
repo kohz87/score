@@ -8,7 +8,16 @@ test.use({ reducedMotion: 'reduce' })
 
 const AT = '2026-10-24T09:00:00.000Z'
 /** The goal of the chat as it would be while something works on it. */
-async function madeUp(page: Page, goalId: string, atlas: string, birch: string, over: object) {
+/** `work`: what is known of its copy and so on; without it, nothing. */
+async function madeUp(
+  page: Page,
+  goalId: string,
+  atlas: string,
+  birch: string,
+  over: object,
+  work?: object,
+) {
+  // prettier-ignore
   const answer = (await (await page.request.get(`/api/goals/${goalId}`)).json()) as {
     goal: Record<string, unknown>
   }
@@ -40,6 +49,7 @@ async function madeUp(page: Page, goalId: string, atlas: string, birch: string, 
       return route.fulfill({ json: { ...answer, goals: state === 'ended' ? [] : [one] } })
     }
     if (url.includes('?')) return route.fulfill({ json: { ...answer, goal: goal.state === 'ended' ? null : goal } }) // prettier-ignore
+    if (work && url.endsWith('/work')) return route.fulfill({ json: { ...answer, work: { id: goalId, ...work } } }) // prettier-ignore
     return url.includes(goalId) ? route.fulfill({ json: { ...answer, goal } }) : route.continue()
   })
   await page.reload()
@@ -132,6 +142,8 @@ for (const colorScheme of ['dark', 'light'] as const)
               return [x, y, width, height].map(Math.round)
             }),
           )
+        // The strip can be there before the chat has its card.
+        await expect(page.locator('.goal-card').first()).toBeVisible()
         const before = await places()
         await strip.getByRole('button', { name: /4 working/ }).click()
         const over = page.getByRole('region', { name: 'Who does what' })
@@ -155,7 +167,7 @@ for (const colorScheme of ['dark', 'light'] as const)
         await noSideScroll(page)
         await shot(page, name('change'))
 
-        const offers = { noStart: null, agents: [], commands: [], screens: {}, limit: false, draft: false } // prettier-ignore
+        const offers = { noStart: null, agents: [], commands: [], commandsIn: null, screens: {}, limit: false, draft: false } // prettier-ignore
         await madeUp(page, goal.id, atlas!, birch!, {
           ...{ state: 'paused', offers },
           paused: { reason: 'brake', note: 'The same check failed three times.', at: AT },
@@ -166,6 +178,22 @@ for (const colorScheme of ['dark', 'light'] as const)
         await paused.scrollIntoViewIfNeeded()
         await noSideScroll(page)
         await shot(page, name('paused'))
+        // A commit has what was only brought along.
+        const copy = { branch: 'goal-1', note: null, mergedInto: null, startClean: 'offered' }
+        await madeUp(
+          ...([page, goal.id, atlas!, birch!] as const),
+          { state: 'paused', offers, paused: { reason: 'asks', note: 'What was only brought along for a goal is in this one’s commits: .claude/settings.json.', at: AT } }, // prettier-ignore
+          { ...{ long: true, turnMinutes: 30, copy, files: [], filesLeft: 0, rounds: [], now: null }, waitsUntil: null, chat: null, unread: 0 }, // prettier-ignore
+        )
+        const clean = page.getByRole('group', { name: 'Start clean' })
+        await expect(clean).toContainText('Ends this goal.', { timeout: 20_000 })
+        await clean.scrollIntoViewIfNeeded()
+        await noSideScroll(page)
+        await shot(page, name('clean'))
+        await madeUp(page, goal.id, atlas!, birch!, {
+          ...{ state: 'paused', offers },
+          paused: { reason: 'brake', note: 'The same check failed three times.', at: AT },
+        })
         const bell = page.getByRole('button', { name: /^Needs you, / }).filter({ visible: true })
         await bell.first().click()
         const waits = page.getByRole('article', { name: 'Needs you: Atlas’s goal: It gets nowhere, so it paused' }) // prettier-ignore

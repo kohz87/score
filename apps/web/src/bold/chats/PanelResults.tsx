@@ -9,6 +9,7 @@ import { FilesAndResults } from './FilesResults.tsx'
 
 /** The panel's Results tab: what the chat made, then its agents and their screens. */
 export function PanelResults({
+  running,
   goal,
   jobId,
   chat,
@@ -19,6 +20,8 @@ export function PanelResults({
   onNavigate,
   onFiles,
 }: {
+  /** What runs beside the work of its agents. */
+  running?: ReactNode
   /** The goal of this chat. */
   goal?: ReactNode
   jobId: string | null
@@ -34,6 +37,7 @@ export function PanelResults({
 }) {
   return (
     <div className="sidebody">
+      {running}
       {goal}
       <FilesAndResults
         jobId={jobId}

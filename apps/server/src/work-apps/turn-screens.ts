@@ -13,7 +13,7 @@ import type { MediaStore } from '../media/store.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
 import { createScreenTurn, type ScreenTurnDeps, type TurnApp } from '../runtimes/coding/screen/screen-turn.ts' // prettier-ignore
 import type { CodingScreens, ScreenTurn } from '../runtimes/coding/screen/types.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { hasBrowser } from '../runtimes/coding/store.ts'
 import type { AppDesks } from '../start-server-desks.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
 import { AppError, AppFailed, type RunningApp, type WorkApps } from './types.ts'
@@ -41,7 +41,7 @@ function goalOfTurn(sqlite: DatabaseSync, turnId: string, agentId: string): stri
   const step = stepOfTurn(sqlite, turnId)
   // A draft of the card only reads (`onlyLooks`).
   if (!step || step.part_id === null || step.agent_id !== agentId) return null
-  if (!getCodingAgent(sqlite, agentId)?.browser) return null
+  if (!hasBrowser(sqlite, agentId)) return null
   const { orders } = newestOrders(sqlite, step.goal_id)
   return orders.screens[agentId] === 'browser' ? step.goal_id : null
 }

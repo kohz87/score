@@ -61,7 +61,8 @@ export class McpSession {
     else if (method === 'tools/list')
       this.answer(id, {
         tools: this.turn.tools.map(({ name, description, input }) => {
-          const { $schema: _, ...inputSchema } = z.toJSONSchema(input, { io: 'input' })
+          const inputSchema = z.toJSONSchema(input, { io: 'input' })
+          delete inputSchema.$schema
           return { name, description, inputSchema }
         }),
       })

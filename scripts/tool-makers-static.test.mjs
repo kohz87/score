@@ -43,7 +43,10 @@ const MAKERS = {
   createProgramMaker: ['connector-programs/maker.ts', { [PROGRAMS]: 'live mode' }],
   startProgram: [
     'connector-programs/box-start.ts',
-    { 'connector-programs/keeper.ts': 'after a person’s yes' },
+    {
+      'connector-programs/keeper.ts': 'after a person’s yes',
+      'work-apps/keeper.ts': 'the app of a goal, by a command that a person set with the password',
+    },
   ],
   createDockerSandbox: ['runtimes/score/sandbox/docker-run.ts', { [SANDBOXES]: 'live mode' }],
   createLocalSandbox: ['runtimes/score/sandbox/local-run.ts', { [SANDBOXES]: 'live mode' }],

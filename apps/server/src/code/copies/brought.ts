@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto'
 import path from 'node:path'
-import type { Brought } from '../../domain/goals/work/place.ts'
 
 // What the person brought along for a goal is never committed (decision 241). Ignore files can't promise that: a rule of the project
-// comes before Score's, and an agent can commit by itself. So Score knows each file by its name and by what is in it.
+// comes before Score's, and an agent can commit by itself. So Score knows each file by its name and by what is in it, for all goals
+// of the project: the branch of one can come into the next.
 
 /** The ids that Git would give this text, also with other line ends. Too little to tell it from other files: none. */
 export function idsOf(text: Buffer): string[] {
@@ -20,7 +20,5 @@ export interface Never {
   names: string[]
   ids: string[]
 }
-export const neverOf = (brought: readonly Brought[]): Never => ({
-  names: brought.flatMap(({ place }) => (path.isAbsolute(place) ? [] : [place])),
-  ids: [...new Set(brought.flatMap(({ ids }) => ids))],
-})
+/** Null: it lies above the copy, and so outside its Git. */
+export const nameInCopy = (place: string): string | null => (path.isAbsolute(place) ? null : place)

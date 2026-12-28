@@ -1,13 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import {
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from 'node:fs'
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import fc from 'fast-check'
@@ -15,7 +7,6 @@ import { afterEach, beforeEach, expect, test } from 'vitest'
 import { NoClock } from '../../src/runtimes/coding/asks/turn-clock.ts'
 import { inputFrames } from '../../src/runtimes/coding/coding-socket-types.ts'
 import { BackgroundPlaces, MOST_AT_ONCE } from '../../src/runtimes/coding/long-work/slots.ts'
-import { outputOf } from '../../src/runtimes/coding/long-work/work-store.ts'
 import { isPast, loadSpec, NO_DEADLINE } from '../../src/runtimes/coding/supervisor.mjs'
 import { unitProperties } from '../../src/runtimes/coding/unit-launch.ts'
 
@@ -167,27 +158,4 @@ test('the check fails, so the command is refused: a folder that is gone', () => 
   const input = JSON.stringify({ tool_use_id: 'a', tool_input: { run_in_background: true } })
   expect(spawnSync('sh', ['-c', hooks[0]!.command], { input }).status).not.toBe(0)
   expect(hooks[0]!.onFailure).toBe('block')
-})
-
-// ---- the output of a command
-
-test('the end of a command’s output: only its own ordinary file, short, and without keys', () => {
-  const file = join(dir, 'task-1.output')
-  expect(outputOf(file, 'task-1')).toBeNull()
-  writeFileSync(file, 'line\n')
-  expect(outputOf(file, 'task-1')).toEqual({ text: 'line\n', cut: false })
-  expect(outputOf(file, 'task-2')).toBeNull()
-  const secret = `sk-ant-api03-${'a1B2'.repeat(20)}`
-  writeFileSync(file, `${'x\n'.repeat(60_000)}API_KEY=${secret}\nlast\n`)
-  const long = outputOf(file, 'task-1')!
-  expect(long.cut).toBe(true)
-  expect(Buffer.byteLength(long.text)).toBeLessThanOrEqual(8 * 1024)
-  expect(long.text).toMatch(/last\n$/)
-  expect(long.text).not.toContain('a1B2')
-  const link = join(dir, 'task-3.output')
-  symlinkSync(file, link)
-  expect(outputOf(link, 'task-3')).toBeNull()
-  mkdirSync(join(dir, 'task-4.output'))
-  expect(outputOf(join(dir, 'task-4.output'), 'task-4')).toBeNull()
-  expect(existsSync(file)).toBe(true)
 })

@@ -33,6 +33,7 @@ import { ReferenceChip, ShareMenu } from './direct-parts.tsx'
 import { goalCommands, useDirectTopicCommands } from './use-direct-topic-commands.ts'
 import { useEffortChat } from '../efforts/use-effort-chat.ts'
 import { useGoalPlace } from '../goal/use-goal-place.tsx'
+import { WorkStrip } from '../running/WorkStrip.tsx'
 import { Welcome } from './Welcome.tsx'
 
 export function LoadedDirect({
@@ -263,7 +264,8 @@ export function LoadedDirect({
       )}
       <NeedsSlot id={slotIds.chip} className="bold-needs-chip-slot" />
       <div className="bold-room-composer bold-dm-composer">
-        {goal.strip}
+        {goal.strip ||
+          (!aside && <WorkStrip roomId={room.id} jobId={current?.id ?? null} agent={agent} />)}
         {referenceJobId && referenceTitle && (
           <ReferenceChip agent={agent} title={referenceTitle} onClear={clearReference} />
         )}

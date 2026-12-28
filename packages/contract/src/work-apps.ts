@@ -5,7 +5,9 @@ import { z } from 'zod'
 export const WORK_APP_COMMAND_MAX = 300
 export const WORK_APP_VALUES_MAX = 30
 const FolderSchema = z.string().min(1).max(4096)
-const NameSchema = z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, 'A name has letters, digits and _.')
+const NameSchema = z
+  .string()
+  .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, 'A name has letters, digits and _.')
 
 export const WorkAppSchema = z.object({
   command: z.string(),

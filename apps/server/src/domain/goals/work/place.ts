@@ -1,4 +1,5 @@
 import type { CodeAsk, GoalMergeSeen } from '@score/contract'
+import { HttpError } from '../../../errors.ts'
 
 // Where a goal's work happens (decision 241): Score's copy of the project, or, in fake mode, the agents' own folders.
 
@@ -26,7 +27,12 @@ export interface HomeWork {
   root: string
   branch: string
   base?: string | null
-  brought?: readonly Brought[]
+}
+/** A commit on the goal's branch has a file that was only brought along, for this goal or another one of the project. */
+export class HoldsBrought extends HttpError {
+  constructor(words: string) {
+    super(409, 'conflict', words)
+  }
 }
 export interface MadePlace {
   /** Null: no copy; each agent works in its own folder. */
@@ -92,6 +98,8 @@ export interface GoalPlace {
   ): Promise<MadePlace>
   /** `message` null: only looked at. */
   save(chat: WorkChat, at: MadePlace, message: string | null): Promise<SavedPlace>
+  /** The chat's next goal gets a new copy; the one at `root` stays as it is. Absent: there are no copies. */
+  startClean?(root: string): Promise<void>
   /** Score itself runs a command there, to its end or until `signal` ends it. */
   run(
     chat: WorkChat,

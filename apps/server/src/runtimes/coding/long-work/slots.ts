@@ -52,12 +52,16 @@ export class BackgroundPlaces {
   /** Over, but their places couldn't be given back yet. Meanwhile those count as taken, so rather one too few runs. */
   private readonly owed = new Set<string>()
 
-  constructor(private readonly dir: string) {
+  constructor(
+    private readonly dir: string,
+    /** None: the person switched commands in the background off. */
+    private readonly most = MOST_AT_ONCE,
+  ) {
     mkdirSync(dir, { recursive: true, mode: 0o700 })
   }
 
   hook(): object {
-    return hookBefore('Bash', HOOK, this.dir, String(MOST_AT_ONCE))
+    return hookBefore('Bash', HOOK, this.dir, String(this.most))
   }
 
   record(value: unknown): void {

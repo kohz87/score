@@ -205,7 +205,7 @@ export async function afterEachHarness() {
 }
 
 export const request = (
-  method: 'POST' | 'PATCH' | 'DELETE' | 'GET',
+  method: 'POST' | 'PATCH' | 'PUT' | 'DELETE' | 'GET',
   url: string,
   payload?: object,
 ) => app.inject({ method, url, headers, ...(payload ? { payload } : {}) })

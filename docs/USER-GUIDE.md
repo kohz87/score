@@ -737,8 +737,21 @@ folders above the project. Those lie beside the copy and never get into a commit
 step ends. Each round leaves a line in the chat, and a card at the end says what is met and which files changed; the work is kept on its own branch.
 **Merge…** on that card brings it into the branch your folder is on, when nothing there is uncommitted; if it doesn't fit, nothing is changed. **Push…** asks as every push in Code does. Neither happens by itself.
 When the limit of a plan is used up, the goal waits until it resets if you ticked **Go on once it resets** under **More**; otherwise it pauses and asks. You can also write to a goal at work from your phone.
-What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. Files that you tick for a goal go into its copy only and are never merged or pushed. If an agent commits one, the goal pauses and names it. Files that may hold a key or password are listed apart: look into one before you tick it.
+What it has used so far, and what is left of your plan, stands under the round in the strip and on the card at the end. While a goal is at work nothing else starts in that chat. If something was left half done in its copy, such as a merge, the next goal begins clean and the old state is kept on a branch whose name the chat tells you. Files that you tick for a goal go into its copy only and are never merged or pushed. If an agent commits one, the goal pauses and names it, also when it comes from an earlier goal's branch. **Start clean** then ends the goal and gives the next one in that chat a new copy; the old copy is kept. Files that may hold a key or password are listed apart: look into one before you tick it.
 An agent that has to ask you something first pauses the goal: write your answer in the chat, then press **Go on**. A goal that gets nowhere pauses and asks you. You are told on your phone and in Telegram when it ends, gets stuck or waits for you.
+
+**Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
+**Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.
+The strip above the message box counts them too.
+
+**Long work: the settings.** A Claude Code agent's page has a card **Long work** under Safety. **No time limit** lets a turn go on past 30 minutes and
+**Background commands** lets up to 3 commands run beside it; both take your security password, and off is one press. The card says that it isn't ready yet
+while long work wasn't checked with your version of Claude Code. **Folder rules › Try them** asks the project's own checks about made-up commands, which
+never run; when a check changes, long work pauses until they pass again. **Commands without asking** is a list of exact commands, each in one folder:
+add them there, or on a card with **Always for this agent…**. Push, merge, tags, releases, deleting folders and anything with a secret can't be added.
+In the same window, **For goals** lists what Score itself may run for “Done when” of a goal, for each project; you can add one from the goal's card too, also for Codex.
+An allowed command can do anything you can, and the agent can change the code it runs. On a phone you can look, remove and switch nothing on.
+**Tools › Own sub-agents** says whether the agent may split up its work.
 
 An agent's page also has **Personality** (a role line and Markdown instructions, given to the CLI at the start of each
 session; **Edit personality**, then **Save**), **Limits left** (its 5-hour and weekly quota bars) and the **quota guard**:

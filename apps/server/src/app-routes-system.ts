@@ -24,7 +24,10 @@ import { registerBotTakeoverRoutes } from './http/bot-takeover.ts'
 import { registerCodingAgentRoutes } from './http/coding-agents.ts'
 import { registerCodingSignInRoutes } from './http/coding-sign-in.ts'
 import { registerWorkAppRoutes } from './http/work-apps.ts'
+import { registerGoalCommandRoutes } from './http/goal-commands.ts'
+import { registerLongWorkSettingsRoutes } from './http/long-work-settings.ts'
 import { registerHermesUpdateRoutes } from './http/hermes-update.ts'
+import { registerRunningRoutes } from './http/running.ts'
 import { registerSubagentSetupRoutes } from './http/subagent-setup.ts'
 import { registerHttpsGuide } from './http/https-guide.ts'
 import { registerLogRoutes } from './http/logs.ts'
@@ -97,7 +100,13 @@ export function registerSystemAndSessionRoutes({
       onRemoved: removed,
       ...(clock ? { clock } : {}),
     })
-  if (db && coding) registerWorkAppRoutes(app, { db, coding, security: securityPassword, clock })
+  if (db && coding) {
+    const settings = { db, coding, security: securityPassword, clock }
+    registerWorkAppRoutes(app, settings)
+    registerRunningRoutes(app, { db, coding })
+    registerLongWorkSettingsRoutes(app, settings)
+    registerGoalCommandRoutes(app, { db, security: securityPassword, clock })
+  }
   if (coding) registerCodingSignInRoutes(app, { signIn: coding.signIn, security: securityPassword })
   if (score && db) {
     const { mcp } = score.tools

@@ -124,7 +124,7 @@ test.each(['npm run dev', 'node server.mjs --port=3000', './start', 'pnpm --filt
   '“%s” may start an app',
   (command) => expect(appCommandProblem(command)).toBeNull(),
 )
-test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'docker compose up', 'a  b', '-x', 'sudo node x', 'node "a b"'])(
+test.each(['sh start', '/bin/bash x', 'npm run dev; id', 'env A=1 node x', 'A=1 node x', 'node $HOME', 'a  b', '-x', 'sudo node x', 'node "a b"'])(
   '“%s” may not',
   (command) => expect(appCommandProblem(command)).toMatch(/\.$/),
 ) // prettier-ignore

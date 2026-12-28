@@ -36,7 +36,11 @@ export function madeUpGoal(over: Partial<GoalView> = {}): GoalView {
         { agentId: 'builder', name: 'builder', label: 'Claude Code' },
         { agentId: 'reviewer', name: 'reviewer', label: 'Codex' },
       ],
-      ...{ commands: ['npm test', 'npm run lint'], screens: { reviewer: ['browser'] } },
+      ...{
+        commands: ['npm test', 'npm run lint'],
+        commandsIn: '/srv/list',
+        screens: { reviewer: ['browser'] },
+      },
       ...{ limit: false, draft: true, noStart: null },
     },
     ...over,
@@ -86,7 +90,7 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
 export const workOf = (over: Partial<GoalWork> = {}): GoalWork => ({
   ...{ id: 'goal-1', long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0 },
   ...{ rounds: [], now: null, waitsUntil: null, chat: null, unread: 0 },
-  ...{ leftBehind: [], use: null },
+  ...{ leftBehind: [], use: null, findings: [], app: null },
   ...over,
 })
 
@@ -135,6 +139,14 @@ export function openChat(
 ) {
   let goal = first
   const sent: Sent[] = []
+  const listed = {
+    folders: ['/srv/list'],
+    commands: goal.offers.commands.map((command) => ({
+      id: command,
+      command,
+      folder: '/srv/list',
+    })),
+  }
   const reply = () => jsonResponse({ asOfSeq: 1, goal })
   vi.stubGlobal(
     'fetch',
@@ -148,6 +160,14 @@ export function openChat(
       if (url.endsWith('/code/asks')) return jsonResponse({ asks })
       if (url.endsWith('/merge') && init.method !== 'POST') return merge
       if (url.endsWith('/goals/goal-1/place')) return jsonResponse(place)
+      if (url.endsWith('/coding-agents/builder/goal-commands')) {
+        if (init.method === 'POST') {
+          const { command, folder, password } = JSON.parse(String(init.body)) as Record<string, string> // prettier-ignore
+          if (password !== 'made up') return jsonResponse({ error: { code: 'wrong_password', message: 'No.' } }, 403) // prettier-ignore
+          listed.commands.push({ id: command!, command: command!, folder: folder! })
+        }
+        return jsonResponse(listed)
+      }
       if (url.includes('/coding-agents/runs/')) return jsonResponse({ work: run })
       if (!init.method || init.method === 'GET') return reply()
       const act = { path: url.replace('/api/goals/goal-1', ''), body: JSON.parse(String(init.body)) as Sent['body'] } // prettier-ignore

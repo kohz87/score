@@ -1,4 +1,4 @@
-import { isPhone, WorkAppDropSchema, WorkAppPutSchema, WorkAppsSchema } from '@score/contract'
+import { WorkAppDropSchema, WorkAppPutSchema, WorkAppsSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
@@ -8,7 +8,7 @@ import { HttpError } from '../errors.ts'
 import type { CodingRuntime } from '../runtimes/coding/service.ts'
 import { appsOf, checkApp, removeApp, saveApp } from '../work-apps/settings.ts'
 import { requestIdempotency } from './idempotency.ts'
-import { sessionKey } from './session.ts'
+import { confirmer } from './long-work-settings.ts'
 
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 const NOT_HERE = 'Score can’t run apps for its agents here.'
@@ -25,6 +25,7 @@ export function registerWorkAppRoutes(
   },
 ): void {
   const { db, coding, security, clock = Date.now } = deps
+  const confirm = confirmer(security)
   const paired = { preHandler: humanGuard(app.pairing) }
   // Its body holds the password and what the app gets, so no receipt may confirm a guess at them.
   const receipts = requestIdempotency(db, clock, undefined, { secretBody: true })
@@ -45,12 +46,10 @@ export function registerWorkAppRoutes(
   app.put('/api/coding-agents/:agentId/work-app', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
     const body = WorkAppPutSchema.parse(request.body)
-    if (isPhone(request.headers['user-agent']))
-      throw new HttpError(403, 'forbidden', 'You can change this on a computer.')
     db.read((sqlite) => checkApp(sqlite, agentId, body))
     const seals = coding.screens?.seals
-    if (!security || !seals) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
-    await security.verify(body.password, sessionKey(request.headers.cookie))
+    if (!seals) throw new HttpError(501, 'unsupported', 'This can’t be changed here.')
+    await confirm(request, body.password)
     db.tx((sqlite) => saveApp(sqlite, agentId, body, seals, new Date(clock()).toISOString()))
     return view(agentId)
   })

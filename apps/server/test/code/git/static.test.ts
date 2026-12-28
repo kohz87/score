@@ -34,6 +34,8 @@ test('U4-4a: for a folder only `git-args.ts` writes Git’s arguments, and nothi
       'knowledge/git.ts',
       // The same repository of Score's own: it looks whether an older copy is there.
       'knowledge/memory/git-look.ts',
+      // The flags that a command on the person's list may have (decision 245): it reads them and starts nothing.
+      'runtimes/coding/long-work/list-rule.ts',
       'workspace/git.ts',
     ],
   ])

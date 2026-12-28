@@ -1,8 +1,9 @@
 import { GoalOutcomeSchema, GoalPauseReasonSchema, GoalStateSchema } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { migrate } from '../src/db/index.ts'
-import { chainTo, insertRow, migrationDir, open, takesRow, type Row } from './db-helpers.ts'
+import { join } from 'node:path'
+import { migrate, openDatabase } from '../src/db/index.ts'
+import { chainTo, connections, dir, insertRow, migrationDir, open, takesRow, type Row } from './db-helpers.ts' // prettier-ignore
 
 // Decision 240: the tables of goals, every rule with its counterexample (docs/invariants/v2-runtime.md, LW-a).
 
@@ -48,6 +49,25 @@ test('it only adds: a home keeps every table it had', () => {
   expect(after).toEqual(expect.arrayContaining(before))
   const added = after.filter((row) => !before.some(({ name }) => name === row['name']))
   expect(added.every((row) => String(row['name']).startsWith('goal'))).toBe(true)
+})
+
+test('a home from before long work (0163) gets 0164 to 0169 in order, keeps its rows, and ends like a new one', () => {
+  const old = open()
+  migrate(old, chainTo('phone_notes', 'with'))
+  const agent = { id: 'atlas', name: 'Atlas', runtime: 'claude-code', workspace: '/srv/atlas' }
+  const looks = { permission: 'workspace-write', color: '#000000', shape: 'ball', created_at: AT }
+  insertRow(old.sqlite, 'coding_agents', { ...agent, ...looks })
+  migrate(old, migrationDir)
+  const versions = old.sqlite.prepare('SELECT version FROM schema_migrations WHERE version > 163 ORDER BY rowid').all() // prettier-ignore
+  expect(versions.slice(0, 6).map(({ version }) => version)).toEqual([164, 165, 166, 167, 168, 169])
+  // Nothing of long work is on by itself.
+  expect(old.sqlite.prepare('SELECT * FROM coding_agents').all()).toMatchObject([{ ...agent, ...looks, long_work: 0, long_background: 1 }]) // prettier-ignore
+  const schemaOf = ({ sqlite }: typeof old) =>
+    sqlite.prepare('SELECT type, name, sql FROM sqlite_schema ORDER BY type, name').all()
+  const fresh = openDatabase(join(dir, 'fresh', 'score.db'))
+  connections.push(fresh)
+  migrate(fresh, migrationDir)
+  expect(schemaOf(old)).toEqual(schemaOf(fresh))
 })
 
 test('the names of the contract are those that the tables take', () => {

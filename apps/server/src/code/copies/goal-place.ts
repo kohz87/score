@@ -1,7 +1,13 @@
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { ORCH_CHECK_LIMITS } from '@score/contract'
-import type { GoalHome, GoalPlace, MadePlace, WorkChat } from '../../domain/goals/work/place.ts'
+import type {
+  Brought,
+  GoalHome,
+  GoalPlace,
+  MadePlace,
+  WorkChat,
+} from '../../domain/goals/work/place.ts'
 import { splitCommand } from '../../domain/orchestration/check-command.ts'
 import { HttpError } from '../../errors.ts'
 import type { CheckSpawner } from '../../runtimes/check/spawn-check.ts'
@@ -10,8 +16,9 @@ import { WorkspaceAccess } from '../../workspace/workspace-access.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
 import { BRING_MAX, bringable, bringAlong, readFrom, takeAway } from './bring-along.ts'
-import { neverOf } from './brought.ts'
+import { nameInCopy } from './brought.ts'
 import type { CopyGit } from './copy-git.ts'
+import type { CopyStore } from './copy-store.ts'
 import { mayHoldKeys } from './keys-in.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
 
@@ -71,12 +78,13 @@ async function offerOf(look: ProjectLook) {
 }
 
 export function createGoalPlace(deps: {
-  copies: Pick<WorkCopies, 'look' | 'startJob'>
+  copies: Pick<WorkCopies, 'look' | 'startJob' | 'setAside'>
+  store: Pick<CopyStore, 'at' | 'remember' | 'neverIn'>
   git: Pick<CopyGit, 'save'>
   spawn: CheckSpawner
   home?: GoalHome
 }): GoalPlace {
-  const { copies, git, spawn, home } = deps
+  const { copies, store, git, spawn, home } = deps
   const folderOf = ({ agentId }: WorkChat, { root }: MadePlace): GitFolder => {
     if (root === null) throw new Error('This goal has no copy.')
     return { ref: `agent:${agentId}`, root, key: folderKey(root) }
@@ -93,7 +101,8 @@ export function createGoalPlace(deps: {
       const look = await copies.look(chat)
       // Before the new branch, which may have a file of the same name.
       const old = before.find(({ root }) => root === look.copy?.root)
-      const stayed = old ? await takeAway(old.root, neverOf(old.brought).names) : []
+      const theirs = (old?.brought ?? []).flatMap(({ place }) => nameInCopy(place) ?? [])
+      const stayed = old ? await takeAway(old.root, theirs) : []
       const { up, names, keyed } = await offerOf(look)
       const { copy, note } = await copies.startJob(chat, {
         seen: look,
@@ -105,8 +114,9 @@ export function createGoalPlace(deps: {
       const all = [...new Set([...bring, ...withKeys])]
       const wanted = all.filter((name) => names.includes(name) || (evenKeys.has(name) && keyed.includes(name))) // prettier-ignore
       const isIn = (name: string) => !path.isAbsolute(name)
-      const beside = await bringAbove(look.source, root, wanted.filter(path.isAbsolute), evenKeys)
-      const inside = await bringAlong(look.source, root, wanted.filter(isIn), evenKeys)
+      const remember = (one: Brought) => store.remember(look.source, one)
+      const beside = await bringAbove(look.source, root, wanted.filter(path.isAbsolute), remember, evenKeys) // prettier-ignore
+      const inside = await bringAlong(look.source, root, wanted.filter(isIn), remember, evenKeys) // prettier-ignore
       const missed = [
         ...all.filter((name) => !wanted.includes(name)),
         ...beside.missed,
@@ -116,7 +126,7 @@ export function createGoalPlace(deps: {
       const still = stayed.length ? `These files are still there from an earlier goal: ${stayed.join(', ')}.` : null // prettier-ignore
       return {
         ...{ root, branch, base, note: [note, said, still].filter(Boolean).join(' ') || null },
-        // One that couldn't go is still never committed.
+        // One that couldn't go is tried again before the next goal.
         brought: [
           ...beside.brought,
           ...inside.brought,
@@ -125,11 +135,15 @@ export function createGoalPlace(deps: {
       }
     },
     async save(chat, at, message) {
-      const { branch, base, brought = [] } = at
+      const { branch, base } = at
       if (branch === null || base === null)
         throw new HttpError(409, 'conflict', 'This goal’s copy has no branch.')
-      return git.save(folderOf(chat, at), { branch, base, message, never: neverOf(brought) })
+      const folder = folderOf(chat, at)
+      const source = store.at(folder.root)?.source
+      if (source === undefined) throw new HttpError(409, 'conflict', 'This goal’s copy is gone.')
+      return git.save(folder, { branch, base, message, never: store.neverIn(source) })
     },
+    startClean: (root) => copies.setAside(root),
     run: (chat, at, command, signal) => runLine(spawn, folderOf(chat, at).root, command, signal),
   }
 }

@@ -8,9 +8,17 @@ import type { ApiPriceOf } from '../../prices/api-price.ts'
 import { findingsOf } from './findings.ts'
 import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
-import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft } from './store.ts'
+import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft, type WorkRow } from './store.ts'
 
 const TURN_MINUTES = 30
+
+/** Whether the next goal of the chat could take over what may not go on, and what became of that copy. */
+function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
+  if (holds_brought === 0 || root === null) return null
+  const copy = sqlite.prepare('SELECT set_aside_at FROM work_copies WHERE root = ?').get(root)
+  if (!copy) return null
+  return copy['set_aside_at'] === null ? 'offered' : 'done'
+}
 
 /** What the strip, the lines in the chat and the panel show beside the card. */
 export function goalWork(
@@ -38,7 +46,10 @@ export function goalWork(
   return {
     ...{ id, long: worksLong(sqlite, starts), turnMinutes: TURN_MINUTES },
     copy: work?.branch
-      ? { branch: work.branch, note: work.note, mergedInto: work.merged_into }
+      ? {
+          ...{ branch: work.branch, note: work.note, mergedInto: work.merged_into },
+          startClean: cleanOf(sqlite, work),
+        }
       : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },
     rounds: roundEnds(sqlite, id).map((end) => ({
@@ -47,7 +58,9 @@ export function goalWork(
     })),
     now: now(),
     waitsUntil:
-      goal.state === 'running' || goal.pause_reason === 'limit' ? (work?.wait_until ?? null) : null,
+      work?.wait_is_short === 0 && (goal.state === 'running' || goal.pause_reason === 'limit')
+        ? work.wait_until
+        : null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
     leftBehind: work?.left_behind ?? [],

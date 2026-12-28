@@ -2,6 +2,7 @@ import type { GoalFile, GoalView, GoalWork } from '@score/contract'
 import { useId, useState } from 'react'
 import { useGoal } from './goal-queries.ts'
 import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
+import { GoalClean } from './GoalClean.tsx'
 import { GoalHome } from './GoalHome.tsx'
 import { GoalLines } from './GoalLines.tsx'
 import { GoalUse } from './GoalUse.tsx'
@@ -148,6 +149,7 @@ export function GoalEnded({
       <LeftBehind names={behind} />
       <GoalUse use={use} over />
       {copy && count > 0 && <GoalHome goalId={goal.id} copy={copy} />}
+      <GoalClean goalId={goal.id} copy={copy} />
     </section>
   )
 }

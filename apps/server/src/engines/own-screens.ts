@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { ScreenPort } from '../desks/screen-port.ts'
 import { SHARED_DESK, type DeskWhy } from '../desks/types.ts'
 import { getScoreAgent } from '../domain/score-agents/store.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { hasBrowser } from '../runtimes/coding/store.ts'
 import { isCodingRuntime } from './engine-of.ts'
 import type { HermesPort } from '../hermes/index.ts'
 
@@ -27,7 +27,7 @@ export function whyNoScreen(
   engine: Engine | null,
 ): { reason: string; why?: DeskWhy } | null {
   // Beside the table of the engines, for only its own switch gives it one.
-  if (isCodingRuntime(engine) && getCodingAgent(sqlite, agentId)?.browser) return null
+  if (isCodingRuntime(engine) && hasBrowser(sqlite, agentId)) return null
   if (engine === null || !ENGINE_CAPABILITIES[engine].screen)
     return { reason: 'This agent has no desktop to show.' }
   return engine !== 'score' || getScoreAgent(sqlite, agentId)?.screen

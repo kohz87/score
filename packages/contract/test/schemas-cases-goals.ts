@@ -17,6 +17,7 @@ const goal = {
   ...{ parts: [part], startedAt: '2026-12-28T08:00:00.000Z', paused: null, ended: null },
   offers: {
     ...{ agents: [{ agentId: 'atlas', name: 'Atlas', label: 'Codex' }], commands: ['make test'] },
+    commandsIn: '/srv/list',
     ...{ screens: { atlas: ['browser'] }, limit: false, draft: false, noStart: null },
   },
 }
@@ -30,6 +31,8 @@ const work = {
   chat: { roomId: 'r', jobId: 'j' },
 }
 const place = { notes: ['2 files aren’t saved in Git.'], leftOut: ['data.csv'], leftOutMore: false }
+const use = { tokens: 1200, price: { usd: 0.4, atMost: true }, spentUsd: null, limits: [] }
+const seen = { into: 'main', head: 'a'.repeat(40), tip: 'b'.repeat(40) }
 
 const started = {
   ...{ id: 'g', roomId: 'r', jobId: 'j', agentId: 'atlas', name: 'Atlas', text: 'Tidy the list' },
@@ -41,6 +44,8 @@ export const goalCases = [
   ['GoalRoundSchema', round, { ...round, round: 0 }],
   ['GoalWorkSchema', work, { ...work, now: { kind: 'agent' } }],
   ['GoalWorkResponseSchema', { asOfSeq: 1, work }, { asOfSeq: 1, work: null }],
+  ['GoalUseSchema', use, { ...use, tokens: -1 }],
+  ['GoalMergeSeenSchema', seen, { ...seen, force: true }],
   ['GoalPlaceResponseSchema', place, { ...place, leftOutMore: 'yes' }],
   ['GoalScreenSchema', 'desktop', 'phone'],
   ['GoalEndSchema', { kind: 'me' }, { kind: 'rounds', rounds: 0 }],

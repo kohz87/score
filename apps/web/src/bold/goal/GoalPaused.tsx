@@ -1,6 +1,7 @@
 import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { GoalClean } from './GoalClean.tsx'
 import { actOnGoal } from './goal-queries.ts'
 import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
@@ -22,7 +23,8 @@ export function GoalPaused({
   const [error, setError] = useState<string | null>(null)
   const { reason, note } = goal.paused!
   const [opened] = useState(() => Date.now())
-  const resets = useGoalWork(reason === 'limit' ? goal.id : null)?.waitsUntil
+  const work = useGoalWork(reason === 'limit' || reason === 'asks' ? goal.id : null)
+  const resets = reason === 'limit' ? work?.waitsUntil : null
   const act = (what: 'go-on' | 'end') => {
     setBusy(true)
     setError(null)
@@ -72,6 +74,7 @@ export function GoalPaused({
           End the goal
         </button>
       </div>
+      <GoalClean goalId={goal.id} copy={work?.copy ?? null} paused />
       {error && (
         <p className="goal-error" role="alert">
           {error}

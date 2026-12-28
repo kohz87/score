@@ -32,6 +32,7 @@ const RowSchema = z.object({
   may_schedule: z.union([z.literal(0), z.literal(1)]),
   long_work: z.union([z.literal(0), z.literal(1)]),
   browser: z.union([z.literal(0), z.literal(1)]),
+  long_background: z.union([z.literal(0), z.literal(1)]),
   created_at: z.iso.datetime(),
   removed_at: z.string().nullable(),
 })
@@ -53,10 +54,12 @@ export interface StoredCodingAgent {
   quotaFloorPercent: number
   /** "May work on schedules" (RT.CC-1); means something only for a personal program. */
   maySchedule: boolean
-  /** Long work (LW-2): no end by the clock, messages while it works, commands in the background. Internal: nothing sets it yet. */
+  /** Long work (LW-2): no end by the clock, messages while it works, commands in the background. Written only by `turnLongWork`. */
   longWork: boolean
   /** A browser of its own in long work, for the app it works on (decision 248). */
   browser: boolean
+  /** In long work, whether commands may run beside it. */
+  longBackground: boolean
   createdAt: string
   removedAt: string | null
 }
@@ -79,6 +82,7 @@ const toAgent = (value: unknown): StoredCodingAgent => {
     maySchedule: row.may_schedule === 1,
     longWork: row.long_work === 1,
     browser: row.browser === 1,
+    longBackground: row.long_background === 1,
     createdAt: row.created_at,
     removedAt: row.removed_at,
   }
@@ -110,6 +114,9 @@ export function isCodingAgent(sqlite: DatabaseSync, id: string): boolean {
       undefined && !hasLeftCoding(sqlite, id)
   )
 }
+/** Whether a person turned its "Browser" on. */
+export const hasBrowser = (sqlite: DatabaseSync, id: string): boolean =>
+  getCodingAgent(sqlite, id)?.browser === true
 export function insertCodingAgent(
   sqlite: DatabaseSync,
   agent: Omit<
@@ -118,6 +125,7 @@ export function insertCodingAgent(
     | 'maySchedule'
     | 'longWork'
     | 'browser'
+    | 'longBackground'
     | 'quotaFloorPercent'
     | 'instructions'
     | 'effort'

@@ -5,7 +5,7 @@ import { expect, test, vi } from 'vitest'
 import { createGoalHome } from '../../../src/code/copies/bring-home.ts'
 import { createCopyGit } from '../../../src/code/copies/copy-git.ts'
 import { createGoalPlace } from '../../../src/code/copies/goal-place.ts'
-import type { MadePlace } from '../../../src/domain/goals/work/place.ts'
+import { HoldsBrought, type MadePlace } from '../../../src/domain/goals/work/place.ts'
 import { makeCheckSpawner } from '../../../src/runtimes/check/spawn-check.ts'
 import { NO_ROWS, refusal } from '../git/helpers.ts'
 import { serve } from '../remote/helpers.ts'
@@ -27,7 +27,13 @@ function placed() {
     ...{ db: at.at.db, folders: at.at.folders, git, remote: serve(at).remote },
     ...{ author: () => null, clock: () => at.clock.now() },
   })
-  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy), home })
+  const place = createGoalPlace({
+    copies: all.copies,
+    store: all.store,
+    git,
+    spawn: makeCheckSpawner(policy),
+    home,
+  })
   const begin = async (ignore: string): Promise<MadePlace & { root: string; branch: string }> => {
     // What the project of these tests ignores anyway, then the odd ones.
     at.commit('.gitignore', `*.env\nuploads/\n*.sqlite\n${ignore}`)
@@ -127,7 +133,7 @@ test('whatever the ignore files say and the agent does: no commit of Score has i
         () => home.merge(made, seen),
         () => home.push(made, null),
       ])
-        expect(await refusal(way())).toMatch(/only brought along for this goal/)
+        expect(await refusal(way())).toMatch(/only brought along for a goal/)
     }),
     { numRuns: 30 },
   )
@@ -143,6 +149,71 @@ test('once it is out of every commit, all goes on', async () => {
   fs.writeFileSync(path.join(made.root, 'work.txt'), 'x')
   expect(await place.save(CHAT, made, 'Round 1')).toMatchObject({ isGrave: false, trouble: null })
   expect((await home.look(made)).into).toBe('main')
+})
+
+test('what another goal of the project brought goes nowhere either: unticked, in a new copy, with the goals and copies gone', async () => {
+  const { place, home, begin, at, copies: all } = placed()
+  const one = await begin('# x\n')
+  commit(one.root)
+  expect((await place.save(CHAT, one, 'Round 1')).isGrave).toBe(true)
+  const before = [{ root: one.root, brought: one.brought! }]
+  const stops = async (made: MadePlace) => {
+    inCopy(made.root!, 'merge', '-q', '--no-ff', '--no-edit', 'theirs')
+    const saved = await place.save(CHAT, made, 'Round 1')
+    expect(saved).toMatchObject({ isGrave: true })
+    expect(saved.trouble).toContain(NAME)
+    const work = { ...made, root: made.root!, branch: made.branch! }
+    const seen = { into: 'main', head: made.base!, tip: inCopy(work.root, 'rev-parse', 'HEAD').trim() } // prettier-ignore
+    for (const way of [
+      () => home.look(work),
+      () => home.merge(work, seen),
+      () => home.push(work, null),
+    ])
+      // prettier-ignore
+      await expect(way()).rejects.toBeInstanceOf(HoldsBrought)
+  }
+  // The next goal of the chat doesn't have it, and its agent takes the branch of the first one in.
+  inCopy(one.root, 'branch', 'theirs', one.branch)
+  const two = await place.make(CHAT, [], { before })
+  expect([two.root, two.brought]).toEqual([one.root, []])
+  await stops(two)
+
+  // In a new copy the branch isn't there. It can still be fetched, and nothing in Score names the first goal any more.
+  await all.setAside(one.root)
+  const three = await place.make(CHAT, [], {})
+  expect(three.root).not.toBe(one.root)
+  expect(inCopy(three.root!, 'branch', '--list', 'theirs')).toBe('')
+  inCopy(three.root!, 'fetch', '-q', one.root, 'theirs:theirs')
+  for (const copy of await all.list())
+    if (copy.root === one.root) await all.remove(copy.id, { evenWork: true })
+  await stops(three)
+  expect(at.run('log', '-p', '--all')).not.toContain('PEAR')
+})
+
+test('a file that couldn’t be written all the way counts as well', async () => {
+  const { place, at, copies: all, store } = placed()
+  at.commit('.gitignore', '*.env\nuploads/\n*.sqlite\n')
+  at.put(NAME, TEXT)
+  const { source } = await all.look(CHAT)
+  const seen: string[][] = []
+  const watched = createGoalPlace({
+    ...{ copies: all, git: {} as never, spawn: () => Promise.reject(new Error()) },
+    store: {
+      ...store,
+      remember: (...of) => {
+        store.remember(...of)
+        const [copy] = store.all()
+        seen.push(store.neverIn(source).names)
+        expect(fs.existsSync(path.join(copy!.root, NAME))).toBe(false)
+        throw new Error('Score is stopped here.')
+      },
+    },
+  })
+  expect((await watched.make(CHAT, [], { withKeys: [NAME] })).brought).toEqual([])
+  expect(seen).toEqual([[NAME]])
+  expect((await place.make(CHAT, [], {})).brought).toEqual([])
+  expect(store.neverIn(source).names).toEqual([NAME])
+  expect(store.neverIn('/another/project')).toEqual({ names: [], ids: [] })
 })
 
 test('a text that the project has itself is no secret', async () => {

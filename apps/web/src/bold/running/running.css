@@ -1,0 +1,309 @@
+/* What runs beside the work of a chat's agents (decision 246): the card in Results, the list over the chat, the window. */
+[data-ui='bold'] .run-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .run-card {
+  padding-bottom: var(--s3);
+}
+
+[data-ui='bold'] .bold-panel-card.run-card h3 {
+  margin-bottom: var(--s1);
+}
+
+[data-ui='bold'] .run-row {
+  padding: 10px 0 6px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+[data-ui='bold'] .run-row:first-child {
+  border-top: 0;
+}
+
+[data-ui='bold'] .run-card .run-row:first-child {
+  padding-top: var(--s1);
+}
+
+[data-ui='bold'] .run-what {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-height: 22px;
+}
+
+[data-ui='bold'] .run-mark {
+  flex: none;
+  width: 14px;
+  color: var(--muted);
+  font-weight: 600;
+  text-align: center;
+}
+
+[data-ui='bold'] .run-mark.is-done {
+  color: var(--ok);
+}
+
+[data-ui='bold'] :is(.run-mark.is-failed, .run-kind.is-bad, .run-problem) {
+  color: var(--bad);
+}
+
+[data-ui='bold'] .run-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .run-name.is-command {
+  font-family: var(--font-m);
+  font-size: 13px;
+}
+
+[data-ui='bold'] :is(.run-time, .run-kind) {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+[data-ui='bold'] .run-time {
+  flex: none;
+}
+
+[data-ui='bold'] .run-more {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  min-height: 30px;
+  padding-left: 26px;
+}
+
+[data-ui='bold'] .run-kind {
+  flex: 1;
+  min-width: 0;
+}
+
+[data-ui='bold'] .run-list .link {
+  flex: none;
+  min-height: 28px;
+  font-size: 13px;
+}
+
+[data-ui='bold'] .run-rest {
+  min-height: 32px;
+  font-size: 13px;
+}
+
+/* The strip keeps one size, whatever runs. */
+[data-ui='bold'] .goal-strip .goal-strip-foot {
+  flex-wrap: nowrap;
+  min-height: 32px;
+}
+
+[data-ui='bold'] .goal-strip .goal-strip-line {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+[data-ui='bold'] .run-sum {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s3);
+  white-space: nowrap;
+}
+
+[data-ui='bold'] [aria-expanded='true'] .run-sum > .goal-chevron {
+  transform: rotate(90deg);
+}
+
+[data-ui='bold'] .run-toggles {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+}
+
+[data-ui='bold'] .run-count {
+  white-space: nowrap;
+}
+
+[data-ui='bold'] .run-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+[data-ui='bold'] .run-steps li {
+  display: flex;
+  gap: var(--s3);
+  padding: 6px 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .run-steps li > span {
+  flex: none;
+  width: 14px;
+  text-align: center;
+}
+
+[data-ui='bold'] .run-steps li.is-doing {
+  color: var(--ink);
+}
+
+[data-ui='bold'] .run-steps li.is-done > span {
+  color: var(--ok);
+}
+
+/* The window with the output. */
+[data-ui='bold'] .run-dialog {
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--s6);
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-card);
+  background: var(--panel);
+  color: var(--ink);
+}
+
+[data-ui='bold'] .run-dialog::backdrop {
+  background: rgb(0 0 0 / 55%);
+}
+
+[data-ui='bold'] .run-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s4);
+}
+
+[data-ui='bold'] .run-dialog-head h2 {
+  display: -webkit-box;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+[data-ui='bold'] .run-dialog-head h2.is-command {
+  font-family: var(--font-m);
+}
+
+[data-ui='bold'] .run-dialog-head .btn {
+  flex: none;
+}
+
+[data-ui='bold'] .run-dialog .goal-quiet {
+  margin: var(--s3) 0 var(--s4);
+}
+
+[data-ui='bold'] .run-lines {
+  height: 320px;
+  max-height: calc(100dvh - 280px);
+  margin: 0;
+  padding: var(--s3) 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 8px;
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: var(--font-m);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+[data-ui='bold'] .run-dialog-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  margin-top: var(--s5);
+}
+
+[data-ui='bold'] .run-problem {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 13px;
+}
+
+/* Over the chat there is room for one line each. */
+@media (min-width: 601px) {
+  [data-ui='bold'] .goal-over .run-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s4);
+    min-height: 44px;
+    padding: 0;
+  }
+
+  [data-ui='bold'] .goal-over .run-what {
+    flex: 1;
+    min-width: 0;
+  }
+
+  [data-ui='bold'] .goal-over .run-more {
+    flex: none;
+    max-width: 60%;
+    padding: 0;
+  }
+
+  [data-ui='bold'] .goal-over .run-kind {
+    min-width: 76px;
+  }
+
+  /* "Open" is as wide as "Output", so the times stand under each other. */
+  [data-ui='bold'] .goal-over .run-kind + .link {
+    justify-content: flex-end;
+    min-width: 46px;
+  }
+}
+
+@media (max-width: 600px) {
+  [data-ui='bold'] .run-wide {
+    display: none;
+  }
+
+  [data-ui='bold'] .goal-strip .goal-strip-foot {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+  }
+
+  [data-ui='bold'] .goal-strip .goal-strip-line {
+    flex: none;
+    height: 22px;
+  }
+
+  [data-ui='bold'] .run-toggles {
+    height: 44px;
+    gap: 0 20px;
+  }
+
+  [data-ui='bold'] .run-dialog {
+    padding: 20px;
+  }
+
+  [data-ui='bold'] .run-lines {
+    height: 42dvh;
+    font-size: 12px;
+  }
+}
+
+@media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] :is(.run-list .link, .run-rest, .run-dialog .btn) {
+    min-height: 44px;
+  }
+}

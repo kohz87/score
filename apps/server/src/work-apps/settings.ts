@@ -2,9 +2,10 @@ import type { WorkAppPut, WorkApps } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { variableProblem } from '../connector-programs/code-words.ts'
 import { splitCommand } from '../domain/orchestration/check-command.ts'
+import { codingFolderOf, isCodingId, ownAgentIds } from '../engines/engine-of.ts'
 import { HttpError } from '../errors.ts'
 import { realOf } from '../runtimes/coding/asks/files.ts'
-import { getCodingAgent } from '../runtimes/coding/store.ts'
+import { listRefusal } from '../runtimes/coding/long-work/list-rule.ts'
 import { siteOfApp } from './address.ts'
 import { appOfFolder, dropApp, putApp, type AppSeals } from './store.ts'
 
@@ -12,29 +13,21 @@ import { appOfFolder, dropApp, putApp, type AppSeals } from './store.ts'
 
 const no = (message: string) => new HttpError(422, 'unsupported', message)
 
-/** One plain command, as on the lists of commands that run with nobody looking. */
-const PLAIN = /^[A-Za-z0-9_@+:,./=-]+(?: [A-Za-z0-9_@+:,./=-]+)*$/
-/** They hide what they start, or want rights. */
-const STARTS_OTHERS =
-  /^(?:(?:ba|z|k|c|tc|da|fi|a)?sh|env|sudo|doas|su|pkexec|busybox|nohup|setsid|timeout|time|nice|xargs|exec|eval|command|docker|podman|systemctl|systemd-run|bwrap|ssh)$/
+const NOT_A_START =
+  'Only a plain command can start the app: nothing that starts another command, has a secret in it, publishes or deletes. Put anything longer in a script of the project, such as “npm run dev”.'
 
-/** Why this can't start an app, in a sentence; null: it can. */
+/** Why this can't start an app, in a sentence; null: it can. The rule of the other commands that run with nobody looking. */
 export function appCommandProblem(command: string): string | null {
-  if (!PLAIN.test(command))
-    return 'Only a plain command can start the app: letters, digits and simple signs, with one space between words. Put anything longer in a script of the project, such as “npm run dev”.'
+  if (listRefusal(command) !== null) return NOT_A_START
   const split = splitCommand(command)
-  if (!split.ok) return split.reason
-  const program = split.argv[0]!
-  if (/^[-=]/.test(program) || program.includes('=')) return 'Begin with the program’s name.'
-  return STARTS_OTHERS.test(program.slice(program.lastIndexOf('/') + 1))
-    ? 'This starts another command, which could hide what it does. Write that command itself.'
-    : null
+  return split.ok ? null : split.reason
 }
 
 /** The real folders this agent works in: its own and those of its projects. */
 export function appFolders(sqlite: DatabaseSync, agentId: string): string[] {
-  const agent = getCodingAgent(sqlite, agentId)
-  if (!agent) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
+  const there = ownAgentIds(sqlite).includes(agentId) && isCodingId(sqlite, agentId)
+  const own = there ? codingFolderOf(sqlite, agentId) : null
+  if (own === null) throw new HttpError(404, 'not_found', 'Couldn’t find that coding agent.')
   const projects = sqlite
     .prepare(
       `SELECT w.path FROM workspaces w JOIN workspace_agents a ON a.workspace_id = w.id
@@ -42,7 +35,7 @@ export function appFolders(sqlite: DatabaseSync, agentId: string): string[] {
     )
     .all(agentId)
     .map(({ path }) => String(path))
-  return [...new Set([agent.workspace, ...projects].map(realOf))]
+  return [...new Set([own, ...projects].map(realOf))]
 }
 
 export function appsOf(sqlite: DatabaseSync, agentId: string): WorkApps['folders'] {

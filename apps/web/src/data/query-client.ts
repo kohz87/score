@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query'
-import { createContext, useContext, useSyncExternalStore } from 'react'
+import { createContext, useContext, useEffect, useSyncExternalStore } from 'react'
 import type { StreamClient } from './stream.ts'
 import { type StreamQueryDefinition, type StreamQueryRegistry } from './resync.ts'
 
@@ -23,6 +23,18 @@ export function useStream() {
 /** The stream when one is provided (the look runtime also works in tests without it). */
 export function useOptionalStream() {
   return useContext(StreamContext)?.client ?? null
+}
+
+/** After the connection was lost and is back: what was told meanwhile may never come, as when Score was killed. */
+export function useOnReconnect(look: () => void) {
+  const stream = useStream()
+  useEffect(
+    () =>
+      stream.onControl(({ frame, first }) => {
+        if (frame.type === 'stream.hello' && !first) look()
+      }),
+    [look, stream],
+  )
 }
 
 export function useStreamQuery<T>(definition: StreamQueryDefinition<T>) {

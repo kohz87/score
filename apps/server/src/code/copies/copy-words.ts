@@ -2,6 +2,13 @@ import type { About, WorkLeft } from './copy-git.ts'
 
 // What the person is told of a copy (decision 239).
 
+export const MOVED =
+  'This copy was made from another folder than the one this chat works in now, so the next job wasn’t begun. Remove the copy, then start again.'
+export const NOT_THERE =
+  'The folder of this copy isn’t there any more, or it is a link now. Remove the copy from the list, then start again.'
+export const AWAY =
+  'Score’s folder for copies isn’t there right now, so nothing was done. Perhaps its disk isn’t connected.'
+
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** Null: everything in the project is committed. */
@@ -59,7 +66,7 @@ export function lostWords({ files, unmerged, worktrees }: WorkLeft): string | nu
 
 /** An agent committed what never may be. */
 export const broughtWords = (names: readonly string[]): string =>
-  `What was only brought along for this goal is in its commits: ${names.join(', ')}. It has to leave every commit since the goal’s start before the work can be merged or pushed.`
+  `What was only brought along for a goal is in this one’s commits: ${names.join(', ')}. It has to leave every commit since the goal’s start before the work can be merged or pushed.`
 
 /** Why the work of a goal can't be committed as its copy is now. */
 export function troubleWords(
@@ -71,7 +78,7 @@ export function troubleWords(
   if (kind === 'moved') return `The goal’s copy isn’t on its branch ${branch} any more.`
   if (kind === 'committed') return broughtWords(names)
   if (kind === 'copied')
-    return `${names.join(', ') || 'A file'} ${names.length > 1 ? 'have' : 'has'} the text of a file that was only brought along for this goal, so Score doesn’t commit it.`
+    return `${names.join(', ') || 'A file'} ${names.length > 1 ? 'have' : 'has'} the text of a file that was only brought along for a goal, so Score doesn’t commit it.`
   const one = names.length === 1
   return `${names.join(', ') || 'A folder'} ${one || names.length === 0 ? 'is a repository of its own' : 'are repositories of their own'} inside the goal’s copy, so ${one || names.length === 0 ? 'its files' : 'their files'} can’t be committed.`
 }

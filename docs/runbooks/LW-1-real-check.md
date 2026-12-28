@@ -89,7 +89,7 @@ built from these recordings. `coding-long-work-recordings.test.ts` and `coding-l
 
 ## Real check before switching on
 
-Long work (LW-2) is off for every agent. It was built on the recordings and a made-up program; nothing of it has run with the real one yet.
+Long work (LW-2) is off for every agent until a person switches it on (decision 245), which the page allows only with a version whose check by the script has passed (see "Runs of the script").
 First the script, for every new version of Claude Code (some minutes, on your plan, small model):
 
 ```
@@ -100,7 +100,7 @@ It makes `~/score-long-work-check` with a Git project, plays the points of `scri
 the folder away again, with the programs it started and Claude Code's own chats of that folder (by their exact names below `projects`), also after
 Ctrl+C. The model is asked 60 times at most by all points together; then it stops and says so. It says yes only to the commands a point names.
 A line about the folder may stay in Claude Code's own `.claude.json`. `--only answer,stop` plays some of them. When all passed, add the version in
-`apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
+`apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it: with that version an agent's page can switch long work on. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
 Score's cards, database and units. By hand, once before switching on: the rest, and all of **Long**.
 
 Do this on a test copy of Score with its own data and ports, a made-up Git project, a small model, never Full access. Write the result beside each step.
@@ -112,6 +112,7 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 2. Make a Claude Code agent with "workspace write" in the project. Commit once, make a job branch, commit once more.
 3. Stop the test copy. In its database: `UPDATE coding_agents SET long_work = 1 WHERE id = '<agent>';`. Start it.
    To switch off: the same with `0`. Turns at work go on as they began.
+   On the agent's page, Folder rules › Try them: the made-up project's own checks have to pass, or there are none.
 
 **One turn**
 
@@ -140,6 +141,11 @@ Do this on a test copy of Score with its own data and ports, a made-up Git proje
 16. Stop during a command in front and one in the background. Both end at once, the turn says stopped, `ps` shows nothing of it.
 17. Kill the program (SIGKILL) with a command in the background: nothing of it is left, and the turn says that it ended without an answer.
 18. Kill Score itself and start it again: nothing is left, the turn says interrupted. Write again: the same session, and the answer isn't empty.
+
+**One alone** (decision 246; `pnpm long-work-check` plays both: `stop-one`, `stop-own-agent`)
+
+- Start two commands in the background and press Stop beside one in “Running now”: it ends, the other goes on, and so does the turn.
+- Start an own agent in the background and press Stop beside it. This was never recorded with the real program. An own agent in front has no Stop: the program doesn't list it.
 
 **Long**
 

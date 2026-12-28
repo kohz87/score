@@ -3,6 +3,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import { z } from 'zod'
 import { isCodingId } from '../../../engines/engine-of.ts'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
+import { TOO_FAST } from '../../../runtimes/coding/launch-pace.ts'
 import { endPart, givePart, pauseGoal, pauseInCircle, setPart, tickLine } from '../door.ts'
 import { lineViews } from '../lines.ts'
 import { goalAgents, type KnownAgents } from '../orders.ts'
@@ -79,6 +80,7 @@ export function readStep(
     // Score itself was being stopped.
     if (step.status === 'interrupted') pause('restart', null)
     else if (step.status === 'cancelled') pause('asks', `You stopped ${name}.`)
+    else if (why?.startsWith(TOO_FAST)) noteLimit(sqlite, goalId, now, true)
     else if (used) {
       const far = used.until !== null && isFar(used.until, now)
       noteLimit(sqlite, goalId, far ? null : used.until)
@@ -101,7 +103,7 @@ export function readStep(
     const told = workOfGoal(sqlite, goalId)?.trouble_told === 1
     noteTrouble(sqlite, goalId, true)
     again(troubleInput(takeWords(sqlite, goalId, now), trouble))
-    if (isGrave) pause('asks', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal.`) // prettier-ignore
+    if (isGrave) pause('asks', `${trouble} When you go on, ${name} is told to put that right. You can also end the goal or start clean.`) // prettier-ignore
     else if (told)
       pause('asks', `${trouble} ${name} didn’t put it right. Put it right yourself or write below what to do, then go on. You can also end the goal: a new one begins in a clean copy, and what is here stays on a branch of its own.`) // prettier-ignore
   } else {

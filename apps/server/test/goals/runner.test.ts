@@ -56,6 +56,24 @@ test('three rounds with two agents, one after the other, end when all lines are 
   expect([...new Set(w.begun.map(({ agent }) => agent))]).toEqual(['atlas', 'birch'])
 })
 
+test('a command that the person took off the list is not run any more, also in the middle of a round', async () => {
+  w = await world({ end: rounds(5), doneWhen: [{ id: 'c', kind: 'command', words: 'make test' }] })
+  w.listed.delete('make test')
+  await w.end({ changes: true })
+  expect(w.commands).toEqual([])
+  const { view } = seen(w)
+  expect(view.lines).toMatchObject([
+    { state: 'not_met', note: 'It isn’t on the list of this project any more.' },
+  ])
+  // The next round isn't begun: the person is asked.
+  expect(view).toMatchObject({ state: 'paused', paused: { reason: 'asks' } })
+  w.listed.add('make test')
+  await w.goOn()
+  await w.end({ changes: true })
+  expect(w.commands).toHaveLength(1)
+  expect(state()).toBe('ended')
+})
+
 test('without lines it ends when the agent who starts says that nothing is left, and not before', async () => {
   w = await world({ end: rounds(9) })
   await w.end({ changes: true })
