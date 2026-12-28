@@ -1,7 +1,9 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { LongWork } from '@score/contract'
 import { takeBack } from '../../src/domain/turn-messages.ts'
+import { FORGOTTEN_MS, Forgotten } from '../../src/runtimes/coding/long-work/forgotten.ts'
 import { NEEDS_UNIT } from '../../src/runtimes/coding/service-long.ts'
 import {
   beforeEachHarness,
@@ -31,6 +33,7 @@ import {
   notes,
   press,
   questions,
+  reboot,
   running,
   stop,
   text,
@@ -206,6 +209,33 @@ test('or the person takes an ordinary turn', async () => {
   expect(calls()[0]!.args).not.toContain('--input-format')
 })
 
+test('Score restarts during that wait: the message isn’t lost, and it asks again', async () => {
+  await begin({ version: '2.1.355' })
+  await say('@coder [long:background] KIWI')
+  await until(() => expect(questions()).toHaveLength(1))
+  const again = async (version: string) => {
+    await reboot({ version })
+    await coding.recover()
+    expect(runs()).toMatchObject([{ status: 'queued', error: null }])
+    expect(launches()).toEqual([])
+    await coding.goOn()
+  }
+  await again('2.1.355')
+  await until(() => expect(questions().map((one) => one.status)).toEqual(['withdrawn', 'pending']))
+  // The next Score knows the version: no card is needed any more.
+  await again(TRIED)
+  await allEnded()
+  expect(runs()).toMatchObject([{ status: 'completed', error: null }])
+  expect(calls()).toHaveLength(1)
+  expect(calls()[0]!.prompt).toContain('KIWI')
+  await until(() => expect(questions().map((one) => one.status)).not.toContain('pending'))
+  // A turn that ran is not done twice.
+  await reboot()
+  await coding.recover()
+  await coding.goOn()
+  expect(calls()).toHaveLength(1)
+})
+
 test('Stop ends that wait, and its card', async () => {
   await begin({ version: '2.1.355' })
   await say('@coder [long:background]')
@@ -242,6 +272,43 @@ test('"let it run" is asked once, and what ends by itself takes its card along',
   await until(() => expect(questions()).toHaveLength(2))
   await allEnded(2)
   await until(() => expect(questions()[1]!.status).toBe('withdrawn'))
+})
+
+test('a card about what was left running that was taken back comes again while the same still runs', async () => {
+  vi.useFakeTimers()
+  const server = { id: 'bg1', text: 'pnpm dev', state: 'running' }
+  let state = 'waiting'
+  const asked: ((answer: string | null) => void)[] = []
+  const forgotten = new Forgotten({
+    work: () => ({ state, commands: [server], agents: [] }) as unknown as LongWork,
+    ask: () => {
+      let end: (answer: string | null) => void = () => undefined
+      const said = new Promise<string | null>((resolve) => (end = resolve))
+      asked.push(end)
+      return { answer: said, withdraw: () => end(null) }
+    },
+    stop: () => undefined,
+  })
+  const hour = async () => {
+    forgotten.look()
+    await vi.advanceTimersByTimeAsync(FORGOTTEN_MS)
+  }
+  await hour()
+  expect(asked).toHaveLength(1)
+  // It works for a moment, so the card goes; then it rests beside the same server.
+  state = 'working'
+  await hour()
+  state = 'waiting'
+  await hour()
+  expect(asked).toHaveLength(2)
+  asked[1]!('Let it run')
+  state = 'working'
+  await hour()
+  state = 'waiting'
+  await hour()
+  expect(asked).toHaveLength(2)
+  forgotten.end()
+  vi.useRealTimers()
 })
 
 test('an answer for a question that isn’t open changes nothing', async () => {

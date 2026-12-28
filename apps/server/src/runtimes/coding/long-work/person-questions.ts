@@ -84,8 +84,12 @@ export class PersonQuestions {
     return 'applied'
   }
 
-  /** The turn is over, or is being stopped. */
-  stop(runId: string): void {
-    for (const one of [...this.open.values()]) if (one.runId === runId) one.close()
+  /** The turn is over, or is being stopped. `later`: Score ends, and asks again when it is back, so the card stays. */
+  stop(runId: string, later = false): void {
+    for (const one of [...this.open.values()])
+      if (one.runId === runId) {
+        if (later) one.end(null)
+        else one.close()
+      }
   }
 }

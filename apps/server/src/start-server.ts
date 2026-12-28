@@ -397,7 +397,7 @@ export async function startServer(
     }
     await port.start(ingest)
     // Only now can runs be started or stopped: recover unfinished attempts, then work event-driven.
-    await executor.start()
+    await executor.start().then(() => coding.goOn())
     startHoldRecovery(app, lifecycle)
     const { hermes } = port.status()
     const warmTeam = startTeam({

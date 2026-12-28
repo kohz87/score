@@ -134,6 +134,8 @@ export class CodingRuntimeExecution extends CodingRuntimeLong {
       }))
     // With the version that was just read. It may wait for the person, so everything below is looked at after it.
     const way = await this.wayOf(entry, agent, driver)
+    // Nothing ran, so the message isn't lost: `recover()` takes the turn up again.
+    if (way === 'later') return
     if (typeof way === 'object')
       return void (await endUnlaunched('needs_units', {
         ...{ status: 'failed', error: way.refused, costKind },

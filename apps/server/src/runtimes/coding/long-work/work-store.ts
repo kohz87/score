@@ -168,6 +168,8 @@ export class WorkKeeper {
   }
 
   private put(apply: Parameters<WorkSink['submit']>[0]): void {
-    this.sink.submit(apply).catch((error: unknown) => this.sink.onError?.(error))
+    void (async () => this.sink.submit(apply))().catch((error: unknown) =>
+      this.sink.onError?.(error),
+    )
   }
 }

@@ -78,7 +78,12 @@ test('how a long turn is started', async () => {
     pluginConfigs: {
       'cc-plugin-agents-md@builtin': { options: { instructionFiles: 'claude-md-and-agents-md' } },
     },
-    hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ onFailure: 'block' }] }] },
+    hooks: {
+      PreToolUse: ['Bash', 'Bash|Edit|MultiEdit|Write|NotebookEdit'].map((matcher) => ({
+        matcher,
+        hooks: [{ onFailure: 'block' }],
+      })),
+    },
   })
   expect(settings.permissions.deny.length).toBeGreaterThan(0)
   expect(JSON.parse((replies()[0]!.parts[0] as { text: string }).text)).toEqual({

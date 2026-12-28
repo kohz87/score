@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, join, sep } from 'node:path'
+import { existsSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 // The made-up Git project that the real program works in (long-work-check.ts).
 
@@ -22,9 +22,10 @@ const put = (path: string, text: string) => {
   writeFileSync(path, text)
 }
 
-/** `root` must not be there yet. */
-export function makeProject(root: string): Project {
-  mkdirSync(root)
+/** `path` must not be there yet. */
+export function makeProject(path: string): Project {
+  mkdirSync(path)
+  const root = realpathSync(path)
   const folder = join(root, 'project')
   mkdirSync(folder)
   const git = (...args: string[]) =>
@@ -74,26 +75,33 @@ process.stdin.on('data', (piece) => (text += piece)).on('end', () => {
 
 export const removeProject = ({ root }: Project) => rmSync(root, { recursive: true, force: true })
 
-/** The programs that work in this folder or below. Nobody else's: the check made the folder itself. */
-export function programsIn(folder: string): number[] {
-  return readdirSync('/proc')
-    .filter((name) => /^\d+$/.test(name))
-    .map(Number)
-    .filter((pid) => {
-      try {
-        const cwd = readlinkSync(`/proc/${pid}/cwd`)
-        return pid !== process.pid && (cwd === folder || cwd.startsWith(folder + sep))
-      } catch {
-        // Gone, or somebody else's.
-        return false
-      }
-    })
-}
-export function endPrograms(folder: string): void {
-  for (const pid of programsIn(folder))
-    try {
-      process.kill(pid, 'SIGKILL')
-    } catch {
-      // Gone meanwhile.
-    }
+/** Claude Code keeps the chats of a folder under this name. */
+const recordName = (folder: string) => folder.replace(/[^A-Za-z0-9]/g, '-')
+
+/** What Claude Code itself keeps of the chats in the made-up project. Taken away by its exact names and no other. */
+export class SessionRecords {
+  private readonly names = new Set<string>()
+  /** It was there before, so it may be the person's. */
+  readonly foreign: boolean
+
+  constructor(
+    /** `projects` in the folder of Claude Code. */
+    private readonly projects: string,
+    private readonly folder: string,
+  ) {
+    const name = recordName(folder)
+    this.foreign = existsSync(join(projects, name))
+    if (!this.foreign) this.names.add(name)
+  }
+
+  /** An agent of its own had a copy of the project. */
+  copy(id: string): void {
+    if (/^[\w-]+$/.test(id))
+      this.names.add(recordName(join(this.folder, '.claude', 'worktrees', `agent-${id}`)))
+  }
+
+  remove(): void {
+    for (const name of this.names)
+      rmSync(join(this.projects, name), { recursive: true, force: true })
+  }
 }

@@ -194,7 +194,8 @@ export class CodingAsks {
     const never = [...readBaseline(sqlite).never, ...readOverrides(sqlite, turn.agentId).extraNever]
     const { kept, contentOf } = this.deps
     const folder = folderOf(turn, question)
-    const own = question.from?.own ? { copy: folder } : {}
+    // The turn itself merges and tidies the copies of its own agents.
+    const own = question.from?.own ? { copy: folder } : { copies: turn.long !== undefined }
     const judged = judgeQuestion(question, {
       ...{ folder, kept: { ...kept(), ...own }, never, contentOf },
     })

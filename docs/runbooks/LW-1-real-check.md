@@ -97,7 +97,9 @@ pnpm long-work-check --real
 ```
 
 It makes `~/score-long-work-check` with a Git project, plays the points of `scripts/long-work-check/points.ts`, prints which passed and takes
-the folder away again. `--only answer,stop` plays some of them. When all passed, add the version in
+the folder away again, with the programs it started and Claude Code's own chats of that folder (by their exact names below `projects`), also after
+Ctrl+C. The model is asked 60 times at most by all points together; then it stops and says so. It says yes only to the commands a point names.
+A line about the folder may stay in Claude Code's own `.claude.json`. `--only answer,stop` plays some of them. When all passed, add the version in
 `apps/server/src/runtimes/coding/long-work/versions.ts`, the only place for it. It covers 5 to 10, 13, 14 and a part of 4, 16 and 18 below, without
 Score's cards, database and units. By hand, once before switching on: the rest, and all of **Long**.
 
@@ -152,3 +154,11 @@ Keep standard input open and write one JSON line for each: `{"type":"user","mess
 `{"type":"control_request","request_id":"…","request":{"subtype":"interrupt"}}` or `{"subtype":"stop_task","task_id":"…"}`. Answer each `can_use_tool` with
 `{"type":"control_response","response":{"subtype":"success","request_id":"…","response":{"behavior":"allow","updatedInput":{…}}}}`.
 Each recording holds what the host wrote as `_sent`. Use a small model, a made-up project in an ordinary folder, never Full access.
+
+## Runs of the script
+
+| Day | Claude Code | Model | Passed | Turns of the model |
+|---|---|---|---|---|
+| 28 Dec 2026 | 2.1.358 | claude-haiku-5-5 | 13 of 13 | 56 of 60 |
+
+A first run the same day found that a vanished folder for places broke the stream; repaired before this one. Still by hand: the cards in the browser, systemd units, a turn of several hours, renewal of the sign-in.
