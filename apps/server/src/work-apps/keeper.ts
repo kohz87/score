@@ -14,11 +14,19 @@ import { siteOfApp } from './address.ts'
 import { appConfinement, DATA_BROKEN, DATABASE_ENDED, databasePort, NOT_PREPARED, planOf, PREPARE_MS, type BoxDatabase } from './box.ts' // prettier-ignore
 import { answers, listenForApp } from './lines.ts'
 import { FREE_TO_START_BYTES, TOO_FULL, watchDisk, type AppDisk } from './disk-watch.ts'
+import { shortOf, watchMemory, type AppMemory, type MemoryEnd } from './memory.ts'
 import { packageLayers } from './packages.ts'
 import { databasePlace, databasesKept, databaseUsers, forgetAppPlace, forgetAppPlaces, forgetDatabase, makeAppPlace, type AppPlace } from './place.ts' // prettier-ignore
 import { POSTGRES_INSTALL, type Postgres } from './postgres.ts'
 import type { createAppRuns } from './store.ts'
-import { AppError, AppFailed, type AppStart, type RunningApp, type WorkApps } from './types.ts'
+import {
+  AppError,
+  AppFailed,
+  AppWaits,
+  type AppStart,
+  type RunningApp,
+  type WorkApps,
+} from './types.ts'
 
 // The apps that run for agents (decision 250). Each belongs to one turn, which ends it. A started box has a row until its
 // processes are known to be gone, so that a server that starts anew ends what an earlier one left.
@@ -45,10 +53,12 @@ const OLD_BWRAP =
   'The packages of the project can’t be shown to the app: bwrap on this computer is older than 0.11.'
 const NO_MEMORY =
   'It needed more memory than an app may have on this computer, so the system ended it.'
+const NOT_ENOUGH =
+  'The apps and screens of agents needed more memory together than there is, so the system ended this one.'
 const LOUD = 'It wrote more than Score can read, so Score stopped it.'
 
 export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
-  units: Pick<DeskUnits, 'ready' | 'wrap' | 'nameOf' | 'list' | 'kill'>
+  units: Pick<DeskUnits, 'test' | 'ready' | 'wrap' | 'nameOf' | 'list' | 'kill'>
   runs: ReturnType<typeof createAppRuns>
   /** The folder of all desks. */
   desks(): string
@@ -57,8 +67,9 @@ export interface AppKeeperDeps extends Omit<BoxDeps, 'runs' | 'units'> {
   unready(): string | null
   postgres(): Postgres | null
   disk: AppDisk
-  /** How often the system has ended a program for want of memory. */
-  endedForMemory(this: void): number
+  memory: AppMemory
+  /** What one app may take, in GB. */
+  shareGb: number
   clock: Clock
   onError(this: void, error: unknown): void
 }
@@ -93,6 +104,16 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     const postgres = setting.database === null ? null : deps.postgres()
     if (setting.database !== null && postgres === null) throw new AppError(NO_POSTGRES)
     if ((await deps.disk.free(copy)) < FREE_TO_START_BYTES) throw new AppError(TOO_FULL)
+    // The limits hold now, not only when Score started; if not, `startProgram` refuses.
+    await deps.units.test()
+    // Counted with those that begin at this moment, this one too.
+    const starting = [...running].filter((one) => one instanceof Promise).length
+    const short = shortOf(deps.memory, deps.shareGb, starting)
+    if (short)
+      throw new AppWaits(
+        `This computer has ${short.freeGb} GB of free memory. The app may start when ${short.needsGb} GB are free, for other programs need some too.`,
+        `Waits for memory: ${short.freeGb} GB are free, the app needs ${short.needsGb} GB`,
+      )
     if (postgres && inUse(goalId)) throw new AppError(DATA_USED)
     let place: AppPlace
     try {
@@ -139,7 +160,8 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     let values: Record<string, string>
     /** What is taken out of its words. */
     let hidden: Record<string, string>
-    const ended = deps.endedForMemory()
+    /** Whose limit of memory ended it. */
+    const memory: { end: MemoryEnd | null } = { end: null }
     /** Where it can write on the disk. */
     const folders = [copy]
     try {
@@ -167,23 +189,29 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     hear(said, box, hidden, null, createPace(clock), () => fail(LOUD))
     let broken = false
     void box.ended.then((code) => {
-      const isShort = code !== 0 && deps.endedForMemory() > ended
-      broken = code === DATA_BROKEN && !isShort
+      broken = code === DATA_BROKEN && memory.end === null
       fail(
-        isShort
-          ? NO_MEMORY
-          : code === NOT_PREPARED
-            ? 'What runs before it didn’t work.'
-            : code === DATABASE_ENDED
-              ? 'Its database ended.'
-              : code === DATA_BROKEN
-                ? BROKEN_DATA
-                : `The app ended${code === null ? '' : ` with ${code}`}.`,
+        code === NOT_PREPARED
+          ? 'What runs before it didn’t work.'
+          : code === DATABASE_ENDED
+            ? 'Its database ended.'
+            : code === DATA_BROKEN
+              ? BROKEN_DATA
+              : `The app ended${code === null ? '' : ` with ${code}`}.`,
       )
     })
+    const pid = box.target.processes[0]!.pid
+    void watchMemory({
+      ...{ memory: deps.memory, clock, signal: over.signal, pid },
+      unit: deps.units.nameOf(box.target.id),
+      stop(end) {
+        memory.end = end
+        fail(end === 'own' ? NO_MEMORY : NOT_ENOUGH)
+      },
+    }).catch(deps.onError)
     watchDisk({
       ...{ disk: deps.disk, clock, signal: over.signal, stop: fail, onError: deps.onError },
-      ...{ folders, pid: box.target.processes[0]!.pid },
+      ...{ folders, pid },
     })
     const way = { site, connect: () => (gone === null ? lines.take() : Promise.resolve(null)) }
     const { host } = new URL(site)
@@ -207,6 +235,8 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
     await end()
     if (signal.aborted) throw new AppError(STOPPED)
     if (words.includes('Unknown option --overlay-src')) throw new AppError(OLD_BWRAP)
+    if (memory.end === 'together')
+      throw new AppWaits(NOT_ENOUGH, 'Waits a minute: the apps needed too much memory together')
     // Not the app's fault, so it doesn't count to the goal's pause. With new data it can't be this any more.
     if (broken) throw new AppError([BROKEN_DATA, words].filter(Boolean).join('\n'))
     throw new AppFailed([`The app didn’t start. ${why}`, words].filter(Boolean).join('\n'))
@@ -232,6 +262,7 @@ export function createWorkApps(deps: AppKeeperDeps): WorkApps {
         running.delete(start)
       }
     },
+    hasRoom: () => shortOf(deps.memory, deps.shareGb) === null,
     needsPostgres: () => (deps.postgres() === null ? POSTGRES_INSTALL : null),
     async tidy(keeps) {
       // Until the clean-up is done, something of an earlier server could still use one.

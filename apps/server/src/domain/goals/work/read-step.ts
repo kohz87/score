@@ -10,7 +10,7 @@ import { goalAgents, type KnownAgents } from '../orders.ts'
 import { goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, type GoalRow, type PartRow } from '../store.ts' // prettier-ignore
 import { isFar, usedUp } from './limit.ts'
 import { addStep, lastStepOf, noteChange, noteLimit, noteTrouble, stepRead, stepsOfRound, takeWords, wordsLeft, workOfGoal, type StepRow } from './store.ts' // prettier-ignore
-import { askedInput, backInput, goOnInput, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
+import { askedInput, backInput, goOnInput, LOOK_NOW, partInput, readSaid, REFUSED, refusedInput, resultOf, short, toldInput, troubleInput, type Said } from './words.ts' // prettier-ignore
 
 // What follows from a turn that has ended (decision 241), in one write: which files changed, which lines were seen, who gets the next
 // turn. Parts are worked on like a stack: the agent that gave one goes on when it has come back. No open step afterwards means
@@ -65,6 +65,12 @@ export function readStep(
   const pause = (reason: 'asks' | 'brake' | 'restart' | 'limit', note: string | null) =>
     events.push(...pauseGoal(sqlite, goalId, { reason, note }, now))
 
+  // Whatever comes next may need the app, so all of it waits.
+  const noMemory = workOfGoal(sqlite, goalId)?.wait_memory != null
+  if (noMemory) {
+    noteLimit(sqlite, goalId, now, true)
+    events.push(goalEvent(goal))
+  }
   if (step.status !== 'completed' || step.halted === 1) {
     stepRead(sqlite, step.n)
     const cut = why !== null && TIMED_OUT.test(why)
@@ -138,6 +144,8 @@ export function readStep(
     stepRead(sqlite, step.n, given)
     if (given.some(Boolean)) events.push(...next(sqlite, goal, part, known, now))
     else if (refused.length > 0) again(refusedInput(refused))
+    // Its part isn't over: it couldn't look.
+    else if (noMemory) again(goOnInput(takeWords(sqlite, goalId, now), LOOK_NOW, step.input))
     // Only the agent who starts hears the person at the end; a part that comes back has its giver.
     else if (part.parent_id === null && wordsLeft(sqlite, goalId).length > 0)
       again(toldInput(takeWords(sqlite, goalId, now)))

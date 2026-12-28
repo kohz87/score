@@ -17,7 +17,12 @@ function lend() {
         end: () => (seen.aliveAtEnd.push(spawned.some(pidAlive)), Promise.resolve()),
       }
     },
-    ...{ appRuns: () => false, unready: () => null, needsPostgres: () => null },
+    ...{
+      appRuns: () => false,
+      unready: () => null,
+      needsPostgres: () => null,
+      hasRoom: () => true,
+    },
     ...{ seals: { seal: () => '', open: () => ({}) }, stop: () => Promise.resolve() },
   }
   return seen

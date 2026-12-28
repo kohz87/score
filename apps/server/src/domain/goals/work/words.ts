@@ -248,6 +248,8 @@ export const goOnInput = (words: readonly string[], why?: string, task?: string)
     '',
     'End with the score-goal block as before.',
   ].join('\n') + (task === undefined ? '' : TASK + task.split(TASK).at(-1)!)
+export const LOOK_NOW =
+  'This computer had too little memory for the app. There is enough now. Open the app, look at what you couldn’t look at before, then go on with your part.'
 /** The copy can't be committed as it is. */
 export const troubleInput = (words: readonly string[], trouble: string): string =>
   goOnInput(

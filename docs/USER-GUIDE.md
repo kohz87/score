@@ -747,7 +747,7 @@ a closed place without a network; your own running app is never touched, and eve
 **A database beside the app**: each goal gets a new, empty one in the same closed place, deleted when the goal ends or this computer restarts. If PostgreSQL isn't on this computer, the
 window has the command to run yourself. Under **Before it starts** on the card list what has to run first, such as `npx prisma generate`, `npx prisma migrate deploy` or `npm run build`, and tick **Only with
 a new database** for what fills it. There the database is on port 5432, and the computer's Chrome, for apps that make PDFs, is `/usr/bin/google-chrome`: some apps want to be told. Nothing is downloaded: the app gets the installed packages (`node_modules`) of your folder and can't change yours. What the agent finds stands in the round and on the card at the end, with a picture before and after. It says
-**Repaired** only when an agent has looked again. You can watch on the agent's screen page and take over. If the app doesn't start twice in a row, the goal pauses and says why.
+**Repaired** only when an agent has looked again. You can watch on the agent's screen page and take over. If the app doesn't start twice in a row, the goal pauses and says why. If too little memory is free for the app, the goal waits until there is enough, and the line of the goal says how much.
 
 **Running now.** While Claude Code works long, the first card under **Results** shows the commands it left running and the agents it started itself.
 **Output** shows the last lines, **Stop** ends only that one. One that failed stays there until you opened its output; what is over is under **Activity**.

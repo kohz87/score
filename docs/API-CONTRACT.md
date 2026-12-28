@@ -4594,7 +4594,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 - `work.leftBehind`: folders of sub-agents in the copy with work that isn't on the goal's branch.
 - `work.findings`: what agents saw to be wrong in the app (decision 251), `GoalFinding` with `picture` (`/api/media/:id`), `state` (`open`; `changed`: files changed since; `fixed`: only after a second look) and `seen`, the last look after the first. `work.app`: `running`, `stopped`, or `null` when no agent of the goal has a screen.
 - `work.notSaved`, `rounds[].notSaved`: files left out of Score's commits because one of that name was brought along once; `work.held`: such files that an agent committed. `canSave`: the person may press `save-file`.
-- `work.waitsShort`: the next step waits a minute, as Score started many programs. `waitsUntil` is only for a plan's limit.
+- `work.waitsShort`: the next step waits a minute, as Score started many programs. `waitsUntil` is only for a plan's limit. `work.waitsMemory`: it waits until enough memory is free for the app, with a sentence for the person; otherwise `null` (decision 254).
 - As long as a goal of a chat is `waiting`, `running` or `paused`, every other turn of that chat ends at its start with a sentence, a retry too.
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.

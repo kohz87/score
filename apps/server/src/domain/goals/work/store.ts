@@ -28,7 +28,7 @@ const WorkSchema = z.object({
   ...{ root: z.string().nullable(), branch: z.string().nullable(), base: z.string().nullable() },
   ...{ note: z.string().nullable(), files_left: z.int(), closed: z.int(), brake_after: z.int() },
   ...{ merged_into: z.string().nullable(), wait_until: z.string().nullable() },
-  ...{ wait_is_short: z.int(), holds_brought: z.int() },
+  ...{ wait_is_short: z.int(), wait_memory: z.string().nullable(), holds_brought: z.int() },
   files: json(z.array(FileSchema)),
   ...{ packages: z.string().nullable(), prepared: z.string(), prepare_note: z.string().nullable() },
   doing: json(GoalDoingSchema).nullable(),
@@ -147,7 +147,11 @@ export const readyNotes = (work: Pick<WorkRow, 'packages' | 'prepare_note'>): st
 export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string | null): void {
   sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)
 }
-/** When the plan's limit resets that ended its last turn; null: it waits for none. `isShort`: for Score's own pace instead. */
+/** The app of this goal couldn't start for want of memory: from the end of this turn on, its next step waits. Null: it runs. */
+export function noteMemory(sqlite: DatabaseSync, goalId: string, note: string | null): void {
+  sqlite.prepare('UPDATE goal_work SET wait_memory = ? WHERE goal_id = ?').run(note, goalId)
+}
+/** When the plan's limit resets that ended its last turn; null: it waits for nothing. `isShort`: for Score's own pace or for memory instead. */
 export function noteLimit(
   sqlite: DatabaseSync,
   goalId: string,
@@ -157,6 +161,7 @@ export function noteLimit(
   sqlite
     .prepare('UPDATE goal_work SET wait_until = ?, wait_is_short = ? WHERE goal_id = ?')
     .run(until, isShort ? 1 : 0, goalId)
+  if (until === null) noteMemory(sqlite, goalId, null)
 }
 /** Whether a commit on its branch has a file that was only brought along. */
 export function noteHolds(sqlite: DatabaseSync, goalId: string, holds: boolean): void {

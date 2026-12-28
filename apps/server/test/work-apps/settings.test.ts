@@ -26,6 +26,7 @@ async function setUp() {
       appRuns: () => false,
       unready: () => null,
       needsPostgres: () => null,
+      hasRoom: () => true,
       seals,
     },
     stop: (id) => (stopped.push(id), Promise.resolve()),

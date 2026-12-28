@@ -7,6 +7,8 @@ import { insertRow } from '../db-helpers.ts'
 import { ask, said, seen } from '../goals/work-helpers.ts'
 import { keepsDatabase } from '../../src/work-apps/turn-screens.ts'
 import { addGoalCommand } from '../../src/runtimes/coding/long-work/goal-list.ts'
+import { fakeWorkApps } from '../../src/work-apps/fake-apps.ts'
+import { AppWaits, type WorkApps } from '../../src/work-apps/types.ts'
 import { refOf, screens, use } from './world.ts'
 
 // The screen of a coding agent in a goal (decisions 249 to 251), on fake mode's desk and app.
@@ -241,6 +243,74 @@ test('LW-screen brake: the app doesn’t start twice in a row, and the goal wait
   await s.w.look()
   expect(goalRow(s.sqlite, s.w.id).state).toBe('running')
   await more.end()
+})
+
+test('LW-s-15: too little memory for the app counts no failure; the goal waits for it, and who couldn’t look gets the part again', async () => {
+  const note = 'Waits for memory: 9 GB are free, the app needs 16 GB'
+  const real = fakeWorkApps()
+  let isShort = true
+  const start: WorkApps['start'] = (asked, signal) =>
+    isShort
+      ? Promise.reject(new AppWaits('This computer has 9 GB of free memory.', note))
+      : real.start(asked, signal)
+  s = await screens({ apps: { ...real, start } })
+  const { w } = s
+  w.room.free = false
+  const later = async () => {
+    w.clock.at += 61_000
+    await w.look()
+    return w.now()?.agent ?? null
+  }
+  // Again and again: that is nobody's fault.
+  for (let n = 0; n < 3; n += 1) {
+    const turn = s.begin()!
+    const answer = await use(turn, 'open', { path: '/' })
+    expect(answer).toMatchObject({ failed: true })
+    expect(answer.text).toContain('9 GB of free memory')
+    expect(answer.text).toContain('the goal waits')
+    await turn.end()
+    expect(appStuck(s.sqlite, w.id)).toBeNull()
+    // While the agent still works, nothing waits.
+    expect(seen(w).work.waitsMemory).toBeNull()
+    await w.end({ reply: said('I couldn’t look.') })
+    expect(seen(w)).toMatchObject({
+      view: { state: 'running', round: 1, paused: null },
+      work: { waitsMemory: note, waitsShort: false, waitsUntil: null },
+    })
+    expect(await later()).toBeNull()
+    await w.restart()
+    expect(await later()).toBeNull()
+    w.room.free = true
+    expect(await later()).toBe('atlas')
+    expect(w.now()!.input).toContain('Open the app, look at what you couldn’t look at before')
+    expect(seen(w).work.waitsMemory).toBeNull()
+    w.room.free = false
+  }
+  // It was there after all, later in the same turn: nothing waits.
+  const turn = s.begin()!
+  await use(turn, 'open', { path: '/' })
+  isShort = false
+  expect((await use(turn, 'open', { path: '/' })).failed).toBeUndefined()
+  await turn.end()
+  await w.end({ reply: ask('birch', 'Look.') })
+  expect(w.now()?.agent).toBe('birch')
+})
+
+test('LW-s-15: while it waits for memory, Stop works and "Go on" tries at once', async () => {
+  const start = () => Promise.reject(new AppWaits('Too little.', 'Waits for memory'))
+  s = await screens({ apps: { ...fakeWorkApps(), start } })
+  const { w } = s
+  w.room.free = false
+  const turn = s.begin()!
+  await use(turn, 'open', { path: '/' })
+  await turn.end()
+  await w.end({ reply: ask('birch', 'Look.') })
+  // Who comes next may need the app too.
+  expect([w.now(), seen(w).work.waitsMemory]).toEqual([null, 'Waits for memory'])
+  await w.stop()
+  expect(seen(w).work.waitsMemory).toBeNull()
+  await w.goOn()
+  expect(w.now()?.agent).toBe('birch')
 })
 
 test('LW-s6: the goal waits exactly when the last two starts in a row failed', async () => {

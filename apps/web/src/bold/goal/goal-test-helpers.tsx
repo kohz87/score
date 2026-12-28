@@ -90,7 +90,7 @@ export const atWork = (over: Partial<GoalView> = {}): GoalView =>
 export const workOf = (over: Partial<GoalWork> = {}): GoalWork => ({
   ...{ id: 'goal-1', long: true, turnMinutes: 30, copy: null, files: [], filesLeft: 0 },
   ...{ rounds: [], now: null, waitsUntil: null, chat: null, unread: 0 },
-  ...{ leftBehind: [], notSaved: [], held: [], waitsShort: false, use: null },
+  ...{ leftBehind: [], notSaved: [], held: [], waitsShort: false, waitsMemory: null, use: null },
   ...{ findings: [], app: null },
   ...over,
 })

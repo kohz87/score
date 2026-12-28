@@ -1,9 +1,16 @@
 import fc from 'fast-check'
 import { readdirSync, readFileSync } from 'node:fs'
+import { totalmem } from 'node:os'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test, vi } from 'vitest'
-import { appMemoryGb, createDeskUnits } from '../../src/desks/box/desk-units.ts'
+import {
+  APP,
+  appMemoryGb,
+  CONNECTOR,
+  createDeskUnits,
+  sharedMemoryGb,
+} from '../../src/desks/box/desk-units.ts'
 import { DESK_PROGRAM, deskConfinement } from '../../src/desks/box/start.ts'
 import { BROWSER_SWITCHES, browserArgs, screenArgs } from '../../src/desks/box/switches.ts'
 import { deskPlace } from '../../src/desks/desk-folder.ts'
@@ -138,6 +145,65 @@ test('an app may have a quarter of the memory, from 4 to 8 GB in whole ones', ()
   )
 })
 
+test('LW-s9: all apps and desks together have at most half of the memory, of any computer from 2 GB on', () => {
+  fc.assert(
+    fc.property(fc.integer({ min: 2 * 1024, max: 512 * 1024 }), (mb) => {
+      const gb = sharedMemoryGb(mb * 1024 ** 2)
+      expect(gb).toBeGreaterThanOrEqual(1)
+      expect(gb * 2 * 1024).toBeLessThanOrEqual(mb)
+    }),
+  )
+})
+
+test('LW-s9: apps and desks are in one slice, whose limit must hold before either is ready; an app ends before a desk, and a connector has no part in it', async () => {
+  const shared = sharedMemoryGb(totalmem())
+  const slices: string[] = []
+  for (const [kind, early] of [
+    [undefined, 700],
+    [APP, 900],
+  ] as const) {
+    const asked: string[][] = []
+    let common = 'max'
+    const own = kind === undefined ? 3 : APP.memoryGb
+    const units = createDeskUnits(
+      (_file, args) => {
+        asked.push(args)
+        const stdout = `${own * 1024 ** 3}\n0\n1024\n200000 100000\n${common}\n0\n${early}\n`
+        return Promise.resolve({ code: 0, stdout, stderr: '' })
+      },
+      INSTALLATION,
+      '/run/user/7',
+      kind,
+    )
+    // systemd took it without a word, and the kernel holds nothing to it.
+    await units.test()
+    expect(units.ready()).toBe(false)
+    common = String(shared * 1024 ** 3)
+    await units.test()
+    expect(units.ready()).toBe(true)
+    const [set, start] = asked
+    expect(set!.slice(0, 3)).toEqual(['--user', 'set-property', '--runtime'])
+    expect(set!.slice(4)).toEqual([`MemoryMax=${shared}G`, 'MemorySwapMax=0'])
+    slices.push(set![3]!)
+    const { args } = units.wrap(crypto.randomUUID(), { file: '/bin/x', args: [], env: {} })
+    for (const line of [start!, args]) {
+      expect(line).toContain(`--slice=${set![3]}`)
+      expect(line[line.indexOf('-n') + 1]).toBe(String(early))
+    }
+  }
+  expect(slices[0]).toBe(slices[1])
+  const alone: string[][] = []
+  const units = createDeskUnits(
+    (_file, args) => (alone.push(args), Promise.resolve({ code: 0, stdout: '', stderr: '' })),
+    INSTALLATION,
+    '/run/user/7',
+    CONNECTOR,
+  )
+  await units.test()
+  expect(alone).toHaveLength(1)
+  expect(alone.flat().join(' ')).not.toMatch(/--slice|choom/)
+})
+
 test('a desk’s unit has its own name and limits, and only units with that name are listed or killed', async () => {
   const asked: string[][] = []
   let answer = ''
@@ -148,7 +214,7 @@ test('a desk’s unit has its own name and limits, and only units with that name
   const units = createDeskUnits(run, INSTALLATION, '/run/user/7')
   await units.test()
   expect(units.ready()).toBe(false)
-  answer = `${3 * 1024 ** 3}\n0\n1024\n200000 100000\n`
+  answer = `${3 * 1024 ** 3}\n0\n1024\n200000 100000\n${sharedMemoryGb(totalmem()) * 1024 ** 3}\n0\n700\n`
   await units.test()
   expect(units.ready()).toBe(true)
   const id = crypto.randomUUID()
@@ -158,6 +224,7 @@ test('a desk’s unit has its own name and limits, and only units with that name
     '--',
     '/usr/bin/env',
     '-i',
+    ...['/usr/bin/choom', '-n', '700', '--'],
     '/usr/bin/bwrap',
     'x',
   ])

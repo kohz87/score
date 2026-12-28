@@ -130,6 +130,8 @@ export const GoalWorkSchema = z.object({
   waitsUntil: z.iso.datetime().nullable(),
   /** Its next step waits a minute, as Score started many programs. */
   waitsShort: z.boolean().default(false),
+  /** Its next step waits until the computer has enough free memory for the app; the sentence says how much. Null: it doesn't. */
+  waitsMemory: z.string().nullable().default(null),
   /** The chat in which the agents work. Null: nothing has started. */
   chat: z.object({ roomId: z.string(), jobId: z.string() }).nullable(),
   /** Messages of the person that the next step reads. */

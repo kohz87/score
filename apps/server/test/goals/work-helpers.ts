@@ -54,6 +54,8 @@ export interface Ready {
   shown: unknown[]
 }
 export interface World {
+  /** Whether enough memory is free for an app. */
+  room: { free: boolean }
   sqlite: DatabaseSync
   ingest: Ingest
   id: string
@@ -123,6 +125,7 @@ export async function world(
   const id = newGoal(sqlite)
   change(sqlite, id, { added: ['birch'], ...orders })
   const errors: unknown[] = []
+  const room = { free: true }
   const clock = { at: Date.parse(AT) }
   const ingest: Ingest = createIngest(db, { clock: () => clock.at })
   const begun: World['begun'] = []
@@ -220,7 +223,15 @@ export async function world(
   }
   const runner = (): RunningGoals =>
     createGoalRunner({
-      ...{ db, ingest, place, kick, workOf: () => null, clock: () => clock.at },
+      ...{
+        db,
+        ingest,
+        place,
+        kick,
+        workOf: () => null,
+        clock: () => clock.at,
+        hasRoom: () => room.free,
+      },
       services: () => services,
       stop: () => finish({ status: 'cancelled', reply: 'Half a' }),
       onError: (error) => void errors.push(error),
@@ -254,6 +265,7 @@ export async function world(
       commits,
       errors,
       clock,
+      room,
       fails,
       writes,
       copy,

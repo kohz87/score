@@ -36,6 +36,8 @@ export interface RunnerDeps {
   /** Starts the turns that wait. */
   kick(this: void): void
   workOf(this: void, runId: string): LongWork | null
+  /** Whether enough memory is free for an app. */
+  hasRoom(this: void): boolean
   clock(): number
   onError(this: void, error: unknown): void
 }
@@ -173,10 +175,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     // The same step is given again, so no round is counted for it.
     if (open.state === 'next' && !late && work.wait_until !== null) {
+      const isShort = work.wait_is_short === 1
       const wants =
-        work.wait_is_short === 1 ||
-        db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
+        isShort || db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
       if (wants && !isReset(work.wait_until, now())) return false
+      if (isShort && work.wait_memory !== null && !deps.hasRoom()) return false
       if (!wants) {
         await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
         return true

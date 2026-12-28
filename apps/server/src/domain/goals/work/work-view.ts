@@ -41,6 +41,8 @@ export function goalWork(
   const step = openStep(sqlite, id)
   const { starts, screens } = ordersInForce(sqlite, goal).orders
   const at = work && sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id) // prettier-ignore
+  /** Not for a plan's limit. */
+  const waits = goal.state === 'running' && work?.wait_is_short === 1 && work.wait_until !== null
   const now = (): GoalWork['now'] => {
     if (work?.doing && (goal.state === 'running' || goal.state === 'waiting')) return work.doing
     if (goal.state !== 'running') return null
@@ -70,7 +72,8 @@ export function goalWork(
       work?.wait_is_short === 0 && (goal.state === 'running' || goal.pause_reason === 'limit')
         ? work.wait_until
         : null,
-    waitsShort: goal.state === 'running' && work?.wait_is_short === 1 && work.wait_until !== null,
+    waitsShort: waits && work.wait_memory === null,
+    waitsMemory: waits ? work.wait_memory : null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
     ...{ leftBehind: work?.left_behind ?? [], notSaved: work?.not_saved ?? [], held: work?.held ?? [] }, // prettier-ignore

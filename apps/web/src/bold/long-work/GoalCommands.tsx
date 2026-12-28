@@ -1,5 +1,7 @@
 import type { GoalCommands } from '@score/contract'
+import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { workAppsQuery } from '../coding-screen/app-queries.ts'
 import { settingProblem } from '../setting-problem.ts'
 import { AddCommand } from './AddCommand.tsx'
 import { addGoalCommand, useGoalCommands } from './goal-commands-queries.ts'
@@ -50,6 +52,14 @@ const KINDS: readonly Kind[] = [
   },
 ]
 
+/** Whether the project in a folder is known to have no database beside its app, so that nothing "only with a new database" ever runs. */
+function useNoDatabase(agentId: string, matters: boolean): (folder: string) => boolean {
+  const { data } = useQuery({ ...workAppsQuery(agentId), enabled: matters })
+  return (folder) =>
+    data !== undefined &&
+    !data.folders.some((one) => one.folder === folder && one.app?.database != null)
+}
+
 /** The commands for goals, for each folder this agent works in. `onAdd` null: only on a computer. */
 export function GoalCommandList({
   agentId,
@@ -63,6 +73,7 @@ export function GoalCommandList({
 }) {
   const { read, remove } = useGoalCommands(agentId)
   const problem = remove.error ?? (read.data ? null : read.error)
+  const isNever = useNoDatabase(agentId, read.data?.commands.some(({ runs }) => runs === 'new') ?? false) // prettier-ignore
   return (
     <>
       {KINDS.filter(({ runs }) => only === undefined || runs === only).map((kind) => {
@@ -82,6 +93,11 @@ export function GoalCommandList({
                         {folder}
                         {when === 'new' && ' · only with a new database'}
                       </span>
+                      {when === 'new' && isNever(folder) && (
+                        <span className="small">
+                          Doesn’t run: this app has no database. Add one under “The app”.
+                        </span>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -135,22 +151,34 @@ export function AddGoalCommand({
   const { read, keep } = useGoalCommands(agentId)
   const [onlyNew, setOnlyNew] = useState(false)
   const { adding } = KINDS.find((kind) => kind.runs === runs)!
+  const folders = folder === undefined ? (read.data?.folders ?? []) : [folder]
+  const isNever = useNoDatabase(agentId, runs === 'app')
+  const without = folders.filter(isNever)
   return (
     <AddCommand
       {...adding}
       more={
         runs === 'app' && (
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={onlyNew}
-              onChange={(event) => setOnlyNew(event.target.checked)}
-            />
-            <span>Only with a new database, such as what fills it</span>
-          </label>
+          <>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={onlyNew}
+                onChange={(event) => setOnlyNew(event.target.checked)}
+              />
+              <span>Only with a new database, such as what fills it</span>
+            </label>
+            {onlyNew && without.length > 0 && (
+              <p className="small" role="status">
+                It won’t run yet:{' '}
+                {folders.length === 1 ? 'this app' : `the app in ${without.join(', ')}`} has no
+                database. Add one under “The app”.
+              </p>
+            )}
+          </>
         )
       }
-      folders={folder === undefined ? (read.data?.folders ?? []) : [folder]}
+      folders={folders}
       note={RUNS}
       add={async (command) => {
         keep(

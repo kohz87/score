@@ -56,6 +56,7 @@ export function lineNow(
   run: LongWork | null,
 ): string {
   if (work?.waitsUntil) return `Waits for the plan’s limit, until ${clock(work.waitsUntil)}`
+  if (work?.waitsMemory) return work.waitsMemory
   if (work?.waitsShort) return 'Waits a minute: many programs started'
   if (work?.now?.kind === 'packages') {
     const { done, total } = work.now

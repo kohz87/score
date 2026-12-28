@@ -14,7 +14,7 @@ export interface ServerGoalsDeps {
   db: ScoreDb
   ingest: Ingest
   port: EnginePort
-  coding: Pick<CodingRuntime, 'workOf'>
+  coding: Pick<CodingRuntime, 'workOf' | 'screens'>
   place: GoalPlace
   /** What the routes ask; what is there already stays. */
   services: GoalServices
@@ -33,6 +33,7 @@ export function buildServerGoals(deps: ServerGoalsDeps): RunningGoals {
     ...{ db, ingest, place, stop, kick, clock, onError },
     services: () => services,
     workOf: (runId) => coding.workOf(runId),
+    hasRoom: () => coding.screens?.hasRoom() ?? true,
   })
   services.runner = runner
   services.drafter ??= createGoalDrafter({ db, ingest, stop, kick, onError })

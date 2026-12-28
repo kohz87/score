@@ -21,7 +21,7 @@ import { realClock } from './start-server-score.ts'
 import { appDisk, type AppDisk } from './work-apps/disk-watch.ts'
 import { fakeWorkApps } from './work-apps/fake-apps.ts'
 import { createWorkApps } from './work-apps/keeper.ts'
-import { endedForMemory } from './work-apps/memory.ts'
+import { appMemory, isTooSmall, needsGb, type AppMemory } from './work-apps/memory.ts'
 import { appSeals, createAppRuns, type AppSeals } from './work-apps/store.ts'
 import { findPostgres, type Postgres } from './work-apps/postgres.ts'
 import { createWorkScreens, keepsDatabase } from './work-apps/turn-screens.ts'
@@ -91,6 +91,7 @@ const nothing = () => Promise.resolve()
 const noApps = (reason: string): WorkApps => ({
   unready: () => reason,
   needsPostgres: () => null,
+  hasRoom: () => true,
   start: () => Promise.reject(new AppError(reason)),
   ...{ tidy: nothing, cleanUp: nothing, close: nothing },
 })
@@ -105,12 +106,14 @@ export function liveApps(
     disk?: AppDisk
     /** Only tests have a smaller box. */
     unit?: UnitKind | undefined
+    memory?: AppMemory
   },
 ): WorkApps {
   const { config, db, clock, seals, onError } = deps
   const { now } = clock
   const { XDG_RUNTIME_DIR } = process.env
-  const units = createDeskUnits(realRunTool, deps.installationId, XDG_RUNTIME_DIR, deps.unit ?? APP)
+  const { unit: kind = APP, memory = appMemory } = deps
+  const units = createDeskUnits(realRunTool, deps.installationId, XDG_RUNTIME_DIR, kind)
   /** Filled before the first app; until then `unready` says no. */
   const forbidden: string[] = []
   let tested: number | null = null
@@ -132,7 +135,7 @@ export function liveApps(
     node: localPrograms().node,
     runs: createAppRuns(db, now, realProcesses.bootId),
     disk: deps.disk ?? appDisk,
-    endedForMemory,
+    ...{ memory, shareGb: kind.memoryGb },
     postgres: deps.postgres ?? (() => findPostgres()),
     valuesOf: (setting) => seals.open(setting),
     desks() {
@@ -141,6 +144,8 @@ export function liveApps(
       return join(base, 'desks')
     },
     unready() {
+      if (isTooSmall(memory, kind.memoryGb))
+        return `This computer has too little memory: an app needs ${needsGb(kind.memoryGb)} GB, with what stays for other programs.`
       if (forbidden.length === 0) return LOOKING
       if (units.ready()) return null
       if (tested === null || now() - tested > AGAIN_MS) test()

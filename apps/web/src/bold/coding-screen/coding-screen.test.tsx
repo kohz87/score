@@ -142,6 +142,28 @@ test('what runs before the app is the project’s one list, with its own part he
   expect(await screen.findByRole('button', { name: /Before it starts 2 commands/ })).toBeTruthy()
 })
 
+test('LW-s-17: without a database, a command for a new one never runs, and both windows say so', async () => {
+  const says = /this app has no database/
+  const commands = [{ id: 's', command: 'npm run seed', folder, runs: 'new' as const }]
+  const lists = { [`GET ${LIST}`]: () => Response.json({ commands, folders: [folder] }) }
+  open(true, lists, some)
+  fireEvent.click(await screen.findByRole('button', { name: /Before it starts npm run seed/ }))
+  expect(await screen.findByText(says)).toBeTruthy()
+  fireEvent.click(button('Add one before the app'))
+  expect(screen.queryByText(says)).toBeNull()
+  fireEvent.click(screen.getByLabelText(/Only with a new database/))
+  expect(screen.getByText(says)).toBeTruthy()
+  disposeRoomTest()
+  const folders = [{ folder, app: { ...app, database: 'DATABASE_URL' } }]
+  open(true, lists, { ...some, folders })
+  fireEvent.click(await screen.findByRole('button', { name: /Before it starts npm run seed/ }))
+  expect(await screen.findByText(/only with a new database/)).toBeTruthy()
+  expect(screen.queryByText(says)).toBeNull()
+  fireEvent.click(button('Add one before the app'))
+  fireEvent.click(screen.getByLabelText(/Only with a new database/))
+  expect(screen.queryByText(says)).toBeNull()
+})
+
 test('a refusal is said in the window, and the password is forgotten', async () => {
   open(true, { [`PUT ${APP}`]: () => refusal('unsupported', 422, undefined, 'Not this command.') })
   fireEvent.click(await screen.findByRole('button', { name: /Say how it starts/ }))

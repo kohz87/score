@@ -160,6 +160,8 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   expect(lineNow([], workOf({ now, waitsUntil }), null)).toMatch(
     /^Waits for the plan’s limit, until \d/,
   )
+  const waitsMemory = 'Waits for memory: 12 GB are free, the app needs 16 GB'
+  expect(lineNow([], workOf({ now, waitsMemory }), null)).toBe(waitsMemory)
   expect(lineNow([], workOf({ waitsShort: true }), null)).toBe('Waits a minute: many programs started') // prettier-ignore
   expect(lineNow([], workOf({ unread: 2 }), null)).toContain('2 messages for the next step')
 })

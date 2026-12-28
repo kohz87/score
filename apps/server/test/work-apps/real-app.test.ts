@@ -13,6 +13,7 @@ import {
   FREE_TO_START_BYTES,
   GREW,
 } from '../../src/work-apps/disk-watch.ts'
+import { AppFailed, AppWaits } from '../../src/work-apps/types.ts'
 import { processesWith, realBox, VALUE } from './real-box.ts'
 
 // LW-s2: an app in its real box: reached only through Score's line, without a network or anything of this computer, and nothing
@@ -189,28 +190,70 @@ describe.runIf(found.ok)('the real box of an app', () => {
   }, 60_000)
 })
 
-describe.runIf(found.ok)('a box with little memory', () => {
-  let box: Awaited<ReturnType<typeof realBox>>
-  beforeAll(async () => {
-    box = await realBox(undefined, { ...APP_UNIT, memoryGb: 1 })
-    const eats = `
+/** Takes all it can get, in a program further down. */
+const EATS = `
 const kept = []
 if (process.argv[2] === 'child')
   for (;;) kept.push(Buffer.alloc(64 * 1024 ** 2, 1))
 require('node:child_process').spawnSync(process.execPath, [__filename, 'child'])
 process.exit(1)`
-    writeFileSync(join(box.copy, 'eats.cjs'), eats)
+const hungry = [
+  { command: 'node eats.cjs' },
+  { prepare: [{ command: 'node eats.cjs', onlyNew: false }] },
+]
+
+describe.runIf(found.ok)('a box with little memory', () => {
+  let box: Awaited<ReturnType<typeof realBox>>
+  beforeAll(async () => {
+    box = await realBox(undefined, { ...APP_UNIT, memoryGb: 1 })
+    writeFileSync(join(box.copy, 'eats.cjs'), EATS)
   }, 60_000)
   afterAll(() => box.close())
 
   // LW-s-14: it only said “The app ended.”, for the system ends the whole box, also when a program further down wants too much.
-  test.each([
-    { command: 'node eats.cjs' },
-    { prepare: [{ command: 'node eats.cjs', onlyNew: false }] },
-  ])(
+  test.each(hungry)(
     'an app that needs more is told so: %o',
     async (how) => {
-      await expect(box.start(how)).rejects.toThrow('needed more memory than an app may have')
+      const failed = await box.start(how).catch((error: unknown) => error)
+      expect(failed).toBeInstanceOf(AppFailed)
+      expect(String(failed)).toContain('needed more memory than an app may have')
+      await box.nothingLeft('eats.cjs')
+    },
+    60_000,
+  )
+
+  test('LW-s-15: none starts without its share and 8 GB more; it is told how much there is', async () => {
+    box.memory.left = 9 * 1024 ** 3 - 1
+    expect(box.apps.hasRoom()).toBe(false)
+    const waits = await box.start({ command: 'node eats.cjs' }).catch((error: unknown) => error)
+    expect(waits).toBeInstanceOf(AppWaits)
+    expect(waits).toMatchObject({
+      note: 'Waits for memory: 8 GB are free, the app needs 9 GB',
+      message: expect.stringContaining('This computer has 8 GB of free memory'),
+    })
+    await box.nothingLeft('eats.cjs')
+    box.memory.left = 9 * 1024 ** 3
+    expect(box.apps.hasRoom()).toBe(true)
+    box.memory.left = Infinity
+  })
+})
+
+describe.runIf(found.ok)('apps with little memory together', () => {
+  let box: Awaited<ReturnType<typeof realBox>>
+  beforeAll(async () => {
+    // A slice of the tests: that of Score itself stays as it is.
+    const shared = { slice: 'scoretest.slice', memoryGb: () => 1, endsEarly: 900 }
+    box = await realBox(undefined, { ...APP_UNIT, memoryGb: 4, shared })
+    writeFileSync(join(box.copy, 'eats.cjs'), EATS)
+  }, 60_000)
+  afterAll(() => box.close())
+
+  test.each(hungry)(
+    'LW-s-15: the common limit holds, and the app that ends for it isn’t at fault: %o',
+    async (how) => {
+      const waits = await box.start(how).catch((error: unknown) => error)
+      expect(waits).toBeInstanceOf(AppWaits)
+      expect(String(waits)).toContain('more memory together than there is')
       await box.nothingLeft('eats.cjs')
     },
     60_000,

@@ -9,7 +9,8 @@ import {
 import type { LocalUnits } from '../../runtimes/score/sandbox/local-unit.ts'
 
 // How much of this computer one desk, or one connector that is a program, may take: a scope of the user's systemd, as for a local command (`local-unit.ts`),
-// with a name and limits of its own. The clean-up of local commands kills all units with *their* name.
+// with a name and limits of its own. Apps and desks have a common limit too, and are the first to end when the computer runs out of
+// memory, so that they take nothing from what else runs here. The clean-up of local commands kills all units with *their* name.
 
 export interface UnitKind {
   /** In its name. */
@@ -17,8 +18,20 @@ export interface UnitKind {
   says: string
   memoryGb: number
   tasks: number
+  /** What it has together with all others in that slice, and how early the kernel ends it when memory runs out, up to 1000. */
+  shared?: { slice: string; memoryGb(this: void): number; endsEarly: number }
+  /** More for systemd to hold it to. */
+  more?: readonly string[]
 }
-const DESK: UnitKind = { mark: 'd', says: 'The screen of a Score agent', memoryGb: 3, tasks: 1024 }
+/** All apps and desks of every Score of this person together: never more than half of the computer's memory. */
+export const sharedMemoryGb = (total: number): number =>
+  Math.max(1, Math.floor(total / 2 / 1024 ** 3))
+// Read again each time: a virtual computer can have less than when Score started.
+const TOGETHER = { slice: 'scoreboxes.slice', memoryGb: () => sharedMemoryGb(totalmem()) }
+const DESK: UnitKind = {
+  ...{ mark: 'd', says: 'The screen of a Score agent', memoryGb: 3, tasks: 1024 },
+  shared: { ...TOGETHER, endsEarly: 700 },
+}
 export const CONNECTOR: UnitKind = {
   ...{ mark: 'c', says: 'A connector of Score', memoryGb: 1, tasks: 256 },
 }
@@ -29,15 +42,23 @@ export const appMemoryGb = (total: number): number =>
 export const APP: UnitKind = {
   ...{ mark: 'a', says: 'An app that agents of Score work on', tasks: 1024 },
   memoryGb: appMemoryGb(totalmem()),
+  shared: { ...TOGETHER, endsEarly: 900 },
+  // Its first program outlives the one that the kernel ended, so that Score can read why (`work-apps/memory.ts`) and end the rest.
+  more: ['OOMPolicy=continue'],
 }
-const limitsOf = ({ memoryGb, tasks }: UnitKind) => [
+const limitsOf = ({ memoryGb, tasks, more = [] }: UnitKind) => [
   ...[`MemoryMax=${memoryGb}G`, 'MemorySwapMax=0', `TasksMax=${tasks}`, 'CPUQuota=200%'],
+  ...more,
 ]
 /** What the kernel must say of them: systemd starts a unit without an error when it can't set one. */
-const limitsSet = ({ memoryGb, tasks }: UnitKind) =>
-  `${memoryGb * 1024 ** 3}\n0\n${tasks}\n200000 100000\n`
+const limitsSet = ({ memoryGb, tasks, shared }: UnitKind, together: number) =>
+  `${memoryGb * 1024 ** 3}\n0\n${tasks}\n200000 100000\n` +
+  (shared ? `${together * 1024 ** 3}\n0\n${shared.endsEarly}\n` : '')
 const LOOK =
   'cd "/sys/fs/cgroup$(cut -d: -f3- /proc/self/cgroup)" && cat memory.max memory.swap.max pids.max cpu.max'
+const LOOK_SHARED = `${LOOK} ../memory.max ../memory.swap.max /proc/self/oom_score_adj`
+/** A scope can't be told how early it ends, so what starts in it says so itself; that takes no right. */
+const CHOOM = '/usr/bin/choom'
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/
 
 export interface DeskUnits extends LocalUnits {
@@ -65,23 +86,34 @@ export function createDeskUnits(
     '--expand-environment=no',
     `--unit=${nameOf(id)}`,
     `--description=${kind.says}`,
+    ...(kind.shared ? [`--slice=${kind.shared.slice}`] : []),
     ...limitsOf(kind).map((limit) => `--property=${limit}`),
     '--',
   ]
+  const early = kind.shared ? [CHOOM, '-n', String(kind.shared.endsEarly), '--'] : []
 
   return {
     nameOf,
     async test() {
       if (!runtimeDir) return
-      const args = [...scope(crypto.randomUUID()), '/bin/sh', '-c', LOOK]
+      const { shared } = kind
+      const together = shared?.memoryGb() ?? 0
+      // Kept by systemd until the computer or its session ends, also while nothing runs in the slice.
+      if (shared)
+        await run(SYSTEMCTL, [
+          ...['--user', 'set-property', '--runtime', shared.slice],
+          ...[`MemoryMax=${together}G`, 'MemorySwapMax=0'],
+        ])
+      const look = [...early, '/bin/sh', '-c', shared ? LOOK_SHARED : LOOK]
+      const args = [...scope(crypto.randomUUID()), ...look]
       const { code, stdout } = await run(SYSTEMD_RUN, args)
-      ready = code === 0 && stdout === limitsSet(kind)
+      ready = code === 0 && stdout === limitsSet(kind, together)
     },
     ready: () => ready,
     wrap: (id, { file, args }) => ({
       file: SYSTEMD_RUN,
       // systemd-run needs the way to the user's systemd; what it starts gets nothing (invariant R2-11c).
-      args: [...scope(id), ENV_BIN, '-i', file, ...args],
+      args: [...scope(id), ENV_BIN, '-i', ...early, file, ...args],
       env: { XDG_RUNTIME_DIR: runtimeDir ?? '' },
     }),
     async list() {

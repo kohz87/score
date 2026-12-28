@@ -16,6 +16,7 @@ const DATA_BROKEN = 125
 /** Lines that wait for a word. Score takes no more. */
 const SPARE = 16
 const AGAIN_MS = 200
+const LAST_LOOK_MS = 500
 
 function readExactly(size) {
   const bytes = Buffer.alloc(size)
@@ -86,9 +87,18 @@ function fill() {
   while (spare < SPARE) open()
 }
 
+let leaves = false
+/** After a fault a moment later: Score reads in the kernel's folder of this box whether memory ran out, and the folder goes with it. */
+function leave(code) {
+  if (leaves) return
+  leaves = true
+  setTimeout(() => process.exit(code), code === 0 ? 0 : LAST_LOOK_MS)
+}
+/** Never comes back: nothing after it may run. */
 function fault(words, code) {
-  writeSync(2, `${words}\n`)
-  process.exit(code)
+  if (!leaves) writeSync(2, `${words}\n`)
+  leave(code)
+  return new Promise(() => {})
 }
 const begin = ({ file, args }) =>
   spawn(file, args, {
@@ -108,9 +118,8 @@ const prepare = (one) =>
     child.on('error', (error) => fault(`“${one.text}” couldn’t start: ${error.code}`, NOT_PREPARED))
     child.on('exit', (code) => {
       clearTimeout(late)
-      if (code !== 0)
-        fault(`“${one.text}” ended with ${code ?? 'a signal'}.${oldData}`, NOT_PREPARED)
-      resolve()
+      if (code === 0) resolve()
+      else fault(`“${one.text}” ended with ${code ?? 'a signal'}.${oldData}`, NOT_PREPARED)
     })
   })
 
@@ -130,6 +139,8 @@ const oldData =
     : ''
 if (database) writeSync(1, `PostgreSQL is up after ${Date.now() - begun} ms\n`)
 for (const one of plan.prepare) if (!one.onlyNew || database?.isNew) await prepare(one)
+// Its database ended a moment ago: it isn't filled, and no app starts.
+if (leaves) await new Promise(() => {})
 database?.filled()
 before = false
 
@@ -137,4 +148,4 @@ before = false
 fill()
 const child = begin(plan)
 child.on('error', (error) => fault(`Score couldn’t start it: ${error.code ?? 'unknown'}`, NO_START))
-child.on('exit', (code) => process.exit(code ?? 1))
+child.on('exit', (code) => leave(code ?? 1))

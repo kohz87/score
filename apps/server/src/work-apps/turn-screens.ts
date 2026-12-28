@@ -4,7 +4,7 @@ import { folderOfChat } from '../code/copies/copy-chat.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { appWorks, noteAppFailure } from '../domain/goals/work/app-failures.ts'
 import { addFinding, seenAgain } from '../domain/goals/work/findings.ts'
-import { stepOfTurn, workOfGoal } from '../domain/goals/work/store.ts'
+import { noteMemory, stepOfTurn, workOfGoal } from '../domain/goals/work/store.ts'
 import { goalEvent, goalRow, newestOrders } from '../domain/goals/store.ts'
 import { recordFrame, retainFrameImage } from '../domain/watch-store.ts'
 import { HttpError } from '../errors.ts'
@@ -17,7 +17,7 @@ import { hasBrowser } from '../runtimes/coding/store.ts'
 import type { AppDesks } from '../start-server-desks.ts'
 import { appCommands } from '../runtimes/coding/long-work/goal-list.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
-import { AppError, AppFailed, type RunningApp, type WorkApps } from './types.ts'
+import { AppError, AppFailed, AppWaits, type RunningApp, type WorkApps } from './types.ts'
 
 // Which turns of coding agents have a screen, and what it shows (decisions 249 and 250): only a turn that works on a goal, of an agent
 // whose switch is on and for whom the goal's card says "Browser". What it shows is the app in that goal's own copy.
@@ -129,10 +129,15 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
         } catch (error) {
           if (error instanceof AppFailed)
             await ofGoal(goalId, (sqlite) => noteAppFailure(sqlite, goalId, error.message))
+          if (error instanceof AppWaits)
+            await ofGoal(goalId, (sqlite) => noteMemory(sqlite, goalId, error.note))
           throw error
         }
         running.add(goalId)
-        await ofGoal(goalId, (sqlite) => appWorks(sqlite, goalId))
+        await ofGoal(goalId, (sqlite) => {
+          appWorks(sqlite, goalId)
+          noteMemory(sqlite, goalId, null)
+        })
         return app.way
       },
       gone: () => (app === null ? 'The app doesn’t run.' : app.gone()),
@@ -204,6 +209,7 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
     appRuns: (goalId) => running.has(goalId),
     unready: () => apps.unready(),
     needsPostgres: () => apps.needsPostgres(),
+    hasRoom: () => apps.hasRoom(),
     seals: deps.seals,
   }
 }
