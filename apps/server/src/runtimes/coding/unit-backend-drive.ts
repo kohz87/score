@@ -6,6 +6,7 @@ import { mkdirDurable } from '../../locks/os-lock.ts'
 import { RETAINED_RUN_BYTES, type CodingSocketServer, type RunSession } from './coding-socket.ts'
 import type { ReleaseDecision } from '../../domain/orchestration/coding-journal.ts'
 import type { OwnedLaunchJournal } from '../../domain/orchestration/owner.ts'
+import { TOO_FAST } from './launch-pace.ts'
 import { BoundedDiagnostics, redactNote } from './note.ts'
 import { pdeathsigSupport } from './pdeathsig-exec.ts'
 import { hashSpec, writeReceipt, type SupervisorSpec } from './supervisor.mjs'
@@ -42,17 +43,18 @@ export class UnitBackendDrive extends UnitBackendProof {
       LAUNCHES_DIR,
       launchId,
     )
-    const refuse = (refusal: string, cause: string) =>
-      this.outcomeOf(launchId, unit, { refusal, refusalCause: cause, stats })
-    if (this.tooFast())
-      return refuse('Score is starting coding runs too quickly. Try again in a minute.', 'hold')
+    const refuse = (refusal: string, cause: string, proven = false) =>
+      this.outcomeOf(launchId, unit, { refusal, refusalCause: cause, stats, proven })
+    // Nothing was started or recorded yet, so nothing is left that could still run.
+    const neverBegan = (refusal: string, cause: string) => refuse(refusal, cause, true)
+    if (this.tooFast()) return neverBegan(TOO_FAST, 'hold')
     const blocked = this.block()
-    if (blocked) return refuse(blocked, this.deps.frozen?.() != null ? 'frozen' : 'fenced')
-    if (ctl.stopReason) return refuse('Stopped before it started.', 'stop')
+    if (blocked) return neverBegan(blocked, this.deps.frozen?.() != null ? 'frozen' : 'fenced')
+    if (ctl.stopReason) return neverBegan('Stopped before it started.', 'stop')
     const expiry = request.deadline === 'none' ? null : request.deadline
     // Who owns a launch decides on it by its end, so such a launch has one.
     if (request.authorise && expiry === null)
-      return refuse('A step of a job’s run needs an end.', 'start_failed')
+      return neverBegan('A step of a job’s run needs an end.', 'start_failed')
 
     // Per-launch directories before `requested`: the receipt directory outside the home (each parent fsynced), and the
     // spec directory in the runtime dir (0700). Nothing external has happened yet, so a failure is a plain refusal.

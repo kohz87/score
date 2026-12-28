@@ -1,13 +1,13 @@
 import type { CodeAuthor } from '@score/contract'
 import type { ScoreDb } from '../../db/index.ts'
-import type { GoalHome, HomeWork } from '../../domain/goals/work/place.ts'
+import { HoldsBrought, type GoalHome, type HomeWork } from '../../domain/goals/work/place.ts'
 import { HttpError } from '../../errors.ts'
 import { folderKey } from '../../workspace/agent-workspace.ts'
-import { isClosed, type CodeFolders, type OpenFolder } from '../folders.ts'
+import type { CodeFolders } from '../folders.ts'
 import type { GitFolder } from '../git/git-run.ts'
 import type { CodeRemote } from '../remote/push-pull.ts'
-import { neverOf } from './brought.ts'
 import type { CopyGit } from './copy-git.ts'
+import { openProject } from './copy-chat.ts'
 import { broughtWords } from './copy-words.ts'
 import { branchIn, isThere } from './copy-place.ts'
 import { createCopyStore } from './copy-store.ts'
@@ -31,20 +31,20 @@ export function createGoalHome(deps: {
   const store = createCopyStore(db, deps.clock)
 
   /** The copy, its branch as it is now, and the folder it was made from. */
-  async function open({ root, branch, base = null, brought = [] }: HomeWork) {
-    const row = store.all().find((one) => one.root === root)
+  async function open({ root, branch, base = null }: HomeWork) {
+    const row = store.at(root)
     if (row?.state !== 'ready' || !(await isThere(root))) throw conflict(GONE)
-    const folder: OpenFolder = await openProject(row.source_ref)
+    const folder = await openProject(folders, row.source_ref)
     if (folder.root !== row.source)
       throw conflict('The project lies in another folder now than the one this copy was made from.')
     const copy: GitFolder = { ref: `agent:${row.agent_id}`, root, key: folderKey(root) }
     const tip = await git.tip(copy, branch)
     if (tip === null) throw conflict(`The copy has no branch ${branch} any more.`)
-    const never = neverOf(brought)
-    if (brought.length > 0) {
+    const never = store.neverIn(row.source)
+    if (never.names.length + never.ids.length > 0) {
       const named = base === null ? null : await git.broughtIn(copy, { base, id: tip, never })
       if (named === null) throw conflict(GONE)
-      if (named.length > 0) throw conflict(broughtWords(named))
+      if (named.length > 0) throw new HoldsBrought(broughtWords(named))
     }
     const left = (await branchIn(root)) === branch ? await git.uncommitted(copy, never.names) : 0
     if (left > 0)
@@ -52,13 +52,6 @@ export function createGoalHome(deps: {
         `The goal’s copy has ${left === 1 ? 'a file that isn’t' : `${left} files that aren’t`} committed, so not all of the work would come along. Nothing was done.`,
       )
     return { copy, folder, tip }
-  }
-  async function openProject(ref: Parameters<CodeFolders['openFolder']>[0]) {
-    const folder = await folders.openFolder(ref)
-    if (isClosed(folder)) throw new HttpError(folder.status, folder.code, folder.reason)
-    const reason = folder.git.reason ?? folder.box.reason
-    if (reason !== null) throw conflict(reason)
-    return folder
   }
 
   return {

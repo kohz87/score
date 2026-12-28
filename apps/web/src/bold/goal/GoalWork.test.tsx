@@ -12,7 +12,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 const AT = '2026-10-24T09:00:00.000Z'
-const copy = { branch: 'goal-tidy', note: null, mergedInto: null }
+const copy = { branch: 'goal-tidy', note: null, mergedInto: null, startClean: null }
 const files = [
   { path: 'src/list.ts', added: 12, removed: 3 },
   { path: 'logo.png', added: null, removed: null },

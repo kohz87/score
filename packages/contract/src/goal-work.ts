@@ -51,6 +51,8 @@ export const GoalWorkSchema = z.object({
       note: z.string().nullable(),
       /** The branch of the project that the person merged it into. */
       mergedInto: z.string().nullable(),
+      /** A commit on its branch has a file that was only brought along. `done`: the chat's next goal gets a new copy. */
+      startClean: z.enum(['offered', 'done']).nullable().default(null),
     })
     .nullable(),
   files: z.array(GoalFileSchema),

@@ -4577,6 +4577,7 @@ never started with the command. No tool, hook, trigger, app or MCP call reaches 
 | `GET /api/goals/:id/merge` | paired browser | | `GoalMergeSeen` `{ into, head, tip }`: what a merge would do now (decision 243); `409 conflict` with the reason, also while the goal is at work |
 | `POST /api/goals/:id/merge` | paired browser | `GoalMergeSeen` as it was shown | `GoalWorkResponse` with `copy.mergedInto`; `409 conflict` when something moved on or doesn't fit, and nothing is changed. The same press again only answers |
 | `POST /api/goals/:id/push` | paired browser | | `201` `CodeAsk`: the card of section 30; nothing is pushed before its answer |
+| `POST /api/goals/:id/start-clean` | paired browser | | `GoalWorkResponse` with `copy.startClean: 'done'` (decision 247): the chat's next goal gets a new copy, and this one is kept. A paused goal ends with it. Only while `copy.startClean` is `offered`: a commit on the goal's branch has a file that was only brought along. `409 conflict` otherwise, and while the goal or its agent is at work |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
   `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`); in the last round `422 not_ready` refuses another text or line without one more round.

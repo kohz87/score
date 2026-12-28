@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { TOO_FAST } from '../../src/runtimes/coding/launch-pace.ts'
 import {
   addAgent,
   afterEachHarness,
@@ -191,7 +192,9 @@ test('Score keeps its own launch backoff: too many units in a minute are refused
   await finished(2)
   expect(runs()[0]!.status).toBe('completed')
   expect(runs()[1]!.status).toBe('failed')
-  expect(runs()[1]!.error).toContain('too quickly')
+  // Nothing was started, so nothing is left to stop, and the agent isn't held for it.
+  expect(runs()[1]!.error).toBe(TOO_FAST)
+  expect(runs()[1]!.terminal_source).not.toBe('unconfirmed')
 })
 
 test('a fence pauses supervised launching with a sentence the person can act on', async () => {

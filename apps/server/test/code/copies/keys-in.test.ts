@@ -58,11 +58,35 @@ test('what isn’t plain JSON or TOML is a doubt: the same name twice, a comment
     expect(mayHoldKeys(name, 'true\n')).toBe(true)
 })
 
+test('a value that begins with “$” is a variable only as its whole name, and only where Claude Code fills it in', () => {
+  const env = (value: string) => ({ mcpServers: { docs: { env: { DB_PASSWORD: value } } } })
+  expect(json(env('${DB_PASSWORD}'))).toBe(false)
+  for (const value of [
+    '$ecretpass',
+    '$DB_PASSWORD',
+    '${DB_PASSWORD:-pear}',
+    '${DB}pear',
+    '${a b}',
+    '$',
+  ])
+    // prettier-ignore
+    expect(json(env(value)), value).toBe(true)
+  // Not in a place, or in a file, where it would only be a text.
+  expect(json({ mcpServers: { docs: { note: '${DB_PASSWORD}' } } })).toBe(true)
+  expect(mayHoldKeys('.claude/settings.json', '{"env":{"A":"${A}"}}')).toBe(true)
+  expect(mayHoldKeys('.codex/config.toml', 'model = "${A}"')).toBe(true)
+})
+
 test('in a text only what looks like a key counts', () => {
   for (const text of [
     'Never print a token or a key.',
     'Set API_KEY=$KEY first.',
     'See https://example.test/a:b and mail@example.test.',
+    'Ask for the password when you need it, and forget the password after that.',
+    'Tokens:\n- never print them',
+    'export TOKEN="${MY_TOKEN}" and curl -u "$USER:$PASSWORD" https://example.test',
+    'api_key = <your key>',
+    'Keyboard: every button has a name. The secret is to keep it short.',
   ])
     // prettier-ignore
     expect(mayHoldKeys('CLAUDE.md', text), text).toBe(false)
@@ -71,7 +95,36 @@ test('in a text only what looks like a key counts', () => {
     'Authorization: Bearer abcdefgh1234',
     'export MY_TOKEN=pear',
     'DB_PASSWORD: pear',
+    'Staging password: pear',
+    '**Password:** pear',
+    'Password=$ecretpass',
+    'The password is pear2024',
+    'Token: pear',
+    'api_key = pear',
+    'apiKey: "pear"',
+    'client_secret: pear',
+    'X-Api-Key: pear',
+    '| Password | pear |',
+    'curl -u atlas:pear https://example.test',
+    'tool --password pear',
+    'curl https://example.test/?token=pear',
+    'https://example.test/services/T00/B00/pearpear',
+    'glpat-madeupmadeup12',
   ])
     // prettier-ignore
     expect(mayHoldKeys('CLAUDE.md', text), text).toBe(true)
+  // However it is written.
+  fc.assert(
+    fc.property(
+      fc
+        .constantFrom('password', 'token', 'api_key', 'x-api-key', 'secret', 'access key')
+        .chain((word) => fc.mixedCase(fc.constant(word))),
+      fc.constantFrom(': ', '=', ' = ', ':', '": "', ' | '),
+      fc.stringMatching(/^[a-z0-9]{1,12}$/),
+      (word, between, value) => {
+        expect(mayHoldKeys('CLAUDE.md', `Use ${word}${between}${value} there.`)).toBe(true)
+        expect(mayHoldKeys('CLAUDE.md', `Use the ${word} there, ${value}.`)).toBe(false)
+      },
+    ),
+  )
 })

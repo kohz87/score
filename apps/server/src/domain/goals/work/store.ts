@@ -22,6 +22,7 @@ const WorkSchema = z.object({
   ...{ root: z.string().nullable(), branch: z.string().nullable(), base: z.string().nullable() },
   ...{ note: z.string().nullable(), files_left: z.int(), closed: z.int(), brake_after: z.int() },
   ...{ merged_into: z.string().nullable(), wait_until: z.string().nullable() },
+  ...{ wait_is_short: z.int(), holds_brought: z.int() },
   files: json(z.array(FileSchema)),
   ...{ word: z.string(), trouble_told: z.int(), left_behind: json(z.array(z.string())) },
   brought: json(
@@ -117,15 +118,29 @@ export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace)
 export function noteMerged(sqlite: DatabaseSync, goalId: string, into: string): void {
   sqlite.prepare('UPDATE goal_work SET merged_into = ? WHERE goal_id = ?').run(into, goalId)
 }
-/** When the plan's limit resets that ended its last turn; null: it waits for none. */
-export function noteLimit(sqlite: DatabaseSync, goalId: string, until: string | null): void {
-  sqlite.prepare('UPDATE goal_work SET wait_until = ? WHERE goal_id = ?').run(until, goalId)
+/** When the plan's limit resets that ended its last turn; null: it waits for none. `isShort`: for Score's own pace instead. */
+export function noteLimit(
+  sqlite: DatabaseSync,
+  goalId: string,
+  until: string | null,
+  isShort = false,
+): void {
+  sqlite
+    .prepare('UPDATE goal_work SET wait_until = ?, wait_is_short = ? WHERE goal_id = ?')
+    .run(until, isShort ? 1 : 0, goalId)
+}
+/** Whether a commit on its branch has a file that was only brought along. */
+export function noteHolds(sqlite: DatabaseSync, goalId: string, holds: boolean): void {
+  sqlite
+    .prepare('UPDATE goal_work SET holds_brought = ? WHERE goal_id = ?')
+    .run(holds ? 1 : 0, goalId)
 }
 export function noteFiles(
   sqlite: DatabaseSync,
   goalId: string,
-  { files, filesLeft, leftBehind = [] }: Pick<SavedPlace, 'files' | 'filesLeft' | 'leftBehind'>,
+  { files, filesLeft, leftBehind = [], isGrave = false }: Omit<SavedPlace, 'tree' | 'commit'>,
 ): void {
+  noteHolds(sqlite, goalId, isGrave)
   sqlite
     .prepare('UPDATE goal_work SET files = ?, files_left = ?, left_behind = ? WHERE goal_id = ?')
     .run(JSON.stringify(files), filesLeft, JSON.stringify(leftBehind), goalId)

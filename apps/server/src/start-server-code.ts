@@ -7,6 +7,7 @@ import { createCodeCommands } from './code/command.ts'
 import { createCodeComments } from './code/comments.ts'
 import { createCopyGit } from './code/copies/copy-git.ts'
 import { createGoalHome } from './code/copies/bring-home.ts'
+import { createCopyStore } from './code/copies/copy-store.ts'
 import { createGoalPlace } from './code/copies/goal-place.ts'
 import { createWorkCopies, type WorkCopies } from './code/copies/work-copies.ts'
 import { createCodeFolders, gitOf } from './code/folders.ts'
@@ -214,7 +215,10 @@ export function buildServerCode(deps: ServerCodeDeps): ServerCode {
   return {
     screen,
     copies: workCopies,
-    goals: createGoalPlace({ copies: workCopies, git: copyGit, spawn, home: goalHome }),
+    goals: createGoalPlace({
+      ...{ copies: workCopies, store: createCopyStore(db, now), git: copyGit, spawn },
+      home: goalHome,
+    }),
     ready: Promise.allSettled([asks.ready, commands.ready, remote.ready, workCopies.ready]).then(
       () => undefined,
     ),

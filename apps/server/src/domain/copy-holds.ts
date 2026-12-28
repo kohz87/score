@@ -29,6 +29,7 @@ export function copyHold(
     .prepare(
       `SELECT m.job_id, m.agent_id, c.going_branch FROM message_runs m
        LEFT JOIN work_copies c ON c.job_id = m.job_id AND c.agent_id = m.agent_id
+         AND c.set_aside_at IS NULL
        WHERE m.turn_id = ? AND m.job_id IS NOT NULL AND m.orchestration_attempt_id IS NULL`,
     )
     .get(turnId) as { job_id: string; agent_id: string; going_branch: string | null } | undefined

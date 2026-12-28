@@ -26,7 +26,12 @@ function placed() {
   at.at.team.set('builder', { cwd: own, engine: 'score', asked: 0 })
   at.at.db.sqlite.prepare('UPDATE coding_agents SET workspace = ?').run(own)
   const git = createCopyGit({ sandbox: at.box, rows: NO_ROWS, sleep: async () => {}, home: at.home }) // prettier-ignore
-  const place = createGoalPlace({ copies: all.copies, git, spawn: makeCheckSpawner(policy) })
+  const place = createGoalPlace({
+    copies: all.copies,
+    store: all.store,
+    git,
+    spawn: makeCheckSpawner(policy),
+  })
   return { ...all, base, place, own, up, top }
 }
 const put = (file: string, text: string) => {

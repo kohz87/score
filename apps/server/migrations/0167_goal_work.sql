@@ -33,6 +33,8 @@ CREATE TABLE goal_work (
   merged_into TEXT,
   -- Decision 244: a plan's limit ended its last turn, and resets then. While the goal runs, its next turn waits for it.
   wait_until TEXT,
+  -- 1: it isn't a plan's limit that it waits for, but Score's own pace of starting programs.
+  wait_is_short INTEGER NOT NULL DEFAULT 0 CHECK (wait_is_short IN (0, 1)),
   -- Stands in what an agent tells Score at the end of a turn; new for each round. A block quoted from a file doesn't have it.
   word TEXT NOT NULL DEFAULT '',
   -- 1: the agent was told that its copy can't be committed as it is (an open merge, another branch). The next time the person is asked.
@@ -41,6 +43,8 @@ CREATE TABLE goal_work (
   left_behind TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(left_behind)),
   -- The person's files that Score put into its copy or above it: name, place and Git's ids of the text. They are never committed.
   brought TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(brought)),
+  -- 1: as of the last look a commit on its branch has a file that was only brought along.
+  holds_brought INTEGER NOT NULL DEFAULT 0 CHECK (holds_brought IN (0, 1)),
   CHECK (made = 1 OR base IS NULL)
 ) STRICT;
 

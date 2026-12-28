@@ -144,7 +144,9 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
     }
     // The same step is given again, so no round is counted for it.
     if (open.state === 'next' && !late && work.wait_until !== null) {
-      const wants = db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
+      const wants =
+        work.wait_is_short === 1 ||
+        db.read((sqlite) => newestOrders(sqlite, goalId).orders.goOnAfterReset)
       if (wants && !isReset(work.wait_until, now())) return false
       if (!wants) {
         await write(goalId, ['running'], (sqlite, now) => pauseGoal(sqlite, goalId, { reason: 'limit', note: null }, now)) // prettier-ignore
@@ -190,7 +192,7 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
       return []
     })
     if (saved.isGrave) {
-      const note = `${saved.trouble} Take it out of them or end the goal.`
+      const note = `${saved.trouble} Take it out of them, end the goal or start clean.`
       await write(id, ['running'], (sqlite, now) => pauseGoal(sqlite, id, { reason: 'asks', note }, now)) // prettier-ignore
       return true
     }

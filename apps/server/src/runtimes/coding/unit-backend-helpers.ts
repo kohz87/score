@@ -6,8 +6,6 @@ import type { RunSession } from './coding-socket.ts'
 import type { StopReason } from './process.ts'
 import { parseReceipt } from './supervisor.mjs'
 
-/** Policy, not protocol: how many units one installation may start per minute (unique names bypass systemd's own counters, §6b). */
-export const LAUNCHES_PER_MINUTE = 30
 /** A file the installation keeps (beside its journal, outside the home) once the unit check has passed (decision 69). */
 export const UNIT_CAPABLE_FILE = 'unit-capable.json'
 export const MARKER_PAUSE =
