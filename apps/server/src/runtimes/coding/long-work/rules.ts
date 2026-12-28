@@ -26,6 +26,12 @@ export interface Look extends TryResult {
   /** Files that changed while it was made: then it says nothing. */
   moved: string[]
 }
+/** How it was asked is Score's own note, not for the page. */
+const withoutForm = (row: z.infer<typeof TriedRow>): FolderRules['tried'][number] => {
+  const one: FolderRules['tried'][number] & { form?: string } = { ...row }
+  delete one.form
+  return one
+}
 const NAMED_MOST = 50
 /** By name, those of the project first. */
 const watchedOf = (files: Record<string, string>): Pick<FolderRules, 'watched' | 'watchedMore'> => {
@@ -86,7 +92,7 @@ export class FolderRulesKeeper {
       before: [...new Set([...checks.before.map(({ name }) => name), ...checks.untried])],
       after: checks.after,
       changed: [...changed, ...others.map((command) => `the answer to “${command}”`)],
-      ...{ tried: (row?.tried ?? []).map(({ form: _, ...one }) => one), notes: row?.notes ?? [] },
+      ...{ tried: (row?.tried ?? []).map(withoutForm), notes: row?.notes ?? [] },
       ...watchedOf(none ? {} : checks.files),
     }
   }

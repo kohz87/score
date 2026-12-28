@@ -41,7 +41,7 @@ const NODE = new Set(builtinModules)
 const withoutRemarks = (text: string, node: boolean) =>
   text.replace(node ? /^[ \t]*\/\/.*$/gm : /^[ \t]*#.*$/gm, '')
 const literalsOf = (line: string): string[] =>
-  [...line.matchAll(/'([^'\n]*)'|"([^"\n]*)"|\`([^`\n]*)`/g)].map(
+  [...line.matchAll(/'([^'\n]*)'|"([^"\n]*)"|`([^`\n]*)`/g)].map(
     (one) => one[1] ?? one[2] ?? one[3] ?? '',
   )
 /** Parts of a path beside each other, as in `join(here, "..", "lib")` and `here / "lib" / "x.json"`: each run of them. */
