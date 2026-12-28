@@ -1,5 +1,13 @@
-import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import {
+  linkSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import type { DatabaseSync } from 'node:sqlite'
 import fc from 'fast-check'
@@ -9,14 +17,17 @@ import { outputOf } from '../../src/runtimes/coding/long-work/output-file.ts'
 import { WorkState } from '../../src/runtimes/coding/long-work/work-state.ts'
 import { readOutput, WorkKeeper } from '../../src/runtimes/coding/long-work/work-store.ts'
 import { migrationDir, open } from '../db-helpers.ts'
+import { FIXTURES } from './coding-fixtures.ts'
 
 // What a person sees of a command or an own agent: its name and the end of what it wrote. Decision 246.
 
 const SECRET = `sk-ant-api03-${'a1B2'.repeat(20)}`
+const AT = '2026-01-01T00:00:00.000Z'
 let dir: string
 let tasks: string
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), 'score-out-'))
+  // Not below TMPDIR: when that lies in the program's own folder, nothing here would be elsewhere.
+  dir = mkdtempSync('/tmp/score-out-')
   vi.stubEnv('TMPDIR', dir)
   tasks = join(dir, `claude-${process.getuid!()}`, 'project', 'session', 'tasks')
   mkdirSync(tasks, { recursive: true })
@@ -94,20 +105,19 @@ const started = (id: string, description: string, agent = false) => ({
 })
 
 test('names are cleaned like output, and before they are cut', () => {
-  const at = '2026-01-01T00:00:00.000Z'
   const hidden = `${SECRET.slice(0, 20)}\x1b[31m${SECRET.slice(20)}`
   const work = new WorkState('run')
-  work.record(started('a', `run ${hidden}`), at)
-  work.record(started('b', 'rm \u{202e}txt.exe\u{2069} \x07\x1b[2Jend'), at)
-  work.record(started('c', `${'\x1b[31m'.repeat(200)}${'w '.repeat(200)}${hidden}`), at)
-  work.record(started('d', `look at ${hidden}`, true), at)
+  work.record(started('a', `run ${hidden}`), AT)
+  work.record(started('b', 'rm \u{202e}txt.exe\u{2069} \x07\x1b[2Jend'), AT)
+  work.record(started('c', `${'\x1b[31m'.repeat(200)}${'w '.repeat(200)}${hidden}`), AT)
+  work.record(started('d', `look at ${hidden}`, true), AT)
   const doing = (name: string, input: object) => {
     const content = [{ type: 'tool_use', id: 'u', name, input }]
-    work.record({ type: 'assistant', parent_tool_use_id: null, message: { content } }, at)
-    return work.value(at).now
+    work.record({ type: 'assistant', parent_tool_use_id: null, message: { content } }, AT)
+    return work.value(AT).now
   }
   const now = [doing('Bash', { command: `echo ${hidden}` }), doing('Odd', { words: hidden })]
-  const { commands, agents } = work.value(at)
+  const { commands, agents } = work.value(AT)
   const said = [...now, ...commands.map((one) => one.text), ...agents.map((one) => one.name)]
   expect(said).toHaveLength(6)
   for (const sign of ['a1B2', '\x1b', '\x07', '[31m', '\u{202e}', '\u{2069}'])
@@ -138,4 +148,29 @@ test('what an own agent did is kept when it ends, and is there after a restart',
     expect(readOutput(sqlite, 'run', 'a')?.text).toBe('Reading one.md\nIt says hello.'),
   )
   keeper.end()
+})
+
+test('in the recordings of the real program the list has the model’s words, and Score the command', () => {
+  let differ = 0
+  for (const name of readdirSync(`${FIXTURES}long-work/`)) {
+    const work = new WorkState('run')
+    const commands = new Map<string, string>()
+    const wanted = new Map<string, string>()
+    for (const text of readFileSync(`${FIXTURES}long-work/${name}`, 'utf8').trim().split('\n')) {
+      const record = JSON.parse(text) as Record<string, unknown>
+      work.record(record, AT)
+      const content = (record['message'] as { content?: unknown } | undefined)?.content
+      if (Array.isArray(content))
+        for (const block of content as { id?: string; input?: { command?: string } }[])
+          if (block.id && block.input?.command) commands.set(block.id, block.input.command)
+      if (record['subtype'] !== 'task_started' || record['task_type'] !== 'local_bash') continue
+      const command = commands.get(String(record['tool_use_id']))
+      if (record['is_backgrounded'] !== true || command === undefined) continue
+      wanted.set(String(record['task_id']), command)
+      if (command !== record['description']) differ += 1
+    }
+    const shown = new Map(work.value(AT).commands.map(({ id, text }) => [id, text]))
+    for (const [id, command] of wanted) expect(shown.get(id), name).toBe(command)
+  }
+  expect(differ).toBeGreaterThan(0)
 })

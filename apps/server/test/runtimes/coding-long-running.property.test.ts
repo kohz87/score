@@ -1,4 +1,3 @@
-import { readdirSync, readFileSync } from 'node:fs'
 import type { DatabaseSync } from 'node:sqlite'
 import fc from 'fast-check'
 import { beforeEach, expect, test } from 'vitest'
@@ -7,7 +6,6 @@ import { chatRunning, noteSeen } from '../../src/runtimes/coding/long-work/runni
 import { WorkState } from '../../src/runtimes/coding/long-work/work-state.ts'
 import { saveWork } from '../../src/runtimes/coding/long-work/work-store.ts'
 import { migrationDir, open, type Row } from '../db-helpers.ts'
-import { FIXTURES } from './coding-fixtures.ts'
 
 // Decision 246: whatever order the program's news comes in, "Running now" has one true line for each, and nothing runs in it once its
 // turn is over.
@@ -63,7 +61,8 @@ const newsArb = tasksArb.chain((tasks) => {
   return fc
     .tuple(
       fc.shuffledSubarray(each, { minLength: each.length }),
-      fc.array(fc.constantFrom(...each)),
+      // A second beginning of an own agent is no repetition: it works once more.
+      fc.array(fc.constantFrom(...each.filter((one) => one.subtype !== 'task_started'))),
     )
     .map(([all, again]) => ({ tasks, news: [...all, ...again] }))
 })
@@ -191,6 +190,43 @@ test('an own agent that was given more to do works again, can be stopped, and ma
   }
 })
 
+test('a list that comes late, and names what is over, changes nothing', () => {
+  fc.assert(
+    fc.property(tasksArb, (all) => {
+      const tasks = all.filter((task) => task.end !== null)
+      const work = new WorkState('run')
+      for (const task of tasks) for (const one of [started(task), told(task)]) work.record(one, time(0)) // prettier-ignore
+      const before = work.value(time(1))
+      work.record(listed(tasks), time(1))
+      expect(work.value(time(1))).toEqual(before)
+      work.record(listed([]), time(1))
+      expect(work.value(time(1))).toEqual(before)
+    }),
+  )
+})
+
+test('of more failures than a turn tells of, the missing ones are counted until they were opened', () => {
+  clean()
+  turn('run', 'job')
+  const work = new WorkState('run')
+  const save = () => saveWork(sqlite, work.value(time(99)))
+  const fail = (n: number, command: boolean) => {
+    const task: Task = { id: `${command ? 'c' : 'a'}${n}`, command, end: 'failed' }
+    for (const one of [started(task), told(task)]) work.record(one, time(n))
+  }
+  fail(0, true)
+  save()
+  noteSeen(sqlite, 'run', 'c0', time(0))
+  for (let n = 1; n <= 60; n += 1) for (const command of [true, false]) fail(n, command)
+  save()
+  // 120 weren't opened: 50 of each kind have room.
+  expect(chatRunning(sqlite, 'job', time(99))).toMatchObject({ itemsLeft: 20 })
+  // Its window was open when it lost its place.
+  noteSeen(sqlite, 'run', 'c1', time(99))
+  const { items, itemsLeft } = chatRunning(sqlite, 'job', time(99))
+  expect([items.length, itemsLeft]).toEqual([100, 19])
+})
+
 test('what runs and an unopened failure stay in the list, however much is over after them', () => {
   fc.assert(
     fc.property(fc.boolean(), fc.integer({ min: 50, max: 620 }), (command, many) => {
@@ -292,31 +328,6 @@ test('a command is known by its call, whatever the model says about it, also bes
       )
     }),
   )
-})
-
-test('in the recordings of the real program the list has the model’s words, and Score the command', () => {
-  let differ = 0
-  for (const name of readdirSync(`${FIXTURES}long-work/`)) {
-    const work = new WorkState('run')
-    const commands = new Map<string, string>()
-    const wanted = new Map<string, string>()
-    for (const text of readFileSync(`${FIXTURES}long-work/${name}`, 'utf8').trim().split('\n')) {
-      const record = JSON.parse(text) as Record<string, unknown>
-      work.record(record, time(0))
-      const content = (record['message'] as { content?: unknown } | undefined)?.content
-      if (Array.isArray(content))
-        for (const block of content as { id?: string; input?: { command?: string } }[])
-          if (block.id && block.input?.command) commands.set(block.id, block.input.command)
-      if (record['subtype'] !== 'task_started' || record['task_type'] !== 'local_bash') continue
-      const command = commands.get(String(record['tool_use_id']))
-      if (record['is_backgrounded'] !== true || command === undefined) continue
-      wanted.set(String(record['task_id']), command)
-      if (command !== record['description']) differ += 1
-    }
-    const shown = new Map(work.value(time(1)).commands.map(({ id, text }) => [id, text]))
-    for (const [id, command] of wanted) expect(shown.get(id), name).toBe(command)
-  }
-  expect(differ).toBeGreaterThan(0)
 })
 
 test('a failure stays until its output was opened, and only a failure waits for that', () => {

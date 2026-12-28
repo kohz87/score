@@ -193,12 +193,17 @@ export class WorkState {
     const [steps, stepsLeft] = newest([...this.steps.values()], LONG_WORK_MOST.steps)
     const [commands, commandsLeft] = newest(shown(this.commands), LONG_WORK_MOST.commands)
     const [agents, agentsLeft] = newest(shown(this.agents), LONG_WORK_MOST.agents)
+    const sent = new Set([...commands, ...agents].map((one) => one.id))
+    const failedLeft = [...this.commands.values(), ...this.agents.values()]
+      .filter((one) => one.state === 'failed' && !sent.has(one.id))
+      .map((one) => one.id)
     const state = this.over
       ? 'ended'
       : ({ running: 'working', requires_action: 'asking', idle: 'waiting' } as const)[this.session]
     return {
       ...{ runId: this.runId, state, now: state === 'working' ? this.now : null },
       ...{ steps, stepsLeft, commands, commandsLeft, agents, agentsLeft, updatedAt: at },
+      ...(failedLeft.length > 0 ? { failedLeft } : {}),
     }
   }
 
@@ -246,13 +251,6 @@ export class WorkState {
       const text = typeof description === 'string' ? description : ''
       if (task['task_type'] === 'local_bash' && !this.commands.has(id)) this.command(id, text, at)
     }
-    // An own agent that was given more to do: the program names it as open once more, by the same id.
-    for (const id of ids) {
-      const agent = this.agents.get(id)
-      if (!agent || agent.state === 'running' || this.listed.includes(id)) continue
-      this.agents.delete(id)
-      this.agents.set(id, { ...agent, state: 'running', startedAt: at, endedAt: null })
-    }
     // Gone from the list without a word of how it ended.
     for (const id of this.listed) if (!ids.includes(id)) this.finish(id, 'stopped', at, null)
     this.listed = ids
@@ -265,6 +263,13 @@ export class WorkState {
     })
     if (gone) this.files.delete(gone)
     this.endedEarly(id)
+  }
+  /** An own agent that was given more to do begins once more by the same id. A list alone may be late: an end stays an end. */
+  private startedAgain(id: string, at: string): void {
+    const agent = this.agents.get(id)
+    if (!agent || agent.state === 'running') return
+    this.agents.delete(id)
+    this.agents.set(id, { ...agent, state: 'running', startedAt: at, endedAt: null })
   }
   private endedEarly(id: string): void {
     const early = this.early.get(id)
@@ -297,7 +302,7 @@ export class WorkState {
         })
         if (gone) this.did.delete(gone)
         this.endedEarly(id)
-      }
+      } else this.startedAgain(id, at)
       return true
     }
     const progress = Progress.safeParse(value).data

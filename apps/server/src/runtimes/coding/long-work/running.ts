@@ -48,6 +48,8 @@ export function chatRunning(
   const turns: ChatRunning['turns'] = []
   const open: RunningItem[] = []
   const over: RunningItem[] = []
+  /** Failures nobody opened that a turn has no room to tell of. */
+  let missing = 0
   for (const row of rows) {
     const turn = Turn.parse(row)
     const work = workOfRow(row)
@@ -63,6 +65,7 @@ export function chatRunning(
       ...work.agents.map((one) => ({ ...one, kind: 'agent' as const, exitCode: null })),
     ]
     const opened = new Set(seen.all(runId).map((one) => String(one['task_id'])))
+    missing += (work.failedLeft ?? []).filter((id) => !opened.has(id)).length
     const alone = state === 'waiting' && tasks.filter((one) => one.state === 'running').length === 1
     for (const { id, kind, name, state: its, exitCode, startedAt, endedAt } of tasks) {
       const runs = its === 'running'
@@ -78,7 +81,7 @@ export function chatRunning(
     .sort((a, b) => Number(b.state === 'running') - Number(a.state === 'running') || byTime(b, a))
     .slice(0, RUNNING_MOST)
   return {
-    ...{ at, turns, items: shown.sort(byTime), itemsLeft: open.length - shown.length },
+    ...{ at, turns, items: shown.sort(byTime), itemsLeft: open.length - shown.length + missing },
     over: over.sort((a, b) => byTime(ended(b), ended(a))).slice(0, RUNNING_MOST),
   }
 }
@@ -97,9 +100,11 @@ export function noteSeen(
   now: string,
 ): DomainEventDraft[] {
   const work = readWork(sqlite, runId)
-  const failed = [...(work?.commands ?? []), ...(work?.agents ?? [])].some(
-    (one) => one.id === id && one.state === 'failed',
-  )
+  const failed =
+    work?.failedLeft?.includes(id) ||
+    [...(work?.commands ?? []), ...(work?.agents ?? [])].some(
+      (one) => one.id === id && one.state === 'failed',
+    )
   if (!work || !failed) return []
   const { changes } = sqlite
     .prepare('INSERT OR IGNORE INTO coding_work_seen (run_id, task_id, seen_at) VALUES (?, ?, ?)')
