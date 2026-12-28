@@ -1,6 +1,6 @@
 import { redact } from '../../../redact.ts'
 import { escapeUnseen } from '../../score/tools/card.ts'
-import type { AskReason } from './ask-session.ts'
+import type { AskReason, Sender } from './ask-session.ts'
 import type { Question } from './question-types.ts'
 
 /** What of a check's own words fits under a card. */
@@ -26,3 +26,19 @@ export function withReason(question: Question, why: AskReason | undefined): Ques
     : `${who}${said === '' ? '' : ', with words that Score can’t show here'}.`
   return { ...question, reason: `${question.reason} ${reason}`, grant: null }
 }
+
+/** So much of the name an agent of the program was given fits into a sentence. */
+const NAME_MAX = 80
+export const nameOf = ({ name }: Sender): string => {
+  const line = redact(name.replace(/\s+/g, ' ').trim())
+  return `“${escapeUnseen(line.length > NAME_MAX ? `${line.slice(0, NAME_MAX)} …` : line)}”`
+}
+
+/** Says under the card which of the program's own agents asks. */
+export const withSender = (question: Question, from: Sender | undefined): Question =>
+  from
+    ? {
+        ...question,
+        reason: `${question.reason} Asked by its own agent ${nameOf(from)}${from.own ? ', which works in a copy of the project' : ''}.`,
+      }
+    : question

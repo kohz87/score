@@ -27,6 +27,17 @@ export interface AskedQuestion {
   input: unknown
   /** Why the program asks, when it says so (only over its host protocol). */
   why?: AskReason
+  /** One of the program's own agents asks; absent: the turn itself does, or that isn't said. */
+  from?: Sender
+}
+export interface Sender {
+  id: string
+  /** As the program calls it: words of a model. */
+  name: string
+  /** Where it works: the folder of the turn, or a copy. */
+  folder: string
+  /** The folder is a copy of the project. */
+  own: boolean
 }
 /** `other`: an ordinary question. `hook`: a check of the project says "ask"; `rule`: one of its rules does. */
 export interface AskReason {

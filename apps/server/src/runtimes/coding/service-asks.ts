@@ -113,13 +113,15 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     return (
       this.asking()?.begin({
         ...{ ...turn, runId, agentId: agent.id },
-        waits: (waits) => {
-          entry.asking = waits
-          this.places.asks(agent.runtime, runId, waits)
-          void this.tellWaits()
-        },
+        waits: (waits) => this.waitsForPerson(entry, agent, waits),
       }) ?? null
     )
+  }
+
+  protected waitsForPerson(entry: ActiveRun, { runtime }: StoredCodingAgent, waits: boolean): void {
+    entry.asking = waits
+    this.places.asks(runtime, entry.runId, waits)
+    void this.tellWaits()
   }
 
   protected endAsker(runId: string): void {
@@ -210,26 +212,16 @@ export abstract class CodingRuntimeAsks extends CodingRuntimeLaunch {
     return can
   }
 
-  /** The sentences under the reply about what this version can't do, each the first time only; `''` for none. */
-  protected async cantNotes(entry: ActiveRun, driver: Driver): Promise<string> {
-    if (!entry.cantAsk && !entry.cantLong) return ''
+  /** The sentence under the reply, the first time a version can't ask; `''` afterwards. */
+  protected async cantAskNote(entry: ActiveRun, driver: Driver): Promise<string> {
+    if (!entry.cantAsk) return ''
     const { version } = await this.deps.locator.detect(driver)
-    const it = `${driver.label} ${version ?? ''}`
-    const first = (kind: string): boolean =>
-      Number(
-        this.deps.db.sqlite
-          .prepare("INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING")
-          .run(`${kind}:${driver.runtime}@${version ?? 'unknown'}`).changes,
-      ) > 0
-    const notes: string[] = []
-    if (entry.cantAsk && first('cant_ask'))
-      notes.push(
-        `${it} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`,
-      )
-    if (entry.cantLong && first('cant_long'))
-      notes.push(
-        `Score hasn’t been tried with ${it} for long work, so this was an ordinary turn. Score says this once for each version.`,
-      )
-    return notes.join('\n\n')
+    const key = `cant_ask:${driver.runtime}@${version ?? 'unknown'}`
+    const { changes } = this.deps.db.sqlite
+      .prepare("INSERT INTO meta (key, value) VALUES (?, '1') ON CONFLICT (key) DO NOTHING")
+      .run(key)
+    return Number(changes) === 0
+      ? ''
+      : `${driver.label} ${version ?? ''} can’t pass its questions on to you in a way Score knows, so what it would ask about is refused. Score says this once for each version.`
   }
 }

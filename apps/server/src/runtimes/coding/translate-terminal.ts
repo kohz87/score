@@ -6,6 +6,7 @@ import { endProgramTools } from '../../domain/open-tools.ts'
 import { CODING_OUTPUT_BYTES, CODING_RESULT_BYTES } from '../../domain/orchestration/ops.ts'
 import { applyCliTtft } from '../../domain/run-speed.ts'
 import { CANT_SEE, picturesSaidTo } from '../../domain/turn-pictures.ts'
+import { closeRunQuestions } from '../../domain/questions.ts'
 import { recordRunResult } from '../../domain/workflows/verdict.ts'
 import { readRun, runDraft, runLifecycle } from '../../domain/engine/run-records.ts'
 import type { DatabaseSync } from 'node:sqlite'
@@ -77,6 +78,7 @@ export function terminalObservation(
       return [
         // After the run's own end, which says why they closed.
         ...closeRunApprovals(sqlite, runId, now),
+        ...closeRunQuestions(sqlite, runId, now),
         ...stoppedSubagents,
         ...(changed ? [runDraft(sqlite, runId)] : []),
         ...completeRunMessage(sqlite, runId, now, {

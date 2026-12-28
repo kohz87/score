@@ -217,8 +217,8 @@ export abstract class CodingRuntimeLaunch extends CodingRuntimeDelivery {
         onStop: (cause) => this.deps.onStop?.(cause),
         onStopError: (error) => this.deps.onError?.(error),
         parser,
-        maxMs: deadline === 'none' ? 'none' : Math.max(1, deadline - Date.now()),
-        long,
+        // Long work has no deadline and never comes here (`wayOf`).
+        maxMs: Math.max(1, Number(deadline) - Date.now()),
         graceMs: this.deps.graceMs ?? 5_000,
         onEvent: (event) =>
           onEvent(event).catch((error: unknown) => {

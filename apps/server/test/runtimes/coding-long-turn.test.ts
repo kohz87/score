@@ -1,66 +1,53 @@
 import { existsSync, readdirSync } from 'node:fs'
 import { join } from 'node:path'
 import fc from 'fast-check'
-import { expect, test, vi } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 import {
   addAgent,
-  boot,
-  calls,
+  beforeEachHarness,
   coding,
   db,
   finished,
   home,
   makeRoom,
-  pidAlive,
-  processRows,
-  rebootWith,
   replies,
   request,
-  roomId,
-  runRow,
   runs,
   say,
-  setupCodingRuntime,
-  spawned,
-} from './coding-runtime-helpers.ts'
-import { allEnded, answer, cards, grants, untilAsked } from './coding-asks-helpers.ts'
+} from './coding-units-runtime-helpers.ts'
+import {
+  allEnded,
+  answer,
+  begin,
+  calls,
+  cards,
+  count,
+  grants,
+  leftRunning,
+  nothingLeft,
+  reboot,
+  running,
+  stop,
+  text,
+  until,
+  untilAsked,
+} from './coding-long-helpers.ts'
 
-// LW-2: a long turn from the person's message to the answer, with the made-up Claude Code (fixtures/coding/fake-long.mjs).
+// LW-2: a long turn from the person's message to the answer, in its unit.
 
-setupCodingRuntime()
+beforeEach(beforeEachHarness)
+afterEach(nothingLeft)
 
-const TRIED = '2.1.358'
-type Options = NonNullable<Parameters<typeof boot>[0]>
-async function begin(options: Options = {}, permission = 'workspace-write'): Promise<void> {
-  await rebootWith({ version: TRIED, ...options })
-  await addAgent({ permission })
-  db.sqlite.prepare("UPDATE coding_agents SET long_work = 1 WHERE id = 'coder'").run()
-  await makeRoom()
-}
-const text = () => JSON.stringify(replies().map(({ parts }) => parts))
-const stop = async () => {
-  const at = db.sqlite
-    .prepare("SELECT message_id AS id FROM message_runs WHERE state = 'active'")
-    .get()!
-  const said = await request('POST', `/api/rooms/${roomId}/messages/${at['id']}/stop`)
-  expect(said.statusCode, said.body).toBeLessThan(300)
-}
-const until = (check: () => void) => vi.waitFor(check, { timeout: 15_000, interval: 20 })
 const work = async () =>
   (await request('GET', `/api/coding-agents/runs/${runs()[0]!.id}/work`)).json()
-const pending = () =>
-  db.sqlite.prepare("SELECT count(*) AS n FROM message_runs WHERE state = 'pending'").get()!['n']
+const pending = () => count("message_runs WHERE state = 'pending'")
 const quiet = () =>
   db.sqlite.prepare('SELECT quiet_since AS q FROM messages WHERE id = ?').get(replies()[0]!.id)![
     'q'
   ]
-const running = (id: string) =>
-  until(() =>
-    expect(coding.workOf(runs()[0]!.id)?.commands.map((one) => one.id) ?? []).toContain(id),
-  )
 
 test('off for all: an ordinary turn is started as ever, and has no work to show', async () => {
-  await rebootWith({ version: TRIED })
+  await reboot()
   await addAgent()
   await makeRoom()
   await say('@coder hello')
@@ -70,18 +57,6 @@ test('off for all: an ordinary turn is started as ever, and has no work to show'
   expect(args.join(' ')).not.toContain('stdio')
   expect(calls()[0]!.env).toContain('CLAUDE_CODE_DISABLE_BACKGROUND_TASKS')
   expect(await work()).toEqual({ work: null })
-})
-
-test('a version it wasn’t tried with keeps today’s way, and that is said once', async () => {
-  await begin({ version: '2.1.355' })
-  await say('@coder hello')
-  await finished()
-  await say('@coder again')
-  await finished(2)
-  expect(calls()[0]!.args).not.toContain('--input-format')
-  expect(text().match(/hasn’t been tried with Claude Code 2\.1\.355 for long work/g)).toHaveLength(
-    1,
-  )
 })
 
 test('how a long turn is started', async () => {
@@ -175,15 +150,14 @@ test('two results with a command between them: one answer, and the command with 
 test.each(['stop', 'deaf'])(
   'Stop with a command in the background (%s): nothing runs on',
   async (name) => {
-    await begin({ graceMs: 300 })
+    await begin()
     await say(`@coder [long:${name}]`)
     await running('bg1')
     const [run] = runs()
     await stop()
     await allEnded()
-    expect(runRow(run!.id).status).toBe('cancelled')
-    expect(processRows()).toEqual([])
-    for (const pid of spawned) expect(pidAlive(-pid)).toBe(false)
+    expect(runs()[0]!.status).toBe('cancelled')
+    expect(leftRunning()).toEqual([])
     expect(coding.workOf(run!.id)).toMatchObject({
       state: 'ended',
       commands: [{ state: 'stopped' }],
@@ -193,7 +167,7 @@ test.each(['stop', 'deaf'])(
 )
 
 test('LW2-d: Stop at any moment: nothing runs on', async () => {
-  await begin({ graceMs: 200 })
+  await begin()
   await fc.assert(
     fc.asyncProperty(
       ...([fc.constantFrom('stop', 'deaf', 'background', 'hang'), fc.nat(900)] as const),
@@ -205,8 +179,7 @@ test('LW2-d: Stop at any moment: nothing runs on', async () => {
         await stop()
         await allEnded()
         expect(runs().at(-1)!.status).toBe('cancelled')
-        expect(processRows()).toEqual([])
-        for (const pid of spawned) expect(pidAlive(-pid)).toBe(false)
+        expect(leftRunning()).toEqual([])
       },
     ),
     { numRuns: 6 },
@@ -260,9 +233,9 @@ test.each(['once', 'deny'] as const)(
     expect(cards()).toHaveLength(1)
     expect(runs()[0]!.status).toBe('completed')
     expect(text()).toContain(choice === 'once' ? 'toolu_ask2 allow' : 'The person said no')
-    // The yes was for the call that was asked about, and the later one that used it stands beside it.
-    expect(db.sqlite.prepare('SELECT tool_use_id, used_call FROM coding_allows').all()).toEqual(
-      choice === 'once' ? [{ tool_use_id: 'toolu_ask1', used_call: 'toolu_ask2' }] : [],
+    // The yes was for the call that was asked about.
+    expect(db.sqlite.prepare('SELECT tool_use_id FROM coding_allows').all()).toEqual(
+      choice === 'once' ? [{ tool_use_id: 'toolu_ask1' }] : [],
     )
   },
 )

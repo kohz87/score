@@ -1,4 +1,4 @@
-import { PROJECT_SETTINGS_BELOW } from './asks/protected.ts'
+import { PROJECT_SETTINGS_BELOW, PROJECT_SETTINGS_BUT_COPIES } from './asks/protected.ts'
 import type { DriverRunOptions } from './types.ts'
 
 /** Secret files nobody wants an agent to read, wherever they are. */
@@ -31,12 +31,15 @@ const CLAUDE_WRITE_TOOLS = ['Edit', 'Write', 'NotebookEdit'] as const
  * What decides which questions Claude Code asks, and other programs' settings: edits in its folder are accepted without a
  * question, so without these an agent could allow itself everything (RT.CC-11).
  */
-export function claudeWriteRules({
-  folders,
-  settings,
-}: NonNullable<DriverRunOptions['denyWrites']>): string[] {
+export function claudeWriteRules(
+  { folders, settings }: NonNullable<DriverRunOptions['denyWrites']>,
+  /** Its own agents work in copies of the project (LW-2). */
+  copies = false,
+): string[] {
   const own = [...folders, ...settings].flatMap((path) => [`/${path}`, `/${path}/**`])
-  const below = PROJECT_SETTINGS_BELOW.map((pattern) => `/${pattern}`)
+  const below = (copies ? PROJECT_SETTINGS_BUT_COPIES : PROJECT_SETTINGS_BELOW).map(
+    (pattern) => `/${pattern}`,
+  )
   return CLAUDE_WRITE_TOOLS.flatMap((tool) =>
     [...new Set([...own, ...below])].map((pattern) => `${tool}(${pattern})`),
   )

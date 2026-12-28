@@ -23,9 +23,14 @@ const Open = z.object({
 })
 const Answered = z.object({
   type: z.literal('user'),
-  tool_use_result: z.unknown(),
+  tool_use_result: z.unknown().optional(),
   message: z.object({
-    content: z.array(z.object({ type: z.literal('tool_result'), tool_use_id: z.string() })),
+    content: z.array(
+      z.object({
+        ...{ type: z.literal('tool_result'), tool_use_id: z.string() },
+        is_error: z.boolean().optional(),
+      }),
+    ),
   }),
 })
 const InBackground = z.object({ backgroundTaskId: z.string() })
@@ -59,9 +64,11 @@ export class BackgroundPlaces {
           this.free(call)
         }
     const answered = Answered.safeParse(value).data
-    // Refused, or it never went into the background.
-    if (answered && !InBackground.safeParse(answered.tool_use_result).success)
-      for (const { tool_use_id: call } of answered.message.content) this.free(call)
+    // Refused, or it never went into the background. Of a call of its own agents the result isn't told, only the refusal.
+    const told = answered?.tool_use_result
+    const front = told !== undefined && !InBackground.safeParse(told).success
+    for (const { tool_use_id: call, is_error: refused } of answered?.message.content ?? [])
+      if (front || refused === true) this.free(call)
   }
 
   private free(call: string): void {

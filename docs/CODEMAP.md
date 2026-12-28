@@ -2180,10 +2180,12 @@ likely to be the entry point for a change.
 - `apps/server/src/runtimes/coding/engine-change.ts` — the coding side of a change.
 - `apps/server/src/runtimes/coding/service-long.ts` — a long turn (LW-2), behind `coding_agents.long_work`, off for all: input, messages, questions, its end.
 - `apps/server/src/runtimes/coding/long-work/` — long work with Claude Code (LW-2): how it is started, its host, parser and data.
-- `apps/server/src/runtimes/coding/long-work/claude-long.ts` — how Claude Code is started for long work, and the versions it was tried with.
+- `apps/server/src/runtimes/coding/long-work/claude-long.ts` — how Claude Code is started for long work; `versions.ts` — the versions it may be.
 - `apps/server/src/runtimes/coding/long-work/host.ts` — the host's side of Claude Code's protocol: when the input is closed, questions, Stop; `records.ts` — its records.
 - `apps/server/src/runtimes/coding/long-work/long-parser.ts` — one answer from several results.
 - `apps/server/src/runtimes/coding/long-work/slots.ts`, `slots-hook.mjs` — three commands in the background at once.
+- `apps/server/src/runtimes/coding/long-work/own-agents.ts` — the agents that Claude Code started itself: name and folder.
+- `apps/server/src/runtimes/coding/long-work/person-questions.ts` — what Score itself asks about a long turn; `forgotten.ts` — asks about what was left running.
 - `apps/server/src/runtimes/coding/long-work/work-state.ts`, `work-store.ts` — what a long turn does, as data (`packages/contract/src/long-work.ts`).
 - `apps/server/src/runtimes/coding/claude-rules.ts` — Claude Code's deny and write rules; `run-files.ts` — the settings file of one turn.
 - `apps/server/src/runtimes/coding/asks/reason.ts` — why the program asks: a check, a rule or an ordinary question.
@@ -2371,7 +2373,7 @@ likely to be the entry point for a change.
 - `apps/server/test/fixtures/coding/fake-asks.mjs` — how the fake CLI asks over Score's real bridge.
 - `apps/server/test/fixtures/coding/long-work/` — cleaned recordings of the real Claude Code 2.1.358 with its input kept open: background commands, messages during a step, stops, hooks, commands at the start of a prompt, the step list, sub-agents side by side and in worktrees (LW-1, `docs/runbooks/LW-1-real-check.md`).
 - `apps/server/test/runtimes/coding-long-work-recordings.test.ts` — what today's parser makes of those recordings, the facts later parts build on, and that they name nobody; `coding-drivers-work-notices.fixed-bugs.property.test.ts` — records of ordinary work that cost the answer nothing, and what still does (LW1-1 to LW1-4).
-- `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, started directly and as a unit (LW-2).
+- `apps/server/test/runtimes/coding-long-turn.test.ts`, `coding-long-unit.test.ts` — long turns of the made-up Claude Code (`fixtures/coding/fake-long.mjs`) through the whole app, as a unit (LW-2); `coding-long-cards.test.ts` — what it waits for and asks; `coding-long-host.test.ts` — the host, own agents; `coding-long-helpers.ts`, `coding-cards-helpers.ts` — their helpers.
 - `apps/server/test/runtimes/coding-long-hours.test.ts` — fourteen hours of long work on a made-up clock; `coding-long-limits.test.ts` — what no longer ends a long turn, three commands at once, a command's output.
 - `apps/server/test/runtimes/coding-long-records.property.test.ts`, `coding-long-messages.property.test.ts` — the recordings whole, cut and in any order; messages written meanwhile.
 - `apps/server/test/runtimes/coding-drivers-helpers.ts` — shared coding-driver test setup: fixture parsing, deny/base options, verdict extraction and Codex record factories.
@@ -2571,6 +2573,7 @@ likely to be the entry point for a change.
 ### Folders
 
 - `scripts/` — repo checks, launchers, comparison tools and maintenance commands.
+- `scripts/long-work-check/` — what `scripts/long-work-check.ts` plays with the real Claude Code.
 - `scripts/load-test/` — configuration, metrics, process, stream, browser and report helpers for the load test.
 - `scripts/compare/` — screen comparisons against the bold prototype boards.
 - `scripts/perf/` — Playwright performance configuration and specs.
@@ -2635,6 +2638,8 @@ likely to be the entry point for a change.
 - `scripts/set-password.mjs` — security-password setter.
 - `scripts/codex-task.sh` — task worktree launcher.
 - `scripts/load-test.ts` — local load test orchestration entry.
+- `scripts/long-work-check.ts` — whether long work goes with the Claude Code on this computer (LW-2); a person starts it.
+- `scripts/long-work-check/points.ts`, `turn.ts`, `project.ts` — its points, one turn as Score plays it, the made-up project.
 - `scripts/load-test/config.ts` — load-test environment knobs, paths and performance budgets.
 - `scripts/load-test/metrics.ts` — percentile, distribution, sleep and database-size helpers.
 - `scripts/load-test/process.ts` — process spawning and child-message wait helpers.

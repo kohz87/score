@@ -13,10 +13,6 @@ CREATE TABLE coding_work_output ( -- the end of what a command wrote, keys taken
   PRIMARY KEY (run_id, command_id)
 ) STRICT;
 
--- A card may be answered after the program went on with other work. The yes is for the call that was asked about
--- (`tool_use_id`); this is the later call, for exactly the same, that used it.
-ALTER TABLE coding_allows ADD COLUMN used_call TEXT;
-
 -- "Always" in a long turn lasts as long as that turn, however many hours, and not a moment longer.
 ALTER TABLE coding_grants ADD COLUMN of_run TEXT;
 CREATE TRIGGER coding_grants_end_with_run AFTER UPDATE OF status ON runs

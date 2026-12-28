@@ -34,7 +34,7 @@ async function play(records: Rec[], pauseMs = 0) {
   const host = new ClaudeHost({ asker: () => Promise.resolve({ behavior: 'allow' }) })
   const ids: string[] = []
   const input = {
-    write: (text: string) => void written.push(JSON.parse(text) as Rec),
+    write: (text: string) => written.push(JSON.parse(text) as Rec) > 0,
     end: () => {
       ends += 1
       closedAt = at
@@ -133,7 +133,7 @@ test('each question gets one answer, with the reason read from it', () => {
       return Promise.resolve({ behavior: 'allow' })
     },
   })
-  host.attach({ write: () => undefined, end: () => undefined })
+  host.attach({ write: () => true, end: () => undefined })
   const requests = all('asks').filter((one) => one.type === 'control_request')
   for (const record of [...requests, ...requests]) host.record(record)
   expect(asked).toHaveLength(8)
@@ -147,7 +147,7 @@ test('Stop: every open task by its name, then the turn, and closed as soon as no
   const host = new ClaudeHost({ asker: null })
   host.first('x')
   host.attach({
-    write: (text) => void written.push(JSON.parse(text) as Rec),
+    write: (text) => written.push(JSON.parse(text) as Rec) > 0,
     end: () => {
       ended = true
     },
@@ -232,6 +232,7 @@ test('LW1-b: the input stays open while a task, a message, a question or a card 
       host.attach({
         write: (text) => {
           sent = (JSON.parse(text) as Rec).uuid as string
+          return true
         },
         end: () => {
           expect(now.over).toBe(false)

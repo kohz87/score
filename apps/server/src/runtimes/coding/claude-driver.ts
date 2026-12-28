@@ -107,7 +107,7 @@ export const claudeDriver: CodingDriver = {
       '--disallowed-tools',
       [
         ...claudeDenyRules(options.denyPaths, options.denyFiles),
-        ...(options.denyWrites ? claudeWriteRules(options.denyWrites) : []),
+        ...(options.denyWrites ? claudeWriteRules(options.denyWrites, long !== undefined) : []),
         ...(options.subagentsOff ? ['Agent', 'Task'] : []),
         // It appears once somebody answers prompts, and Score has no place for its questions yet.
         ...(asks ? ['AskUserQuestion'] : []),

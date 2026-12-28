@@ -1,40 +1,25 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import {
-  addAgent,
-  app,
-  afterEachHarness,
   beforeEachHarness,
-  boot,
   coding,
   db,
   errors,
-  fake,
   finished,
   launches,
-  makeRoom,
   replies,
   request,
   roomId,
   runs,
   say,
-  setEnv,
   textOf,
 } from './coding-units-runtime-helpers.ts'
+import { begin, nothingLeft } from './coding-long-helpers.ts'
 
 // LW-2 on the supervised unit: the real supervisor and socket, a made-up systemd and Claude Code.
 
 beforeEach(beforeEachHarness)
-afterEach(afterEachHarness)
+afterEach(nothingLeft)
 
-async function begin(options: Parameters<typeof boot>[0] = {}): Promise<void> {
-  setEnv('SCORE_CODING_FAKE_VERSION', '2.1.358')
-  await coding.close()
-  await app.close()
-  await boot(options)
-  await addAgent({ permission: 'workspace-write' })
-  db.sqlite.prepare('UPDATE coding_agents SET long_work = 1').run()
-  await makeRoom()
-}
 const work = () => coding.workOf(runs()[0]?.id ?? '')
 
 test('no end by the clock: none in the unit, none in the record, and its first second passes', async () => {
@@ -46,7 +31,6 @@ test('no end by the clock: none in the unit, none in the record, and its first s
   expect(db.sqlite.prepare('SELECT deadline_at FROM coding_launches').all()).toEqual([
     { deadline_at: null },
   ])
-  expect(JSON.stringify(fake)).toBeTruthy()
   expect(errors).toEqual([])
 })
 

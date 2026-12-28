@@ -1,6 +1,5 @@
 import type { signalGroup, signalPid } from './pidfd-signal.ts'
 import type { kernelGroupExists, MemberIdentity, ProcEnv } from './proc.ts'
-import type { ProgramInput } from './coding-socket-types.ts'
 import type { CodingEvent, LineParser } from './types.ts'
 
 export type StopReason = 'user' | 'timeout' | 'output_limit' | 'shutdown'
@@ -57,11 +56,8 @@ export class SpawnRecordError extends Error {
 }
 
 export interface CliRun {
-  /**
-   * SIGINT, then SIGTERM, then SIGKILL, a few seconds apart. Safe to call more than once. `afterMs`: the reason is recorded at
-   * once, the first signal comes that much later.
-   */
-  stop(reason?: StopReason, afterMs?: number): void
+  /** SIGINT, then SIGTERM, then SIGKILL, a few seconds apart. Safe to call more than once. */
+  stop(reason?: StopReason): void
   readonly pid: number | undefined
   done: Promise<CliOutcome>
 }
@@ -103,10 +99,7 @@ export interface SpawnOptions {
   groupExists?: typeof kernelGroupExists
   /** How often members are noted while the leader runs (default 100 ms: members found while the leader lives are the only proof of ownership once it has exited). */
   memberScanMs?: number
-  /** `none`: the clock never ends it (long work). */
-  maxMs?: number | 'none'
-  /** Long work: gets the program's input, which stays open; and what it writes in all has no limit. */
-  long?: ((input: ProgramInput) => void) | undefined
+  maxMs?: number
   graceMs?: number
   /**
    * Test seams for how signals are sent (to fake a survivor that ignores them, or an unavailable/mismatching pidfd).

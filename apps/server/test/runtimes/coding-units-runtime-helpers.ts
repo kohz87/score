@@ -65,6 +65,7 @@ export interface BootOptions {
   locator?: CliLocator
   maxTurnMs?: number
   graceMs?: number
+  long?: Pick<CodingRuntimeDeps, 'askTimes' | 'forgottenMs'>
   stopObserveMs?: number
   reapRetryMs?: number
   unit?: Partial<UnitBackendDeps>
@@ -122,7 +123,7 @@ export async function boot(options: BootOptions = {}) {
     policy: defaultRootPolicy([home]),
     ...(options.maxTurnMs ? { maxTurnMs: options.maxTurnMs } : {}),
     graceMs: options.graceMs ?? 300,
-    terminalRetryMs: 10,
+    ...{ terminalRetryMs: 10, ...options.long },
     ...(options.stopObserveMs ? { stopObserveMs: options.stopObserveMs } : {}),
     ...(options.reapRetryMs ? { reapRetryMs: options.reapRetryMs } : {}),
     ...(options.noUnit ? {} : { unit: backend }),

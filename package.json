@@ -27,7 +27,8 @@
     "check": "node scripts/check.mjs",
     "check:serial": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm structure:check && pnpm test && pnpm test:structure && pnpm test:plugin && pnpm license:check",
     "test:plugin": "cd hermes-plugin && uv run --offline pytest -q",
-    "load-test": "pnpm --filter @score/server exec tsx ../../scripts/load-test.ts"
+    "load-test": "pnpm --filter @score/server exec tsx ../../scripts/load-test.ts",
+    "long-work-check": "pnpm --filter @score/server exec tsx ../../scripts/long-work-check.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

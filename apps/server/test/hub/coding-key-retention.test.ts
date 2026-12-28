@@ -121,3 +121,22 @@ test('S4-007: a pending terminal, an unsettled launch and a live run keep every 
   expect(identities('cr_unsettled')).toHaveLength(2)
   expect(identities('cr_live')).toHaveLength(4)
 })
+
+test('LW2-9: what long work and the signs of life leave goes with the run, and not before', async () => {
+  const keep = (runId: string, names: string[]) =>
+    names.map((name) =>
+      ingest.submit({
+        source: 'coding:builder',
+        identity: name.replace('RUN', runId),
+        apply: () => [],
+      }),
+    )
+  const names = ['long:RUN:0', 'long:RUN:12', 'long:RUN:0c1d-2e:ask', 'coding:RUN:heard:3']
+  await drive('cr_long', true)
+  await drive('cr_open', false)
+  await Promise.all([...keep('cr_long', names), ...keep('cr_open', names)])
+  const open = identities('cr_open')
+  retireIngestKeys(db)
+  expect(identities('cr_long')).toEqual(['admitted:cr_long', 'coding:cr_long:terminal'])
+  expect(identities('cr_open')).toEqual(open)
+})
