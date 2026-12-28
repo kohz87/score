@@ -8,7 +8,7 @@ import type { GoalServices } from '../seam.ts'
 import { changeIsOwed, changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, timeIsOver, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import type { SavedPlace } from './place.ts'
 import { membersAre } from './room.ts'
-import { addStep, goalRoom, lastStepOf, newWord, putRoundEnd, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
+import { addStep, goalRoom, lastStepOf, newWord, putRoundEnd, readyNotes, takeWords, workOfGoal, wordsLeft } from './store.ts' // prettier-ignore
 import { readSaid, roundInput, short, withoutBlocks } from './words.ts'
 
 // How rounds begin and end, and when the goal is over (decision 241).
@@ -50,7 +50,7 @@ export function nextRound(
   const word = newWord(sqlite, goalId)
   const input = roundInput({
     ...{ round: fresh.round, orders: inForce.orders, copy: work.root !== null, word },
-    leftBehind: work.left_behind,
+    ...{ leftBehind: work.left_behind, ready: readyNotes(work) },
     lines: lineViews(sqlite, fresh, inForce, known),
     others: agents.filter(({ starts }) => !starts),
     words: takeWords(sqlite, goalId, now),
@@ -126,7 +126,7 @@ export function roundOver(
       ? 'Stopped in the middle.'
       : short(withoutBlocks(last?.reply ?? '').split('\n')[0] ?? '', 200)) || // prettier-ignore
     'No words about it.'
-  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft }) // prettier-ignore
+  putRoundEnd(sqlite, goal, { commit: saved.commit, words, files: saved.files.length + saved.filesLeft, nothingLeft, notSaved: saved.notSaved ?? [] }) // prettier-ignore
   const events = endRound(sqlite, goalId, now)
   const add = (more: DomainEventDraft[]) => [...events, ...more]
 

@@ -1,8 +1,9 @@
+import { nameIsFree } from '../../src/domain/goals/work/named-files.ts'
 import { afterEach, expect, test } from 'vitest'
 import { readSaid } from '../../src/domain/goals/work/words.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { broughtBefore } from '../../src/domain/goals/work/store.ts'
-import { newGoal, see } from './helpers.ts'
+import { AT, newGoal, see } from './helpers.ts'
 import { ask, block, said, seen, wordOf, world, type World } from './work-helpers.ts'
 
 // Decision 241: what an agent, its copy or the team can do wrong. A goal never hangs over it, and nothing false counts.
@@ -96,6 +97,45 @@ test('a file in a commit that never may be there pauses the goal at once and nam
   await w.end({ reply: said('Done.', { nothing_left: true }) })
   expect(holds()).toBe(0)
   expect(seen(w).view.ended?.outcome).toBe('met')
+})
+
+test('a file left out for its name is told with its round and at the end, until the person lets the name go', async () => {
+  w = await world({ end: { kind: 'rounds', rounds: 2 }, stopEarly: false })
+  const named = { path: 'notes.md', canSave: true }
+  const other = { path: 'more.md', canSave: false }
+  w.copy.notSaved = [named, other]
+  await w.end({ reply: said('One.') })
+  w.copy.notSaved = [named]
+  await w.end({ reply: said('Two.') })
+  const told = () => {
+    const { work } = seen(w)
+    return [...work.rounds.map(({ notSaved }) => notSaved), work.notSaved]
+  }
+  expect(seen(w).view.state).toBe('ended')
+  expect(told()).toEqual([[named, other], [named], [named]])
+  const saved = { tree: 'n', commit: 'n', files: [], filesLeft: 0, notSaved: [] }
+  nameIsFree(w.sqlite, { id: w.id, state: 'ended' }, 'notes.md', { saved, before: 'c' }, AT)
+  expect(told()).toEqual([[other], [], []])
+})
+
+test('a pause for such a file in a commit ends with the person’s word, and the agent leaves it there', async () => {
+  w = await world(FIVE)
+  const held = [{ path: 'notes.md', canSave: true }]
+  Object.assign(w.copy, { trouble: 'notes.md is in its commits.', isGrave: true, held })
+  await w.end({ reply: said('Done.') })
+  expect(seen(w)).toMatchObject({ view: { state: 'paused' }, work: { held } })
+  const saved = { tree: 'n', commit: 'n', files: [], filesLeft: 0 }
+  const free = (more: object) =>
+    nameIsFree(w.sqlite, { id: w.id, state: 'paused' }, 'notes.md', { saved: { ...saved, ...more }, before: 'c' }, AT) // prettier-ignore
+  // With another one still in them it stays as it was.
+  free({ isGrave: true, trouble: 'more.md is in its commits.', held })
+  expect(seen(w).view.paused?.note).toContain('notes.md is in its commits')
+  w.sqlite.prepare('UPDATE goal_work SET held = ?').run(JSON.stringify(held))
+  free({})
+  expect(seen(w)).toMatchObject({ view: { state: 'paused', paused: { note: expect.stringMatching(/may stay/) } }, work: { held: [] } }) // prettier-ignore
+  Object.assign(w.copy, { trouble: null, isGrave: false, held: [] })
+  await w.goOn()
+  expect(w.now()?.input).toMatch(/notes\.md is another file .*Leave it in the commits/)
 })
 
 test('a goal whose copy can’t be committed is never met', async () => {

@@ -1,6 +1,7 @@
 import type { GoalWork } from '@score/contract'
 import { useState } from 'react'
 import { ApiError, apiFetch } from '../../data/api.ts'
+import { GoalOldCopy } from './GoalOldCopy.tsx'
 import './goal-work.css'
 
 /** A new copy for the chat's next goal, when a commit of this one holds what may not go on (decision 247). */
@@ -31,9 +32,12 @@ export function GoalClean({
       <div>
         <b>Start clean</b>
         {copy.startClean === 'done' ? (
-          <p className="goal-quiet" role="status">
-            The next goal in this chat begins in a new copy. The old one is kept.
-          </p>
+          <>
+            <p className="goal-quiet" role="status">
+              The next goal in this chat begins in a new copy.
+            </p>
+            <GoalOldCopy goalId={goalId} />
+          </>
         ) : (
           <p className={paused ? 'goal-paused-sub' : 'goal-quiet'}>
             {paused && 'Ends this goal. '}The next one in this chat begins in a new copy without

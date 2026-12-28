@@ -62,7 +62,7 @@ test('too many programs started in a minute: it waits that minute, asks nobody a
   await w.end({ status: 'failed', reply: '', error: TOO_FAST })
   expect(seen(w)).toMatchObject({
     view: { state: 'running', round: 1 },
-    work: { waitsUntil: null },
+    work: { waitsUntil: null, waitsShort: true },
   })
   w.clock.at += 59_000
   await w.look()
@@ -70,6 +70,7 @@ test('too many programs started in a minute: it waits that minute, asks nobody a
   w.clock.at += 2_000
   await w.look()
   expect(w.now()?.agent).toBe('atlas')
+  expect(seen(w).work.waitsShort).toBe(false)
   // A plan's limit afterwards is one again.
   told(100, isoIn(HOUR))
   await w.end(LIMIT)

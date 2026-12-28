@@ -17,8 +17,11 @@ export interface AppSetting {
   values: { name: string; sealed: string }[]
   /** The variable that gets the address of a PostgreSQL beside it (decision 252); null: it has none. */
   database: string | null
-  /** Run one after the other before each start; `onlyNew`: only while the database is new. */
-  prepare: { command: string; onlyNew: boolean }[]
+}
+/** From the project's list (decision 253): run one after the other before each start; `onlyNew`: only while the database is new. */
+export interface AppCommand {
+  command: string
+  onlyNew: boolean
 }
 
 export interface RunningApp {
@@ -30,7 +33,7 @@ export interface RunningApp {
 }
 
 export interface AppStart {
-  setting: AppSetting
+  setting: AppSetting & { prepare: AppCommand[] }
   /** The goal's copy: its code, and the one folder besides its own where it can write. */
   copy: string
   /** Whose database it is. */

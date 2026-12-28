@@ -6,6 +6,7 @@ import { homeSealer } from '../../src/auth/sealing.ts'
 import { SecurityPassword } from '../../src/auth/security-password.ts'
 import { siteOfApp } from '../../src/work-apps/address.ts'
 import { appCommandProblem, prepareProblem } from '../../src/work-apps/settings.ts'
+import { appCommands } from '../../src/runtimes/coding/long-work/goal-list.ts'
 import { appOfFolder, appSeals } from '../../src/work-apps/store.ts'
 import { addAgent, app, coding, db, dir, home, request, setupCodingRuntime } from '../runtimes/coding-runtime-helpers.ts' // prettier-ignore
 
@@ -46,7 +47,7 @@ test('set with the password; its values are sealed, never sent back, and kept wh
   expect(appOfFolder(db.sqlite, folder)).toBeNull()
   const set = await request('PUT', AT, body)
   expect(set.statusCode, set.body).toBe(200)
-  const known = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATABASE_FILE'], database: null, prepare: [] } // prettier-ignore
+  const known = { command: 'npm run dev', address: 'http://localhost:3000', values: ['DATABASE_FILE'], database: null } // prettier-ignore
   expect(set.json().folders).toEqual([{ folder, app: known }])
   const again = { ...body, command: 'npm start', values: [{ name: 'DATABASE_FILE' }] }
   expect((await request('PUT', AT, again)).body).not.toContain('made-up value')
@@ -90,28 +91,53 @@ test('only a paired person on a computer; only a folder the agent works in', asy
     expect((await request('PUT', AT, { ...body, values })).statusCode).toBe(422)
 })
 
-test('a database and what runs before the app are kept as they were said', async () => {
+test('a database is kept as it was said', async () => {
   const { body, folder } = await setUp()
-  const run = (command: string, onlyNew = false) => ({ command, onlyNew })
-  const prepare = [run('npx prisma migrate deploy'), run('npm run seed', true)]
-  const set = await request('PUT', AT, { ...body, database: 'DATABASE_URL', prepare })
+  const set = await request('PUT', AT, { ...body, database: 'DATABASE_URL' })
   expect(set.statusCode, set.body).toBe(200)
-  expect(set.json().folders[0].app).toMatchObject({ database: 'DATABASE_URL', prepare })
-  // Without a database nothing is ever new, so such a command would never run.
-  await request('PUT', AT, { ...body, prepare })
-  expect(appOfFolder(db.sqlite, folder)).toMatchObject({
-    ...{ database: null, prepare: [prepare[0], run('npm run seed')] },
-  })
+  expect(set.json().folders[0].app).toMatchObject({ database: 'DATABASE_URL' })
+  await request('PUT', AT, body)
+  expect(appOfFolder(db.sqlite, folder)).toMatchObject({ database: null })
   for (const wrong of [
     { database: 'PORT' },
     { database: 'LD_PRELOAD' },
     { database: 'DATABASE_FILE' },
-    { prepare: [run('sh -c x')] },
-    { prepare: Array.from({ length: 11 }, () => run('npm run seed')) },
+    // It has a list of its own.
+    { prepare: [] },
   ]) {
     const no = await request('PUT', AT, { ...body, ...wrong })
     expect([no.statusCode >= 400, no.statusCode < 500]).toEqual([true, true])
   }
+})
+
+test('what runs before the app is on the project’s one list, in its order and by the rules of the app', async () => {
+  const { folder } = await setUp()
+  const add = (command: string, runs: string, password = PASSWORD) =>
+    request('POST', '/api/coding-agents/coder/goal-commands', { command, folder, runs, password })
+  expect((await add('npm run seed', 'new', 'another')).statusCode).toBe(403)
+  // In a goal's copy this could reach a real database; in the box of the app there is only its own.
+  const migrate = 'npx prisma migrate deploy'
+  expect((await add(migrate, 'start')).statusCode).toBe(422)
+  expect((await add('sh -c x', 'app')).statusCode).toBe(422)
+  for (const [command, runs] of [
+    [migrate, 'app'],
+    ['npm run lint', 'check'],
+    ['npm run seed', 'new'],
+    ['npm run build', 'app'],
+  ] as const)
+    expect((await add(command, runs)).statusCode, command).toBe(200)
+  const listed = [
+    { command: migrate, onlyNew: false },
+    { command: 'npm run seed', onlyNew: true },
+    { command: 'npm run build', onlyNew: false },
+  ]
+  expect(appCommands(db.sqlite, folder)).toEqual(listed)
+  expect(appCommands(db.sqlite, '/other')).toEqual([])
+  // Never twice before one start.
+  expect((await add('npm run seed', 'app')).statusCode).toBe(409)
+  for (let n = listed.length; n < 10; n++) expect((await add(`make step${n}`, 'app')).statusCode).toBe(200) // prettier-ignore
+  expect((await add('make more', 'new')).body).toContain('At most 10 commands')
+  expect((await add('make more', 'check')).statusCode).toBe(200)
 })
 
 test('the switch is a person’s, not on a phone; off ends the screen at once', async () => {

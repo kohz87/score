@@ -21,11 +21,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
       applied_at: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T.*Z$/),
     })),
   )
-  const tables = db.sqlite
-    .prepare(
-      "SELECT name FROM sqlite_schema WHERE type = 'table' AND name != 'sqlite_sequence' ORDER BY name",
-    )
-    .all()
+  const tables = db.sqlite.prepare("SELECT name FROM sqlite_schema WHERE type = 'table' AND name != 'sqlite_sequence' ORDER BY name").all() // prettier-ignore
   expect(tables.map((row) => row.name)).toEqual([
     'agent_folders',
     'agent_lifecycle',
@@ -304,6 +300,7 @@ test('fresh db migrates all infrastructure tables and records checksums', () => 
     'work_apps',
     'work_brought',
     'work_copies',
+    'work_freed',
     'work_installs',
     'workflow_definitions',
     'workflow_versions',

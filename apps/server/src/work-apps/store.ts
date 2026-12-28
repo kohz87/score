@@ -17,14 +17,11 @@ const SettingSchema = z.object({
   ...{ folder: z.string(), command: z.string(), address: z.string() },
   database: z.string().nullable(),
   vals: listOf(z.object({ name: z.string(), sealed: z.string() })),
-  prepare: listOf(z.object({ command: z.string(), onlyNew: z.boolean() })),
 })
 /** By the project's real folder. */
 export function appOfFolder(sqlite: DatabaseSync, folder: string): AppSetting | null {
   const row = sqlite
-    .prepare(
-      'SELECT folder, command, address, vals, database, prepare FROM work_apps WHERE folder = ?',
-    )
+    .prepare('SELECT folder, command, address, vals, database FROM work_apps WHERE folder = ?')
     .get(folder)
   if (row === undefined) return null
   const { vals: values, ...rest } = SettingSchema.parse(row)
@@ -33,15 +30,15 @@ export function appOfFolder(sqlite: DatabaseSync, folder: string): AppSetting | 
 export function putApp(sqlite: DatabaseSync, app: AppSetting, now: string): void {
   sqlite
     .prepare(
-      `INSERT INTO work_apps (folder, command, address, vals, database, prepare, changed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO work_apps (folder, command, address, vals, database, changed_at)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON CONFLICT (folder) DO UPDATE SET command = excluded.command, address = excluded.address,
-         vals = excluded.vals, database = excluded.database, prepare = excluded.prepare,
+         vals = excluded.vals, database = excluded.database,
          changed_at = excluded.changed_at`,
     )
     .run(
       ...[app.folder, app.command, app.address, JSON.stringify(app.values)],
-      ...[app.database, JSON.stringify(app.prepare), now],
+      ...[app.database, now],
     )
 }
 export const dropApp = (sqlite: DatabaseSync, folder: string): void =>

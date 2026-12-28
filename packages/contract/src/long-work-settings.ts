@@ -76,15 +76,24 @@ export const LongCommandAddSchema = z.strictObject({
 export type LongCommandAdd = z.infer<typeof LongCommandAddSchema>
 
 /**
- * `GET /api/coding-agents/:agentId/goal-commands`, and the answer to each change: what Score itself may run for "Done when" of
- * a goal. Each belongs to a project's folder, whichever agent works there.
+ * `check`: for "Done when", after each round. `start`: it prepares a goal's copy, at its start and after a change of the lock file.
+ * `app`: before the app that agents look at, each time it starts; `new`: the same, only while the app's database is new.
+ */
+const RunsSchema = z.enum(['check', 'start', 'app', 'new'])
+/** The most `app` and `new` commands of a folder. */
+export const APP_COMMANDS_MAX = 10
+/**
+ * `GET /api/coding-agents/:agentId/goal-commands`, and the answer to each change: what Score itself may run for a goal. Each
+ * belongs to a project's folder, whichever agent works there. They run in the order they were added.
  */
 export const GoalCommandsSchema = z.object({
-  commands: z.array(LongCommandSchema.omit({ usedAt: true })),
+  commands: z.array(LongCommandSchema.omit({ usedAt: true }).extend({ runs: RunsSchema })),
   /** The agent's own folder first, then its projects. */
   folders: z.array(Path).min(1),
 })
 export type GoalCommands = z.infer<typeof GoalCommandsSchema>
+export const GoalCommandAddSchema = LongCommandAddSchema.extend({ runs: RunsSchema })
+export type GoalCommandAdd = z.infer<typeof GoalCommandAddSchema>
 
 /** On a card: allowing it for good would add exactly this to the list. */
 export const ForAgentSchema = z.object({ command: z.string().min(1), folder: Path })

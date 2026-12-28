@@ -6,6 +6,7 @@ import { goalRow } from '../../src/domain/goals/store.ts'
 import { insertRow } from '../db-helpers.ts'
 import { ask, said, seen } from '../goals/work-helpers.ts'
 import { keepsDatabase } from '../../src/work-apps/turn-screens.ts'
+import { addGoalCommand } from '../../src/runtimes/coding/long-work/goal-list.ts'
 import { refOf, screens, use } from './world.ts'
 
 // The screen of a coding agent in a goal (decisions 249 to 251), on fake mode's desk and app.
@@ -49,6 +50,22 @@ test('it opens the app, sees it small, notes what is wrong with a picture, and n
     ...['Opens /orders/new', 'Shows it 390 px wide', 'Takes a picture of the page'],
     ...['Writes into field “Amount”', 'Notes: Send is cut off'],
   ])
+})
+
+test('before the app runs what the person put on the project’s list, as it is at that start', async () => {
+  s = await screens()
+  const turn = s.begin()!
+  const list = (command: string, runs: 'app' | 'new' | 'check' | 'start', now: string) =>
+    addGoalCommand(s.sqlite, 'atlas', { command, runs, folder: s.folder }, now)
+  list('npm run seed', 'new', '2026-12-28T00:00:01.000Z')
+  list('npm test', 'check', '2026-12-28T00:00:02.000Z')
+  list('npm run generate', 'start', '2026-12-28T00:00:03.000Z')
+  await use(turn, 'open', { path: '/' })
+  expect(s.running.prepare).toEqual([{ command: 'npm run seed', onlyNew: true }])
+  list('npm run build', 'app', '2026-12-28T00:00:04.000Z')
+  await use(turn, 'open', { path: '/', new_data: true })
+  expect(s.running.prepare.at(-1)).toEqual({ command: 'npm run build', onlyNew: false })
+  await turn.end()
 })
 
 test('a new database means a new start of the app; it is kept while the goal has its copy and isn’t over', async () => {

@@ -1,4 +1,4 @@
-import type { WorkApp, WorkAppPut, WorkApps } from '@score/contract'
+import type { GoalCommands, WorkApp, WorkAppPut, WorkApps } from '@score/contract'
 
 // The words and the form of the app that agents look at in long work (decision 250).
 
@@ -10,16 +10,17 @@ export function appWords({ folders }: WorkApps): { isSet: boolean; short: string
   return { isSet: true, short: `${set.length} of ${folders.length} folders` }
 }
 
+/** What runs before the app: the command itself while there is only one. */
+export function beforeWords({ commands }: GoalCommands): string {
+  const list = commands.filter(({ runs }) => runs === 'app' || runs === 'new')
+  return list.length === 1 ? list[0]!.command : list.length ? `${list.length} commands` : 'Nothing'
+}
+
 export interface AppValue {
   key: number
   name: string
   /** Null: the one that Score keeps. */
   value: string | null
-}
-export interface AppCommand {
-  key: number
-  command: string
-  onlyNew: boolean
 }
 export interface AppForm {
   command: string
@@ -27,7 +28,6 @@ export interface AppForm {
   values: AppValue[]
   /** The variable that gets the address of a PostgreSQL beside it; null: it has none. */
   database: string | null
-  prepare: AppCommand[]
 }
 export const nextKey = (rows: readonly { key: number }[]): number =>
   Math.max(-1, ...rows.map(({ key }) => key)) + 1
@@ -36,7 +36,6 @@ export const formOf = (app: WorkApp | null): AppForm => ({
   address: app?.address ?? 'http://localhost:3000',
   values: (app?.values ?? []).map((name, key) => ({ key, name, value: null })),
   database: app?.database ?? null,
-  prepare: (app?.prepare ?? []).map((one, key) => ({ key, ...one })),
 })
 /** Empty rows are left out. Null: something is missing. */
 export function putOf(form: AppForm, folder: string, password: string): WorkAppPut | null {
@@ -51,11 +50,5 @@ export function putOf(form: AppForm, folder: string, password: string): WorkAppP
       ...(value === null ? {} : { value }),
     })),
     database: form.database?.trim() ?? null,
-    prepare: form.prepare
-      .filter(({ command }) => command.trim() !== '')
-      .map(({ command, onlyNew }) => ({
-        command: command.trim(),
-        onlyNew: onlyNew && form.database !== null,
-      })),
   }
 }

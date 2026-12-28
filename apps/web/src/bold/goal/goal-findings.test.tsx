@@ -21,7 +21,14 @@ const found = (n: number, over: Partial<GoalFinding> = {}): GoalFinding => ({
   ...over,
 })
 const seen = { picture: '/api/media/after', round: 2, by: 'reviewer' }
-const round = (n: number) => ({ round: n, words: `Did ${n}`, files: 1, startedAt: AT, endedAt: AT })
+const round = (n: number) => ({
+  round: n,
+  words: `Did ${n}`,
+  files: 1,
+  startedAt: AT,
+  endedAt: AT,
+  notSaved: [],
+})
 
 test('a round lists what was found in it; a line opens to its pictures, before and after', async () => {
   const findings = [found(1, { state: 'fixed', seen }), found(2, { round: 2 })]

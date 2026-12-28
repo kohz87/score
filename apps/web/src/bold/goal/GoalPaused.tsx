@@ -2,6 +2,7 @@ import type { AgentSummary, GoalView } from '@score/contract'
 import { useId, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
 import { GoalClean } from './GoalClean.tsx'
+import { GoalNamed } from './GoalNamed.tsx'
 import { actOnGoal } from './goal-queries.ts'
 import { toMessageBox } from './use-goal-form.ts'
 import { GoalTree } from './GoalTree.tsx'
@@ -47,6 +48,7 @@ export function GoalPaused({
       </h2>
       {resets && Date.parse(resets) > opened && <p>It resets at {clock(resets)}.</p>}
       {note && <p className="goal-words">{note}</p>}
+      <GoalNamed goalId={goal.id} files={work?.held ?? []} held />
       {goal.parts.length > 0 && <GoalTree parts={goal.parts} agents={agents} paused />}
       {(reason === 'brake' || reason === 'asks') && (
         <p className="goal-paused-sub">

@@ -2,6 +2,20 @@ import * as contract from '../src/index.ts'
 
 const RUN_ID = '3f0c1f4e-7a55-4c0b-9d52-0d7f6f1f8a11'
 
+const app = {
+  ...{ command: 'npm run dev', address: 'http://localhost:3000', values: ['MODE'] },
+  database: 'DATABASE_URL',
+}
+const apps = { unready: null, needsPostgres: null, folders: [{ folder: '/work/shop', app }] }
+const put = {
+  ...{ folder: '/work/shop', command: 'npm run dev', address: 'http://localhost:3000' },
+  ...{ database: null, password: 'made up' },
+}
+const finding = {
+  ...{ n: 1, round: 1, by: 'reviewer', title: 'Cut off', severity: 'high', steps: 'Open it.' },
+  ...{ shouldBe: 'Whole.', page: '/orders', width: 390, height: 844, picture: '/api/media/m1' },
+  ...{ state: 'open', seen: null, createdAt: '2026-12-28T10:00:00.000Z' },
+}
 export const codingCases = [
   // PLAN 7.2: coding agents
   ['RuntimeSchema', 'opencode', 'gemini'],
@@ -97,12 +111,23 @@ export const codingCases = [
       quota: 'Uses your ChatGPT plan quota.',
       quotaFloorPercent: 10,
       maySchedule: false,
+      browser: false,
       cli: { state: 'ready', version: '0.160.1', testedVersions: ['0.160.1'], problem: null },
       heldGroups: [{ runId: 'cr_1', pgid: 4242, canRelease: true }],
       createdAt: '2026-10-09T10:00:00.000Z',
     },
     { id: 'coder' },
   ],
+  // A browser for it, and the app it looks at (decisions 249 to 252).
+  ['WorkAppSchema', app, { ...app, values: undefined }],
+  ['WorkAppsSchema', apps, { ...apps, folders: [{ folder: '/work/shop' }] }],
+  [
+    'WorkAppPutSchema',
+    { ...put, values: [{ name: 'MODE', value: 'test' }, { name: 'KEPT' }] },
+    { ...put, values: [{ name: 'MODE' }, { name: 'MODE' }] },
+  ],
+  ['WorkAppDropSchema', { folder: '/work/shop' }, { folder: '' }],
+  ['GoalFindingSchema', finding, { ...finding, state: 'gone' }],
   ['CodingAgentsResponseSchema', { items: [] }, { items: 'none' }],
   [
     'CodingBackendSchema',

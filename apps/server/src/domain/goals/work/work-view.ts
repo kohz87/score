@@ -8,12 +8,20 @@ import type { ApiPriceOf } from '../../prices/api-price.ts'
 import { findingsOf } from './findings.ts'
 import { goalUse } from './goal-use.ts'
 import { roundIsOpen } from './round-end.ts'
-import { openStep, roundEnds, runOfStep, workOfGoal, wordsLeft, type WorkRow } from './store.ts'
+import {
+  openStep,
+  readyNotes,
+  roundEnds,
+  runOfStep,
+  workOfGoal,
+  wordsLeft,
+  type WorkRow,
+} from './store.ts'
 
 const TURN_MINUTES = 30
 
 /** Whether the next goal of the chat could take over what may not go on, and what became of that copy. */
-function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
+export function cleanOf(sqlite: DatabaseSync, { root, holds_brought }: WorkRow) {
   if (holds_brought === 0 || root === null) return null
   const copy = sqlite.prepare('SELECT set_aside_at FROM work_copies WHERE root = ?').get(root)
   if (!copy) return null
@@ -34,6 +42,7 @@ export function goalWork(
   const { starts, screens } = ordersInForce(sqlite, goal).orders
   const at = work && sqlite.prepare('SELECT room_id FROM goal_rooms WHERE job_id = ?').get(work.job_id) // prettier-ignore
   const now = (): GoalWork['now'] => {
+    if (work?.doing && (goal.state === 'running' || goal.state === 'waiting')) return work.doing
     if (goal.state !== 'running') return null
     if (step)
       return {
@@ -48,22 +57,23 @@ export function goalWork(
     copy: work?.branch
       ? {
           ...{ branch: work.branch, note: work.note, mergedInto: work.merged_into },
-          startClean: cleanOf(sqlite, work),
+          ...{ startClean: cleanOf(sqlite, work), ready: readyNotes(work) },
         }
       : null,
     ...{ files: work?.files ?? [], filesLeft: work?.files_left ?? 0 },
     rounds: roundEnds(sqlite, id).map((end) => ({
       ...{ round: end.round, words: end.words, files: end.files },
-      ...{ startedAt: end.started_at, endedAt: end.ended_at },
+      ...{ startedAt: end.started_at, endedAt: end.ended_at, notSaved: end.not_saved },
     })),
     now: now(),
     waitsUntil:
       work?.wait_is_short === 0 && (goal.state === 'running' || goal.pause_reason === 'limit')
         ? work.wait_until
         : null,
+    waitsShort: goal.state === 'running' && work?.wait_is_short === 1 && work.wait_until !== null,
     chat: work && at ? { roomId: String(at['room_id']), jobId: work.job_id } : null,
     unread: goal.state === 'ended' ? 0 : wordsLeft(sqlite, id).length,
-    leftBehind: work?.left_behind ?? [],
+    ...{ leftBehind: work?.left_behind ?? [], notSaved: work?.not_saved ?? [], held: work?.held ?? [] }, // prettier-ignore
     use: work ? goalUse(sqlite, id, priceOf) : null,
     findings: findingsOf(sqlite, goal),
     app: Object.keys(screens).length === 0 ? null : appRuns(id) ? 'running' : 'stopped',

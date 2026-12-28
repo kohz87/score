@@ -6,7 +6,7 @@ import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { Frame } from '../shared-browser/SharedBrowserDialog.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
 import { formOf, nextKey, putOf, type AppForm, type AppValue } from './app-model.ts'
-import { AppBefore } from './AppBefore.tsx'
+import { AppDatabase } from './AppDatabase.tsx'
 import { dropApp, putApp, workAppsQuery } from './app-queries.ts'
 
 /** How Score starts the app of a project, said by a person once, with the security password (decision 250). */
@@ -155,11 +155,15 @@ export function AppWindow({
             </button>
           </div>
         )}
-        <AppBefore
+        <AppDatabase
           form={form}
           needsPostgres={now.needsPostgres}
           onChange={(next) => setForm({ ...form, ...next })}
         />
+        <p className="small">
+          Commands that have to run first, such as <code>npm run build</code>, stand under “Before
+          it starts” on the card.
+        </p>
         <p className="bold-lw-note">
           There is no network, so nothing can be downloaded. The app gets the installed packages
           (node_modules) of the folder; yours are never changed. Only this one address is reached.

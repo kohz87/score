@@ -3,7 +3,7 @@ import { FolderRefSchema } from '@score/contract'
 import { z } from 'zod'
 import type { ScoreDb } from '../../db/index.ts'
 import type { Brought } from '../../domain/goals/work/place.ts'
-import { nameInCopy, type Never } from './brought.ts'
+import { folded, nameInCopy, type Never } from './brought.ts'
 
 // The rows of `work_copies`, `work_installs` (decision 239) and `work_brought` (decision 241).
 
@@ -75,8 +75,20 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
         const add = sqlite.prepare(
           'INSERT OR IGNORE INTO work_brought (source, name, id) VALUES (?, ?, ?)',
         )
-        for (const id of ids.length > 0 ? ids : ['']) add.run(source, nameInCopy(place) ?? '', id)
+        const name = nameInCopy(place)
+        for (const id of ids.length > 0 ? ids : ['']) add.run(source, name ?? '', id)
+        // Brought along again, it is the person's own once more.
+        if (name === null) return
+        const freed = sqlite.prepare('SELECT name FROM work_freed WHERE source = ?').all(source)
+        for (const { name: one } of freed)
+          if (one === folded(name) || String(one).startsWith(`${folded(name)}/`))
+            sqlite
+              .prepare('DELETE FROM work_freed WHERE source = ? AND name = ?')
+              .run(source, String(one))
       }),
+    /** The person says that the file of this name is another one: it may be committed in every copy of the project from now on. */
+    free: (source: string, name: string) =>
+      run('INSERT OR IGNORE INTO work_freed (source, name) VALUES (?, ?)', source, folded(name)),
     /** All that was ever brought into a copy of this project, whatever became of the copy and its goal. */
     neverIn: (source: string): Never =>
       db.read((sqlite) => {
@@ -87,7 +99,11 @@ export function createCopyStore(db: ScoreDb, clock: () => number) {
             )
             .all(source)
             .map(({ one }) => String(one))
-        return { names: found('name'), ids: found('id') }
+        const freed = sqlite
+          .prepare('SELECT name FROM work_freed WHERE source = ?')
+          .all(source)
+          .map(({ name }) => String(name))
+        return { names: found('name'), ids: found('id'), freed }
       }),
     making: (row: NewCopy) =>
       run(

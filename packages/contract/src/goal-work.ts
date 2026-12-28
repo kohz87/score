@@ -14,6 +14,17 @@ export const GoalFileSchema = z.object({
 })
 export type GoalFile = z.infer<typeof GoalFileSchema>
 
+/** A file of the goal whose name was once brought along into a copy of the project, for another goal. */
+export const GoalNamedFileSchema = z.object({
+  path: z.string(),
+  /** False: its text was brought along as well, or it is this goal’s own such file. Then it never goes into a commit. */
+  canSave: z.boolean(),
+})
+export type GoalNamedFile = z.infer<typeof GoalNamedFileSchema>
+/** The person says that it is another file. */
+export const GoalSaveFileSchema = z.strictObject({ path: z.string().min(1).max(4096) })
+export type GoalSaveFile = z.infer<typeof GoalSaveFileSchema>
+
 /** A round that is over. */
 export const GoalRoundSchema = z.object({
   round: z.int().positive(),
@@ -23,6 +34,8 @@ export const GoalRoundSchema = z.object({
   files: z.int().nonnegative(),
   startedAt: z.iso.datetime(),
   endedAt: z.iso.datetime().nullable(),
+  /** What its commit left out, as in the work itself. */
+  notSaved: z.array(GoalNamedFileSchema).default([]),
 })
 export type GoalRound = z.infer<typeof GoalRoundSchema>
 
@@ -61,6 +74,18 @@ export const GoalFindingSchema = z.object({
 })
 export type GoalFinding = z.infer<typeof GoalFindingSchema>
 
+const DOING = [
+  z.object({
+    kind: z.literal('packages'),
+    done: z.int().nonnegative(),
+    total: z.int().nonnegative(),
+  }),
+  z.object({ kind: z.literal('prepare'), command: z.string() }),
+] as const
+/** What Score itself does to get the copy ready. */
+export const GoalDoingSchema = z.discriminatedUnion('kind', DOING)
+export type GoalDoing = z.infer<typeof GoalDoingSchema>
+
 export const GoalWorkSchema = z.object({
   id: z.string(),
   /** Whether the agent who starts has turns without an end; without, each stops after the time of any turn. */
@@ -76,16 +101,22 @@ export const GoalWorkSchema = z.object({
       mergedInto: z.string().nullable(),
       /** A commit on its branch has a file that was only brought along. `done`: the chat's next goal gets a new copy. */
       startClean: z.enum(['offered', 'done']).nullable().default(null),
+      /** Sentences: what became of the installed packages, and which command to prepare it failed. */
+      ready: z.array(z.string()).default([]),
     })
     .nullable(),
   files: z.array(GoalFileSchema),
   /** Files that aren't listed. */
   filesLeft: z.int().nonnegative(),
   rounds: z.array(GoalRoundSchema),
-  /** What happens at this moment. `checks`: Score itself runs the commands. Null: nothing. */
+  /**
+   * What happens at this moment. `checks`: Score itself runs the commands of "Done when"; `prepare`: this one, which prepares the copy.
+   * `packages`: it copies the installed ones, in bytes. Null: nothing.
+   */
   now: z
     .discriminatedUnion('kind', [
       z.object({ kind: z.literal('checks') }),
+      ...DOING,
       z.object({
         kind: z.literal('agent'),
         agentId: AgentIdSchema,
@@ -97,12 +128,18 @@ export const GoalWorkSchema = z.object({
     .nullable(),
   /** A plan's limit is used up and resets then. While the goal runs, its next step waits for that. */
   waitsUntil: z.iso.datetime().nullable(),
+  /** Its next step waits a minute, as Score started many programs. */
+  waitsShort: z.boolean().default(false),
   /** The chat in which the agents work. Null: nothing has started. */
   chat: z.object({ roomId: z.string(), jobId: z.string() }).nullable(),
   /** Messages of the person that the next step reads. */
   unread: z.int().nonnegative(),
   /** Worktrees of sub-agents with work that isn't on the goal's branch: folders in its copy. */
   leftBehind: z.array(z.string()).default([]),
+  /** Files that Score’s commits leave out for their name. */
+  notSaved: z.array(GoalNamedFileSchema).default([]),
+  /** Such files that are in a commit of an agent: the goal can’t be merged with them. */
+  held: z.array(GoalNamedFileSchema).default([]),
   /** What its steps have used so far. Null: no program has said yet. */
   use: GoalUseSchema.nullable().default(null),
   findings: z.array(GoalFindingSchema).default([]),
@@ -124,6 +161,10 @@ export const GoalPlaceResponseSchema = z.object({
   mayHoldKeys: z.array(z.string()).default([]),
 })
 export type GoalPlaceResponse = z.infer<typeof GoalPlaceResponseSchema>
+
+/** What would be lost with the copy that “Start clean” put aside, as the person is told it; null: nothing. */
+export const GoalOldCopySchema = z.strictObject({ lost: z.string().max(2000).nullable() })
+export type GoalOldCopy = z.infer<typeof GoalOldCopySchema>
 
 /** What a merge would do, as the person saw it: the branch the project is on, its newest commit, and that of the goal's branch. */
 export const GoalMergeSeenSchema = z.strictObject({

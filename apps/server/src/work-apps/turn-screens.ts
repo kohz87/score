@@ -15,6 +15,7 @@ import { createScreenTurn, type ScreenTurnDeps, type TurnApp } from '../runtimes
 import type { CodingScreens, ScreenTurn } from '../runtimes/coding/screen/types.ts'
 import { hasBrowser } from '../runtimes/coding/store.ts'
 import type { AppDesks } from '../start-server-desks.ts'
+import { appCommands } from '../runtimes/coding/long-work/goal-list.ts'
 import { appOfFolder, type AppSeals } from './store.ts'
 import { AppError, AppFailed, type RunningApp, type WorkApps } from './types.ts'
 
@@ -118,7 +119,8 @@ export function createWorkScreens(deps: WorkScreensDeps): CodingScreens {
         await end()
         const { setting, copy } = db.read((sqlite) => {
           const folder = projectOf(sqlite, goalId)
-          const setting = folder === null ? null : appOfFolder(sqlite, folder)
+          const app = folder === null ? null : appOfFolder(sqlite, folder)
+          const setting = app && { ...app, prepare: appCommands(sqlite, app.folder) }
           return { setting, copy: workOfGoal(sqlite, goalId)?.root ?? '' }
         })
         if (!setting) throw new AppError(UNKNOWN)

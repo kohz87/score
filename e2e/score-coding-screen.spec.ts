@@ -65,18 +65,24 @@ for (const { colorScheme, width, height } of looks)
           await expect(window.getByLabel('The value that gets its address')).toHaveValue(
             'DATABASE_URL',
           )
-          await window.getByRole('button', { name: 'Add a command' }).click()
-          await window.getByLabel('Command 1 before it starts').fill('npm run seed')
-          await window.getByLabel('Only with a new database').check()
           const password = window.getByLabel(/password/i)
           await password.fill(SCORE_PASSWORD)
-          // As wide as the box above it.
-          const wide = async (box: typeof password) => (await box.boundingBox())!.width
-          const above = await wide(window.getByLabel('Command 1 before it starts').locator('xpath=ancestor::ol')) // prettier-ignore
-          expect(Math.abs((await wide(password)) - above)).toBeLessThan(2)
           await shot(page, name('app'))
           await window.getByRole('button', { name: 'Save' }).click()
           await expect(card.getByRole('button', { name: /npm run dev/ })).toBeVisible()
+          await card.getByRole('button', { name: 'Before it starts Nothing' }).click()
+          const list = page.getByRole('dialog', { name: 'Before the app starts' })
+          await list.getByRole('button', { name: 'Add one before the app' }).click()
+          const more = page.getByRole('dialog', { name: 'Add a command before the app starts' })
+          await more.getByLabel('Command', { exact: true }).fill('npm run seed')
+          await more.getByLabel(/Only with a new database/).check()
+          await more.getByLabel(/password/i).fill(SCORE_PASSWORD)
+          await shot(page, name('add-before'))
+          await more.getByRole('button', { name: 'Add', exact: true }).click()
+          await expect(list).toContainText('only with a new database')
+          await shot(page, name('before'))
+          await list.getByRole('button', { name: 'Close' }).click()
+          await expect(card.getByRole('button', { name: /npm run seed/ })).toBeVisible()
         } else {
           await page.goto(`/b/agents/${atlas}#agent-screen`)
           await expect(card).toContainText('You can change this on a computer')

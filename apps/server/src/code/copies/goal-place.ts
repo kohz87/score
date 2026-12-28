@@ -6,6 +6,7 @@ import type {
   GoalHome,
   GoalPlace,
   MadePlace,
+  SavedPlace,
   WorkChat,
 } from '../../domain/goals/work/place.ts'
 import { splitCommand } from '../../domain/orchestration/check-command.ts'
@@ -17,9 +18,11 @@ import type { GitFolder } from '../git/git-run.ts'
 import { above, bringAbove } from './above.ts'
 import { BRING_MAX, bringable, bringAlong, readFrom, takeAway } from './bring-along.ts'
 import { nameInCopy } from './brought.ts'
-import type { CopyGit } from './copy-git.ts'
+import { folded } from './brought.ts'
+import type { CopyGit, Named } from './copy-git.ts'
 import type { CopyStore } from './copy-store.ts'
 import { mayHoldKeys } from './keys-in.ts'
+import { lockState, packagesBefore, sizeWords } from './packages.ts'
 import type { ProjectLook, WorkCopies } from './work-copies.ts'
 
 // The place of a goal is the copy of its chat (decisions 239 and 241): one job of it, on a branch of its own.
@@ -38,12 +41,13 @@ async function runLine(
   cwd: string,
   command: string,
   signal: AbortSignal,
-): Promise<{ met: boolean; note: string }> {
+  minutes = ORCH_CHECK_LIMITS.maxTimeoutSec / 60,
+): Promise<{ met: boolean; note: string; late?: boolean }> {
   const split = splitCommand(command)
   if (!split.ok) return { met: false, note: split.reason }
   const started = await spawn({
     ...{ argv: split.argv, cwd, keepBytes: KEPT_BYTES },
-    timeoutMs: ORCH_CHECK_LIMITS.maxTimeoutSec * 1000,
+    timeoutMs: minutes * 60_000,
   })
   if ('refused' in started) return { met: false, note: started.refused }
   const stop = () => started.stop()
@@ -52,7 +56,10 @@ async function runLine(
   const { exitCode, timedOut, output } = await started.done
   signal.removeEventListener('abort', stop)
   if (exitCode === 0 && !timedOut) return { met: true, note: '' }
-  if (timedOut) return { met: false, note: 'It took more than an hour, so Score stopped it.' }
+  if (timedOut) {
+    const time = minutes === 60 ? 'an hour' : `${minutes} minutes`
+    return { met: false, note: `It took more than ${time}, so Score stopped it.`, late: true }
+  }
   const code = exitCode === null ? 'It didn’t run to its end' : `It ended with ${exitCode}`
   const last = lastLine(output)
   return { met: false, note: last ? `${code}: ${last}` : `${code}.` }
@@ -77,9 +84,11 @@ async function offerOf(look: ProjectLook) {
   return { up, names, more, keyed }
 }
 
+const conflict = (message: string) => new HttpError(409, 'conflict', message)
+
 export function createGoalPlace(deps: {
-  copies: Pick<WorkCopies, 'look' | 'startJob' | 'setAside'>
-  store: Pick<CopyStore, 'at' | 'remember' | 'neverIn'>
+  copies: Pick<WorkCopies, 'look' | 'startJob' | 'bringPackages' | 'setAside' | 'lost' | 'remove'>
+  store: Pick<CopyStore, 'at' | 'remember' | 'neverIn' | 'free'>
   git: Pick<CopyGit, 'save'>
   spawn: CheckSpawner
   home?: GoalHome
@@ -89,12 +98,44 @@ export function createGoalPlace(deps: {
     if (root === null) throw new Error('This goal has no copy.')
     return { ref: `agent:${agentId}`, root, key: folderKey(root) }
   }
+  const sourceOf = ({ root }: MadePlace): string => {
+    const source = root === null ? undefined : store.at(root)?.source
+    if (source === undefined) throw conflict('This goal’s copy is gone.')
+    return source
+  }
+  const save = async (
+    chat: WorkChat,
+    at: MadePlace,
+    message: string | null,
+  ): Promise<SavedPlace> => {
+    const { branch, base } = at
+    if (branch === null || base === null) throw conflict('This goal’s copy has no branch.')
+    const never = store.neverIn(sourceOf(at))
+    const saved = await git.save(folderOf(chat, at), { branch, base, message, never })
+    // Those that this goal brought are no other files, whatever is in them now, and the person knows that they stay out.
+    const own = (at.brought ?? []).map(({ place }) => folded(place))
+    const isOwn = ({ path: name }: Named) =>
+      own.some((one) => folded(name) === one || folded(name).startsWith(`${one}/`))
+    const told = (one: Named) => ({ path: one.path, canSave: one.isFree && !isOwn(one) })
+    return {
+      ...saved,
+      notSaved: saved.notSaved.filter((one) => !isOwn(one)).map(told),
+      held: saved.held.map(told),
+    }
+  }
+  const idAt = (root: string): string => {
+    const row = store.at(root)
+    // The one that the chat works in now goes nowhere from here.
+    if (row?.set_aside_at == null) throw conflict('This copy isn’t kept as an old one.')
+    return row.id
+  }
   return {
     ...(home && { home }),
     async look(chat) {
       const look = await copies.look(chat)
       const { up, names, more, keyed } = await offerOf(look)
-      const notes = [...look.notes, ...(up.note === null ? [] : [up.note])]
+      const packages = await packagesBefore(look.source, look.copy?.root ?? null)
+      const notes = [...look.notes, ...[up.note, packages].filter((note) => note !== null)]
       return { notes, leftOut: names, leftOutMore: more, mayHoldKeys: keyed }
     },
     async make(chat, bring, { withKeys = [], before = [] } = {}) {
@@ -134,16 +175,36 @@ export function createGoalPlace(deps: {
         ],
       }
     },
-    async save(chat, at, message) {
-      const { branch, base } = at
-      if (branch === null || base === null)
-        throw new HttpError(409, 'conflict', 'This goal’s copy has no branch.')
-      const folder = folderOf(chat, at)
-      const source = store.at(folder.root)?.source
-      if (source === undefined) throw new HttpError(409, 'conflict', 'This goal’s copy is gone.')
-      return git.save(folder, { branch, base, message, never: store.neverIn(source) })
+    save,
+    async saveName(chat, at, name, message) {
+      const source = sourceOf(at)
+      const look = await save(chat, at, null)
+      if (!store.neverIn(source).freed.includes(folded(name))) {
+        const found = [...(look.notSaved ?? []), ...(look.held ?? [])].find(
+          (one) => one.path === name,
+        )
+        if (!found)
+          throw conflict('That file has changed or is gone, so nothing was done. Look again.')
+        if (!found.canSave) throw conflict('This is the file that was brought along, or has its text. It is never saved.') // prettier-ignore
+        if (message !== null && look.commit === null) throw conflict(look.trouble ?? 'Nothing can be saved in this copy now.') // prettier-ignore
+        store.free(source, name)
+      }
+      return { saved: await save(chat, at, message), before: look.commit }
     },
+    async packages(at, way) {
+      if (at.root === null) return null
+      const end = await copies.bringPackages(at.root, way)
+      if ('why' in end) return end.why && `No installed packages: ${end.why}`
+      const without = end.links === 0 ? '' : ` Without ${end.links} ${end.links === 1 ? 'link' : 'links'} to other folders of yours.` // prettier-ignore
+      return `Installed packages: ${sizeWords(end.copied)}, copied once.${without}`
+    },
+    locks: async ({ root }) => (root === null ? '' : lockState(root)),
     startClean: (root) => copies.setAside(root),
-    run: (chat, at, command, signal) => runLine(spawn, folderOf(chat, at).root, command, signal),
+    oldCopy: {
+      lost: async (root) => copies.lost(idAt(root)),
+      remove: async (root, lost) => copies.remove(idAt(root), { evenWork: lost ?? false }),
+    },
+    run: (chat, at, command, signal, minutes) =>
+      runLine(spawn, folderOf(chat, at).root, command, signal, minutes),
   }
 }

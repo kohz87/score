@@ -8,9 +8,11 @@ import { Fail, MoreCard, problem } from '../agent-more/MoreCard.tsx'
 import { agentDisplayName } from '../bold-agents.ts'
 import { boldAgentScreenLink } from '../bold-links.ts'
 import { Chevron } from '../goal/goal-parts.tsx'
+import { AppCommandsWindow } from '../long-work/GoalCommands.tsx'
+import { useGoalCommands } from '../long-work/goal-commands-queries.ts'
 import { GONE } from '../long-work/long-work-model.ts'
 import { ReadWindow } from '../long-work/ReadWindow.tsx'
-import { appWords } from './app-model.ts'
+import { appWords, beforeWords } from './app-model.ts'
 import { workAppsQuery } from './app-queries.ts'
 import { AppWindow } from './AppWindow.tsx'
 import '../long-work/long-work.css'
@@ -21,7 +23,7 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
   const client = useQueryClient()
   const coding = useQuery(codingAgentsQuery).data?.find(({ id }) => id === agent.id)
   const on = coding?.browser ?? false
-  const [open, setOpen] = useState<'off' | 'app' | null>(null)
+  const [open, setOpen] = useState<'off' | 'app' | 'before' | null>(null)
   const [said, setSaid] = useState('')
   const small = useMediaQuery('(max-width: 860px)')
   const phone = small || isPhone(navigator.userAgent)
@@ -47,6 +49,7 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
       { onSuccess: () => setSaid(browser ? 'The browser is on' : 'The browser is off') },
     )
   const app = apps.data && appWords(apps.data)
+  const before = useGoalCommands(agent.id, on && !phone).read.data
   return (
     <div ref={whole} className="bold-cs" data-protected="flex">
       <MoreCard id="agent-screen" title="Screen">
@@ -86,6 +89,18 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
             <span className="bold-lw-value" data-warn={(app && !app.isSet) || undefined}>
               {app?.short ?? ''}
             </span>
+            <Chevron />
+          </button>
+        )}
+        {on && !phone && app?.isSet && (
+          <button
+            type="button"
+            className="bold-lw-row"
+            aria-haspopup="dialog"
+            onClick={() => setOpen('before')}
+          >
+            <span>Before it starts</span>{' '}
+            <span className="bold-lw-value">{before && beforeWords(before)}</span>
             <Chevron />
           </button>
         )}
@@ -130,6 +145,9 @@ export function CodingScreenCard({ agent }: { agent: AgentDetail }) {
         )}
         {open === 'app' && apps.data && (
           <AppWindow agentId={agent.id} name={name} now={apps.data} onClose={() => setOpen(null)} />
+        )}
+        {open === 'before' && (
+          <AppCommandsWindow agentId={agent.id} onClose={() => setOpen(null)} />
         )}
       </MoreCard>
     </div>

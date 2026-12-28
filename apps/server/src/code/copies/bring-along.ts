@@ -124,6 +124,16 @@ export async function takeAway(copy: string, names: readonly string[]): Promise<
   return stayed
 }
 
+/** Names that Git leaves alone in this copy from now on, whatever the project says of them. */
+export async function ignoreAlso(copy: WorkspaceAccess, names: readonly string[]): Promise<void> {
+  const info = await copy.madeParent(['.git', 'info'], () => undefined)
+  try {
+    await writeTo(info, 'exclude', `\n${names.map(pattern).join('\n')}\n`, C.O_APPEND)
+  } finally {
+    await info.close()
+  }
+}
+
 export interface Came {
   brought: Brought[]
   missed: string[]
@@ -149,13 +159,7 @@ export async function bringAlong(
   const brought: Brought[] = []
   if (wanted.length === 0) return { brought, missed }
   const [from, to] = [new WorkspaceAccess(source, []), new WorkspaceAccess(copy, [])]
-  const info = await to.madeParent(['.git', 'info'], () => undefined)
-  try {
-    const lines = `\n${wanted.map(pattern).join('\n')}\n`
-    await writeTo(info, 'exclude', lines, C.O_APPEND)
-  } finally {
-    await info.close()
-  }
+  await ignoreAlso(to, wanted)
   for (const name of wanted)
     try {
       const text = await readFrom(from, name)

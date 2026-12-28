@@ -46,9 +46,13 @@ export const longWorkSettingsCases = [
   ['LongCommandAddSchema', added, { ...added, password: '' }],
   [
     'GoalCommandsSchema',
-    { commands: [{ id: 'c1', command: 'npm test', folder: '/srv/shop' }], folders: ['/srv/shop'] },
+    {
+      commands: [{ id: 'c1', command: 'npm test', folder: '/srv/shop', runs: 'check' }],
+      folders: ['/srv/shop'],
+    },
     { commands: [], folders: [] },
   ],
+  ['GoalCommandAddSchema', { ...added, runs: 'start' }, added],
   ['ForAgentSchema', { command: 'npm test', folder: '/srv/shop' }, { command: 'npm test' }],
 ] as const
 

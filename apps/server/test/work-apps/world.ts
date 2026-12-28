@@ -11,7 +11,7 @@ import { buildDesks } from '../../src/start-server-desks.ts'
 import { fakeWorkApps } from '../../src/work-apps/fake-apps.ts'
 import { putApp, type AppSeals } from '../../src/work-apps/store.ts'
 import { createWorkScreens } from '../../src/work-apps/turn-screens.ts'
-import type { WorkApps } from '../../src/work-apps/types.ts'
+import type { AppCommand, WorkApps } from '../../src/work-apps/types.ts'
 import { connections, dir } from '../db-helpers.ts'
 import { world, type World } from '../goals/work-helpers.ts'
 import { realClock } from '../score/engine-helpers.ts'
@@ -43,7 +43,7 @@ export async function screens(
   const folder = realOf(codingFolderOf(sqlite, 'atlas')!)
   putApp(
     sqlite,
-    { folder, command, address: SITE, values: [], database: null, prepare: [] },
+    { folder, command, address: SITE, values: [], database: null },
     '2026-12-28T00:00:00.000Z',
   )
   const errors: unknown[] = []
@@ -55,12 +55,19 @@ export async function screens(
   })
   const media = new MediaStore(db, join(dir, 'media'))
   const real = over.apps ?? fakeWorkApps()
-  const running = { now: 0, most: 0, starts: 0, newData: [] as boolean[] }
+  const running = {
+    now: 0,
+    most: 0,
+    starts: 0,
+    newData: [] as boolean[],
+    prepare: [] as AppCommand[],
+  }
   const apps: WorkApps = {
     ...real,
     async start(asked, signal) {
       running.starts += 1
       running.newData.push(asked.newData ?? false)
+      running.prepare = asked.setting.prepare
       const app = await real.start(asked, signal)
       running.now += 1
       running.most = Math.max(running.most, running.now)

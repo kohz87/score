@@ -4,17 +4,10 @@ import { z } from 'zod'
 
 export const WORK_APP_COMMAND_MAX = 300
 export const WORK_APP_VALUES_MAX = 30
-export const WORK_APP_PREPARE_MAX = 10
 const FolderSchema = z.string().min(1).max(4096)
 const NameSchema = z
   .string()
   .regex(/^[A-Za-z_][A-Za-z0-9_]{0,63}$/, 'A name has letters, digits and _.')
-
-/** Runs before the app, each time it starts; `onlyNew`: only while the database is new (decision 252). */
-const PrepareSchema = z.strictObject({
-  command: z.string().trim().min(1).max(WORK_APP_COMMAND_MAX),
-  onlyNew: z.boolean(),
-})
 
 export const WorkAppSchema = z.object({
   command: z.string(),
@@ -24,7 +17,6 @@ export const WorkAppSchema = z.object({
   values: z.array(z.string()),
   /** The variable that gets the address of a PostgreSQL of its own; null: it has none. */
   database: z.string().nullable(),
-  prepare: z.array(PrepareSchema),
 })
 export type WorkApp = z.infer<typeof WorkAppSchema>
 export const WorkAppsSchema = z.object({
@@ -52,7 +44,6 @@ export const WorkAppPutSchema = z.strictObject({
     .max(WORK_APP_VALUES_MAX)
     .refine((all) => new Set(all.map(({ name }) => name)).size === all.length, 'Each name once.'),
   database: NameSchema.nullable().default(null),
-  prepare: z.array(PrepareSchema).max(WORK_APP_PREPARE_MAX).default([]),
   /** The security password. */
   password: z.string().min(1).max(1024),
 })

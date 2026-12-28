@@ -109,7 +109,7 @@ function work() {
   if (head !== null) ids.add(head)
   const tips = present([...ids])
   const isOne = broughtOnes(null)
-  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, ''))
+  const open = rows.filter((row) => row.kind !== '?' || isOne === null || !isOne(row.path, '').name)
   return { files: open.length, tips: tips.slice(0, 1000), more: tips.length > 1000, worktrees: worktrees() }
 }
 /** Those of these commits that the main branch of the project doesn't have. */
@@ -165,5 +165,11 @@ function about() {
   const tracked = [...here].filter((name) => ask.from.includes(name.split('/')[0]))
   return { about: { unsure, tracked: tracked.length > TRACKED_MAX ? null : tracked, behind, lfs, once: once.length, names: once.slice(0, 5) } }
 }
-const COPIES = { begin, job, putBack, work, unmerged, about }
+/** Which of these folders Git ignores, by the rules alone. */
+function ignoredOnes() {
+  const found = git('ignored', { input: list(ask.names.map((name) => './' + name + '/')) })
+  if (found.code !== 0 && found.code !== 1) failed(found)
+  return { names: found.out.split('\0').filter(Boolean).map((name) => name.slice(2, -1)) }
+}
+const COPIES = { ignored: ignoredOnes, begin, job, putBack, work, unmerged, about }
 `

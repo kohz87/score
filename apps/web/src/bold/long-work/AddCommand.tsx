@@ -1,5 +1,5 @@
 import { LONG_COMMAND_MAX, type LongCommandAdd } from '@score/contract'
-import { useId, useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { PasswordField, SettingRefusal } from '../PasswordField.tsx'
 import { Frame } from '../shared-browser/SharedBrowserDialog.tsx'
 import { useSecretForm } from '../use-secret-form.ts'
@@ -10,6 +10,8 @@ export function AddCommand({
   title = 'Add a command',
   folders,
   note = HONEST,
+  example = 'npm run check',
+  more,
   add,
   onClose,
   onBack,
@@ -17,6 +19,9 @@ export function AddCommand({
   title?: string
   folders: readonly string[]
   note?: string
+  example?: string | undefined
+  /** What else can be chosen for it. */
+  more?: ReactNode
   add: (command: LongCommandAdd) => Promise<unknown>
   onClose: () => void
   onBack: () => void
@@ -44,7 +49,7 @@ export function AddCommand({
               autoComplete="off"
               spellCheck={false}
               maxLength={LONG_COMMAND_MAX}
-              placeholder="npm run check"
+              placeholder={example}
               value={command}
               onChange={(event) => setCommand(event.target.value)}
             />
@@ -62,6 +67,7 @@ export function AddCommand({
             </select>
           </label>
         </div>
+        {more}
         <PasswordField {...form.field} />
         <SettingRefusal problem={form.problem} />
         <p className="bold-lw-note">{note}</p>

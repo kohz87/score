@@ -57,7 +57,7 @@ export function appsOf(sqlite: DatabaseSync, agentId: string): WorkApps['folders
       app: app && {
         ...{ command: app.command, address: app.address },
         values: app.values.map(({ name }) => name),
-        ...{ database: app.database, prepare: app.prepare },
+        database: app.database,
       },
     }
   })
@@ -71,10 +71,6 @@ export function checkApp(sqlite: DatabaseSync, agentId: string, asked: WorkAppPu
   if (command !== null) throw no(command)
   if (siteOfApp(asked.address) === null)
     throw no('Give the address as the app says it: http://localhost: and a number from 1024 on, with nothing after it.') // prettier-ignore
-  for (const { command } of asked.prepare) {
-    const wrong = prepareProblem(command)
-    if (wrong !== null) throw no(wrong)
-  }
   if (asked.database !== null) {
     const wrong =
       asked.database === 'PORT' ? 'Score sets PORT itself.' : variableProblem(asked.database, '')
@@ -104,13 +100,8 @@ export function saveApp(
     name,
     sealed: value === undefined ? old.get(name)! : seals.seal(folder, name, value),
   }))
-  const prepare = asked.prepare.map(({ command, onlyNew }) => ({
-    command,
-    // Without a database nothing is ever new.
-    onlyNew: onlyNew && asked.database !== null,
-  }))
   const { database } = asked
-  putApp(sqlite, { folder, command, address: siteOfApp(address)!, values, database, prepare }, now)
+  putApp(sqlite, { folder, command, address: siteOfApp(address)!, values, database }, now)
 }
 /** Only that of a folder this agent works in. */
 export function removeApp(sqlite: DatabaseSync, agentId: string, folder: string): void {

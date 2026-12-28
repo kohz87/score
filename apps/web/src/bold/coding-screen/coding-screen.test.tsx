@@ -1,4 +1,4 @@
-import type { AgentDetail, WorkApps } from '@score/contract'
+import type { AgentDetail, GoalCommands, WorkApps } from '@score/contract'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import fc from 'fast-check'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -23,8 +23,8 @@ const app = {
   address: 'http://localhost:3000',
   values: ['DATA_FILE'],
   database: null,
-  prepare: [],
 }
+const LIST = 'coding-agents/builder/goal-commands'
 const some: WorkApps = { unready: null, needsPostgres: null, folders: [{ folder, app }] }
 
 function open(browser: boolean, answers: Parameters<typeof serve>[0] = {}, apps = none) {
@@ -35,6 +35,7 @@ function open(browser: boolean, answers: Parameters<typeof serve>[0] = {}, apps 
     [`GET ${APP}`]: () => Response.json(apps),
     [`PUT ${APP}`]: () => Response.json(some),
     [`DELETE ${APP}`]: () => Response.json(none),
+    [`GET ${LIST}`]: () => Response.json({ commands: [], folders: [folder] }),
     ...answers,
   })
   renderInRoom(<CodingScreenCard agent={agent} />)
@@ -87,33 +88,58 @@ test('how the app starts is sent with the password; a value that is kept is neve
   expect(server.by('PUT')[0]?.body).toEqual({
     ...{ folder, command: 'npm start', address: app.address, password: 'made up' },
     values: [{ name: 'DATA_FILE' }, { name: 'MODE', value: 'test' }],
-    ...{ database: null, prepare: [] },
+    database: null,
   })
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 })
 
-test('a database and the commands before the app; what is missing on the computer is said', async () => {
+test('a database beside the app; what is missing on the computer is said', async () => {
   const server = open(true, {}, { ...some, needsPostgres: 'sudo apt install postgresql' })
   fireEvent.click(await screen.findByRole('button', { name: /The app npm run dev/ }))
   expect(screen.queryByText('sudo apt install postgresql')).toBeNull()
   fireEvent.click(screen.getByLabelText(/PostgreSQL/))
   expect(screen.getByText('sudo apt install postgresql')).toBeTruthy()
   type(field('The value that gets its address'), 'SHOP_DATABASE')
-  for (const [at, command] of ['npm run migrate', 'npm run seed', ' '].entries()) {
-    fireEvent.click(button('Add a command'))
-    type(field(`Command ${at + 1} before it starts`), command)
-  }
-  fireEvent.click(screen.getAllByLabelText('Only with a new database')[1]!)
   type(field(/password/i), 'made up')
   fireEvent.click(button('Save'))
   await waitFor(() => expect(server.by('PUT')).toHaveLength(1))
-  expect(server.by('PUT')[0]?.body).toMatchObject({
-    database: 'SHOP_DATABASE',
-    prepare: [
-      { command: 'npm run migrate', onlyNew: false },
-      { command: 'npm run seed', onlyNew: true },
+  expect(server.by('PUT')[0]?.body).toMatchObject({ database: 'SHOP_DATABASE' })
+})
+
+test('what runs before the app is the project’s one list, with its own part here', async () => {
+  let list: GoalCommands = {
+    commands: [
+      { id: 'c', command: 'npm test', folder, runs: 'check' },
+      { id: 'm', command: 'npm run migrate', folder, runs: 'app' },
     ],
+    folders: [folder],
+  }
+  const server = open(
+    true,
+    {
+      [`GET ${LIST}`]: () => Response.json(list),
+      [`POST ${LIST}`]: (body) => {
+        const { command, runs } = body as GoalCommands['commands'][number]
+        list = { ...list, commands: [...list.commands, { id: 's', command, folder, runs }] }
+        return Response.json(list)
+      },
+    },
+    some,
+  )
+  fireEvent.click(await screen.findByRole('button', { name: /Before it starts npm run migrate/ }))
+  expect(screen.queryByText('npm test')).toBeNull()
+  fireEvent.click(button('Add one before the app'))
+  type(field('Command'), 'npm run seed')
+  fireEvent.click(screen.getByLabelText(/Only with a new database/))
+  type(field(/password/i), 'made up')
+  fireEvent.click(button('Add'))
+  expect(await screen.findByText(/only with a new database/)).toBeTruthy()
+  expect(server.by('POST')[0]?.body).toEqual({
+    ...{ command: 'npm run seed', folder, password: 'made up', runs: 'new' },
   })
+  expect(button('Remove npm run seed before the app')).toBeTruthy()
+  fireEvent.click(button('Close'))
+  expect(await screen.findByRole('button', { name: /Before it starts 2 commands/ })).toBeTruthy()
 })
 
 test('a refusal is said in the window, and the password is forgotten', async () => {
@@ -141,7 +167,7 @@ test('nothing half filled in is ever sent, and nothing that was typed is left ou
   })
   fc.assert(
     fc.property(fc.constantFrom('', ' ', 'npm start'), fc.array(value), (command, values) => {
-      const put = putOf({ command, address: 'http://localhost:3000', values, database: null, prepare: [] }, folder, 'p') // prettier-ignore
+      const put = putOf({ command, address: 'http://localhost:3000', values, database: null }, folder, 'p') // prettier-ignore
       const half = values.some(({ name, value }) => (name.trim() === '') !== !value && (name.trim() === '' || value === '')) // prettier-ignore
       expect(put === null).toBe(command.trim() === '' || half)
       if (put) expect(put.values).toHaveLength(values.filter(({ name }) => name.trim()).length)

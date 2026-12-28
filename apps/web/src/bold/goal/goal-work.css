@@ -110,7 +110,30 @@
   gap: var(--s2);
 }
 
+[data-ui='bold'] .goal-named {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2) var(--s4);
+  margin: var(--s2) 0;
+}
+
+[data-ui='bold'] .goal-named p {
+  flex: 1 1 220px;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+[data-ui='bold'] .goal-named .goal-error {
+  flex-basis: 100%;
+}
+
 @media (pointer: coarse), (max-width: 600px) {
+  [data-ui='bold'] .goal-old-copy .link {
+    min-height: 44px;
+  }
+
   [data-ui='bold'] :is(.goal-round-head, .goal-room-line a) {
     min-height: 44px;
   }

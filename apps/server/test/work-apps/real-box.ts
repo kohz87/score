@@ -17,7 +17,7 @@ import { migrate, openDatabase } from '../../src/db/index.ts'
 import { liveApps } from '../../src/start-server-work-screens.ts'
 import { appDisk } from '../../src/work-apps/disk-watch.ts'
 import type { Postgres } from '../../src/work-apps/postgres.ts'
-import type { AppSetting, AppStart, WorkApps } from '../../src/work-apps/types.ts'
+import type { AppStart, WorkApps } from '../../src/work-apps/types.ts'
 import { migrationDir } from '../db-helpers.ts'
 import { realClock } from '../score/engine-helpers.ts'
 
@@ -62,7 +62,7 @@ export async function realBox(postgres?: Postgres | null) {
   const apps = server()
   await apps.cleanUp()
   const start = async (
-    over: Partial<AppSetting> & Partial<Omit<AppStart, 'setting'>> = {},
+    over: Partial<AppStart['setting']> & Partial<Omit<AppStart, 'setting'>> = {},
     on: WorkApps = apps,
     signal = never,
   ) => {

@@ -6,7 +6,7 @@ import { goOn, endGoal, startGoal, stopGoal } from '../../src/domain/goals/acts.
 import type { GoalServices } from '../../src/domain/goals/seam.ts'
 import { goalRow } from '../../src/domain/goals/store.ts'
 import { goalRefusal } from '../../src/domain/goals/work/gate.ts'
-import type { GoalPlace } from '../../src/domain/goals/work/place.ts'
+import type { GoalPlace, SavedPlace } from '../../src/domain/goals/work/place.ts'
 import { createGoalRunner, type RunningGoals } from '../../src/domain/goals/work/runner.ts'
 import { keepWords } from '../../src/domain/goals/work/store.ts'
 import { goalWork } from '../../src/domain/goals/work/work-view.ts'
@@ -38,6 +38,21 @@ const withWord = (sqlite: DatabaseSync, id: string, reply: string): string =>
 export const wordOf = (sqlite: DatabaseSync, id: string): string =>
   String(sqlite.prepare('SELECT word FROM goal_work WHERE goal_id = ?').get(id)?.['word'])
 
+/** How the copy gets ready (decision 253). */
+export interface Ready {
+  /** What prepares it. */
+  prepare: string[]
+  locks: string
+  said: string
+  /** Commands that take too long. */
+  late: string[]
+  /** The time that each run of a command was given. */
+  minutes: (number | undefined)[]
+  /** The person presses Stop while the packages are copied, once. */
+  stops: boolean
+  /** What the strip showed meanwhile; one for each try. */
+  shown: unknown[]
+}
 export interface World {
   sqlite: DatabaseSync
   ingest: Ingest
@@ -54,11 +69,12 @@ export interface World {
   /** Commands that change files. */
   writes: Set<string>
   /** What isn't as it should be in the copy; null: nothing. */
-  copy: { trouble: string | null; isGrave: boolean; leftBehind: string[] }
+  copy: Pick<Required<SavedPlace>, 'trouble' | 'isGrave' | 'leftBehind' | 'notSaved' | 'held'>
   /** For each copy made: what each of the chat's earlier goals brought. */
   earlier: string[][][]
   /** The project's list of commands that Score may run. */
   listed: Set<string>
+  ready: Ready
   now(): Turn | null
   end(end?: End): Promise<void>
   stop(): Promise<void>
@@ -89,7 +105,18 @@ export async function world(
   orders: Partial<GoalOrders> = {},
   start = true,
   above: string[] = [],
+  given: Partial<Ready> = {},
 ): Promise<World> {
+  const ready: Ready = {
+    prepare: [],
+    locks: 'one',
+    said: '',
+    late: [],
+    minutes: [],
+    stops: false,
+    shown: [],
+    ...given,
+  }
   const sqlite = team()
   const db = connections.find((one): one is ScoreDb => 'sqlite' in one && one.sqlite === sqlite)!
   sqlite.exec('DELETE FROM goal_rooms')
@@ -104,7 +131,13 @@ export async function world(
   const fails = new Set<string>()
   const writes = new Set<string>()
   const earlier: string[][][] = []
-  const copy: World['copy'] = { trouble: null, isGrave: false, leftBehind: [] }
+  const copy: World['copy'] = {
+    trouble: null,
+    isGrave: false,
+    leftBehind: [],
+    notSaved: [],
+    held: [],
+  }
   let files = 0
   let dead = false
   const place: GoalPlace = {
@@ -114,19 +147,36 @@ export async function world(
       const brought = [...above, ...bring].map((name) => ({ name, place: name, ids: [] }))
       return Promise.resolve({ root: '/copy', branch: 'work-1', base: 'base', note: null, brought })
     },
+    packages(_at, { signal, progress }) {
+      progress(1, 2)
+      ready.shown.push(goalWork(sqlite, id).now)
+      if (ready.stops) {
+        ready.stops = false
+        stopGoal(sqlite, id, now())
+        running.halt(id)
+      }
+      return signal.aborted ? Promise.reject(new Error('Ended.')) : Promise.resolve(ready.said)
+    },
+    locks: () => Promise.resolve(ready.locks),
     save(_chat, _at, message) {
       if (message && copy.trouble === null) commits.push(message)
       const commit = copy.trouble === null ? 'c' : null
       return Promise.resolve({ tree: `tree-${files}`, commit, files: [], filesLeft: 0, ...copy })
     },
-    run(_chat, _at, command) {
+    run(_chat, _at, command, _signal, minutes) {
+      ready.minutes.push(minutes)
       commands.push({ command, tree: `tree-${files}` })
       if (writes.has(command)) files += 1
+      if (ready.late.includes(command)) return Promise.resolve({ met: false, note: 'Too long.', late: true }) // prettier-ignore
       return Promise.resolve(fails.has(command) ? { met: false, note: 'No.' } : { met: true, note: '' }) // prettier-ignore
     },
   }
   const listed = new Set(['make test', 'make build'])
-  const services: GoalServices = { commands: () => [...listed], screens: () => ['browser'] }
+  const services: GoalServices = {
+    commands: () => [...listed],
+    prepare: () => [...ready.prepare],
+    screens: () => ['browser'],
+  }
 
   /** What the dispatcher does: a turn starts only when nothing refuses it. */
   const kick = () => {
@@ -209,6 +259,7 @@ export async function world(
       copy,
       earlier,
       listed,
+      ready,
       settle,
     },
     now() {

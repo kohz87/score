@@ -1,4 +1,4 @@
-import { GoalCommandsSchema, LongCommandAddSchema } from '@score/contract'
+import { GoalCommandAddSchema, GoalCommandsSchema } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
 import { z } from 'zod'
 import { humanGuard } from '../auth/human.ts'
@@ -15,7 +15,7 @@ import { confirmer } from './long-work-settings.ts'
 const Params = z.object({ agentId: z.string().min(1).max(64) })
 const Named = Params.extend({ commandId: z.string().min(1).max(64) })
 
-/** What Score itself may run for "Done when" of a goal (contract §8, decision 245): the only routes that change it. */
+/** What Score itself may run for a goal (contract §8, decisions 245 and 253): the only routes that change it. */
 export function registerGoalCommandRoutes(
   app: FastifyInstance,
   deps: {
@@ -41,7 +41,7 @@ export function registerGoalCommandRoutes(
   )
   app.post('/api/coding-agents/:agentId/goal-commands', mutation, async (request) => {
     const { agentId } = Params.parse(request.params)
-    const { password, ...entry } = LongCommandAddSchema.parse(request.body)
+    const { password, ...entry } = GoalCommandAddSchema.parse(request.body)
     view(agentId)
     await confirm(request, password)
     db.tx((sqlite) => addGoalCommand(sqlite, agentId, entry, now()))

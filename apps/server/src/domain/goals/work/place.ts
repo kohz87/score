@@ -1,4 +1,4 @@
-import type { CodeAsk, GoalMergeSeen } from '@score/contract'
+import type { CodeAsk, GoalMergeSeen, GoalNamedFile } from '@score/contract'
 import { HttpError } from '../../../errors.ts'
 
 // Where a goal's work happens (decision 241): Score's copy of the project, or, in fake mode, the agents' own folders.
@@ -57,6 +57,10 @@ export interface SavedPlace {
   isGrave?: boolean
   /** Worktrees of sub-agents with work that isn't on the goal's branch. They are never committed. */
   leftBehind?: readonly string[]
+  /** Files left out of the commit because one of that name was brought along once. Not those brought for this goal: they never go in. */
+  notSaved?: readonly GoalNamedFile[]
+  /** Such files that an agent committed itself. */
+  held?: readonly GoalNamedFile[]
 }
 export interface PlaceLook {
   /** For the person, before Start. */
@@ -96,15 +100,43 @@ export interface GoalPlace {
       before?: readonly { root: string; brought: readonly Brought[] }[]
     },
   ): Promise<MadePlace>
+  /**
+   * The person's installed packages go into the copy where it has none, once. Comes back with a sentence for the person and the agents; null:
+   * there is nothing to say. Rejects when `signal` ends it, and then nothing of it stays. Absent: there are no copies.
+   */
+  packages?(
+    at: MadePlace,
+    way: { signal: AbortSignal; progress(this: void, done: number, total: number): void },
+  ): Promise<string | null>
+  /** One text for the lock files in the copy: another text means other packages. */
+  locks?(at: MadePlace): Promise<string>
   /** `message` null: only looked at. */
   save(chat: WorkChat, at: MadePlace, message: string | null): Promise<SavedPlace>
+  /**
+   * The person says that this is another file than the one that was brought along: its name may be committed from now on. Then as `save`;
+   * `before`: the newest commit until then. Refuses when its text was brought along. Absent: there are no copies.
+   */
+  saveName?(
+    chat: WorkChat,
+    at: MadePlace,
+    path: string,
+    message: string | null,
+  ): Promise<{ saved: SavedPlace; before: string | null }>
   /** The chat's next goal gets a new copy; the one at `root` stays as it is. Absent: there are no copies. */
   startClean?(root: string): Promise<void>
-  /** Score itself runs a command there, to its end or until `signal` ends it. */
+  /** One that was set aside. Absent: there are no copies. */
+  oldCopy?: {
+    /** What would be lost with it, in a sentence; null: nothing. */
+    lost(root: string): Promise<string | null>
+    /** For good. `lost`: what the person was told; refuses when it is something else by now. */
+    remove(root: string, lost: string | null): Promise<void>
+  }
+  /** Score itself runs a command there, to its end or until `signal` or the time ends it: `minutes`, or an hour. `late`: the time did. */
   run(
     chat: WorkChat,
     at: MadePlace,
     command: string,
     signal: AbortSignal,
-  ): Promise<{ met: boolean; note: string }>
+    minutes?: number,
+  ): Promise<{ met: boolean; note: string; late?: boolean }>
 }

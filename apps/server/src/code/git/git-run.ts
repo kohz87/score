@@ -9,6 +9,7 @@ import {
 import { z } from 'zod'
 import type { Sandbox } from '../../runtimes/score/tools/sandbox.ts'
 import { withKeyedLock } from '../../keyed-lock.ts'
+import type { Never } from '../copies/brought.ts'
 import { BOX_PROGRAM } from './box-program.ts'
 import { gitCommands, TIPS_MAX } from './git-args.ts'
 import type { GitRows } from './git-rows.ts'
@@ -65,7 +66,7 @@ export type ReviewAsk =
   | { act: 'branchTip'; branch: string }
   | { act: 'compare'; base: string; id: string }
   | { act: 'texts'; id: string; paths: readonly string[] }
-/** `copies/copy-git.ts`: the first four in a copy, the last two in the project it was made from. */
+/** `copies/copy-git.ts`: the first four in a copy, the last three in the project it was made from. */
 export type CopyAsk =
   | { act: 'begin'; format: string; main: string; settings: readonly (readonly [string, string])[] }
   | {
@@ -81,20 +82,20 @@ export type CopyAsk =
       aside?: string
     }
   | { act: 'putBack' }
-  | { act: 'work'; names?: readonly string[] }
-  /** `names`, `ids`: files that are in no commit, and Git's ids of their texts (`copies/brought.ts`). */
-  | { act: 'inBranch'; base: string; id: string; names: readonly string[]; ids: readonly string[] }
+  | { act: 'work'; names?: readonly string[]; freed?: readonly string[] }
+  /** `names`, `ids`: files that are in no commit, and Git's ids of their texts; `freed`: names that may be all the same (`copies/brought.ts`). */
+  | ({ act: 'inBranch'; base: string; id: string } & Never)
   /** `body` empty: only looked at. `show`: so many names come back. */
-  | {
+  | ({
       act: 'save'
       branch: string
       base: string
       show: number
       body: Buffer
-      names: readonly string[]
-      ids: readonly string[]
-    }
+    } & Never)
   | { act: 'unmerged'; main: string; ids: readonly string[] }
+  /** Names of folders. */
+  | { act: 'ignored'; names: readonly string[] }
   | { act: 'about'; main: string; remotes: readonly string[]; from: readonly string[] }
 /** `copies/bring-home.ts`, in the person's folder. `into` null: only the branch comes in. `body`: the text of a commit that joins both. */
 export type HomeAsk = {
@@ -180,6 +181,8 @@ const DoneSchema = z.object({
     })
     .optional(),
   left: z.array(bytes).optional(),
+  held: z.array(z.object({ path: bytes, free: z.boolean() })).optional(),
+  named: z.array(z.object({ path: bytes, free: z.boolean() })).optional(),
   tree: z.string().refine(isId).optional(),
   counts: z
     .array(

@@ -2,7 +2,9 @@ import { randomUUID } from 'node:crypto'
 import {
   CodeAskSchema,
   GoalMergeSeenSchema,
+  GoalOldCopySchema,
   GoalPlaceResponseSchema,
+  GoalSaveFileSchema,
   GoalWorkResponseSchema,
 } from '@score/contract'
 import type { FastifyInstance } from 'fastify'
@@ -12,10 +14,11 @@ import { humanGuard } from '../auth/human.ts'
 import type { ScoreDb } from '../db/index.ts'
 import { endGoal } from '../domain/goals/acts.ts'
 import type { GoalServices } from '../domain/goals/seam.ts'
-import { goalEvent, goalRow, newestOrders } from '../domain/goals/store.ts'
+import { goalEvent, goalRow, newestOrders, ordersInForce } from '../domain/goals/store.ts'
 import { HoldsBrought, type GoalPlace } from '../domain/goals/work/place.ts'
-import { noteHolds, noteMerged, workOfGoal } from '../domain/goals/work/store.ts'
-import { goalWork } from '../domain/goals/work/work-view.ts'
+import { nameIsFree } from '../domain/goals/work/named-files.ts'
+import { noteHolds, noteMerged, placeOfWork, workOfGoal } from '../domain/goals/work/store.ts'
+import { cleanOf, goalWork } from '../domain/goals/work/work-view.ts'
 import { createApiPriceOf } from '../domain/prices/api-price.ts'
 import { HttpError } from '../errors.ts'
 import type { DomainEventDraft, Ingest } from '../hub/ingest.ts'
@@ -147,6 +150,59 @@ export function registerGoalWorkRoutes(
       }
       await place.startClean(work.root)
       await write(id, () => [])
+      return workNow(id)
+    })
+  })
+  /** The copy that "Start clean" put aside. Null: it is gone. */
+  const oldCopy = (id: string) => {
+    const { work, clean } = db.read((sqlite) => {
+      goalRow(sqlite, id)
+      const work = workOfGoal(sqlite, id)
+      return { work, clean: work && cleanOf(sqlite, work) }
+    })
+    if (!place?.oldCopy || work?.root == null || work.holds_brought === 0 || clean === 'offered')
+      throw new HttpError(409, 'conflict', 'This goal has no old copy.')
+    return clean === null ? null : { ...place.oldCopy, root: work.root }
+  }
+  app.get('/api/goals/:id/old-copy', guard, async (request) => {
+    const { id } = ParamsSchema.parse(request.params)
+    const old = oldCopy(id)
+    return GoalOldCopySchema.parse({ lost: old && (await old.lost(old.root)) })
+  })
+  app.post('/api/goals/:id/remove-copy', guard, (request) => {
+    const { id } = ParamsSchema.parse(request.params)
+    const { lost } = GoalOldCopySchema.parse(request.body)
+    return withKeyedLock(`goal-home:${id}`, async () => {
+      const old = oldCopy(id)
+      // The same press again, when its answer got lost.
+      if (old === null) return workNow(id)
+      await old.remove(old.root, lost)
+      await write(id, () => [])
+      return workNow(id)
+    })
+  })
+  // "It's another file, save it": only a person can say that. After the end it is committed at once, before that with the round.
+  app.post('/api/goals/:id/save-file', guard, (request) => {
+    const { id } = ParamsSchema.parse(request.params)
+    const { path } = GoalSaveFileSchema.parse(request.body)
+    return withKeyedLock(`goal-home:${id}`, async () => {
+      const { goal, work, agentId } = db.read((sqlite) => {
+        const goal = goalRow(sqlite, id)
+        const { starts } = ordersInForce(sqlite, goal).orders
+        return { goal, work: workOfGoal(sqlite, id), agentId: starts }
+      })
+      if (!place?.saveName || work?.root == null || work.made === 0)
+        throw new HttpError(409, 'conflict', 'This goal has no copy.')
+      const isOver = goal.state === 'ended'
+      if (isOver && work.closed === 0)
+        throw new HttpError(409, 'conflict', 'This goal is still ending. Try again in a moment.')
+      const message = isOver ? 'A file of a goal in Score, saved after its end' : null
+      const chat = { jobId: work.job_id, agentId }
+      const done = await place.saveName(chat, placeOfWork(work), path, message)
+      await write(id, (sqlite, now) => {
+        nameIsFree(sqlite, goal, path, done, now)
+        return []
+      })
       return workNow(id)
     })
   })

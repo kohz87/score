@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { GoalResponseSchema, GoalWorkResponseSchema } from '@score/contract'
 import { beforeEach, expect, test, vi } from 'vitest'
-import { HoldsBrought, type GoalHome } from '../../src/domain/goals/work/place.ts'
+import { HoldsBrought, type GoalHome, type GoalPlace } from '../../src/domain/goals/work/place.ts'
 import { HttpError } from '../../src/errors.ts'
 import { fakeGoalPlace } from '../../src/fake/goal-place.ts'
 import { insertRow } from '../db-helpers.ts'
@@ -35,17 +35,26 @@ const home = {
 const startClean = vi.fn<(root: string) => Promise<void>>(async (root) => {
   db.sqlite.prepare('UPDATE work_copies SET set_aside_at = ? WHERE root = ?').run(AT, root)
 })
+const oldCopy = {
+  lost: vi.fn<(root: string) => Promise<string | null>>(() => Promise.resolve('It has 2 files.')),
+  remove: vi.fn<(root: string, lost: string | null) => Promise<void>>(async (root) => {
+    db.sqlite.prepare('DELETE FROM work_copies WHERE root = ?').run(root)
+  }),
+}
+const saveName = vi.fn<NonNullable<GoalPlace['saveName']>>()
+const SAVED = { tree: 't', commit: 'new', files: [], filesLeft: 0 }
 const COPY = '00000000-0000-4000-8000-000000000001'
 const AT = '2026-10-24T08:00:00.000Z'
 let chat: string
 beforeEach(async () => {
-  for (const one of [...Object.values(home), startClean]) one.mockClear()
+  for (const one of [...Object.values(home), ...Object.values(oldCopy), startClean, saveName])
+    one.mockClear()
   await rebootWith({
     goalPlace: (db) => {
       const place = fakeGoalPlace(db)
       const root = join(dir, COPY)
       return {
-        ...{ ...place, home, startClean },
+        ...{ ...place, home, startClean, oldCopy, saveName },
         make: async (...of) => ({ ...(await place.make(...of)), root, branch: 'goal-tidy' }),
       }
     },
@@ -157,8 +166,51 @@ test('a paused goal ends with “Start clean”, and one at work refuses it', as
   expect(startClean).toHaveBeenCalledTimes(1)
 })
 
+test('the old copy goes only after “Start clean”, with what the person was told', async () => {
+  const id = await started('Never ends. [slow]')
+  copyRow()
+  await post(`/api/goals/${id}/end`)
+  await over(id)
+  db.sqlite.exec('UPDATE goal_work SET holds_brought = 1')
+  const remove = (lost: string | null) => post(`/api/goals/${id}/remove-copy`, { lost })
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).statusCode).toBe(409)
+  expect((await remove(null)).statusCode).toBe(409)
+  await post(`/api/goals/${id}/start-clean`)
+  expect((await request('GET', `/api/goals/${id}/old-copy`)).json()).toEqual({ lost: 'It has 2 files.' }) // prettier-ignore
+  expect(oldCopy.remove).not.toHaveBeenCalled()
+  oldCopy.remove.mockRejectedValueOnce(new HttpError(409, 'unmerged_work', 'It has 3 files.'))
+  expect((await remove('It has 2 files.')).json()).toMatchObject({ error: { code: 'unmerged_work', message: 'It has 3 files.' } }) // prettier-ignore
+  expect(await clean(id)).toBe('done')
+  expect((await remove('It has 3 files.')).json()).toMatchObject({ work: { copy: { startClean: null } } }) // prettier-ignore
+  expect(oldCopy.remove).toHaveBeenLastCalledWith(join(dir, COPY), 'It has 3 files.')
+  // The same press again, when its answer got lost.
+  expect((await remove('It has 3 files.')).statusCode).toBe(200)
+  expect(oldCopy.remove).toHaveBeenCalledTimes(2)
+})
+
+test('“It’s another file” is committed at once after the end, and can be merged again', async () => {
+  const id = await started('Never ends. [slow]')
+  const save = () => post(`/api/goals/${id}/save-file`, { path: 'notes.md' })
+  await post(`/api/goals/${id}/stop`)
+  saveName.mockResolvedValueOnce({ saved: SAVED, before: 'old' })
+  expect((await save()).statusCode).toBe(200)
+  expect(saveName.mock.lastCall!.slice(2)).toEqual(['notes.md', null])
+  await post(`/api/goals/${id}/end`)
+  await over(id)
+  await post(`/api/goals/${id}/merge`, seen)
+  const notSaved = JSON.stringify([{ path: 'notes.md', canSave: true }])
+  db.sqlite.prepare('UPDATE goal_work SET not_saved = ?').run(notSaved)
+  saveName.mockRejectedValueOnce(new HttpError(409, 'conflict', 'It has that text.'))
+  expect((await save()).statusCode).toBe(409)
+  const work = async () => (await request('GET', `/api/goals/${id}/work`)).json()
+  expect(await work()).toMatchObject({ work: { notSaved: [{ path: 'notes.md' }], copy: { mergedInto: 'main' } } }) // prettier-ignore
+  saveName.mockResolvedValueOnce({ saved: SAVED, before: 'old' })
+  expect((await save()).json()).toMatchObject({ work: { notSaved: [], copy: { mergedInto: null } } }) // prettier-ignore
+  expect(saveName.mock.lastCall![3]).toMatch(/after its end/)
+})
+
 test('nobody but the person may press them', async () => {
-  for (const [method, what] of [['GET', 'merge'], ['POST', 'merge'], ['POST', 'push'], ['POST', 'start-clean']] as const) // prettier-ignore
+  for (const [method, what] of [['GET', 'merge'], ['POST', 'merge'], ['POST', 'push'], ['POST', 'start-clean'], ['GET', 'old-copy'], ['POST', 'remove-copy'], ['POST', 'save-file']] as const) // prettier-ignore
     expect((await app.inject({ method, url: `/api/goals/x/${what}`, headers: { 'x-score-client': '1' }, ...(method === 'POST' ? { payload: seen } : {}) })).statusCode).toBeGreaterThanOrEqual(401) // prettier-ignore
   expect(home.look).not.toHaveBeenCalled()
 })

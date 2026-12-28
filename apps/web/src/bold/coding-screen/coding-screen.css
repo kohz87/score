@@ -82,14 +82,6 @@
   gap: var(--s3);
 }
 
-[data-ui='bold'] .bold-cs-commands > li {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-[data-ui='bold'] .bold-cs-commands .check {
-  grid-column: 1 / -1;
-}
-
 [data-ui='bold'] .bold-cs-name {
   display: flex;
   flex-direction: column;
