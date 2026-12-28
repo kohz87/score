@@ -5,7 +5,8 @@ import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { lineViews, newestTick } from './lines.ts'
 import { goalAgents, onTheList, problemOf } from './orders.ts'
 import type { GoalServices } from './seam.ts'
-import { closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow, type PartRow } from './store.ts' // prettier-ignore
+import { closeChatAfter } from './chat-after.ts'
+import { changeWaits, closeWork, goalEvent, goalRow, isOpenPart, newestOrders, ordersInForce, partsOfRound, updateGoal, type GoalRow, type PartRow } from './store.ts' // prettier-ignore
 
 // The door of the runner (decision 240): the only place that begins rounds, gives parts and ticks lines. No route, tool or
 // message leads here (scripts/goal-door-static.test.mjs). Each function works inside the caller's write. What an agent asked
@@ -40,13 +41,17 @@ const roundOpen = (sqlite: DatabaseSync, { id, round }: GoalRow): boolean =>
     .prepare('SELECT 1 FROM goal_rounds WHERE goal_id = ? AND round = ? AND ended_at IS NULL')
     .get(id, round) !== undefined
 
-/** How often this agent gave to that one since something new came. */
+/**
+ * How often this agent gave to that one and it came back with nothing, since something new came. What is still open says
+ * nothing yet, and what was stopped was not allowed to finish.
+ */
 const inVain = (sqlite: DatabaseSync, goal: GoalRow, from: string | null, to: string): number =>
   (
     sqlite
       .prepare(
         `SELECT count(*) AS n FROM goal_parts
-         WHERE goal_id = ? AND from_agent IS ? AND agent_id = ? AND own = 0 AND news = ?`,
+         WHERE goal_id = ? AND from_agent IS ? AND agent_id = ? AND own = 0 AND news = ?
+           AND state IN ('done', 'failed') AND changed = 0`,
       )
       .get(goal.id, from, to, goal.news) as { n: number }
   ).n
@@ -196,6 +201,31 @@ export function setPart(
   return [goalEvent(goal)]
 }
 
+/** Where the goal's work comes together. */
+export function setGoalCopy(
+  sqlite: DatabaseSync,
+  goalId: string,
+  { branch, copy }: { branch: string; copy: string },
+  now: string,
+): void {
+  // It is made before the first round, and may be ready after a Stop.
+  if (goalRow(sqlite, goalId).state === 'filling') throw mistake('the goal was not started')
+  updateGoal(sqlite, goalId, { branch, work_copy: copy }, now)
+}
+
+/** Once more after a restart, or once more a clash with what was joined before. Tells how often now. */
+export function countAgain(
+  sqlite: DatabaseSync,
+  partId: string,
+  what: 'restarts' | 'clashes',
+): number {
+  const row = sqlite
+    .prepare(`UPDATE goal_parts SET ${what} = ${what} + 1 WHERE id = ? RETURNING ${what} AS n`)
+    .get(partId) as { n: number } | undefined
+  if (!row) throw mistake('no such part')
+  return row.n
+}
+
 /** Also while the goal is paused: what was at work comes to its end. */
 export function endPart(
   sqlite: DatabaseSync,
@@ -272,7 +302,11 @@ export function endRound(sqlite: DatabaseSync, goalId: string, now: string): Dom
   return [goalEvent(goal)]
 }
 
-/** Met only when each line is: ticked by somebody else or by a command, or said by who did the work, which the card shows. */
+/**
+ * Met only when each line is, and not while a change of the card waits: what it says now was not looked at yet, so the next
+ * round comes first (`changeWaits`). A line is ticked by somebody else or by a command, or said by who did the work,
+ * which the card shows.
+ */
 export function finishGoal(
   sqlite: DatabaseSync,
   goalId: string,
@@ -280,11 +314,13 @@ export function finishGoal(
   now: string,
 ): DomainEventDraft[] {
   const goal = running(sqlite, goalId)
+  if (met && changeWaits(sqlite, goal))
+    throw mistake('a change of the card waits for the next round')
   const lines = lineViews(sqlite, goal, ordersInForce(sqlite, goal), goalAgents(sqlite))
   if (met && lines.some(({ state }) => state !== 'met' && state !== 'says'))
     throw mistake('a line isn’t met')
   closeWork(sqlite, goalId, now)
   const outcome = met ? ('met' as const) : ('not_met' as const)
   updateGoal(sqlite, goalId, { state: 'ended', ended_at: now, outcome, end_note: note }, now)
-  return [goalEvent(goal)]
+  return [goalEvent(goal), ...closeChatAfter(sqlite, goal.job_id, now)]
 }

@@ -2,12 +2,14 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
 import { closeJobNow } from '../exchanges/job-life.ts'
 import { OPEN_EXCHANGE } from '../exchanges/row-reads.ts'
+import { goalAtWork } from '../goals/at-work.ts'
 
 /**
- * Whether anything of the job still runs or waits: an exchange, a question to the person, or another turn than `settling`
- * (a summary included). A card needs no look of its own: its turn is active for as long as it waits.
+ * Whether anything of the job still runs or waits: an exchange, a question to the person, a goal, or another turn than
+ * `settling` (a summary included). A card needs no look of its own: its turn is active for as long as it waits.
  */
 export function somethingOpen(sqlite: DatabaseSync, jobId: string, settling: string): boolean {
+  if (goalAtWork(sqlite, jobId)) return true
   return Boolean(
     sqlite
       .prepare(

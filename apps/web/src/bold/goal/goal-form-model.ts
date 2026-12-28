@@ -1,4 +1,4 @@
-import { GOAL_ROUNDS_MAX, type GoalAgent, type GoalOrders, type GoalView } from '@score/contract' // prettier-ignore
+import { GOAL_ROUNDS_MAX, goalMentions, onlyUntouched, type GoalAgent, type GoalOrders, type GoalView } from '@score/contract' // prettier-ignore
 
 /** The card while it is written on: the number and the time stay as typed until they are sent. */
 export interface Filled {
@@ -46,6 +46,25 @@ export function ordersOf({ orders, rounds, time }: Filled, now: Date): GoalOrder
   return orders
 }
 
+const print = (value: unknown) => JSON.stringify(value)
+/** A draft of the card as it was `asked` for, taken in only where nothing was written since. */
+export function takeDraft(asked: GoalOrders, draft: GoalOrders, now: Filled, at: Date): Filled {
+  const mine = ordersOf(now, at)
+  const orders = onlyUntouched(asked, draft, mine)
+  // A number that is only half typed stays as it is typed.
+  const { rounds, time } = print(orders.end) === print(mine.end) ? now : filledFrom(orders)
+  return { orders, rounds, time }
+}
+
+/** The day that a time on the card is of: "today", "tomorrow" or "on" a date. */
+export function dayWords(iso: string, now: Date): string {
+  const [day, next] = [new Date(iso), new Date(now)]
+  if (day.toDateString() === now.toDateString()) return 'today'
+  next.setDate(next.getDate() + 1)
+  if (day.toDateString() === next.toDateString()) return 'tomorrow'
+  return `on ${day.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })}`
+}
+
 export interface Problem {
   at: 'text' | 'end' | 'card'
   words: string
@@ -64,24 +83,17 @@ export function problemIn({ orders, rounds, time }: Filled, round: number): Prob
   return null
 }
 
-/** Whom the text names, as far as the page knows them. */
-const namedIn = (text: string) =>
-  new Set([...text.matchAll(/(?<![\w.+-])@([\w-]+)/g)].map((found) => found[1]!.toLowerCase()))
-
 type Offers = GoalView['offers']
 /** The list as it stands while the card is written on. */
 export function listOf(orders: GoalOrders, { agents }: Pick<Offers, 'agents'>): GoalAgent[] {
-  const named = namedIn(orders.text)
-  const ids = [
-    orders.starts,
-    ...agents.map(({ agentId }) => agentId).filter((id) => named.has(id)),
-    ...orders.added,
-  ]
+  const known = agents.map(({ agentId }) => agentId)
+  const named = goalMentions(orders.text, known).mentions
+  const ids = [orders.starts, ...known.filter((id) => named.includes(id)), ...orders.added]
   return [...new Set(ids)].map((agentId) => ({
     agentId,
     name: agents.find((agent) => agent.agentId === agentId)?.name ?? agentId,
     starts: agentId === orders.starts,
-    named: named.has(agentId),
+    named: named.includes(agentId),
     screen: orders.screens[agentId] ?? null,
   }))
 }

@@ -2,8 +2,25 @@ import type { GoalOrders, GoalView } from '@score/contract'
 import { hashKey } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../../data/api.ts'
-import { filledFrom, ordersOf, problemIn, type Filled, type Problem } from './goal-form-model.ts'
+import {
+  filledFrom,
+  ordersOf,
+  problemIn,
+  takeDraft,
+  type Filled,
+  type Problem,
+} from './goal-form-model.ts'
 import { actOnGoal, draftGoal, putGoal, startGoal } from './goal-queries.ts'
+
+/**
+ * The button that was pressed is gone with what it began or ended: the keyboard goes on where the person writes. On a touch
+ * screen that would bring up its keys.
+ */
+export function toMessageBox() {
+  if (window.matchMedia?.('(pointer: coarse)').matches) return
+  const box = document.querySelector<HTMLElement>('.bold-room-composer textarea')
+  box?.focus({ preventScroll: true })
+}
 
 /** So long after the last key the card is kept. */
 export const KEEP_MS = 500
@@ -20,7 +37,8 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [busy, setBusy] = useState<'start' | 'draft' | 'save' | 'end' | null>(null)
   /** The card as the server has it, and what is on its way there. */
-  const known = useRef({ version: goal.version, print: print(goal.orders) })
+  const known = useRef({ version: goal.version, orders: goal.orders })
+  const drafting = useRef(false)
   const sending = useRef<string | null>(null)
   const queue = useRef<Promise<unknown>>(Promise.resolve())
   const latest = useRef(filled)
@@ -30,7 +48,7 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
 
   const adopt = useCallback((next: GoalView) => {
     if (next.version < known.current.version) return
-    known.current = { version: next.version, print: print(next.orders) }
+    known.current = { version: next.version, orders: next.orders }
     setFilled(filledFrom(next.orders))
   }, [])
 
@@ -38,12 +56,16 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
     const kept = queue.current.then(async () => {
       const orders = ordersOf(latest.current, new Date())
       const mine = print(orders)
-      if (mine === known.current.print) return
+      const { version } = known.current
+      if (mine === print(known.current.orders)) return
       sending.current = mine
       try {
-        const saved = await putGoal(goal.id, known.current.version, orders)
+        const saved = await putGoal(goal.id, version, orders)
         if (saved.version >= known.current.version)
-          known.current = { version: saved.version, print: print(saved.orders) }
+          known.current = { version: saved.version, orders: saved.orders }
+      } catch (error) {
+        // A draft came in between: once it is taken in, the card is kept again.
+        if (!drafting.current && known.current.version === version) throw error
       } finally {
         sending.current = null
       }
@@ -58,8 +80,8 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
     const theirs = print(goal.orders)
     const mine = print(ordersOf(latest.current, new Date()))
     if (theirs === sending.current || theirs === mine)
-      known.current = { version: goal.version, print: theirs }
-    else if (mine === known.current.print) adopt(goal)
+      known.current = { version: goal.version, orders: goal.orders }
+    else if (mine === print(known.current.orders)) adopt(goal)
   }, [adopt, goal])
 
   const keeps = mode === 'fill'
@@ -121,7 +143,22 @@ export function useGoalForm(goal: GoalView, mode: 'fill' | 'change') {
       }
       return act('draft', async () => {
         await keep()
-        adopt(await draftGoal(goal.id, known.current.version))
+        const { version, orders } = known.current
+        drafting.current = true
+        const next = await draftGoal(goal.id, version)
+          .finally(() => {
+            drafting.current = false
+          })
+          .catch((error: unknown) => {
+            // What was written meanwhile is kept all the same.
+            void keep().catch(() => undefined)
+            throw error
+          })
+        if (next.version >= known.current.version)
+          known.current = { version: next.version, orders: next.orders }
+        latest.current = takeDraft(orders, next.orders, latest.current, new Date())
+        setFilled(latest.current)
+        setProblem(null)
       })
     },
     end: () => act('end', () => actOnGoal(goal.id, 'end')),

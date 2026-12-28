@@ -16,9 +16,7 @@ CREATE TABLE goal_work (
   message_id TEXT NOT NULL,
   -- 1: the place it works in is ready.
   made INTEGER NOT NULL DEFAULT 0 CHECK (made IN (0, 1)),
-  -- NULL: no copy, so each agent works in its own folder (fake mode).
-  root TEXT,
-  branch TEXT,
+  -- Of the goal's copy (goals.work_copy); without one each agent works in its own folder (fake mode).
   base TEXT,
   note TEXT,
   -- The changed files as of the last look.
@@ -28,8 +26,7 @@ CREATE TABLE goal_work (
   brake_after INTEGER NOT NULL DEFAULT 0,
   -- 1: it is over and all is put away: the last commit is made and the end is told.
   closed INTEGER NOT NULL DEFAULT 0 CHECK (closed IN (0, 1)),
-  CHECK (made = 1 OR root IS NULL),
-  CHECK ((root IS NULL) = (branch IS NULL))
+  CHECK (made = 1 OR base IS NULL)
 ) STRICT;
 
 -- One turn after another. The one that is open is the only turn that may run in the goal's room.

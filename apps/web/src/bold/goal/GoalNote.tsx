@@ -4,7 +4,7 @@ import { useGoal } from './goal-queries.ts'
 import { useGoalRound, useGoalWork } from './goal-work-queries.ts'
 import { GoalLines } from './GoalLines.tsx'
 import { Chevron } from './goal-parts.tsx'
-import { filesWords, firstLine, lasted } from './goal-words.ts'
+import { filesWords, lasted } from './goal-words.ts'
 import './goal.css'
 import './goal-form.css'
 import './goal-work.css'
@@ -35,7 +35,7 @@ function GoalRoundLine({ goalId, round }: { goalId: string; round: number }) {
         onClick={() => setOpen(!open)}
       >
         <b>Round {round}</b>{' '}
-        <span className="goal-round-line">{open ? '' : firstLine(done.words)}</span>
+        <span className="goal-round-line">{open ? '' : done.words.trim().split('\n')[0]}</span>
         <Chevron />
       </button>
       {open && (

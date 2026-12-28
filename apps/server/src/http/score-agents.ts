@@ -109,8 +109,8 @@ export interface ScoreAgentRouteDeps {
   ingest: Ingest
   port: EnginePort
   clock?: (() => number) | undefined
-  /** Told after an agent is gone, so its engine can let go of what it holds for it. */
-  onRemoved?: ((agentId: string) => void) | undefined
+  /** Told after an agent is gone, with the goals that ended with it, so its engine can let go of what it holds for it. */
+  onRemoved?: ((agentId: string, goals: string[]) => void) | undefined
   /** Told after an agent lost its screen, or was removed: its desk is stopped. Told again, it does nothing. */
   endScreen: (agentId: string) => void
   /** Asked when a request comes: the server makes it after these routes. */
@@ -221,9 +221,9 @@ export function registerScoreAgentRoutes(
     const { agentId } = Params.parse(request.params)
     // Looking around is nobody's work: it never keeps an agent.
     await app.looking?.release(agentId)
-    await removeAgent(ingest, agentId)
+    const goals = await removeAgent(ingest, agentId)
     deps.endScreen(agentId)
-    deps.onRemoved?.(agentId)
+    deps.onRemoved?.(agentId, goals)
     return reply.code(204).send()
   })
 

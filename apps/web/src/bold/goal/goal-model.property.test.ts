@@ -1,9 +1,17 @@
 import { GoalOrdersSchema, type GoalPart } from '@score/contract'
 import fc from 'fast-check'
 import { expect, test } from 'vitest'
-import { filledFrom, letStart, listOf, nextAt, ordersOf, takeOff } from './goal-form-model.ts'
+import {
+  dayWords,
+  filledFrom,
+  letStart,
+  listOf,
+  nextAt,
+  ordersOf,
+  takeOff,
+} from './goal-form-model.ts'
 import { madeUpGoal } from './goal-test-helpers.tsx'
-import { evidence, partTree, roundWords, type PartNode } from './goal-words.ts'
+import { endWords, evidence, partTree, roundWords, type PartNode } from './goal-words.ts'
 
 const { orders, offers } = madeUpGoal()
 const ids = offers.agents.map(({ agentId }) => agentId)
@@ -78,6 +86,26 @@ test('an address is no name, and a name is read with capitals', () => {
   const on = (text: string) => listOf({ ...orders, text }, offers).map(({ agentId }) => agentId)
   expect(on('Write to me@reviewer.example')).toEqual(['builder'])
   expect(on('Then @Reviewer looks')).toEqual(['builder', 'reviewer'])
+  for (const text of [
+    'Run `make @reviewer`',
+    '```\n@reviewer\n```',
+    'https://a.example/@reviewer',
+    'é@reviewer',
+    '\\@reviewer',
+  ])
+    // prettier-ignore
+    expect(on(text), text).toEqual(['builder'])
+})
+
+test('a time that isn’t today’s says its day', () => {
+  const now = new Date()
+  const at = (days: number) =>
+    new Date(now.getFullYear(), now.getMonth(), now.getDate() + days, 18, 0).toISOString()
+  expect([0, 1].map((days) => dayWords(at(days), now))).toEqual(['today', 'tomorrow'])
+  expect(dayWords(at(3), now)).toMatch(/^on .*\d/)
+  const words = [0, 1].map((days) => endWords({ kind: 'time', at: at(days) }))
+  expect(words[0]).not.toContain('today')
+  expect(words[1]).toBe(`${words[0]} tomorrow`)
 })
 
 test('nobody’s own word reads as a tick', () => {

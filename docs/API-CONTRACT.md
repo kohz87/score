@@ -4539,23 +4539,26 @@ question or MCP call has any of them, and no linked phone.
 A message of the person that begins with `/goal` (names or `/model x` may stand in front; `goalCommand` reads it, for the page too) in a one-to-one
 chat with a Codex or Claude Code agent makes a goal and starts no turn: the message is stored with its text and a part `{ kind: 'goal', goalId }`,
 and `routedTo` is empty. `400 bad_request` in any other chat, from Telegram or a phone (whose door refuses it before, `403 only_in_score`), as an edit, with files, for a suggestion of an agent and
-for words of others; `409 conflict` while the chat has an open goal. A retry of such a message is refused, and as the last wall a coding program is
+for words of others; `409 conflict` while the chat has an open goal. Agents named in front of `/goal` are on its list (`added`); `400` names one that can't work on a goal. A retry of such a message is refused, and as the last wall a coding program is
 never started with the command. No tool, hook, trigger, app or MCP call reaches a goal.
 
 | Route | Needs | Body | Response |
 |---|---|---|---|
 | `GET /api/goals?roomId&jobId?` | | | `{ asOfSeq, goal: GoalView \| null }`: the open goal of that chat |
+| `GET /api/goals/started` | | | `StartedGoalsResponse` `{ asOfSeq, goals: StartedGoal[] }`: every goal that was started and hasn't ended, for the bell and before an agent is removed |
 | `GET /api/goals/:id` | | | `GoalResponse` `{ asOfSeq, goal }` |
 | `PUT /api/goals/:id` | paired browser | `{ version, orders }` | `GoalResponse`. A card that is being filled in is kept as it is; of a goal that was started, `422 not_ready` says what is missing. `409 conflict` when `version` isn't the newest |
 | `POST /api/goals/:id/start` | paired browser | `{ version }` | `GoalResponse`; `409 no_runner` when this Score has nothing that works on goals (`offers.noStart` says so before), `422 not_ready` |
 | `POST /api/goals/:id/stop`, `/go-on` | paired browser | | `GoalResponse`: paused, and waiting for its next round |
 | `POST /api/goals/:id/end` | paired browser | | `GoalResponse`: `discarded` before the start, else `not_met` |
-| `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `409 conflict` when the card was changed meanwhile, `502 no_draft` |
+| `POST /api/goals/:id/draft` | paired browser | `{ version }` | `GoalResponse` with another text and more lines to be seen; `409 no_drafter`, `502 no_draft`. What was written on the card while it was drafted stays (`onlyUntouched`); `409 conflict` when it was started or discarded meanwhile |
 
 - `GoalOrders` is what the person wrote: `text`, `starts`, `added`, `screens`, `end` (`rounds`, `time` or `me`), `stopEarly`, `goOnAfterReset`, `doneWhen`,
-  `askFirst`. An agent named with @ in the text is on the list too. A change of a goal at work holds from the next round (`changed`).
+  `askFirst`. An agent named with @ in the text is on the list too (`goalMentions`, for the page and the server: not in code, in links or behind a letter). A change of a goal at work holds from the next round (`changed`).
 - `state`: `filling`, `waiting`, `running`, `paused` (`paused.reason`: `you`, `brake`, `limit`, `restart`, `asks`), `ended` (`met`, `not_met`, `discarded`).
 - `lines[].state`: `met` and `not_met` hold for the newest commit; `says`, an agent of its own work; `stale`, it held for an earlier one; `unchecked`.
 - `parts`: who does what in this round, `parentId` from whom; `own` is a sub-agent of the agent itself; `chat` is where its work can be read.
 - Event `goal.changed` `{ id, roomId, jobId }`: whoever shows the goal reads it again.
-- A message with an open goal that was started, its chat, and versions before it can't be deleted or taken back until the goal has ended.
+- A message with an open goal that was started, its chat, and versions before it can't be deleted or taken back until the goal has ended. A chat that closes by
+  itself (a task's, a schedule's, a trigger's) waits for the goal too, and closes with its end.
+- Removing the agent of the chat ends its goals in the same write: `not_met` with the reason in `ended.note`, `discarded` when it was never started.

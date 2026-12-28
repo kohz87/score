@@ -83,6 +83,30 @@ test('a change holds from the next round, and the round that runs keeps its own 
   expect(() => change(sqlite, id, { end: { kind: 'rounds', rounds: 1 } })).toThrow('at least 2')
 })
 
+test('it isn’t met while other words or another line wait to be worked by', () => {
+  const sqlite = team()
+  const id = started(sqlite, { doneWhen: [see('a')] })
+  const round = (commit: string) => {
+    const { partId } = door.beginRound(sqlite, id, { commit, services, now: AT })
+    const tick = { by: partId, met: true, commit, note: null }
+    for (const { id: lineId } of view(sqlite, id).lines) door.tickLine(sqlite, id, { ...tick, lineId }, AT) // prettier-ignore
+    door.endPart(sqlite, id, partId!, { state: 'done', result: null, commit: null, found: true }, AT) // prettier-ignore
+    door.endRound(sqlite, id, AT)
+  }
+  const met = () => door.finishGoal(sqlite, id, { met: true, note: null }, AT)
+  round('c1')
+  change(sqlite, id, { doneWhen: [see('a'), see('b')] })
+  expect(met).toThrow('waits for the next round')
+  round('c1')
+  change(sqlite, id, { text: 'Tidy the other list.' })
+  expect(met).toThrow('waits for the next round')
+  round('c1')
+  // Who else may work on it, or when it ends, asks for no other work.
+  change(sqlite, id, { end: { kind: 'rounds', rounds: 7 } })
+  met()
+  expect(view(sqlite, id).ended?.outcome).toBe('met')
+})
+
 test('no round after the end that the person chose', () => {
   const sqlite = team()
   const finishRound = (id: string, now: string) => {

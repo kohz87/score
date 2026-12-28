@@ -22,6 +22,8 @@ const GoalRowSchema = z.object({
   version: z.int(),
   round: z.int(),
   commit_id: z.string().nullable(),
+  branch: z.string().nullable(),
+  work_copy: z.string().nullable(),
   news: z.int(),
   started_at: z.string().nullable(),
   paused_at: z.string().nullable(),
@@ -46,6 +48,8 @@ const PartRowSchema = z.object({
   waits_for: z.string().nullable(),
   work_room_id: z.string().nullable(),
   work_job_id: z.string().nullable(),
+  restarts: z.int(),
+  clashes: z.int(),
 })
 export type PartRow = z.infer<typeof PartRowSchema>
 
@@ -103,6 +107,12 @@ export function ordersInForce(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | '
     )
     .get(goal.id, goal.round)
   return row === undefined ? newestOrders(sqlite, goal.id) : asOrders(row)
+}
+
+/** Since the round began the person wrote other words, or another line under "Done when": nobody worked on that yet. */
+export function changeWaits(sqlite: DatabaseSync, goal: Pick<GoalRow, 'id' | 'round'>): boolean {
+  const asked = ({ orders: { text, doneWhen } }: Orders) => JSON.stringify([text, doneWhen])
+  return asked(newestOrders(sqlite, goal.id)) !== asked(ordersInForce(sqlite, goal))
 }
 
 /** A version that a round has worked by stays as it is; the change is the next one. */

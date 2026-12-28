@@ -82,7 +82,7 @@ test('the strip says when Score checks, and what a program tells of its turn', a
   const strip = await screen.findByRole('region', { name: 'Goal at work' })
   await waitFor(() =>
     expect(strip.textContent).toContain(
-      'builder works with 3 sub-agents of its own · Write the tests · 1 command runs beside it',
+      'builder works with 3 sub-agents · Write the tests · 1 command running',
     ),
   )
   expect(lineNow([], workOf({ now: { kind: 'checks' } }), null)).toBe('Score runs the checks')

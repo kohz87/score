@@ -1,6 +1,7 @@
 import type { AgentSummary } from '@score/contract'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ApiError } from '../../data/api.ts'
+import { askPlace } from '../../routes/chat/hold-place.ts'
 import { actOnGoal, useOpenGoal } from './goal-queries.ts'
 import { GoalForm } from './GoalForm.tsx'
 import { GoalPaused } from './GoalPaused.tsx'
@@ -28,28 +29,32 @@ export function useGoalPlace({
   const [changing, setChanging] = useState<string | null>(null)
   const end = useRef<HTMLDivElement>(null)
   // What the person's press opens is read next, so the keyboard goes there; nothing else takes it.
-  const [wanted, setWanted] = useState(false)
+  const [wanted, setWanted] = useState<string | null>(null)
   const back = useRef<Element | null>(null)
   const started = goal && goal.state !== 'filling' && goal.state !== 'ended' ? goal : null
   const change = started !== null && changing === started.id
   const paused = started?.state === 'paused'
   useEffect(() => {
-    const title = wanted && end.current?.querySelector<HTMLElement>('[data-goal-title]')
+    const title =
+      wanted === started?.id && end.current?.querySelector<HTMLElement>('[data-goal-title]')
     if (!title) return
-    setWanted(false)
+    setWanted(null)
     title.focus({ preventScroll: true })
     title.closest('section')?.scrollIntoView({ block: 'nearest' })
-  }, [change, paused, wanted])
+    // A card that is taller than the chat begins at its title, and the chat doesn't follow its own end past it.
+    title.scrollIntoView({ block: 'nearest' })
+    askPlace(title)
+  }, [change, paused, started?.id, wanted])
   if (!started) return { atEnd: null, strip: null }
   const toggle = () => {
     if (!change) back.current = document.activeElement
     setChanging(change ? null : started.id)
-    setWanted(!change)
+    setWanted(change ? null : started.id)
   }
   const close = () => {
     setChanging(null)
     if (back.current instanceof HTMLElement && back.current.isConnected) back.current.focus()
-    else setWanted(true)
+    else setWanted(started.id)
   }
   return {
     atEnd: (change || paused) && (
@@ -71,7 +76,7 @@ export function useGoalPlace({
           try {
             await actOnGoal(started.id, 'stop')
             setChanging(null)
-            setWanted(true)
+            setWanted(started.id)
             return null
           } catch (error) {
             return error instanceof ApiError ? error.message : 'Couldn’t stop it. Try again.'

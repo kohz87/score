@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { DomainEventDraft } from '../../../hub/ingest.ts'
+import { closeChatAfter } from '../chat-after.ts'
 import { beginRound, CIRCLE, endPart, endRound, finishGoal, goOnWithRound, pauseGoal } from '../door.ts' // prettier-ignore
 import { lineViews, ownWork } from '../lines.ts'
 import { goalAgents, onTheList } from '../orders.ts'
@@ -57,7 +58,7 @@ function overBetweenRounds(sqlite: DatabaseSync, goal: GoalRow, now: string): Do
   closeWork(sqlite, goal.id, now)
   const note = overNote(sqlite, goal, now)
   updateGoal(sqlite, goal.id, { state: 'ended', ended_at: now, outcome: 'not_met', end_note: note }, now) // prettier-ignore
-  return [goalEvent(goal)]
+  return [goalEvent(goal), ...closeChatAfter(sqlite, goal.job_id, now)]
 }
 
 /** The time that the person set is over: what is still open stops here, and the round ends with what there is. */

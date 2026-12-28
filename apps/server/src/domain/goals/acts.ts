@@ -2,6 +2,8 @@ import type { GoalOrders } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { HttpError } from '../../errors.ts'
 import type { DomainEventDraft } from '../../hub/ingest.ts'
+import { assertJobOpen } from '../exchanges/job-life.ts'
+import { closeChatAfter } from './chat-after.ts'
 import { goalAgents, problemOf, tidied } from './orders.ts'
 import { NO_RUNNER, type GoalServices } from './seam.ts'
 import { closeWork, goalEvent, goalRow, newestOrders, openGoal, updateGoal, writeOrders, type GoalRow } from './store.ts' // prettier-ignore
@@ -17,8 +19,8 @@ interface With {
 }
 
 /** The card as it is before anybody filled it in. */
-export const emptyOrders = (text: string, agentId: string): GoalOrders => ({
-  ...{ text, starts: agentId, added: [], screens: {}, end: { kind: 'rounds', rounds: 10 } },
+export const emptyOrders = (text: string, agentId: string, added: string[] = []): GoalOrders => ({
+  ...{ text, starts: agentId, added, screens: {}, end: { kind: 'rounds', rounds: 10 } },
   ...{ stopEarly: true, goOnAfterReset: false, doneWhen: [] },
   askFirst: { look: true, packages: true },
 })
@@ -26,7 +28,7 @@ export const emptyOrders = (text: string, agentId: string): GoalOrders => ({
 /** In the write that stores the person's message. */
 export function makeGoal(
   sqlite: DatabaseSync,
-  goal: { id: string; roomId: string; jobId: string; messageId: string; agentId: string; text: string }, // prettier-ignore
+  goal: { id: string; roomId: string; jobId: string; messageId: string; agentId: string; text: string; added?: string[] }, // prettier-ignore
   now: string,
 ): DomainEventDraft[] {
   if (openGoal(sqlite, goal.jobId))
@@ -43,7 +45,7 @@ export function makeGoal(
        VALUES (?, ?, ?, ?, 'filling', ?, ?)`,
     )
     .run(goal.id, goal.roomId, goal.jobId, goal.messageId, now, now)
-  writeOrders(sqlite, goal.id, emptyOrders(goal.text, goal.agentId), now)
+  writeOrders(sqlite, goal.id, emptyOrders(goal.text, goal.agentId, goal.added), now)
   return [goalEvent(goalRow(sqlite, goal.id))]
 }
 
@@ -81,6 +83,7 @@ export function startGoal(
   const goal = asRead(sqlite, id, version)
   if (goal.state !== 'filling') throw refuse('This goal was started already.')
   if (!services.runner) throw new HttpError(409, 'no_runner', NO_RUNNER)
+  assertJobOpen(sqlite, goal.job_id)
   const orders = tidied(newestOrders(sqlite, id).orders, goalAgents(sqlite))
   const problem = problemOf(sqlite, orders, { services, round: 0, now })
   if (problem) throw new HttpError(422, 'not_ready', problem)
@@ -121,5 +124,7 @@ export function endGoal(sqlite: DatabaseSync, id: string, now: string): DomainEv
       ? { outcome: 'discarded' as const }
       : { outcome: 'not_met' as const, end_note: 'You ended it.' }
   updateGoal(sqlite, id, { state: 'ended', ended_at: now, ...how, ...NOT_PAUSED }, now)
-  return [goalEvent(goal)]
+  // A card that is only being filled in keeps no chat open.
+  if (goal.state === 'filling') return [goalEvent(goal)]
+  return [goalEvent(goal), ...closeChatAfter(sqlite, goal.job_id, now)]
 }

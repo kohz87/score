@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mentionsIn } from './mentions.ts'
 import { AgentIdSchema } from './types.ts'
 
 // Long work: the goal of a one-to-one chat and its card (decision 240; contract section 34).
@@ -17,6 +18,22 @@ export function goalCommand(text: string): string | null {
   const found = COMMAND.exec(text)
   return found && text.slice(found[0].length).trim()
 }
+
+/** The names that stand in front of /goal, in small letters: they are asked to work on it too. */
+export const goalNames = (text: string): string[] => [
+  ...new Set(
+    [...(COMMAND.exec(text)?.[0] ?? '').matchAll(/(?<=^|\s)@([\w-]+)/g)].map((found) =>
+      found[1]!.toLowerCase(),
+    ),
+  ),
+]
+
+/** Whom a goal's text names. Written as the agent is called, with a capital, it means the same one. */
+export const goalMentions = (text: string, known: readonly string[]) =>
+  mentionsIn(
+    text.replace(/@[\w-]+/g, (name) => name.toLowerCase()),
+    new Set(known),
+  )
 
 export const GoalScreenSchema = z.enum(['browser', 'desktop'])
 export type GoalScreen = z.infer<typeof GoalScreenSchema>
@@ -54,6 +71,16 @@ export const GoalOrdersSchema = z.strictObject({
   bring: z.array(z.string().min(1).max(1024)).max(50).optional(),
 })
 export type GoalOrders = z.infer<typeof GoalOrdersSchema>
+
+/**
+ * A draft of the card as it was `asked` for, on the card as it is `now`: it changes only what nobody wrote on since. The one
+ * rule for it, for the server and for the page that is being written on.
+ */
+export function onlyUntouched(asked: GoalOrders, draft: GoalOrders, now: GoalOrders): GoalOrders {
+  const same = (key: keyof GoalOrders) => JSON.stringify(asked[key]) === JSON.stringify(now[key])
+  const fields = Object.keys(draft) as (keyof GoalOrders)[]
+  return { ...now, ...Object.fromEntries(fields.filter(same).map((key) => [key, draft[key]])) }
+}
 
 export const GoalStateSchema = z.enum(['filling', 'waiting', 'running', 'paused', 'ended'])
 export type GoalState = z.infer<typeof GoalStateSchema>
@@ -157,6 +184,26 @@ export const OpenGoalResponseSchema = z.object({
   goal: GoalViewSchema.nullable(),
 })
 export type OpenGoalResponse = z.infer<typeof OpenGoalResponseSchema>
+
+/** A goal that was started and hasn't ended, as the bell and an agent's page need it. */
+export const StartedGoalSchema = z.object({
+  id: z.string(),
+  roomId: z.string(),
+  jobId: z.string(),
+  /** Whose own chat it stands in. */
+  agentId: AgentIdSchema,
+  name: z.string(),
+  /** The first line of its text. */
+  text: z.string(),
+  state: z.enum(['waiting', 'running', 'paused']),
+  paused: GoalViewSchema.shape.paused,
+})
+export type StartedGoal = z.infer<typeof StartedGoalSchema>
+export const StartedGoalsResponseSchema = z.object({
+  asOfSeq: z.int().nonnegative(),
+  goals: z.array(StartedGoalSchema),
+})
+export type StartedGoalsResponse = z.infer<typeof StartedGoalsResponseSchema>
 
 export const PutGoalRequestSchema = z.strictObject({
   version: z.int().positive(),

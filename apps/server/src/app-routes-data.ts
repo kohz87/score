@@ -57,6 +57,8 @@ export interface DataRouteDeps {
   ownsHome: boolean
   score: ScoreParts | undefined
   desks: ServerDesks | undefined
+  /** Told after an agent is gone, with the goals that ended with it. */
+  removed: (agentId: string, goals: string[]) => void
   coding: CodingRuntime | undefined
   hermesCopy: HermesSource | undefined
   getSecurityPassword: () => SecurityPassword | undefined
@@ -82,6 +84,7 @@ export function registerDataRoutes({
   ownsHome,
   score,
   desks,
+  removed,
   coding,
   hermesCopy,
   getSecurityPassword,
@@ -101,7 +104,7 @@ export function registerDataRoutes({
   if (score && db && ingest) {
     const { sandboxes, endScreen } = score.tools
     changeModel = registerScoreAgentRoutes(app, {
-      ...{ db, ingest, port, clock, endScreen, onRemoved: desks?.removed },
+      ...{ db, ingest, port, clock, endScreen, onRemoved: removed },
       security: getSecurityPassword,
       policy: rootPolicyFor(config, db),
       workspaceBase: () => workspaceBase(config, db).base,

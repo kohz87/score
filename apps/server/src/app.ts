@@ -186,6 +186,11 @@ export function buildApp({
   // Start-up cleanups delete what the database doesn't name, so they only run against the home that database lives in:
   // a server built with a test database and the default home must never clear the owner's real ~/.score (2026-10-19).
   const ownsHome = db ? databaseInHome(db, config.home) : false
+  // An agent that leaves lets go of its screen, and of the goals that ended with it.
+  const removed = (agentId: string, ended: string[]) => {
+    desks?.removed(agentId)
+    for (const id of ended) goals?.runner?.halt(id)
+  }
   const data = registerDataRoutes({
     app,
     port,
@@ -199,6 +204,7 @@ export function buildApp({
     ownsHome,
     score,
     desks,
+    removed,
     coding,
     hermesCopy,
     getSecurityPassword: () => securityPassword,
@@ -271,7 +277,7 @@ export function buildApp({
     freshPort,
     coding,
     score,
-    desks,
+    removed,
     clock,
     securityPassword,
     getSystemStatus,

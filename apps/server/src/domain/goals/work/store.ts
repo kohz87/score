@@ -42,7 +42,14 @@ const one = <T>(schema: z.ZodType<T>, row: unknown): T | null =>
   row === undefined ? null : schema.parse(row)
 
 export const workOfGoal = (sqlite: DatabaseSync, goalId: string): WorkRow | null =>
-  one(WorkSchema, sqlite.prepare('SELECT * FROM goal_work WHERE goal_id = ?').get(goalId))
+  one(
+    WorkSchema,
+    sqlite
+      .prepare(
+        'SELECT w.*, g.work_copy AS root, g.branch FROM goal_work w JOIN goals g ON g.id = w.goal_id WHERE w.goal_id = ?',
+      )
+      .get(goalId),
+  )
 export const roomOfChat = (sqlite: DatabaseSync, chatJobId: string): GoalRoom | null =>
   one(RoomSchema, sqlite.prepare('SELECT * FROM goal_rooms WHERE chat_job_id = ?').get(chatJobId))
 export const goalRoom = (sqlite: DatabaseSync, roomId: string): GoalRoom | null =>
@@ -59,8 +66,12 @@ export const isGoalRoomAtWork = (sqlite: DatabaseSync, roomId: string): boolean 
 
 /** By the message that all turns of the goal answer. */
 export const goalFolder = (sqlite: DatabaseSync, messageId: string): string | null => {
-  const row = sqlite.prepare('SELECT root FROM goal_work WHERE message_id = ?').get(messageId)
-  return row?.['root'] == null ? null : String(row['root'])
+  const row = sqlite
+    .prepare(
+      'SELECT g.work_copy FROM goal_work w JOIN goals g ON g.id = w.goal_id WHERE w.message_id = ?',
+    )
+    .get(messageId)
+  return row?.['work_copy'] == null ? null : String(row['work_copy'])
 }
 /** The chat whose goals are worked on in this room; null for every other room. */
 export function goalChatOf(
@@ -78,12 +89,11 @@ export function goalChatOf(
 export const placeOfWork = ({ root, branch, base, note }: WorkRow): MadePlace => ({
   ...{ root, branch, base, note },
 })
+/** Its copy and branch are the goal's own (`setGoalCopy`). */
 export function placeMade(sqlite: DatabaseSync, goalId: string, made: MadePlace): void {
   sqlite
-    .prepare(
-      'UPDATE goal_work SET made = 1, root = ?, branch = ?, base = ?, note = ? WHERE goal_id = ?',
-    )
-    .run(made.root, made.branch, made.base, made.note, goalId)
+    .prepare('UPDATE goal_work SET made = 1, base = ?, note = ? WHERE goal_id = ?')
+    .run(made.base, made.note, goalId)
 }
 export function noteFiles(
   sqlite: DatabaseSync,

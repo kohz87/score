@@ -1,10 +1,9 @@
-import type { GoalAgent, GoalOrders } from '@score/contract'
+import { goalMentions, type GoalAgent, type GoalOrders } from '@score/contract'
 import type { DatabaseSync } from 'node:sqlite'
 import { engineOf, isCodingId, ownAgentIds } from '../../engines/engine-of.ts'
 import { DRIVERS } from '../../runtimes/coding/drivers.ts'
 import { agentAdmits } from '../agent-lifecycle.ts'
 import { readAgent } from '../agents.ts'
-import { parseMessage } from '../parse.ts'
 import type { GoalServices } from './seam.ts'
 
 // What the card says, read: who is on the list, and whether it can be worked by.
@@ -29,9 +28,7 @@ export function onTheList(
   known: KnownAgents,
 ): { agents: GoalAgent[]; unknown: string[] } {
   const names = new Map(known.map(({ agentId, name }) => [agentId, name]))
-  // Written as the agent is called, with a capital: it means the same one.
-  const text = orders.text.replace(/@[\w-]+/g, (name) => name.toLowerCase())
-  const { mentions, unknownMentions } = parseMessage(text, [...names.keys()])
+  const { mentions, unknownMentions } = goalMentions(orders.text, [...names.keys()])
   const ids = [...new Set([orders.starts, ...mentions, ...orders.added])]
   return {
     agents: ids

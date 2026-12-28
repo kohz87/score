@@ -1,13 +1,13 @@
 import { GOAL_TEXT_MAX, type AgentSummary, type GoalEnd, type GoalView } from '@score/contract'
 import { useEffect, useId, useRef, useState } from 'react'
 import { PHONE_QUERY, useMediaQuery } from '../../data/use-media.ts'
-import { namesAt, nextAt } from './goal-form-model.ts'
+import { dayWords, namesAt, nextAt, ordersOf } from './goal-form-model.ts'
 import { GoalBefore, GoalFoot } from './GoalBefore.tsx'
 import { useGoalPlaceLook, useGoalWork } from './goal-work-queries.ts'
 import { GoalAgents } from './GoalAgents.tsx'
 import { GoalMore } from './GoalMore.tsx'
 import { Choice, GoalGlyph, Tick } from './goal-parts.tsx'
-import { useGoalForm, type GoalForm as Form } from './use-goal-form.ts'
+import { toMessageBox, useGoalForm, type GoalForm as Form } from './use-goal-form.ts'
 
 const ENDS = [
   ['rounds', 'After rounds'],
@@ -42,6 +42,13 @@ export function GoalForm({
   const { noStart } = goal.offers
   const work = useGoalWork(change ? null : goal.id)
   const place = useGoalPlaceLook(goal.id, !change && noStart === null)
+  /** What was pressed took the card away. */
+  const over = (act: Promise<boolean>) =>
+    void act.then((done) => {
+      if (!done) return
+      onClose?.()
+      toMessageBox()
+    })
   const wrong = (at: 'text' | 'end') =>
     problem?.at === at && (
       <p className="goal-error" role="alert" id={`${id}-${at}`}>
@@ -104,7 +111,7 @@ export function GoalForm({
                   type="button"
                   className="btn ghost"
                   disabled={busy !== null}
-                  onClick={() => void form.end().then((ended) => ended && onClose?.())}
+                  onClick={() => over(form.end())}
                 >
                   End the goal
                 </button>
@@ -117,7 +124,7 @@ export function GoalForm({
                   type="button"
                   className="btn primary"
                   disabled={busy !== null}
-                  onClick={() => void form.start()}
+                  onClick={() => over(form.start())}
                 >
                   Start
                 </button>
@@ -126,7 +133,7 @@ export function GoalForm({
                 type="button"
                 className="btn ghost"
                 disabled={busy !== null}
-                onClick={() => void form.end()}
+                onClick={() => over(form.end())}
               >
                 Discard
               </button>
@@ -225,6 +232,8 @@ function GoalText({
 function GoalEnds({ id, form, children }: { id: string; form: Form; children: React.ReactNode }) {
   const { orders, rounds, time } = form.filled
   const { end } = orders
+  const [now] = useState(() => new Date())
+  const sent = ordersOf(form.filled, now).end
   const failed = form.problem?.at === 'end'
   const invalid = {
     'aria-invalid': failed || undefined,
@@ -278,6 +287,9 @@ function GoalEnds({ id, form, children }: { id: string; form: Form; children: Re
               onChange={({ target }) => form.write((filled) => ({ ...filled, time: target.value }))}
             />
           </label>
+        )}
+        {sent.kind === 'time' && (
+          <span className="goal-quiet goal-end">{dayWords(sent.at, now)}</span>
         )}
         {end.kind === 'me' && (
           <p className="goal-quiet goal-end">It still pauses when it gets nowhere.</p>

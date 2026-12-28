@@ -5,7 +5,7 @@ import type { ScoreDb } from '../../../db/index.ts'
 import { HttpError } from '../../../errors.ts'
 import type { DomainEventDraft, Ingest } from '../../../hub/ingest.ts'
 import { withKeyedLock } from '../../../keyed-lock.ts'
-import { pauseGoal, tickLine } from '../door.ts'
+import { countAgain, pauseGoal, setGoalCopy, tickLine } from '../door.ts'
 import type { GoalRunner, GoalServices } from '../seam.ts'
 import { findGoal, newestOrders, ordersInForce, updateGoal, type GoalRow } from '../store.ts' // prettier-ignore
 import { ownParts } from './own-parts.ts'
@@ -13,7 +13,7 @@ import type { GoalPlace, SavedPlace, WorkChat } from './place.ts'
 import { readStep } from './read-step.ts'
 import { roomForGoal, sayGoal } from './room.ts'
 import { cutRound, nextRound, roundIsOpen, roundOver, timeIsOver } from './round-end.ts'
-import { noteChange, noteFiles, openStep, placeMade, placeOfWork, runOfStep, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
+import { noteChange, noteFiles, openStep, placeMade, placeOfWork, runOfStep, stepHalted, stepRead, workOfGoal, type StepRow, type WorkRow } from './store.ts' // prettier-ignore
 import { giveTurn, haltStep, sayInChat } from './turns.ts'
 import { short } from './words.ts'
 
@@ -115,7 +115,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
         { jobId: work.job_id, agentId: orders.starts },
         orders.bring ?? [],
       )
-      db.tx((sqlite) => placeMade(sqlite, goalId, made))
+      db.tx((sqlite) => {
+        const { root: copy, branch } = made
+        if (copy !== null && branch !== null) setGoalCopy(sqlite, goalId, { branch, copy }, now())
+        placeMade(sqlite, goalId, made)
+      })
       return true
     }
     // The turn that was stopped is still ending. Its end calls again.
@@ -251,7 +255,11 @@ export function createGoalRunner(deps: RunnerDeps): RunningGoals {
           .prepare("SELECT id FROM goals WHERE state IN ('waiting', 'running')")
           .all()
         return open.flatMap(({ id }) => {
-          sqlite.prepare("UPDATE goal_steps SET halted = 1 WHERE goal_id = ? AND state IN ('going', 'ended')").run(id!) // prettier-ignore
+          const open = openStep(sqlite, String(id))
+          if (open?.state === 'going' || open?.state === 'ended') {
+            stepHalted(sqlite, open.n)
+            if (open.part_id !== null) countAgain(sqlite, open.part_id, 'restarts')
+          }
           return pauseGoal(sqlite, String(id), { reason: 'restart', note: null }, now)
         })
       },
